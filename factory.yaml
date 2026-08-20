@@ -14,7 +14,7 @@
 llm:
   provider: azure-openai
   model: gpt-5.6-sol
-  max_tokens: 32768
+  max_tokens: 128000
   request_timeout_ms: 900000
   api_key_env: AZURE_OPENAI_API_KEY
   # Production is exactly Azure Sol, then OpenRouter Opus 5.
@@ -36,7 +36,7 @@ llm:
     provider: azure-openai
     model: gpt-5.6-sol
     api_key_env: AZURE_OPENAI_API_KEY
-    max_tokens: 32768
+    max_tokens: 128000
     request_timeout_ms: 900000
     candidates:
       - provider: azure-openai
@@ -95,7 +95,7 @@ max_turns: 500
 
 # Sprint Zero planning phase — controls artifact generation quality
 sprint_zero:
-  max_tokens: 65536           # planner output budget (raised for Sol Pro planning)
+  max_tokens: 128000          # planner output budget — 16k/32k/65k truncates hierarchical plans
   max_iterations: 300         # max agentic-loop turns for planning
   # min_exploration_turns: 0  # set >0 to force N read-only turns before artifact writes (default: auto by complexity)
   compaction_enabled: true    # client-side compaction for long planning sessions
