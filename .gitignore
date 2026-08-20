@@ -13,3 +13,17 @@ node_modules/
 dist/
 coverage/
 *.log
+
+# ── Factory (Software Factory runtime artifacts) ─────────────────────────────
+# Added automatically by the factory. Do not remove if you plan to run the factory again.
+.factory/
+**/.factory-artifacts/
+.sprint-plan.md
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ── General ─────────────────────────────────────────────────────────────────
+.DS_Store
+.env.local
