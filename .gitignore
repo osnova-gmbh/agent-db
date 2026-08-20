@@ -1,0 +1,14 @@
+.env
+.factory.db
+.factory.db-*
+.factory-spaces/
+.factory-artifacts/
+.factory-logs/
+.factory-tasks/
+.factory-evals/
+.factory-library/
+.factory-tmp/
+node_modules/
+dist/
+coverage/
+*.log

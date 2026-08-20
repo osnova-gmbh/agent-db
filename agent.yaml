@@ -1,0 +1,43 @@
+# BOOTSTRAP TEMPLATE — agent.yaml copied verbatim from the factory package
+# because this project had none. Project config files deep-merge OVER the
+# factory package defaults, so most of this content is redundant until
+# adapted. Review it against the actual project and trim it down to the
+# settings that genuinely differ — do not treat this copy as authored config.
+
+# Agent configuration — factory spec §13
+# Controls which coding agent runner the factory uses and per-task settings.
+#
+# Production L0 pool. DEV_MODE replaces it with Groq's free-tier chain.
+
+# Runner selection: auto | sdk | claude | zeroshot | pi | llm
+# auto: OpenAI-compatible providers → llm-client; otherwise sdk → zeroshot → claude
+runner: auto
+
+# L0 provider (anthropic | openrouter | cerebras | openai | groq | custom).
+provider: openrouter
+
+# Model for L0 coding agents (separate from L2 factory-head model in factory.yaml)
+model: deepseek/deepseek-v4-flash-0731
+
+# Production is exactly DeepSeek V4 Flash, then GLM 5.2.
+candidates:
+  - provider: openrouter
+    model: deepseek/deepseek-v4-flash-0731
+    api_key_env: OPENROUTER_API_KEY
+  - provider: openrouter
+    model: z-ai/glm-5.2
+    api_key_env: OPENROUTER_API_KEY
+
+default:
+  kind: subprocess
+  timeout_ms: 3600000       # 1 hour per task
+  max_turns: 100
+
+# Per-task-type overrides (matched by task label or type)
+# overrides:
+#   simple:
+#     timeout_ms: 600000
+#     max_turns: 10
+#   complex:
+#     timeout_ms: 7200000
+#     max_turns: 50
