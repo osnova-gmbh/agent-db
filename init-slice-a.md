@@ -63,6 +63,31 @@ The cycle is incomplete unless all are executable and passing:
 7. public is not writable by PUBLIC.
 8. Release manifest reports core/API/Postgres/pg-boss dimensions independently.
 
+## Normative role names
+
+Use the names from 04-database-contracts-and-security.md section 2 exactly.
+Do not invent aliases such as `agentdb_deploy` or a single `agentdb_queue`.
+
+Ownership and deployment:
+
+- `agentdb_owner` (NOLOGIN, owns `core`)
+- `agentdb_migrator` (deployment login; may SET ROLE agentdb_owner)
+- `agentdb_extension_owner` (NOLOGIN)
+- `agentdb_queue_owner` (NOLOGIN, owns `pgboss`)
+- `agentdb_queue_migrator` (deployment-only pg-boss migrator)
+- `agentdb_health`
+
+Runtime (four credentials, four pools):
+
+- `agentdb_api` — API core pool
+- `agentdb_queue_api` — API transport pool
+- `agentdb_coordinator` — coordinator core pool
+- `agentdb_queue_coordinator` — coordinator transport pool
+
+Core roles cannot read or write `pgboss`. Queue roles cannot read or write
+`core`. Owner and migrator credentials must be absent from API and
+coordinator processes.
+
 ## Execution constraints
 
 - Use hierarchical planning.

@@ -37,6 +37,34 @@ Do not start `factory build` on the fallback stubs. Re-run hierarchical
 plan and reject the result if any sprint still contains the fallback
 risk line.
 
+## Second plan result (after token-budget fix)
+
+Hierarchical replan exited 0. No sprint contains the fallback risk line.
+
+| Sprint | Tasks | Notes |
+|--------|-------|-------|
+| 1.0 | 8 | Repo, toolchain, Postgres 17, Compose skeleton |
+| 2.0 | 11 | Immutable migrations, checksums, advisory lock |
+| 3.0 | 11 | Roles, grants, core bootstrap only |
+| 4.0 | 7 | Dual pools, pg-boss transport boundary |
+| 5.0 | 7 | API/coordinator shells, probes, OpenAPI, manifest |
+| 6.0 | 10 | Eight Slice A gates as blocking tests |
+
+Scope checks passed: no `agent_core` / `cogit_saas` / `cogit_rt_*` schema,
+pg-boss stays transport-only, no synchronous `/query`, no Slice B
+implementation. 30 recorded conflicts are shared-file extend-later notes,
+not architectural forks.
+
+## Role-name correction
+
+The second plan collapsed the spec roles into `agentdb_deploy` and a single
+`agentdb_queue`. That violates 04-database-contracts-and-security.md §2
+(four runtime pools, distinct migrator/queue-owner identities).
+
+`init-slice-a.md` now lists the normative role names. Factory must implement
+those names, not the planner aliases. Do not treat `agentdb_deploy` or a
+merged `agentdb_queue` as accepted.
+
 ## Scope still locked
 
 - Slice A only
