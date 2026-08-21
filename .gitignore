@@ -11,6 +11,7 @@
 .factory-plan.md
 node_modules/
 dist/
+*.tsbuildinfo
 coverage/
 *.log
 
