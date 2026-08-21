@@ -18,6 +18,16 @@ export type RunnerResult = {
   pending: DiscoveredMigration[];
 };
 
+export type RunCoreMigrationsOptions = {
+  mode?: 'up' | 'status' | 'verify';
+  /**
+   * Invoked once the session advisory lock is held, before any ledger or
+   * migration work. Lets a CLI register signal handlers that release the lock
+   * so a SIGINT/SIGTERM cannot leave the mutation section half-open.
+   */
+  onLock?: (lock: LockSession) => void | Promise<void>;
+};
+
 const ENSURE_LEDGER_SQL = `
 CREATE SCHEMA IF NOT EXISTS core AUTHORIZATION agentdb_owner;
 CREATE TABLE IF NOT EXISTS core.schema_migrations (
@@ -114,12 +124,16 @@ export async function applyPending(
 export async function runCoreMigrations(
   root: string,
   config: pg.ClientConfig,
-  mode: 'up' | 'status' | 'verify' = 'up',
+  options: RunCoreMigrationsOptions = {},
 ): Promise<RunnerResult> {
+  const mode = options.mode ?? 'up';
   const discovered = discoverCoreMigrations(root);
   let lock: LockSession | undefined;
   try {
     lock = await acquireCoreMigrationLock(config);
+    if (options.onLock) {
+      await options.onLock(lock);
+    }
     await ensureLedger(lock.client);
     const applied = await loadApplied(lock.client);
     const pending = verifyAppliedPrefix(discovered, applied);

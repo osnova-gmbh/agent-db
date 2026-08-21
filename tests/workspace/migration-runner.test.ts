@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,10 @@ import {
   provisionRoleStatements,
 } from '../../packages/db-core/src/roles/index.ts';
 import {
+  CORE_MIGRATION_LOCK_KEYS,
   MIGRATION_EXIT,
   MigrationInputError,
+  acquireCoreMigrationLock,
   runCoreMigrations,
 } from '../../packages/db-core/src/migration/index.ts';
 
@@ -57,8 +60,33 @@ async function fixtureRoot(files: Record<string, string>) {
   return root;
 }
 
+function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [join(repoRoot, 'scripts', 'migrate-core.mjs'), ...args],
+      {
+        cwd,
+        env,
+        shell: false,
+        windowsHide: true,
+      },
+    );
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
 describe('core migration runner', () => {
-  it('applies once, no-ops the second time, rolls back failure, and rejects checksum tamper', async () => {
+  it('applies once, no-ops, rolls back, rejects tamper, and exits typed CLI codes', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);
     try {
@@ -67,12 +95,29 @@ describe('core migration runner', () => {
         await composeQuery(sql, { paths, env });
       }
       await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const heldLock = await acquireCoreMigrationLock(migratorConfig());
+      try {
+        const locks = await composeQuery(
+          `SELECT classid, objid, granted FROM pg_locks WHERE locktype = 'advisory' AND classid = ${CORE_MIGRATION_LOCK_KEYS[0]} AND objid = ${CORE_MIGRATION_LOCK_KEYS[1]};`,
+          { paths, env },
+        );
+        expect(locks.stdout).toMatch(/t/);
+      } finally {
+        await heldLock.release();
+      }
+      const after = await composeQuery(
+        `SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = ${CORE_MIGRATION_LOCK_KEYS[0]} AND objid = ${CORE_MIGRATION_LOCK_KEYS[1]};`,
+        { paths, env },
+      );
+      expect(after.stdout).toMatch(/\b0\b/);
+
       const root = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
       });
-      const first = await runCoreMigrations(root, migratorConfig(), 'up');
+      const first = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
       expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok']);
-      const second = await runCoreMigrations(root, migratorConfig(), 'up');
+      const second = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
       expect(second.applied).toEqual([]);
       const owner = await composeQuery(
         `SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
@@ -84,9 +129,9 @@ describe('core migration runner', () => {
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
         '000002__boom.sql': 'THIS IS NOT SQL;\n',
       });
-      await expect(runCoreMigrations(failRoot, migratorConfig(), 'up')).rejects.toBeInstanceOf(
-        MigrationInputError,
-      );
+      await expect(
+        runCoreMigrations(failRoot, migratorConfig(), { mode: 'up' }),
+      ).rejects.toBeInstanceOf(MigrationInputError);
       const leftover = await composeQuery(
         `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000002__boom';`,
         { paths, env },
@@ -97,16 +142,13 @@ describe('core migration runner', () => {
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
       });
       try {
-        await runCoreMigrations(tamper, migratorConfig(), 'up');
+        await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
         throw new Error('expected checksum failure');
       } catch (err) {
         expect(err).toBeInstanceOf(MigrationInputError);
         expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
       }
 
-      const { acquireCoreMigrationLock } = await import(
-        '../../packages/db-core/src/migration/lock.ts'
-      );
       const held = await acquireCoreMigrationLock(migratorConfig());
       try {
         await expect(
@@ -114,6 +156,31 @@ describe('core migration runner', () => {
         ).rejects.toMatchObject({ code: 'LOCK' });
       } finally {
         await held.release();
+      }
+
+      const cliEnv = {
+        ...env,
+        AGENTDB_PG_HOST: '127.0.0.1',
+        POSTGRES_HOST_PORT: '55435',
+        AGENTDB_PASSWORD_agentdb_migrator: CANARY,
+        POSTGRES_DB: 'agentdb',
+      };
+      const noop = await runCli(['up'], cliEnv, root);
+      expect(noop.code).toBe(MIGRATION_EXIT.success);
+      expect(noop.stdout).toMatch(/applied 0/);
+      const status = await runCli(['status'], cliEnv, root);
+      expect(status.code).toBe(MIGRATION_EXIT.success);
+      expect(status.stdout).toMatch(/verified 1; pending 0/);
+      const tamperCli = await runCli(['up'], cliEnv, tamper);
+      expect(tamperCli.code).toBe(MIGRATION_EXIT.CHECKSUM);
+      expect(tamperCli.stderr).not.toMatch(/CANARY/);
+      const contendedLock = await acquireCoreMigrationLock(migratorConfig());
+      try {
+        const contended = await runCli(['up'], cliEnv, root);
+        expect(contended.code).toBe(MIGRATION_EXIT.LOCK);
+        expect(contended.stderr).not.toMatch(/CANARY/);
+      } finally {
+        await contendedLock.release();
       }
     } finally {
       await composeReset({ paths, env }).catch(() => undefined);

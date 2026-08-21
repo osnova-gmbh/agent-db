@@ -25,7 +25,28 @@ async function main(argv) {
     throw new Error('usage: node scripts/migrate-core.mjs <up|status|verify>');
   }
   const root = process.cwd();
-  const result = await runCoreMigrations(root, migratorConfig(), mode);
+
+  // Signal-safe cleanup: while the session advisory lock is held we register
+  // SIGINT/SIGTERM handlers that release the lock and exit with the LOCK code.
+  // This guarantees the mutation section is never left half-open on a signal.
+  let releaseLock = null;
+  const onSignal = () => {
+    if (releaseLock) {
+      releaseLock().catch(() => undefined);
+    }
+    process.exit(MIGRATION_EXIT.LOCK);
+  };
+  const onLock = (lock) => {
+    releaseLock = lock.release;
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+  };
+
+  const result = await runCoreMigrations(root, migratorConfig(), { mode, onLock });
+  if (releaseLock) {
+    process.removeListener('SIGINT', onSignal);
+    process.removeListener('SIGTERM', onSignal);
+  }
   if (mode === 'status' || mode === 'verify') {
     process.stdout.write(`verified ${result.verified.length}; pending ${result.pending.length}\n`);
     return;
