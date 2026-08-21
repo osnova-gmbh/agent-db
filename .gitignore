@@ -15,6 +15,7 @@ dist/
 coverage/
 *.log
 scripts/_*.mjs
+scripts/tmp-*.mjs
 
 # ── Factory (Software Factory runtime artifacts) ─────────────────────────────
 # Added automatically by the factory. Do not remove if you plan to run the factory again.
