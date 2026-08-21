@@ -1,0 +1,123 @@
+{
+  "id": "agentdb-slice-a-role-matrix",
+  "exactRoleCount": 10,
+  "sources": [
+    {
+      "path": "init-slice-a.md",
+      "section": "Normative role names"
+    },
+    {
+      "path": "docs/normative/012-agent-db/04-database-contracts-and-security.md",
+      "section": "2"
+    }
+  ],
+  "forbiddenAliases": ["agentdb_deploy", "agentdb_queue"],
+  "mentionedInProposalButOutOfSliceAContract": [
+    "agentdb_module_migrator",
+    "agentdb_backup",
+    "agentdb_tenant_reader_<opaque>"
+  ],
+  "roles": [
+    {
+      "name": "agentdb_owner",
+      "class": "ownership",
+      "login": false,
+      "owns": ["core"],
+      "processExposure": "none — owner credentials absent from API and coordinator",
+      "schemaExposure": "owns core",
+      "statedPrivileges": ["NOLOGIN", "owns core"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_migrator",
+      "class": "deployment",
+      "login": true,
+      "owns": [],
+      "processExposure": "none — deployment login only, absent from API and coordinator",
+      "schemaExposure": "may SET ROLE agentdb_owner",
+      "statedPrivileges": ["deployment-only login", "may SET ROLE agentdb_owner"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_extension_owner",
+      "class": "ownership",
+      "login": false,
+      "owns": [],
+      "processExposure": "none",
+      "schemaExposure": "owns approved extensions",
+      "statedPrivileges": ["NOLOGIN", "owns approved extensions"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_queue_owner",
+      "class": "ownership",
+      "login": false,
+      "owns": ["pgboss"],
+      "processExposure": "none — owner credentials absent from API and coordinator",
+      "schemaExposure": "owns pgboss",
+      "statedPrivileges": ["NOLOGIN", "owns pgboss"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_queue_migrator",
+      "class": "deployment",
+      "login": true,
+      "owns": [],
+      "processExposure": "none — deployment-only pg-boss migrator",
+      "schemaExposure": "pg-boss migrations only",
+      "statedPrivileges": ["deployment-only pg-boss migrator"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_health",
+      "class": "deployment",
+      "login": null,
+      "owns": [],
+      "processExposure": "not provisioned in this task",
+      "schemaExposure": "not stated beyond probe purpose",
+      "statedPrivileges": [],
+      "purpose": "version and readiness probes",
+      "privilegeSource": "04-database-contracts-and-security.md §2.2 names the role; Slice A contract does not add GRANT statements"
+    },
+    {
+      "name": "agentdb_api",
+      "class": "runtime",
+      "login": true,
+      "owns": [],
+      "processExposure": "API core / domain pool",
+      "schemaExposure": "core command/query functions; cannot read or write pgboss",
+      "statedPrivileges": ["execute public core/module command and query functions"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_queue_api",
+      "class": "runtime",
+      "login": true,
+      "owns": [],
+      "processExposure": "API transport pool",
+      "schemaExposure": "pgboss fetch/touch/complete/fail; cannot read or write core",
+      "statedPrivileges": ["pg-boss fetch/touch/complete/fail operations used by API"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_coordinator",
+      "class": "runtime",
+      "login": true,
+      "owns": [],
+      "processExposure": "coordinator core / domain pool",
+      "schemaExposure": "bounded maintenance functions; cannot read or write pgboss",
+      "statedPrivileges": ["execute bounded maintenance functions"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_queue_coordinator",
+      "class": "runtime",
+      "login": true,
+      "owns": [],
+      "processExposure": "coordinator transport pool",
+      "schemaExposure": "pgboss send/schedule/maintenance; cannot read or write core",
+      "statedPrivileges": ["pg-boss send/schedule/maintenance operations"],
+      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+    }
+  ]
+}

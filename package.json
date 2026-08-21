@@ -15,7 +15,8 @@
     "test": "tsc -b && vitest run",
     "test:unit": "vitest run",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
-    "verify:clean-build": "node scripts/verify-clean-build.mjs"
+    "verify:clean-build": "node scripts/verify-clean-build.mjs",
+    "check:roles": "node scripts/check-role-contract.mjs"
   },
   "devDependencies": {
     "@types/node": "22.18.0",

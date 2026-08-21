@@ -33,6 +33,10 @@ Readable in-repo copies (same bytes as the paths above) live under
 `docs/normative/`. Use them when the cogit-core tree is outside the
 sandbox. They do not replace the normative originals.
 
+Slice A traceability lives in `docs/normative-index.md`. The exact ten-role
+contract is `docs/db/role-matrix.json`. Factory plans that used
+`agentdb_deploy` or a merged `agentdb_queue` are superseded.
+
 ## First run
 
 This checkout is a Node 22 (`>=22 <23`) pnpm workspace. Host Node 24 will
