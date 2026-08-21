@@ -12,6 +12,27 @@ export const CORE_MIGRATOR_ROLE = 'agentdb_migrator' as const;
 export const EXTENSION_OWNER_ROLE = 'agentdb_extension_owner' as const;
 
 export {
+  CORE_MIGRATIONS_REL,
+  MIGRATION_EXIT,
+  MIGRATION_FILENAME,
+  MigrationInputError,
+  checksumMigrationSql,
+  discoverCoreMigrations,
+  normalizeMigrationSql,
+  parseMigrationFilename,
+  redactMigrationText,
+  type DiscoveredMigration,
+  type MigrationErrorCode,
+  type MigrationErrorSafe,
+  CORE_MIGRATION_LOCK_KEYS,
+  LEDGER_TABLE,
+  acquireCoreMigrationLock,
+  runCoreMigrations,
+  type LockSession,
+  type RunCoreMigrationsOptions,
+} from './migration/index.js';
+
+export {
   EXACT_ROLE_NAMES,
   FORBIDDEN_ROLE_ALIASES,
   ROLE_CANARY_ENV,

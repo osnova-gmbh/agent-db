@@ -41,6 +41,7 @@ describe('gate manifest runner', () => {
       'compose-pg17',
       'pgboss-spike',
       'roles-pg17',
+      'migration-runner-pg17',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -49,6 +50,7 @@ describe('gate manifest runner', () => {
       'compose-pg17',
       'pgboss-spike',
       'roles-pg17',
+      'migration-runner-pg17',
     ]);
   });
 
