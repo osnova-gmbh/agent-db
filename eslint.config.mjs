@@ -9,6 +9,8 @@ export default tseslint.config(
       '.factory-spaces/**',
       '.factory-artifacts/**',
       'docs/normative/**',
+      'scripts/tmp-*.mjs',
+      'scripts/_*.mjs',
     ],
   },
   ...tseslint.configs.recommended,
