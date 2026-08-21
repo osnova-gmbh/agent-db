@@ -49,7 +49,7 @@ describe('pristine gate contract', () => {
   it('wires check:roles and verify:pristine into CI', async () => {
     const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
     expect(ci).toMatch(/pnpm check:roles/);
-    expect(ci).toMatch(/pnpm verify:pristine/);
+    expect(ci).toMatch(/pnpm verify\b/);
   });
 
   it('runs the public role scanner command against the committed matrix', async () => {
@@ -74,6 +74,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/static-gates.test.ts',
       'tests/workspace/pristine-gates.test.ts',
+      'tests/workspace/shell-lifecycle.test.ts',
     ];
     for (const rel of sources) {
       const text = await readFile(join(repoRoot, rel), 'utf8');

@@ -3,7 +3,14 @@
  * Slice A later adds typed credentials. This package must not own SQL corpus
  * or export a merged database/queue pool factory.
  */
-export { installProcessShutdown, type ShutdownHandler } from './lifecycle.js';
+export {
+  emitLifecycleEvent,
+  formatLifecycleEvent,
+  installProcessShutdown,
+  runProcessShell,
+  type LifecycleEvent,
+  type ShutdownHandler,
+} from './lifecycle.js';
 
 export const PLATFORM_RUNTIME_PACKAGE = '@agentdb/platform-runtime' as const;
 

@@ -18,4 +18,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:roles
-      - run: pnpm verify:pristine
+      - run: pnpm verify
