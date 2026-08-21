@@ -39,7 +39,8 @@
         "tests/workspace/static-gates.test.ts",
         "tests/workspace/shell-lifecycle.test.ts",
         "tests/workspace/antisuppression.test.ts",
-        "tests/workspace/literate-readme.test.ts"
+        "tests/workspace/literate-readme.test.ts",
+        "tests/workspace/migration-input.test.ts"
       ]
     },
     { "id": "import-smoke", "class": "import", "script": "tests/workspace/import-smoke.mjs" },
