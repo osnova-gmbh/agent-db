@@ -39,46 +39,42 @@ contract is `docs/db/role-matrix.json`. Factory plans that used
 
 ## First run
 
-This checkout is a Node 22 (`>=22 <23`) pnpm workspace. Host Node 24 will
-install because `.npmrc` sets `engine-strict=false`; that is a local
+Prerequisites: Node 22 (`>=22 <23`), pnpm 10.28.0, Docker Engine, and the
+official PostgreSQL 17 image pin used by `infra/compose/`. Host Node 24
+installs because `.npmrc` sets `engine-strict=false`; that is a local
 tolerance, not a supported runtime.
-
-Local PostgreSQL 17 Compose lives in `infra/compose/` and is driven by
-`node scripts/compose.mjs` (`config`, `up`, `query`, `reset`). The later
-pg-boss task can wire `pnpm compose` to that driver. This profile does
-not create roles, migrations, or runtime service containers.
-`pnpm start` on `@agentdb/api` or `@agentdb/coordinator` only works after
-`pnpm build`. Those packages have no `bin` shims, so a clean install does
-not warn about missing `dist/` entrypoints. Build failures stay visible:
-`pnpm test` runs `tsc -b` first.
-
-If `dist/` and `*.tsbuildinfo` disagree, run `pnpm clean` then `pnpm build`.
-`pnpm verify:clean-build` proves a clean emit and a second incremental
-`tsc -b`. `pnpm import-smoke` loads compiled public exports through the
-workspace-tests package.
 
 ```text
 pnpm install --frozen-lockfile
-pnpm clean
-pnpm build
-pnpm typecheck
-pnpm format:check
-pnpm lint
-pnpm check:scope
-pnpm test
-pnpm import-smoke
+pnpm verify
 ```
 
-`pnpm check:scope` reuses `scripts/check-role-contract.mjs` and also blocks
-`/query`, `cogit_rt_*`, `cogit_saas`, secret files/literals, semantic queue
-exports, and package-to-service or package-internal imports. CI is
-`.github/workflows/ci.yml`.
+`pnpm verify` is the only first-run command. It cleans generated outputs,
+then runs format, lint, role/scope checks, typecheck, build, the real
+Docker PostgreSQL 17 and pg-boss spike tests, import smoke, and
+clean-build, and it fails if `git status` is dirty afterward.
+
+Representative success line:
+
+```text
+pristine verification ok
+```
+
+`@agentdb/api` and `@agentdb/coordinator` are non-serving process shells.
+After `pnpm build`, `pnpm --filter @agentdb/api start` (or coordinator)
+prints one JSON startup line, stays running until SIGINT/SIGTERM, then
+prints one JSON shutdown line and exits 0. They do not accept HTTP,
+open database pools, or advertise readiness.
+
+If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
+`pnpm clean`. Individual scripts (`compose`, `pgboss:spike`,
+`verify:clean-build`) remain available; they are not the first-run path.
 
 ## Workspace
 
 Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
 `@agentdb/queue-boundary`. Process shells: `@agentdb/api`,
-`@agentdb/coordinator` (SIGTERM only; no readiness, routes, or migrations).
+`@agentdb/coordinator` (SIGINT/SIGTERM; no HTTP, pools, or migrations).
 
 ## Locked decisions
 
@@ -95,8 +91,8 @@ Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
 
 ## Current slice
 
-Slice A only: repository layout, PostgreSQL 17, immutable migrations,
-roles, core bootstrap tables, pg-boss integration boundary, API and
-coordinator shells, dual connection pools, probes, release manifest,
-OpenAPI v1 skeleton, local Compose, and the Slice A contract/security
-gates. Do not implement Slice B or later in this repository yet.
+This repository is still assembling Slice A. The current checkout is a
+workspace plus local PostgreSQL 17 Compose, role/scope gates, and
+non-serving API/coordinator shells. It is not Slice A complete and does
+not yet ship migrations, pools, probes, HTTP routes, or a release
+manifest. Do not implement Slice B or later here yet.
