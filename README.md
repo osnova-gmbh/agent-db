@@ -33,19 +33,37 @@ Readable in-repo copies (same bytes as the paths above) live under
 `docs/normative/`. Use them when the cogit-core tree is outside the
 sandbox. They do not replace the normative originals.
 
-## Workspace
+## First run
 
-Node 22 + pnpm workspaces. Packages: `@agentdb/db-core`,
-`@agentdb/platform-runtime`, `@agentdb/queue-boundary`. Process shells:
-`@agentdb/api`, `@agentdb/coordinator` (SIGTERM only in this commit; no
-readiness, routes, or migrations yet).
+This checkout is a Node 22 (`>=22 <23`) pnpm workspace. Host Node 24 will
+install because `.npmrc` sets `engine-strict=false`; that is a local
+tolerance, not a supported runtime.
+
+There is no Compose profile or PostgreSQL 17 image in this baseline yet.
+`pnpm start` on `@agentdb/api` or `@agentdb/coordinator` only works after
+`pnpm build`. Those packages have no `bin` shims, so a clean install does
+not warn about missing `dist/` entrypoints. Build failures stay visible:
+`pnpm test` runs `tsc -b` first.
+
+If `dist/` and `*.tsbuildinfo` disagree, run `pnpm clean` then `pnpm build`.
+`pnpm verify:clean-build` proves a clean emit and a second incremental
+`tsc -b`. `pnpm import-smoke` loads compiled public exports through the
+workspace-tests package.
 
 ```text
 pnpm install --frozen-lockfile
+pnpm clean
 pnpm build
 pnpm typecheck
 pnpm test
+pnpm import-smoke
 ```
+
+## Workspace
+
+Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
+`@agentdb/queue-boundary`. Process shells: `@agentdb/api`,
+`@agentdb/coordinator` (SIGTERM only; no readiness, routes, or migrations).
 
 ## Locked decisions
 
