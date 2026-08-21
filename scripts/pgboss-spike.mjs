@@ -105,6 +105,18 @@ export async function runPgBossSpike(options = {}) {
       { paths, env },
     );
 
+    // Catalog-before evidence: the pgboss schema must not exist before the
+    // owner installs it. This proves the spike (not a pre-existing object)
+    // created the schema and that the runtime role never owned it.
+    const schemaExistsBefore = (
+      await psql(
+        paths,
+        env,
+        `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = '${SPIKE_SCHEMA}');`,
+        admin,
+      )
+    ).stdout.trim();
+
     const { PgBoss } = await loadPgBoss();
     const owner = new PgBoss({
       ...connectionOptions(values, SPIKE_OWNER_ROLE, ownerPassword),
@@ -180,6 +192,7 @@ export async function runPgBossSpike(options = {}) {
       packageVersion: '12.27.0',
       schemaVersion: installedVersion,
       runtimeVersion,
+      schemaExistsBefore,
       schemaOwner,
       tableOwners,
       ddlDenied,

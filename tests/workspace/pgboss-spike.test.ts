@@ -50,6 +50,7 @@ describe('pg-boss PostgreSQL 17 spike', () => {
     expect(evidence.packageVersion).toBe('12.27.0');
     expect(evidence.schemaVersion).toBe(37);
     expect(evidence.runtimeVersion).toBe(37);
+    expect(evidence.schemaExistsBefore).toBe('f');
     expect(evidence.schemaOwner).toBe(SPIKE_OWNER_ROLE);
     expect(evidence.tableOwners).toEqual([SPIKE_OWNER_ROLE]);
     expect(evidence.ddlDenied).toMatch(/42501|permission denied|must be owner/i);

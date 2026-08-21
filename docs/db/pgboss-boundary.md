@@ -45,11 +45,14 @@ uses `agentdb_queue_owner` / `agentdb_queue_migrator` / runtime queue roles.
 
 ## Evidence the spike records
 
-1. Owner `start({ migrate: true })` on the digest-pinned PostgreSQL 17 profile.
-2. Catalog: `pg_namespace` / `pg_class` owners are `spike_only_pgboss_owner`.
-3. `schemaVersion()` is 37 for owner and runtime.
-4. Runtime `CREATE TABLE` is denied (SQLSTATE 42501 / permission denied).
-5. Runtime `start({ migrate: true, createSchema: true })` against a new
+1. Catalog-before: `pg_namespace` has no `pgboss` schema before the owner
+   installs it — the spike (not a pre-existing object) created it.
+2. Owner `start({ migrate: true })` on the digest-pinned PostgreSQL 17 profile.
+3. Catalog-after: `pg_namespace` / `pg_class` owners are
+   `spike_only_pgboss_owner`.
+4. `schemaVersion()` is 37 for owner and runtime.
+5. Runtime `CREATE TABLE` is denied (SQLSTATE 42501 / permission denied).
+6. Runtime `start({ migrate: true, createSchema: true })` against a new
    schema fails — no runtime DDL. A no-op migrate on an already-current
    schema is not evidence of CREATE privilege.
 
