@@ -16,7 +16,11 @@
     "test:unit": "vitest run",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
-    "check:roles": "node scripts/check-role-contract.mjs"
+    "check:roles": "node scripts/check-role-contract.mjs",
+    "check:scope": "node scripts/check-scope.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "22.18.0",

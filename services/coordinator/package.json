@@ -8,7 +8,9 @@
       "import": "./dist/main.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -b",
     "start": "node dist/main.js"

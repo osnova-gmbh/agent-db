@@ -56,7 +56,9 @@ export function assertExactRoleSet(names) {
   const actual = [...names].sort();
   const same = expected.length === actual.length && expected.every((name, i) => name === actual[i]);
   if (!same) {
-    throw new Error(`role set mismatch: expected [${expected.join(', ')}], got [${actual.join(', ')}]`);
+    throw new Error(
+      `role set mismatch: expected [${expected.join(', ')}], got [${actual.join(', ')}]`,
+    );
   }
   return true;
 }
@@ -85,7 +87,8 @@ export async function scanTree(rootDir, options = {}) {
     for (const entry of entries) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist') continue;
+        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist')
+          continue;
         await walk(full);
         continue;
       }

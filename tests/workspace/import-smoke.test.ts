@@ -23,10 +23,7 @@ describe('compiled package import smoke', () => {
     expect(API_SERVICE_KIND).toBe('api');
     expect(API_RUNTIME_ROLES).toEqual(['agentdb_api', 'agentdb_queue_api']);
     expect(COORDINATOR_SERVICE_KIND).toBe('coordinator');
-    expect(COORDINATOR_RUNTIME_ROLES).toEqual([
-      'agentdb_coordinator',
-      'agentdb_queue_coordinator',
-    ]);
+    expect(COORDINATOR_RUNTIME_ROLES).toEqual(['agentdb_coordinator', 'agentdb_queue_coordinator']);
     expect(pathToFileURL(import.meta.filename).protocol).toBe('file:');
   });
 });

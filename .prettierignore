@@ -1,0 +1,17 @@
+pnpm-lock.yaml
+dist
+node_modules
+coverage
+.factory
+.factory-spaces
+.factory-artifacts
+.factory-logs
+.factory-tmp
+docs/normative
+*.tsbuildinfo
+agent.yaml
+eval.yaml
+factory.yaml
+learned-config.yaml
+orchestrator.yaml
+init-slice-a.md

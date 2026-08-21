@@ -14,7 +14,8 @@ export function bootCoordinatorShell(): () => void {
   });
 }
 
-const isDirectRun = process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replaceAll('\\', '/'));
+const isDirectRun =
+  process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replaceAll('\\', '/'));
 if (isDirectRun || process.env['AGENTDB_COORDINATOR_ENTRY'] === '1') {
   bootCoordinatorShell();
 }

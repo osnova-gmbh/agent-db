@@ -43,7 +43,9 @@ describe('role matrix parser', () => {
   });
 
   it('does not invent grants for agentdb_health', async () => {
-    const matrix = JSON.parse(await readFile(join(repoRoot, 'docs', 'db', 'role-matrix.json'), 'utf8'));
+    const matrix = JSON.parse(
+      await readFile(join(repoRoot, 'docs', 'db', 'role-matrix.json'), 'utf8'),
+    );
     const health = matrix.roles.find((role: { name: string }) => role.name === 'agentdb_health');
     expect(health.statedPrivileges).toEqual([]);
   });
