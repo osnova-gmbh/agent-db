@@ -60,6 +60,30 @@ describe('migration input', () => {
     expect(checksumMigrationSql(`${body} `)).not.toBe(lf);
   });
 
+  it('matches a golden SHA-256 digest for a fixed normalized input', () => {
+    // Golden value pinned so a change to the normalization or hashing pipeline
+    // (BOM strip, newline folding, digest casing) is caught deterministically.
+    const body = '-- keep spaces  \nSELECT 1;\n';
+    expect(checksumMigrationSql(body)).toBe(
+      'd95cc302fed9a4508572fb795a28f72d3e1f1a772038935a67e7b4229c4cd2dd',
+    );
+    // The digest is lowercase hex regardless of input casing.
+    expect(checksumMigrationSql(body)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('handles Windows-style path separators in discovery', async () => {
+    const root = await corpus({
+      '000001__first.sql': 'SELECT 1;\n',
+      '000002__second.sql': 'SELECT 2;\n',
+    });
+    // Join with backslashes to emulate a Windows path; discovery must still
+    // resolve the canonical migrations/core corpus and order by sequence.
+    const winRoot = root.replace(/\//g, '\\');
+    const found = discoverCoreMigrations(winRoot);
+    expect(found.map((row) => row.identity)).toEqual(['000001__first', '000002__second']);
+    expect(found[0]?.path).toMatch(/migrations[\\/]core[\\/]000001__first\.sql$/);
+  });
+
   it('discovers ordered files and rejects duplicates, gaps, and malformed names', async () => {
     const ok = await corpus({
       '000002__second.sql': 'SELECT 2;\n',
