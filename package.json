@@ -23,8 +23,8 @@
     "format:check": "prettier --check .",
     "compose": "node scripts/compose.mjs",
     "pgboss:spike": "node scripts/pgboss-spike.mjs",
-    "verify:pristine": "node scripts/verify-pristine.mjs",
-    "verify": "node scripts/verify-pristine.mjs"
+    "verify:pristine": "node scripts/verify-gates.mjs",
+    "verify": "node scripts/verify-gates.mjs"
   },
   "devDependencies": {
     "@types/node": "22.18.0",
