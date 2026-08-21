@@ -8,9 +8,6 @@
       "import": "./dist/main.js"
     }
   },
-  "bin": {
-    "agentdb-api": "./dist/main.js"
-  },
   "files": ["dist"],
   "scripts": {
     "build": "tsc -b",

@@ -8,9 +8,6 @@
       "import": "./dist/main.js"
     }
   },
-  "bin": {
-    "agentdb-coordinator": "./dist/main.js"
-  },
   "files": ["dist"],
   "scripts": {
     "build": "tsc -b",
