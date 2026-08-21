@@ -13,3 +13,15 @@ export {
   type MigrationErrorCode,
   type MigrationErrorSafe,
 } from './errors.js';
+export { CORE_MIGRATION_LOCK_KEYS, acquireCoreMigrationLock } from './lock.js';
+export {
+  LEDGER_TABLE,
+  applyPending,
+  ensureLedger,
+  loadApplied,
+  runCoreMigrations,
+  verifyAppliedPrefix,
+  withMigratorSession,
+  type AppliedMigration,
+  type RunnerResult,
+} from './runner.js';
