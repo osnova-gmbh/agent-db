@@ -36,6 +36,13 @@
       "docker": true
     },
     {
+      "id": "migration-runner-pg17",
+      "class": "docker-pg17",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/migration-runner.test.ts"],
+      "docker": true
+    },
+    {
       "id": "test",
       "class": "test",
       "bin": "vitest",
