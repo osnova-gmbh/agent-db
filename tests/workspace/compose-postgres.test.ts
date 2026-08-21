@@ -53,7 +53,10 @@ describe('docker preflight', () => {
     const missing = join(dir, process.platform === 'win32' ? 'no-docker.exe' : 'no-docker');
     await writeFile(missing, '');
     await expect(
-      preflightDocker({ ...process.env, AGENTDB_DOCKER_BIN: join(dir, 'definitely-missing-docker') }),
+      preflightDocker({
+        ...process.env,
+        AGENTDB_DOCKER_BIN: join(dir, 'definitely-missing-docker'),
+      }),
     ).rejects.toThrow(PREFLIGHT_ERROR);
   });
 });
@@ -63,7 +66,9 @@ describe('compose lifecycle', () => {
     await composeReset({ paths }).catch(() => undefined);
     try {
       const rendered = await composeConfig({ paths });
-      expect(rendered.stdout).toMatch(/postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449/);
+      expect(rendered.stdout).toMatch(
+        /postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449/,
+      );
       await composeUp({ paths });
       const version = await composeQuery('SHOW server_version;', { paths });
       expect(version.stdout).toMatch(/\b17\./);

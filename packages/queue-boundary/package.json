@@ -13,5 +13,8 @@
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "pg-boss": "12.27.0"
   }
 }

@@ -15,3 +15,4 @@ factory.yaml
 learned-config.yaml
 orchestrator.yaml
 init-slice-a.md
+scripts/tmp-*.mjs

@@ -4,5 +4,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts', 'packages/*/src/**/*.test.ts', 'services/*/src/**/*.test.ts'],
     environment: 'node',
+    fileParallelism: false,
+    maxWorkers: 1,
   },
 });

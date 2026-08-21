@@ -20,7 +20,9 @@
     "check:scope": "node scripts/check-scope.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "compose": "node scripts/compose.mjs",
+    "pgboss:spike": "node scripts/pgboss-spike.mjs"
   },
   "devDependencies": {
     "@types/node": "22.18.0",
