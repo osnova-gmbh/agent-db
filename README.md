@@ -43,7 +43,10 @@ This checkout is a Node 22 (`>=22 <23`) pnpm workspace. Host Node 24 will
 install because `.npmrc` sets `engine-strict=false`; that is a local
 tolerance, not a supported runtime.
 
-There is no Compose profile or PostgreSQL 17 image in this baseline yet.
+Local PostgreSQL 17 Compose lives in `infra/compose/` and is driven by
+`node scripts/compose.mjs` (`config`, `up`, `query`, `reset`). The later
+pg-boss task can wire `pnpm compose` to that driver. This profile does
+not create roles, migrations, or runtime service containers.
 `pnpm start` on `@agentdb/api` or `@agentdb/coordinator` only works after
 `pnpm build`. Those packages have no `bin` shims, so a clean install does
 not warn about missing `dist/` entrypoints. Build failures stay visible:
