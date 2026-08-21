@@ -16,11 +16,18 @@
     "test:unit": "vitest run",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
-    "check:roles": "node scripts/check-role-contract.mjs"
+    "check:roles": "node scripts/check-role-contract.mjs",
+    "check:scope": "node scripts/check-scope.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "22.18.0",
+    "eslint": "9.39.1",
+    "prettier": "3.6.2",
     "typescript": "5.8.3",
+    "typescript-eslint": "8.44.0",
     "vitest": "3.2.4"
   }
 }

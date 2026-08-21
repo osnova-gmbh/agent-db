@@ -41,14 +41,14 @@ risk line.
 
 Hierarchical replan exited 0. No sprint contains the fallback risk line.
 
-| Sprint | Tasks | Notes |
-|--------|-------|-------|
-| 1.0 | 8 | Repo, toolchain, Postgres 17, Compose skeleton |
-| 2.0 | 11 | Immutable migrations, checksums, advisory lock |
-| 3.0 | 11 | Roles, grants, core bootstrap only |
-| 4.0 | 7 | Dual pools, pg-boss transport boundary |
-| 5.0 | 7 | API/coordinator shells, probes, OpenAPI, manifest |
-| 6.0 | 10 | Eight Slice A gates as blocking tests |
+| Sprint | Tasks | Notes                                             |
+| ------ | ----- | ------------------------------------------------- |
+| 1.0    | 8     | Repo, toolchain, Postgres 17, Compose skeleton    |
+| 2.0    | 11    | Immutable migrations, checksums, advisory lock    |
+| 3.0    | 11    | Roles, grants, core bootstrap only                |
+| 4.0    | 7     | Dual pools, pg-boss transport boundary            |
+| 5.0    | 7     | API/coordinator shells, probes, OpenAPI, manifest |
+| 6.0    | 10    | Eight Slice A gates as blocking tests             |
 
 Scope checks passed: no `agent_core` / `cogit_saas` / `cogit_rt_*` schema,
 pg-boss stays transport-only, no synchronous `/query`, no Slice B

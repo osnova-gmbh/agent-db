@@ -59,9 +59,17 @@ pnpm install --frozen-lockfile
 pnpm clean
 pnpm build
 pnpm typecheck
+pnpm format:check
+pnpm lint
+pnpm check:scope
 pnpm test
 pnpm import-smoke
 ```
+
+`pnpm check:scope` reuses `scripts/check-role-contract.mjs` and also blocks
+`/query`, `cogit_rt_*`, `cogit_saas`, secret files/literals, semantic queue
+exports, and package-to-service or package-internal imports. CI is
+`.github/workflows/ci.yml`.
 
 ## Workspace
 

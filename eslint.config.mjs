@@ -1,0 +1,45 @@
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '.factory/**',
+      '.factory-spaces/**',
+      '.factory-artifacts/**',
+      'docs/normative/**',
+    ],
+  },
+  ...tseslint.configs.recommended,
+  {
+    files: ['packages/**/*.{ts,js,mjs}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@agentdb/api',
+              message: 'packages must not import services',
+            },
+            {
+              name: '@agentdb/coordinator',
+              message: 'packages must not import services',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/services/**', '*/services/*', '../*/services/**'],
+              message: 'packages must not import the services tree',
+            },
+            {
+              group: ['@agentdb/*/src', '@agentdb/*/src/*'],
+              message: 'import a package public export, not package internals',
+            },
+          ],
+        },
+      ],
+    },
+  },
+);
