@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "reportPath": ".factory-tmp/gate-report.json",
+  "gates": [
+    { "id": "clean", "class": "pristine", "script": "scripts/clean.mjs" },
+    { "id": "format:check", "class": "format", "bin": "prettier", "args": ["--check", "."] },
+    { "id": "lint", "class": "lint", "bin": "eslint", "args": ["."] },
+    { "id": "check:roles", "class": "roles", "script": "scripts/check-role-contract.mjs" },
+    { "id": "check:scope", "class": "scope", "script": "scripts/check-scope.mjs" },
+    { "id": "typecheck", "class": "typescript", "bin": "tsc", "args": ["-b", "--pretty", "false"] },
+    { "id": "build", "class": "typescript", "bin": "tsc", "args": ["-b"] },
+    {
+      "id": "compose-pg17",
+      "class": "docker-pg17",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/compose-postgres.test.ts"],
+      "docker": true
+    },
+    {
+      "id": "pgboss-spike",
+      "class": "docker-pgboss",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/pgboss-spike.test.ts"],
+      "docker": true
+    },
+    {
+      "id": "test",
+      "class": "test",
+      "bin": "vitest",
+      "args": [
+        "run",
+        "tests/workspace/pristine-gates.test.ts",
+        "tests/workspace/role-contract.test.ts",
+        "tests/workspace/static-gates.test.ts",
+        "tests/workspace/shell-lifecycle.test.ts"
+      ]
+    },
+    { "id": "import-smoke", "class": "import", "script": "tests/workspace/import-smoke.mjs" },
+    { "id": "verify:clean-build", "class": "pristine", "script": "scripts/verify-clean-build.mjs" }
+  ]
+}
