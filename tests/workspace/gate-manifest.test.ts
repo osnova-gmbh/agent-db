@@ -40,6 +40,7 @@ describe('gate manifest runner', () => {
       'build',
       'compose-pg17',
       'pgboss-spike',
+      'roles-pg17',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -47,6 +48,7 @@ describe('gate manifest runner', () => {
     expect(manifest.gates.filter((gate) => gate.docker).map((gate) => gate.id)).toEqual([
       'compose-pg17',
       'pgboss-spike',
+      'roles-pg17',
     ]);
   });
 

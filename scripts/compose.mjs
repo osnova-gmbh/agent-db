@@ -92,8 +92,10 @@ export function readComposeEnv(paths = composePaths()) {
   return values;
 }
 
-function composeArgs(paths, extra) {
-  return ['compose', '--env-file', paths.envFile, '-f', paths.composeFile, ...extra];
+function composeArgs(paths, extra, env = process.env) {
+  const project = env.AGENTDB_COMPOSE_PROJECT;
+  const prefix = project ? ['compose', '-p', project] : ['compose'];
+  return [...prefix, '--env-file', paths.envFile, '-f', paths.composeFile, ...extra];
 }
 
 export async function composeConfig(options = {}) {
@@ -101,7 +103,10 @@ export async function composeConfig(options = {}) {
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  return runCommand(dockerBin(env), composeArgs(paths, ['config']), { env, cwd: paths.composeDir });
+  return runCommand(dockerBin(env), composeArgs(paths, ['config'], env), {
+    env,
+    cwd: paths.composeDir,
+  });
 }
 
 export async function composeUp(options = {}) {
@@ -109,7 +114,7 @@ export async function composeUp(options = {}) {
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait']), {
+  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait'], env), {
     env,
     cwd: paths.composeDir,
     timeoutMs: 180_000,
@@ -125,20 +130,11 @@ export async function composeQuery(sql, options = {}) {
   const db = values.POSTGRES_DB || 'agentdb';
   return runCommand(
     dockerBin(env),
-    composeArgs(paths, [
-      'exec',
-      '-T',
-      'postgres',
-      'psql',
-      '-U',
-      user,
-      '-d',
-      db,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-c',
-      sql,
-    ]),
+    composeArgs(
+      paths,
+      ['exec', '-T', 'postgres', 'psql', '-U', user, '-d', db, '-v', 'ON_ERROR_STOP=1', '-c', sql],
+      env,
+    ),
     { env, cwd: paths.composeDir, timeoutMs: 30_000 },
   );
 }
@@ -148,12 +144,12 @@ export async function composeReset(options = {}) {
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  await runCommand(dockerBin(env), composeArgs(paths, ['down', '-v', '--remove-orphans']), {
+  await runCommand(dockerBin(env), composeArgs(paths, ['down', '-v', '--remove-orphans'], env), {
     env,
     cwd: paths.composeDir,
   });
   const values = readComposeEnv(paths);
-  const volume = values.AGENTDB_PG_VOLUME || 'agentdb_pg_data';
+  const volume = env.AGENTDB_PG_VOLUME || values.AGENTDB_PG_VOLUME || 'agentdb_pg_data';
   try {
     await runCommand(dockerBin(env), ['volume', 'inspect', volume], { env, timeoutMs: 10_000 });
     throw new Error(`named volume ${volume} still exists after reset`);
