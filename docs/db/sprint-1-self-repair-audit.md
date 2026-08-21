@@ -12,3 +12,21 @@ task merges they sit on.
 Surrounding merges (`23ac98d` Compose, `b6b0044` static gates, `22c43b89` task tip) keep the real Compose and spike tests. There is no `.skip`, `.todo`, focused `.only`, deleted gate test, or environment-based silent integration bypass in `tests/`.
 
 Missing Docker is a hard `PREFLIGHT_ERROR` in `scripts/compose.mjs`, exercised by injected-bin tests and by the real PG17 / spike suites when Docker is present.
+
+## Gate hardening (this task)
+
+- `scripts/verify-pristine.mjs` runs the full frozen-compatible chain in order
+  (clean, format:check, lint, check:roles, check:scope, typecheck, build, test,
+  import-smoke, verify:clean-build) and then asserts a clean worktree. CI runs
+  `pnpm check:roles` and `pnpm verify:pristine` so the gate list has one source
+  of truth.
+- On Windows, `pnpm`/`npm` are `.cmd` shims that cannot be spawned with
+  `shell:false` (throws `EINVAL`). `verify-pristine.mjs` therefore spawns with
+  `shell: process.platform === 'win32'`; the args are fixed literals from
+  `PRISTINE_STEPS`, so this carries no injection surface. This was the failure
+  that blocked the previous attempt.
+- `infra/compose/compose.spike.yaml` trailing-newline formatting drift fixed at
+  source (not ignored).
+- `tests/workspace/pristine-gates.test.ts` covers step order, CI wiring, the
+  public role scanner command, Docker fail-closed, and absence of
+  skip/todo/only.
