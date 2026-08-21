@@ -21,10 +21,13 @@ Missing Docker is a hard `PREFLIGHT_ERROR` in `scripts/compose.mjs`, exercised b
   `pnpm check:roles` and `pnpm verify:pristine` so the gate list has one source
   of truth.
 - On Windows, `pnpm`/`npm` are `.cmd` shims that cannot be spawned with
-  `shell:false` (throws `EINVAL`). `verify-pristine.mjs` therefore spawns with
-  `shell: process.platform === 'win32'`; the args are fixed literals from
-  `PRISTINE_STEPS`, so this carries no injection surface. This was the failure
-  that blocked the previous attempt.
+  `shell:false` (throws `EINVAL`). Rather than falling back to `shell:true`,
+  `verify-pristine.mjs` resolves each tool's JS entry point (prettier, eslint,
+  tsc, vitest) and invokes it with `process.execPath` and `shell:false` on every
+  platform. This satisfies the portable spawn/execFile argument-array
+  requirement with no shell-injection surface. `verify-clean-build.mjs` uses the
+  same pattern for `tsc`. This was the failure that blocked the previous
+  attempt.
 - `infra/compose/compose.spike.yaml` trailing-newline formatting drift fixed at
   source (not ignored).
 - `tests/workspace/pristine-gates.test.ts` covers step order, CI wiring, the
