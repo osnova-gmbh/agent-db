@@ -113,6 +113,36 @@ describe.skip('hidden', () => {
     expect(rules.has('tautology')).toBe(true);
   });
 
+  it('detects disabled suites and x-style suppression aliases', async () => {
+    const root = await tempTree();
+    await mkdir(join(root, 'tests'), { recursive: true });
+    await writeFile(
+      join(root, 'tests', 'disabled.test.ts'),
+      `
+import { describe, it } from 'vitest';
+describe.only('focused suite', () => {
+  it('runs', () => {});
+});
+describe.todo('planned suite', () => {});
+describe.skipIf(process.env.CI, 'conditional suite', () => {});
+describe.runIf(process.env.SLOW, 'slow suite', () => {});
+xit('legacy xit', () => {});
+xtest('legacy xtest', () => {});
+xdescribe('legacy xdescribe', () => {});
+`,
+    );
+    const hits = await scanAntisuppression({
+      root,
+      skipPolicy: true,
+      allowlist: { version: 1, entries: [] },
+    });
+    const rules = new Set(hits.map((hit) => hit.rule));
+    expect(rules.has('only')).toBe(true);
+    expect(rules.has('skip')).toBe(true);
+    expect(rules.has('todo')).toBe(true);
+    expect(hits.filter((hit) => hit.rule === 'skip')).toHaveLength(5);
+  });
+
   it('allows finally cleanup and negative assertions', async () => {
     const root = await tempTree();
     await mkdir(join(root, 'tests'), { recursive: true });
