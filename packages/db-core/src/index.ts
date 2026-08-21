@@ -10,3 +10,20 @@ export const CORE_SCHEMA = 'core' as const;
 export const CORE_OWNER_ROLE = 'agentdb_owner' as const;
 export const CORE_MIGRATOR_ROLE = 'agentdb_migrator' as const;
 export const EXTENSION_OWNER_ROLE = 'agentdb_extension_owner' as const;
+
+export {
+  EXACT_ROLE_NAMES,
+  FORBIDDEN_ROLE_ALIASES,
+  ROLE_CANARY_ENV,
+  VERIFY_MEMBERSHIP_SQL,
+  VERIFY_ROLE_SQL,
+  assertNoForbiddenAlias,
+  loginPasswordEnv,
+  provisionRoleStatements,
+  quoteIdent,
+  redactSecrets,
+  resolveRolePassword,
+  rolePlan,
+  type ExactRoleName,
+  type RoleAttributes,
+} from './roles/index.js';
