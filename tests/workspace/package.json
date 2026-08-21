@@ -1,0 +1,13 @@
+{
+  "name": "@agentdb/workspace-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@agentdb/api": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
+    "@agentdb/db-core": "workspace:*",
+    "@agentdb/platform-runtime": "workspace:*",
+    "@agentdb/queue-boundary": "workspace:*"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/db-core" },
+    { "path": "packages/platform-runtime" },
+    { "path": "packages/queue-boundary" },
+    { "path": "services/api" },
+    { "path": "services/coordinator" }
+  ]
+}

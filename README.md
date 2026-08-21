@@ -29,6 +29,24 @@ files with a summary:
 
 Slice A execution constraints live in `init-slice-a.md`.
 
+Readable in-repo copies (same bytes as the paths above) live under
+`docs/normative/`. Use them when the cogit-core tree is outside the
+sandbox. They do not replace the normative originals.
+
+## Workspace
+
+Node 22 + pnpm workspaces. Packages: `@agentdb/db-core`,
+`@agentdb/platform-runtime`, `@agentdb/queue-boundary`. Process shells:
+`@agentdb/api`, `@agentdb/coordinator` (SIGTERM only in this commit; no
+readiness, routes, or migrations yet).
+
+```text
+pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
+pnpm test
+```
+
 ## Locked decisions
 
 1. AgentDb is the only durable agent-platform database.
