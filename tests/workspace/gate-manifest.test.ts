@@ -35,6 +35,7 @@ describe('gate manifest runner', () => {
       'lint',
       'check:roles',
       'check:scope',
+      'check:antisuppression',
       'typecheck',
       'build',
       'compose-pg17',

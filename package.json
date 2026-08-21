@@ -18,6 +18,7 @@
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
     "check:roles": "node scripts/check-role-contract.mjs",
     "check:scope": "node scripts/check-scope.mjs",
+    "check:antisuppression": "node scripts/check-antisuppression.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
