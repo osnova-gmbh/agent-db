@@ -18,21 +18,6 @@ export function resolveRolePassword(name: ExactRoleName, env = process.env): str
   return value;
 }
 
-function attrSql(role: ReturnType<typeof rolePlan>[number]): string {
-  const ident = quoteIdent(role.name);
-  return [
-    role.login ? 'LOGIN' : 'NOLOGIN',
-    'NOSUPERUSER',
-    'NOCREATEDB',
-    'NOCREATEROLE',
-    'NOREPLICATION',
-    'NOBYPASSRLS',
-    'INHERIT',
-  ]
-    .map((flag) => `${ident} ${flag}`)
-    .join(' ');
-}
-
 export function provisionRoleStatements(env = process.env): string[] {
   const statements: string[] = [];
   for (const role of rolePlan()) {

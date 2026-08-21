@@ -20,6 +20,15 @@ export const FORBIDDEN_ALIASES = ['agentdb_deploy', 'agentdb_queue'];
 const PRODUCT_ROOTS = ['packages', 'services'];
 const TEXT_EXT = new Set(['.ts', '.js', '.mjs', '.cjs', '.json', '.sql', '.yml', '.yaml', '.md']);
 
+// Canonical role-contract definition files. These are the source of truth for
+// the forbidden aliases (agentdb_deploy, agentdb_queue) and therefore must
+// contain those literal strings. Scanning them would produce false positives,
+// so they are excluded from the product-tree alias scan.
+const ROLE_CONTRACT_FILES = new Set([
+  'packages/db-core/src/roles/plan.ts',
+  'packages/db-core/src/roles/provision.ts',
+]);
+
 function isWordChar(ch) {
   return ch !== undefined && /[A-Za-z0-9_]/.test(ch);
 }
@@ -69,6 +78,7 @@ function shouldScanFile(rel) {
   if (!TEXT_EXT.has(ext)) return false;
   if (posix.startsWith('node_modules/') || posix.includes('/node_modules/')) return false;
   if (posix.startsWith('dist/') || posix.includes('/dist/')) return false;
+  if (ROLE_CONTRACT_FILES.has(posix)) return false;
   return true;
 }
 
