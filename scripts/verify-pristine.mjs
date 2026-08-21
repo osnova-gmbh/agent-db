@@ -27,7 +27,10 @@ function run(bin, args) {
     const child = spawn(bin, args, {
       cwd: repoRoot,
       env: process.env,
-      shell: false,
+      // pnpm/npm are .cmd shims on Windows and cannot be spawned with
+      // shell:false (EINVAL). The args are fixed literals from PRISTINE_STEPS,
+      // so shell:true on Windows carries no injection surface.
+      shell: process.platform === 'win32',
       windowsHide: true,
       stdio: 'inherit',
     });
