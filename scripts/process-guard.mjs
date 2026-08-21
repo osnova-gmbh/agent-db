@@ -19,6 +19,19 @@ export function killTree(pid) {
   if (!pid || !pidAlive(pid)) {
     return;
   }
+  if (process.platform === 'win32') {
+    // Windows has no POSIX signals. `taskkill /T /F` terminates the process
+    // and its entire descendant tree, which is the portable tree-kill here.
+    const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      encoding: 'utf8',
+      shell: false,
+      windowsHide: true,
+    });
+    if (result.status !== 0 && pidAlive(pid)) {
+      throw new Error(`taskkill failed to terminate tree ${pid}: ${result.stderr.trim()}`);
+    }
+    return;
+  }
   try {
     process.kill(pid, 'SIGKILL');
   } catch (err) {

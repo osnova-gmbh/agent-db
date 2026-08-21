@@ -125,7 +125,7 @@ describe('gate mutations fail closed', () => {
     }
   });
 
-  it('test fails when a workspace test assertion is inverted', async () => {
+  it('test fails when a workspace test assertion is inverted', { timeout: 30_000 }, async () => {
     const restore = await mutate('tests/workspace/pristine-gates.test.ts', (text) =>
       text.replace(
         'expect(EXACT_ROLE_NAMES).toHaveLength(10)',

@@ -156,11 +156,13 @@ describe('service process shells', () => {
     it(`repeats ${shell.name} start/stop without leaking pids or compose containers`, async () => {
       const beforePids = new Set<number>();
       const beforeCompose = snapshotComposeContainers();
+      const seenPids = new Set<number>();
       for (let i = 0; i < 2; i += 1) {
         const child = spawnShell(shell.entry);
         const pid = child.pid;
         expect(pid).toBeDefined();
         tracked.add(pid!);
+        seenPids.add(pid!);
         await waitForLine(child, /"event":"startup"/, SHUTDOWN_TIMEOUT_MS);
         requestStop(child, pid!);
         await waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
@@ -168,7 +170,8 @@ describe('service process shells', () => {
         expect(pidAlive(pid!)).toBe(false);
         tracked.delete(pid!);
       }
-      expect(leakedPids(beforePids, new Set(tracked))).toEqual([]);
+      // Every pid we spawned across all cycles must be gone; none may survive.
+      expect(leakedPids(beforePids, seenPids)).toEqual([]);
       expect(leakedComposeContainers(beforeCompose, snapshotComposeContainers())).toEqual([]);
     }, 60_000);
   }
@@ -187,5 +190,48 @@ describe('service process shells', () => {
     killTree(leaked.pid!);
     tracked.delete(leaked.pid!);
     expect(pidAlive(leaked.pid!)).toBe(false);
+  });
+
+  it('killTree terminates a descendant process tree, not just the parent', async () => {
+    // Parent spawns a grandchild that keeps running; both must die on killTree.
+    const parent = spawn(
+      process.execPath,
+      [
+        '-e',
+        'const {spawn}=require("node:child_process");' +
+          'const g=spawn(process.execPath,["-e","setInterval(()=>{},1<<30)"],{stdio:"ignore"});' +
+          'console.log("grandchild="+g.pid);' +
+          'setInterval(()=>{},1<<30);',
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'], shell: false, windowsHide: true },
+    );
+    const pid = parent.pid;
+    expect(pid).toBeDefined();
+    tracked.add(pid!);
+    const grandchild = await new Promise<number>((resolve, reject) => {
+      let buf = '';
+      const timer = setTimeout(() => reject(new Error('no grandchild pid')), 10_000);
+      parent.stdout?.on('data', (chunk) => {
+        buf += chunk.toString('utf8');
+        const m = buf.match(/grandchild=(\d+)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(Number(m[1]));
+        }
+      });
+      parent.once('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+    tracked.add(grandchild);
+    expect(pidAlive(pid!)).toBe(true);
+    expect(pidAlive(grandchild)).toBe(true);
+
+    killTree(pid!);
+    tracked.delete(pid!);
+    tracked.delete(grandchild);
+    expect(pidAlive(pid!)).toBe(false);
+    expect(pidAlive(grandchild)).toBe(false);
   });
 });
