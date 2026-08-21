@@ -2,3 +2,7 @@ packages:
   - packages/*
   - services/*
   - tests/*
+
+approveBuilds: true
+
+approveBuildsPackages: esbuild
