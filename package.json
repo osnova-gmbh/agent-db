@@ -13,7 +13,7 @@
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
     "test:unit": "vitest run",
-    "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node ../../scripts/import-smoke.mjs"
+    "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "22.18.0",
