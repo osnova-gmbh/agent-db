@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+const TSC = join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
 function run(command, args) {
   const result = spawnSync(command, args, {
     cwd: repoRoot,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: false,
   });
   if (result.status !== 0) {
     throw new Error(`${command} ${args.join(' ')} exited ${result.status ?? 'null'}`);
@@ -23,12 +24,12 @@ if (existsSync(distSample)) {
   throw new Error('clean left packages/db-core/dist/index.js in place');
 }
 
-run('pnpm', ['exec', 'tsc', '-b']);
+run(process.execPath, [TSC, '-b']);
 if (!existsSync(distSample)) {
   throw new Error('tsc -b did not emit packages/db-core/dist/index.js');
 }
 
-run('pnpm', ['exec', 'tsc', '-b']);
+run(process.execPath, [TSC, '-b']);
 if (!existsSync(distSample)) {
   throw new Error('incremental tsc -b removed packages/db-core/dist/index.js');
 }

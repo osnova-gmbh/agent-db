@@ -3,18 +3,39 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const pnpmBin = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+
+// Resolve each tool's JS entry point so we can spawn it with `process.execPath`
+// and `shell:false` on every platform. pnpm/npm are `.cmd` shims on Windows and
+// cannot be spawned with shell:false (EINVAL); invoking the underlying JS entry
+// directly is portable and carries no shell-injection surface.
+const nodeBin = (rel) => join(repoRoot, 'node_modules', ...rel.split('/'));
+const PRETTIER = nodeBin('prettier/bin/prettier.cjs');
+const ESLINT = nodeBin('eslint/bin/eslint.js');
+const TSC = nodeBin('typescript/bin/tsc');
+const VITEST = nodeBin('vitest/vitest.mjs');
 
 export const PRISTINE_STEPS = [
   { name: 'clean', bin: process.execPath, args: [join(repoRoot, 'scripts', 'clean.mjs')] },
-  { name: 'format:check', bin: pnpmBin, args: ['format:check'] },
-  { name: 'lint', bin: pnpmBin, args: ['lint'] },
-  { name: 'check:roles', bin: pnpmBin, args: ['check:roles'] },
-  { name: 'check:scope', bin: pnpmBin, args: ['check:scope'] },
-  { name: 'typecheck', bin: pnpmBin, args: ['typecheck'] },
-  { name: 'build', bin: pnpmBin, args: ['build'] },
-  { name: 'test', bin: pnpmBin, args: ['test'] },
-  { name: 'import-smoke', bin: pnpmBin, args: ['import-smoke'] },
+  { name: 'format:check', bin: process.execPath, args: [PRETTIER, '--check', '.'] },
+  { name: 'lint', bin: process.execPath, args: [ESLINT, '.'] },
+  {
+    name: 'check:roles',
+    bin: process.execPath,
+    args: [join(repoRoot, 'scripts', 'check-role-contract.mjs')],
+  },
+  {
+    name: 'check:scope',
+    bin: process.execPath,
+    args: [join(repoRoot, 'scripts', 'check-scope.mjs')],
+  },
+  { name: 'typecheck', bin: process.execPath, args: [TSC, '-b', '--pretty', 'false'] },
+  { name: 'build', bin: process.execPath, args: [TSC, '-b'] },
+  { name: 'test', bin: process.execPath, args: [VITEST, 'run'] },
+  {
+    name: 'import-smoke',
+    bin: process.execPath,
+    args: [join(repoRoot, 'tests', 'workspace', 'import-smoke.mjs')],
+  },
   {
     name: 'verify:clean-build',
     bin: process.execPath,
@@ -27,10 +48,7 @@ function run(bin, args) {
     const child = spawn(bin, args, {
       cwd: repoRoot,
       env: process.env,
-      // pnpm/npm are .cmd shims on Windows and cannot be spawned with
-      // shell:false (EINVAL). The args are fixed literals from PRISTINE_STEPS,
-      // so shell:true on Windows carries no injection surface.
-      shell: process.platform === 'win32',
+      shell: false,
       windowsHide: true,
       stdio: 'inherit',
     });
