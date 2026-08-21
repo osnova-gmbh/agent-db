@@ -25,7 +25,8 @@
     "compose": "node scripts/compose.mjs",
     "pgboss:spike": "node scripts/pgboss-spike.mjs",
     "verify:pristine": "node scripts/verify-pristine.mjs",
-    "verify": "node scripts/verify-pristine.mjs"
+    "verify": "node scripts/verify-pristine.mjs",
+    "gate:slice-a": "node scripts/gate-slice-a.mjs"
   },
   "devDependencies": {
     "@types/node": "22.18.0",

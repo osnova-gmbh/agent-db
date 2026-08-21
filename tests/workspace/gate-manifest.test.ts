@@ -42,6 +42,8 @@ describe('gate manifest runner', () => {
       'pgboss-spike',
       'roles-pg17',
       'migration-runner-pg17',
+      'queue-audit-pg17',
+      'gate:slice-a',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -51,6 +53,7 @@ describe('gate manifest runner', () => {
       'pgboss-spike',
       'roles-pg17',
       'migration-runner-pg17',
+      'queue-audit-pg17',
     ]);
   });
 

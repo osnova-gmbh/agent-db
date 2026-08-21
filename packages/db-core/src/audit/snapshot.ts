@@ -1,0 +1,238 @@
+export type RoleSnapshot = {
+  name: string;
+  login: boolean;
+  superuser: boolean;
+  createdb: boolean;
+  createrole: boolean;
+  replication: boolean;
+  bypassrls: boolean;
+};
+
+export type MembershipSnapshot = {
+  member: string;
+  role: string;
+};
+
+export type OwnerSnapshot = {
+  kind: 'schema' | 'table';
+  schema: string;
+  name: string;
+  owner: string;
+};
+
+export type PrivilegeSnapshot = {
+  grantee: string;
+  schema: string;
+  name: string;
+  privilege: string;
+};
+
+export type DefaultPrivilegeSnapshot = {
+  owner: string;
+  schema: string;
+  grantee: string;
+  privilege: string;
+  kind: string;
+};
+
+export type SecuritySnapshot = {
+  roles: RoleSnapshot[];
+  memberships: MembershipSnapshot[];
+  owners: OwnerSnapshot[];
+  privileges: PrivilegeSnapshot[];
+  defaultPrivileges: DefaultPrivilegeSnapshot[];
+};
+
+const RUNTIME_ROLES = [
+  'agentdb_api',
+  'agentdb_queue_api',
+  'agentdb_coordinator',
+  'agentdb_queue_coordinator',
+  'agentdb_health',
+] as const;
+
+const OWNER_ROLES = ['agentdb_owner', 'agentdb_queue_owner'] as const;
+
+const CORE_ROLES = [
+  'agentdb_owner',
+  'agentdb_migrator',
+  'agentdb_extension_owner',
+  'agentdb_api',
+  'agentdb_coordinator',
+  'agentdb_health',
+] as const;
+
+const QUEUE_ROLES = [
+  'agentdb_queue_owner',
+  'agentdb_queue_migrator',
+  'agentdb_queue_api',
+  'agentdb_queue_coordinator',
+] as const;
+
+export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {
+  const sortBy = <T>(rows: T[], keys: (keyof T)[]) =>
+    [...rows].sort((a, b) =>
+      keys.map((key) => String(a[key]).localeCompare(String(b[key]))).find((n) => n !== 0) ?? 0,
+    );
+  return {
+    roles: sortBy(input.roles, ['name']),
+    memberships: sortBy(input.memberships, ['member', 'role']),
+    owners: sortBy(input.owners, ['kind', 'schema', 'name', 'owner']),
+    privileges: sortBy(input.privileges, ['grantee', 'schema', 'name', 'privilege']),
+    defaultPrivileges: sortBy(input.defaultPrivileges ?? [], [
+      'owner',
+      'schema',
+      'grantee',
+      'privilege',
+      'kind',
+    ]),
+  };
+}
+
+/**
+ * Compute the transitive membership closure: member -> every role reachable
+ * through zero or more intermediate memberships. A runtime role that reaches an
+ * owner role through any path inherits owner authority and must be rejected.
+ */
+function transitiveMembershipClosure(
+  memberships: MembershipSnapshot[],
+): Map<string, Set<string>> {
+  const graph = new Map<string, string[]>();
+  for (const row of memberships) {
+    const list = graph.get(row.member) ?? [];
+    list.push(row.role);
+    graph.set(row.member, list);
+  }
+  const closure = new Map<string, Set<string>>();
+  for (const member of graph.keys()) {
+    const seen = new Set<string>();
+    const stack = [...(graph.get(member) ?? [])];
+    while (stack.length > 0) {
+      const role = stack.pop();
+      if (role === undefined) break;
+      if (seen.has(role)) continue;
+      seen.add(role);
+      const next = graph.get(role);
+      if (next) {
+        stack.push(...next);
+      }
+    }
+    closure.set(member, seen);
+  }
+  return closure;
+}
+
+export function assertSecurityInvariants(snapshot: SecuritySnapshot): void {
+  for (const role of snapshot.roles) {
+    if (role.superuser || role.bypassrls || role.createdb || role.createrole || role.replication) {
+      throw new Error(`privilege widening on ${role.name}`);
+    }
+  }
+  for (const owner of snapshot.owners) {
+    if ((RUNTIME_ROLES as readonly string[]).includes(owner.owner)) {
+      throw new Error(`runtime role owns ${owner.schema}.${owner.name}`);
+    }
+  }
+  const closure = transitiveMembershipClosure(snapshot.memberships);
+  for (const [member, roles] of closure) {
+    if (!(RUNTIME_ROLES as readonly string[]).includes(member)) continue;
+    for (const role of roles) {
+      if ((OWNER_ROLES as readonly string[]).includes(role)) {
+        throw new Error(`runtime transitive membership in owner: ${member} -> ${role}`);
+      }
+    }
+  }
+  for (const priv of snapshot.privileges) {
+    if ((CORE_ROLES as readonly string[]).includes(priv.grantee) && priv.schema === 'pgboss') {
+      throw new Error(`core role ${priv.grantee} has ${priv.privilege} on pgboss`);
+    }
+    if ((QUEUE_ROLES as readonly string[]).includes(priv.grantee) && priv.schema === 'core') {
+      throw new Error(`queue role ${priv.grantee} has ${priv.privilege} on core`);
+    }
+  }
+  for (const dp of snapshot.defaultPrivileges) {
+    if (dp.grantee === 'public') {
+      throw new Error(`default privilege to PUBLIC on ${dp.schema}`);
+    }
+    if ((RUNTIME_ROLES as readonly string[]).includes(dp.grantee)) {
+      throw new Error(`default privilege to runtime role ${dp.grantee}`);
+    }
+  }
+  const publicCreate = snapshot.privileges.find(
+    (row) =>
+      row.grantee === 'public' &&
+      row.schema === 'public' &&
+      row.name === 'public' &&
+      row.privilege === 'CREATE',
+  );
+  if (publicCreate) {
+    throw new Error('PUBLIC can CREATE in schema public');
+  }
+}
+
+export const SECURITY_SNAPSHOT_QUERIES = {
+  roles: `
+SELECT r.rolname AS name, r.rolcanlogin AS login, r.rolsuper AS superuser,
+       r.rolcreatedb AS createdb, r.rolcreaterole AS createrole,
+       r.rolreplication AS replication, r.rolbypassrls AS bypassrls
+FROM pg_roles r
+WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+ORDER BY 1;
+`,
+  memberships: `
+SELECT m.rolname AS member, r.rolname AS role
+FROM pg_auth_members am
+JOIN pg_roles m ON m.oid = am.member
+JOIN pg_roles r ON r.oid = am.roleid
+WHERE m.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+ORDER BY 1, 2;
+`,
+  owners: `
+SELECT 'schema'::text AS kind, n.nspname AS schema, n.nspname AS name, r.rolname AS owner
+FROM pg_namespace n
+JOIN pg_roles r ON r.oid = n.nspowner
+WHERE n.nspname IN ('core', 'pgboss')
+UNION ALL
+SELECT 'table', n.nspname, c.relname, r.rolname
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_roles r ON r.oid = c.relowner
+WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
+ORDER BY 1, 2, 3;
+`,
+  privileges: `
+SELECT grantee.rolname AS grantee, n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
+FROM pg_namespace n
+CROSS JOIN LATERAL aclexplode(n.nspacl) AS p
+JOIN pg_roles grantee ON grantee.oid = p.grantee
+WHERE n.nspname IN ('core', 'pgboss', 'public')
+UNION ALL
+SELECT grantee.rolname, n.nspname, c.relname, p.privilege_type
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(c.relacl) AS p
+JOIN pg_roles grantee ON grantee.oid = p.grantee
+WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
+ORDER BY 1, 2, 3, 4;
+`,
+  defaultPrivileges: `
+SELECT r.rolname AS owner, COALESCE(n.nspname, '') AS schema,
+       grantee.rolname AS grantee, p.privilege_type AS privilege,
+       CASE d.defaclobjtype
+         WHEN 'r' THEN 'table'
+         WHEN 'S' THEN 'sequence'
+         WHEN 'f' THEN 'function'
+         WHEN 'n' THEN 'schema'
+         WHEN 'T' THEN 'type'
+         ELSE d.defaclobjtype
+       END AS kind
+FROM pg_default_acl d
+JOIN pg_roles r ON r.oid = d.defaclrole
+LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
+CROSS JOIN LATERAL aclexplode(d.defaclacl) AS p
+JOIN pg_roles grantee ON grantee.oid = p.grantee
+WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+   OR n.nspname IN ('core', 'pgboss')
+ORDER BY 1, 2, 3, 4, 5;
+`,
+} as const;

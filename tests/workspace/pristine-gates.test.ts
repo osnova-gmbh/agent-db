@@ -45,6 +45,8 @@ describe('pristine gate contract', () => {
       'pgboss-spike',
       'roles-pg17',
       'migration-runner-pg17',
+      'queue-audit-pg17',
+      'gate:slice-a',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -83,6 +85,8 @@ describe('pristine gate contract', () => {
       'tests/workspace/gate-manifest.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/migration-runner.test.ts',
+      'tests/workspace/security-audit.test.ts',
+      'tests/workspace/queue-install.test.ts',
     ];
     for (const rel of sources) {
       const text = await readFile(join(repoRoot, rel), 'utf8');

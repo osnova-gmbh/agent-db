@@ -48,3 +48,22 @@ export {
   type ExactRoleName,
   type RoleAttributes,
 } from './roles/index.js';
+
+export {
+  BOOTSTRAP_CORE_TABLES,
+  CORE_RUNTIME_USAGE_ROLES,
+  databaseHardenStatements,
+} from './bootstrap/index.js';
+
+export {
+  SECURITY_SNAPSHOT_QUERIES,
+  assertSecurityInvariants,
+  normalizeSecuritySnapshot,
+  type DefaultPrivilegeSnapshot,
+  type MembershipSnapshot,
+  type OwnerSnapshot,
+  type PrivilegeSnapshot,
+  type RoleSnapshot,
+  type SecuritySnapshot,
+} from './audit/index.js';
+
