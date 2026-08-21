@@ -1,5 +1,0 @@
-unknown shorthand flag: 'e' in -e
-
-Usage:  docker manifest inspect [OPTIONS] [MANIFEST_LIST] MANIFEST
-
-Run 'docker manifest inspect --help' for more information
