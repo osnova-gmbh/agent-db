@@ -77,7 +77,8 @@ scanned.
 - `scripts/check-antisuppression.mjs` — AST scanner + policy baseline checks.
 - `tests/workspace/antisuppression.test.ts` — behavioral fixtures: bad
   fixtures for every rule fail, legitimate `finally` cleanup and negative
-  assertions pass, a bounded allowlist entry is honored, and removal of a
+  assertions pass, suppression words in normative prose under `docs/` are
+  not flagged, a bounded allowlist entry is honored, and removal of a
   required CI/manifest gate is detected.
 - `scripts/gate-manifest.json` — registered the `check:antisuppression` gate
   and added the scanner test to the `test` gate.

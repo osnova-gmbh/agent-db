@@ -174,6 +174,32 @@ describe('ok', () => {
     expect(hits).toEqual([]);
   });
 
+  it('does not flag suppression words in normative prose under docs/', async () => {
+    const root = await tempTree();
+    await mkdir(join(root, 'docs', 'normative'), { recursive: true });
+    await writeFile(
+      join(root, 'docs', 'normative', 'runbook.md'),
+      [
+        '# Slice A runbook',
+        '',
+        'A maintainer may call `it.skip` or `describe.only` to park a flaky test.',
+        'The gate rejects `expect(true).toBe(true)` tautologies and empty `catch`',
+        'blocks that swallow failures. Do not weaken the lint or coverage policy.',
+        '',
+        '```ts',
+        'it.skip("parked", () => {});',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    const hits = scanAntisuppression({
+      root,
+      skipPolicy: true,
+      allowlist: { version: 1, entries: [] },
+    });
+    expect(hits).toEqual([]);
+  });
+
   it('honors an explicit bounded allowlist entry', async () => {
     const root = await tempTree();
     await mkdir(join(root, 'tests'), { recursive: true });
