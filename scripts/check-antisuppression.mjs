@@ -120,10 +120,7 @@ function scanSource(file, text, root, hits) {
   function visit(node) {
     if (ts.isCallExpression(node)) {
       const name = calleeName(node.expression);
-      if (
-        /\.(skip|todo|only|skipIf|runIf)$/.test(name) ||
-        /^(xit|xtest|xdescribe)$/.test(name)
-      ) {
+      if (/\.(skip|todo|only|skipIf|runIf)$/.test(name) || /^(xit|xtest|xdescribe)$/.test(name)) {
         const rule =
           name.endsWith('.only') || (name.startsWith('x') && name.includes('only'))
             ? 'only'

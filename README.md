@@ -56,15 +56,37 @@ clean-build, and it fails if `git status` is dirty afterward.
 
 Representative success line:
 
-```text
+```illustrative
 pristine verification ok
 ```
 
 `@agentdb/api` and `@agentdb/coordinator` are non-serving process shells.
 After `pnpm build`, `pnpm --filter @agentdb/api start` (or coordinator)
-prints one JSON startup line, stays running until SIGINT/SIGTERM, then
+prints one JSON startup line, stays running until a stop request, then
 prints one JSON shutdown line and exits 0. They do not accept HTTP,
 open database pools, or advertise readiness.
+
+```json
+{"event":"startup","service":"api","state":"running","serving":false}
+{"event":"shutdown","service":"api","state":"stopped","serving":false}
+```
+
+Stop behavior: a real console Ctrl+C delivers SIGINT. On Windows, a hidden
+child spawned with `shell:false` does not receive SIGINT, so tests and
+automation send the IPC control message `shutdown` (same `stop()` path).
+Do not assume POSIX SIGTERM semantics.
+
+Local PostgreSQL 17 (placeholders only, no roles or migrations):
+
+```text
+node scripts/compose.mjs up
+node scripts/compose.mjs query "select version(), current_database(), current_user"
+node scripts/compose.mjs reset
+```
+
+If the host `pnpm` binary is Node 24 while `engines` asks for Node 22,
+every script prints `Unsupported engine: wanted: {"node":">=22 <23"}`.
+That warning is expected under `.npmrc` `engine-strict=false`.
 
 If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
 `pnpm clean`. Individual scripts (`compose`, `pgboss:spike`,
