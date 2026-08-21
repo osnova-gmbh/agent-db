@@ -53,4 +53,5 @@ Old Factory sprint plans that invent `agentdb_deploy` or a merged
 
 - `docs/db/role-matrix.json` — exact ten-role set
 - `docs/db/role-matrix.md` — readable companion
+- `docs/db/role-provisioning.md` — idempotent provisioning + real PG17 verification
 - `scripts/check-role-contract.mjs` — parser + alias scanner
