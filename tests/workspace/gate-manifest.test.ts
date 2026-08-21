@@ -125,8 +125,11 @@ describe('gate mutations fail closed', () => {
   });
 
   it('test fails when a workspace test assertion is inverted', async () => {
-    const restore = await mutate('tests/workspace/role-contract.test.ts', (text) =>
-      text.replace('toHaveLength(10)', 'toHaveLength(0)'),
+    const restore = await mutate('tests/workspace/pristine-gates.test.ts', (text) =>
+      text.replace(
+        'expect(EXACT_ROLE_NAMES).toHaveLength(10)',
+        'expect(EXACT_ROLE_NAMES).toHaveLength(0)',
+      ),
     );
     try {
       const gate = loadGateManifest().gates.find((item) => item.id === 'test');
