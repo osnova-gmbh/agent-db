@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   MIGRATION_EXIT,
@@ -82,6 +82,18 @@ describe('migration input', () => {
     const found = discoverCoreMigrations(winRoot);
     expect(found.map((row) => row.identity)).toEqual(['000001__first', '000002__second']);
     expect(found[0]?.path).toMatch(/migrations[\\/]core[\\/]000001__first\.sql$/);
+  });
+
+  it('prefers an existing root when backslashes are valid filename characters', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'agentdb-mig-root-'));
+    fixtures.add(parent);
+    const root = join(parent, sep === '/' ? 'literal\\root' : 'literal-root');
+    await mkdir(join(root, 'migrations', 'core'), { recursive: true });
+    await writeFile(join(root, 'migrations', 'core', '000001__first.sql'), 'SELECT 1;\n');
+
+    const found = discoverCoreMigrations(root);
+
+    expect(found.map((row) => row.identity)).toEqual(['000001__first']);
   });
 
   it('discovers ordered files and rejects duplicates, gaps, and malformed names', async () => {

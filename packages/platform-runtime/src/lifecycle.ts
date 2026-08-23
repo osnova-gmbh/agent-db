@@ -48,10 +48,6 @@ export function runProcessShell(options: {
 }): () => void {
   const proc = options.proc ?? process;
   const stdout = options.stdout ?? proc.stdout;
-  emitLifecycleEvent(
-    { event: 'startup', service: options.service, state: 'running', serving: false },
-    stdout,
-  );
 
   let keepAlive: ReturnType<typeof setInterval> | undefined;
   if (options.hold) {
@@ -59,23 +55,29 @@ export function runProcessShell(options: {
   }
 
   let stopped = false;
+  let uninstall = (): void => undefined;
   const stop = async (): Promise<void> => {
     if (stopped) {
       return;
     }
     stopped = true;
-    if (keepAlive) {
-      clearInterval(keepAlive);
-      keepAlive = undefined;
-    }
-    await options.onStop?.();
-    emitLifecycleEvent(
-      { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
-      stdout,
-    );
-    proc.exitCode = 0;
-    if (options.hold) {
-      proc.exit(0);
+    let exitCode = 0;
+    try {
+      await options.onStop?.();
+    } catch {
+      exitCode = 1;
+    } finally {
+      emitLifecycleEvent(
+        { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
+        stdout,
+      );
+      uninstall();
+      proc.off('message', onIpc);
+      if (keepAlive) {
+        clearInterval(keepAlive);
+        keepAlive = undefined;
+      }
+      proc.exitCode = exitCode;
     }
   };
 
@@ -86,12 +88,16 @@ export function runProcessShell(options: {
   };
   proc.on('message', onIpc);
 
-  const uninstall = installProcessShutdown(
+  uninstall = installProcessShutdown(
     () => {
       void stop();
     },
     ['SIGTERM', 'SIGINT'],
     proc,
+  );
+  emitLifecycleEvent(
+    { event: 'startup', service: options.service, state: 'running', serving: false },
+    stdout,
   );
   return () => {
     uninstall();

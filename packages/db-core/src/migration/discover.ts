@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, sep } from 'node:path';
 import { checksumMigrationSql } from './normalize.js';
 import { MigrationInputError } from './errors.js';
 
@@ -34,7 +34,9 @@ export function parseMigrationFilename(filename: string): { sequence: number; sl
 }
 
 export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
-  const dir = join(root, 'migrations', 'core');
+  const originalDir = join(root, 'migrations', 'core');
+  const normalizedRoot = root.replaceAll(sep === '/' ? '\\' : '/', sep);
+  const dir = existsSync(originalDir) ? originalDir : join(normalizedRoot, 'migrations', 'core');
   let names: string[];
   try {
     names = readdirSync(dir).filter((name) => name !== 'README.md' && !name.startsWith('.'));

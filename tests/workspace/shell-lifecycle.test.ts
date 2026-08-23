@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { runProcessShell } from '../../packages/platform-runtime/src/lifecycle.ts';
 import {
   SHUTDOWN_TIMEOUT_MS,
   killTree,
@@ -102,6 +104,48 @@ afterEach(() => {
 });
 
 describe('service process shells', () => {
+  it('installs the SIGINT handler before announcing startup', async () => {
+    const proc = new EventEmitter() as unknown as NodeJS.Process;
+    const events: string[] = [];
+    const stdout = {
+      write(chunk: string) {
+        events.push(chunk);
+        if (chunk.includes('"event":"startup"')) {
+          proc.emit('SIGINT');
+        }
+      },
+    };
+
+    runProcessShell({ service: 'api', proc, stdout });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(events.map((line) => JSON.parse(line))).toEqual([
+      { event: 'startup', service: 'api', state: 'running', serving: false },
+      { event: 'shutdown', service: 'api', state: 'stopped', serving: false },
+    ]);
+    expect(proc.exitCode).toBe(0);
+  });
+
+  it('cleans up handlers and exits unsuccessfully when shutdown rejects', async () => {
+    const proc = new EventEmitter() as unknown as NodeJS.Process;
+    const events: string[] = [];
+    runProcessShell({
+      service: 'coordinator',
+      proc,
+      stdout: { write: (chunk) => events.push(chunk) },
+      onStop: () => Promise.reject(new Error('stop failed')),
+    });
+
+    proc.emit('SIGINT');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(events.at(-1)).toContain('"event":"shutdown"');
+    expect(proc.listenerCount('SIGINT')).toBe(0);
+    expect(proc.listenerCount('SIGTERM')).toBe(0);
+    expect(proc.listenerCount('message')).toBe(0);
+    expect(proc.exitCode).toBe(1);
+  });
+
   it('documents pnpm verify as the first-run command', async () => {
     const readme = await readFile(join(repoRoot, 'README.md'), 'utf8');
     const pkg = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')) as {
@@ -137,15 +181,17 @@ describe('service process shells', () => {
       });
       expect(pidAlive(pid!)).toBe(true);
 
+      const shutdownLine = waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
+      const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
       requestStop(child, pid!);
-      const shutdown = await waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
+      const shutdown = await shutdownLine;
       expect(JSON.parse(shutdown)).toMatchObject({
         event: 'shutdown',
         service: shell.name,
         state: 'stopped',
         serving: false,
       });
-      const code = await waitExit(child, SHUTDOWN_TIMEOUT_MS);
+      const code = await exited;
       expect(code).toBe(0);
       expect(pidAlive(pid!)).toBe(false);
       tracked.delete(pid!);
@@ -164,9 +210,11 @@ describe('service process shells', () => {
         tracked.add(pid!);
         seenPids.add(pid!);
         await waitForLine(child, /"event":"startup"/, SHUTDOWN_TIMEOUT_MS);
+        const shutdown = waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
+        const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
         requestStop(child, pid!);
-        await waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
-        expect(await waitExit(child, SHUTDOWN_TIMEOUT_MS)).toBe(0);
+        await shutdown;
+        expect(await exited).toBe(0);
         expect(pidAlive(pid!)).toBe(false);
         tracked.delete(pid!);
       }

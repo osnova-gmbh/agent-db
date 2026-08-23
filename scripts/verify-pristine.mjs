@@ -182,6 +182,6 @@ if (isMain) {
   const only = onlyFlag >= 0 ? process.argv[onlyFlag + 1] : undefined;
   runGateVerification({ only }).catch((err) => {
     process.stderr.write(`${err instanceof Error ? err.message : err}\n`);
-    process.exit(1);
+    process.exitCode = 1;
   });
 }

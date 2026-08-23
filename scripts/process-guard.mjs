@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 export const COMPOSE_PROJECT = 'agentdb-slice-a';
 export const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -7,12 +8,58 @@ export function pidAlive(pid) {
   if (!pid) {
     return false;
   }
+  if (process.platform === 'linux') {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const state = stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3);
+      if (state === 'Z') {
+        return false;
+      }
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+        return false;
+      }
+    }
+  }
   try {
     process.kill(pid, 0);
     return true;
   } catch {
     return false;
   }
+}
+
+function posixProcessTree(pid) {
+  const result = spawnSync('ps', ['-eo', 'pid=,ppid='], {
+    encoding: 'utf8',
+    shell: false,
+    windowsHide: true,
+  });
+  if (result.status !== 0) {
+    return [pid];
+  }
+  const children = new Map();
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const [childText, parentText] = line.trim().split(/\s+/);
+    const child = Number(childText);
+    const parent = Number(parentText);
+    if (!Number.isInteger(child) || !Number.isInteger(parent)) {
+      continue;
+    }
+    const siblings = children.get(parent) ?? [];
+    siblings.push(child);
+    children.set(parent, siblings);
+  }
+  const tree = [];
+  const visit = (parent) => {
+    for (const child of children.get(parent) ?? []) {
+      visit(child);
+      tree.push(child);
+    }
+  };
+  visit(pid);
+  tree.push(pid);
+  return tree;
 }
 
 export function killTree(pid) {
@@ -32,13 +79,15 @@ export function killTree(pid) {
     }
     return;
   }
-  try {
-    process.kill(pid, 'SIGKILL');
-  } catch (err) {
-    if (err && typeof err === 'object' && 'code' in err && err.code === 'ESRCH') {
-      return;
+  for (const target of posixProcessTree(pid)) {
+    try {
+      process.kill(target, 'SIGKILL');
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'ESRCH') {
+        continue;
+      }
+      throw err;
     }
-    throw err;
   }
 }
 
