@@ -163,7 +163,7 @@ test("candidate code cannot read or replace the scenario oracle and runner", () 
   );
   assert.match(workflow, /--user pwuser/);
   assert.match(workflow, /--shm-size 1gb/);
-  assert.match(workflow, /--tmpfs \/repo:rw,nosuid,nodev,size=2g,uid=1000,gid=1000/);
+  assert.match(workflow, /--tmpfs \/repo:rw,exec,nosuid,nodev,size=2g,uid=1000,gid=1000/);
   assert.match(workflow, /--user 1000:1000/);
   assert.match(runner, /context\.route\("\*\*\/\*"/);
   assert.match(runner, /context\.routeWebSocket/);

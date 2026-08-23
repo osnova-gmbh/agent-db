@@ -877,7 +877,7 @@ jobs:
             --memory 4g \
             --read-only \
             --tmpfs /tmp:rw,nosuid,size=512m \
-            --tmpfs /repo:rw,nosuid,nodev,size=2g,uid=1000,gid=1000,mode=0755 \
+            --tmpfs /repo:rw,exec,nosuid,nodev,size=2g,uid=1000,gid=1000,mode=0755 \
             --user 1000:1000 \
             --env HOME=/tmp \
             --env NEXT_TELEMETRY_DISABLED=1 \

@@ -18,6 +18,7 @@ test("validation phases use fresh immutable source snapshots", () => {
     /for validation_command in "pnpm run lint" "pnpm test" "pnpm run build"/,
   );
   assert.match(runner, /--network none/);
+  assert.match(runner, /\/repo:rw,exec,nosuid,nodev/);
   assert.match(runner, /--volume "\$archive:\/input\/source\.tar:ro"/);
   assert.match(runner, /COREPACK_CACHE:\/corepack:ro/);
   assert.match(runner, /COREPACK_HOME=\/corepack/);

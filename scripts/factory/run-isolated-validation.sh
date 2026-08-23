@@ -31,7 +31,7 @@ for validation_command in "pnpm run lint" "pnpm test" "pnpm run build"; do
     --cpus 2 \
     --memory 4g \
     --read-only \
-    --tmpfs "/repo:rw,nosuid,nodev,size=4g,uid=$runner_uid,gid=$runner_gid" \
+    --tmpfs "/repo:rw,exec,nosuid,nodev,size=4g,uid=$runner_uid,gid=$runner_gid" \
     --tmpfs "/tmp:rw,nosuid,nodev,size=512m,uid=$runner_uid,gid=$runner_gid" \
     --user "$runner_uid:$runner_gid" \
     --env HOME=/tmp \
