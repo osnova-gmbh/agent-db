@@ -125,7 +125,12 @@ export async function runGateVerification(options = {}) {
     if (entry.status === 'failed') {
       report.failedGate = gate.id;
       writeGateReport(report, options.reportPath);
-      const err = new Error(`gate ${gate.id} exited ${entry.exit}`);
+      const diagnostics = [entry.evidence.stdoutTail, entry.evidence.stderrTail]
+        .filter(Boolean)
+        .join('\n');
+      const err = new Error(
+        [`gate ${gate.id} exited ${entry.exit}`, diagnostics].filter(Boolean).join('\n'),
+      );
       err.report = report;
       throw err;
     }
