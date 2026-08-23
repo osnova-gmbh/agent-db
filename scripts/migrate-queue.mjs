@@ -12,7 +12,8 @@ function migratorConfig() {
     host: process.env.AGENTDB_PG_HOST || '127.0.0.1',
     port: Number(process.env.POSTGRES_HOST_PORT || 55432),
     user: 'agentdb_queue_migrator',
-    password: process.env.AGENTDB_PASSWORD_agentdb_queue_migrator || process.env.AGENTDB_ROLE_CANARY,
+    password:
+      process.env.AGENTDB_PASSWORD_agentdb_queue_migrator || process.env.AGENTDB_ROLE_CANARY,
     database: process.env.POSTGRES_DB || 'agentdb',
   };
 }

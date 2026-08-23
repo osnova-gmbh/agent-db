@@ -61,21 +61,29 @@ describe('production queue install and catalog audit', () => {
       for (const sql of databaseHardenStatements()) {
         await composeQuery(sql, { paths, env });
       }
-      const first = await runCoreMigrations(repoRoot, {
-        host: '127.0.0.1',
-        port: PORT,
-        user: 'agentdb_migrator',
-        password: CANARY,
-        database: 'agentdb',
-      }, { mode: 'up' });
+      const first = await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port: PORT,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
       expect(first.applied).toHaveLength(2);
-      const second = await runCoreMigrations(repoRoot, {
-        host: '127.0.0.1',
-        port: PORT,
-        user: 'agentdb_migrator',
-        password: CANARY,
-        database: 'agentdb',
-      }, { mode: 'up' });
+      const second = await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port: PORT,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
       expect(second.applied).toEqual([]);
 
       for (const sql of queueInstallPreludeStatements()) {

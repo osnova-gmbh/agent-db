@@ -65,9 +65,7 @@ describe('security snapshot invariants', () => {
     expect(() =>
       assertSecurityInvariants({
         ...sample(),
-        privileges: [
-          { grantee: 'public', schema: 'public', name: 'public', privilege: 'CREATE' },
-        ],
+        privileges: [{ grantee: 'public', schema: 'public', name: 'public', privilege: 'CREATE' }],
       }),
     ).toThrow(/PUBLIC can CREATE/);
   });
@@ -83,9 +81,7 @@ describe('security snapshot invariants', () => {
     expect(() =>
       assertSecurityInvariants({
         ...sample(),
-        memberships: [
-          { member: 'agentdb_queue_api', role: 'agentdb_queue_owner' },
-        ],
+        memberships: [{ member: 'agentdb_queue_api', role: 'agentdb_queue_owner' }],
       }),
     ).toThrow(/transitive membership/);
     // Two-hop path: api -> coordinator -> owner.

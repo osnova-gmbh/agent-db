@@ -71,8 +71,9 @@ const QUEUE_ROLES = [
 
 export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {
   const sortBy = <T>(rows: T[], keys: (keyof T)[]) =>
-    [...rows].sort((a, b) =>
-      keys.map((key) => String(a[key]).localeCompare(String(b[key]))).find((n) => n !== 0) ?? 0,
+    [...rows].sort(
+      (a, b) =>
+        keys.map((key) => String(a[key]).localeCompare(String(b[key]))).find((n) => n !== 0) ?? 0,
     );
   return {
     roles: sortBy(input.roles, ['name']),
@@ -94,9 +95,7 @@ export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnap
  * through zero or more intermediate memberships. A runtime role that reaches an
  * owner role through any path inherits owner authority and must be rejected.
  */
-function transitiveMembershipClosure(
-  memberships: MembershipSnapshot[],
-): Map<string, Set<string>> {
+function transitiveMembershipClosure(memberships: MembershipSnapshot[]): Map<string, Set<string>> {
   const graph = new Map<string, string[]>();
   for (const row of memberships) {
     const list = graph.get(row.member) ?? [];

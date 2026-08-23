@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertSecurityInvariants, normalizeSecuritySnapshot } from '../packages/db-core/dist/audit/index.js';
+import {
+  assertSecurityInvariants,
+  normalizeSecuritySnapshot,
+} from '../packages/db-core/dist/audit/index.js';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -17,7 +20,9 @@ const GATES = [
 ];
 
 async function main() {
-  const manifest = JSON.parse(await readFile(join(repoRoot, 'docs', 'release-manifest.json'), 'utf8'));
+  const manifest = JSON.parse(
+    await readFile(join(repoRoot, 'docs', 'release-manifest.json'), 'utf8'),
+  );
   if (!manifest.core || !manifest.api || !manifest.postgres || !manifest.pgboss) {
     throw new Error('release manifest missing a dimension');
   }
