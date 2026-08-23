@@ -264,8 +264,7 @@ jobs:
 
       - name: Apply final factory state
         env:
-          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          ACTIONS_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ steps.provenance.outputs.issue_number }}
           RUN_ID: ${{ steps.provenance.outputs.run_id }}
@@ -278,7 +277,7 @@ jobs:
           # shellcheck disable=SC2016
           set -euo pipefail
           run_json="$(
-            GH_TOKEN="$ACTIONS_TOKEN" gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT"
+            gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT"
           )"
           jq -e \
             --arg attempt "$RUN_ATTEMPT" \
