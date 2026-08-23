@@ -10,10 +10,10 @@ set -euo pipefail
 archive="$RUNNER_TEMP/validation-source.tar"
 rm -f "$archive"
 tar \
-  --exclude=.factory \
-  --exclude=.git \
-  --exclude=.next \
-  --exclude=node_modules \
+  --exclude=./.factory \
+  --exclude=./.git \
+  --exclude=./.next \
+  --exclude=./node_modules \
   -cf "$archive" \
   -C "$GITHUB_WORKSPACE" \
   .
