@@ -626,12 +626,6 @@ jobs:
           node-version: "22"
           cache: pnpm
 
-      - name: Install trusted baseline dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Audit trusted dependency graph
-        run: pnpm audit
-
       - name: Prepare pnpm cache for isolated containers
         run: |
           COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
@@ -642,6 +636,8 @@ jobs:
 
       - name: Preserve trusted validation controls
         run: |
+          cp scripts/factory/prepare-candidate-dependencies.sh \
+            "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
           cp scripts/factory/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
 
@@ -656,6 +652,11 @@ jobs:
           set -euo pipefail
           test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
           git apply --index --binary .factory/change.patch
+
+      - name: Prepare audited candidate dependencies
+        env:
+          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+        run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Run isolated validation without network or host credentials
         env:
@@ -827,9 +828,6 @@ jobs:
           node-version: "22"
           cache: pnpm
 
-      - name: Install trusted baseline dependencies
-        run: pnpm install --frozen-lockfile
-
       - name: Prepare pnpm cache for isolated containers
         run: |
           COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
@@ -841,7 +839,10 @@ jobs:
           docker pull mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
 
       - name: Preserve trusted factory controllers
-        run: cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+        run: |
+          cp scripts/factory/prepare-candidate-dependencies.sh \
+            "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
+          cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
 
       - name: Download immutable candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -854,6 +855,11 @@ jobs:
           set -euo pipefail
           test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
           git apply --index --binary .factory/candidate/change.patch
+
+      - name: Prepare audited candidate dependencies
+        env:
+          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+        run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Build and start bounded scenario application before revealing acceptance checks
         run: |
@@ -878,10 +884,10 @@ jobs:
             --env COREPACK_HOME=/corepack \
             --volume "$GITHUB_WORKSPACE:/source:ro" \
             --volume "$COREPACK_CACHE:/corepack:ro" \
-            --volume "$GITHUB_WORKSPACE/node_modules:/repo/node_modules:ro" \
+            --volume "$PNPM_STORE:/pnpm-store:ro" \
             --workdir /repo \
             node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584 \
-            bash -lc 'tar -C /source --exclude=.git --exclude=.factory --exclude=.next --exclude=node_modules -cf - . | tar -C /repo -xf - && corepack pnpm run build && exec corepack pnpm start -- --hostname 0.0.0.0'
+            bash -lc 'tar -C /source --exclude=./.git --exclude=./.factory --exclude=./.next --exclude=./node_modules -cf - . | tar -C /repo -xf - && corepack pnpm install --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile --config.package-import-method=copy --store-dir=/pnpm-store && corepack pnpm run build && exec corepack pnpm start -- --hostname 0.0.0.0'
 
           ready=false
           for _ in {1..180}; do

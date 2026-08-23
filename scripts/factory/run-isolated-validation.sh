@@ -6,6 +6,7 @@ set -euo pipefail
 : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
 : "${VALIDATION_IMAGE:?VALIDATION_IMAGE is required}"
 : "${COREPACK_CACHE:?COREPACK_CACHE is required}"
+: "${PNPM_STORE:?PNPM_STORE is required}"
 
 archive="$RUNNER_TEMP/validation-source.tar"
 rm -f "$archive"
@@ -38,12 +39,19 @@ for validation_command in "pnpm run lint" "pnpm test" "pnpm run build"; do
     --env "VALIDATION_COMMAND=$validation_command" \
     --volume "$archive:/input/source.tar:ro" \
     --volume "$COREPACK_CACHE:/corepack:ro" \
-    --volume "$GITHUB_WORKSPACE/node_modules:/repo/node_modules:ro" \
+    --volume "$PNPM_STORE:/pnpm-store:ro" \
     --workdir /repo \
     "$VALIDATION_IMAGE" \
     bash -lc '
       set -euo pipefail
       tar -xf /input/source.tar -C /repo
+      corepack pnpm install \
+        --offline \
+        --frozen-lockfile \
+        --ignore-scripts \
+        --ignore-pnpmfile \
+        --config.package-import-method=copy \
+        --store-dir=/pnpm-store
       corepack $VALIDATION_COMMAND
     '
 done

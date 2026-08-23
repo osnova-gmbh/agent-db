@@ -6,6 +6,10 @@ const runner = readFileSync(
   new URL("./run-isolated-validation.sh", import.meta.url),
   "utf8",
 );
+const dependencyPreparation = readFileSync(
+  new URL("./prepare-candidate-dependencies.sh", import.meta.url),
+  "utf8",
+);
 
 test("validation phases use fresh immutable source snapshots", () => {
   assert.match(runner, /validation-source\.tar/);
@@ -17,6 +21,25 @@ test("validation phases use fresh immutable source snapshots", () => {
   assert.match(runner, /--volume "\$archive:\/input\/source\.tar:ro"/);
   assert.match(runner, /COREPACK_CACHE:\/corepack:ro/);
   assert.match(runner, /COREPACK_HOME=\/corepack/);
-  assert.match(runner, /node_modules:\/repo\/node_modules:ro/);
+  assert.match(runner, /PNPM_STORE:\/pnpm-store:ro/);
+  assert.match(runner, /pnpm install[\s\S]+--offline/);
+  assert.match(runner, /--ignore-pnpmfile/);
+  assert.doesNotMatch(runner, /node_modules:\/repo\/node_modules:ro/);
   assert.doesNotMatch(runner, /GITHUB_WORKSPACE:\/repo/);
+});
+
+test("candidate dependencies are fetched and audited without host credentials", () => {
+  assert.match(dependencyPreparation, /GITHUB_WORKSPACE:\/source:ro/);
+  assert.match(dependencyPreparation, /--ignore-pnpmfile/);
+  assert.match(dependencyPreparation, /--ignore-scripts/);
+  assert.match(dependencyPreparation, /pnpm fetch/);
+  assert.match(dependencyPreparation, /pnpm audit/);
+  assert.match(
+    dependencyPreparation,
+    /pnpm config get auditConfig[\s\S]+--location project[\s\S]+--config\.ignore-pnpmfile=true/,
+  );
+  assert.match(dependencyPreparation, /workspace auditConfig is not allowed/);
+  assert.match(dependencyPreparation, /registry=https:\/\/registry\.npmjs\.org\//);
+  assert.match(dependencyPreparation, /NPM_CONFIG_USERCONFIG=\/tmp\/empty-npmrc/);
+  assert.doesNotMatch(dependencyPreparation, /github\.token|GH_TOKEN|GITHUB_TOKEN/);
 });

@@ -203,23 +203,42 @@ test("a publish-job rerun reuses an existing pull request from that run", () => 
   assert.match(workflow, /pr_url="\$EXISTING_PR_URL"/);
 });
 
-test("PR validation installs the trusted base before applying candidate code", () => {
+test("PR validation prepares dependencies after applying candidate code", () => {
   const workflow = read(".github/workflows/pr-validation.yml");
-  const install = workflow.indexOf(
-    "Install trusted baseline dependencies for bounded candidate",
-  );
   const apply = workflow.indexOf(
     "Fetch and apply immutable pull request merge result",
   );
+  const dependencies = workflow.indexOf("Prepare audited candidate dependencies");
   const validation = workflow.indexOf("Validate factory candidate without network");
 
-  assert.ok(install >= 0);
-  assert.ok(install < apply);
-  assert.ok(apply < validation);
+  assert.ok(apply >= 0);
+  assert.ok(apply < dependencies);
+  assert.ok(dependencies < validation);
   assert.match(workflow, /github\.event\.pull_request\.head\.sha/);
   assert.match(workflow, /refs\/pull\/\$\{PR_NUMBER\}\/merge/);
   assert.match(workflow, /test "\$merge_base" = "\$BASE_SHA"/);
   assert.match(workflow, /test "\$merge_head" = "\$HEAD_SHA"/);
+});
+
+test("candidate dependencies are installed after applying candidate manifests", () => {
+  const factory = read(".github/workflows/codex-factory.yml");
+  const pullRequest = read(".github/workflows/pr-validation.yml");
+
+  assert.match(
+    factory,
+    /Apply and recheck candidate[\s\S]+Prepare audited candidate dependencies[\s\S]+prepare-candidate-dependencies\.sh[\s\S]+Run isolated validation without network/,
+  );
+  assert.match(
+    factory,
+    /path: \.factory\/candidate[\s\S]+Apply and recheck candidate[\s\S]+Prepare audited candidate dependencies[\s\S]+Build and start bounded scenario application/,
+  );
+  assert.match(
+    pullRequest,
+    /Fetch and apply immutable pull request merge result[\s\S]+Prepare audited candidate dependencies[\s\S]+Validate factory candidate without network/,
+  );
+  for (const workflow of [factory, pullRequest]) {
+    assert.match(workflow, /prepare-candidate-dependencies\.sh/);
+  }
 });
 
 test("required PR validation cannot skip non-factory pull requests", () => {
@@ -241,10 +260,7 @@ test("required PR validation cannot skip non-factory pull requests", () => {
     /AUTHOR_ASSOCIATION.*github\.event\.pull_request\.author_association/,
   );
   assert.match(workflow, /OWNER\|MEMBER\|COLLABORATOR/);
-  assert.match(workflow, /steps\.provenance\.outputs\.trusted != 'true'/);
   assert.match(workflow, /Bot-authored pull requests require factory attestation/);
-  assert.match(workflow, /Install non-factory dependencies without scripts/);
-  assert.match(workflow, /corepack pnpm install --frozen-lockfile --ignore-scripts/);
   for (const candidateWorkflow of [factory, workflow]) {
     assert.match(candidateWorkflow, /run-isolated-validation\.sh/);
     assert.match(candidateWorkflow, /VALIDATION_IMAGE: node@sha256:/);
