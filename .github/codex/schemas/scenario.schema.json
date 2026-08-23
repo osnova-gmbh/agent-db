@@ -2,18 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "mode",
-    "summary",
-    "steps"
-  ],
+  "required": ["mode", "summary", "steps"],
   "properties": {
     "mode": {
       "type": "string",
-      "enum": [
-        "browser",
-        "not-applicable"
-      ]
+      "enum": ["browser", "not-applicable"]
     },
     "summary": {
       "type": "string",
@@ -29,11 +22,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "operation",
-              "target",
-              "value"
-            ],
+            "required": ["operation", "target", "value"],
             "properties": {
               "operation": {
                 "type": "string",
@@ -53,11 +42,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "operation",
-              "target",
-              "value"
-            ],
+            "required": ["operation", "target", "value"],
             "properties": {
               "operation": {
                 "type": "string",
@@ -77,11 +62,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "operation",
-              "target",
-              "value"
-            ],
+            "required": ["operation", "target", "value"],
             "properties": {
               "operation": {
                 "type": "string",
@@ -108,11 +89,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "operation",
-              "target",
-              "value"
-            ],
+            "required": ["operation", "target", "value"],
             "properties": {
               "operation": {
                 "type": "string",

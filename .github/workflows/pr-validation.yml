@@ -33,7 +33,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: "22"
+          node-version: '22'
           cache: pnpm
 
       - name: Prepare pnpm cache for isolated containers
@@ -42,7 +42,7 @@ jobs:
           echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
 
       - name: Pull pinned isolated validation image
-        run: docker pull node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+        run: docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
 
       - name: Preserve trusted validation controls
         run: |
@@ -174,13 +174,13 @@ jobs:
 
       - name: Prepare audited candidate dependencies
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Validate factory candidate without network
         if: steps.provenance.outputs.factory == 'true'
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: |
           set -euo pipefail
           bash "$RUNNER_TEMP/run-isolated-validation.sh"
@@ -188,7 +188,7 @@ jobs:
       - name: Validate non-factory candidate in an isolated container
         if: steps.provenance.outputs.factory != 'true'
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: |
           set -euo pipefail
           bash "$RUNNER_TEMP/run-isolated-validation.sh"

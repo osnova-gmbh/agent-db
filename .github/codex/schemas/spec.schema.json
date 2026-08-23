@@ -18,10 +18,7 @@
   "properties": {
     "readiness": {
       "type": "string",
-      "enum": [
-        "specified",
-        "needs-info"
-      ]
+      "enum": ["specified", "needs-info"]
     },
     "title": {
       "type": "string",

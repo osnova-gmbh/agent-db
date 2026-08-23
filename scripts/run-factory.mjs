@@ -1,35 +1,29 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync } from 'node:child_process';
 
 const issueNumber = process.argv[2];
 
-if (!/^[1-9]\d*$/.test(issueNumber ?? "")) {
-  console.error("Usage: pnpm factory -- <issue-number>");
+if (!/^[1-9]\d*$/.test(issueNumber ?? '')) {
+  console.error('Usage: pnpm factory -- <issue-number>');
   process.exit(1);
 }
 
-const originResult = spawnSync("git", ["remote", "get-url", "origin"], {
-  encoding: "utf8",
+const originResult = spawnSync('git', ['remote', 'get-url', 'origin'], {
+  encoding: 'utf8',
 });
 
 if (originResult.error || originResult.status !== 0) {
-  console.error("Unable to resolve the origin Git remote.");
+  console.error('Unable to resolve the origin Git remote.');
   process.exit(1);
 }
 
 const repositoryResult = spawnSync(
-  "gh",
-  [
-    "repo",
-    "view",
-    originResult.stdout.trim(),
-    "--json",
-    "nameWithOwner,defaultBranchRef",
-  ],
-  { encoding: "utf8" },
+  'gh',
+  ['repo', 'view', originResult.stdout.trim(), '--json', 'nameWithOwner,defaultBranchRef'],
+  { encoding: 'utf8' },
 );
 
 if (repositoryResult.error || repositoryResult.status !== 0) {
-  console.error("Unable to resolve the current GitHub repository.");
+  console.error('Unable to resolve the current GitHub repository.');
   process.exit(1);
 }
 
@@ -38,25 +32,25 @@ const repositoryName = repository.nameWithOwner;
 const defaultBranch = repository.defaultBranchRef?.name;
 
 if (!repositoryName || !defaultBranch) {
-  console.error("The current repository has no GitHub remote or default branch.");
+  console.error('The current repository has no GitHub remote or default branch.');
   process.exit(1);
 }
 
 const result = spawnSync(
-  "gh",
+  'gh',
   [
-    "workflow",
-    "run",
-    "codex-factory.yml",
-    "--repo",
+    'workflow',
+    'run',
+    'codex-factory.yml',
+    '--repo',
     repositoryName,
-    "--ref",
+    '--ref',
     defaultBranch,
-    "-f",
+    '-f',
     `issue_number=${issueNumber}`,
   ],
   {
-    stdio: "inherit",
+    stdio: 'inherit',
   },
 );
 
@@ -70,4 +64,4 @@ if (result.status !== 0) {
 }
 
 console.log(`Factory dispatched for issue #${issueNumber}.`);
-console.log("Inspect the run with: gh run list --workflow codex-factory.yml");
+console.log('Inspect the run with: gh run list --workflow codex-factory.yml');

@@ -276,9 +276,9 @@ jobs:
           prompt-file: .github/codex/prompts/triage.md
           output-file: .factory/triage-result.json
           output-schema-file: .github/codex/schemas/triage.schema.json
-          permission-profile: ":read-only"
+          permission-profile: ':read-only'
           safety-strategy: drop-sudo
-          codex-version: "0.144.1"
+          codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
 
       - name: Apply triage state
@@ -396,9 +396,9 @@ jobs:
           prompt-file: .github/codex/prompts/spec.md
           output-file: .factory/spec.json
           output-schema-file: .github/codex/schemas/spec.schema.json
-          permission-profile: ":read-only"
+          permission-profile: ':read-only'
           safety-strategy: drop-sudo
-          codex-version: "0.144.1"
+          codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
 
       - name: Validate specification
@@ -557,9 +557,9 @@ jobs:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt-file: .github/codex/prompts/implement.md
           output-file: .factory/implementation-summary.md
-          permission-profile: ":workspace"
+          permission-profile: ':workspace'
           safety-strategy: drop-sudo
-          codex-version: "0.144.1"
+          codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
 
       - name: Create bounded patch
@@ -623,7 +623,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: "22"
+          node-version: '22'
           cache: pnpm
 
       - name: Prepare pnpm cache for isolated containers
@@ -632,7 +632,7 @@ jobs:
           echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
 
       - name: Pull pinned isolated validation image
-        run: docker pull node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+        run: docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
 
       - name: Preserve trusted validation controls
         run: |
@@ -655,12 +655,12 @@ jobs:
 
       - name: Prepare audited candidate dependencies
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Run isolated validation without network or host credentials
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: |
           set -euo pipefail
           bash "$RUNNER_TEMP/run-isolated-validation.sh"
@@ -716,9 +716,9 @@ jobs:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt-file: .github/codex/prompts/evaluate.md
           output-schema-file: .github/codex/schemas/evaluation.schema.json
-          permission-profile: ":read-only"
+          permission-profile: ':read-only'
           safety-strategy: drop-sudo
-          codex-version: "0.144.1"
+          codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
 
   scenario:
@@ -775,9 +775,9 @@ jobs:
           prompt-file: .github/codex/prompts/scenario.md
           output-file: .factory/scenario.json
           output-schema-file: .github/codex/schemas/scenario.schema.json
-          permission-profile: ":read-only"
+          permission-profile: ':read-only'
           safety-strategy: drop-sudo
-          codex-version: "0.144.1"
+          codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
 
       - name: Validate bounded scenario
@@ -825,7 +825,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: "22"
+          node-version: '22'
           cache: pnpm
 
       - name: Prepare pnpm cache for isolated containers
@@ -835,7 +835,7 @@ jobs:
 
       - name: Pull pinned scenario images
         run: |
-          docker pull node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
           docker pull mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
 
       - name: Preserve trusted factory controllers
@@ -858,7 +858,7 @@ jobs:
 
       - name: Prepare audited candidate dependencies
         env:
-          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Build and start bounded scenario application before revealing acceptance checks
@@ -886,7 +886,7 @@ jobs:
             --volume "$COREPACK_CACHE:/corepack:ro" \
             --volume "$PNPM_STORE:/pnpm-store:ro" \
             --workdir /repo \
-            node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584 \
+            node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 \
             bash -lc 'tar -C /source --exclude=./.git --exclude=./.factory --exclude=./.next --exclude=./node_modules -cf - . | tar -C /repo -xf - && corepack pnpm install --offline --frozen-lockfile --ignore-scripts --ignore-pnpmfile --config.package-import-method=copy --store-dir=/pnpm-store && corepack pnpm run build && exec corepack pnpm start -- --hostname 0.0.0.0'
 
           ready=false
@@ -1150,11 +1150,11 @@ jobs:
             cat <<'EOF'
 
           ## Validation
-          - `pnpm install --frozen-lockfile`
-          - `pnpm audit`
-          - `npm run lint` (isolated container)
-          - `npm test` (isolated container)
-          - `npm run build` (isolated container)
+          - Candidate dependency fetch and `pnpm audit` (credential-free container)
+          - `pnpm run lint` (networkless container)
+          - Non-Docker workspace tests from the gate manifest (networkless container)
+          - Factory controller tests (networkless container)
+          - `pnpm run build` (networkless container)
           - Codex issue-satisfaction evaluation
           EOF
             printf -- "- Behavioral scenario (\`%s\`): %s\n\n" \

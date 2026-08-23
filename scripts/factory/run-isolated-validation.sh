@@ -22,7 +22,11 @@ tar \
 runner_uid="$(id -u)"
 runner_gid="$(id -g)"
 
-for validation_command in "pnpm run lint" "pnpm test" "pnpm run build"; do
+for validation_command in \
+  "pnpm run lint" \
+  "pnpm exec node scripts/verify-pristine.mjs --gate test" \
+  "pnpm exec node --test scripts/factory/*.test.mjs" \
+  "pnpm run build"; do
   docker run --rm \
     --network none \
     --cap-drop ALL \

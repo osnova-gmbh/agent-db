@@ -1,21 +1,18 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import test from "node:test";
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
 
-const runner = readFileSync(
-  new URL("./run-isolated-validation.sh", import.meta.url),
-  "utf8",
-);
+const runner = readFileSync(new URL('./run-isolated-validation.sh', import.meta.url), 'utf8');
 const dependencyPreparation = readFileSync(
-  new URL("./prepare-candidate-dependencies.sh", import.meta.url),
-  "utf8",
+  new URL('./prepare-candidate-dependencies.sh', import.meta.url),
+  'utf8',
 );
 
-test("validation phases use fresh immutable source snapshots", () => {
+test('validation phases use fresh immutable source snapshots', () => {
   assert.match(runner, /validation-source\.tar/);
   assert.match(
     runner,
-    /for validation_command in "pnpm run lint" "pnpm test" "pnpm run build"/,
+    /"pnpm run lint"[\s\S]+"pnpm exec node scripts\/verify-pristine\.mjs --gate test"[\s\S]+"pnpm exec node --test scripts\/factory\/\*\.test\.mjs"[\s\S]+"pnpm run build"/,
   );
   assert.match(runner, /--network none/);
   assert.match(runner, /\/repo:rw,exec,nosuid,nodev/);
@@ -29,7 +26,7 @@ test("validation phases use fresh immutable source snapshots", () => {
   assert.doesNotMatch(runner, /GITHUB_WORKSPACE:\/repo/);
 });
 
-test("candidate dependencies are fetched and audited without host credentials", () => {
+test('candidate dependencies are fetched and audited without host credentials', () => {
   assert.match(dependencyPreparation, /GITHUB_WORKSPACE:\/source:ro/);
   assert.match(dependencyPreparation, /--ignore-pnpmfile/);
   assert.match(dependencyPreparation, /--ignore-scripts/);

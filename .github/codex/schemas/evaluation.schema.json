@@ -2,18 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "verdict",
-    "summary",
-    "findings"
-  ],
+  "required": ["verdict", "summary", "findings"],
   "properties": {
     "verdict": {
       "type": "string",
-      "enum": [
-        "pass",
-        "needs-human"
-      ]
+      "enum": ["pass", "needs-human"]
     },
     "summary": {
       "type": "string",
@@ -26,18 +19,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "severity",
-          "message",
-          "path"
-        ],
+        "required": ["severity", "message", "path"],
         "properties": {
           "severity": {
             "type": "string",
-            "enum": [
-              "warning",
-              "note"
-            ]
+            "enum": ["warning", "note"]
           },
           "message": {
             "type": "string",
@@ -45,10 +31,7 @@
             "maxLength": 1000
           },
           "path": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "minLength": 1,
             "maxLength": 500
           }
