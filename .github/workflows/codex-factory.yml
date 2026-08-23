@@ -1,0 +1,1205 @@
+name: Codex Issue Factory
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing GitHub issue number to process
+        required: true
+        type: string
+
+concurrency:
+  group: codex-factory-issue-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  context:
+    name: Capture bounded issue context
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event_name == 'issues' &&
+          (
+            (
+              github.event.action == 'opened' &&
+              (
+                github.event.issue.author_association == 'OWNER' ||
+                github.event.issue.author_association == 'MEMBER' ||
+                github.event.issue.author_association == 'COLLABORATOR'
+              )
+            ) ||
+            (
+              github.event.action == 'edited' &&
+              (
+                contains(github.event.issue.labels.*.name, 'factory:needs-info') ||
+                contains(github.event.issue.labels.*.name, 'factory:approve')
+              )
+            )
+          )
+        ) ||
+        (
+          github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request == null &&
+          github.event.comment.user.login != 'github-actions[bot]' &&
+          (
+            contains(github.event.issue.labels.*.name, 'factory:needs-info') ||
+            contains(github.event.issue.labels.*.name, 'factory:approve')
+          ) &&
+          (
+            github.event.comment.author_association == 'OWNER' ||
+            github.event.comment.author_association == 'MEMBER' ||
+            github.event.comment.author_association == 'COLLABORATOR'
+          )
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      issue_number: ${{ steps.issue.outputs.number }}
+      issue_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+      skip: ${{ steps.guard.outputs.skip }}
+      approve_requested: ${{ steps.state.outputs.approve_requested }}
+      approval: ${{ steps.state.outputs.approval }}
+    steps:
+      - name: Verify triggering actor has write access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          permission="$(
+            gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq '.permission'
+          )"
+          case "$permission" in
+            admin|maintain|write)
+              ;;
+            *)
+              echo "::error::$ACTOR has $permission access; write access is required"
+              exit 1
+              ;;
+          esac
+
+      - name: Capture bounded issue context
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::issue_number must be a positive integer"
+            exit 1
+          fi
+          mkdir -p .factory
+          gh issue view "$ISSUE_NUMBER" \
+            --repo "$REPO" \
+            --json number,title,body,url,state,author,labels,comments \
+            > .factory/issue-raw.json
+          jq '{
+            number,
+            title,
+            body,
+            url,
+            state,
+            author: .author.login,
+            labels: [.labels[] | .name],
+            comments: [
+              (
+                .comments |
+                map(
+                  select(
+                    .authorAssociation == "OWNER" or
+                    .authorAssociation == "MEMBER" or
+                    .authorAssociation == "COLLABORATOR" or
+                    .author.login == "github-actions"
+                  )
+                ) |
+                .[-6:]
+              )[]? |
+              {
+                author: .author.login,
+                authorAssociation,
+                body: ((.body // "")[0:1999]),
+                createdAt
+              }
+            ]
+          }' .factory/issue-raw.json > .factory/issue.json
+          rm .factory/issue-raw.json
+          jq -e '
+            .state == "OPEN" and
+            (.title | length <= 200) and
+            ((.body // "") | length <= 10000) and
+            ([.comments[].body] | join("\n") | length <= 20000)
+          ' .factory/issue.json > /dev/null
+          echo "number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Prevent duplicate factory pull requests
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+        run: |
+          set -euo pipefail
+          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+          if jq -e 'any(.labels[]; .name == "factory:done")' \
+            <<<"$labels_json" > /dev/null; then
+            echo "::notice::Issue already has the terminal factory:done state"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          prefix="codex/issue-${ISSUE_NUMBER}-"
+          existing_pr="$(
+            gh pr list \
+              --repo "$REPO" \
+              --state open \
+              --limit 1000 \
+              --json author,headRefName,headRepository,isCrossRepository,url |
+              jq -r --arg prefix "$prefix" --arg repo "$REPO" '
+                [
+                  .[] |
+                  select(
+                    (.isCrossRepository | not) and
+                    .author.login == "app/github-actions" and
+                    .headRepository.nameWithOwner == $repo and
+                    (.headRefName | test("^" + $prefix + "[0-9]+-[0-9]+$"))
+                  )
+                ][0].url // empty
+              '
+          )"
+          if [ -n "$existing_pr" ]; then
+            echo "::notice::Factory pull request already open: $existing_pr"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Classify conversation and gate state
+        id: state
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          set -euo pipefail
+          approve_requested=false
+          if jq -e 'any(.labels[]?; . == "factory:approve")' \
+            .factory/issue.json > /dev/null; then
+            approve_requested=true
+          fi
+
+          approval=false
+          if [ "$EVENT_NAME" = "issue_comment" ] && [ "$approve_requested" = "true" ]; then
+            first_line="$(printf '%s' "$COMMENT_BODY" | head -n 1 | tr -d '\r')"
+            case "$first_line" in
+              "/approve"|"/approve "*)
+                approval=true
+                ;;
+            esac
+          fi
+
+          echo "approve_requested=$approve_requested" >> "$GITHUB_OUTPUT"
+          echo "approval=$approval" >> "$GITHUB_OUTPUT"
+
+      - name: Record issue artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable issue snapshot
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
+          path: .factory/issue.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  triage:
+    name: Triage issue
+    needs: context
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.context.outputs.skip != 'true' &&
+        (
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'issues' && github.event.action == 'opened') ||
+          contains(github.event.issue.labels.*.name, 'factory:needs-info')
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      state: ${{ steps.apply.outputs.state }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Verify issue snapshot
+        env:
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016
+          jq -e --argjson number "$ISSUE_NUMBER" \
+            '.number == $number and .state == "OPEN"' \
+            .factory/issue.json > /dev/null
+
+      - name: Triage with Codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/triage.md
+          output-file: .factory/triage-result.json
+          output-schema-file: .github/codex/schemas/triage.schema.json
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          codex-version: "0.144.1"
+          codex-args: '["--ephemeral"]'
+
+      - name: Apply triage state
+        id: apply
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          jq -e . .factory/triage-result.json > /dev/null
+          state="$(jq -r '.state' .factory/triage-result.json)"
+
+          case "$state" in
+            ready-to-implement)
+              label="factory:ready"
+              ;;
+            needs-info)
+              label="factory:needs-info"
+              ;;
+            wait)
+              label="factory:wait"
+              ;;
+            *)
+              echo "::error::Unsupported triage state: $state"
+              exit 1
+              ;;
+          esac
+
+          gh label create "factory:ready" --repo "$REPO" --color "0E8A16" \
+            --description "Ready for Codex implementation" --force
+          gh label create "factory:needs-info" --repo "$REPO" --color "D93F0B" \
+            --description "Needs human clarification" --force
+          gh label create "factory:wait" --repo "$REPO" --color "FBCA04" \
+            --description "Parked for human review" --force
+          gh label create "factory:approve" --repo "$REPO" --color "5319E7" \
+            --description "Hold at spec for human review" --force
+          gh label create "factory:pr-open" --repo "$REPO" --color "1D76DB" \
+            --description "Factory pull request is open" --force
+          gh label create "factory:done" --repo "$REPO" --color "5319E7" \
+            --description "Factory pull request was merged" --force
+
+          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+          for old_label in \
+            "factory:ready" \
+            "factory:needs-info" \
+            "factory:wait" \
+            "factory:pr-open" \
+            "factory:done"; do
+            if jq -e --arg label "$old_label" \
+              'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" \
+                --remove-label "$old_label"
+            fi
+          done
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "$label"
+
+          jq -r '.comment' .factory/triage-result.json > .factory/triage-comment.md
+          printf '\n\n---\n_Triaged by Codex through the repository factory._\n' \
+            >> .factory/triage-comment.md
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+            --body-file .factory/triage-comment.md
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+  spec:
+    name: Specify feature with Codex
+    needs: [context, triage]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.context.outputs.skip != 'true' &&
+        (
+          needs.triage.outputs.state == 'ready-to-implement' ||
+          needs.context.outputs.approve_requested == 'true'
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      proceed: ${{ steps.decision.outputs.proceed }}
+      spec_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Preserve trusted spec validator
+        run: cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Verify issue snapshot
+        env:
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016
+          jq -e --argjson number "$ISSUE_NUMBER" \
+            '.number == $number and .state == "OPEN"' \
+            .factory/issue.json > /dev/null
+
+      - name: Specify with Codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/spec.md
+          output-file: .factory/spec.json
+          output-schema-file: .github/codex/schemas/spec.schema.json
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          codex-version: "0.144.1"
+          codex-args: '["--ephemeral"]'
+
+      - name: Validate specification
+        run: node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+
+      - name: Resolve specification outcome
+        id: decision
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          APPROVE_REQUESTED: ${{ needs.context.outputs.approve_requested }}
+          APPROVAL: ${{ needs.context.outputs.approval }}
+        run: |
+          set -euo pipefail
+          readiness="$(jq -r '.readiness' .factory/spec.json)"
+
+          gh label create "factory:ready" --repo "$REPO" --color "0E8A16" \
+            --description "Ready for Codex implementation" --force
+          gh label create "factory:needs-info" --repo "$REPO" --color "D93F0B" \
+            --description "Needs human clarification" --force
+          gh label create "factory:approve" --repo "$REPO" --color "5319E7" \
+            --description "Hold at spec for human review" --force
+
+          emit() {
+            if [ "$(jq -r --arg k "$1" '.[$k] | length' .factory/spec.json)" -gt 0 ]; then
+              printf '\n### %s\n' "$2"
+              jq -r --arg k "$1" '.[$k][] | "- \(.)"' .factory/spec.json
+            fi
+          }
+
+          if [ "$readiness" = "needs-info" ]; then
+            {
+              echo "## More information needed"
+              echo
+              jq -r '.intent' .factory/spec.json
+              printf '\n### Open questions\n'
+              jq -r '.open_questions[] | "- \(.)"' .factory/spec.json
+              printf '\n\n---\n_Specified by Codex through the repository factory._\n'
+            } > .factory/spec-comment.md
+
+            labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+            for old_label in "factory:ready" "factory:approve"; do
+              if jq -e --arg label "$old_label" \
+                'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
+                gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "$old_label"
+              fi
+            done
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "factory:needs-info"
+            gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+              --body-file .factory/spec-comment.md
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "## Proposed specification"
+            echo
+            printf '**Intent:** %s\n' "$(jq -r '.intent' .factory/spec.json)"
+            emit in_scope "In scope"
+            emit out_of_scope "Out of scope"
+            emit acceptance_criteria "Acceptance criteria"
+            emit implementation_plan "Implementation plan"
+            emit affected_areas "Affected areas"
+            emit test_plan "Test plan"
+            emit references "References"
+          } > .factory/spec-comment.md
+
+          if [ "$APPROVE_REQUESTED" = "true" ] && [ "$APPROVAL" != "true" ]; then
+            printf '\nReply with changes to refine this spec, or comment `/approve` to build it.' \
+              >> .factory/spec-comment.md
+            printf '\n\n---\n_Specified by Codex through the repository factory._\n' \
+              >> .factory/spec-comment.md
+            gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+              --body-file .factory/spec-comment.md
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          printf '\n\n---\n_Specified by Codex through the repository factory._\n' \
+            >> .factory/spec-comment.md
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+            --body-file .factory/spec-comment.md
+
+          if [ "$APPROVAL" = "true" ]; then
+            labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+            if jq -e 'any(.labels[]; .name == "factory:approve")' \
+              <<<"$labels_json" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "factory:approve"
+            fi
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Record specification artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable specification
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
+          path: .factory/spec.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  generate:
+    name: Build implementation with Codex
+    needs: [context, spec]
+    if: needs.spec.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      base_sha: ${{ steps.patch.outputs.base_sha }}
+      candidate_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout immutable base
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Preserve trusted factory controllers
+        run: |
+          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+          cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Download immutable specification
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
+          path: .factory
+
+      - name: Verify issue snapshot and specification
+        env:
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016
+          jq -e --argjson number "$ISSUE_NUMBER" \
+            '.number == $number and .state == "OPEN"' \
+            .factory/issue.json > /dev/null
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+
+      - name: Implement with Codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/implement.md
+          output-file: .factory/implementation-summary.md
+          permission-profile: ":workspace"
+          safety-strategy: drop-sudo
+          codex-version: "0.144.1"
+          codex-args: '["--ephemeral"]'
+
+      - name: Create bounded patch
+        id: patch
+        run: |
+          set -euo pipefail
+          if [ ! -s .factory/implementation-summary.md ]; then
+            echo "::error::Codex did not produce an implementation summary"
+            exit 1
+          fi
+          if [ "$(wc -c < .factory/implementation-summary.md)" -gt 8000 ]; then
+            echo "::error::Codex implementation summary exceeds 8 KB"
+            exit 1
+          fi
+          git add -N .
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+          git diff HEAD --binary --full-index --no-ext-diff --no-renames \
+            > .factory/change.patch
+          if [ ! -s .factory/change.patch ]; then
+            echo "::error::Codex completed without producing a patch"
+            exit 1
+          fi
+          base_sha="$(git rev-parse HEAD)"
+          printf '%s\n' "$base_sha" > .factory/base-sha
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Record candidate artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable candidate patch
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
+          path: |
+            .factory/change.patch
+            .factory/base-sha
+            .factory/implementation-summary.md
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  validate:
+    name: Validate candidate without write credentials
+    needs: [generate, evaluate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install trusted baseline dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit trusted dependency graph
+        run: pnpm audit
+
+      - name: Prepare pnpm cache for isolated containers
+        run: |
+          COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
+          echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
+
+      - name: Pull pinned isolated validation image
+        run: docker pull node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+
+      - name: Preserve trusted validation controls
+        run: |
+          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+          cp scripts/factory/run-isolated-validation.sh \
+            "$RUNNER_TEMP/run-isolated-validation.sh"
+
+      - name: Download immutable candidate patch
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          path: .factory
+
+      - name: Apply and recheck candidate
+        run: |
+          set -euo pipefail
+          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+
+      - name: Run isolated validation without network or host credentials
+        env:
+          VALIDATION_IMAGE: node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+        run: |
+          set -euo pipefail
+          bash "$RUNNER_TEMP/run-isolated-validation.sh"
+
+  evaluate:
+    name: Evaluate candidate with Codex
+    needs: [context, spec, generate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Preserve trusted factory controllers
+        run: |
+          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+          cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Download immutable specification
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
+          path: .factory
+
+      - name: Download candidate patch
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          path: .factory
+
+      - name: Apply and recheck candidate
+        run: |
+          set -euo pipefail
+          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+
+      - name: Evaluate issue satisfaction with Codex
+        id: codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/evaluate.md
+          output-schema-file: .github/codex/schemas/evaluation.schema.json
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          codex-version: "0.144.1"
+          codex-args: '["--ephemeral"]'
+
+  scenario:
+    name: Prepare behavioral acceptance scenario
+    needs: [context, spec, generate, validate, evaluate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      scenario_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+      mode: ${{ steps.scenario_contract.outputs.mode }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Preserve trusted factory controllers
+        run: |
+          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+          cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+          cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Download immutable specification
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
+          path: .factory
+
+      - name: Download validated candidate patch
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          path: .factory
+
+      - name: Apply and recheck validated candidate
+        run: |
+          set -euo pipefail
+          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+
+      - name: Translate acceptance criteria into a browser scenario
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/scenario.md
+          output-file: .factory/scenario.json
+          output-schema-file: .github/codex/schemas/scenario.schema.json
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          codex-version: "0.144.1"
+          codex-args: '["--ephemeral"]'
+
+      - name: Validate bounded scenario
+        id: scenario_contract
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/run-scenario.mjs" --validate .factory/scenario.json
+          echo "mode=$(jq -r '.mode' .factory/scenario.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Record scenario artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable behavioral scenario
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-scenario-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
+          path: .factory/scenario.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  scenario_test:
+    name: Run behavioral scenario against built application
+    needs: [generate, scenario]
+    if: needs.scenario.outputs.mode == 'browser'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      evidence_url: ${{ steps.evidence.outputs.artifact-url }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install trusted baseline dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare pnpm cache for isolated containers
+        run: |
+          COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
+          echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
+
+      - name: Pull pinned scenario images
+        run: |
+          docker pull node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584
+          docker pull mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+
+      - name: Preserve trusted factory controllers
+        run: |
+          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+          cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+
+      - name: Download immutable candidate patch
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          path: .factory/candidate
+
+      - name: Apply and recheck candidate
+        run: |
+          set -euo pipefail
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+
+      - name: Build and start bounded scenario application before revealing acceptance checks
+        run: |
+          set -euo pipefail
+          network="codex-scenario-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          app="codex-scenario-app-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker network create --internal "$network"
+          docker run -d \
+            --name "$app" \
+            --network "$network" \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 512 \
+            --cpus 2 \
+            --memory 4g \
+            --read-only \
+            --tmpfs /tmp:rw,nosuid,size=512m \
+            --tmpfs /repo:rw,nosuid,nodev,size=2g,uid=1000,gid=1000,mode=0755 \
+            --user 1000:1000 \
+            --env HOME=/tmp \
+            --env NEXT_TELEMETRY_DISABLED=1 \
+            --env COREPACK_HOME=/corepack \
+            --volume "$GITHUB_WORKSPACE:/source:ro" \
+            --volume "$COREPACK_CACHE:/corepack:ro" \
+            --volume "$GITHUB_WORKSPACE/node_modules:/repo/node_modules:ro" \
+            --workdir /repo \
+            node@sha256:934240a162082fd8b8a2f90cd5114446443f1eba1c5378f6687167ca405e6584 \
+            bash -lc 'tar -C /source --exclude=.git --exclude=.factory --exclude=.next --exclude=node_modules -cf - . | tar -C /repo -xf - && corepack pnpm run build && exec corepack pnpm start -- --hostname 0.0.0.0'
+
+          ready=false
+          for _ in {1..180}; do
+            if [ "$(docker inspect --format "{{.State.Running}}" "$app")" != "true" ]; then
+              docker logs "$app"
+              echo "::error::Scenario application exited during build or startup"
+              exit 1
+            fi
+            if docker exec "$app" node -e \
+              "fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "true" ]; then
+            docker logs "$app"
+            echo "::error::Scenario application did not become ready"
+            exit 1
+          fi
+
+      - name: Download immutable behavioral scenario after build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-scenario-${{ github.run_id }}-${{ needs.scenario.outputs.scenario_attempt }}
+          path: ${{ runner.temp }}/scenario
+
+      - name: Validate behavioral scenario with trusted runner
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/run-scenario.mjs" \
+            --validate "$RUNNER_TEMP/scenario/scenario.json"
+
+      - name: Run isolated browser scenario
+        run: |
+          set -euo pipefail
+          network="codex-scenario-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          app="codex-scenario-app-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p .factory/scenario-evidence
+          chmod 0777 .factory/scenario-evidence
+          docker run --rm \
+            --network "$network" \
+            --user pwuser \
+            --shm-size 1gb \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 512 \
+            --cpus 2 \
+            --memory 3g \
+            --read-only \
+            --tmpfs /tmp:rw,nosuid,size=512m \
+            --env HOME=/tmp \
+            --env SCENARIO_BASE_URL="http://${app}:3000" \
+            --env SCENARIO_RESULT_PATH=/evidence/scenario-result.json \
+            --env SCENARIO_SCREENSHOT_PATH=/evidence/scenario-evidence.png \
+            --volume "$RUNNER_TEMP/run-scenario.mjs:/runner/run-scenario.mjs:ro" \
+            --volume "$GITHUB_WORKSPACE/node_modules/playwright:/runner/node_modules/playwright:ro" \
+            --volume "$GITHUB_WORKSPACE/node_modules/playwright-core:/runner/node_modules/playwright-core:ro" \
+            --volume "$RUNNER_TEMP/scenario/scenario.json:/scenario/scenario.json:ro" \
+            --volume "$GITHUB_WORKSPACE/.factory/scenario-evidence:/evidence:rw" \
+            --workdir /runner \
+            mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e \
+            node run-scenario.mjs /scenario/scenario.json
+
+          test -s .factory/scenario-evidence/scenario-result.json
+          test -s .factory/scenario-evidence/scenario-evidence.png
+          cp "$RUNNER_TEMP/scenario/scenario.json" \
+            .factory/scenario-evidence/scenario.json
+
+      - name: Upload browser scenario evidence
+        id: evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-scenario-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .factory/scenario-evidence/scenario.json
+            .factory/scenario-evidence/scenario-result.json
+            .factory/scenario-evidence/scenario-evidence.png
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+      - name: Remove isolated scenario containers
+        if: always()
+        run: |
+          network="codex-scenario-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          app="codex-scenario-app-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker rm -f "$app" > /dev/null 2>&1 || true
+          docker network rm "$network" > /dev/null 2>&1 || true
+
+  publish:
+    name: Publish validated pull request
+    needs: [context, generate, validate, evaluate, scenario, scenario_test]
+    if: >-
+      !cancelled() &&
+      needs.context.result == 'success' &&
+      needs.generate.result == 'success' &&
+      needs.validate.result == 'success' &&
+      needs.evaluate.result == 'success' &&
+      needs.scenario.result == 'success' &&
+      (needs.scenario_test.result == 'success' || needs.scenario_test.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout immutable validated base
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_TOKEN }}
+
+      - name: Preserve trusted boundary checker
+        run: cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
+
+      - name: Download validated candidate patch
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          path: .factory
+
+      - name: Apply validated patch without executing it
+        run: |
+          set -euo pipefail
+          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/check-boundaries.mjs"
+
+      - name: Find an existing pull request from this run
+        id: existing_pr
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          # shellcheck disable=SC2016
+          set -euo pipefail
+          prefix="codex/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-"
+          url="$(
+            gh pr list \
+              --repo "$REPO" \
+              --state open \
+              --limit 1000 \
+              --json author,headRefName,headRepository,isCrossRepository,url |
+              jq -r --arg prefix "$prefix" --arg repo "$REPO" '
+                [
+                  .[] |
+                  select(
+                    (.isCrossRepository | not) and
+                    .author.login == "app/github-actions" and
+                    .headRepository.nameWithOwner == $repo and
+                    (.headRefName | test("^" + $prefix + "[0-9]+$"))
+                  )
+                ][0].url // empty
+              '
+          )"
+          if [ -n "$url" ]; then
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push validated candidate
+        id: candidate
+        if: steps.existing_pr.outputs.url == ''
+        env:
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          branch="codex/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git switch -c "$branch"
+          git config user.name "codex-factory[bot]"
+          git config user.email "codex-factory[bot]@users.noreply.github.com"
+          git commit -m "feat: implement issue #${ISSUE_NUMBER}"
+          head_sha="$(git rev-parse HEAD)"
+          git push origin "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Create immutable candidate attestation
+        if: steps.existing_pr.outputs.url == ''
+        env:
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.candidate.outputs.head_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          # shellcheck disable=SC2016
+          set -euo pipefail
+          jq -n \
+            --argjson issue "$ISSUE_NUMBER" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg base "$BASE_SHA" \
+            --arg head "$HEAD_SHA" \
+            --arg workflow "$WORKFLOW_SHA" \
+            '{
+              issue: $issue,
+              run: $run,
+              attempt: $attempt,
+              base: $base,
+              head: $head,
+              workflow: $workflow
+            }' > .factory/attestation.json
+
+      - name: Upload immutable candidate attestation
+        if: steps.existing_pr.outputs.url == ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .factory/attestation.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+      - name: Open pull request and advance issue state
+        id: pull_request
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVALUATION_JSON: ${{ needs.evaluate.outputs.result }}
+          SCENARIO_MODE: ${{ needs.scenario.outputs.mode }}
+          SCENARIO_EVIDENCE_URL: ${{ needs.scenario_test.outputs.evidence_url }}
+          CANDIDATE_BRANCH: ${{ steps.candidate.outputs.branch }}
+          EXISTING_PR_URL: ${{ steps.existing_pr.outputs.url }}
+        run: |
+          # shellcheck disable=SC2016
+          set -euo pipefail
+          printf '%s\n' "$EVALUATION_JSON" > .factory/evaluation.json
+          jq -e '
+            (.verdict == "pass" or .verdict == "needs-human") and
+            (.summary | type == "string" and length > 0) and
+            (.findings | type == "array" and length <= 5)
+          ' .factory/evaluation.json > /dev/null
+          verdict="$(jq -r '.verdict' .factory/evaluation.json)"
+
+          issue_title="$(
+            gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json title --jq '.title'
+          )"
+          {
+            printf 'Closes #%s\n\n' "$ISSUE_NUMBER"
+            cat <<'EOF'
+          ## Summary
+          EOF
+            cat .factory/implementation-summary.md
+            cat <<'EOF'
+
+          ## Codex evaluation
+          EOF
+            printf "**Verdict:** \`%s\`\n\n" "$verdict"
+            jq -r '.summary' .factory/evaluation.json
+            if jq -e '.findings | length > 0' \
+              .factory/evaluation.json > /dev/null; then
+              printf '\n\n### Findings\n'
+              jq -r '
+                .findings[] |
+                "- **\(.severity):** \(.message)" +
+                (if .path then " (`\(.path)`)" else "" end)
+              ' .factory/evaluation.json
+            fi
+            cat <<'EOF'
+
+          ## Validation
+          - `pnpm install --frozen-lockfile`
+          - `pnpm audit`
+          - `npm run lint` (isolated container)
+          - `npm test` (isolated container)
+          - `npm run build` (isolated container)
+          - Codex issue-satisfaction evaluation
+          EOF
+            printf -- "- Behavioral scenario (\`%s\`): %s\n\n" \
+              "$SCENARIO_MODE" \
+              "$SCENARIO_EVIDENCE_URL"
+            cat <<'EOF'
+
+          Human review is required. A `needs-human` evaluation or
+          `not-applicable` browser scenario opens this as a draft. This workflow
+          never approves or merges pull requests.
+          EOF
+          } > .factory/pull-request.md
+
+          pr_args=(
+            --repo "$REPO"
+            --base "$DEFAULT_BRANCH"
+            --head "$CANDIDATE_BRANCH"
+            --title "Codex: $issue_title"
+            --body-file .factory/pull-request.md
+          )
+          if [ "$verdict" = "needs-human" ] || [ "$SCENARIO_MODE" = "not-applicable" ]; then
+            pr_args+=(--draft)
+          fi
+          if [ -n "$EXISTING_PR_URL" ]; then
+            pr_url="$EXISTING_PR_URL"
+          else
+            pr_url="$(gh pr create "${pr_args[@]}")"
+          fi
+          echo "url=$pr_url" >> "$GITHUB_OUTPUT"
+
+          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+          for old_label in "factory:ready" "factory:needs-info" "factory:wait" "factory:approve"; do
+            if jq -e --arg label "$old_label" \
+              'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" \
+                --remove-label "$old_label"
+            fi
+          done
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" \
+            --add-label "factory:pr-open"
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+            --body "Codex opened an implementation pull request ($verdict): $pr_url"

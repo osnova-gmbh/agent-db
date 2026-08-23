@@ -27,6 +27,9 @@ scripts/tmp-*.mjs
 *.db-wal
 *.db-shm
 
+# scratch output from local Playwright CLI browser sessions
+/.playwright-cli/
+
 # ── General ─────────────────────────────────────────────────────────────────
 .DS_Store
 .env.local
