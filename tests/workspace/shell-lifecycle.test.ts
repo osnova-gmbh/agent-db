@@ -8,10 +8,8 @@ import { runProcessShell } from '../../packages/platform-runtime/src/lifecycle.t
 import {
   SHUTDOWN_TIMEOUT_MS,
   killTree,
-  leakedComposeContainers,
   leakedPids,
   pidAlive,
-  snapshotComposeContainers,
 } from '../../scripts/process-guard.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -37,53 +35,6 @@ function spawnShell(entry: string) {
   });
 }
 
-function waitForLine(
-  child: ReturnType<typeof spawn>,
-  match: RegExp,
-  timeoutMs: number,
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let buf = '';
-    const cleanup = () => {
-      clearTimeout(timer);
-      child.stdout?.off('data', onData);
-      child.off('exit', onExit);
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error(`timed out waiting for ${match}`));
-    }, timeoutMs);
-    const onData = (chunk: Buffer) => {
-      buf += chunk.toString('utf8');
-      const line = buf.split(/\r?\n/).find((item) => match.test(item));
-      if (line) {
-        cleanup();
-        resolve(line);
-      }
-    };
-    const onExit = (code: number | null) => {
-      if (!match.test(buf)) {
-        cleanup();
-        reject(new Error(`process exited ${code} before matching ${match}: ${buf}`));
-      }
-    };
-    child.stdout?.on('data', onData);
-    child.once('error', (err) => {
-      cleanup();
-      reject(err);
-    });
-    child.once('exit', onExit);
-  });
-}
-
-function requestStop(child: ReturnType<typeof spawn>, pid: number) {
-  if (process.platform === 'win32') {
-    child.send('shutdown');
-    return;
-  }
-  process.kill(pid, 'SIGINT');
-}
-
 function waitExit(child: ReturnType<typeof spawn>, timeoutMs: number): Promise<number | null> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timed out waiting for exit')), timeoutMs);
@@ -104,6 +55,30 @@ afterEach(() => {
 });
 
 describe('service process shells', () => {
+  it.each(['SIGINT', 'SIGTERM', 'message'] as const)(
+    'awaits cleanup once for the %s shutdown path',
+    async (path) => {
+      const proc = new EventEmitter() as unknown as NodeJS.Process;
+      const events: string[] = [];
+      let stops = 0;
+      await runProcessShell({
+        service: 'api',
+        proc,
+        stdout: { write: (chunk) => events.push(chunk) },
+        onStop: async () => {
+          await Promise.resolve();
+          stops += 1;
+        },
+      });
+      proc.emit(path, path === 'message' ? 'shutdown' : undefined);
+      proc.emit(path, path === 'message' ? 'shutdown' : undefined);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(stops).toBe(1);
+      expect(events.at(-1)).toContain('"event":"shutdown"');
+      expect(proc.exitCode).toBe(0);
+    },
+  );
+
   it('installs the SIGINT handler before announcing startup', async () => {
     const proc = new EventEmitter() as unknown as NodeJS.Process;
     const events: string[] = [];
@@ -153,12 +128,12 @@ describe('service process shells', () => {
     };
     expect(pkg.scripts.verify).toBe('node scripts/verify-pristine.mjs');
     expect(readme).toMatch(/pnpm verify/);
-    expect(readme).toMatch(/non-serving process shells/);
-    expect(readme).not.toMatch(/HTTP listener|readiness probe|connection pool|Slice A is ready/i);
+    expect(readme).toMatch(/non-serving database-connected services/);
+    expect(readme).not.toMatch(/HTTP listener|readiness probe|Slice A is ready/i);
   });
 
   for (const shell of shells) {
-    it(`starts ${shell.name}, stays alive, and stops on SIGINT without leaking children`, async () => {
+    it(`${shell.name} fails closed without credentials and does not report startup`, async () => {
       const child = spawnShell(shell.entry);
       const pid = child.pid;
       expect(pid).toBeDefined();
@@ -172,56 +147,15 @@ describe('service process shells', () => {
         stderr += chunk;
       });
 
-      const startup = await waitForLine(child, /"event":"startup"/, 10_000);
-      expect(JSON.parse(startup)).toMatchObject({
-        event: 'startup',
-        service: shell.name,
-        state: 'running',
-        serving: false,
-      });
-      expect(pidAlive(pid!)).toBe(true);
-
-      const shutdownLine = waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
       const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
-      requestStop(child, pid!);
-      const shutdown = await shutdownLine;
-      expect(JSON.parse(shutdown)).toMatchObject({
-        event: 'shutdown',
-        service: shell.name,
-        state: 'stopped',
-        serving: false,
-      });
-      const code = await exited;
-      expect(code).toBe(0);
+      expect(await exited).toBe(1);
       expect(pidAlive(pid!)).toBe(false);
       tracked.delete(pid!);
+      expect(stdout).not.toContain('"event":"startup"');
+      expect(stderr).toContain(`${shell.name} startup failed`);
       expect(stdout).not.toMatch(SECRET_RE);
       expect(stderr).not.toMatch(SECRET_RE);
     }, 30_000);
-
-    it(`repeats ${shell.name} start/stop without leaking pids or compose containers`, async () => {
-      const beforePids = new Set<number>();
-      const beforeCompose = snapshotComposeContainers();
-      const seenPids = new Set<number>();
-      for (let i = 0; i < 2; i += 1) {
-        const child = spawnShell(shell.entry);
-        const pid = child.pid;
-        expect(pid).toBeDefined();
-        tracked.add(pid!);
-        seenPids.add(pid!);
-        await waitForLine(child, /"event":"startup"/, SHUTDOWN_TIMEOUT_MS);
-        const shutdown = waitForLine(child, /"event":"shutdown"/, SHUTDOWN_TIMEOUT_MS);
-        const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
-        requestStop(child, pid!);
-        await shutdown;
-        expect(await exited).toBe(0);
-        expect(pidAlive(pid!)).toBe(false);
-        tracked.delete(pid!);
-      }
-      // Every pid we spawned across all cycles must be gone; none may survive.
-      expect(leakedPids(beforePids, seenPids)).toEqual([]);
-      expect(leakedComposeContainers(beforeCompose, snapshotComposeContainers())).toEqual([]);
-    }, 60_000);
   }
 
   it('fails when an intentional leaked child remains', () => {

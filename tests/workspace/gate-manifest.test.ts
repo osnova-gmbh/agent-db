@@ -43,6 +43,7 @@ describe('gate manifest runner', () => {
       'roles-pg17',
       'migration-runner-pg17',
       'queue-audit-pg17',
+      'runtime-pools-pg17',
       'gate:slice-a',
       'test',
       'import-smoke',
@@ -54,6 +55,7 @@ describe('gate manifest runner', () => {
       'roles-pg17',
       'migration-runner-pg17',
       'queue-audit-pg17',
+      'runtime-pools-pg17',
     ]);
   });
 

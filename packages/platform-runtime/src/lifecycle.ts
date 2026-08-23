@@ -1,5 +1,6 @@
+import type { RuntimeServiceKind } from './roles.js';
+
 export type ShutdownHandler = () => void | Promise<void>;
-export type RuntimeServiceKind = 'api' | 'coordinator';
 
 export type LifecycleEventName = 'startup' | 'shutdown';
 
@@ -39,13 +40,14 @@ export function installProcessShutdown(
   };
 }
 
-export function runProcessShell(options: {
+export async function runProcessShell(options: {
   service: RuntimeServiceKind;
   hold?: boolean;
+  onStart?: ShutdownHandler;
   onStop?: ShutdownHandler;
   proc?: NodeJS.Process;
   stdout?: { write(chunk: string): void };
-}): () => void {
+}): Promise<() => void> {
   const proc = options.proc ?? process;
   const stdout = options.stdout ?? proc.stdout;
 
@@ -95,6 +97,19 @@ export function runProcessShell(options: {
     ['SIGTERM', 'SIGINT'],
     proc,
   );
+  try {
+    await options.onStart?.();
+  } catch (error) {
+    uninstall();
+    proc.off('message', onIpc);
+    if (keepAlive) {
+      clearInterval(keepAlive);
+    }
+    throw error;
+  }
+  if (stopped) {
+    return () => undefined;
+  }
   emitLifecycleEvent(
     { event: 'startup', service: options.service, state: 'running', serving: false },
     stdout,

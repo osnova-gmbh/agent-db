@@ -50,6 +50,13 @@
       "docker": true
     },
     {
+      "id": "runtime-pools-pg17",
+      "class": "docker-pg17",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/runtime-pools-pg17.test.ts"],
+      "docker": true
+    },
+    {
       "id": "gate:slice-a",
       "class": "slice-a",
       "script": "scripts/gate-slice-a.mjs"
@@ -64,6 +71,7 @@
         "tests/workspace/role-contract.test.ts",
         "tests/workspace/static-gates.test.ts",
         "tests/workspace/shell-lifecycle.test.ts",
+        "tests/workspace/runtime-pools.test.ts",
         "tests/workspace/antisuppression.test.ts",
         "tests/workspace/literate-readme.test.ts",
         "tests/workspace/migration-input.test.ts",

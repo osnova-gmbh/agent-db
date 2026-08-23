@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CORE_OWNER_ROLE, CORE_SCHEMA, DB_CORE_PACKAGE } from '@agentdb/db-core';
 import {
   API_CORE_ROLE,
+  SERVICE_POOL_ROLES,
+  createRuntimePools,
   COORDINATOR_QUEUE_ROLE,
   PLATFORM_RUNTIME_PACKAGE,
 } from '@agentdb/platform-runtime';
@@ -17,6 +19,8 @@ describe('compiled package import smoke', () => {
     expect(CORE_OWNER_ROLE).toBe('agentdb_owner');
     expect(PLATFORM_RUNTIME_PACKAGE).toBe('@agentdb/platform-runtime');
     expect(API_CORE_ROLE).toBe('agentdb_api');
+    expect(SERVICE_POOL_ROLES.api.queue).toBe('agentdb_queue_api');
+    expect(createRuntimePools).toBeTypeOf('function');
     expect(COORDINATOR_QUEUE_ROLE).toBe('agentdb_queue_coordinator');
     expect(QUEUE_BOUNDARY_PACKAGE).toBe('@agentdb/queue-boundary');
     expect(QUEUE_SCHEMA).toBe('pgboss');

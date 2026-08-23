@@ -1,0 +1,130 @@
+import { Pool, type PoolConfig } from 'pg';
+import {
+  API_CORE_ROLE,
+  API_QUEUE_ROLE,
+  COORDINATOR_CORE_ROLE,
+  COORDINATOR_QUEUE_ROLE,
+  assertNotDeploymentRole,
+  type RuntimeServiceKind,
+} from './roles.js';
+
+export type RuntimeRole =
+  | typeof API_CORE_ROLE
+  | typeof API_QUEUE_ROLE
+  | typeof COORDINATOR_CORE_ROLE
+  | typeof COORDINATOR_QUEUE_ROLE;
+export type RuntimeSchema = 'core' | 'pgboss';
+
+export type PoolHandle = Pick<Pool, 'connect' | 'end'>;
+export type PoolConstructor = new (config: PoolConfig) => PoolHandle;
+
+export type DualPoolRoles = {
+  core: RuntimeRole;
+  queue: RuntimeRole;
+};
+
+export type RuntimePools = {
+  core: PoolHandle;
+  queue: PoolHandle;
+  connect(): Promise<void>;
+  close(): Promise<void>;
+};
+
+export const SERVICE_POOL_ROLES = {
+  api: { core: API_CORE_ROLE, queue: API_QUEUE_ROLE },
+  coordinator: { core: COORDINATOR_CORE_ROLE, queue: COORDINATOR_QUEUE_ROLE },
+} as const satisfies Record<RuntimeServiceKind, DualPoolRoles>;
+
+const runtimeRoles = new Set<string>([
+  API_CORE_ROLE,
+  API_QUEUE_ROLE,
+  COORDINATOR_CORE_ROLE,
+  COORDINATOR_QUEUE_ROLE,
+]);
+function validateRoles(service: RuntimeServiceKind, roles: DualPoolRoles): void {
+  for (const role of [roles.core, roles.queue]) {
+    assertNotDeploymentRole(role);
+    if (!runtimeRoles.has(role)) {
+      throw new Error(`runtime process rejected unknown or alias role: ${role}`);
+    }
+  }
+  const expected = SERVICE_POOL_ROLES[service];
+  if (roles.core !== expected.core || roles.queue !== expected.queue) {
+    throw new Error(`runtime process rejected roles mismatched to service: ${service}`);
+  }
+}
+
+function parsePort(value: string | undefined): number {
+  const raw = value ?? '55432';
+  if (!/^\d+$/.test(raw)) {
+    throw new Error('POSTGRES_HOST_PORT must be an integer from 1 to 65535');
+  }
+  const port = Number(raw);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('POSTGRES_HOST_PORT must be an integer from 1 to 65535');
+  }
+  return port;
+}
+
+function passwordFor(env: NodeJS.ProcessEnv, role: RuntimeRole): string {
+  const key = `AGENTDB_PASSWORD_${role}`;
+  const password = env[key];
+  if (!password) {
+    throw new Error(`missing required runtime credential: ${key}`);
+  }
+  return password;
+}
+
+function poolConfig(
+  env: NodeJS.ProcessEnv,
+  role: RuntimeRole,
+  schema: RuntimeSchema,
+): PoolConfig {
+  return {
+    host: env['AGENTDB_PG_HOST'] ?? '127.0.0.1',
+    port: parsePort(env['POSTGRES_HOST_PORT']),
+    database: env['POSTGRES_DB'] ?? 'agentdb',
+    user: role,
+    password: passwordFor(env, role),
+    options: `-c search_path=${schema},pg_catalog`,
+  };
+}
+
+export function createRuntimePools(options: {
+  service: RuntimeServiceKind;
+  env?: NodeJS.ProcessEnv;
+  roles?: DualPoolRoles;
+  PoolClass?: PoolConstructor;
+}): RuntimePools {
+  const env = options.env ?? process.env;
+  const roles = options.roles ?? SERVICE_POOL_ROLES[options.service];
+  validateRoles(options.service, roles);
+
+  // Parse and validate all configuration before allocating either pool.
+  const coreConfig = poolConfig(env, roles.core, 'core');
+  const queueConfig = poolConfig(env, roles.queue, 'pgboss');
+  const PoolClass = options.PoolClass ?? Pool;
+  const core = new PoolClass(coreConfig);
+  const queue = new PoolClass(queueConfig);
+  let closePromise: Promise<void> | undefined;
+
+  return {
+    core,
+    queue,
+    async connect() {
+      try {
+        const coreClient = await core.connect();
+        coreClient.release();
+        const queueClient = await queue.connect();
+        queueClient.release();
+      } catch (error) {
+        await Promise.allSettled([core.end(), queue.end()]);
+        throw error;
+      }
+    },
+    close() {
+      closePromise ??= Promise.all([core.end(), queue.end()]).then(() => undefined);
+      return closePromise;
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import {
   API_CORE_ROLE,
   API_QUEUE_ROLE,
+  createRuntimePools,
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
@@ -17,16 +18,19 @@ function isDirectRun(url: string): boolean {
   return fileURLToPath(url).toLowerCase() === resolve(process.argv[1]).toLowerCase();
 }
 
-export function bootApiShell(options: { hold?: boolean } = {}): () => void {
+export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
+  const pools = createRuntimePools({ service: API_SERVICE_KIND });
   return runProcessShell({
     service: API_SERVICE_KIND,
     hold: options.hold ?? false,
-    onStop: () => {
-      process.exitCode = 0;
-    },
+    onStart: () => pools.connect(),
+    onStop: () => pools.close(),
   });
 }
 
 if (isDirectRun(import.meta.url) || process.env['AGENTDB_API_ENTRY'] === '1') {
-  bootApiShell({ hold: true });
+  void bootApiShell({ hold: true }).catch(() => {
+    process.stderr.write('api startup failed\n');
+    process.exitCode = 1;
+  });
 }

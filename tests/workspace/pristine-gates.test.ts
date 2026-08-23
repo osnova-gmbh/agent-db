@@ -46,6 +46,7 @@ describe('pristine gate contract', () => {
       'roles-pg17',
       'migration-runner-pg17',
       'queue-audit-pg17',
+      'runtime-pools-pg17',
       'gate:slice-a',
       'test',
       'import-smoke',
@@ -82,11 +83,13 @@ describe('pristine gate contract', () => {
       'tests/workspace/static-gates.test.ts',
       'tests/workspace/pristine-gates.test.ts',
       'tests/workspace/shell-lifecycle.test.ts',
+      'tests/workspace/runtime-pools.test.ts',
       'tests/workspace/gate-manifest.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/migration-runner.test.ts',
       'tests/workspace/security-audit.test.ts',
       'tests/workspace/queue-install.test.ts',
+      'tests/workspace/runtime-pools-pg17.test.ts',
     ];
     for (const rel of sources) {
       const text = await readFile(join(repoRoot, rel), 'utf8');
