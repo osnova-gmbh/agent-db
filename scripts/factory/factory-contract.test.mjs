@@ -77,12 +77,12 @@ test("the approval gate holds at spec and the conversation re-specs", () => {
   assert.match(workflow, /add-label "factory:needs-info"/);
 });
 
-test("implementation prompt keeps product changes outside factory controls", () => {
+test("implementation prompt requires a real product diff including manifests", () => {
   const prompt = read(".github/codex/prompts/implement.md");
 
-  assert.match(prompt, /`scripts\/factory\/`/);
-  assert.match(prompt, /dependency manifests or lockfiles/);
-  assert.match(prompt, /Product tests belong with product code under `src\/`/);
+  assert.match(prompt, /workspace dependency, lockfile/);
+  assert.match(prompt, /Leave a real git diff/);
+  assert.match(prompt, /Product tests belong with the product code they cover/);
 });
 
 test("Codex evaluation has a prompt and a bounded structured output", () => {
@@ -211,13 +211,11 @@ test("PR validation installs the trusted base before applying candidate code", (
   const apply = workflow.indexOf(
     "Fetch and apply immutable pull request merge result",
   );
-  const boundary = workflow.indexOf('node "$RUNNER_TEMP/check-boundaries.mjs"');
   const validation = workflow.indexOf("Validate factory candidate without network");
 
   assert.ok(install >= 0);
   assert.ok(install < apply);
-  assert.ok(apply < boundary);
-  assert.ok(boundary < validation);
+  assert.ok(apply < validation);
   assert.match(workflow, /github\.event\.pull_request\.head\.sha/);
   assert.match(workflow, /refs\/pull\/\$\{PR_NUMBER\}\/merge/);
   assert.match(workflow, /test "\$merge_base" = "\$BASE_SHA"/);

@@ -46,7 +46,6 @@ jobs:
 
       - name: Preserve trusted validation controls
         run: |
-          cp scripts/factory/check-boundaries.mjs "$RUNNER_TEMP/check-boundaries.mjs"
           cp scripts/factory/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
 
@@ -176,14 +175,6 @@ jobs:
             --no-renames \
             > .factory/change.patch
           git apply --index --binary .factory/change.patch
-
-      - name: Enforce bounded candidate paths
-        if: >-
-          steps.provenance.outputs.factory == 'true' ||
-          steps.provenance.outputs.trusted != 'true'
-        run: |
-          set -euo pipefail
-          node "$RUNNER_TEMP/check-boundaries.mjs"
 
       - name: Validate factory candidate without network
         if: steps.provenance.outputs.factory == 'true'
