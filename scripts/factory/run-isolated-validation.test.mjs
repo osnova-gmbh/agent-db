@@ -12,8 +12,13 @@ test('validation phases use fresh immutable source snapshots', () => {
   assert.match(runner, /validation-source\.tar/);
   assert.match(
     runner,
-    /"pnpm run lint"[\s\S]+"pnpm exec node scripts\/verify-pristine\.mjs --gate test"[\s\S]+"pnpm exec node --test scripts\/factory\/\*\.test\.mjs"[\s\S]+"pnpm run build"/,
+    /"corepack pnpm run lint"[\s\S]+"corepack pnpm run build && corepack pnpm exec node scripts\/verify-pristine\.mjs --gate test"[\s\S]+"corepack pnpm exec node --test scripts\/factory\/\*\.test\.mjs"/,
   );
+  assert.match(
+    runner,
+    /"corepack pnpm run build && corepack pnpm exec node scripts\/verify-pristine\.mjs --gate test"/,
+  );
+  assert.match(runner, /bash -lc "\$VALIDATION_COMMAND"/);
   assert.match(runner, /--network none/);
   assert.match(runner, /\/repo:rw,exec,nosuid,nodev/);
   assert.match(runner, /--volume "\$archive:\/input\/source\.tar:ro"/);

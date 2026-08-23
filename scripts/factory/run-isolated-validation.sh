@@ -23,10 +23,9 @@ runner_uid="$(id -u)"
 runner_gid="$(id -g)"
 
 for validation_command in \
-  "pnpm run lint" \
-  "pnpm exec node scripts/verify-pristine.mjs --gate test" \
-  "pnpm exec node --test scripts/factory/*.test.mjs" \
-  "pnpm run build"; do
+  "corepack pnpm run lint" \
+  "corepack pnpm run build && corepack pnpm exec node scripts/verify-pristine.mjs --gate test" \
+  "corepack pnpm exec node --test scripts/factory/*.test.mjs"; do
   docker run --rm \
     --network none \
     --cap-drop ALL \
@@ -56,6 +55,6 @@ for validation_command in \
         --ignore-pnpmfile \
         --config.package-import-method=copy \
         --store-dir=/pnpm-store
-      corepack $VALIDATION_COMMAND
+      bash -lc "$VALIDATION_COMMAND"
     '
 done

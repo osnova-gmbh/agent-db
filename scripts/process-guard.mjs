@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 export const COMPOSE_PROJECT = 'agentdb-slice-a';
 export const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -29,14 +29,61 @@ export function pidAlive(pid) {
   }
 }
 
+function linuxProcessTree(pid) {
+  const tree = [];
+  const visited = new Set([pid]);
+  const visit = (parent) => {
+    let taskIds;
+    try {
+      taskIds = readdirSync(`/proc/${parent}/task`);
+    } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+        return;
+      }
+      throw err;
+    }
+    const children = new Set();
+    for (const taskId of taskIds) {
+      try {
+        for (const child of readFileSync(`/proc/${parent}/task/${taskId}/children`, 'utf8')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(Number)) {
+          if (Number.isInteger(child)) {
+            children.add(child);
+          }
+        }
+      } catch (err) {
+        if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+          continue;
+        }
+        throw err;
+      }
+    }
+    for (const child of children) {
+      if (visited.has(child)) continue;
+      visited.add(child);
+      visit(child);
+      tree.push(child);
+    }
+  };
+  visit(pid);
+  tree.push(pid);
+  return tree;
+}
+
 function posixProcessTree(pid) {
+  if (process.platform === 'linux') {
+    return linuxProcessTree(pid);
+  }
   const result = spawnSync('ps', ['-eo', 'pid=,ppid='], {
     encoding: 'utf8',
     shell: false,
     windowsHide: true,
   });
   if (result.status !== 0) {
-    return [pid];
+    throw result.error ?? new Error(`ps failed while discovering process tree ${pid}`);
   }
   const children = new Map();
   for (const line of result.stdout.split(/\r?\n/)) {
@@ -62,6 +109,19 @@ function posixProcessTree(pid) {
   return tree;
 }
 
+function waitForDeaths(targets, timeoutMs = 1_000) {
+  const deadline = Date.now() + timeoutMs;
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  let survivors = targets.filter(pidAlive);
+  while (survivors.length > 0 && Date.now() < deadline) {
+    Atomics.wait(sleeper, 0, 0, 10);
+    survivors = targets.filter(pidAlive);
+  }
+  if (survivors.length > 0) {
+    throw new Error(`failed to terminate process tree; surviving pids: ${survivors.join(', ')}`);
+  }
+}
+
 export function killTree(pid) {
   if (!pid || !pidAlive(pid)) {
     return;
@@ -79,7 +139,8 @@ export function killTree(pid) {
     }
     return;
   }
-  for (const target of posixProcessTree(pid)) {
+  const targets = posixProcessTree(pid);
+  for (const target of targets) {
     try {
       process.kill(target, 'SIGKILL');
     } catch (err) {
@@ -89,6 +150,7 @@ export function killTree(pid) {
       throw err;
     }
   }
+  waitForDeaths(targets);
 }
 
 export function leakedPids(before, after) {
