@@ -43,6 +43,18 @@
       "docker": true
     },
     {
+      "id": "queue-audit-pg17",
+      "class": "docker-pg17",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/queue-install.test.ts"],
+      "docker": true
+    },
+    {
+      "id": "gate:slice-a",
+      "class": "slice-a",
+      "script": "scripts/gate-slice-a.mjs"
+    },
+    {
       "id": "test",
       "class": "test",
       "bin": "vitest",
@@ -54,7 +66,8 @@
         "tests/workspace/shell-lifecycle.test.ts",
         "tests/workspace/antisuppression.test.ts",
         "tests/workspace/literate-readme.test.ts",
-        "tests/workspace/migration-input.test.ts"
+        "tests/workspace/migration-input.test.ts",
+        "tests/workspace/security-audit.test.ts"
       ]
     },
     { "id": "import-smoke", "class": "import", "script": "tests/workspace/import-smoke.mjs" },

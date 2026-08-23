@@ -1,0 +1,188 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  BOOTSTRAP_CORE_TABLES,
+  assertSecurityInvariants,
+  databaseHardenStatements,
+  normalizeSecuritySnapshot,
+  type SecuritySnapshot,
+} from '../../packages/db-core/src/index.ts';
+import { discoverCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
+import {
+  QUEUE_RUNTIME_ROLES,
+  queueInstallPreludeStatements,
+  queueOwnershipAndGrantStatements,
+} from '../../packages/queue-boundary/src/install.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+function sample(): SecuritySnapshot {
+  return {
+    roles: [
+      {
+        name: 'agentdb_api',
+        login: true,
+        superuser: false,
+        createdb: false,
+        createrole: false,
+        replication: false,
+        bypassrls: false,
+      },
+    ],
+    memberships: [{ member: 'agentdb_migrator', role: 'agentdb_owner' }],
+    owners: [{ kind: 'schema', schema: 'core', name: 'core', owner: 'agentdb_owner' }],
+    privileges: [],
+    defaultPrivileges: [],
+  };
+}
+
+describe('security snapshot invariants', () => {
+  it('normalizes without oids or timestamps and is stable', () => {
+    const first = normalizeSecuritySnapshot(sample());
+    const second = normalizeSecuritySnapshot({
+      ...sample(),
+      roles: [...sample().roles].reverse(),
+    });
+    expect(first).toEqual(second);
+    expect(JSON.stringify(first)).not.toMatch(/oid|oid\b|recorded_at|applied_at/i);
+  });
+
+  it('rejects superuser, runtime ownership, and PUBLIC CREATE', () => {
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        roles: [{ ...sample().roles[0], superuser: true }],
+      }),
+    ).toThrow(/privilege widening/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        owners: [{ kind: 'table', schema: 'pgboss', name: 'job', owner: 'agentdb_api' }],
+      }),
+    ).toThrow(/runtime role owns/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        privileges: [
+          { grantee: 'public', schema: 'public', name: 'public', privilege: 'CREATE' },
+        ],
+      }),
+    ).toThrow(/PUBLIC can CREATE/);
+  });
+
+  it('rejects BYPASSRLS and transitive runtime membership in an owner', () => {
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        roles: [{ ...sample().roles[0], bypassrls: true }],
+      }),
+    ).toThrow(/privilege widening/);
+    // agentdb_queue_api -> agentdb_queue_owner through an intermediate role.
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        memberships: [
+          { member: 'agentdb_queue_api', role: 'agentdb_queue_owner' },
+        ],
+      }),
+    ).toThrow(/transitive membership/);
+    // Two-hop path: api -> coordinator -> owner.
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        memberships: [
+          { member: 'agentdb_api', role: 'agentdb_coordinator' },
+          { member: 'agentdb_coordinator', role: 'agentdb_owner' },
+        ],
+      }),
+    ).toThrow(/transitive membership/);
+  });
+
+  it('rejects cross-schema privilege leaks and default-grant widening', () => {
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        privileges: [
+          { grantee: 'agentdb_api', schema: 'pgboss', name: 'job', privilege: 'SELECT' },
+        ],
+      }),
+    ).toThrow(/core role .* on pgboss/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        privileges: [
+          { grantee: 'agentdb_queue_api', schema: 'core', name: 'cases', privilege: 'SELECT' },
+        ],
+      }),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        defaultPrivileges: [
+          {
+            owner: 'agentdb_queue_owner',
+            schema: 'pgboss',
+            grantee: 'public',
+            privilege: 'ALL',
+            kind: 'table',
+          },
+        ],
+      }),
+    ).toThrow(/default privilege to PUBLIC/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        defaultPrivileges: [
+          {
+            owner: 'agentdb_queue_owner',
+            schema: 'pgboss',
+            grantee: 'agentdb_queue_api',
+            privilege: 'ALL',
+            kind: 'table',
+          },
+        ],
+      }),
+    ).toThrow(/default privilege to runtime role/);
+  });
+});
+
+describe('bootstrap and queue install contracts', () => {
+  it('lists only Slice A bootstrap tables and owner-safe harden SQL', () => {
+    expect(BOOTSTRAP_CORE_TABLES).toEqual([
+      'schema_migrations',
+      'component_versions',
+      'idempotency_records',
+    ]);
+    const harden = databaseHardenStatements().join('\n');
+    expect(harden).toMatch(/REVOKE ALL ON DATABASE agentdb FROM PUBLIC/);
+    expect(harden).toMatch(/REVOKE CREATE ON SCHEMA public FROM PUBLIC/);
+    expect(harden).not.toMatch(/GRANT \w+ ON .* TO agentdb_health/);
+    const discovered = discoverCoreMigrations(repoRoot);
+    expect(discovered.map((row) => row.identity)).toEqual([
+      '000001__core_hardening',
+      '000002__core_bootstrap_tables',
+    ]);
+  });
+
+  it('keeps queue install grants on the two queue runtime roles only', () => {
+    expect(QUEUE_RUNTIME_ROLES).toEqual(['agentdb_queue_api', 'agentdb_queue_coordinator']);
+    const sql = [...queueInstallPreludeStatements(), ...queueOwnershipAndGrantStatements()].join(
+      '\n',
+    );
+    expect(sql).toMatch(/ALTER SCHEMA pgboss OWNER TO agentdb_queue_owner/);
+    expect(sql).not.toMatch(/GRANT .* TO agentdb_health/);
+    expect(sql).not.toMatch(/GRANT .* ON SCHEMA core/);
+  });
+
+  it('release manifest reports independent dimensions', async () => {
+    const manifest = JSON.parse(
+      await readFile(join(repoRoot, 'docs', 'release-manifest.json'), 'utf8'),
+    );
+    expect(manifest.core.schema).toBe('core');
+    expect(manifest.api.package).toBe('@agentdb/api');
+    expect(manifest.postgres.major).toBe(17);
+    expect(manifest.pgboss).toEqual({ package: '12.27.0', schema: 37 });
+  });
+});

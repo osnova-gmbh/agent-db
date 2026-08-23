@@ -74,6 +74,9 @@ importers:
       '@agentdb/queue-boundary':
         specifier: workspace:*
         version: link:../../packages/queue-boundary
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
 
 packages:
 

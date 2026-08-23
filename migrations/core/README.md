@@ -13,5 +13,8 @@ NNNNNN__slug.sql
 - Discovery normalizes UTF-8 BOM and CRLF/CR to LF only, then hashes SHA-256
   lowercase hex. No other bytes are trimmed.
 
-Bootstrap DDL is owned by a later sprint task. This directory stays empty of
-`.sql` files until that task appends them.
+Slice A objects (03-schema.md §3):
+
+- `schema_migrations` — runner ledger
+- `component_versions`
+- `idempotency_records`
