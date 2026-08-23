@@ -618,13 +618,16 @@ jobs:
           ref: ${{ needs.generate.outputs.base_sha }}
           persist-credentials: false
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
-
-      - name: Enable pnpm via corepack
-        run: corepack enable
+          cache: pnpm
 
       - name: Install trusted baseline dependencies
         run: pnpm install --frozen-lockfile
@@ -823,13 +826,16 @@ jobs:
           ref: ${{ needs.generate.outputs.base_sha }}
           persist-credentials: false
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
-
-      - name: Enable pnpm via corepack
-        run: corepack enable
+          cache: pnpm
 
       - name: Install trusted baseline dependencies
         run: pnpm install --frozen-lockfile
