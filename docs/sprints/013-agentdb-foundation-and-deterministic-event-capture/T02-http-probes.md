@@ -31,19 +31,23 @@ health and readiness.
 ## Acceptance criteria
 
 **Usage**
+
 - [ ] API and coordinator each serve probes on their respective ports.
 - [ ] `/ready` returns 503 until both pools successfully connect.
 - [ ] `/version` returns the same dimensions as `docs/release-manifest.json`.
 
 **Performance**
+
 - [ ] Probe response time < 100ms under normal conditions.
 - [ ] Pool health check uses a simple `SELECT 1`, not a full schema query.
 
 **Security**
+
 - [ ] No credential or connection string in probe responses.
 - [ ] Probe port is separate from any future API port (or same with path prefix).
 
 **Integration**
+
 - [ ] Lifecycle JSON still emits on start; probes start after pools connect.
 - [ ] Docker integration test: start stack → poll `/ready` → assert 200.
 - [ ] Service exits cleanly after SIGTERM even with probe server running.
@@ -52,7 +56,7 @@ health and readiness.
 
 - [ ] Unit test: probe handler returns correct status codes for pool-up/pool-down.
 - [ ] Docker integration test: Compose up → services start → `/ready` 200 →
-  stop pool → `/ready` 503 → shutdown.
+      stop pool → `/ready` 503 → shutdown.
 
 ## Implementation guidance
 

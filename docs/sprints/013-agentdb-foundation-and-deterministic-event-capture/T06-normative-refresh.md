@@ -4,7 +4,7 @@
 **Type:** Documentation
 **Effort:** S
 **Repository:** `agent-db`
-**Dependencies:** Upstream cogit-core T03 (AgentDb schema amendments) on main
+**Dependencies:** Upstream cogit-core T03-T05 amendment chain on main
 
 ## User story
 
@@ -16,14 +16,14 @@ authority including shared pools, principal access, and quota amendments.
 
 - `docs/normative/` contains byte-for-byte copies of the cogit-core Proposal
   012 documents as of before the T03 amendments.
-- Once cogit-core T03 (and T04/T05) land on `cogit-core/main`, these copies
+- Once cogit-core T03-T05 land on `cogit-core/main`, these copies
   become stale.
 - The normative-index documents the source mapping.
 
 ## Acceptance criteria
 
 - [ ] Every file in `docs/normative/` matches the corresponding cogit-core
-  source byte-for-byte.
+      source byte-for-byte.
 - [ ] `docs/normative-index.md` timestamps the refresh.
 - [ ] No functional code changes — documentation only.
 
@@ -32,4 +32,5 @@ authority including shared pools, principal access, and quota amendments.
 - Copy from `C:\cogit\cogit-core\docs\proposals\012-agent-db\` (or wherever the
   normative originals live after T03 lands).
 - Verify with file hash comparison.
-- This ticket cannot start until the upstream amendments are on `cogit-core/main`.
+- This ticket cannot start until upstream cogit-core T05 records amendment
+  closure on `cogit-core/main`.

@@ -31,7 +31,7 @@ and Docker-based gate verification so merges to `main` cannot break Slice A.
 - [ ] Push to `main` triggers both CI jobs.
 - [ ] Job 1 runs all static gates and non-Docker tests.
 - [ ] Job 2 provisions roles, migrates, installs queue, starts services, and
-  runs `gate-slice-a.mjs`.
+      runs `gate-slice-a.mjs`.
 - [ ] Red on any failure; green only if all gates pass.
 
 ## Testing

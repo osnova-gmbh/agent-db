@@ -38,7 +38,7 @@ surface.
 
 - [ ] Unit test: validate the YAML against OpenAPI 3.1 schema.
 - [ ] Integration test: fetch `/openapi.json` → parse → assert paths match
-  probe routes.
+      probe routes.
 
 ## Implementation guidance
 

@@ -33,7 +33,7 @@ the gate pass is reproducible and not dependent on individual test files.
 ## Acceptance criteria
 
 - [ ] `node scripts/gate-slice-a.mjs` connects to the Compose instance and
-  reports 8/8 gates.
+      reports 8/8 gates.
 - [ ] Any failing gate prints the gate ID and a diagnostic message.
 - [ ] Exit code 0 only if all gates pass; non-zero otherwise.
 - [ ] No deployment credentials (owner/migrator) are used for runtime checks.
@@ -42,7 +42,7 @@ the gate pass is reproducible and not dependent on individual test files.
 ## Testing
 
 - [ ] Docker integration test: Compose up → migrate → provision → install queue
-  → run `gate-slice-a.mjs` → assert exit 0.
+      → run `gate-slice-a.mjs` → assert exit 0.
 - [ ] Negative test: break one invariant → assert non-zero exit.
 
 ## Implementation guidance

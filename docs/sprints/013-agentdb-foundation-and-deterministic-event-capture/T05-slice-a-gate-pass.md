@@ -40,7 +40,7 @@ be published and integrated.
 - [ ] The run uses a fresh Docker volume (no leftover state).
 - [ ] API and coordinator connect with their declared credentials.
 - [ ] Evidence records: gate results, migration checksums, role snapshot,
-  release manifest, commit SHA, timestamp.
+      release manifest, commit SHA, timestamp.
 - [ ] Exit 0 only if 8/8 pass.
 
 ## Testing
@@ -52,5 +52,6 @@ This ticket IS the test. The evidence file is the proof.
 - Can be a dedicated `scripts/run-slice-a-gates.mjs` or a vitest file with a
   single large describe block (like `queue-install.test.ts` but covering all).
 - Use isolated Compose project name and port to avoid conflicts.
-- Record evidence in `docs/sprints/013/evidence/T05.md`.
+- Record evidence in
+  `docs/sprints/013-agentdb-foundation-and-deterministic-event-capture/evidence/T05.md`.
 - After this passes, Slice A is gate-ready for publication (T08/T10 equivalent).
