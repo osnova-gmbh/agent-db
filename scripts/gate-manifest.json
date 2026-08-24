@@ -58,8 +58,10 @@
     },
     {
       "id": "gate:slice-a",
-      "class": "slice-a",
-      "script": "scripts/gate-slice-a.mjs"
+      "class": "docker-slice-a",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/gate-slice-a-pg17.test.ts"],
+      "docker": true
     },
     {
       "id": "test",

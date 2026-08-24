@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BOOTSTRAP_CORE_TABLES,
+  EXACT_ROLE_NAMES,
+  SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   databaseHardenStatements,
   normalizeSecuritySnapshot,
@@ -49,6 +51,32 @@ describe('security snapshot invariants', () => {
     expect(JSON.stringify(first)).not.toMatch(/oid|oid\b|recorded_at|applied_at/i);
   });
 
+  it('audits ownership for every executable or data-bearing object kind', () => {
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(
+      /c\.relkind IN \('r', 'p', 'S', 'v', 'm', 'f'\)/,
+    );
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_proc p/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/pg_get_function_identity_arguments/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_type t/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/THEN 'domain' ELSE 'type'/);
+  });
+
+  it('audits only the managed role allowlist, excluding local bootstrap accounts', () => {
+    for (const query of [
+      SECURITY_SNAPSHOT_QUERIES.roles,
+      SECURITY_SNAPSHOT_QUERIES.memberships,
+      SECURITY_SNAPSHOT_QUERIES.defaultPrivileges,
+    ]) {
+      for (const role of EXACT_ROLE_NAMES) expect(query).toContain(`'${role}'`);
+      expect(query).not.toContain('agentdb_local');
+      expect(query).not.toContain('LIKE');
+    }
+    expect(SECURITY_SNAPSHOT_QUERIES.memberships).toMatch(/WITH RECURSIVE reachable_memberships/);
+    expect(SECURITY_SNAPSHOT_QUERIES.memberships).toMatch(
+      /JOIN reachable_memberships prior ON am\.member = prior\.role/,
+    );
+  });
+
   it('rejects superuser, runtime ownership, and PUBLIC CREATE', () => {
     expect(() =>
       assertSecurityInvariants({
@@ -60,6 +88,32 @@ describe('security snapshot invariants', () => {
       assertSecurityInvariants({
         ...sample(),
         owners: [{ kind: 'table', schema: 'pgboss', name: 'job', owner: 'agentdb_api' }],
+      }),
+    ).toThrow(/runtime role owns/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        owners: [
+          {
+            kind: 'domain',
+            schema: 'core',
+            name: 'unsafe_identifier',
+            owner: 'agentdb_api',
+          },
+        ],
+      }),
+    ).toThrow(/runtime role owns/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        owners: [
+          {
+            kind: 'function',
+            schema: 'core',
+            name: 'dangerous()',
+            owner: 'agentdb_coordinator',
+          },
+        ],
       }),
     ).toThrow(/runtime role owns/);
     expect(() =>
@@ -91,6 +145,16 @@ describe('security snapshot invariants', () => {
         memberships: [
           { member: 'agentdb_api', role: 'agentdb_coordinator' },
           { member: 'agentdb_coordinator', role: 'agentdb_owner' },
+        ],
+      }),
+    ).toThrow(/transitive membership/);
+    // The intermediate role need not belong to the managed AgentDb allowlist.
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        memberships: [
+          { member: 'agentdb_api', role: 'unmanaged_bridge' },
+          { member: 'unmanaged_bridge', role: 'agentdb_owner' },
         ],
       }),
     ).toThrow(/transitive membership/);

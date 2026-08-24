@@ -1,3 +1,5 @@
+import { EXACT_ROLE_NAMES } from '../roles/plan.js';
+
 export type RoleSnapshot = {
   name: string;
   login: boolean;
@@ -14,7 +16,16 @@ export type MembershipSnapshot = {
 };
 
 export type OwnerSnapshot = {
-  kind: 'schema' | 'table';
+  kind:
+    | 'schema'
+    | 'table'
+    | 'sequence'
+    | 'view'
+    | 'materialized-view'
+    | 'foreign-table'
+    | 'function'
+    | 'type'
+    | 'domain';
   schema: string;
   name: string;
   owner: string;
@@ -52,6 +63,7 @@ const RUNTIME_ROLES = [
 ] as const;
 
 const OWNER_ROLES = ['agentdb_owner', 'agentdb_queue_owner'] as const;
+const EXACT_ROLE_SQL = EXACT_ROLE_NAMES.map((name) => `'${name}'`).join(', ');
 
 const CORE_ROLES = [
   'agentdb_owner',
@@ -175,15 +187,24 @@ SELECT r.rolname AS name, r.rolcanlogin AS login, r.rolsuper AS superuser,
        r.rolcreatedb AS createdb, r.rolcreaterole AS createrole,
        r.rolreplication AS replication, r.rolbypassrls AS bypassrls
 FROM pg_roles r
-WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+WHERE r.rolname IN (${EXACT_ROLE_SQL})
 ORDER BY 1;
 `,
   memberships: `
+WITH RECURSIVE reachable_memberships(member, role) AS (
+  SELECT am.member, am.roleid
+  FROM pg_auth_members am
+  JOIN pg_roles m ON m.oid = am.member
+  WHERE m.rolname IN (${EXACT_ROLE_SQL})
+  UNION
+  SELECT am.member, am.roleid
+  FROM pg_auth_members am
+  JOIN reachable_memberships prior ON am.member = prior.role
+)
 SELECT m.rolname AS member, r.rolname AS role
-FROM pg_auth_members am
+FROM reachable_memberships am
 JOIN pg_roles m ON m.oid = am.member
-JOIN pg_roles r ON r.oid = am.roleid
-WHERE m.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+JOIN pg_roles r ON r.oid = am.role
 ORDER BY 1, 2;
 `,
   owners: `
@@ -192,31 +213,57 @@ FROM pg_namespace n
 JOIN pg_roles r ON r.oid = n.nspowner
 WHERE n.nspname IN ('core', 'pgboss')
 UNION ALL
-SELECT 'table', n.nspname, c.relname, r.rolname
+SELECT CASE c.relkind
+         WHEN 'S' THEN 'sequence'
+         WHEN 'v' THEN 'view'
+         WHEN 'm' THEN 'materialized-view'
+         WHEN 'f' THEN 'foreign-table'
+         ELSE 'table'
+       END,
+       n.nspname, c.relname, r.rolname
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_roles r ON r.oid = c.relowner
-WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
+WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+UNION ALL
+SELECT 'function', n.nspname,
+       p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+       r.rolname
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+JOIN pg_roles r ON r.oid = p.proowner
+WHERE n.nspname IN ('core', 'pgboss')
+UNION ALL
+SELECT CASE WHEN t.typtype = 'd' THEN 'domain' ELSE 'type' END,
+       n.nspname, t.typname, r.rolname
+FROM pg_type t
+JOIN pg_namespace n ON n.oid = t.typnamespace
+JOIN pg_roles r ON r.oid = t.typowner
+WHERE n.nspname IN ('core', 'pgboss')
+  AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
 ORDER BY 1, 2, 3;
 `,
   privileges: `
-SELECT grantee.rolname AS grantee, n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
+SELECT CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END AS grantee,
+       n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
 FROM pg_namespace n
 CROSS JOIN LATERAL aclexplode(n.nspacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE n.nspname IN ('core', 'pgboss', 'public')
 UNION ALL
-SELECT grantee.rolname, n.nspname, c.relname, p.privilege_type
+SELECT CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END,
+       n.nspname, c.relname, p.privilege_type
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN LATERAL aclexplode(c.relacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
 ORDER BY 1, 2, 3, 4;
 `,
   defaultPrivileges: `
 SELECT r.rolname AS owner, COALESCE(n.nspname, '') AS schema,
-       grantee.rolname AS grantee, p.privilege_type AS privilege,
+       CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END AS grantee,
+       p.privilege_type AS privilege,
        CASE d.defaclobjtype
          WHEN 'r' THEN 'table'
          WHEN 'S' THEN 'sequence'
@@ -229,8 +276,8 @@ FROM pg_default_acl d
 JOIN pg_roles r ON r.oid = d.defaclrole
 LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
 CROSS JOIN LATERAL aclexplode(d.defaclacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
-WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
+WHERE r.rolname IN (${EXACT_ROLE_SQL})
    OR n.nspname IN ('core', 'pgboss')
 ORDER BY 1, 2, 3, 4, 5;
 `,
