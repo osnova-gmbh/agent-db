@@ -102,6 +102,8 @@ describe('runtime pools on PostgreSQL 17', () => {
       AGENTDB_PASSWORD_agentdb_queue_api: password,
       AGENTDB_PASSWORD_agentdb_coordinator: password,
       AGENTDB_PASSWORD_agentdb_queue_coordinator: password,
+      AGENTDB_API_PROBE_PORT: '15501',
+      AGENTDB_COORDINATOR_PROBE_PORT: '15502',
     };
     await composeReset({ paths, env }).catch(() => undefined);
     try {
@@ -200,6 +202,10 @@ describe('runtime pools on PostgreSQL 17', () => {
             service: service.name,
             state: 'running',
           });
+          const probePort = service.name === 'api' ? 15501 : 15502;
+          const ready = await fetch(`http://127.0.0.1:${probePort}/ready`);
+          expect(ready.status).toBe(200);
+          expect(await ready.json()).toEqual({ status: 'ready' });
           const shutdown = waitForLine(child, /"event":"shutdown"/);
           const closed = waitForClose(child);
           if (index === 0) {

@@ -35,6 +35,10 @@ function fakePoolFactory(events: string[] = []) {
       return { release: () => events.push('release') } as unknown as PoolClient;
     }
 
+    async query(): Promise<{ rows: never[] }> {
+      return { rows: [] };
+    }
+
     on(event: 'error', listener: (error: Error) => void): this {
       if (event === 'error') {
         errorListeners.push(listener);
@@ -198,6 +202,10 @@ describe('runtime dual pools', () => {
         }
         return { release: vi.fn() } as unknown as PoolClient;
       }
+
+      async query(): Promise<{ rows: never[] }> {
+        return { rows: [] };
+      }
     }
     const pools = createRuntimePools({
       service: 'api',
@@ -229,6 +237,10 @@ describe('runtime dual pools', () => {
 
       async connect(): Promise<PoolClient> {
         return { release: vi.fn() } as unknown as PoolClient;
+      }
+
+      async query(): Promise<{ rows: never[] }> {
+        return { rows: [] };
       }
 
       async end(): Promise<void> {

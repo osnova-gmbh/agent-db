@@ -4,6 +4,8 @@ import {
   COORDINATOR_CORE_ROLE,
   COORDINATOR_QUEUE_ROLE,
   createRuntimePools,
+  createProbeServer,
+  parseProbePort,
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
@@ -19,6 +21,10 @@ function isDirectRun(url: string): boolean {
 }
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
+  const probePort = parseProbePort(
+    process.env['AGENTDB_COORDINATOR_PROBE_PORT'],
+    'AGENTDB_COORDINATOR_PROBE_PORT',
+  );
   const pools = createRuntimePools({
     service: COORDINATOR_SERVICE_KIND,
     onError: () => {
@@ -27,11 +33,20 @@ export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Pr
       process.emit('SIGTERM');
     },
   });
+  const probes = createProbeServer({ service: COORDINATOR_SERVICE_KIND, pools, port: probePort });
   return runProcessShell({
     service: COORDINATOR_SERVICE_KIND,
     hold: options.hold ?? false,
-    onStart: () => pools.connect(),
-    onStop: () => pools.close(),
+    onStart: async () => {
+      await pools.connect();
+      await probes.listen();
+    },
+    onStop: async () => {
+      const results = await Promise.allSettled([probes.close(), pools.close()]);
+      if (results.some((result) => result.status === 'rejected')) {
+        throw new Error('coordinator shutdown failed');
+      }
+    },
   });
 }
 

@@ -16,6 +16,7 @@ export type RuntimeRole =
 export type RuntimeSchema = 'core' | 'pgboss';
 
 export type PoolHandle = Pick<Pool, 'connect' | 'end'> & {
+  query(queryText: string): Promise<unknown>;
   on?(event: 'error', listener: (error: Error) => void): unknown;
 };
 export type PoolConstructor = new (config: PoolConfig) => PoolHandle;
