@@ -16,6 +16,7 @@ export type RuntimeRole =
 export type RuntimeSchema = 'core' | 'pgboss';
 
 export type PoolHandle = Pick<Pool, 'connect' | 'end'> & {
+  query(queryText: string): Promise<unknown>;
   on?(event: 'error', listener: (error: Error) => void): unknown;
 };
 export type PoolConstructor = new (config: PoolConfig) => PoolHandle;
@@ -86,6 +87,8 @@ function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSc
     password: passwordFor(env, role),
     options: `-c search_path=${schema},pg_catalog`,
     connectionTimeoutMillis: 5_000,
+    query_timeout: 2_000,
+    statement_timeout: 2_000,
   };
 }
 

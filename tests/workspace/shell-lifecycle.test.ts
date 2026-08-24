@@ -180,8 +180,9 @@ describe('service process shells', () => {
     };
     expect(pkg.scripts.verify).toBe('node scripts/verify-pristine.mjs');
     expect(readme).toMatch(/pnpm verify/);
-    expect(readme).toMatch(/non-serving database-connected services/);
-    expect(readme).not.toMatch(/HTTP listener|readiness probe|Slice A is ready/i);
+    expect(readme).toMatch(/operational HTTP probes/);
+    expect(readme).toMatch(/AGENTDB_API_PROBE_PORT/);
+    expect(readme).not.toMatch(/Slice A is ready/i);
   });
 
   for (const shell of shells) {
