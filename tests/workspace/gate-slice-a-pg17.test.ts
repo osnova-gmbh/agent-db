@@ -64,11 +64,19 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
       for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
       await runCoreMigrations(repoRoot, {
-        host: '127.0.0.1', port, database: 'agentdb', user: 'agentdb_migrator', password,
+        host: '127.0.0.1',
+        port,
+        database: 'agentdb',
+        user: 'agentdb_migrator',
+        password,
       });
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
-        host: '127.0.0.1', port, database: 'agentdb', user: 'agentdb_queue_migrator', password,
+        host: '127.0.0.1',
+        port,
+        database: 'agentdb',
+        user: 'agentdb_queue_migrator',
+        password,
       });
       for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
 
@@ -79,8 +87,13 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       expect(memberships.stdout).toMatch(/\b0\b/);
       const passing = await runGate(env);
       expect(passing.code).toBe(0);
-      const records = passing.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
-      expect(records.filter((row) => row.status === 'PASS' && row.gate !== 'slice-a')).toHaveLength(8);
+      const records = passing.stdout
+        .trim()
+        .split(/\r?\n/)
+        .map((line) => JSON.parse(line));
+      expect(records.filter((row) => row.status === 'PASS' && row.gate !== 'slice-a')).toHaveLength(
+        8,
+      );
       expect(records.at(-1)).toMatchObject({ passed: 8, total: 8, summary: '8/8 passed' });
 
       await composeQuery('GRANT CREATE ON SCHEMA public TO PUBLIC;', { paths, env });

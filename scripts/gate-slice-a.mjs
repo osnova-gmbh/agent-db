@@ -155,7 +155,8 @@ const checks = {
   },
   async 'migrate-twice'() {
     const result = await runCoreMigrations(repoRoot, config('agentdb_migrator'));
-    if (result.applied.length || result.pending.length) throw new Error('migration rerun was not a no-op');
+    if (result.applied.length || result.pending.length)
+      throw new Error('migration rerun was not a no-op');
   },
   async 'checksum-tamper'() {
     const temp = await mkdtemp(join(tmpdir(), 'agentdb-gate-tamper-'));
@@ -219,19 +220,32 @@ const checks = {
     assertSecurityInvariants(await snapshot());
   },
   async 'release-manifest'() {
-    const manifest = JSON.parse(await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
+    const manifest = JSON.parse(
+      await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'),
+    );
     const api = JSON.parse(await readFile(join(repoRoot, 'services/api/package.json'), 'utf8'));
     const migrations = discoverCoreMigrations(repoRoot).map((row) => row.identity);
     const server = await withClient('agentdb_health', async (client) =>
-      Number((await client.query("SELECT current_setting('server_version_num') AS version")).rows[0].version),
+      Number(
+        (await client.query("SELECT current_setting('server_version_num') AS version")).rows[0]
+          .version,
+      ),
     );
     const queueVersion = await withClient('agentdb_queue_api', async (client) =>
       Number((await client.query('SELECT version FROM pgboss.version')).rows[0].version),
     );
-    if (JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations)) throw new Error('core manifest mismatch');
-    if (manifest.api.package !== api.name || manifest.api.version !== api.version) throw new Error('API manifest mismatch');
-    if (manifest.postgres.major !== Math.floor(server / 10_000)) throw new Error('PostgreSQL manifest mismatch');
-    if (manifest.pgboss.package !== PG_BOSS_PACKAGE_VERSION || manifest.pgboss.schema !== PG_BOSS_SCHEMA_VERSION || queueVersion !== PG_BOSS_SCHEMA_VERSION) throw new Error('pg-boss manifest mismatch');
+    if (JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations))
+      throw new Error('core manifest mismatch');
+    if (manifest.api.package !== api.name || manifest.api.version !== api.version)
+      throw new Error('API manifest mismatch');
+    if (manifest.postgres.major !== Math.floor(server / 10_000))
+      throw new Error('PostgreSQL manifest mismatch');
+    if (
+      manifest.pgboss.package !== PG_BOSS_PACKAGE_VERSION ||
+      manifest.pgboss.schema !== PG_BOSS_SCHEMA_VERSION ||
+      queueVersion !== PG_BOSS_SCHEMA_VERSION
+    )
+      throw new Error('pg-boss manifest mismatch');
   },
 };
 
@@ -254,5 +268,7 @@ export async function main() {
   return results;
 }
 
-const isMain = Boolean(process.argv[1]) && fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase();
+const isMain =
+  Boolean(process.argv[1]) &&
+  fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase();
 if (isMain) await main();
