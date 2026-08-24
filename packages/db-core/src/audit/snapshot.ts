@@ -1,3 +1,5 @@
+import { EXACT_ROLE_NAMES } from '../roles/plan.js';
+
 export type RoleSnapshot = {
   name: string;
   login: boolean;
@@ -59,6 +61,7 @@ const RUNTIME_ROLES = [
 ] as const;
 
 const OWNER_ROLES = ['agentdb_owner', 'agentdb_queue_owner'] as const;
+const EXACT_ROLE_SQL = EXACT_ROLE_NAMES.map((name) => `'${name}'`).join(', ');
 
 const CORE_ROLES = [
   'agentdb_owner',
@@ -182,7 +185,7 @@ SELECT r.rolname AS name, r.rolcanlogin AS login, r.rolsuper AS superuser,
        r.rolcreatedb AS createdb, r.rolcreaterole AS createrole,
        r.rolreplication AS replication, r.rolbypassrls AS bypassrls
 FROM pg_roles r
-WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+WHERE r.rolname IN (${EXACT_ROLE_SQL})
 ORDER BY 1;
 `,
   memberships: `
@@ -190,7 +193,7 @@ SELECT m.rolname AS member, r.rolname AS role
 FROM pg_auth_members am
 JOIN pg_roles m ON m.oid = am.member
 JOIN pg_roles r ON r.oid = am.roleid
-WHERE m.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+WHERE m.rolname IN (${EXACT_ROLE_SQL})
 ORDER BY 1, 2;
 `,
   owners: `
@@ -255,7 +258,7 @@ JOIN pg_roles r ON r.oid = d.defaclrole
 LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
 CROSS JOIN LATERAL aclexplode(d.defaclacl) AS p
 LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
-WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
+WHERE r.rolname IN (${EXACT_ROLE_SQL})
    OR n.nspname IN ('core', 'pgboss')
 ORDER BY 1, 2, 3, 4, 5;
 `,

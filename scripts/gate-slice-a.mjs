@@ -158,9 +158,11 @@ async function serviceLifecycle(name) {
   try {
     await waitFor('startup');
     child.send('shutdown');
-    await waitFor('shutdown');
     const code = await withTimeout(closed, `${name} shutdown`);
     if (code !== 0) throw new Error(`${name} shutdown exited ${code}`);
+    if (!output.split(/\r?\n/).some((line) => line.includes('"event":"shutdown"'))) {
+      throw new Error(`${name} exited without a shutdown lifecycle event`);
+    }
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill('SIGKILL');

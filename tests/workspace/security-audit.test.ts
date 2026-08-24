@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BOOTSTRAP_CORE_TABLES,
+  EXACT_ROLE_NAMES,
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   databaseHardenStatements,
@@ -56,6 +57,18 @@ describe('security snapshot invariants', () => {
     );
     expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_proc p/);
     expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/pg_get_function_identity_arguments/);
+  });
+
+  it('audits only the managed role allowlist, excluding local bootstrap accounts', () => {
+    for (const query of [
+      SECURITY_SNAPSHOT_QUERIES.roles,
+      SECURITY_SNAPSHOT_QUERIES.memberships,
+      SECURITY_SNAPSHOT_QUERIES.defaultPrivileges,
+    ]) {
+      for (const role of EXACT_ROLE_NAMES) expect(query).toContain(`'${role}'`);
+      expect(query).not.toContain('agentdb_local');
+      expect(query).not.toContain('LIKE');
+    }
   });
 
   it('rejects superuser, runtime ownership, and PUBLIC CREATE', () => {
