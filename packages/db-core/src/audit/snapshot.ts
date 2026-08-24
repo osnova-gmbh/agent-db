@@ -23,7 +23,9 @@ export type OwnerSnapshot = {
     | 'view'
     | 'materialized-view'
     | 'foreign-table'
-    | 'function';
+    | 'function'
+    | 'type'
+    | 'domain';
   schema: string;
   name: string;
   owner: string;
@@ -222,6 +224,14 @@ FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 JOIN pg_roles r ON r.oid = p.proowner
 WHERE n.nspname IN ('core', 'pgboss')
+UNION ALL
+SELECT CASE WHEN t.typtype = 'd' THEN 'domain' ELSE 'type' END,
+       n.nspname, t.typname, r.rolname
+FROM pg_type t
+JOIN pg_namespace n ON n.oid = t.typnamespace
+JOIN pg_roles r ON r.oid = t.typowner
+WHERE n.nspname IN ('core', 'pgboss')
+  AND t.typtype IN ('b', 'c', 'd', 'e', 'r', 'm')
 ORDER BY 1, 2, 3;
 `,
   privileges: `

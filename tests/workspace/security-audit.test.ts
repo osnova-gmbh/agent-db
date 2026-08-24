@@ -57,6 +57,8 @@ describe('security snapshot invariants', () => {
     );
     expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_proc p/);
     expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/pg_get_function_identity_arguments/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_type t/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/THEN 'domain' ELSE 'type'/);
   });
 
   it('audits only the managed role allowlist, excluding local bootstrap accounts', () => {
@@ -82,6 +84,19 @@ describe('security snapshot invariants', () => {
       assertSecurityInvariants({
         ...sample(),
         owners: [{ kind: 'table', schema: 'pgboss', name: 'job', owner: 'agentdb_api' }],
+      }),
+    ).toThrow(/runtime role owns/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        owners: [
+          {
+            kind: 'domain',
+            schema: 'core',
+            name: 'unsafe_identifier',
+            owner: 'agentdb_api',
+          },
+        ],
       }),
     ).toThrow(/runtime role owns/);
     expect(() =>

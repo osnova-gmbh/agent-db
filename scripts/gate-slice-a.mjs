@@ -88,7 +88,10 @@ export function safeDiagnostic(error, env = process.env) {
 
 function secretReplacement(env) {
   const secrets = Object.entries(env)
-    .filter(([key, value]) => key.startsWith('AGENTDB_PASSWORD_') && value)
+    .filter(
+      ([key, value]) =>
+        (key.startsWith('AGENTDB_PASSWORD_') || key === 'AGENTDB_ROLE_CANARY') && value,
+    )
     .map(([, value]) => value)
     .sort((a, b) => b.length - a.length);
   if (secrets.length === 0) return ['', ''];
@@ -175,7 +178,7 @@ async function expectDenied(client, sql) {
   try {
     await client.query(sql);
   } catch (error) {
-    if (['42501', '42P01', '3F000'].includes(error?.code)) return;
+    if (error?.code === '42501') return;
     throw error;
   }
   throw new Error('opposite-schema access unexpectedly succeeded');
@@ -269,6 +272,8 @@ const checks = {
       try {
         core = await pools.core.connect();
         queue = await pools.queue.connect();
+        await core.query('SELECT 1 FROM core.component_versions');
+        await queue.query('SELECT 1 FROM pgboss.job');
         await expectDenied(core, 'SELECT 1 FROM pgboss.job');
         await expectDenied(queue, 'SELECT 1 FROM core.component_versions');
       } finally {

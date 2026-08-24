@@ -63,6 +63,7 @@ describe('Slice A live gate on PostgreSQL 17', () => {
         loginRoles.map((role) => [`AGENTDB_PASSWORD_${role}`, rolePasswords[role]]),
       ),
     };
+    const expectedSecrets = [...Object.values(rolePasswords), env[ROLE_CANARY_ENV]];
     expect(new Set(Object.values(rolePasswords)).size).toBe(loginRoles.length);
     await composeReset({ paths, env });
     try {
@@ -100,9 +101,9 @@ describe('Slice A live gate on PostgreSQL 17', () => {
         .map((line) => JSON.parse(line));
       expect(records.filter((row) => row.status === 'PASS').map((row) => row.gate)).toEqual(GATES);
       expect(records.at(-1)).toMatchObject({ passed: 8, total: 8, summary: '8/8 passed' });
-      for (const password of Object.values(rolePasswords)) {
-        expect(`${passing.stdout}${passing.stderr}`).not.toContain(password);
-        expect(safeDiagnostic(new Error(`credential=${password}`), env)).not.toContain(password);
+      for (const secret of expectedSecrets) {
+        expect(`${passing.stdout}${passing.stderr}`).not.toContain(secret);
+        expect(safeDiagnostic(new Error(`credential=${secret}`), env)).not.toContain(secret);
       }
 
       await composeQuery('GRANT CREATE ON SCHEMA public TO PUBLIC;', { paths, env });
@@ -110,8 +111,8 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       expect(failing.code).not.toBe(0);
       expect(failing.stdout).toContain('public-not-writable');
       expect(failing.stdout).toContain('PUBLIC can CREATE in schema public');
-      for (const password of Object.values(rolePasswords)) {
-        expect(`${failing.stdout}${failing.stderr}`).not.toContain(password);
+      for (const secret of expectedSecrets) {
+        expect(`${failing.stdout}${failing.stderr}`).not.toContain(secret);
       }
     } finally {
       await composeReset({ paths, env });
