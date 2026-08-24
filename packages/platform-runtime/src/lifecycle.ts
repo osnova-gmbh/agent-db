@@ -1,5 +1,6 @@
+import type { RuntimeServiceKind } from './roles.js';
+
 export type ShutdownHandler = () => void | Promise<void>;
-export type RuntimeServiceKind = 'api' | 'coordinator';
 
 export type LifecycleEventName = 'startup' | 'shutdown';
 
@@ -39,13 +40,14 @@ export function installProcessShutdown(
   };
 }
 
-export function runProcessShell(options: {
+export async function runProcessShell(options: {
   service: RuntimeServiceKind;
   hold?: boolean;
+  onStart?: ShutdownHandler;
   onStop?: ShutdownHandler;
   proc?: NodeJS.Process;
   stdout?: { write(chunk: string): void };
-}): () => void {
+}): Promise<() => void> {
   const proc = options.proc ?? process;
   const stdout = options.stdout ?? proc.stdout;
 
@@ -55,30 +57,34 @@ export function runProcessShell(options: {
   }
 
   let stopped = false;
+  let stopPromise: Promise<void> | undefined;
   let uninstall = (): void => undefined;
-  const stop = async (): Promise<void> => {
-    if (stopped) {
-      return;
+  const stop = (): Promise<void> => {
+    if (stopPromise) {
+      return stopPromise;
     }
     stopped = true;
-    let exitCode = 0;
-    try {
-      await options.onStop?.();
-    } catch {
-      exitCode = 1;
-    } finally {
-      emitLifecycleEvent(
-        { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
-        stdout,
-      );
-      uninstall();
-      proc.off('message', onIpc);
-      if (keepAlive) {
-        clearInterval(keepAlive);
-        keepAlive = undefined;
+    stopPromise = (async () => {
+      let exitCode = proc.exitCode && proc.exitCode !== 0 ? proc.exitCode : 0;
+      try {
+        await options.onStop?.();
+      } catch {
+        exitCode = 1;
+      } finally {
+        emitLifecycleEvent(
+          { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
+          stdout,
+        );
+        uninstall();
+        proc.off('message', onIpc);
+        if (keepAlive) {
+          clearInterval(keepAlive);
+          keepAlive = undefined;
+        }
+        proc.exitCode = exitCode;
       }
-      proc.exitCode = exitCode;
-    }
+    })();
+    return stopPromise;
   };
 
   const onIpc = (message: unknown): void => {
@@ -95,6 +101,26 @@ export function runProcessShell(options: {
     ['SIGTERM', 'SIGINT'],
     proc,
   );
+  try {
+    await options.onStart?.();
+  } catch (error) {
+    if (stopped) {
+      await stopPromise;
+      return () => undefined;
+    }
+    uninstall();
+    proc.off('message', onIpc);
+    if (keepAlive) {
+      clearInterval(keepAlive);
+      keepAlive = undefined;
+    }
+    await Promise.resolve(options.onStop?.()).catch(() => undefined);
+    throw error;
+  }
+  if (stopped) {
+    await stopPromise;
+    return () => undefined;
+  }
   emitLifecycleEvent(
     { event: 'startup', service: options.service, state: 'running', serving: false },
     stdout,

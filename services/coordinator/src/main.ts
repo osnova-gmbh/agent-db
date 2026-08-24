@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import {
   COORDINATOR_CORE_ROLE,
   COORDINATOR_QUEUE_ROLE,
+  createRuntimePools,
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
@@ -17,16 +18,26 @@ function isDirectRun(url: string): boolean {
   return fileURLToPath(url).toLowerCase() === resolve(process.argv[1]).toLowerCase();
 }
 
-export function bootCoordinatorShell(options: { hold?: boolean } = {}): () => void {
+export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
+  const pools = createRuntimePools({
+    service: COORDINATOR_SERVICE_KIND,
+    onError: () => {
+      process.stderr.write('coordinator database connection lost\n');
+      process.exitCode = 1;
+      process.emit('SIGTERM');
+    },
+  });
   return runProcessShell({
     service: COORDINATOR_SERVICE_KIND,
     hold: options.hold ?? false,
-    onStop: () => {
-      process.exitCode = 0;
-    },
+    onStart: () => pools.connect(),
+    onStop: () => pools.close(),
   });
 }
 
 if (isDirectRun(import.meta.url) || process.env['AGENTDB_COORDINATOR_ENTRY'] === '1') {
-  bootCoordinatorShell({ hold: true });
+  void bootCoordinatorShell({ hold: true }).catch(() => {
+    process.stderr.write('coordinator startup failed\n');
+    process.exitCode = 1;
+  });
 }

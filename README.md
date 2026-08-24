@@ -60,11 +60,16 @@ Representative success line:
 pristine verification ok
 ```
 
-`@agentdb/api` and `@agentdb/coordinator` are non-serving process shells.
+`@agentdb/api` and `@agentdb/coordinator` are non-serving database-connected services.
 After `pnpm build`, `pnpm --filter @agentdb/api start` (or coordinator)
 prints one JSON startup line, stays running until a stop request, then
-prints one JSON shutdown line and exits 0. They do not accept HTTP,
-open database pools, or advertise readiness.
+prints one JSON shutdown line and exits 0. Each opens separate, role-scoped
+`core` and `pgboss` pools before reporting startup. They do not accept HTTP or
+advertise readiness.
+
+Connections default to `127.0.0.1:55432/agentdb`; override them with
+`AGENTDB_PG_HOST`, `POSTGRES_HOST_PORT`, and `POSTGRES_DB`. Startup requires
+the two service-specific `AGENTDB_PASSWORD_<role_name>` variables.
 
 ```json
 {"event":"startup","service":"api","state":"running","serving":false}
@@ -96,7 +101,7 @@ If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
 
 Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
 `@agentdb/queue-boundary`. Process shells: `@agentdb/api`,
-`@agentdb/coordinator` (SIGINT/SIGTERM; no HTTP, pools, or migrations).
+`@agentdb/coordinator` (SIGINT/SIGTERM; scoped pools, no HTTP or migrations).
 
 ## Locked decisions
 
@@ -115,6 +120,6 @@ Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
 
 This repository is still assembling Slice A. The current checkout is a
 workspace plus local PostgreSQL 17 Compose, role/scope gates, and
-non-serving API/coordinator shells. It is not Slice A complete and does
-not yet ship migrations, pools, probes, HTTP routes, or a release
+non-serving API/coordinator services with scoped pools. It is not Slice A complete and does
+not yet ship migrations, probes, HTTP routes, or a release
 manifest. Do not implement Slice B or later here yet.
