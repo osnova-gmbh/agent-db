@@ -19,7 +19,14 @@ function isDirectRun(url: string): boolean {
 }
 
 export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
-  const pools = createRuntimePools({ service: API_SERVICE_KIND });
+  const pools = createRuntimePools({
+    service: API_SERVICE_KIND,
+    onError: () => {
+      process.stderr.write('api database connection lost\n');
+      process.exitCode = 1;
+      process.emit('SIGTERM');
+    },
+  });
   return runProcessShell({
     service: API_SERVICE_KIND,
     hold: options.hold ?? false,

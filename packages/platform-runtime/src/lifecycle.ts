@@ -57,30 +57,34 @@ export async function runProcessShell(options: {
   }
 
   let stopped = false;
+  let stopPromise: Promise<void> | undefined;
   let uninstall = (): void => undefined;
-  const stop = async (): Promise<void> => {
-    if (stopped) {
-      return;
+  const stop = (): Promise<void> => {
+    if (stopPromise) {
+      return stopPromise;
     }
     stopped = true;
-    let exitCode = 0;
-    try {
-      await options.onStop?.();
-    } catch {
-      exitCode = 1;
-    } finally {
-      emitLifecycleEvent(
-        { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
-        stdout,
-      );
-      uninstall();
-      proc.off('message', onIpc);
-      if (keepAlive) {
-        clearInterval(keepAlive);
-        keepAlive = undefined;
+    stopPromise = (async () => {
+      let exitCode = proc.exitCode && proc.exitCode !== 0 ? proc.exitCode : 0;
+      try {
+        await options.onStop?.();
+      } catch {
+        exitCode = 1;
+      } finally {
+        emitLifecycleEvent(
+          { event: 'shutdown', service: options.service, state: 'stopped', serving: false },
+          stdout,
+        );
+        uninstall();
+        proc.off('message', onIpc);
+        if (keepAlive) {
+          clearInterval(keepAlive);
+          keepAlive = undefined;
+        }
+        proc.exitCode = exitCode;
       }
-      proc.exitCode = exitCode;
-    }
+    })();
+    return stopPromise;
   };
 
   const onIpc = (message: unknown): void => {
@@ -100,14 +104,21 @@ export async function runProcessShell(options: {
   try {
     await options.onStart?.();
   } catch (error) {
+    if (stopped) {
+      await stopPromise;
+      return () => undefined;
+    }
     uninstall();
     proc.off('message', onIpc);
     if (keepAlive) {
       clearInterval(keepAlive);
+      keepAlive = undefined;
     }
+    await Promise.resolve(options.onStop?.()).catch(() => undefined);
     throw error;
   }
   if (stopped) {
+    await stopPromise;
     return () => undefined;
   }
   emitLifecycleEvent(

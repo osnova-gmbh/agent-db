@@ -19,7 +19,14 @@ function isDirectRun(url: string): boolean {
 }
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
-  const pools = createRuntimePools({ service: COORDINATOR_SERVICE_KIND });
+  const pools = createRuntimePools({
+    service: COORDINATOR_SERVICE_KIND,
+    onError: () => {
+      process.stderr.write('coordinator database connection lost\n');
+      process.exitCode = 1;
+      process.emit('SIGTERM');
+    },
+  });
   return runProcessShell({
     service: COORDINATOR_SERVICE_KIND,
     hold: options.hold ?? false,

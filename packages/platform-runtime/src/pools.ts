@@ -15,7 +15,9 @@ export type RuntimeRole =
   | typeof COORDINATOR_QUEUE_ROLE;
 export type RuntimeSchema = 'core' | 'pgboss';
 
-export type PoolHandle = Pick<Pool, 'connect' | 'end'>;
+export type PoolHandle = Pick<Pool, 'connect' | 'end'> & {
+  on?(event: 'error', listener: (error: Error) => void): unknown;
+};
 export type PoolConstructor = new (config: PoolConfig) => PoolHandle;
 
 export type DualPoolRoles = {
@@ -75,11 +77,7 @@ function passwordFor(env: NodeJS.ProcessEnv, role: RuntimeRole): string {
   return password;
 }
 
-function poolConfig(
-  env: NodeJS.ProcessEnv,
-  role: RuntimeRole,
-  schema: RuntimeSchema,
-): PoolConfig {
+function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSchema): PoolConfig {
   return {
     host: env['AGENTDB_PG_HOST'] ?? '127.0.0.1',
     port: parsePort(env['POSTGRES_HOST_PORT']),
@@ -87,6 +85,7 @@ function poolConfig(
     user: role,
     password: passwordFor(env, role),
     options: `-c search_path=${schema},pg_catalog`,
+    connectionTimeoutMillis: 5_000,
   };
 }
 
@@ -95,6 +94,7 @@ export function createRuntimePools(options: {
   env?: NodeJS.ProcessEnv;
   roles?: DualPoolRoles;
   PoolClass?: PoolConstructor;
+  onError?: () => void;
 }): RuntimePools {
   const env = options.env ?? process.env;
   const roles = options.roles ?? SERVICE_POOL_ROLES[options.service];
@@ -108,23 +108,47 @@ export function createRuntimePools(options: {
   const queue = new PoolClass(queueConfig);
   let closePromise: Promise<void> | undefined;
 
+  for (const pool of [core, queue]) {
+    pool.on?.('error', () => {
+      options.onError?.();
+    });
+  }
+
+  const close = (): Promise<void> => {
+    closePromise ??= Promise.allSettled(
+      [core, queue].map((pool) => Promise.resolve().then(() => pool.end())),
+    ).then((results) => {
+      if (results.some((result) => result.status === 'rejected')) {
+        throw new Error('runtime pool shutdown failed');
+      }
+    });
+    return closePromise;
+  };
+
   return {
     core,
     queue,
     async connect() {
+      if (closePromise) {
+        throw new Error('runtime pools are closing');
+      }
       try {
         const coreClient = await core.connect();
         coreClient.release();
+        if (closePromise) {
+          await closePromise;
+          return;
+        }
         const queueClient = await queue.connect();
         queueClient.release();
-      } catch (error) {
-        await Promise.allSettled([core.end(), queue.end()]);
-        throw error;
+        if (closePromise) {
+          await closePromise;
+        }
+      } catch {
+        await close().catch(() => undefined);
+        throw new Error('runtime pool connection failed');
       }
     },
-    close() {
-      closePromise ??= Promise.all([core.end(), queue.end()]).then(() => undefined);
-      return closePromise;
-    },
+    close,
   };
 }

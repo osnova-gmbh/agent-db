@@ -55,6 +55,40 @@ afterEach(() => {
 });
 
 describe('service process shells', () => {
+  it('coordinates shutdown that arrives during asynchronous startup', async () => {
+    const proc = new EventEmitter() as unknown as NodeJS.Process;
+    const events: string[] = [];
+    let finishStart!: () => void;
+    let finishStop!: () => void;
+    const starting = new Promise<void>((resolve) => {
+      finishStart = resolve;
+    });
+    const stopping = new Promise<void>((resolve) => {
+      finishStop = resolve;
+    });
+    let bootSettled = false;
+    const boot = runProcessShell({
+      service: 'api',
+      proc,
+      stdout: { write: (chunk) => events.push(chunk) },
+      onStart: () => starting,
+      onStop: () => stopping,
+    }).finally(() => {
+      bootSettled = true;
+    });
+
+    proc.emit('SIGINT');
+    finishStart();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(bootSettled).toBe(false);
+    finishStop();
+    await boot;
+
+    expect(events.some((line) => line.includes('"event":"startup"'))).toBe(false);
+    expect(events.at(-1)).toContain('"event":"shutdown"');
+    expect(proc.exitCode).toBe(0);
+  });
+
   it.each(['SIGINT', 'SIGTERM', 'message'] as const)(
     'awaits cleanup once for the %s shutdown path',
     async (path) => {
@@ -78,6 +112,24 @@ describe('service process shells', () => {
       expect(proc.exitCode).toBe(0);
     },
   );
+
+  it('preserves a fatal exit code while completing graceful cleanup', async () => {
+    const proc = new EventEmitter() as unknown as NodeJS.Process;
+    proc.exitCode = 1;
+    const events: string[] = [];
+    await runProcessShell({
+      service: 'coordinator',
+      proc,
+      stdout: { write: (chunk) => events.push(chunk) },
+      onStop: async () => Promise.resolve(),
+    });
+
+    proc.emit('SIGTERM');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(events.at(-1)).toContain('"event":"shutdown"');
+    expect(proc.exitCode).toBe(1);
+  });
 
   it('installs the SIGINT handler before announcing startup', async () => {
     const proc = new EventEmitter() as unknown as NodeJS.Process;
