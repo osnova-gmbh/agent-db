@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   BOOTSTRAP_CORE_TABLES,
+  SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   databaseHardenStatements,
   normalizeSecuritySnapshot,
@@ -49,6 +50,14 @@ describe('security snapshot invariants', () => {
     expect(JSON.stringify(first)).not.toMatch(/oid|oid\b|recorded_at|applied_at/i);
   });
 
+  it('audits ownership for every executable or data-bearing object kind', () => {
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(
+      /c\.relkind IN \('r', 'p', 'S', 'v', 'm', 'f'\)/,
+    );
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/FROM pg_proc p/);
+    expect(SECURITY_SNAPSHOT_QUERIES.owners).toMatch(/pg_get_function_identity_arguments/);
+  });
+
   it('rejects superuser, runtime ownership, and PUBLIC CREATE', () => {
     expect(() =>
       assertSecurityInvariants({
@@ -60,6 +69,19 @@ describe('security snapshot invariants', () => {
       assertSecurityInvariants({
         ...sample(),
         owners: [{ kind: 'table', schema: 'pgboss', name: 'job', owner: 'agentdb_api' }],
+      }),
+    ).toThrow(/runtime role owns/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        owners: [
+          {
+            kind: 'function',
+            schema: 'core',
+            name: 'dangerous()',
+            owner: 'agentdb_coordinator',
+          },
+        ],
       }),
     ).toThrow(/runtime role owns/);
     expect(() =>

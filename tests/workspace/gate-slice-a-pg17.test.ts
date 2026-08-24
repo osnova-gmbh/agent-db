@@ -13,11 +13,23 @@ import {
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { GATES, safeDiagnostic } from '../../scripts/gate-slice-a.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
-const password = 'slice-a-gate-canary-do-not-print';
 const port = 55440;
+const loginRoles = [
+  'agentdb_migrator',
+  'agentdb_queue_migrator',
+  'agentdb_health',
+  'agentdb_api',
+  'agentdb_queue_api',
+  'agentdb_coordinator',
+  'agentdb_queue_coordinator',
+] as const;
+const rolePasswords = Object.fromEntries(
+  loginRoles.map((role) => [role, `slice-a-${role}-canary-do-not-print`]),
+) as Record<(typeof loginRoles)[number], string>;
 
 function runGate(env: NodeJS.ProcessEnv) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
@@ -46,37 +58,32 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       AGENTDB_PG_HOST: '127.0.0.1',
       POSTGRES_HOST_PORT: String(port),
       POSTGRES_DB: 'agentdb',
-      [ROLE_CANARY_ENV]: password,
+      [ROLE_CANARY_ENV]: 'slice-a-unused-fallback-canary-do-not-print',
       ...Object.fromEntries(
-        [
-          'agentdb_migrator',
-          'agentdb_api',
-          'agentdb_queue_api',
-          'agentdb_coordinator',
-          'agentdb_queue_coordinator',
-          'agentdb_health',
-        ].map((role) => [`AGENTDB_PASSWORD_${role}`, password]),
+        loginRoles.map((role) => [`AGENTDB_PASSWORD_${role}`, rolePasswords[role]]),
       ),
     };
-    await composeReset({ paths, env }).catch(() => undefined);
+    expect(new Set(Object.values(rolePasswords)).size).toBe(loginRoles.length);
+    await composeReset({ paths, env });
     try {
       await composeUp({ paths, env });
       for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
       for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-      await runCoreMigrations(repoRoot, {
+      const migration = await runCoreMigrations(repoRoot, {
         host: '127.0.0.1',
         port,
         database: 'agentdb',
         user: 'agentdb_migrator',
-        password,
+        password: rolePasswords.agentdb_migrator,
       });
+      expect(migration.applied).toHaveLength(2);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
         host: '127.0.0.1',
         port,
         database: 'agentdb',
         user: 'agentdb_queue_migrator',
-        password,
+        password: rolePasswords.agentdb_queue_migrator,
       });
       for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
 
@@ -86,24 +93,28 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       );
       expect(memberships.stdout).toMatch(/\b0\b/);
       const passing = await runGate(env);
-      expect(passing.code).toBe(0);
+      expect(passing.code, `${passing.stdout}\n${passing.stderr}`).toBe(0);
       const records = passing.stdout
         .trim()
         .split(/\r?\n/)
         .map((line) => JSON.parse(line));
-      expect(records.filter((row) => row.status === 'PASS' && row.gate !== 'slice-a')).toHaveLength(
-        8,
-      );
+      expect(records.filter((row) => row.status === 'PASS').map((row) => row.gate)).toEqual(GATES);
       expect(records.at(-1)).toMatchObject({ passed: 8, total: 8, summary: '8/8 passed' });
+      for (const password of Object.values(rolePasswords)) {
+        expect(`${passing.stdout}${passing.stderr}`).not.toContain(password);
+        expect(safeDiagnostic(new Error(`credential=${password}`), env)).not.toContain(password);
+      }
 
       await composeQuery('GRANT CREATE ON SCHEMA public TO PUBLIC;', { paths, env });
       const failing = await runGate(env);
       expect(failing.code).not.toBe(0);
       expect(failing.stdout).toContain('public-not-writable');
       expect(failing.stdout).toContain('PUBLIC can CREATE in schema public');
-      expect(`${failing.stdout}${failing.stderr}`).not.toContain(password);
+      for (const password of Object.values(rolePasswords)) {
+        expect(`${failing.stdout}${failing.stderr}`).not.toContain(password);
+      }
     } finally {
-      await composeReset({ paths, env }).catch(() => undefined);
+      await composeReset({ paths, env });
     }
   }, 240_000);
 });

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
@@ -19,7 +20,7 @@ import {
 } from '../packages/queue-boundary/dist/index.js';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const GATES = [
+export const GATES = [
   'fresh-compose-migrate',
   'migrate-twice',
   'checksum-tamper',
@@ -29,6 +30,10 @@ const GATES = [
   'public-not-writable',
   'release-manifest',
 ];
+const SERVICE_ROLES = {
+  api: ['agentdb_api', 'agentdb_queue_api'],
+  coordinator: ['agentdb_coordinator', 'agentdb_queue_coordinator'],
+};
 
 function port() {
   const value = process.env.POSTGRES_HOST_PORT ?? '55432';
@@ -73,16 +78,16 @@ async function snapshot() {
   });
 }
 
-function safeDiagnostic(error) {
+export function safeDiagnostic(error, env = process.env) {
   const message = error instanceof Error ? error.message : String(error);
   return message
     .replace(/postgres:\/\/[^\s]+/gi, 'postgres://REDACTED')
     .replace(/(password|secret)=?\s*[^\s]+/gi, '$1=REDACTED')
-    .replaceAll(...secretReplacement());
+    .replaceAll(...secretReplacement(env));
 }
 
-function secretReplacement() {
-  const secrets = Object.entries(process.env)
+function secretReplacement(env) {
+  const secrets = Object.entries(env)
     .filter(([key, value]) => key.startsWith('AGENTDB_PASSWORD_') && value)
     .map(([, value]) => value)
     .sort((a, b) => b.length - a.length);
@@ -94,43 +99,73 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function serviceEnvironment(name) {
+  const [coreRole, queueRole] = SERVICE_ROLES[name];
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !key.startsWith('AGENTDB_PASSWORD_') && key !== 'AGENTDB_ROLE_CANARY',
+    ),
+  );
+  for (const role of [coreRole, queueRole]) {
+    const key = `AGENTDB_PASSWORD_${role}`;
+    if (!process.env[key]) throw new Error(`missing required credential: ${key}`);
+    env[key] = process.env[key];
+  }
+  return env;
+}
+
+async function withTimeout(promise, label, timeoutMs = 15_000) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function serviceLifecycle(name) {
   const entry = join(repoRoot, 'services', name, 'dist', 'main.js');
   const child = spawn(process.execPath, [entry], {
     cwd: repoRoot,
-    env: process.env,
+    env: serviceEnvironment(name),
     shell: false,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   let output = '';
   child.stdout.on('data', (chunk) => (output += chunk));
   child.stderr.on('data', (chunk) => (output += chunk));
-  const waitFor = (event) =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${name} ${event} timed out`)), 15_000);
-      const inspect = () => {
-        if (output.split(/\r?\n/).some((line) => line.includes(`"event":"${event}"`))) {
-          clearTimeout(timer);
-          resolve();
-        }
-      };
-      child.stdout.on('data', inspect);
-      child.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`${name} exited ${code} before ${event}`));
-      });
-      inspect();
-    });
+  const closed = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
+  const waitFor = async (event) => {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      if (output.split(/\r?\n/).some((line) => line.includes(`"event":"${event}"`))) return;
+      const outcome = await Promise.race([
+        closed.then((code) => ({ code })),
+        sleep(25).then(() => undefined),
+      ]);
+      if (outcome) throw new Error(`${name} exited ${outcome.code} before ${event}`);
+    }
+    throw new Error(`${name} ${event} timed out`);
+  };
   try {
     await waitFor('startup');
-    const stopped = waitFor('shutdown');
-    const closed = new Promise((resolve) => child.once('close', resolve));
     child.send('shutdown');
-    await stopped;
-    const code = await closed;
+    await waitFor('shutdown');
+    const code = await withTimeout(closed, `${name} shutdown`);
     if (code !== 0) throw new Error(`${name} shutdown exited ${code}`);
   } finally {
-    if (child.exitCode === null) child.kill('SIGKILL');
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await withTimeout(closed, `${name} forced shutdown`, 5_000);
+    }
   }
 }
 
@@ -193,26 +228,51 @@ const checks = {
     }
   },
   async 'separate-core-queue-creds'() {
-    for (const service of ['api', 'coordinator']) await serviceLifecycle(service);
+    for (const service of ['api', 'coordinator']) {
+      const env = serviceEnvironment(service);
+      const [coreRole, queueRole] = SERVICE_ROLES[service];
+      const pools = createRuntimePools({ service, env });
+      let core;
+      let queue;
+      try {
+        core = await pools.core.connect();
+        queue = await pools.queue.connect();
+        const coreIdentity = await core.query(
+          "SELECT current_user AS role, current_setting('search_path') AS search_path",
+        );
+        const queueIdentity = await queue.query(
+          "SELECT current_user AS role, current_setting('search_path') AS search_path",
+        );
+        if (
+          coreIdentity.rows[0].role !== coreRole ||
+          !coreIdentity.rows[0].search_path.startsWith('core,') ||
+          queueIdentity.rows[0].role !== queueRole ||
+          !queueIdentity.rows[0].search_path.startsWith('pgboss,')
+        ) {
+          throw new Error(`${service} did not use its distinct core and queue credentials`);
+        }
+      } finally {
+        queue?.release();
+        core?.release();
+        await withTimeout(pools.close(), `${service} identity pool shutdown`, 5_000);
+      }
+      await serviceLifecycle(service);
+    }
   },
   async 'cross-schema-denial'() {
     for (const service of ['api', 'coordinator']) {
-      const pools = createRuntimePools({ service, env: process.env });
+      const pools = createRuntimePools({ service, env: serviceEnvironment(service) });
+      let core;
+      let queue;
       try {
-        await pools.connect();
-        const core = await pools.core.connect();
-        const queue = await pools.queue.connect();
-        try {
-          await core.query('SELECT 1 FROM core.component_versions');
-          await expectDenied(core, 'SELECT 1 FROM pgboss.job');
-          await queue.query('SELECT 1 FROM pgboss.job');
-          await expectDenied(queue, 'SELECT 1 FROM core.component_versions');
-        } finally {
-          core.release();
-          queue.release();
-        }
+        core = await pools.core.connect();
+        queue = await pools.queue.connect();
+        await expectDenied(core, 'SELECT 1 FROM pgboss.job');
+        await expectDenied(queue, 'SELECT 1 FROM core.component_versions');
       } finally {
-        await pools.close();
+        queue?.release();
+        core?.release();
+        await withTimeout(pools.close(), `${service} isolation pool shutdown`, 5_000);
       }
     }
   },
@@ -224,6 +284,9 @@ const checks = {
       await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'),
     );
     const api = JSON.parse(await readFile(join(repoRoot, 'services/api/package.json'), 'utf8'));
+    const queueBoundary = JSON.parse(
+      await readFile(join(repoRoot, 'packages/queue-boundary/package.json'), 'utf8'),
+    );
     const migrations = discoverCoreMigrations(repoRoot).map((row) => row.identity);
     const server = await withClient('agentdb_health', async (client) =>
       Number(
@@ -234,13 +297,17 @@ const checks = {
     const queueVersion = await withClient('agentdb_queue_api', async (client) =>
       Number((await client.query('SELECT version FROM pgboss.version')).rows[0].version),
     );
-    if (JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations))
+    if (
+      manifest.core.schema !== 'core' ||
+      JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations)
+    )
       throw new Error('core manifest mismatch');
     if (manifest.api.package !== api.name || manifest.api.version !== api.version)
       throw new Error('API manifest mismatch');
     if (manifest.postgres.major !== Math.floor(server / 10_000))
       throw new Error('PostgreSQL manifest mismatch');
     if (
+      manifest.pgboss.package !== queueBoundary.dependencies['pg-boss'] ||
       manifest.pgboss.package !== PG_BOSS_PACKAGE_VERSION ||
       manifest.pgboss.schema !== PG_BOSS_SCHEMA_VERSION ||
       queueVersion !== PG_BOSS_SCHEMA_VERSION

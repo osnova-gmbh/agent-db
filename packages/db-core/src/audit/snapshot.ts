@@ -14,7 +14,14 @@ export type MembershipSnapshot = {
 };
 
 export type OwnerSnapshot = {
-  kind: 'schema' | 'table';
+  kind:
+    | 'schema'
+    | 'table'
+    | 'sequence'
+    | 'view'
+    | 'materialized-view'
+    | 'foreign-table'
+    | 'function';
   schema: string;
   name: string;
   owner: string;
@@ -192,11 +199,26 @@ FROM pg_namespace n
 JOIN pg_roles r ON r.oid = n.nspowner
 WHERE n.nspname IN ('core', 'pgboss')
 UNION ALL
-SELECT 'table', n.nspname, c.relname, r.rolname
+SELECT CASE c.relkind
+         WHEN 'S' THEN 'sequence'
+         WHEN 'v' THEN 'view'
+         WHEN 'm' THEN 'materialized-view'
+         WHEN 'f' THEN 'foreign-table'
+         ELSE 'table'
+       END,
+       n.nspname, c.relname, r.rolname
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_roles r ON r.oid = c.relowner
-WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
+WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+UNION ALL
+SELECT 'function', n.nspname,
+       p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+       r.rolname
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+JOIN pg_roles r ON r.oid = p.proowner
+WHERE n.nspname IN ('core', 'pgboss')
 ORDER BY 1, 2, 3;
 `,
   privileges: `
