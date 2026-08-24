@@ -22,7 +22,11 @@ export function parseProbePort(value: string | undefined, variable: string): num
   return port;
 }
 
-function sendJson(response: import('node:http').ServerResponse, status: number, body: unknown): void {
+function sendJson(
+  response: import('node:http').ServerResponse,
+  status: number,
+  body: unknown,
+): void {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(body));
 }

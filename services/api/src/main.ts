@@ -21,10 +21,7 @@ function isDirectRun(url: string): boolean {
 }
 
 export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
-  const probePort = parseProbePort(
-    process.env['AGENTDB_API_PROBE_PORT'],
-    'AGENTDB_API_PROBE_PORT',
-  );
+  const probePort = parseProbePort(process.env['AGENTDB_API_PROBE_PORT'], 'AGENTDB_API_PROBE_PORT');
   const pools = createRuntimePools({
     service: API_SERVICE_KIND,
     onError: () => {

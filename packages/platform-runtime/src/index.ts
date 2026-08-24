@@ -21,11 +21,7 @@ export {
   type RuntimeRole,
   type RuntimeSchema,
 } from './pools.js';
-export {
-  createProbeServer,
-  parseProbePort,
-  type ProbeServer,
-} from './probes.js';
+export { createProbeServer, parseProbePort, type ProbeServer } from './probes.js';
 export {
   API_CORE_ROLE,
   API_QUEUE_ROLE,
