@@ -59,6 +59,8 @@ export function createProbeServer(options: {
   let closePromise: Promise<void> | undefined;
   let listening = false;
   let closed = false;
+  let listenSettled = false;
+  let rejectListen: ((error: Error) => void) | undefined;
   const readinessTimeoutMs = options.readinessTimeoutMs ?? 2_000;
   const closeTimeoutMs = options.closeTimeoutMs ?? 5_000;
 
@@ -108,14 +110,25 @@ export function createProbeServer(options: {
         return Promise.reject(new Error('probe server is closed'));
       }
       listenPromise ??= new Promise<void>((resolve, reject) => {
+        rejectListen = reject;
         const onError = (error: Error): void => {
           closed = true;
+          listenSettled = true;
           reject(error);
         };
         server.once('error', onError);
         server.listen(options.port, options.host ?? '127.0.0.1', () => {
           server.off('error', onError);
+          if (closed) {
+            if (server.listening) server.close();
+            if (!listenSettled) {
+              listenSettled = true;
+              reject(new Error('probe server closed during startup'));
+            }
+            return;
+          }
           listening = true;
+          listenSettled = true;
           resolve();
         });
       });
@@ -124,7 +137,11 @@ export function createProbeServer(options: {
     close() {
       closePromise ??= (async () => {
         closed = true;
-        await listenPromise?.catch(() => undefined);
+        if (listenPromise && !listenSettled) {
+          listenSettled = true;
+          rejectListen?.(new Error('probe server closed during startup'));
+          if (server.listening) server.close();
+        }
         if (!listening) {
           return;
         }

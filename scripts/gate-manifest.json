@@ -71,6 +71,7 @@
         "tests/workspace/role-contract.test.ts",
         "tests/workspace/static-gates.test.ts",
         "tests/workspace/shell-lifecycle.test.ts",
+        "tests/workspace/probes.test.ts",
         "tests/workspace/runtime-pools.test.ts",
         "tests/workspace/antisuppression.test.ts",
         "tests/workspace/literate-readme.test.ts",

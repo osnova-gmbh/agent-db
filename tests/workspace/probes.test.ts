@@ -165,6 +165,20 @@ describe('HTTP probes', () => {
     await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
   });
 
+  it('cancels an in-flight listen when shutdown starts', async () => {
+    const port = await freePort();
+    const probes = createProbeServer({
+      service: 'api',
+      pools: { core: { query: vi.fn() }, queue: { query: vi.fn() } } as never,
+      port,
+    });
+
+    const listen = probes.listen();
+    await probes.close();
+    await expect(listen).rejects.toThrow(/closed during startup/);
+    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+  });
+
   it('fails closed on a port collision and remains safe to close', async () => {
     const port = await freePort();
     const occupied = createServer();
