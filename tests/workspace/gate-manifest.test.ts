@@ -56,6 +56,7 @@ describe('gate manifest runner', () => {
       'migration-runner-pg17',
       'queue-audit-pg17',
       'runtime-pools-pg17',
+      'gate:slice-a',
     ]);
   });
 

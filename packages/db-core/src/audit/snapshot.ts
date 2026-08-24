@@ -200,23 +200,26 @@ WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
 ORDER BY 1, 2, 3;
 `,
   privileges: `
-SELECT grantee.rolname AS grantee, n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
+SELECT CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END AS grantee,
+       n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
 FROM pg_namespace n
 CROSS JOIN LATERAL aclexplode(n.nspacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE n.nspname IN ('core', 'pgboss', 'public')
 UNION ALL
-SELECT grantee.rolname, n.nspname, c.relname, p.privilege_type
+SELECT CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END,
+       n.nspname, c.relname, p.privilege_type
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN LATERAL aclexplode(c.relacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
 ORDER BY 1, 2, 3, 4;
 `,
   defaultPrivileges: `
 SELECT r.rolname AS owner, COALESCE(n.nspname, '') AS schema,
-       grantee.rolname AS grantee, p.privilege_type AS privilege,
+       CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END AS grantee,
+       p.privilege_type AS privilege,
        CASE d.defaclobjtype
          WHEN 'r' THEN 'table'
          WHEN 'S' THEN 'sequence'
@@ -229,7 +232,7 @@ FROM pg_default_acl d
 JOIN pg_roles r ON r.oid = d.defaclrole
 LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
 CROSS JOIN LATERAL aclexplode(d.defaclacl) AS p
-JOIN pg_roles grantee ON grantee.oid = p.grantee
+LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE r.rolname LIKE 'agentdb\\_%' ESCAPE '\\'
    OR n.nspname IN ('core', 'pgboss')
 ORDER BY 1, 2, 3, 4, 5;
