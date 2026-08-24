@@ -71,6 +71,10 @@ describe('security snapshot invariants', () => {
       expect(query).not.toContain('agentdb_local');
       expect(query).not.toContain('LIKE');
     }
+    expect(SECURITY_SNAPSHOT_QUERIES.memberships).toMatch(/WITH RECURSIVE reachable_memberships/);
+    expect(SECURITY_SNAPSHOT_QUERIES.memberships).toMatch(
+      /JOIN reachable_memberships prior ON am\.member = prior\.role/,
+    );
   });
 
   it('rejects superuser, runtime ownership, and PUBLIC CREATE', () => {
@@ -141,6 +145,16 @@ describe('security snapshot invariants', () => {
         memberships: [
           { member: 'agentdb_api', role: 'agentdb_coordinator' },
           { member: 'agentdb_coordinator', role: 'agentdb_owner' },
+        ],
+      }),
+    ).toThrow(/transitive membership/);
+    // The intermediate role need not belong to the managed AgentDb allowlist.
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        memberships: [
+          { member: 'agentdb_api', role: 'unmanaged_bridge' },
+          { member: 'unmanaged_bridge', role: 'agentdb_owner' },
         ],
       }),
     ).toThrow(/transitive membership/);

@@ -191,11 +191,20 @@ WHERE r.rolname IN (${EXACT_ROLE_SQL})
 ORDER BY 1;
 `,
   memberships: `
+WITH RECURSIVE reachable_memberships(member, role) AS (
+  SELECT am.member, am.roleid
+  FROM pg_auth_members am
+  JOIN pg_roles m ON m.oid = am.member
+  WHERE m.rolname IN (${EXACT_ROLE_SQL})
+  UNION
+  SELECT am.member, am.roleid
+  FROM pg_auth_members am
+  JOIN reachable_memberships prior ON am.member = prior.role
+)
 SELECT m.rolname AS member, r.rolname AS role
-FROM pg_auth_members am
+FROM reachable_memberships am
 JOIN pg_roles m ON m.oid = am.member
-JOIN pg_roles r ON r.oid = am.roleid
-WHERE m.rolname IN (${EXACT_ROLE_SQL})
+JOIN pg_roles r ON r.oid = am.role
 ORDER BY 1, 2;
 `,
   owners: `
