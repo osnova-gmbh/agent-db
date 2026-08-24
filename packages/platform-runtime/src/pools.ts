@@ -87,6 +87,8 @@ function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSc
     password: passwordFor(env, role),
     options: `-c search_path=${schema},pg_catalog`,
     connectionTimeoutMillis: 5_000,
+    query_timeout: 2_000,
+    statement_timeout: 2_000,
   };
 }
 

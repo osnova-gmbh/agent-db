@@ -28,9 +28,7 @@ export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Pr
   const pools = createRuntimePools({
     service: COORDINATOR_SERVICE_KIND,
     onError: () => {
-      process.stderr.write('coordinator database connection lost\n');
-      process.exitCode = 1;
-      process.emit('SIGTERM');
+      process.stderr.write('coordinator database connection unavailable\n');
     },
   });
   const probes = createProbeServer({ service: COORDINATOR_SERVICE_KIND, pools, port: probePort });

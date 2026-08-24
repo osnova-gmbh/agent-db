@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { createRuntimePools } from '../../packages/platform-runtime/src/index.ts';
 import {
@@ -14,7 +15,13 @@ import {
   queueInstallPreludeStatements,
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeStopService,
+  composeUp,
+} from '../../scripts/compose.mjs';
 import { killTree, pidAlive } from '../../scripts/process-guard.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -86,6 +93,25 @@ async function expectQueryDenied(query: Promise<unknown>): Promise<void> {
   } catch (error) {
     expectDenied(error);
   }
+}
+
+async function waitForProbeStatus(url: string, expected: number, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  let lastStatus: number | undefined;
+  let lastErrorName: string | undefined;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(1_000) });
+      lastStatus = response.status;
+      if (response.status === expected) return response;
+    } catch (error) {
+      lastErrorName = error instanceof Error ? error.name : 'unknown';
+    }
+    await sleep(50);
+  }
+  throw new Error(
+    `timed out waiting for ${url} status ${expected}; last status ${lastStatus}; last error ${lastErrorName}`,
+  );
 }
 
 describe('runtime pools on PostgreSQL 17', () => {
@@ -261,6 +287,48 @@ describe('runtime pools on PostgreSQL 17', () => {
       } finally {
         if (pidAlive(failedPid!)) {
           killTree(failedPid!);
+        }
+      }
+
+      const resilient = spawn(process.execPath, [services[0].entry], {
+        cwd: repoRoot,
+        env,
+        shell: false,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      });
+      const resilientPid = resilient.pid;
+      expect(resilientPid).toBeDefined();
+      let resilientOutput = '';
+      resilient.stdout?.on('data', (chunk) => {
+        resilientOutput += chunk.toString('utf8');
+      });
+      resilient.stderr?.on('data', (chunk) => {
+        resilientOutput += chunk.toString('utf8');
+      });
+      try {
+        await waitForLine(resilient, /"event":"startup"/);
+        const closed = waitForClose(resilient);
+        await composeStopService('postgres', { paths, env });
+
+        const unavailable = await waitForProbeStatus('http://127.0.0.1:15501/ready', 503);
+        expect(await unavailable.json()).toEqual({ status: 'unavailable' });
+        expect((await fetch('http://127.0.0.1:15501/health')).status).toBe(200);
+        expect(resilient.exitCode).toBeNull();
+
+        const shutdown = waitForLine(resilient, /"event":"shutdown"/);
+        resilient.send('shutdown');
+        expect(JSON.parse(await shutdown)).toMatchObject({
+          event: 'shutdown',
+          service: 'api',
+          state: 'stopped',
+        });
+        expect(await closed).toBe(0);
+        expect(resilientOutput).not.toContain(password);
+        expect(resilientOutput).not.toMatch(/postgres:\/\//i);
+      } finally {
+        if (pidAlive(resilientPid!)) {
+          killTree(resilientPid!);
         }
       }
     } finally {

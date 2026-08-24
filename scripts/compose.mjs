@@ -121,6 +121,18 @@ export async function composeUp(options = {}) {
   });
 }
 
+export async function composeStopService(service, options = {}) {
+  const paths = options.paths ?? composePaths();
+  const env = options.env ?? process.env;
+  await preflightDocker(env);
+  ensureLocalEnv(paths);
+  return runCommand(dockerBin(env), composeArgs(paths, ['stop', '-t', '0', service], env), {
+    env,
+    cwd: paths.composeDir,
+    timeoutMs: 30_000,
+  });
+}
+
 export async function composeQuery(sql, options = {}) {
   const paths = options.paths ?? composePaths();
   const env = options.env ?? process.env;

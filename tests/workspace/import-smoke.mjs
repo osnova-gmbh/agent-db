@@ -1,6 +1,7 @@
 import { CORE_OWNER_ROLE, DB_CORE_PACKAGE } from '@agentdb/db-core';
 import {
   API_CORE_ROLE,
+  RELEASE_MANIFEST,
   SERVICE_POOL_ROLES,
   createProbeServer,
   createRuntimePools,
@@ -17,6 +18,7 @@ if (SERVICE_POOL_ROLES.api.queue !== 'agentdb_queue_api') throw new Error('pool 
 if (typeof createRuntimePools !== 'function') throw new Error('pool factory');
 if (typeof createProbeServer !== 'function') throw new Error('probe factory');
 if (parseProbePort('8080', 'PORT') !== 8080) throw new Error('probe port parser');
+if (RELEASE_MANIFEST.postgres.major !== 17) throw new Error('embedded release manifest');
 if (QUEUE_SCHEMA !== 'pgboss') throw new Error('queue schema');
 if (API_SERVICE_KIND !== 'api') throw new Error('api kind');
 if (COORDINATOR_SERVICE_KIND !== 'coordinator') throw new Error('coordinator kind');

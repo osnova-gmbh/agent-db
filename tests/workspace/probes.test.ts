@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { createProbeServer, parseProbePort } from '../../packages/platform-runtime/src/index.ts';
+import {
+  RELEASE_MANIFEST,
+  createProbeServer,
+  parseProbePort,
+} from '../../packages/platform-runtime/src/index.ts';
 
 async function freePort(): Promise<number> {
   const server = createServer();
@@ -20,6 +24,16 @@ describe('HTTP probes', () => {
     'rejects invalid configured port %s',
     (value) => expect(() => parseProbePort(value, 'PROBE_PORT')).toThrow(/PROBE_PORT/),
   );
+
+  it('embeds the repository release manifest in the compiled package', async () => {
+    const manifest = JSON.parse(
+      await readFile(
+        fileURLToPath(new URL('../../docs/release-manifest.json', import.meta.url)),
+        'utf8',
+      ),
+    );
+    expect(RELEASE_MANIFEST).toEqual(manifest);
+  });
 
   it('serves sanitized health, readiness, version, and not-found JSON', async () => {
     const port = await freePort();
@@ -44,21 +58,29 @@ describe('HTTP probes', () => {
       expect(queue.query).toHaveBeenCalledWith('SELECT 1');
 
       const version = await fetch(`http://127.0.0.1:${port}/version`);
-      const manifest = JSON.parse(
-        await readFile(
-          fileURLToPath(new URL('../../docs/release-manifest.json', import.meta.url)),
-          'utf8',
-        ),
-      );
-      expect(await version.json()).toEqual(manifest);
+      expect(await version.json()).toEqual(RELEASE_MANIFEST);
 
-      for (const [path, init] of [
-        ['/missing', undefined],
-        ['/health', { method: 'POST' }],
+      for (const path of ['/health', '/ready', '/version']) {
+        const head = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'HEAD' });
+        expect(head.status).toBe(200);
+        expect(await head.text()).toBe('');
+      }
+
+      for (const [path, expectedStatus, expectedBody] of [
+        ['/missing', 404, { status: 'not_found' }],
+        ['/missing?ignored=true', 404, { status: 'not_found' }],
       ] as const) {
+        const response = await fetch(`http://127.0.0.1:${port}${path}`);
+        expect(response.status).toBe(expectedStatus);
+        expect(await response.json()).toEqual(expectedBody);
+      }
+
+      for (const path of ['/health', '/ready', '/version']) {
+        const init = { method: 'POST' };
         const response = await fetch(`http://127.0.0.1:${port}${path}`, init);
-        expect(response.status).toBe(404);
-        expect(await response.json()).toEqual({ status: 'not_found' });
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('GET, HEAD');
+        expect(await response.json()).toEqual({ status: 'method_not_allowed' });
       }
     } finally {
       await Promise.all([probes.close(), probes.close()]);
@@ -83,6 +105,82 @@ describe('HTTP probes', () => {
       expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
     } finally {
       await probes.close();
+    }
+  });
+
+  it('bounds readiness checks that never settle', async () => {
+    const port = await freePort();
+    const pending = new Promise<never>(() => undefined);
+    const core = { query: vi.fn(() => pending) };
+    const queue = { query: vi.fn(() => pending) };
+    const probes = createProbeServer({
+      service: 'api',
+      pools: { core, queue } as never,
+      port,
+      readinessTimeoutMs: 25,
+    });
+    await probes.listen();
+    try {
+      const started = Date.now();
+      const response = await fetch(`http://127.0.0.1:${port}/ready`);
+      expect(response.status).toBe(503);
+      expect(Date.now() - started).toBeLessThan(1_000);
+    } finally {
+      await probes.close();
+    }
+  });
+
+  it('bounds shutdown while a readiness request is stalled', async () => {
+    const port = await freePort();
+    const pending = new Promise<never>(() => undefined);
+    const core = { query: vi.fn(() => pending) };
+    const queue = { query: vi.fn(() => pending) };
+    const probes = createProbeServer({
+      service: 'api',
+      pools: { core, queue } as never,
+      port,
+      readinessTimeoutMs: 100,
+      closeTimeoutMs: 25,
+    });
+    await probes.listen();
+    const request = fetch(`http://127.0.0.1:${port}/ready`);
+    await vi.waitFor(() => expect(core.query).toHaveBeenCalledOnce());
+
+    const started = Date.now();
+    await probes.close();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    await expect(request).rejects.toThrow();
+  });
+
+  it('never opens after shutdown wins a startup race', async () => {
+    const port = await freePort();
+    const pools = {
+      core: { query: vi.fn() },
+      queue: { query: vi.fn() },
+    };
+    const probes = createProbeServer({ service: 'api', pools: pools as never, port });
+
+    await Promise.all([probes.close(), probes.close()]);
+    await expect(probes.listen()).rejects.toThrow(/closed/);
+    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+  });
+
+  it('fails closed on a port collision and remains safe to close', async () => {
+    const port = await freePort();
+    const occupied = createServer();
+    await new Promise<void>((resolve) => occupied.listen(port, '127.0.0.1', resolve));
+    const probes = createProbeServer({
+      service: 'api',
+      pools: { core: { query: vi.fn() }, queue: { query: vi.fn() } } as never,
+      port,
+    });
+    try {
+      await expect(probes.listen()).rejects.toMatchObject({ code: 'EADDRINUSE' });
+      await probes.close();
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        occupied.close((error) => (error ? reject(error) : resolve())),
+      );
     }
   });
 });

@@ -25,9 +25,7 @@ export async function bootApiShell(options: { hold?: boolean } = {}): Promise<()
   const pools = createRuntimePools({
     service: API_SERVICE_KIND,
     onError: () => {
-      process.stderr.write('api database connection lost\n');
-      process.exitCode = 1;
-      process.emit('SIGTERM');
+      process.stderr.write('api database connection unavailable\n');
     },
   });
   const probes = createProbeServer({ service: API_SERVICE_KIND, pools, port: probePort });

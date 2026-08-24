@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CORE_OWNER_ROLE, CORE_SCHEMA, DB_CORE_PACKAGE } from '@agentdb/db-core';
 import {
   API_CORE_ROLE,
+  RELEASE_MANIFEST,
   SERVICE_POOL_ROLES,
   createRuntimePools,
   COORDINATOR_QUEUE_ROLE,
@@ -21,6 +22,7 @@ describe('compiled package import smoke', () => {
     expect(API_CORE_ROLE).toBe('agentdb_api');
     expect(SERVICE_POOL_ROLES.api.queue).toBe('agentdb_queue_api');
     expect(createRuntimePools).toBeTypeOf('function');
+    expect(RELEASE_MANIFEST.postgres.major).toBe(17);
     expect(COORDINATOR_QUEUE_ROLE).toBe('agentdb_queue_coordinator');
     expect(QUEUE_BOUNDARY_PACKAGE).toBe('@agentdb/queue-boundary');
     expect(QUEUE_SCHEMA).toBe('pgboss');
