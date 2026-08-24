@@ -57,10 +57,14 @@ export function createProbeServer(options: {
 }): ProbeServer {
   let listenPromise: Promise<void> | undefined;
   let closePromise: Promise<void> | undefined;
-  let listening = false;
   let closed = false;
   let listenSettled = false;
+  let nativeListenStarted = false;
+  let nativeStoppedPromise: Promise<void> | undefined;
+  let resolveNativeStopped: (() => void) | undefined;
   let rejectListen: ((error: Error) => void) | undefined;
+  const host = options.host ?? '127.0.0.1';
+  const listenAbort = new AbortController();
   const readinessTimeoutMs = options.readinessTimeoutMs ?? 2_000;
   const closeTimeoutMs = options.closeTimeoutMs ?? 5_000;
 
@@ -104,6 +108,24 @@ export function createProbeServer(options: {
     }
   });
 
+  const waitForNativeStop = async (): Promise<void> => {
+    if (!nativeStoppedPromise) return;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        nativeStoppedPromise,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(() => {
+            server.closeAllConnections();
+            resolve();
+          }, closeTimeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   return {
     listen() {
       if (closed) {
@@ -111,25 +133,41 @@ export function createProbeServer(options: {
       }
       listenPromise ??= new Promise<void>((resolve, reject) => {
         rejectListen = reject;
-        const onError = (error: Error): void => {
-          closed = true;
-          listenSettled = true;
-          reject(error);
-        };
-        server.once('error', onError);
-        server.listen(options.port, options.host ?? '127.0.0.1', () => {
-          server.off('error', onError);
+        queueMicrotask(() => {
           if (closed) {
-            if (server.listening) server.close();
             if (!listenSettled) {
               listenSettled = true;
               reject(new Error('probe server closed during startup'));
             }
             return;
           }
-          listening = true;
-          listenSettled = true;
-          resolve();
+          nativeListenStarted = true;
+          nativeStoppedPromise = new Promise<void>((stopResolve) => {
+            resolveNativeStopped = stopResolve;
+            server.once('close', stopResolve);
+          });
+          const onError = (error: Error): void => {
+            resolveNativeStopped?.();
+            closed = true;
+            if (!listenSettled) {
+              listenSettled = true;
+              reject(error);
+            }
+          };
+          server.once('error', onError);
+          server.listen({ port: options.port, host, signal: listenAbort.signal }, () => {
+            server.off('error', onError);
+            if (closed) {
+              listenAbort.abort();
+              if (!listenSettled) {
+                listenSettled = true;
+                reject(new Error('probe server closed during startup'));
+              }
+              return;
+            }
+            listenSettled = true;
+            resolve();
+          });
         });
       });
       return listenPromise;
@@ -140,33 +178,12 @@ export function createProbeServer(options: {
         if (listenPromise && !listenSettled) {
           listenSettled = true;
           rejectListen?.(new Error('probe server closed during startup'));
-          if (server.listening) server.close();
         }
-        if (!listening) {
+        if (!nativeListenStarted) {
           return;
         }
-        const closeOperation = new Promise<void>((resolve, reject) => {
-          server.close((error) => {
-            listening = false;
-            if (error) reject(error);
-            else resolve();
-          });
-        });
-        let timer: NodeJS.Timeout | undefined;
-        try {
-          await Promise.race([
-            closeOperation,
-            new Promise<void>((resolve) => {
-              timer = setTimeout(() => {
-                server.closeAllConnections();
-                listening = false;
-                resolve();
-              }, closeTimeoutMs);
-            }),
-          ]);
-        } finally {
-          if (timer) clearTimeout(timer);
-        }
+        listenAbort.abort();
+        await waitForNativeStop();
       })();
       return closePromise;
     },

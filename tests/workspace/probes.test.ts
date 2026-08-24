@@ -174,9 +174,24 @@ describe('HTTP probes', () => {
     });
 
     const listen = probes.listen();
+    const rejected = expect(listen).rejects.toThrow(/closed during startup/);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
     await probes.close();
-    await expect(listen).rejects.toThrow(/closed during startup/);
-    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+    await rejected;
+
+    const rebound = createServer();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        rebound.once('error', reject);
+        rebound.listen(port, '127.0.0.1', resolve);
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(rebound.listening).toBe(true);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        rebound.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
   });
 
   it('fails closed on a port collision and remains safe to close', async () => {
