@@ -109,7 +109,7 @@ L578:     version bigint NOT NULL DEFAULT 1,
 L579:     created_at timestamptz NOT NULL,
 L580:     updated_at timestamptz NOT NULL,
 L581:     FOREIGN KEY (tenant_id, id, object_type_id, object_class)
-L582:         REFERENCES agent_core.objects
+L582:         REFERENCES core.objects
 L583:             (tenant_id, id, object_type_id, object_class),
 L584:     UNIQUE (tenant_id, customer_number)
 L585: );

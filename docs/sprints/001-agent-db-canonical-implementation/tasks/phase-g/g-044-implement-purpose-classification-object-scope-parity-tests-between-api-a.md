@@ -31,7 +31,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2668: workspace, case/object, purpose, and classification predicates as API queries.
 > L2669: It receives:
 > L2670:
-> L2671: - no base-table `SELECT` and no `agent_core` write;
+> L2671: - no base-table `SELECT` and no `core` write;
 > L2672: - no `pgboss` access;
 > L2673: - no cross-tenant role;
 > L2674: - no protected or module DDL;

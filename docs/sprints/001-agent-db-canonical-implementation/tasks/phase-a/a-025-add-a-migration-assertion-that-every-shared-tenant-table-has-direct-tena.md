@@ -22,7 +22,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L282: ### 6.1 `agent_core`
+> L282: ### 6.1 `core`
 > L283:
 > L284: There is one shared platform schema per AgentDb installation. It contains every
 > L285: standardized identity, object registry, case, task, work, event, execution,

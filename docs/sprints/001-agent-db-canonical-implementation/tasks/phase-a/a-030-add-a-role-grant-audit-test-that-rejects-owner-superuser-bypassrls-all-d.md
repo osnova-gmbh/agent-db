@@ -26,7 +26,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
-> L2572: | `agentdb_owner` | No | Owns `agent_core` |
+> L2572: | `agentdb_owner` | No | Owns `core` |
 > L2573: | `agentdb_migrator` | Deployment only | Signed platform/module migrations |
 > L2574: | `agentdb_extension_owner` | No | Approved extensions |
 > L2575: | `agentdb_queue_owner` | No | Owns only `pgboss` |
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2588: `pg_read_all_data`, or membership in an owner role.
 > L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
-> L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
+> L2591: credential cannot read `core`; a core credential cannot access `pgboss`.
 > L2592:
 > L3448: ### 33.2 Tenant and authorization tests
 > L3449:
