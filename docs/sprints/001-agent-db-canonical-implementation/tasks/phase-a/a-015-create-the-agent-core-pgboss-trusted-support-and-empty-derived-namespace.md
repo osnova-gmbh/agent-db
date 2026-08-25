@@ -1,4 +1,4 @@
-# A-015: Create the `agent_core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries
+# A-015: Create the `core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries
 
 **Phase:** A — Executable foundation  
 **Track:** A.1 Repository, toolchain, images, and migration foundation  
@@ -12,7 +12,7 @@
 
 ## Objective
 
-Create the `agent_core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Create the `core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
 
 ## Why this ticket exists
 
@@ -24,7 +24,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 > L280: ## 6. Physical data layout
 > L281:
-> L282: ### 6.1 `agent_core`
+> L282: ### 6.1 `core`
 > L283:
 > L284: There is one shared platform schema per AgentDb installation. It contains every
 > L285: standardized identity, object registry, case, task, work, event, execution,
@@ -71,7 +71,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Create the `agent_core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries.
+- Create the `core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries.
 - The focused validation needed to prove: Ownership and grants match the canonical physical layout; `public` has no accidental application objects.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
@@ -94,7 +94,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§6` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Add only the schema objects named by this ticket: Create the `agent_core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries.
+3. Add only the schema objects named by this ticket: Create the `core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries.
 4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
 5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
 6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.

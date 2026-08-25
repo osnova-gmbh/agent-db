@@ -32,7 +32,7 @@ L186:     Runtime[Cogit Runtime or another worker]
 L187:     SDK[Cogit Agent SDK / generated clients]
 L188:     API[AgentDb API]
 L189:     Coord[AgentDb coordinator]
-L190:     Core[(agent_core)]
+L190:     Core[(core)]
 L191:     Domain[(tenant_<opaque>)]
 L192:     Queue[(pgboss)]
 L193:     Store[(object storage)]
@@ -141,7 +141,7 @@ L209: `
 > L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
-> L2572: | `agentdb_owner` | No | Owns `agent_core` |
+> L2572: | `agentdb_owner` | No | Owns `core` |
 > L2573: | `agentdb_migrator` | Deployment only | Signed platform/module migrations |
 > L2574: | `agentdb_extension_owner` | No | Approved extensions |
 > L2575: | `agentdb_queue_owner` | No | Owns only `pgboss` |
@@ -160,7 +160,7 @@ L209: `
 > L2588: `pg_read_all_data`, or membership in an owner role.
 > L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
-> L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
+> L2591: credential cannot read `core`; a core credential cannot access `pgboss`.
 > L2592:
 > L3162: ## 28. Packaging and deployment
 > L3163:
@@ -169,7 +169,7 @@ L209: `
 > L3166: AgentDb ships as a versioned deployment bundle:
 > L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
-> L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
+> L3169: - immutable SQL migrations for roles, `core`, RLS, commands, catalogs, and
 > L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;

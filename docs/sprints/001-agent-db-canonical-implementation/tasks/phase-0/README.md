@@ -35,7 +35,7 @@ Parallel roots (no deps):
 
 | ID   | Title                                      | Kind           | Deps                   | Status |
 | ---- | ------------------------------------------ | -------------- | ---------------------- | ------ |
-| 001A | Bulk-rename `agent_core` to `core`         | implementation | —                      | ready  |
+| 001A | Bulk-rename `core` to `core`         | implementation | —                      | ready  |
 | 001B | Fix normative source link and broken links | implementation | —                      | ready  |
 | 001C | Replace `schema_versions` references       | implementation | —                      | ready  |
 | 001D | Fix B-FR-019 inversion + gate membership   | implementation | —                      | ready  |
