@@ -200,3 +200,40 @@ The foundation and CI tasks must enforce:
 - request context and command/query execution use one connection and transaction;
 
 Any exception requires an explicit architectural decision and a dedicated follow-up task. Convenience is not an exception.
+
+## 9. Canonical stage, profile, and gate authority
+
+Canonical delivery assignment is governed by immutable policy
+`agentdb-stage-policy/1.0.0`, SHA-256
+`f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e`, in
+`tasks/phase-0/evidence/001t-stage-policy-seed.json`. The Phase A–G directory
+letter is a storage location only. Package ownership and dependency direction
+remain architectural constraints, while the policy's Stage 0–7, profile,
+optionality, and gate assignment controls dispatch and release ordering.
+
+Every executable ticket has one stage, one named profile/track, one
+mandatory/optional state, and one owning Stage gate. Gate dependencies are
+monotonic: a Stage gate may consume only work assigned to its own stage and
+completed earlier-stage evidence. A ticket that spans stages or mixes baseline
+and optional physical behavior must be split by its semantic owner; it must
+never acquire two stages or use a directory move as an assignment override.
+
+The baseline profile owns the mandatory semantic catalog, signed checksummed
+manifest, and negative proof that unaccepted optional physical contracts are
+absent and return `capability_not_installed`. Optional ingestion/analytics,
+learning, reference/domain modules, advanced capabilities, and governed
+evolution enter the Stage 6 positive path only after their exact signed profile
+is accepted. Runtime DDL and undeclared profile activation remain prohibited.
+
+Every downstream ticket operation produced by `001U`, `001V-A`–`001V-G`,
+`001W`, `001C`, or `001D` carries the policy version, stage, profile, gate ID,
+and rationale. Deletes also preserve the removed assignment and identify a
+replacement or an explicit no-replacement reason. `001A` may normalize the
+protected-schema spelling after `001W`, but it preserves every assignment and
+records a separate checksummed ledger.
+
+The seed file and directory layout are not final membership authority. `001D`
+alone materializes final `gateMemberships` and `requiredLeaves` from the
+post-`001C` tree and ordered operation ledgers. `001X` subsequently replays and
+validates that result, emits the final stage map, and rebuilds all derived
+READMEs, registries, counts, and gate lists.

@@ -3,7 +3,7 @@
 **Phase:** 0 — Pre-dispatch semantic reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `in progress`
+**Status:** `completed`
 **Dependencies:** [`001R`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md), [`001S`](001s-regenerate-event-model-tickets.md)  
 **Unlocks:** [`001U`](001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md), [`001D`](001d-fix-phase-inversion-and-materialize-gate-membership.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)  
 **Canonical source:** `docs/normative/agent.db -- full spec.md`, version `1.1`, SHA-256 `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`  

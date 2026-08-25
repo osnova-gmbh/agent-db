@@ -32,7 +32,51 @@ Each task is deliberately narrow. A coding agent executing one task must:
 
 Every task must remain inside one owning package boundary when possible. A boundary-spanning change uses boundary-local leaf tickets plus an integration/coordination ticket; it must not create cross-package internal imports, duplicate lifecycle rules, vendor-type leakage, or a second public contract.
 
-Tasks are ordered by dependency within each phase. Tasks with the same dependency may run in parallel. A phase gate may start only after every non-optional task in that phase is complete. Optional capabilities remain listed so that the full specification is represented, but they do not block Phase G unless selected for the release profile.
+Tasks are ordered by their materialized dependency and gate edges, not by directory
+or phase letter. Tasks with the same satisfied dependencies may run in parallel.
+Optional capabilities remain represented, but their positive implementation and
+verification do not enter a baseline gate unless the corresponding signed profile
+is selected and accepted.
+
+## Canonical Stage 0–7 assignment policy
+
+The immutable assignment authority is policy
+`agentdb-stage-policy/1.0.0`, SHA-256
+`f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e`, serialized in
+`tasks/phase-0/evidence/001t-stage-policy-seed.json`. Phase A–G names and
+directories are storage groupings only. They do not assign delivery order,
+profile, optionality, gate membership, or release authority.
+
+Every executable ticket has exactly one policy-assigned Stage 0–7, one named
+profile/track, one mandatory/optional state, and one gate identity. The stages
+follow canonical specification §34: authority/bootstrap; identity, objects, and
+generic events; the publication/query vertical; coordination hardening; cases
+and long-running coordination; actions, advanced context, and evidence; optional
+domain modules and governed evolution; and hosted migration/public product.
+Gate ordering is monotonic: a gate may depend only on its own stage or a
+completed earlier stage.
+
+The baseline profile includes its semantic catalog and signed checksummed
+manifest. Optional physical contracts remain absent from baseline migrations,
+schema snapshots, OpenAPI, and SDK artifacts and return
+`capability_not_installed` until their signed profile is accepted. Positive
+Stage 6 work is selected-profile-only; baseline-negative absence evidence
+remains mandatory.
+
+Every add, edit, move, split, rename, or delete recorded by `001U`,
+`001V-A`–`001V-G`, `001W`, `001C`, or `001D` must carry the operation-assignment
+schema frozen by the policy: ticket ID, operation, path, and a stage assignment
+containing policy version, stage, profile, gate ID, and rationale. A delete also
+records the removed assignment and either its replacement ID or an explicit
+no-replacement reason. `001A` preserves assignments while recording its separate
+normalization ledger.
+
+The seed is not final membership. `001D` alone rediscovers the post-`001C` tree
+and materializes final `gateMemberships` and `requiredLeaves`. `001X` then
+replays the seed and all downstream ledgers in dependency order, validates
+`001D`'s membership, emits the final complete stage map, and rebuilds all
+derived registries, gate lists, counts, and READMEs. The historical phase map
+below remains non-authoritative until that `001X` reconciliation.
 
 ## Global definition of done
 
@@ -46,7 +90,7 @@ Tasks are ordered by dependency within each phase. Tasks with the same dependenc
 - [ ] Every accepted state change atomically writes its immutable evidence, version/attempt, projection, event/stream position, policy result, and required outbox/timer rows.
 - [ ] Historical replay, projection rebuild, and resume cannot repeat external effects.
 - [ ] Secrets and large bodies never appear in ordinary database strings, errors, logs, traces, or queue payloads.
-- [ ] All phase gates and the final specification-coverage audit pass.
+- [ ] All eight canonical Stage 0–7 gates and the final specification-coverage audit pass.
 
 ## Seven-phase delivery map
 
