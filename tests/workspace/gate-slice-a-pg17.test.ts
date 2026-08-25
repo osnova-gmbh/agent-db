@@ -58,6 +58,8 @@ describe('Slice A live gate on PostgreSQL 17', () => {
       AGENTDB_PG_HOST: '127.0.0.1',
       POSTGRES_HOST_PORT: String(port),
       POSTGRES_DB: 'agentdb',
+      AGENTDB_API_PROBE_PORT: '15511',
+      AGENTDB_COORDINATOR_PROBE_PORT: '15512',
       [ROLE_CANARY_ENV]: 'slice-a-unused-fallback-canary-do-not-print',
       ...Object.fromEntries(
         loginRoles.map((role) => [`AGENTDB_PASSWORD_${role}`, rolePasswords[role]]),
