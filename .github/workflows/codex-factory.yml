@@ -64,10 +64,7 @@ jobs:
           ) &&
           github.event.issue.pull_request == null &&
           github.event.comment.user.login != 'github-actions[bot]' &&
-          github.event.comment.user.login != format(
-            '{0}[bot]',
-            vars.FACTORY_APP_SLUG
-          ) &&
+          github.event.comment.user.login != 'factory-workflows[bot]' &&
           (
             contains(github.event.issue.labels.*.name, 'factory:needs-info') ||
             contains(github.event.issue.labels.*.name, 'factory:approve')
