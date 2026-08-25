@@ -3,7 +3,7 @@
 **Phase:** 0 — Pre-dispatch semantic reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `blocked`  
+**Status:** `in progress`  
 **Dependencies:** [`001Q`](001q-regenerate-publication-model-tickets.md)  
 **Unlocks:** [`001T`](001t-map-sprint-phases-to-canonical-stages-0-7.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)  
 **Canonical source:** `docs/normative/agent.db -- full spec.md`, version `1.1`, SHA-256 `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`  
