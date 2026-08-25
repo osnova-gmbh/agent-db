@@ -27,7 +27,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3727: The following are no longer open architectural forks:
 > L3728: 
 > L3729: 1. PostgreSQL 17 is the canonical shared backend.
-> L3730: 2. `agent_core` plus one governed domain schema per tenant is the baseline.
+> L3730: 2. `core` plus one governed domain schema per tenant is the baseline.
 > L3731: 3. Tenant and organization are distinct concepts.
 > L3732: 4. Agent-specific canonical schemas are prohibited.
 > L3733: 5. Important entities use a selective object registry; not every row is an

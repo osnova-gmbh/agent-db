@@ -1,4 +1,4 @@
-# A-DEC-002: Guard resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline
+# A-DEC-002: Guard resolved decision 2: `core` plus one governed domain schema per tenant is the baseline
 
 **Phase:** A — Executable foundation  
 **Track:** Resolved architecture decisions  
@@ -13,7 +13,7 @@
 
 ## Objective
 
-Guard resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Guard resolved decision 2: `core` plus one governed domain schema per tenant is the baseline. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
 
 ## Why this ticket exists
 
@@ -23,14 +23,14 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L3730: 2. `agent_core` plus one governed domain schema per tenant is the baseline.
+> L3730: 2. `core` plus one governed domain schema per tenant is the baseline.
 
 ## Scope
 
 ### In scope
 
-- Guard resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline.
-- The focused validation needed to prove: Schema, code, contracts, and tests conform to resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline.
+- Guard resolved decision 2: `core` plus one governed domain schema per tenant is the baseline.
+- The focused validation needed to prove: Schema, code, contracts, and tests conform to resolved decision 2: `core` plus one governed domain schema per tenant is the baseline.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 
@@ -54,7 +54,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§35 decision 2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Turn the acceptance statement into a binary checklist: Schema, code, contracts, and tests conform to resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline.
+3. Turn the acceptance statement into a binary checklist: Schema, code, contracts, and tests conform to resolved decision 2: `core` plus one governed domain schema per tenant is the baseline.
 4. Locate the exact implementation task(s), migration(s), contract fixture(s), and automated test(s) that provide evidence.
 5. Run the narrowest authoritative verification commands; do not accept screenshots, prose, or code inspection when an executable check is possible.
 6. Record links and command output for every clause. Mark the ticket failed if any clause lacks direct evidence.
@@ -70,7 +70,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Schema, code, contracts, and tests conform to resolved decision 2: `agent_core` plus one governed domain schema per tenant is the baseline.
+- [ ] Schema, code, contracts, and tests conform to resolved decision 2: `core` plus one governed domain schema per tenant is the baseline.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

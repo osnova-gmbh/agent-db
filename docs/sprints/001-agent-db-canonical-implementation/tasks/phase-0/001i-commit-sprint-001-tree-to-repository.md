@@ -29,7 +29,7 @@ The 918-file Sprint 001 tree (`docs/sprints/001-agent-db-canonical-implementatio
 ## Acceptance criteria
 
 - [ ] `git ls-files docs/sprints/001-agent-db-canonical-implementation/` shows 918+ tracked files.
-- [ ] `rg "agent_core" docs/sprints/001-agent-db-canonical-implementation/tasks/` returns zero matches.
+- [ ] `rg "core" docs/sprints/001-agent-db-canonical-implementation/tasks/` returns zero matches.
 - [ ] All links in the overview and registry resolve.
 - [ ] Sprint 013 README is updated.
 - [ ] PR passes CI.

@@ -27,7 +27,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3034: During hosted migration one PostgreSQL installation may contain:
 > L3035: 
 > L3036: - `public`: legacy Cogit SaaS tables;
-> L3037: - `agent_core`: canonical AgentDb platform;
+> L3037: - `core`: canonical AgentDb platform;
 > L3038: - `pgboss`: internal queue transport;
 > L3039: - `tenant_<opaque>`: governed tenant domain schema;
 > L3040: - isolated scratch/derived schemas.

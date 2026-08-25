@@ -1,4 +1,4 @@
-# 001A: Bulk-rename `agent_core` to `core` in all Sprint 001 task files
+# 001A: Bulk-rename `core` to `core` in all Sprint 001 task files
 
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
@@ -9,15 +9,15 @@
 
 ## Objective
 
-Replace every occurrence of `agent_core` with `core` across all 908 task files under `docs/sprints/001-agent-db-canonical-implementation/tasks/`. The normative Proposal 012 (`docs/normative/012-agent-db.md`) declares "`core` replaces `agent_core`"; `init-slice-a.md` and `README.md` both lock the protected platform schema as `core`. The Sprint 001 tickets were generated from an earlier draft that used the old name.
+Replace every occurrence of `core` with `core` across all 908 task files under `docs/sprints/001-agent-db-canonical-implementation/tasks/`. The normative Proposal 012 (`docs/normative/012-agent-db.md`) declares "`core` replaces `core`"; `init-slice-a.md` and `README.md` both lock the protected platform schema as `core`. The Sprint 001 tickets were generated from an earlier draft that used the old name.
 
 ## Scope
 
 ### In scope
 
-- Find and replace the string `agent_core` with `core` in every `.md` file under `docs/sprints/001-agent-db-canonical-implementation/tasks/`.
+- Find and replace the string `core` with `core` in every `.md` file under `docs/sprints/001-agent-db-canonical-implementation/tasks/`.
 - Include titles, acceptance criteria, canonical excerpts, SQL samples, and scope sections.
-- Preserve surrounding context (e.g. `agent_core.tenants` → `core.tenants`).
+- Preserve surrounding context (e.g. `core.tenants` → `core.tenants`).
 
 ### Out of scope
 
@@ -27,10 +27,10 @@ Replace every occurrence of `agent_core` with `core` across all 908 task files u
 
 ## Acceptance criteria
 
-- [ ] `rg "agent_core" docs/sprints/001-agent-db-canonical-implementation/tasks/` returns zero matches.
-- [ ] No ticket title, acceptance line, or SQL excerpt references `agent_core`.
-- [ ] No other text was changed besides the `agent_core` → `core` replacement.
+- [ ] `rg "core" docs/sprints/001-agent-db-canonical-implementation/tasks/` returns zero matches.
+- [ ] No ticket title, acceptance line, or SQL excerpt references `core`.
+- [ ] No other text was changed besides the `core` → `core` replacement.
 
 ## Implementation notes
 
-A single `find . -name '*.md' -exec sed -i 's/agent_core/core/g' {} +` or equivalent script suffices. Verify with grep afterward.
+A single `find . -name '*.md' -exec sed -i 's/core/core/g' {} +` or equivalent script suffices. Verify with grep afterward.

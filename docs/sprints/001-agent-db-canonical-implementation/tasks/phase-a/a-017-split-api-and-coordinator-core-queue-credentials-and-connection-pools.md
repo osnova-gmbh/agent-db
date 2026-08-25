@@ -26,7 +26,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2569: 
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
-> L2572: | `agentdb_owner` | No | Owns `agent_core` |
+> L2572: | `agentdb_owner` | No | Owns `core` |
 > L2573: | `agentdb_migrator` | Deployment only | Signed platform/module migrations |
 > L2574: | `agentdb_extension_owner` | No | Approved extensions |
 > L2575: | `agentdb_queue_owner` | No | Owns only `pgboss` |
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2588: `pg_read_all_data`, or membership in an owner role.
 > L2589: 
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
-> L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
+> L2591: credential cannot read `core`; a core credential cannot access `pgboss`.
 > L2592: 
 
 ## Scope
@@ -53,7 +53,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 ### In scope
 
 - Split API and coordinator core/queue credentials and connection pools.
-- The focused validation needed to prove: Core credentials cannot access `pgboss`; queue credentials cannot read `agent_core`.
+- The focused validation needed to prove: Core credentials cannot access `pgboss`; queue credentials cannot read `core`.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 
@@ -77,7 +77,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§22.2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Write a failing focused test or executable assertion for the acceptance behavior: Core credentials cannot access `pgboss`; queue credentials cannot read `agent_core`.
+3. Write a failing focused test or executable assertion for the acceptance behavior: Core credentials cannot access `pgboss`; queue credentials cannot read `core`.
 4. Implement only this behavior: Split API and coordinator core/queue credentials and connection pools.
 5. Place deterministic invariants in the lowest canonical enforcement layer; keep orchestration in the API/coordinator boundary assigned by the specification.
 6. Preserve expected-version, idempotency, tenant authorization, event/evidence, outbox/timer, and fencing behavior whenever the cited command changes state.
@@ -95,7 +95,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Core credentials cannot access `pgboss`; queue credentials cannot read `agent_core`.
+- [ ] Core credentials cannot access `pgboss`; queue credentials cannot read `core`.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

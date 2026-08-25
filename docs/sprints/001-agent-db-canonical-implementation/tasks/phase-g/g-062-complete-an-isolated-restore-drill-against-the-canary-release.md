@@ -61,7 +61,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3618: 
 > L3619: Deliver:
 > L3620: 
-> L3621: - PostgreSQL image, roles, migrations, `agent_core`, forced RLS;
+> L3621: - PostgreSQL image, roles, migrations, `core`, forced RLS;
 > L3622: - API/coordinator skeleton and generated contract;
 > L3623: - tenants, principals, agents/versions, capabilities/tools;
 > L3624: - objects, object types, organizations, and workspaces;
