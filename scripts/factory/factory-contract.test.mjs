@@ -43,7 +43,11 @@ test('factory keeps event-specific branch and trusted-actor intake guards', () =
   const guard = workflow.slice(contextStart, contextEnd);
 
   assert.match(guard, /github\.event_name == 'workflow_dispatch'[\s\S]+?github\.ref == format\(/);
-  assert.match(guard, /github\.event_name == 'issues'[\s\S]+?github\.workflow_ref == format\(/);
+  assert.match(guard, /github\.event_name == 'issues'[\s\S]+?github\.ref == format\(/);
+  assert.match(
+    guard,
+    /github\.event_name == 'issue_comment'[\s\S]+?github\.workflow_ref == format\(/,
+  );
   assert.match(guard, /github\.event\.action == 'opened'/);
   assert.match(guard, /github\.event\.issue\.author_association == 'MEMBER'/);
   assert.match(
