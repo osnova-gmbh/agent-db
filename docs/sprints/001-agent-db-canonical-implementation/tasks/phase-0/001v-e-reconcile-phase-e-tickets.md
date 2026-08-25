@@ -33,9 +33,9 @@ The evidence matrix and the summary `operations` array are two renderings of one
 ledger, not separate disposition and assignment schemas. Every `keep`, `rewrite`, `move`, `remove`,
 and `new` row must use `001T`'s operation-assignment schema:
 
-- `ticketId`, `operation`, and `path`;
+- `ticketId`, `operation`, and `path`, in that order;
 - nested `stageAssignment` containing exactly `policyVersion`, `stage`, `profile`, `gateId`, and
-  `rationale`.
+  `rationale`, in that order.
 
 For `keep`, `rewrite`, and `new`, `path` is the final path. A `move` preserves `ticketId`, uses the
 final target as `path`, and adds `sourcePath`; an identity change is a `remove` plus `new`, not a
@@ -44,6 +44,9 @@ coalesces only byte-equivalent records. A `remove` is the `001V` spelling of `00
 semantic: `path` is the removed path, `stageAssignment` is the assignment being removed, and the
 row adds exactly one of `replacementTicketId` or a non-empty `noReplacementReason`. Removed
 tickets are absent from final `stageAssignments`.
+
+Serialize `stageAssignment` after the three core scalar fields and any operation-specific field
+after `stageAssignment`, so equivalent cross-phase records and their checksums are deterministic.
 
 The matrix must also include canonical sections, dependency/gate result, predecessor owner
 (`001Q`/`001R`/`001S`/`001U` when applicable), profile handoff to `001W` when applicable, and any
@@ -62,6 +65,10 @@ projection and never contains a removed ticket. Sort both arrays by normalized p
 (and operation for `operations`). Compute each ledger SHA-256 over `JSON.stringify` of the
 corresponding array. `policyVersion` and `policySha256` must equal the checked-in `001T` policy, and
 every nested or final assignment must carry that same policy version.
+
+For count reconciliation, only the child owning a cross-phase move's `sourcePath` counts that move
+as a classified source ticket. The target child's identical move remains an evidence/operation row
+and contributes one moved-in final ticket.
 
 ## Required Phase E reconciliation
 
@@ -188,7 +195,7 @@ const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
 const normalize = (value) => value.replaceAll('\\', '/');
 const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exactKeys = (value, expected) =>
-  JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+  JSON.stringify(Object.keys(value)) === JSON.stringify(expected);
 const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
 const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
 const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
@@ -218,6 +225,9 @@ if (summary.phase !== phase ||
 if (summary.operationLedgerSha256 !== sha256(summary.operations) ||
     summary.stageAssignmentLedgerSha256 !== sha256(summary.stageAssignments)) {
   throw new Error('Phase E ledger checksum failed');
+}
+if (!exactKeys(summary.dispositionCounts ?? {}, operationNames)) {
+  throw new Error('Phase E disposition schema failed');
 }
 for (const name of operationNames) {
   const actual = summary.operations.filter(({ operation }) => operation === name).length;
@@ -353,6 +363,35 @@ for (const operation of summary.operations) {
       throw new Error(`Operation/final assignment mismatch: ${operation.ticketId}`);
     }
   }
+}
+const classifiedOperationCount = summary.operations.filter(
+  ({ operation, sourcePath }) =>
+    operation !== "new" &&
+    (operation !== "move" || sourcePath.startsWith(localPrefix)),
+).length;
+if (classifiedOperationCount !== summary.classifiedSourceTicketCount) {
+  throw new Error("Phase E source operation coverage failed");
+}
+const moveOutCount = summary.operations.filter(
+  ({ operation, path, sourcePath }) =>
+    operation === "move" &&
+    sourcePath.startsWith(localPrefix) &&
+    !path.startsWith(localPrefix),
+).length;
+const moveInCount = summary.operations.filter(
+  ({ operation, path, sourcePath }) =>
+    operation === "move" &&
+    !sourcePath.startsWith(localPrefix) &&
+    path.startsWith(localPrefix),
+).length;
+const expectedFinalCount =
+  summary.sourceTicketCount -
+  summary.dispositionCounts.remove -
+  moveOutCount +
+  summary.dispositionCounts.new +
+  moveInCount;
+if (expectedFinalCount !== summary.finalTicketCount) {
+  throw new Error("Phase E operation/final-tree coverage failed");
 }
 for (const gate of (seed.gates ?? []).filter(({ path }) =>
   normalize(path).startsWith(localPrefix),

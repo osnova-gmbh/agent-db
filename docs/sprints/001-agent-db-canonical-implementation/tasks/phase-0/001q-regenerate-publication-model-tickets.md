@@ -191,6 +191,8 @@ the mapped A–G tickets.
       token/cost reservation before provider dispatch.
 - [ ] The regenerated `B-077` requires an end-to-end restart proof with
       immutable result artifacts and no queue-owned truth.
+- [ ] The owned ticket subgraph is acyclic, and every dependency edge whose two
+      endpoints are owned by `001Q` has one reciprocal `unlocks` declaration.
 - [ ] `phaseBAllocation` records a collision-free post-Q occupied set and
       next-unused frontier by kind, and the handoff transfers the exact `B-036`
       path to `001S` for its event/stream dependency patch.
@@ -263,6 +265,63 @@ for (const { operation, path: file } of report.operations) {
     throw new Error(`Recorded output does not exist: ${file}`);
   }
 }
+const ticketIdPattern = /`([A-Z]+(?:-[A-Z]+)?-\d{3})`/g;
+const tickets = new Map();
+for (const { operation, path: file } of report.operations) {
+  if (operation === "delete") continue;
+  const contents = fs.readFileSync(path.resolve(file), "utf8");
+  const id = contents.match(/^#\s+([A-Z]+(?:-[A-Z]+)?-\d{3}):/m)?.[1];
+  if (!id || tickets.has(id)) {
+    throw new Error(`001Q has a missing or duplicate ticket identity at ${file}.`);
+  }
+  const idsFrom = (label) => {
+    const value =
+      contents.match(new RegExp(`^\\*\\*${label}:\\*\\*\\s*(.*)$`, "m"))?.[1] ??
+      "";
+    return [...value.matchAll(ticketIdPattern)].map((match) => match[1]);
+  };
+  tickets.set(id, {
+    file,
+    dependencies: idsFrom("Dependencies"),
+    unlocks: idsFrom("Unlocks"),
+  });
+}
+for (const [id, ticket] of tickets) {
+  for (const dependency of ticket.dependencies.filter((value) =>
+    tickets.has(value),
+  )) {
+    if (!tickets.get(dependency).unlocks.includes(id)) {
+      throw new Error(`${dependency} does not declare its 001Q dependent ${id}.`);
+    }
+  }
+  for (const dependent of ticket.unlocks.filter((value) => tickets.has(value))) {
+    if (!tickets.get(dependent).dependencies.includes(id)) {
+      throw new Error(`${id} declares ${dependent} without a reciprocal dependency.`);
+    }
+  }
+}
+const visitState = new Map();
+const stack = [];
+const visit = (id) => {
+  if (visitState.get(id) === "visiting") {
+    throw new Error(
+      `001Q dependency cycle: ${[...stack.slice(stack.indexOf(id)), id].join(
+        " -> ",
+      )}`,
+    );
+  }
+  if (visitState.get(id) === "visited") return;
+  visitState.set(id, "visiting");
+  stack.push(id);
+  for (const dependency of tickets
+    .get(id)
+    .dependencies.filter((value) => tickets.has(value))) {
+    visit(dependency);
+  }
+  stack.pop();
+  visitState.set(id, "visited");
+};
+for (const id of tickets.keys()) visit(id);
 console.log(`001Q validated ${ag.length} A-G ticket operations.`);
 '@ | node --input-type=module
 if ($LASTEXITCODE -ne 0) { throw '001Q ticket-map validation failed.' }
@@ -271,8 +330,29 @@ if ($LASTEXITCODE -ne 0) { throw '001Q ticket-map validation failed.' }
 ```powershell
 $report = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001q-ticket-map.json' -Raw | ConvertFrom-Json
 $files = @($report.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
-pnpm exec prettier --check $files
-if ($LASTEXITCODE -ne 0) { throw 'Prettier check failed for 001Q outputs.' }
+if ($files.Count -eq 0) { throw '001Q did not record any files to format-check.' }
+for ($offset = 0; $offset -lt $files.Count; $offset += 20) {
+  $last = [Math]::Min($offset + 19, $files.Count - 1)
+  $batch = @($files[$offset..$last])
+  & pnpm exec prettier --check @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Prettier check failed for 001Q output batch beginning at index $offset."
+  }
+}
+```
+
+```powershell
+$report = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001q-ticket-map.json' -Raw | ConvertFrom-Json
+$files = @($report.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
+if ($files.Count -eq 0) { throw '001Q did not record any files to whitespace-check.' }
+for ($offset = 0; $offset -lt $files.Count; $offset += 20) {
+  $last = [Math]::Min($offset + 19, $files.Count - 1)
+  $batch = @($files[$offset..$last])
+  & git diff --check -- @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Whitespace validation failed for 001Q output batch beginning at index $offset."
+  }
+}
 ```
 
 ## Handoff evidence

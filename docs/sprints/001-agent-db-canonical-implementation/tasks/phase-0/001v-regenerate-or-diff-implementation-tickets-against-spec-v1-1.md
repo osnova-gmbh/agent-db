@@ -47,6 +47,7 @@ authoritative disposition ledger. Every entry contains `ticketId`, `operation`, 
 Moves additionally contain `sourcePath`. Removes contain the removed assignment and exactly one of
 `replacementTicketId` or `noReplacementReason`. The separate `stageAssignments` array is retained
 only as the complete phase-local final-tree projection; removed tickets never appear in it.
+Serialize core and nested fields in the order listed, followed by the one operation-specific field.
 
 ## Aggregate evidence
 
@@ -194,7 +195,7 @@ const evidenceRoot = 'docs/sprints/001-agent-db-canonical-implementation/evidenc
 const normalize = (value) => value.replaceAll('\\', '/');
 const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exactKeys = (value, expected) =>
-  JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+  JSON.stringify(Object.keys(value)) === JSON.stringify(expected);
 const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
 const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
 const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
@@ -337,6 +338,9 @@ for (const phase of phases) {
       JSON.stringify(assignmentOrder) !== JSON.stringify(summary.stageAssignments)) {
     throw new Error(`Phase ${phase} ledgers are not in deterministic order`);
   }
+  if (!exactKeys(summary.dispositionCounts ?? {}, operationNames)) {
+    throw new Error(`Invalid Phase ${phase} disposition schema`);
+  }
   for (const name of operationNames) {
     const actual = summary.operations.filter(({ operation }) => operation === name).length;
     if (!Number.isInteger(summary.dispositionCounts?.[name]) ||
@@ -431,6 +435,35 @@ for (const phase of phases) {
       activeOperationPathOwners.set(operation.path, operation.ticketId);
     }
   }
+  const classifiedOperationCount = summary.operations.filter(
+    ({ operation, sourcePath }) =>
+      operation !== "new" &&
+      (operation !== "move" || sourcePath.startsWith(localPrefix)),
+  ).length;
+  if (classifiedOperationCount !== summary.classifiedSourceTicketCount) {
+    throw new Error(`Phase ${phase} source operation coverage failed`);
+  }
+  const moveOutCount = summary.operations.filter(
+    ({ operation, path, sourcePath }) =>
+      operation === "move" &&
+      sourcePath.startsWith(localPrefix) &&
+      !path.startsWith(localPrefix),
+  ).length;
+  const moveInCount = summary.operations.filter(
+    ({ operation, path, sourcePath }) =>
+      operation === "move" &&
+      !sourcePath.startsWith(localPrefix) &&
+      path.startsWith(localPrefix),
+  ).length;
+  const expectedFinalCount =
+    summary.sourceTicketCount -
+    summary.dispositionCounts.remove -
+    moveOutCount +
+    summary.dispositionCounts.new +
+    moveInCount;
+  if (expectedFinalCount !== summary.finalTicketCount) {
+    throw new Error(`Phase ${phase} operation/final-tree coverage failed`);
+  }
   for (const [ticketId, assignment] of childFinalById) {
     const operation = summary.operations.find((candidate) =>
       candidate.ticketId === ticketId &&
@@ -519,6 +552,20 @@ for (const assignment of mergedAssignments) {
     throw new Error(`Assignment points to a nonexistent final ticket ${assignment.ticketId}`);
   }
 }
+const mergedDispositionCounts = Object.fromEntries(
+  operationNames.map((name) => [
+    name,
+    mergedOperations.filter(({ operation }) => operation === name).length,
+  ]),
+);
+if (
+  sourceTicketCount -
+    mergedDispositionCounts.remove +
+    mergedDispositionCounts.new !==
+  discoveredById.size
+) {
+  throw new Error("Merged operation/final-tree count coverage failed");
+}
 const aggregate = readSummary(
   `${evidenceRoot}/001v-implementation-ticket-reconciliation.md`,
 );
@@ -548,12 +595,17 @@ if (JSON.stringify(aggregate.phases) !== JSON.stringify(phases) ||
       JSON.stringify(childStageAssignmentLedgerSha256) ||
     JSON.stringify(aggregate.perPhaseDispositionCounts) !==
       JSON.stringify(perPhaseDispositionCounts) ||
+    JSON.stringify(aggregate.dispositionCounts) !==
+      JSON.stringify(mergedDispositionCounts) ||
     JSON.stringify(aggregate.operations) !== JSON.stringify(mergedOperations) ||
     JSON.stringify(aggregate.stageAssignments) !== JSON.stringify(mergedAssignments)) {
   throw new Error('Aggregate 001V coverage failed');
 }
+if (!exactKeys(aggregate.dispositionCounts ?? {}, operationNames)) {
+  throw new Error('Invalid aggregate disposition schema');
+}
 for (const name of operationNames) {
-  const actual = mergedOperations.filter(({ operation }) => operation === name).length;
+  const actual = mergedDispositionCounts[name];
   if (!Number.isInteger(aggregate.dispositionCounts?.[name]) ||
       aggregate.dispositionCounts[name] !== actual) {
     throw new Error(`Invalid aggregate disposition count ${name}`);
