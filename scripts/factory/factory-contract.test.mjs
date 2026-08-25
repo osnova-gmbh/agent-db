@@ -133,6 +133,17 @@ test('Codex evaluation has a prompt and a bounded structured output', () => {
   assert.equal(schema.additionalProperties, false);
 });
 
+test('only a needs-human verdict opens a draft pull request', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const publish = workflow.slice(workflow.indexOf('  publish:'));
+
+  assert.match(publish, /if \[ "\$verdict" = "needs-human" \]; then\s+pr_args\+=\(--draft\)/);
+  assert.doesNotMatch(
+    publish,
+    /if [^\n]*\$SCENARIO_MODE[^\n]*not-applicable[^\n]*; then\s+pr_args\+=\(--draft\)/,
+  );
+});
+
 test('behavioral scenarios use a strict prompt, schema, runner, and evidence gate', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/scenario.md');
@@ -145,7 +156,6 @@ test('behavioral scenarios use a strict prompt, schema, runner, and evidence gat
   assert.match(workflow, /codex-scenario-evidence-/);
   assert.match(workflow, /mcr\.microsoft\.com\/playwright@sha256:/);
   assert.match(workflow, /SCENARIO_MODE: \$\{\{ needs\.scenario\.outputs\.mode \}\}/);
-  assert.match(workflow, /\[ "\$SCENARIO_MODE" = "not-applicable" \]/);
   assert.match(prompt, /separate trusted runner/);
   assert.match(prompt, /Use `assert-attached` for intentionally hidden controls/);
   assert.deepEqual(schema.properties.mode.enum, ['browser', 'not-applicable']);

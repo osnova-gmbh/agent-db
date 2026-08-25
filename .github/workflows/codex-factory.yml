@@ -1213,9 +1213,9 @@ jobs:
               "$SCENARIO_EVIDENCE_URL"
             cat <<'EOF'
 
-          Human review is required. A `needs-human` evaluation or
-          `not-applicable` browser scenario opens this as a draft. This workflow
-          never approves or merges pull requests.
+          A `needs-human` evaluation opens this as a draft for human review.
+          A `pass` evaluation opens it ready for required checks. Automatic
+          merging is configured separately from candidate publication.
           EOF
           } > .factory/pull-request.md
 
@@ -1226,7 +1226,7 @@ jobs:
             --title "Codex: $issue_title"
             --body-file .factory/pull-request.md
           )
-          if [ "$verdict" = "needs-human" ] || [ "$SCENARIO_MODE" = "not-applicable" ]; then
+          if [ "$verdict" = "needs-human" ]; then
             pr_args+=(--draft)
           fi
           if [ -n "$EXISTING_PR_URL" ]; then
