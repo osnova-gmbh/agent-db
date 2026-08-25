@@ -1,0 +1,299 @@
+# 001Q: Regenerate publication model tickets
+
+**Phase:** 0 — Pre-dispatch semantic reconciliation  
+**Kind:** `implementation`  
+**Optional:** `no`  
+**Status:** `ready`  
+**Dependencies:** [`001P`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)  
+**Unlocks:** [`001R`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md), [`001S`](001s-regenerate-event-model-tickets.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)  
+**Canonical source:** `docs/normative/agent.db -- full spec.md`, version `1.1`, SHA-256 `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`  
+**Readiness source:** `task-dispatch-readiness-assessment-2026-08-25.md`
+
+## Objective
+
+Regenerate the missing canonical Stage 2 publication, query, run, admission, and
+execution ticket vertical. The result must be executable A–G backlog work, not a
+description of work that a later ticket still has to decompose.
+
+This ticket is not complete when this Phase 0 file exists. Completion requires
+real additions, rewrites, renames, or deletions in the Phase B A–G task tree and
+resolved dependency links for every owned ticket.
+
+## Canonical basis
+
+Read the complete specification before regenerating tickets. At minimum, apply:
+
+- §§7.5–7.7 for publishers, definitions, immutable versions, installations,
+  deployments, pools, workers, entitlements, and quota snapshots;
+- §§8.6–8.7 for object-backed runs, exclusive run grants, and independent
+  reservation lifecycles;
+- §§11–12 and §§21.2–21.5 for work, attempts, executions, lock order, atomic
+  query acceptance, and model-call admission;
+- §§23.2–23.3, §§23.6–23.7, and §§24.2–24.3 for command and HTTP ownership;
+- §§25–27 for transport, recovery, and migration boundaries;
+- §33.10 and canonical Stage 2 in §34 for the vertical and exit gate.
+
+The specification owns semantics. Old embedded 1.0-draft excerpts are
+non-authoritative and must not be copied into regenerated tickets.
+
+## Scope
+
+### Required Stage 2 ticket inventory
+
+Create or regenerate boundary-local integration, schema, command, API, adapter,
+and focused implementation-test tickets for exactly these semantic families:
+
+1. governed `publishers`, stable `agent_definitions`, and immutable global
+   `agent_versions`;
+2. tenant `agent_installations`, installation principals, selected versions,
+   `agent_deployments`, platform `agent_deployment_pools`, and
+   `pool_worker_identities`;
+3. accepted `entitlement_snapshots` and `quota_policy_snapshots` used without a
+   synchronous control-plane read;
+4. object-backed `runs`, exclusive `run_access_grants`, and grant-filtered
+   status/event/result/artifact access;
+5. independent `usage_reservations`, `active_run_reservations`, immutable
+   `model_call_intents`, and `model_call_budget_reservations`;
+6. deterministic route selection and the atomic `accept_query` transaction,
+   including idempotent replay before route/policy re-resolution;
+7. run-only work, deterministic dispatch, shared-pool claim-derived tenant
+   context, fenced attempts, and attempt-bound production executions;
+8. result artifacts, the minimal Stage 2 context/evidence needed by an
+   execution, model-call settlement, and restart reconstruction;
+9. `/v1/publishers`, definitions/versions, installations, deployments, pools
+   and workers, `/v1/queries`, `/v1/runs/*`, grants, artifacts, and reservation
+   projections.
+
+Each parent/integration ticket must name all required leaf tickets as hard
+dependencies. Schema, command, API, adapter, and focused test work must remain
+separate when they cross package boundaries.
+
+### Existing Phase B tickets owned by 001Q
+
+Regenerate every existing ticket in these exact groups:
+
+- `B-027`–`B-031`: represent run-only, task-only, and run-plus-task work,
+  attempts, and executions with exact case and publication-routing invariants;
+- `B-032`–`B-037`: preserve only Stage 2-compatible session, execution-step,
+  model/tool-call, execution-stream integration, and command work; `B-034` must
+  add immutable model-call intent and budget reservation before dispatch;
+- `B-038`–`B-047`: retain the queue spike/adapter slice in Stage 2, but make it
+  depend on run admission, publication routing, deterministic dispatch, and
+  claim-derived context;
+- `B-048`–`B-049`: regenerate dispatch and claim around run admission,
+  deployment/pool compatibility, and fenced attempt identity;
+- `B-077`: replace the old case-first demonstration with
+  query → run → grant → reservations → run-only work → dispatch → pool claim →
+  attempt → execution → result artifact → restart.
+
+For each owned existing ID, either rewrite it in place or delete/rename it and
+record one canonical replacement. Leaving the old prose active beside a new
+ticket is a failure.
+
+### Assessment groups outside the write set
+
+The readiness assessment also identifies these exact groups. Record their new
+dependencies in the 001Q handoff, but do not edit them here:
+
+- `B-050`–`B-057`, `B-073`–`B-075`, and `B-082`: later Stage 2
+  claim/heartbeat/settlement hardening;
+- `B-058`–`B-065`, `B-075`, `B-076`, `B-080`, and `B-081`: Stage 3 park,
+  recovery, checkpoint, and coordination hardening;
+- `B-CMD-024`–`B-CMD-028` and `B-066`: schedule/timer ownership requiring
+  Phase C correction;
+- `B-083`: the Stage 2 gate, owned by `001T`;
+- `B-FR-019` and all FR/NFR/DEC/PRO/QA leaves: owned by `001U`.
+
+## Exclusive write set
+
+001Q may write only:
+
+1. existing Phase B ticket files whose IDs are `B-027` through `B-049` or
+   `B-077`;
+2. new Phase B integration, schema, command, API, adapter, or focused
+   implementation-test ticket files whose sole semantic subject is one of the
+   nine Stage 2 families above;
+3. `tasks/phase-0/evidence/001q-ticket-map.json`.
+
+Before editing, allocate every new ID from the next unused ID in its Phase B
+kind, freeze the allocation in `001q-ticket-map.json`, and fail on a collision.
+The map must also freeze a complete post-Q `phaseBAllocation` object containing
+sorted `occupiedIdsByKind` and `nextUnusedByKind`. `001S` consumes that object
+before allocating any Phase B event/stream ticket, so Q and S never race for an
+ID.
+The evidence map is scheduling metadata; it does not substitute for creating
+the mapped A–G tickets.
+
+001Q must not edit:
+
+- `A-050`–`A-056`, old agent schema/command/API leaves, or `/v1/agents`
+  compatibility work owned by `001R`;
+- event schema/append/stream tickets owned by `001S`. Q owns `B-036` only for
+  this initial Stage 2 regeneration, must not define event schema or encoding
+  there, and must hand its exact post-Q path to `001S` for the serialized
+  event/stream dependency patch;
+- sprint overview, architecture boundaries, READMEs, or gate tickets owned by
+  `001T`;
+- any FR, NFR, DEC, PRO, or QA leaf owned by `001U`.
+
+## Implementation steps
+
+1. Load the canonical specification and the completed `001P` checksum evidence.
+2. Inventory current Phase B IDs by kind and create
+   `001q-ticket-map.json` with the schema documented under Handoff evidence.
+3. Allocate the missing Stage 2 ticket identities without reusing an existing
+   ID or a semantic key owned by `001R`, `001S`, `001T`, or `001U`. Record the
+   complete post-Q occupied set and next-unused frontier by Phase B kind.
+4. Add the missing boundary-local tickets. Every ticket must cite specification
+   1.1 sections, name concrete artifacts, include negative/concurrency/
+   idempotency cases, and provide executable acceptance commands.
+5. Rewrite, rename, or delete every owned `B-027`–`B-049` and `B-077` file.
+   Replace old `agent` identity assumptions with the exact
+   definition/version/installation/deployment/pool tuple.
+6. Make production execution impossible before a current fenced attempt. Make
+   query acceptance create run/grant/reservations/work/dispatch/events/outbox
+   and no execution.
+7. Connect all new parents and leaves in both dependency directions without
+   treating `unlocks` as scheduling authority.
+8. Record out-of-scope downstream groups and the exact replacement IDs they
+   must consume. Add an explicit post-Q ownership handoff for `B-036` to
+   `001S`.
+9. Run the acceptance commands and store their outputs in the evidence map.
+
+## Non-goals
+
+- Implementing production SQL, TypeScript, OpenAPI, SDK, or queue code.
+- Recreating a tenant-local `agents` table or deciding the compatibility
+  projection; `001R` owns removal and projection.
+- Defining canonical event encoding, event stream heads, or stream schemas;
+  `001S` owns those identities.
+- Editing stage indexes, phase placement, profile gates, or release gates;
+  `001T` owns those files.
+- Creating §33.10 QA leaves or requirement/decision/prohibition traces; `001U`
+  owns those files.
+- Treating new ticket count, metadata, or this Phase 0 ticket as proof that the
+  semantic remediation is complete.
+
+## Acceptance criteria
+
+- [ ] At least one new Phase B A–G implementation ticket exists for every
+      required Stage 2 semantic family, and every boundary-spanning parent has
+      schema/command/API/adapter leaves as applicable.
+- [ ] All 24 owned existing IDs (`B-027`–`B-049`, `B-077`) were materially
+      rewritten or replaced; no old duplicate remains active.
+- [ ] The owned tickets cite specification `1.1`, contain no authoritative
+      1.0-draft excerpt, and describe the exact publication-routing tuple.
+- [ ] `accept_query` tickets require one atomic run/grant/reservations/work/
+      dispatch/events/outbox result and explicitly prohibit execution creation.
+- [ ] Claim and execution tickets derive tenant and publication context from a
+      fenced pool claim and reject caller-supplied or mismatched context.
+- [ ] `B-034` requires immutable model-call intent plus a sufficient current
+      token/cost reservation before provider dispatch.
+- [ ] The regenerated `B-077` requires an end-to-end restart proof with
+      immutable result artifacts and no queue-owned truth.
+- [ ] `phaseBAllocation` records a collision-free post-Q occupied set and
+      next-unused frontier by kind, and the handoff transfers the exact `B-036`
+      path to `001S` for its event/stream dependency patch.
+- [ ] No file owned by `001R`, `001S`, `001T`, or `001U` was changed.
+- [ ] The evidence map records actual A–G `add`, `edit`, or `delete` operations;
+      an evidence-only or Phase-0-only diff fails.
+
+## Acceptance commands
+
+Run from the repository root in PowerShell:
+
+```powershell
+node scripts/check-normative-spec.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Canonical specification check failed.' }
+```
+
+```powershell
+@'
+import fs from "node:fs";
+import path from "node:path";
+
+const reportPath =
+  "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001q-ticket-map.json";
+const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+const expected = [
+  ...Array.from({ length: 23 }, (_, index) =>
+    `B-${String(index + 27).padStart(3, "0")}`,
+  ),
+  "B-077",
+];
+const actual = [...report.existingOwnedIds].sort();
+if (JSON.stringify(actual) !== JSON.stringify(expected.sort())) {
+  throw new Error(`001Q existing ID set mismatch: ${actual.join(", ")}`);
+}
+if (report.canonicalVersion !== "1.1") {
+  throw new Error("001Q was not generated from specification 1.1.");
+}
+const allocation = report.phaseBAllocation;
+if (!allocation?.occupiedIdsByKind || !allocation?.nextUnusedByKind) {
+  throw new Error("001Q is missing the serialized Phase B allocation frontier.");
+}
+for (const [kind, ids] of Object.entries(allocation.occupiedIdsByKind)) {
+  if (
+    !Array.isArray(ids) ||
+    new Set(ids).size !== ids.length ||
+    JSON.stringify(ids) !== JSON.stringify([...ids].sort())
+  ) {
+    throw new Error(`001Q has duplicate or invalid occupied IDs for ${kind}.`);
+  }
+  const next = allocation.nextUnusedByKind[kind];
+  if (typeof next !== "string" || ids.includes(next)) {
+    throw new Error(`001Q has an invalid next-unused ID for ${kind}: ${next}`);
+  }
+}
+const b036Handoff = report.postQOwnershipHandoffs?.find(
+  ({ id, owner }) => id === "B-036" && owner === "001S",
+);
+if (!b036Handoff?.path) {
+  throw new Error("001Q is missing the post-Q B-036 ownership handoff to 001S.");
+}
+const ag = report.operations.filter(
+  ({ path: file }) =>
+    /\/tasks\/phase-[a-g]\//i.test(file.replaceAll("\\", "/")),
+);
+if (ag.length === 0 || !ag.some(({ operation }) => ["add", "edit", "delete"].includes(operation))) {
+  throw new Error("001Q has no semantic A-G ticket-tree operation.");
+}
+for (const { operation, path: file } of report.operations) {
+  if (operation !== "delete" && !fs.existsSync(path.resolve(file))) {
+    throw new Error(`Recorded output does not exist: ${file}`);
+  }
+}
+console.log(`001Q validated ${ag.length} A-G ticket operations.`);
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) { throw '001Q ticket-map validation failed.' }
+```
+
+```powershell
+$report = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001q-ticket-map.json' -Raw | ConvertFrom-Json
+$files = @($report.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
+pnpm exec prettier --check $files
+if ($LASTEXITCODE -ne 0) { throw 'Prettier check failed for 001Q outputs.' }
+```
+
+## Handoff evidence
+
+Leave
+`tasks/phase-0/evidence/001q-ticket-map.json` with:
+
+1. ticket ID `001Q`, canonical version/checksum, and execution timestamp;
+2. `existingOwnedIds` containing exactly `B-027`–`B-049` and `B-077`;
+3. every added semantic key and allocated ticket ID, kind, path, parent, and
+   required leaves;
+4. `phaseBAllocation` with the complete sorted post-Q `occupiedIdsByKind` and
+   collision-free `nextUnusedByKind`;
+5. `postQOwnershipHandoffs` containing the exact `B-036` ID/path transfer to
+   `001S`;
+6. every file operation as `add`, `edit`, or `delete`;
+7. old-to-new ID mappings and proof that replaced files no longer remain;
+8. downstream dependency handoffs for every assessment group outside the write
+   set;
+9. exact acceptance commands, exit codes, concise outputs, and unresolved
+   risks.
+
+A handoff that contains only this meta-ticket, a proposed inventory, or ticket
+counts without actual Phase B file operations is incomplete.

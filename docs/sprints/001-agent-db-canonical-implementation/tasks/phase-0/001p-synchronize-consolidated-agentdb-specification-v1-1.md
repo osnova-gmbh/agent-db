@@ -5,7 +5,7 @@
 **Optional:** `no`  
 **Status:** `completed`  
 **Dependencies:** —  
-**Unlocks:** [`001B`](001b-fix-normative-source-link-and-broken-markdown-links.md), `001Q`, `001R`, `001S`
+**Unlocks:** [`001B`](001b-fix-normative-source-link-and-broken-markdown-links.md), [`001Q`](001q-regenerate-publication-model-tickets.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)
 
 ## Objective
 

@@ -1,48 +1,215 @@
-# 001N: Add branch protection and CODEOWNERS
+# 001N: Enforce mandatory dispatch protections and CODEOWNERS
 
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
-**Optional:** `yes`  
-**Status:** `ready`  
-**Dependencies:** [`001I`](001i-commit-sprint-001-tree-to-repository.md)  
+**Optional:** `no`
+**Status:** `blocked` until the factory adapter is complete
+**Dependencies:** [`001M`](001m-implement-worker-workflow.md)
 **Unlocks:** [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)
 
 ## Objective
 
-Ensure that auto-generated PRs from the worker workflow cannot merge without CI passing and at least one approval. Add CODEOWNERS so critical paths (migrations, workflows, normative docs) have mandatory reviewers.
+Make repository protection a mandatory live-dispatch prerequisite. Protect `main` with the
+existing PR validation contract and human/code-owner review, configure separate Scheduler and
+Factory GitHub Apps with their required secrets/variables, and add CODEOWNERS coverage for every
+authority or shared artifact that could change scheduler meaning.
 
-## Scope
+`001L` and `001M` must fail closed until the checks in this ticket pass. This ticket is not
+optional.
 
-### In scope
+## Preconditions
 
-1. **Branch ruleset** (via GitHub UI or `gh api`):
-   - Target: `main`.
-   - Require status checks: `validate` (from task-worker), `lint`, `typecheck`.
-   - Require 1 approval.
-   - Dismiss stale reviews on push.
-   - Require linear history (squash-merge only).
+- `001M` is merged, so the final scheduler/adapter/factory permission and workflow paths are known.
+- A real GitHub user or organization team eligible for CODEOWNERS review is selected. Do not
+  commit `@{owner}`, `@owner`, or another placeholder.
+- Repository administration access is available to configure rules and both GitHub Apps.
 
-2. **CODEOWNERS** file at repo root:
+## Required default-branch protection
 
-   ```
-   # Critical paths requiring human review
-   migrations/              @{owner}
-   .github/workflows/       @{owner}
-   docs/normative/          @{owner}
-   docs/sprints/*/state.json @{owner}
-   ```
+Configure a branch protection rule or repository ruleset targeting the actual default branch
+(`main` at the time of this ticket) with:
 
-3. **Merge queue** (optional, enable if repo supports):
-   - Batch size 3.
-   - Merge method: squash.
+1. Changes must arrive through a pull request.
+2. At least one approving review is required.
+3. Code-owner review is required for matched paths.
+4. Stale approvals are dismissed when the reviewed commit changes.
+5. The exact required status-check context is `validate`, the job named `validate` in
+   `.github/workflows/pr-validation.yml`.
+6. Branch deletion and force pushes are blocked.
 
-### Out of scope
+Do not invent required `lint`, `typecheck`, `pnpm check`, or worker-specific checks; the current
+`validate` job already owns the repository validation contract. Verify the check is reported for
+factory, attested Scheduler state, and trusted human-authored non-factory PRs.
 
-- Implementing auto-merge bots.
-- Adding additional CI jobs beyond what already exists.
+Do not enable “require linear history,” squash-only merging, or a squash-only merge queue. The
+existing factory requests auto-merge with the repository’s merge-commit method and must remain
+compatible with it. This ticket does not change the repository’s allowed merge methods.
+
+Scheduler state changes must use the dedicated Scheduler App, exact attested state-only PR path,
+and the same required check/review policy. Do not grant either App a branch-protection bypass
+merely to write `state.json`.
+
+## Attested Scheduler state-PR identity
+
+Configure a dedicated Scheduler GitHub App that is different from the Factory App. The only
+automation-authored state PR accepted by `.github/workflows/pr-validation.yml` is:
+
+- same-repository branch `sprint-001/state-<run>-<attempt>` with both numeric components positive;
+- PR author `${SCHEDULER_APP_SLUG}[bot]` and commit identity derived from
+  `SCHEDULER_APP_BOT_ID`/`SCHEDULER_APP_SLUG`;
+- immutable artifact `sprint-001-state-attestation-<run>-<attempt>` from that exact scheduler
+  workflow run/attempt, satisfying the complete JSON contract in `001L`;
+- attested scheduler workflow path/SHA, repository, base/head SHAs, state before/after digests,
+  manifest digest, transition digest, and exact state path; and
+- a diff containing exactly
+  `docs/sprints/001-agent-db-canonical-implementation/state.json`, with no second path, rename,
+  symlink, submodule, or mode-only change.
+
+The existing `validate` job must classify and verify this identity, validate the state transition,
+and then run its normal repository validation. It must reject:
+
+- a matching branch from a user, Factory App, or `github-actions[bot]`;
+- any Scheduler App PR on another branch or with another path;
+- stale/missing/mismatched/expired scheduler attestation; and
+- any attempt to reuse a factory attestation as scheduler authority.
+
+No bypass is configured. State PRs still require the exact `validate` check, code-owner review, and
+normal protected merge.
+
+## CODEOWNERS
+
+Create `.github/CODEOWNERS` with a verified owner principal and anchored patterns covering, at
+minimum:
+
+```text
+# Canonical authority and scheduler control plane
+/docs/normative/                                                          @verified-owner
+/docs/normative-manifest.json                                             @verified-owner
+/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json  @verified-owner
+/docs/sprints/001-agent-db-canonical-implementation/state.json            @verified-owner
+/.github/workflows/                                                       @verified-owner
+
+# Migrations, contracts, and fixtures
+/migrations/                                                              @verified-owner
+/contracts/                                                               @verified-owner
+/packages/*/contracts/                                                    @verified-owner
+/.github/codex/schemas/                                                   @verified-owner
+/fixtures/                                                                @verified-owner
+/packages/*/fixtures/                                                     @verified-owner
+/scripts/factory/fixtures/                                                @verified-owner
+```
+
+Replace `@verified-owner` with the selected real principal. Extend the patterns to every final
+contract and fixture root identified by the `001G` resource inventory and `001X` reconciliation,
+including generated OpenAPI/JSON Schema/SDK contract sources and canonical/golden fixtures. Prefer
+the narrow canonical roots over an unreviewable repository-wide wildcard.
+
+Validate both syntax and effective ownership. Open or use test PRs that touch one representative
+file from each class—canonical spec/manifest, scheduler manifest/state, workflow, migration,
+contract, and fixture—and confirm GitHub requests the expected code owner.
+
+## Separate GitHub App and secret prerequisites
+
+### Scheduler App
+
+Configure and verify:
+
+- repository variables: `SCHEDULER_APP_ID`, `SCHEDULER_APP_SLUG`,
+  `SCHEDULER_APP_BOT_ID`;
+- repository secret: `SCHEDULER_APP_PRIVATE_KEY`;
+- repository permissions: Metadata read, Contents read/write, Pull requests read/write, and Actions
+  read/write for adapter workflow dispatch and run correlation;
+- live installation permission sufficient for the adapter’s `admin|maintain|write` actor guard;
+- no Issues permission, no Administration permission, and no ruleset/branch-protection bypass; and
+- bot login/commit/PR identity derived from the configured values.
+
+The Scheduler App may own only `sprint-001/state-<run>-<attempt>` state branches/PRs and dispatch
+the adapter against an already merged reservation. It must not own synthetic issues,
+`codex/issue-*` branches, or implementation PRs.
+
+### Factory App
+
+Verify the factory GitHub App is installed on this repository and that its exact identity agrees
+with the current factory and PR-validation workflows:
+
+- repository variables: `FACTORY_APP_ID`, `FACTORY_APP_SLUG`, `FACTORY_APP_BOT_ID`;
+- repository secrets: `FACTORY_APP_PRIVATE_KEY` and the factory’s existing `OPENAI_API_KEY`;
+- repository permissions: Metadata read, Contents read/write, Issues read/write, Pull requests
+  read/write, and Actions read/write as required to dispatch/read workflow runs;
+- live collaborator/installation permission sufficient for the factory’s
+  `admin|maintain|write` actor guard; and
+- bot login and commit identity derived from the configured App values, not a hard-coded bot name.
+
+Secret checks may verify names/presence only. Never print, download, copy into state, or record
+secret values in evidence.
+
+The App must remain the owner of `codex/issue-<issue>-<run>-<attempt>` branches and factory PRs.
+It owns synthetic issues and factory execution/publication, but it must never author a
+`sprint-001/state-*` PR. Do not replace either App with `github-actions[bot]` or a personal token,
+and reject equal Scheduler/Factory App IDs or slugs.
+
+## Machine-verifiable live preflight
+
+Complete the protection preflight used by `001L`/`001M` so it queries GitHub and verifies:
+
+- default branch and matching protection/ruleset;
+- exact required `validate` context;
+- approving-review and code-owner-review requirements;
+- effective CODEOWNERS coverage for every protected path class;
+- Scheduler App installation, distinct identity, exact variables/private-key secret, minimal
+  permission set, state-branch author identity, and immutable attestation path;
+- Factory App installation, distinct identity, exact variables/private-key/API-key secret,
+  permission set, and `codex/issue-*` author identity;
+- rejection of cross-App branches/attestations and extra state-PR paths; and
+- absence of a broad automation bypass for protected source/control-plane paths.
+
+An authentication/authorization error or an API response that cannot prove a requirement is a
+failure. The scheduler must not assume configuration from a checked-in marker alone.
+
+## Out of scope
+
+- Adding or duplicating CI jobs.
+- Changing `codex-factory.yml` generation/validation behavior.
+- Combining Scheduler and Factory App identities, credentials, branches, or attestations.
+- Enabling squash-only merging, linear-history rules, or a merge queue.
+- Granting a broad direct-push/protection bypass to automation.
+- Storing secret values in repository files, logs, issues, PRs, or artifacts.
 
 ## Acceptance criteria
 
-- [ ] PRs targeting `main` cannot merge without CI passing.
-- [ ] PRs modifying migrations require owner approval.
-- [ ] `CODEOWNERS` file exists and is syntactically valid.
+- [ ] `Optional` is `no`, and `001M` is complete before configuration begins.
+- [ ] PRs targeting the default branch require one approval, matching code-owner review, and the
+      exact `validate` status check.
+- [ ] Force pushes/deletion are blocked without imposing linear history or squash-only merging.
+- [ ] `.github/CODEOWNERS` names a valid principal and effectively covers the canonical spec,
+      normative manifest, sprint manifest, scheduler state, workflows, migrations, contracts, and
+      fixtures.
+- [ ] Representative PRs prove GitHub requests the expected owner for every protected path class.
+- [ ] Scheduler App variables `SCHEDULER_APP_ID`/`SLUG`/`BOT_ID`, secret
+      `SCHEDULER_APP_PRIVATE_KEY`, minimal permissions, and exact bot identity are present without
+      exposing values.
+- [ ] Factory App identity, variables, private-key/API-key secret names, and required permissions
+      remain separately present; Scheduler and Factory IDs/slugs differ.
+- [ ] Factory and trusted non-factory PRs both report the required `validate` check.
+- [ ] Exact Scheduler App state PRs report that same `validate` check only after immutable
+      scheduler-attestation and exact-state-diff verification; every lookalike fails.
+- [ ] The live preflight passes with the configured protections and fails when any one required
+      protection, owner path, App identity/permission, variable, secret name, attestation field, or
+      state-only path condition is absent.
+- [ ] State updates use protected, attested state-only PRs; no direct push or automation bypass is
+      configured.
+
+## Acceptance commands
+
+```powershell
+$Repo = gh repo view --json nameWithOwner --jq '.nameWithOwner'
+$DefaultBranch = gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'
+gh api "repos/$Repo" --jq '{default_branch,allow_merge_commit,allow_squash_merge,allow_rebase_merge}'
+gh api "repos/$Repo/branches/$DefaultBranch/protection"
+gh api "repos/$Repo/rulesets"
+gh variable list
+gh secret list
+node scripts/sprint-dag/check-dispatch-protections.mjs
+node --test scripts/sprint-dag/scheduler-state-pr.test.mjs
+node --test scripts/factory/factory-contract.test.mjs
+```

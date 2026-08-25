@@ -1,85 +1,304 @@
-# 001L: Implement GitHub Actions scheduler workflow
+# 001L: Implement the fail-closed Sprint scheduler
 
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `ready`  
+**Status:** `blocked` until the baseline, compiler, and validator are complete
 **Dependencies:** [`001J`](001j-implement-task-manifest-compiler.md), [`001K`](001k-implement-dag-graph-validator.md), [`001I`](001i-commit-sprint-001-tree-to-repository.md)  
 **Unlocks:** [`001M`](001m-implement-worker-workflow.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)
 
 ## Objective
 
-Build a GitHub Actions workflow that acts as the DAG scheduler. It computes the "ready frontier" (tasks with all dependencies satisfied) and dispatches them to the worker workflow. It runs on a schedule, on push to main (when PRs merge), and on manual trigger.
+Implement a serialized GitHub Actions scheduler that validates the canonical manifest, reconciles
+factory completion, computes the dependency/profile/resource-safe ready frontier, and dispatches a
+bounded live batch through the adapter defined by `001M`.
 
-## Scope
+Dry-run execution is observational only. Live execution must fail closed until the repository
+protections and the separate Scheduler/Factory GitHub App configurations from `001N` are
+verifiably active.
 
-### In scope
+## Deliverables
 
-Create `.github/workflows/sprint-001-scheduler.yml`:
+- `.github/workflows/sprint-001-scheduler.yml`
+- an extension to the existing `validate` job in `.github/workflows/pr-validation.yml` for
+  attested Scheduler App state PRs
+- scheduler controller code and tests under `scripts/sprint-dag/`
+- `docs/sprints/001-agent-db-canonical-implementation/state.json`
 
-**Triggers:**
+Keep scheduling policy in testable controller code; the workflow should provide event context,
+credentials, concurrency, and durable I/O rather than duplicate policy in shell fragments.
 
-- `schedule: cron '*/10 * * * *'` (every 10 minutes).
-- `push` to `main` (when a task-PR merges).
-- `workflow_dispatch` with optional `dry_run: boolean` input.
+## Workflow triggers
 
-**State management:**
-State is a JSON file committed to the repository at `docs/sprints/001-agent-db-canonical-implementation/state.json`:
+The workflow must support all three entry paths:
+
+```yaml
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        required: false
+        default: true
+```
+
+Scheduled and push runs are live candidates, but they still execute every protection and authority
+preflight. Manual bootstrap before protections exist is supported only with `dry_run: true`.
+
+Use concurrency group `sprint-001-scheduler` with `cancel-in-progress: false`. Concurrency is
+necessary but not sufficient: state writes must also use optimistic commit/compare-and-swap
+semantics against the default-branch SHA.
+
+## State contract
+
+Store state at
+`docs/sprints/001-agent-db-canonical-implementation/state.json`. It must identify its schema
+version, canonical manifest/source digest, selected profiles, a `dispatchEnabled` safety flag,
+update/base commit, and a task-state map. Initialize `dispatchEnabled` to `false`; changing it to
+`true` requires a separate protected state PR after `001O` passes. Only dispatchable implementation
+tasks belong in the live task-state map; Phase 0 control-plane records remain manifest context.
+
+The only valid task statuses are:
+
+- `pending`
+- `ready`
+- `dispatched`
+- `in_progress`
+- `completed`
+- `failed`
+- `blocked`
+
+Do not add `skipped` or treat an absent state as success. Supplemental state may record a stable
+dispatch token, Scheduler state-PR/run/attestation identity, issue number/URL, adapter and factory
+run IDs/attempts/URLs, PR number/URL, branch, timestamps, failure code, and held resources.
+
+Every selected task must first persist one `dispatchReservation` containing its token, task
+ID/path, manifest digest, authority identity, state-proposal base SHA, selected profile, exact held
+resources, and reservation status `reserved`. The token must occur exactly once across the whole
+state document; duplicate or incomplete reservations invalidate state and prevent every side
+effect.
+
+### State transitions
+
+1. Initialize a new dispatchable task as `pending`.
+2. Move `pending` to `ready` only when every effective predecessor from dependencies,
+   `requiredLeaves`, `gateMemberships`, and scheduled aggregate-parent metadata is `completed`, the
+   task’s Stage/profile is currently eligible, its required gate entry conditions hold, and no
+   active lock conflicts.
+3. A selected `ready` task becomes `dispatched` only after a unique dispatch intent/token and its
+   resource reservation are durably recorded.
+4. Move `dispatched` to `in_progress` when the recorded synthetic issue enters the factory or a
+   matching factory PR opens.
+5. Move `dispatched`/`in_progress` to `completed` only through the trusted reconciliation rules
+   below.
+6. Move a task to `failed` when its adapter/factory run fails terminally or its sole factory PR
+   closes unmerged. Do not retry it automatically; a reviewed state change must return it to
+   `pending`.
+7. Use `blocked` for a presently unschedulable task whose prerequisite failed, profile is not
+   selected, gate is unsatisfied, authority changed, or manifest/state identity is incompatible.
+   Recompute this status when its cause changes.
+8. `completed` is terminal unless a human-reviewed manifest migration explicitly invalidates it.
+
+Aggregate and gate readiness/completion is determined by `requiredLeaves`, not by `parent`. An
+aggregate or gate cannot become `ready` or `completed` until all applicable required leaves are
+complete.
+
+## Completion reconciliation
+
+Before computing readiness, reconcile every `dispatched` and `in_progress` task against GitHub.
+The `factory:done` label is only a hint to perform reconciliation. It is never completion
+authority, and its presence or absence cannot by itself change task status.
+
+Move a task to `completed` only when all of these facts are proved as one identity chain:
+
+1. The state’s unique dispatch token identifies exactly one synthetic issue and exactly one
+   adapter dispatch reservation from `001M`.
+2. Adapter metadata associates that issue with one factory run ID and attempt.
+3. The associated PR is merged into the current default branch, comes from the same repository,
+   and has exact branch form `codex/issue-<issue>-<run>-<attempt>`.
+4. The PR author is the configured Factory App identity, not the Scheduler App,
+   `github-actions[bot]`, or a similarly named user.
+5. The immutable factory attestation is downloaded from the same repository and parsed
+   run/attempt, and its current factory-contract fields match issue, factory run, attempt, workflow
+   SHA, base SHA, and the PR’s exact head SHA.
+6. The existing `validate` check from `.github/workflows/pr-validation.yml` concluded `success`
+   for that attested PR head/merge candidate and came from the trusted default-branch workflow.
+7. The issue marker, adapter artifact, factory attestation, branch tuple, PR metadata, and state
+   record all agree on issue/run/attempt/dispatch identity.
+
+A `factory:done`-only issue, a similarly named branch, a closed-unmerged PR, a successful factory
+run without a merged PR, a failed/missing `validate` check, or a task issue closed by a user is not
+completion. Preserve the complete attestation/check/issue/run/PR evidence in state when
+transitioning to `completed`.
+
+## Readiness, resources, and batch selection
+
+1. Run the compiler in check mode and `validate-graph.mjs`; abort on any manifest/authority
+   mismatch.
+2. Reconcile completion and failure state.
+3. Recompute `pending`, `ready`, and `blocked` from dependencies, required leaves, selected
+   profiles, gates, and locks.
+4. Treat resources held by both `dispatched` and `in_progress` tasks as exclusive.
+5. Select a deterministic ready batch, ordered by canonical Stage and task ID, up to a configured
+   `maxConcurrent` value (default `5`) after subtracting active work.
+6. Never select two tasks sharing a lock, including migration slots, even if both entered the
+   initial ready frontier.
+
+## Atomic live-state update and dispatch intent
+
+For a live run:
+
+1. Capture the current default-branch SHA and load manifest/state from that commit.
+2. Compute the entire transition and selected batch in memory.
+3. Write state through a temporary file and validate it before replacement.
+4. Mint the dedicated Scheduler App token, create one state-only commit whose parent is the
+   captured SHA on exact branch `sprint-001/state-<scheduler-run>-<attempt>`, and upload the
+   immutable scheduler attestation defined below before opening one state-only PR.
+5. If the default branch advances or another state PR is active, do not dispatch; close or
+   supersede the stale proposal only through an explicit recomputation.
+6. End the proposing run without external task dispatch. The state PR must pass the `001N`
+   `validate` and code-owner review protections and merge normally.
+7. On the push run for the merged state PR, recognize each newly durable `dispatched` intent by its
+   unique idempotency token and invoke `001M`. A retry must recover the same synthetic issue rather
+   than create another one.
+8. Reconcile issue/run metadata into state through a later serialized, attested state-only PR;
+   never infer completion in the dispatching pass.
+
+Each state PR must contain exactly one coherent `state.json` transition and no other path. Do not
+grant or use a protection bypass for source, workflows, manifests, state, migrations, contracts,
+fixtures, or normative files.
+
+## Attested Scheduler App state-PR path
+
+`001L` must update `.github/workflows/pr-validation.yml`; a generic trusted-user PR path is not
+sufficient for scheduler state. Keep its existing required job named `validate`, and extend that
+job to recognize a state PR only when every condition below holds:
+
+1. The head repository is the same repository and the branch matches exactly
+   `^sprint-001/state-([1-9][0-9]*)-([1-9][0-9]*)$`.
+2. The parsed values are the scheduler run ID and attempt, and the PR author is exactly
+   `${SCHEDULER_APP_SLUG}[bot]` from repository configuration.
+3. The PR head contains one regular-file change and no rename, submodule, symlink, mode-only, or
+   additional path change:
+   `docs/sprints/001-agent-db-canonical-implementation/state.json`.
+4. The validator downloads immutable artifact
+   `sprint-001-state-attestation-<run>-<attempt>` from that exact run/attempt and queries GitHub for
+   the source run.
+5. The source run is `.github/workflows/sprint-001-scheduler.yml` from the default branch, its
+   attempt equals the branch/attestation attempt, and its trusted workflow SHA matches the
+   attestation.
+6. The attestation base/head SHAs equal the PR base/head SHAs, and its state before/after blob
+   SHAs, manifest digest, transition digest, repository, and state path match independently
+   recomputed values.
+7. The normal candidate setup and existing `validate` job still run. Add state schema/transition
+   validation inside that job; do not create a second required status context or skip repository
+   validation.
+
+Use this exact immutable JSON attestation contract:
 
 ```json
 {
-  "version": 1,
-  "updatedAt": "2026-08-25T14:00:00Z",
-  "taskStates": {
-    "A-018": {
-      "status": "completed",
-      "pr": 42,
-      "completedAt": "2026-08-25T13:00:00Z"
-    },
-    "A-019": {
-      "status": "dispatched",
-      "runId": 12345678,
-      "dispatchedAt": "2026-08-25T13:30:00Z"
-    }
-  }
+  "schemaVersion": 1,
+  "repository": "<owner/repo>",
+  "run": "<scheduler run id>",
+  "attempt": "<scheduler run attempt>",
+  "workflow": "<trusted scheduler workflow sha>",
+  "base": "<captured default-branch sha>",
+  "head": "<state-only commit sha>",
+  "statePath": "docs/sprints/001-agent-db-canonical-implementation/state.json",
+  "stateBefore": "<previous state blob sha256>",
+  "stateAfter": "<proposed state blob sha256>",
+  "manifestDigest": "<canonical manifest/source digest>",
+  "transitionDigest": "<sha256(stateBefore + LF + stateAfter + LF + manifestDigest + LF)>"
 }
 ```
 
-Valid statuses: `pending`, `dispatched`, `completed`, `failed`, `skipped`.
+`stateBefore` and `stateAfter` are lowercase SHA-256 digests of the exact UTF-8 file bytes.
+`transitionDigest` is the lowercase SHA-256 of the ASCII sequence
+`<stateBefore>\n<stateAfter>\n<manifestDigest>\n`. Full Git SHAs are required for `base`, `head`,
+and `workflow`; mutable PR text or comments cannot substitute for any field.
 
-**Algorithm:**
+Reject any Scheduler App-authored PR on another branch, any matching branch from another actor,
+missing/expired/mismatched attestation, stale base, or extra diff. Keep the existing attested
+Factory App `codex/issue-*` path separate. The two Apps and attestations are not interchangeable.
 
-1. Load `sprint-manifest.json` and `state.json`.
-2. For each task still `pending`:
-   - Check if all `dependencies` are `completed` or `skipped`.
-   - Check if no `resources` conflict with a currently-dispatched task.
-   - If both pass → add to `readySet`.
-3. For the `readySet`, respect `max_concurrent` limit (default 5).
-4. For each task in the ready batch:
-   - Dispatch `sprint-task-worker.yml` via `workflow_dispatch`.
-   - Mark as `dispatched` in state.
-5. Commit updated `state.json` back to `main`.
-6. If `dry_run`, log the ready set but don't dispatch.
+## Mandatory live-dispatch protection gate
 
-**Concurrency:**
+Before any live state commit, issue creation, label mutation, adapter dispatch, or factory
+invocation, query repository configuration and prove `001N` is active:
 
-- Use a GitHub Actions concurrency group `sprint-scheduler` with `cancel-in-progress: false` to prevent simultaneous scheduler runs.
+- default-branch protection/ruleset is enabled;
+- required check context is exactly the existing `validate` job from
+  `.github/workflows/pr-validation.yml`;
+- required approving/code-owner review policy is active;
+- required CODEOWNERS coverage exists;
+- the configured Scheduler App is installed with the state-branch/PR/Actions permissions and exact
+  variables/secret required by the attested path;
+- the configured Factory App remains separately installed with its issue/factory/PR permissions;
+  and
+- both Apps’ required identity variables and private-key secret names exist.
 
-**Labels:**
+Missing permissions, secrets, API visibility, CODEOWNERS coverage, or protection evidence is a
+hard failure, not a warning or an automatic downgrade to dry-run.
 
-- Apply label `sprint-001/phase-A` etc. to dispatched issues/PRs for filtering.
+Also require `dispatchEnabled: true` from a protected state commit that postdates a passing
+`001O` dispatch log. Cron/push runs while it is false may validate and log, but cannot propose a
+dispatch reservation, invoke the adapter, or mutate GitHub state.
 
-### Out of scope
+## Dry-run contract
 
-- The worker workflow logic (001M).
-- Handling manual overrides (skip, retry) beyond reading `state.json`.
-- Dashboard UI.
+With `dry_run: true`, run the same authority validation, state reconciliation simulation,
+readiness calculation, resource filtering, and deterministic batch selection entirely in memory.
+Output the frontier, selected batch, blocked reasons, and simulated transitions as logs/artifacts.
+
+A dry run must not:
+
+- commit or otherwise modify `state.json`;
+- reserve a dispatch token or resource in durable state;
+- create/edit/label/close an issue or PR;
+- dispatch `001M` or `codex-factory.yml`; or
+- write any repository or GitHub state.
+
+## Out of scope
+
+- Reimplementing Codex generation, validation, branch, PR, or auto-merge jobs.
+- Treating authored `unlocks`, phase roots, or a bare/informational `parent` as readiness
+  authority.
+- Automatic retry/skip semantics or a dashboard.
+- Live dispatch before `001N`.
 
 ## Acceptance criteria
 
-- [ ] Workflow file is valid YAML and passes `actionlint`.
-- [ ] `dry_run` mode outputs the ready frontier without dispatching.
-- [ ] State file updates are atomic (single commit per scheduler run).
-- [ ] Resource lock conflicts prevent double-dispatch.
-- [ ] `max_concurrent` respected (no more than 5 dispatches per run).
-- [ ] Concurrency group prevents race conditions between scheduler runs.
+- [ ] The workflow supports cron, push-to-`main`, and manual `dry_run` triggers and passes
+      `actionlint`.
+- [ ] Controller tests cover every allowed status/transition and reject every other status.
+- [ ] Manifest/authority failure prevents state mutation and dispatch.
+- [ ] `factory:done` is hint-only. Completion requires the exact trusted merged `codex/issue-*` PR,
+      immutable factory attestation, successful trusted `validate` check, configured Factory App,
+      and complete issue/run/attempt/dispatch association.
+- [ ] Resource locks, migration slots, profiles, gates, required leaves, and `maxConcurrent`
+      constrain the deterministic ready batch.
+- [ ] Concurrent/stale state updates fail compare-and-swap without dispatching.
+- [ ] State PRs use only `sprint-001/state-<run>-<attempt>`, the configured Scheduler App, immutable
+      scheduler attestation, and an exact state-only diff; all lookalikes fail inside the existing
+      `validate` job.
+- [ ] Live mode fails before side effects when any `001N` prerequisite is absent.
+- [ ] Live mode cannot dispatch while `dispatchEnabled` is false, and enabling it requires a
+      protected post-`001O` state PR.
+- [ ] Dry-run tests prove byte-identical `state.json`, no state commit, no issue/PR mutation, no
+      adapter dispatch, and no factory workflow invocation.
+
+## Acceptance commands
+
+```powershell
+node --test scripts/sprint-dag/scheduler.test.mjs
+node --test scripts/sprint-dag/scheduler-state-pr.test.mjs
+node scripts/sprint-dag/parse-tasks.mjs
+node scripts/sprint-dag/validate-graph.mjs
+node --test scripts/factory/factory-contract.test.mjs
+actionlint .github/workflows/sprint-001-scheduler.yml .github/workflows/pr-validation.yml
+```
