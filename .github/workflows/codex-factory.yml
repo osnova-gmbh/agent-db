@@ -64,6 +64,10 @@ jobs:
           ) &&
           github.event.issue.pull_request == null &&
           github.event.comment.user.login != 'github-actions[bot]' &&
+          github.event.comment.user.login != format(
+            '{0}[bot]',
+            vars.FACTORY_APP_SLUG
+          ) &&
           (
             contains(github.event.issue.labels.*.name, 'factory:needs-info') ||
             contains(github.event.issue.labels.*.name, 'factory:approve')
@@ -113,6 +117,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+          FACTORY_APP_LOGIN: ${{ vars.FACTORY_APP_SLUG }}
         run: |
           set -euo pipefail
           if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
@@ -124,7 +129,7 @@ jobs:
             --repo "$REPO" \
             --json number,title,body,url,state,author,labels,comments \
             > .factory/issue-raw.json
-          jq '{
+          jq --arg factory_app "$FACTORY_APP_LOGIN" '{
             number,
             title,
             body,
@@ -140,7 +145,8 @@ jobs:
                     .authorAssociation == "OWNER" or
                     .authorAssociation == "MEMBER" or
                     .authorAssociation == "COLLABORATOR" or
-                    .author.login == "github-actions"
+                    .author.login == "github-actions" or
+                    .author.login == $factory_app
                   )
                 ) |
                 .[-6:]
@@ -168,6 +174,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          FACTORY_PR_AUTHOR: app/${{ vars.FACTORY_APP_SLUG }}
         run: |
           set -euo pipefail
           labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
@@ -185,12 +192,15 @@ jobs:
               --state open \
               --limit 1000 \
               --json author,headRefName,headRepository,isCrossRepository,url |
-              jq -r --arg prefix "$prefix" --arg repo "$REPO" '
+              jq -r \
+                --arg author "$FACTORY_PR_AUTHOR" \
+                --arg prefix "$prefix" \
+                --arg repo "$REPO" '
                 [
                   .[] |
                   select(
                     (.isCrossRepository | not) and
-                    .author.login == "app/github-actions" and
+                    .author.login == $author and
                     .headRepository.nameWithOwner == $repo and
                     (.headRefName | test("^" + $prefix + "[0-9]+-[0-9]+$"))
                   )
@@ -1044,15 +1054,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+      actions: read
+      contents: read
     steps:
+      - name: Create short-lived factory GitHub App token
+        id: app_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Checkout immutable validated base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.generate.outputs.base_sha }}
           fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
 
       - name: Download validated candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -1069,9 +1091,10 @@ jobs:
       - name: Find an existing pull request from this run
         id: existing_pr
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          FACTORY_PR_AUTHOR: app/${{ vars.FACTORY_APP_SLUG }}
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
@@ -1082,12 +1105,15 @@ jobs:
               --state open \
               --limit 1000 \
               --json author,headRefName,headRepository,isCrossRepository,url |
-              jq -r --arg prefix "$prefix" --arg repo "$REPO" '
+              jq -r \
+                --arg author "$FACTORY_PR_AUTHOR" \
+                --arg prefix "$prefix" \
+                --arg repo "$REPO" '
                 [
                   .[] |
                   select(
                     (.isCrossRepository | not) and
-                    .author.login == "app/github-actions" and
+                    .author.login == $author and
                     .headRepository.nameWithOwner == $repo and
                     (.headRefName | test("^" + $prefix + "[0-9]+$"))
                   )
@@ -1103,12 +1129,15 @@ jobs:
         if: steps.existing_pr.outputs.url == ''
         env:
           ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
         run: |
           set -euo pipefail
           branch="codex/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git switch -c "$branch"
-          git config user.name "codex-factory[bot]"
-          git config user.email "codex-factory[bot]@users.noreply.github.com"
+          git config user.name "${FACTORY_APP_SLUG}[bot]"
+          git config user.email \
+            "${FACTORY_APP_BOT_ID}+${FACTORY_APP_SLUG}[bot]@users.noreply.github.com"
           git commit -m "feat: implement issue #${ISSUE_NUMBER}"
           head_sha="$(git rev-parse HEAD)"
           git push origin "$branch"
@@ -1154,7 +1183,7 @@ jobs:
       - name: Open pull request and advance issue state
         id: pull_request
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -1214,8 +1243,8 @@ jobs:
             cat <<'EOF'
 
           A `needs-human` evaluation opens this as a draft for human review.
-          A `pass` evaluation opens it ready for required checks. Automatic
-          merging is configured separately from candidate publication.
+          A `pass` evaluation opens it ready for required checks and requests
+          automatic merge after those checks pass.
           EOF
           } > .factory/pull-request.md
 
@@ -1248,3 +1277,6 @@ jobs:
             --add-label "factory:pr-open"
           gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
             --body "Codex opened an implementation pull request ($verdict): $pr_url"
+          if [ "$verdict" = "pass" ]; then
+            gh pr merge "$pr_url" --repo "$REPO" --auto --merge
+          fi

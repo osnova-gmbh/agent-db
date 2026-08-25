@@ -51,6 +51,7 @@ test('factory keeps event-specific branch and trusted-actor intake guards', () =
     /github\.event_name == 'issue_comment'[\s\S]+?github\.event\.comment\.author_association == 'MEMBER'/,
   );
   assert.match(guard, /github\.event\.comment\.user\.login != 'github-actions\[bot\]'/);
+  assert.match(guard, /vars\.FACTORY_APP_SLUG/);
   assert.match(guard, /factory:needs-info/);
   assert.match(guard, /factory:approve/);
   assert.match(workflow, /Verify triggering actor has write access/);
@@ -142,6 +143,36 @@ test('only a needs-human verdict opens a draft pull request', () => {
     publish,
     /if [^\n]*\$SCENARIO_MODE[^\n]*not-applicable[^\n]*; then\s+pr_args\+=\(--draft\)/,
   );
+});
+
+test('passing candidates publish and auto-merge with the factory GitHub App', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const validation = read('.github/workflows/pr-validation.yml');
+  const publish = workflow.slice(workflow.indexOf('  publish:'));
+
+  assert.match(
+    publish,
+    /actions\/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2/,
+  );
+  assert.match(publish, /app-id: \$\{\{ vars\.FACTORY_APP_ID \}\}/);
+  assert.match(publish, /private-key: \$\{\{ secrets\.FACTORY_APP_PRIVATE_KEY \}\}/);
+  assert.match(publish, /permission-contents: write/);
+  assert.match(publish, /permission-issues: write/);
+  assert.match(publish, /permission-pull-requests: write/);
+  assert.match(publish, /token: \$\{\{ steps\.app_token\.outputs\.token \}\}/);
+  assert.match(publish, /GH_TOKEN: \$\{\{ steps\.app_token\.outputs\.token \}\}/);
+  assert.doesNotMatch(publish, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(
+    publish,
+    /\$\{FACTORY_APP_BOT_ID\}\+\$\{FACTORY_APP_SLUG\}\[bot\]@users\.noreply\.github\.com/,
+  );
+  assert.match(
+    publish,
+    /if \[ "\$verdict" = "pass" \]; then\s+gh pr merge "\$pr_url" --repo "\$REPO" --auto --merge/,
+  );
+  assert.match(validation, /FACTORY_APP_BOT: \$\{\{ vars\.FACTORY_APP_SLUG \}\}\[bot\]/);
+  assert.match(validation, /\[ "\$PR_AUTHOR" != "\$FACTORY_APP_BOT" \]/);
+  assert.match(validation, /github\.event\.pull_request\.user\.login == format\(/);
 });
 
 test('behavioral scenarios use a strict prompt, schema, runner, and evidence gate', () => {
