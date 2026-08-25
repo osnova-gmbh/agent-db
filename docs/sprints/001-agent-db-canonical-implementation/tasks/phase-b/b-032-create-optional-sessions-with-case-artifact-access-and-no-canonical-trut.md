@@ -1,113 +1,72 @@
-# B-032: Create optional `sessions` with case/artifact access and no canonical-truth ownership
+# B-032: Preserve optional sessions as non-authoritative continuity
 
-**Phase:** B — Cases and shared work  
-**Track:** B.2 Tasks, assignments, dependencies, work, and executions  
-**Kind:** `integration`  
-**Optional:** `yes`  
-**Status:** `not selected` or `blocked` until every selected/required leaf ticket is complete  
-**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
-**Unlocks:** No direct ticket; this task contributes to its phase gate.  
-**Canonical source:** `§12.2`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `integration`
+**Optional:** `yes`
+**Status:** `blocked until every required leaf is complete`
+**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-087`](b-087-integrate-object-backed-runs-and-exclusive-run-access-grants.md), [`B-DB-019`](b-db-019-implement-canonical-schema-object-sessions-optional-conversational-conti.md)
+**Unlocks:** -
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 12.2, 22.4, 24.5, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create optional `sessions` with case/artifact access and no canonical-truth ownership. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Keep optional session continuity compatible with run grants and artifact policy without making sessions Stage 2 truth or a release-gate prerequisite.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- A session may relate to a case, run, and many executions but owns no canonical run/case state. Truncation/deletion cannot delete events, results, artifacts, attempts, or executions.
+- Access composes current run grant, case policy, and artifact classification/purpose. A run or case continues with a new session.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- `tests/stage2/session-continuity.integration.test.ts`; B-DB-019 remains a 001V dependency handoff for its exact schema refresh.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L1235: ### 12.2 Session
-> L1236:
-> L1237: A session provides conversational or model continuity. It may relate to a case
-> L1238: and many executions, but:
-> L1239:
-> L1240: - it is not authoritative case state;
-> L1241: - deletion or truncation cannot delete case truth;
-> L1242: - a case may continue with a new session;
-> L1243: - access follows case and artifact policy.
-> L1244:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Coordinate and verify: Create optional `sessions` with case/artifact access and no canonical-truth ownership.
-- The focused validation needed to prove: Session deletion/truncation cannot delete case state or evidence.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-- Implementation starts only after the release profile explicitly selects this optional ticket.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-- Work assigned to a required child ticket listed below.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
-- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
-- No duplicate migration, command, route, focused verification, or canonical state.
-
-## Implementation steps
-
-1. Read `§12.2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
-4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
-5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
-6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
-7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Inspect every dependency and consume its public boundary; do not duplicate schema, command, route, adapter, event, ACL, reservation, or queue truth.
+2. Implement only the objective and concrete artifacts above, preserving the global lock order and command-event-outbox atomicity where state changes.
+3. Keep transport/provider operations outside database locks and commit durable semantic intent before queue/provider effects.
+4. Exercise the complete route tuple and current attempt context through least-privileged public boundaries.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
-- [ ] Sensitive-body/token redaction and classification/purpose enforcement.
+- [ ] Positive control through the public command/query/adapter boundary.
+- [ ] Negative: session-only authorization, session deletion cascading canonical truth, foreign run linkage, or hidden artifact disclosure.
+- [ ] Concurrency: session truncation racing execution writes cannot remove or reorder immutable execution evidence.
+- [ ] Idempotency: retrying session association neither duplicates canonical links nor rewrites prior continuity.
+- [ ] Prove no production execution exists before a current fenced attempt and no queue/gateway/runtime-local store owns canonical run, ACL, reservation, or result truth.
 
 ## Acceptance criteria
 
-- [ ] Session deletion/truncation cannot delete case state or evidence.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
 ## Required leaf tickets
 
-This coordination ticket is not complete until every leaf ticket below is complete:
-
 - [`B-DB-019`](b-db-019-implement-canonical-schema-object-sessions-optional-conversational-conti.md)
 
-## Parallelization and file ownership
+## Acceptance commands
 
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+Run from the repository root in PowerShell:
 
-## Validation and handoff
+```powershell
+pnpm exec vitest run "tests/stage2/session-continuity.integration.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-032 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-032 typecheck failed.' }
+```
 
-The implementing agent must leave:
+## Handoff
 
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.

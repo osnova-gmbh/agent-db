@@ -1,111 +1,73 @@
-# B-048: Implement `dispatch_work` from semantic work through dispatch/outbox
+# B-048: Integrate `dispatch_work` with run admission and deterministic transport
 
-**Phase:** B — Cases and shared work  
-**Track:** B.3 Pinned queue adapter and shared-work protocol  
-**Kind:** `integration`  
-**Optional:** `no`  
-**Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-044`](b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md)  
-**Unlocks:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-002`](b-api-002-implement-http-resource-v1-tasks.md), [`B-API-004`](b-api-004-implement-http-resource-v1-queue-items.md), [`B-CMD-011`](b-cmd-011-implement-database-command-assign-task.md), [`B-CMD-012`](b-cmd-012-implement-database-command-accept-task-assignment.md), [`B-CMD-013`](b-cmd-013-implement-database-command-release-task-assignment.md), [`B-CMD-014`](b-cmd-014-implement-database-command-create-work-item.md), [`B-CMD-022`](b-cmd-022-implement-database-command-inspect-dead-letters.md), [`B-CMD-023`](b-cmd-023-implement-database-command-authorize-redrive.md), [`B-CMD-024`](b-cmd-024-implement-database-command-create-schedule.md), [`B-CMD-025`](b-cmd-025-implement-database-command-revise-schedule.md), [`B-CMD-026`](b-cmd-026-implement-database-command-disable-schedule.md), [`B-CMD-027`](b-cmd-027-implement-database-command-create-timer.md), [`B-CMD-028`](b-cmd-028-implement-database-command-cancel-timer.md), [`G-024`](../phase-g/g-024-implement-ai-org-as-an-execution-provider-adapter-using-canonical-work-a.md)  
-**Canonical source:** `§23.4`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `integration`
+**Optional:** `no`
+**Status:** `blocked until every required leaf is complete`
+**Dependencies:** [`B-044`](b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md)
+**Unlocks:** [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.3-11.4, 21.3-21.4, 23.6, 25.3, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Implement `dispatch_work` from semantic work through dispatch/outbox. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Compose `dispatch_work` so run-admitted semantic work and a durable transport intent commit before pinned queue publication.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- The command validates the run/work publication tuple, parent authorization/cancellation, availability, attempt policy, route, and expected version before committing dispatch/event/outbox.
+- Queue publication is an outbox consequence, not part of a false distributed transaction; duplicate send or process restart converges on the committed identity.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- `tests/stage2/dispatch-work.integration.test.ts` composing B-CMD-040, B-044, and B-045.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L2763: ### 23.4 Tasks and work
-> L2764:
-> L2765: - `create_task`, `add_task_dependency`, `transition_task`;
-> L2766: - `assign_task`, `accept_task_assignment`, `release_task_assignment`;
-> L2767: - `create_work_item`, `dispatch_work`;
-> L2768: - `claim_work`, `heartbeat_attempt`, `park_attempt`;
-> L2769: - `complete_attempt`, `fail_attempt`, `cancel_work`;
-> L2770: - `inspect_dead_letters`, `authorize_redrive`;
-> L2771: - `create_schedule`, `revise_schedule`, `disable_schedule`;
-> L2772: - `create_timer`, `cancel_timer`.
-> L2773:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Coordinate and verify: Implement `dispatch_work` from semantic work through dispatch/outbox.
-- The focused validation needed to prove: Work state and durable transport intent commit atomically before publication.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-- Work assigned to a required child ticket listed below.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
-- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
-- No duplicate migration, command, route, focused verification, or canonical state.
-
-## Implementation steps
-
-1. Read `§23.4` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
-4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
-5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
-6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
-7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Inspect every dependency and consume its public boundary; do not duplicate schema, command, route, adapter, event, ACL, reservation, or queue truth.
+2. Implement only the objective and concrete artifacts above, preserving the global lock order and command-event-outbox atomicity where state changes.
+3. Keep transport/provider operations outside database locks and commit durable semantic intent before queue/provider effects.
+4. Exercise the complete route tuple and current attempt context through least-privileged public boundaries.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
+- [ ] Positive control through the public command/query/adapter boundary.
+- [ ] Negative: unadmitted/mismatched work, cancelled parent, stale version, caller route, send-before-commit, or queue-only semantic state.
+- [ ] Concurrency: two dispatchers create one numbered dispatch/outbox message and no deadlock.
+- [ ] Idempotency: same key returns the same work/dispatch/outbox; changed payload/route commitment conflicts.
+- [ ] Prove no production execution exists before a current fenced attempt and no queue/gateway/runtime-local store owns canonical run, ACL, reservation, or result truth.
 
 ## Acceptance criteria
 
-- [ ] Work state and durable transport intent commit atomically before publication.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
 ## Required leaf tickets
 
-This coordination ticket is not complete until every leaf ticket below is complete:
+- [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md)
+- [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md)
 
-- [`B-CMD-015`](b-cmd-015-implement-database-command-dispatch-work.md)
+## Acceptance commands
 
-## Parallelization and file ownership
+Run from the repository root in PowerShell:
 
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+```powershell
+pnpm exec vitest run "tests/stage2/dispatch-work.integration.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-048 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-048 typecheck failed.' }
+```
 
-## Validation and handoff
+## Handoff
 
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.

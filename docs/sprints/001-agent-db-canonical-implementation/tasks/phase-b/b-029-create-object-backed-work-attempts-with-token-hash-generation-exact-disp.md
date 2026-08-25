@@ -1,127 +1,72 @@
-# B-029: Create object-backed `work_attempts` with token hash, generation, exact dispatch/policies, lease, result, and settlement key
+# B-029: Integrate fenced attempts with claim-derived publication context
 
-**Phase:** B — Cases and shared work  
-**Track:** B.2 Tasks, assignments, dependencies, work, and executions  
-**Kind:** `integration`  
-**Optional:** `no`  
-**Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md)  
-**Unlocks:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-016`](b-cmd-016-implement-database-command-claim-work.md), [`B-DB-018`](b-db-018-implement-canonical-schema-object-executions-agent-loop-run-projection.md), [`B-FR-017`](b-fr-017-trace-and-prove-fr-017-separate-work-dispatch-attempt-and-execution-iden.md), [`G-005`](../phase-g/g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-019`](../phase-g/g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md)  
-**Canonical source:** `§11.5`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `integration`
+**Optional:** `no`
+**Status:** `blocked until every required leaf is complete`
+**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-DB-029`](b-db-029-implement-run-only-work-dispatch-attempt-and-execution-routing.md)
+**Unlocks:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 11.5-11.6, 21.1-21.2, 33.10, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create object-backed `work_attempts` with token hash, generation, exact dispatch/policies, lease, result, and settlement key. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Create object-backed `work_attempts` only from a validated dispatch and canonical tenant/publication route.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- Attempts pin exact dispatch, routing policy, attempt number, effective principal, immutable version, claimant kind, installation, deployment, pool, worker, token hash, fencing generation, lease, and settlement key.
+- Pool-worker claim derives every tenant/publication field from canonical work and route. Plaintext token is returned once and never stored; unique `(tenant_id, work_item_id, attempt_no)` and current pointer fence replacement.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- `tests/stage2/work-attempt.integration.test.ts` plus the one-time token/hash and attempt-route fixture.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L1101: ### 11.5 Work attempt
-> L1102:
-> L1103: `work_attempts` records one claimed effort:
-> L1104:
-> L1105: - `id`, registered as a runtime object;
-> L1106: - tenant, work item, exact queue dispatch, routing-policy version, attempt number;
-> L1107: - claimant principal/agent and agent version;
-> L1108: - hashed attempt token and fencing generation;
-> L1109: - status: `claimed`, `running`, `parked`, `succeeded`, `failed`, `expired`,
-> L1110: `cancelled`;
-> L1111: - claim, lease-expiry, heartbeat, start, and finish timestamps;
-> L1112: - checkpoint, result, and error references;
-> L1113: - settlement idempotency key.
-> L1114:
-> L1115: Unique: `(tenant_id, work_item_id, attempt_no)`.
-> L1116:
-> L1117: Claim returns the plaintext token once. AgentDb stores only a secure hash. Every
-> L1118: worker-originated mutation revalidates tenant, claimant, active status, current
-> L1119: attempt pointer, token, and fencing generation. This includes case/task changes,
-> L1120: evidence links, execution writes, waits, handoffs, attention requests, and
-> L1121: action preparation—not only heartbeat and settlement.
-> L1122:
-> L1123: An expired worker may continue running remotely, but it cannot commit through
-> L1124: AgentDb. Queue expiration is not remote process termination.
-> L1125:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Coordinate and verify: Create object-backed `work_attempts` with token hash, generation, exact dispatch/policies, lease, result, and settlement key.
-- The focused validation needed to prove: Attempt number is unique and plaintext token is never stored.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-- Work assigned to a required child ticket listed below.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
-- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
-- No duplicate migration, command, route, focused verification, or canonical state.
-
-## Implementation steps
-
-1. Read `§11.5` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
-4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
-5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
-6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
-7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Inspect every dependency and consume its public boundary; do not duplicate schema, command, route, adapter, event, ACL, reservation, or queue truth.
+2. Implement only the objective and concrete artifacts above, preserving the global lock order and command-event-outbox atomicity where state changes.
+3. Keep transport/provider operations outside database locks and commit durable semantic intent before queue/provider effects.
+4. Exercise the complete route tuple and current attempt context through least-privileged public boundaries.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
-- [ ] Stale-token/generation and replacement-worker race.
-- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
+- [ ] Positive control through the public command/query/adapter boundary.
+- [ ] Negative: wrong claimant kind, worker, pool, version, installation, deployment, dispatch, tenant, token hash, generation, or current pointer.
+- [ ] Concurrency: one current attempt and one token recipient win concurrent claims; replacement monotonically advances fencing.
+- [ ] Idempotency: redelivery/retry does not consume a second semantic attempt or expose the token twice.
+- [ ] Prove no production execution exists before a current fenced attempt and no queue/gateway/runtime-local store owns canonical run, ACL, reservation, or result truth.
 
 ## Acceptance criteria
 
-- [ ] Attempt number is unique and plaintext token is never stored.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
 ## Required leaf tickets
 
-This coordination ticket is not complete until every leaf ticket below is complete:
+- [`B-DB-029`](b-db-029-implement-run-only-work-dispatch-attempt-and-execution-routing.md)
 
-- [`B-DB-017`](b-db-017-implement-canonical-schema-object-work-attempts-fenced-claimed-efforts.md)
+## Acceptance commands
 
-## Parallelization and file ownership
+Run from the repository root in PowerShell:
 
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+```powershell
+pnpm exec vitest run "tests/stage2/work-attempt.integration.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-029 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-029 typecheck failed.' }
+```
 
-## Validation and handoff
+## Handoff
 
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.
