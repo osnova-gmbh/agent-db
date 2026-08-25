@@ -1,0 +1,120 @@
+# E-050: Test every learning state/event edge including failed experiment and paused/failed rollout
+
+**Phase:** E — Domain platform  
+**Track:** E.4 Optional projections and Phase E verification  
+**Kind:** `coordination`  
+**Optional:** `no`  
+**Status:** `blocked` until every required leaf ticket is complete  
+**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md)  
+**Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  
+**Canonical source:** `§33.8`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+
+## Objective
+
+Coordinate and verify the required leaf artifacts for: Test every learning state/event edge including failed experiment and paused/failed rollout. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+
+## Why this ticket exists
+
+This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L3576: ### 33.8 Schema-governance tests
+> L3577: 
+> L3578: - Runtime DDL fails.
+> L3579: - Execution-mode grants cannot propose schema changes; schema-planning grants
+> L3580:   cannot perform business actions or production DDL, and checkpoints cannot
+> L3581:   switch modes.
+> L3582: - Scratch changes cannot reach production directly.
+> L3583: - Unsafe protected/RLS/destructive operations are rejected by the judge.
+> L3584: - Approved immutable revisions alone can be executed.
+> L3585: - Submitted proposal versions and operations are immutable; revision creates a
+> L3586:   superseding version, and acceptance revalidates its exact base versions.
+> L3587: - Every learning command follows the specified state/event matrix, including
+> L3588:   failed experiment, rollout pause/resume, and failed rollout paths.
+> L3589: - Base schema/catalog drift invalidates validation and approval before execute.
+> L3590: - Concurrent revisions serialize safely.
+> L3591: - Physical schema and semantic catalog agree before activation.
+> L3592: - A failed migration cannot report installed status.
+> L3593: 
+
+## Scope
+
+### In scope
+
+- Coordinate and verify: Test every learning state/event edge including failed experiment and paused/failed rollout.
+- The focused validation needed to prove: The complete matrix in §19.4 and §33.8 passes.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+- Work assigned to a required child ticket listed below.
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
+- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
+- No duplicate migration, command, route, focused verification, or canonical state.
+
+## Implementation steps
+
+1. Read `§33.8` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
+4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
+5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
+6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
+7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
+
+## Acceptance criteria
+
+- [ ] The complete matrix in §19.4 and §33.8 passes.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+## Required leaf tickets
+
+This coordination ticket is not complete until every leaf ticket below is complete:
+
+- [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)
+
+
+## Parallelization and file ownership
+
+- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.

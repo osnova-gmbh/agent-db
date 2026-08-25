@@ -1,0 +1,158 @@
+# F-007: Create `schema_migration_runs` with executor, approved revision, base CAS, steps, recovery, and result
+
+**Phase:** F — Governed evolution  
+**Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
+**Kind:** `integration`  
+**Optional:** `no`  
+**Status:** `blocked` until every required leaf ticket is complete  
+**Dependencies:** [`F-004`](f-004-create-immutable-schema-change-revisions-with-base-versions-checksums-de.md)  
+**Unlocks:** [`F-021`](f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md)  
+**Canonical source:** `§18.6`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+
+## Objective
+
+Coordinate and verify the required leaf artifacts for: Create `schema_migration_runs` with executor, approved revision, base CAS, steps, recovery, and result. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+
+## Why this ticket exists
+
+This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L2008: ### 18.6 Governed schema-change workflow
+> L2009: 
+> L2010: AgentDb supports agent-proposed schema evolution without granting runtime DDL.
+> L2011: 
+> L2012: An agent is always in one explicit mode:
+> L2013: 
+> L2014: - **execution mode** may read cataloged data and invoke approved commands but
+> L2015:   cannot propose or run DDL;
+> L2016: - **schema-planning mode** may create proposal artifacts and validation
+> L2017:   requests but has no production DDL or business-action capability.
+> L2018: 
+> L2019: Mode changes require a new execution/grant and are recorded as events.
+> L2020: 
+> L2021: Core records:
+> L2022: 
+> L2023: - `schema_change_requests`;
+> L2024: - immutable `schema_change_revisions`;
+> L2025: - ordered `schema_change_operations`;
+> L2026: - `schema_validation_runs` and findings;
+> L2027: - approvals/decisions;
+> L2028: - `schema_migration_runs`;
+> L2029: - rollback/recovery plans;
+> L2030: - catalog refresh and verification results.
+> L2031: 
+> L2032: Every immutable revision is bound to:
+> L2033: 
+> L2034: - `base_schema_version_id`;
+> L2035: - physical schema and semantic-catalog checksums;
+> L2036: - installed module/dependency versions;
+> L2037: - representative data/statistics snapshot;
+> L2038: - compatibility target set.
+> L2039: 
+> L2040: Approval is valid only for that base. The executor compare-and-sets the base
+> L2041: version immediately before applying. Any drift invalidates validation and
+> L2042: approval and requires a rebased revision.
+> L2043: 
+> L2044: Workflow:
+> L2045: 
+> L2046: 1. A principal or agent creates a request describing the business need.
+> L2047: 2. A revision provides typed operations, forward plan, data migration,
+> L2048:    validation, compatibility, retention, and recovery plan.
+> L2049: 3. A scratch or isolated validation environment is provisioned.
+> L2050: 4. The database judge performs deterministic safety, semantic compatibility,
+> L2051:    and operational-impact checks.
+> L2052: 5. Tests run against representative and golden cases.
+> L2053: 6. Required human/policy approvals are recorded.
+> L2054: 7. A restricted migration executor applies the immutable approved revision.
+> L2055: 8. The semantic catalog refreshes and is compared with physical schema.
+> L2056: 9. Post-migration validation runs.
+> L2057: 10. Success or recovery is recorded as immutable governance events.
+> L2058: 
+> L2059: The runtime agent, database designer, judge, approver, and migration executor are
+> L2060: separate capabilities. No requester can grant itself migration authority.
+> L2061: 
+
+## Scope
+
+### In scope
+
+- Coordinate and verify: Create `schema_migration_runs` with executor, approved revision, base CAS, steps, recovery, and result.
+- The focused validation needed to prove: A failed run cannot report the revision/module installed.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+- Work assigned to a required child ticket listed below.
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
+- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
+- No duplicate migration, command, route, focused verification, or canonical state.
+
+## Implementation steps
+
+1. Read `§18.6` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
+4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
+5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
+6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
+7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
+- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
+- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+
+## Acceptance criteria
+
+- [ ] A failed run cannot report the revision/module installed.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+## Required leaf tickets
+
+This coordination ticket is not complete until every leaf ticket below is complete:
+
+- [`F-DB-005`](f-db-005-implement-canonical-schema-object-schema-migration-runs-restricted-execu.md)
+
+
+## Parallelization and file ownership
+
+- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.

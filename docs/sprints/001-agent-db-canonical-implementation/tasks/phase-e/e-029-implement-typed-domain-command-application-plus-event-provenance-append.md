@@ -1,0 +1,127 @@
+# E-029: Implement typed-domain command application plus event/provenance append
+
+**Phase:** E — Domain platform  
+**Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
+**Kind:** `implementation`  
+**Optional:** `no`  
+**Status:** `ready` when dependencies are complete  
+**Dependencies:** [`E-028`](e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md), [`E-010`](e-010-implement-idempotent-install-module.md)  
+**Unlocks:** [`E-030`](e-030-implement-batch-source-accepted-rejected-duplicate-reconciliation-and-ra.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md)  
+**Canonical source:** `§19.1`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+
+## Objective
+
+Implement typed-domain command application plus event/provenance append. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+
+## Why this ticket exists
+
+This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L2088: ### 19.1 Ingestion
+> L2089: 
+> L2090: Raw external data must be accepted without pretending it already satisfies the
+> L2091: canonical business schema.
+> L2092: 
+> L2093: `ingestion_sources`, `import_batches`, and `import_records` record:
+> L2094: 
+> L2095: - source identity, schema/version, and authorization;
+> L2096: - batch ID, checksum, time range, status, and idempotency key;
+> L2097: - immutable raw-record artifact or bounded payload;
+> L2098: - source natural key and source event ID;
+> L2099: - validation/transformation result;
+> L2100: - canonical object/event mappings;
+> L2101: - rejection/quarantine reason and signals;
+> L2102: - counts and reconciliation totals.
+> L2103: 
+> L2104: Workflow:
+> L2105: 
+> L2106: 1. record batch intent;
+> L2107: 2. persist raw evidence;
+> L2108: 3. validate and normalize;
+> L2109: 4. resolve natural identity;
+> L2110: 5. create or update typed domain objects through commands;
+> L2111: 6. append events and provenance;
+> L2112: 7. reconcile source, accepted, rejected, and duplicate counts;
+> L2113: 8. retain or expire raw material by policy.
+> L2114: 
+> L2115: Malformed data is quarantined, not silently coerced. Large files remain in
+> L2116: object storage. Ingestion is idempotent.
+> L2117: 
+
+## Scope
+
+### In scope
+
+- Implement typed-domain command application plus event/provenance append.
+- The focused validation needed to prove: Ingestion uses module commands, not general DML, and maps canonical IDs.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- The smallest implementation change that fulfills the objective in the package established by A-001.
+- Focused positive, negative, and relevant concurrency/idempotency tests.
+- Generated artifacts or documentation only when directly affected.
+
+## Implementation steps
+
+1. Read `§19.1` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Write a failing focused test or executable assertion for the acceptance behavior: Ingestion uses module commands, not general DML, and maps canonical IDs.
+4. Implement only this behavior: Implement typed-domain command application plus event/provenance append.
+5. Place deterministic invariants in the lowest canonical enforcement layer; keep orchestration in the API/coordinator boundary assigned by the specification.
+6. Preserve expected-version, idempotency, tenant authorization, event/evidence, outbox/timer, and fencing behavior whenever the cited command changes state.
+7. Run the focused tests, then the owning package's lint, type-check, and related integration suite.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
+- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+
+## Acceptance criteria
+
+- [ ] Ingestion uses module commands, not general DML, and maps canonical IDs.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+
+## Parallelization and file ownership
+
+- This ticket may run in parallel once its dependencies are complete.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.

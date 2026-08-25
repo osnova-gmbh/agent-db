@@ -1,0 +1,155 @@
+# A-038: Implement `restore_tenant` with higher source revision, retained-data proof, and complete reprovision checks
+
+**Phase:** A — Executable foundation  
+**Track:** A.3 Tenants, organizations, workspaces, principals, agents, and tools  
+**Kind:** `integration`  
+**Optional:** `no`  
+**Status:** `blocked` until every required leaf ticket is complete  
+**Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)  
+**Unlocks:** [`A-FR-001`](a-fr-001-trace-and-prove-fr-001-register-suspend-restore-and-tombstone-tenants-id.md), [`G-016`](../phase-g/g-016-implement-explicit-higher-revision-hosted-identity-restore.md)  
+**Canonical source:** `§7.1`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+
+## Objective
+
+Coordinate and verify the required leaf artifacts for: Implement `restore_tenant` with higher source revision, retained-data proof, and complete reprovision checks. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+
+## Why this ticket exists
+
+This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L326: ### 7.1 Tenant
+> L327: 
+> L328: A tenant is the hard isolation, ownership, encryption, retention, quota, and
+> L329: administrative boundary.
+> L330: 
+> L331: `tenants` contains:
+> L332: 
+> L333: - `id uuid`;
+> L334: - `external_ref text`;
+> L335: - `slug text`;
+> L336: - `display_name text`;
+> L337: - `schema_name name`;
+> L338: - `isolation_profile`: `shared_cluster` or `dedicated_database`;
+> L339: - `default_workspace_id uuid`;
+> L340: - `status`: `provisioning`, `active`, `suspended`, `deleting`, `deleted`;
+> L341: - `settings jsonb`;
+> L342: - `retention_profile_version_id`;
+> L343: - `external_source_revision bigint`;
+> L344: - `tombstoned_at`;
+> L345: - audit timestamps.
+> L346: 
+> L347: Tenant slugs are not authorization keys. Deletion creates a tombstone before
+> L348: physical retention processing. Delayed lifecycle messages cannot resurrect a
+> L349: newer suspension or deletion.
+> L350: 
+> L351: `shared_cluster` uses the canonical per-tenant domain schema plus tenant columns,
+> L352: forced RLS, and command authorization. `dedicated_database` deploys the same
+> L353: logical contracts on an isolated database for regulatory or scale needs; it
+> L354: does not change API, event, or module semantics. A tenant cannot be `active`
+> L355: without one tenant-preserving default workspace.
+> L356: 
+> L357: A tenant remains `provisioning` until its opaque schema, baseline modules,
+> L358: catalog, grants, RLS/security checks, and seed checks complete idempotently.
+> L359: Provisioning, suspended, deleting, and deleted tenants cannot claim or execute
+> L360: agent work. Only bounded provisioning/recovery commands are allowed before
+> L361: activation.
+> L362: 
+> L363: Allowed tenant transitions are:
+> L364: 
+> L365: - `provisioning → active | deleting`;
+> L366: - `active → suspended | deleting`;
+> L367: - `suspended → active | deleting`;
+> L368: - `deleting → deleted`;
+> L369: - `deleted → provisioning` only through `restore_tenant`.
+> L370: 
+> L371: Every transition compare-and-sets tenant version and source revision. Restore
+> L372: requires an explicitly authorized source revision greater than the tombstone,
+> L373: proof that required data is still retained or has been restored, and a complete
+> L374: rerun of provisioning checks. If retained data cannot be restored, a new tenant
+> L375: identity is provisioned instead. No delayed or equal-revision message can restore
+> L376: a suspended/deleted tenant.
+> L377: 
+
+## Scope
+
+### In scope
+
+- Coordinate and verify: Implement `restore_tenant` with higher source revision, retained-data proof, and complete reprovision checks.
+- The focused validation needed to prove: Delayed/equal revisions cannot resurrect; unrestorable data requires a new tenant identity.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+- Work assigned to a required child ticket listed below.
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
+- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
+- No duplicate migration, command, route, focused verification, or canonical state.
+
+## Implementation steps
+
+1. Read `§7.1` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
+4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
+5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
+6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
+7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
+- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
+
+## Acceptance criteria
+
+- [ ] Delayed/equal revisions cannot resurrect; unrestorable data requires a new tenant identity.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+## Required leaf tickets
+
+This coordination ticket is not complete until every leaf ticket below is complete:
+
+- [`A-CMD-004`](a-cmd-004-implement-database-command-restore-tenant.md)
+
+
+## Parallelization and file ownership
+
+- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.

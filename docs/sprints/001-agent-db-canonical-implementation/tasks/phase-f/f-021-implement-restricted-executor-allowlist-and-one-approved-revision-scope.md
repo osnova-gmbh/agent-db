@@ -1,0 +1,151 @@
+# F-021: Implement restricted executor allowlist and one-approved-revision scope
+
+**Phase:** F — Governed evolution  
+**Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
+**Kind:** `implementation`  
+**Optional:** `no`  
+**Status:** `ready` when dependencies are complete  
+**Dependencies:** [`F-007`](f-007-create-schema-migration-runs-with-executor-approved-revision-base-cas-st.md), [`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`A-016`](../phase-a/a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
+**Unlocks:** [`F-022`](f-022-implement-expand-migration-orchestration.md), [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)  
+**Canonical source:** `§18.6`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+
+## Objective
+
+Implement restricted executor allowlist and one-approved-revision scope. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+
+## Why this ticket exists
+
+This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L2008: ### 18.6 Governed schema-change workflow
+> L2009: 
+> L2010: AgentDb supports agent-proposed schema evolution without granting runtime DDL.
+> L2011: 
+> L2012: An agent is always in one explicit mode:
+> L2013: 
+> L2014: - **execution mode** may read cataloged data and invoke approved commands but
+> L2015:   cannot propose or run DDL;
+> L2016: - **schema-planning mode** may create proposal artifacts and validation
+> L2017:   requests but has no production DDL or business-action capability.
+> L2018: 
+> L2019: Mode changes require a new execution/grant and are recorded as events.
+> L2020: 
+> L2021: Core records:
+> L2022: 
+> L2023: - `schema_change_requests`;
+> L2024: - immutable `schema_change_revisions`;
+> L2025: - ordered `schema_change_operations`;
+> L2026: - `schema_validation_runs` and findings;
+> L2027: - approvals/decisions;
+> L2028: - `schema_migration_runs`;
+> L2029: - rollback/recovery plans;
+> L2030: - catalog refresh and verification results.
+> L2031: 
+> L2032: Every immutable revision is bound to:
+> L2033: 
+> L2034: - `base_schema_version_id`;
+> L2035: - physical schema and semantic-catalog checksums;
+> L2036: - installed module/dependency versions;
+> L2037: - representative data/statistics snapshot;
+> L2038: - compatibility target set.
+> L2039: 
+> L2040: Approval is valid only for that base. The executor compare-and-sets the base
+> L2041: version immediately before applying. Any drift invalidates validation and
+> L2042: approval and requires a rebased revision.
+> L2043: 
+> L2044: Workflow:
+> L2045: 
+> L2046: 1. A principal or agent creates a request describing the business need.
+> L2047: 2. A revision provides typed operations, forward plan, data migration,
+> L2048:    validation, compatibility, retention, and recovery plan.
+> L2049: 3. A scratch or isolated validation environment is provisioned.
+> L2050: 4. The database judge performs deterministic safety, semantic compatibility,
+> L2051:    and operational-impact checks.
+> L2052: 5. Tests run against representative and golden cases.
+> L2053: 6. Required human/policy approvals are recorded.
+> L2054: 7. A restricted migration executor applies the immutable approved revision.
+> L2055: 8. The semantic catalog refreshes and is compared with physical schema.
+> L2056: 9. Post-migration validation runs.
+> L2057: 10. Success or recovery is recorded as immutable governance events.
+> L2058: 
+> L2059: The runtime agent, database designer, judge, approver, and migration executor are
+> L2060: separate capabilities. No requester can grant itself migration authority.
+> L2061: 
+
+## Scope
+
+### In scope
+
+- Implement restricted executor allowlist and one-approved-revision scope.
+- The focused validation needed to prove: Executor cannot run arbitrary DDL or a second revision.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- The smallest implementation change that fulfills the objective in the package established by A-001.
+- Focused positive, negative, and relevant concurrency/idempotency tests.
+- Generated artifacts or documentation only when directly affected.
+
+## Implementation steps
+
+1. Read `§18.6` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Write a failing focused test or executable assertion for the acceptance behavior: Executor cannot run arbitrary DDL or a second revision.
+4. Implement only this behavior: Implement restricted executor allowlist and one-approved-revision scope.
+5. Place deterministic invariants in the lowest canonical enforcement layer; keep orchestration in the API/coordinator boundary assigned by the specification.
+6. Preserve expected-version, idempotency, tenant authorization, event/evidence, outbox/timer, and fencing behavior whenever the cited command changes state.
+7. Run the focused tests, then the owning package's lint, type-check, and related integration suite.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
+- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
+
+## Acceptance criteria
+
+- [ ] Executor cannot run arbitrary DDL or a second revision.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+
+## Parallelization and file ownership
+
+- This ticket may run in parallel once its dependencies are complete.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.
