@@ -89,10 +89,31 @@ the typed command and unit-of-work boundary; an adapter leaf owns a port,
 deterministic fake, production implementation, and conformance test; an API
 leaf tests HTTP with its lower boundaries supplied; the focused family test and
 parent own the complete cross-boundary fixture. Do not copy parent-wide
-acceptance into every leaf.
+acceptance into every leaf. `B-093` is the sole exception to the application-port
+adapter template: it owns a pure `module-kit` bundle validator, deterministic
+signed/tampered fixtures, production validation implementation, and conformance
+test consumed by `database` through the permitted `database → module-kit` edge;
+it must not import `application`.
 
 Apply these family-specific ownership rules:
 
+- Family 1 publication commands run only through ordinary trusted
+  `begin_request` principal context and explicitly reject pool-worker
+  authority. The signed-bundle validator may remain a pure `module-kit`
+  validator consumed through permitted package edges; any adapter implementing
+  an application port must live in an infrastructure package allowed to depend
+  inward on `application`. Lifecycle tests cover publisher transitions and key
+  rotation plus version publish/deprecate/retire authorization, expected
+  version, concurrency, idempotency, and historical signer/key attribution.
+- Family 3's schema leaf owns the baseline `migration_cutovers` table needed to
+  prove one writer for accepted snapshot families; `001V-G` must remove or
+  replace the obsolete later duplicate `G-013`/`G-DB-003`. Snapshot acceptance
+  commands use ordinary trusted `begin_request` control-plane/service principal
+  context and reject pool-worker authority. `B-104` proves the accepted-snapshot
+  resolution seam remains available with the external control plane offline;
+  it does not require downstream `accept_query` or queue dispatch. Actual
+  offline query admission/dispatch is owned by `B-107` and the `B-077`
+  end-to-end vertical after Family 6/7 dependencies exist.
 - Family 4 grant commands/API/query boundaries authorize the grantor and enforce
   each of `run.read`, `run.events`, `run.result`, `run.artifacts`, and
   `run.cancel` independently. The artifact-store adapter receives only a
@@ -154,6 +175,9 @@ dependencies in the 001Q handoff, but do not edit them here:
   Phase C correction;
 - `B-083`: the Stage 2 gate, owned by `001T`;
 - `B-FR-019` and all FR/NFR/DEC/PRO/QA leaves: owned by `001U`.
+- `G-013` and `G-DB-003`: obsolete duplicate `migration_cutovers` ownership
+  after Family 3 moves the baseline table to Stage 2; hand removal/replacement
+  to `001V-G`.
 
 ## Exclusive write set
 
@@ -245,6 +269,13 @@ the mapped A–G tickets.
       context.
 - [ ] `B-034` requires immutable model-call intent plus a sufficient current
       token/cost reservation before provider dispatch.
+- [ ] Publication/snapshot commands reject pool-worker authority; publication
+      lifecycle tests cover transition/key/version operations; the signed
+      bundle validator respects the package dependency graph.
+- [ ] Family 3 owns baseline `migration_cutovers`, records the
+      `G-013`/`G-DB-003` duplicate-removal handoff, and keeps `B-104`
+      boundary-local while `B-107`/`B-077` own actual offline admission and
+      dispatch proof.
 - [ ] Run access tests prove exact endpoint-permission separation and
       unauthorized-grantor denial; artifact adapters transfer only
       pre-authorized opaque handles.
@@ -341,6 +372,17 @@ if (
   JSON.stringify(expected001SHandoffs)
 ) {
   throw new Error("001Q event-consumer handoffs to 001S are incomplete.");
+}
+const cutoverHandoff = (report.downstreamDependencyHandoffs ?? []).find(
+  ({ owner }) => owner === "001V-G",
+);
+if (
+  JSON.stringify([...(cutoverHandoff?.ticketIds ?? [])].sort()) !==
+    JSON.stringify(["G-013", "G-DB-003"]) ||
+  !Array.isArray(cutoverHandoff?.paths) ||
+  cutoverHandoff.paths.length !== 2
+) {
+  throw new Error("001Q is missing the Stage 2 migration-cutover duplicate handoff.");
 }
 const requiredAcceptanceCommands = [
   "canonical-specification",
@@ -462,6 +504,26 @@ requireTokens("B-CMD-040", [
   "fail_attempt",
   "cancel_work",
 ]);
+requireTokens("B-CMD-034", ["begin_request", "reject pool-worker authority"]);
+requireTokens("B-CMD-036", ["begin_request", "reject pool-worker authority"]);
+requireTokens("B-DB-025", ["migration_cutovers"]);
+requireTokens("B-093", [
+  "pure `module-kit`",
+  "must not import `application`",
+]);
+requireTokens("B-102", [
+  "publisher transition",
+  "key rotation",
+  "deprecate",
+  "retire",
+  "historical signer",
+]);
+requireTokens("B-104", [
+  "accepted-snapshot resolution seam",
+  "downstream `accept_query` or queue dispatch",
+]);
+requireTokens("B-107", ["external control plane is unavailable"]);
+requireTokens("B-077", ["accepted-snapshot", "plane is unavailable"]);
 requireTokens("B-CMD-041", [
   "start_execution",
   "allocate_artifact_upload",
