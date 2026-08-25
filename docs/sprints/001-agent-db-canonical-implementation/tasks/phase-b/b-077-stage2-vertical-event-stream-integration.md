@@ -1,0 +1,48 @@
+# B-077: Implement the first Stage 2 vertical path
+
+**Phase:** B — Stage 2 executable publication/query vertical
+**Track:** Full Stage 2 integration
+**Kind:** `integration`
+**Optional:** `no`
+**Status:** `blocked` until every required leaf is complete
+**Dependencies:** `A-070`, `A-071`, `A-107`, `A-108`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `A-DB-047`, `B-001`, `B-003`, `B-004`, `B-005`, `B-006`, `B-007`, `B-008`, `B-009`, `B-010`, `B-011`, `B-012`, `B-013`, `B-014`, `B-015`, `B-016`, `B-017`, `B-018`, `B-019`, `B-020`, `B-021`, `B-022`, `B-023`, `B-024`, `B-025`, `B-026`, `B-027`, `B-028`, `B-029`, `B-030`, `B-031`, `B-032`, `B-033`, `B-034`, `B-035`, `B-036`, `B-037`, `B-038`, `B-039`, `B-DB-007`, `B-DB-008`, `B-DB-032`
+**Unlocks:** `B-040`, `B-050`, `B-051`, `B-083`, `B-085`, `B-086`, `B-087`, `B-088`, `B-089`, `B-090`, `B-091`, `B-092`, `B-098`, `B-099`, `B-104`, `B-110`, `B-CMD-039`, `B-DB-031`, `B-PRO-013`, `B-PRO-014`, `B-PRO-016`, `B-PRO-018`, `B-PRO-019`, `B-QA-015`, `B-QA-016`, `B-QA-019`, `B-QA-023`, `C-068`, `D-049`, `D-051`, `D-053`, `E-050`, `E-051`, `F-027`, `F-028`, `G-060`
+**Canonical source:** AgentDb Canonical Specification 1.1, §§7.5–7.7, 10.3–10.6, 12.1, 21.2, 21.4, 21.6, 23.5, 24.3, 33.10, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
+
+## Objective
+
+Integrate the first end-to-end deployment-to-result Stage 2 path while consuming the canonical S-owned event and stream model.
+
+## Preserved Q vertical
+
+- Preserve publisher/definition/version publication, tenant/organization/customer/installation/principal/deployment/pool setup, deterministic route, independent usage/occupancy reservations, object-backed run, submitter grant, run-only work, preidentified dispatch, outbox, and no execution before claim.
+- Preserve claim-time execution creation, lease/fencing, worker isolation, progress/result/artifact handling, result settlement, grant authorization, and restart/retry semantics.
+- Preserve all existing B child ownership, artifact paths, public contracts, transaction boundaries, and direct-write denial.
+
+## Event/stream patch
+
+1. Every accepted/domain/runtime fact uses the scoped immutable generic event envelope, immutable type version, and exact `agentdb-event-v1` encoding.
+2. Every producer calls `A-CMD-024` with its complete semantic stream set before locking: platform/tenant audit plus case/run/execution as applicable.
+3. Runtime observations normally enter run and execution streams atomically; the run sequence is the caller-facing cursor across retries, restarts, and multiple executions.
+4. All participating shared heads are locked in globally sorted identity order; event, positions, heads, business state, reservation effects, artifacts, and outbox/timer rows commit or roll back together.
+5. Replay returns existing fact/position identities; no child defines an event schema, hash formula, stream allocator, or local append primitive.
+
+## Owned artifact
+
+- `tests/stage2/first-vertical-path.e2e.test.ts`
+
+## Required tests
+
+- Preserve every Q vertical success, rejection, route, reservation, grant, no-execution, claim/fence, artifact, settlement, retry/restart, RLS, and disclosure case.
+- Add platform/tenant/case/run/execution membership coverage, exact encoding fixtures, sorted-lock concurrency, all-or-nothing rollback, correction, and trusted-anchor handoff inputs.
+
+## Acceptance criteria
+
+- The full Q vertical remains unchanged outside event dependencies.
+- Every event-producing/read path resolves to one S-owned envelope, encoder, allocator, append, and canonical stream family.
+- End-to-end tests and repository lint/type-check pass.
+
+## Handoff
+
+Record the preserved vertical graph, event/position matrix, exact fixture outputs, lock/retry/rollback traces, grant/RLS checks, and integrity-consumer IDs.

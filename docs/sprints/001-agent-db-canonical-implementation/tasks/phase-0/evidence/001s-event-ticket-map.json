@@ -1,0 +1,1094 @@
+{
+  "ticketId": "001S",
+  "canonicalVersion": "1.1",
+  "canonicalSha256": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+  "canonicalPath": "docs/normative/agent.db -- full spec.md",
+  "allocationFrozenAt": "2026-08-25T21:20:00Z",
+  "executedAt": "2026-08-25T21:39:58Z",
+  "consumedQEvidenceSha256": "d89555aae45317adce958bd06ee29c040f9a9e4b898413c5d8a4b9d4ab30ec5a",
+  "consumedQPhaseBAllocation": {
+    "occupiedIdsByKind": {
+      "API": [
+        "B-API-001",
+        "B-API-002",
+        "B-API-003",
+        "B-API-004",
+        "B-API-005",
+        "B-API-006",
+        "B-API-007",
+        "B-API-008",
+        "B-API-009",
+        "B-API-010",
+        "B-API-011",
+        "B-API-012",
+        "B-API-013"
+      ],
+      "CMD": [
+        "B-CMD-001",
+        "B-CMD-002",
+        "B-CMD-003",
+        "B-CMD-004",
+        "B-CMD-005",
+        "B-CMD-006",
+        "B-CMD-007",
+        "B-CMD-008",
+        "B-CMD-009",
+        "B-CMD-010",
+        "B-CMD-011",
+        "B-CMD-012",
+        "B-CMD-013",
+        "B-CMD-014",
+        "B-CMD-015",
+        "B-CMD-016",
+        "B-CMD-017",
+        "B-CMD-018",
+        "B-CMD-019",
+        "B-CMD-020",
+        "B-CMD-021",
+        "B-CMD-022",
+        "B-CMD-023",
+        "B-CMD-024",
+        "B-CMD-025",
+        "B-CMD-026",
+        "B-CMD-027",
+        "B-CMD-028",
+        "B-CMD-029",
+        "B-CMD-030",
+        "B-CMD-031",
+        "B-CMD-032",
+        "B-CMD-033",
+        "B-CMD-034",
+        "B-CMD-035",
+        "B-CMD-036",
+        "B-CMD-037",
+        "B-CMD-038",
+        "B-CMD-039",
+        "B-CMD-040",
+        "B-CMD-041",
+        "B-CMD-042"
+      ],
+      "DB": [
+        "B-DB-001",
+        "B-DB-002",
+        "B-DB-003",
+        "B-DB-004",
+        "B-DB-005",
+        "B-DB-006",
+        "B-DB-007",
+        "B-DB-008",
+        "B-DB-009",
+        "B-DB-010",
+        "B-DB-011",
+        "B-DB-012",
+        "B-DB-013",
+        "B-DB-014",
+        "B-DB-015",
+        "B-DB-016",
+        "B-DB-017",
+        "B-DB-018",
+        "B-DB-019",
+        "B-DB-020",
+        "B-DB-021",
+        "B-DB-022",
+        "B-DB-023",
+        "B-DB-024",
+        "B-DB-025",
+        "B-DB-026",
+        "B-DB-027",
+        "B-DB-028",
+        "B-DB-029",
+        "B-DB-030",
+        "B-DB-031"
+      ],
+      "DEC": ["B-DEC-006", "B-DEC-008", "B-DEC-010", "B-DEC-011", "B-DEC-012"],
+      "FR": [
+        "B-FR-006",
+        "B-FR-007",
+        "B-FR-008",
+        "B-FR-009",
+        "B-FR-016",
+        "B-FR-017",
+        "B-FR-018",
+        "B-FR-019",
+        "B-FR-020",
+        "B-FR-021"
+      ],
+      "INT": [
+        "B-001",
+        "B-002",
+        "B-003",
+        "B-004",
+        "B-005",
+        "B-006",
+        "B-007",
+        "B-008",
+        "B-009",
+        "B-010",
+        "B-011",
+        "B-012",
+        "B-013",
+        "B-014",
+        "B-015",
+        "B-016",
+        "B-017",
+        "B-018",
+        "B-019",
+        "B-020",
+        "B-021",
+        "B-022",
+        "B-023",
+        "B-024",
+        "B-025",
+        "B-026",
+        "B-027",
+        "B-028",
+        "B-029",
+        "B-030",
+        "B-031",
+        "B-032",
+        "B-033",
+        "B-034",
+        "B-035",
+        "B-036",
+        "B-037",
+        "B-038",
+        "B-039",
+        "B-040",
+        "B-041",
+        "B-042",
+        "B-043",
+        "B-044",
+        "B-045",
+        "B-046",
+        "B-047",
+        "B-048",
+        "B-049",
+        "B-050",
+        "B-051",
+        "B-052",
+        "B-053",
+        "B-054",
+        "B-055",
+        "B-056",
+        "B-057",
+        "B-058",
+        "B-059",
+        "B-060",
+        "B-061",
+        "B-062",
+        "B-063",
+        "B-064",
+        "B-065",
+        "B-066",
+        "B-067",
+        "B-068",
+        "B-069",
+        "B-070",
+        "B-071",
+        "B-072",
+        "B-073",
+        "B-074",
+        "B-075",
+        "B-076",
+        "B-077",
+        "B-078",
+        "B-079",
+        "B-080",
+        "B-081",
+        "B-082",
+        "B-083",
+        "B-084",
+        "B-085",
+        "B-086",
+        "B-087",
+        "B-088",
+        "B-089",
+        "B-090",
+        "B-091",
+        "B-092",
+        "B-093",
+        "B-094",
+        "B-095",
+        "B-096",
+        "B-097",
+        "B-098",
+        "B-099",
+        "B-100",
+        "B-101",
+        "B-102",
+        "B-103",
+        "B-104",
+        "B-105",
+        "B-106",
+        "B-107",
+        "B-108",
+        "B-109",
+        "B-110"
+      ],
+      "PRO": ["B-PRO-001", "B-PRO-013", "B-PRO-019"],
+      "QA": [
+        "B-QA-001",
+        "B-QA-002",
+        "B-QA-003",
+        "B-QA-004",
+        "B-QA-005",
+        "B-QA-006",
+        "B-QA-007",
+        "B-QA-008",
+        "B-QA-009",
+        "B-QA-010",
+        "B-QA-011",
+        "B-QA-012",
+        "B-QA-013",
+        "B-QA-014",
+        "B-QA-015",
+        "B-QA-016",
+        "B-QA-017",
+        "B-QA-018",
+        "B-QA-019",
+        "B-QA-020",
+        "B-QA-021",
+        "B-QA-022",
+        "B-QA-023"
+      ]
+    },
+    "nextUnusedByKind": {
+      "API": "B-API-014",
+      "CMD": "B-CMD-043",
+      "DB": "B-DB-032",
+      "DEC": "B-DEC-013",
+      "FR": "B-FR-022",
+      "INT": "B-111",
+      "PRO": "B-PRO-020",
+      "QA": "B-QA-024"
+    }
+  },
+  "phaseBAllocationResult": {
+    "allocatedIdsByKind": {
+      "API": [],
+      "CMD": [],
+      "DB": ["B-DB-032"],
+      "DEC": [],
+      "FR": [],
+      "INT": [],
+      "PRO": [],
+      "QA": []
+    },
+    "nextUnusedByKind": {
+      "API": "B-API-014",
+      "CMD": "B-CMD-043",
+      "DB": "B-DB-033",
+      "DEC": "B-DEC-013",
+      "FR": "B-FR-022",
+      "INT": "B-111",
+      "PRO": "B-PRO-020",
+      "QA": "B-QA-024"
+    }
+  },
+  "phaseAAllocationResult": {
+    "inventoryFrontierByKind": {
+      "API": "A-API-007",
+      "CMD": "A-CMD-024",
+      "DB": "A-DB-045",
+      "INT": "A-107"
+    },
+    "allocatedIdsByKind": {
+      "API": [],
+      "CMD": ["A-CMD-024"],
+      "DB": [
+        "A-DB-045",
+        "A-DB-046",
+        "A-DB-047",
+        "A-DB-048",
+        "A-DB-049",
+        "A-DB-050",
+        "A-DB-051",
+        "A-DB-052"
+      ],
+      "INT": ["A-107", "A-108"]
+    },
+    "nextUnusedByKind": {
+      "API": "A-API-007",
+      "CMD": "A-CMD-025",
+      "DB": "A-DB-053",
+      "INT": "A-109"
+    }
+  },
+  "newTickets": [
+    {
+      "semanticKey": "event-type-version.schema",
+      "ticketId": "A-DB-045",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-045-implement-immutable-event-type-versions.md",
+      "parent": "A-069",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-stream-head.schema",
+      "ticketId": "A-DB-046",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-046-implement-shared-event-stream-heads.md",
+      "parent": "A-075",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "platform-audit-stream.schema",
+      "ticketId": "A-DB-047",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-047-implement-platform-audit-stream.md",
+      "parent": "A-075",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-publisher-link.schema",
+      "ticketId": "A-DB-048",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-048-implement-event-publisher-links.md",
+      "parent": "A-070",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-agent-definition-link.schema",
+      "ticketId": "A-DB-049",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-049-implement-event-agent-definition-links.md",
+      "parent": "A-070",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-agent-version-link.schema",
+      "ticketId": "A-DB-050",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-050-implement-event-agent-version-links.md",
+      "parent": "A-070",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-deployment-pool-link.schema",
+      "ticketId": "A-DB-051",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-051-implement-event-deployment-pool-links.md",
+      "parent": "A-070",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "event-pool-worker-link.schema",
+      "ticketId": "A-DB-052",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-052-implement-event-pool-worker-links.md",
+      "parent": "A-070",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "canonical-multi-stream-append.command",
+      "ticketId": "A-CMD-024",
+      "kind": "command-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-024-implement-canonical-multi-stream-event-append.md",
+      "parent": "A-070",
+      "requiredLeaves": ["A-DB-046", "A-DB-047", "A-DB-029", "B-DB-007", "B-DB-008", "B-DB-032"]
+    },
+    {
+      "semanticKey": "agentdb-event-v1.fixture-test",
+      "ticketId": "A-107",
+      "kind": "implementation-test",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-107-test-agentdb-event-v1-cross-language-golden-fixtures.md",
+      "parent": "A-071",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "canonical-multi-stream-append.focused-test",
+      "ticketId": "A-108",
+      "kind": "implementation-test",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-108-test-canonical-multi-stream-event-append.md",
+      "parent": "A-CMD-024",
+      "requiredLeaves": []
+    },
+    {
+      "semanticKey": "run-event-stream.schema",
+      "ticketId": "B-DB-032",
+      "kind": "schema-leaf",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-032-implement-run-event-stream.md",
+      "parent": "B-036",
+      "requiredLeaves": []
+    }
+  ],
+  "existingOwnedIds": [
+    "A-069",
+    "A-070",
+    "A-071",
+    "A-072",
+    "A-073",
+    "A-074",
+    "A-075",
+    "A-076",
+    "A-DB-024",
+    "A-DB-025",
+    "A-DB-026",
+    "A-DB-027",
+    "A-DB-028",
+    "A-DB-029",
+    "A-CMD-022",
+    "A-CMD-023",
+    "A-API-005",
+    "B-005",
+    "B-DB-007",
+    "B-DB-008",
+    "B-036",
+    "B-DB-028",
+    "B-CMD-039",
+    "B-089",
+    "B-107",
+    "B-DB-031",
+    "B-CMD-042",
+    "B-API-008",
+    "B-105",
+    "B-110",
+    "B-092",
+    "B-077",
+    "D-048",
+    "D-049",
+    "D-050",
+    "D-051",
+    "D-052",
+    "D-053",
+    "D-DB-001"
+  ],
+  "operations": [
+    {
+      "ticketId": "A-069",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md"
+    },
+    {
+      "ticketId": "A-070",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md"
+    },
+    {
+      "ticketId": "A-071",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-071-implement-versioned-rfc-8785-sha-256-canonical-event-encoding-with-agent.md"
+    },
+    {
+      "ticketId": "A-072",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md"
+    },
+    {
+      "ticketId": "A-073",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-073-implement-target-event-locking-and-correct-event-attribution.md"
+    },
+    {
+      "ticketId": "A-074",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md"
+    },
+    {
+      "ticketId": "A-075",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-075-create-tenant-audit-stream-with-ordered-positions-and-hash-chain-fields.md"
+    },
+    {
+      "ticketId": "A-076",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md"
+    },
+    {
+      "ticketId": "A-DB-024",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-024-implement-canonical-schema-object-event-types-namespaced-event-schemas.md"
+    },
+    {
+      "ticketId": "A-DB-025",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-025-implement-canonical-schema-object-events-immutable-event-envelope.md"
+    },
+    {
+      "ticketId": "A-DB-026",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-026-implement-canonical-schema-object-event-objects-immutable-multi-object-a.md"
+    },
+    {
+      "ticketId": "A-DB-027",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-027-implement-canonical-schema-object-event-attribution-heads-effective-attr.md"
+    },
+    {
+      "ticketId": "A-DB-028",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-028-implement-canonical-schema-object-event-relationships-non-causal-derived.md"
+    },
+    {
+      "ticketId": "A-DB-029",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-029-implement-canonical-schema-object-tenant-audit-stream-tenant-security-go.md"
+    },
+    {
+      "ticketId": "A-CMD-022",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-022-implement-database-command-emit-event.md"
+    },
+    {
+      "ticketId": "A-CMD-023",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-023-implement-database-command-correct-event-attribution.md"
+    },
+    {
+      "ticketId": "A-API-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-api-005-implement-http-resource-v1-events.md"
+    },
+    {
+      "ticketId": "B-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md"
+    },
+    {
+      "ticketId": "B-DB-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-007-implement-canonical-schema-object-case-event-stream-authoritative-per-ca.md"
+    },
+    {
+      "ticketId": "B-DB-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-008-implement-canonical-schema-object-execution-event-stream-authoritative-p.md"
+    },
+    {
+      "ticketId": "B-036",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md"
+    },
+    {
+      "ticketId": "B-DB-028",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-implement-query-admission-constraints-and-idempotency-commitments.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-query-admission-event-stream-dependencies.md"
+    },
+    {
+      "ticketId": "B-CMD-039",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-implement-atomic-accept-query.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-atomic-accept-query-event-append.md"
+    },
+    {
+      "ticketId": "B-089",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-integrate-deterministic-routing-and-atomic-accept-query.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-route-and-accept-query-event-integration.md"
+    },
+    {
+      "ticketId": "B-107",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-routing-replay-and-no-execution.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-event-stream-contract.md"
+    },
+    {
+      "ticketId": "B-DB-031",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-implement-stage-2-security-barrier-http-read-projections.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-stage2-http-event-read-projections.md"
+    },
+    {
+      "ticketId": "B-CMD-042",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-implement-stage-2-resource-query-boundaries.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-stage2-resource-event-query-boundaries.md"
+    },
+    {
+      "ticketId": "B-API-008",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-implement-run-grant-result-event-and-artifact-resources.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-stage2-run-event-resources.md"
+    },
+    {
+      "ticketId": "B-105",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-isolation-and-nonleaking-disclosure.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-event-isolation.md"
+    },
+    {
+      "ticketId": "B-110",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage-2-http-contract-grants-and-reservation-input-denial.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage2-http-event-contract.md"
+    },
+    {
+      "ticketId": "B-092",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-integrate-stage-2-publication-query-and-run-http-surface.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-stage2-publication-query-run-event-http.md"
+    },
+    {
+      "ticketId": "B-077",
+      "operation": "rename",
+      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-stage2-vertical-event-stream-integration.md"
+    },
+    {
+      "ticketId": "D-048",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-048-create-integrity-anchors-with-scope-range-encoding-root-signer-key-signa.md"
+    },
+    {
+      "ticketId": "D-049",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md"
+    },
+    {
+      "ticketId": "D-050",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-050-implement-stream-hash-anchor-verification-commands.md"
+    },
+    {
+      "ticketId": "D-051",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md"
+    },
+    {
+      "ticketId": "D-052",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-052-test-immutable-event-attribution-relationship-mutation-denial-and-correc.md"
+    },
+    {
+      "ticketId": "D-053",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-053-test-concurrent-case-execution-ordering-canonical-encoding-multi-stream.md"
+    },
+    {
+      "ticketId": "D-DB-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-d/d-db-001-implement-canonical-schema-object-integrity-anchors-external-hash-chain.md"
+    },
+    {
+      "ticketId": "A-DB-045",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-045-implement-immutable-event-type-versions.md"
+    },
+    {
+      "ticketId": "A-DB-046",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-046-implement-shared-event-stream-heads.md"
+    },
+    {
+      "ticketId": "A-DB-047",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-047-implement-platform-audit-stream.md"
+    },
+    {
+      "ticketId": "A-DB-048",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-048-implement-event-publisher-links.md"
+    },
+    {
+      "ticketId": "A-DB-049",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-049-implement-event-agent-definition-links.md"
+    },
+    {
+      "ticketId": "A-DB-050",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-050-implement-event-agent-version-links.md"
+    },
+    {
+      "ticketId": "A-DB-051",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-051-implement-event-deployment-pool-links.md"
+    },
+    {
+      "ticketId": "A-DB-052",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-052-implement-event-pool-worker-links.md"
+    },
+    {
+      "ticketId": "A-CMD-024",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-024-implement-canonical-multi-stream-event-append.md"
+    },
+    {
+      "ticketId": "A-107",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-107-test-agentdb-event-v1-cross-language-golden-fixtures.md"
+    },
+    {
+      "ticketId": "A-108",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-108-test-canonical-multi-stream-event-append.md"
+    },
+    {
+      "ticketId": "B-DB-032",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-032-implement-run-event-stream.md"
+    }
+  ],
+  "oldToNewMappings": [
+    {
+      "old": "mutable event_types schema/version head",
+      "new": ["A-DB-024", "A-DB-045", "A-069"]
+    },
+    {
+      "old": "tenant-only events envelope",
+      "new": ["A-DB-025", "A-070"]
+    },
+    {
+      "old": "per-stream next-sequence/hash allocators",
+      "new": ["A-DB-046", "A-CMD-024"]
+    },
+    {
+      "old": "tenant-only audit stream family",
+      "new": ["A-DB-047", "A-DB-029", "B-DB-007", "B-DB-032", "B-DB-008"]
+    },
+    {
+      "old": "generic polymorphic platform object reference",
+      "new": ["A-DB-048", "A-DB-049", "A-DB-050", "A-DB-051", "A-DB-052"]
+    },
+    {
+      "old": "per-stream append helpers",
+      "new": ["A-CMD-024", "A-108"]
+    },
+    {
+      "old": "database hash presented as integrity assurance",
+      "new": ["D-DB-001", "D-048", "D-049", "D-050"]
+    }
+  ],
+  "resolvedCanonicalDependencies": {
+    "eventEnvelope": ["A-070", "A-DB-025"],
+    "eventTypeVersions": ["A-069", "A-DB-024", "A-DB-045"],
+    "typedPlatformLinks": ["A-DB-048", "A-DB-049", "A-DB-050", "A-DB-051", "A-DB-052"],
+    "encodingAndFixtures": ["A-071", "A-107"],
+    "streamHeads": ["A-DB-046"],
+    "streamSchemas": ["A-DB-047", "A-DB-029", "B-DB-007", "B-DB-032", "B-DB-008"],
+    "appendAndFocusedTest": ["A-CMD-024", "A-108"],
+    "trustedIntegrity": ["D-DB-001", "D-048", "D-049", "D-050", "D-051", "D-052", "D-053"]
+  },
+  "postQConsumerPatches": [
+    {
+      "ticketId": "B-036",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-DB-008",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-DB-028",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-query-admission-event-stream-dependencies.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-CMD-039",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-atomic-accept-query-event-append.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-077",
+        "B-DB-028",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-089",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-route-and-accept-query-event-integration.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-108",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-077",
+        "B-CMD-039",
+        "B-DB-028",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-107",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-event-stream-contract.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-108",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-089",
+        "B-CMD-039",
+        "B-DB-028",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-DB-031",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-stage2-http-event-read-projections.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-005",
+        "B-036",
+        "B-077",
+        "B-089",
+        "B-CMD-039",
+        "B-DB-028",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-CMD-042",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-stage2-resource-event-query-boundaries.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-DB-031",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-API-008",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-stage2-run-event-resources.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-089",
+        "B-CMD-039",
+        "B-CMD-042",
+        "B-DB-031",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-105",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-event-isolation.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-API-008",
+        "B-CMD-042",
+        "B-DB-031",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-110",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage2-http-event-contract.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-077",
+        "B-092",
+        "B-105",
+        "B-107",
+        "B-API-008",
+        "B-CMD-042",
+        "B-DB-031",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-092",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-stage2-publication-query-run-event-http.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-API-005",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "B-077",
+        "B-089",
+        "B-105",
+        "B-107",
+        "B-API-008",
+        "B-CMD-039",
+        "B-CMD-042",
+        "B-DB-031",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    },
+    {
+      "ticketId": "B-077",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-stage2-vertical-event-stream-integration.md",
+      "eventDependencies": [
+        "A-070",
+        "A-071",
+        "A-107",
+        "A-108",
+        "A-CMD-024",
+        "A-DB-029",
+        "A-DB-046",
+        "A-DB-047",
+        "B-005",
+        "B-036",
+        "B-DB-007",
+        "B-DB-008",
+        "B-DB-032"
+      ],
+      "nonEventSemantics": "preserved"
+    }
+  ],
+  "qaTraceHandoffsTo001U": [
+    {
+      "ticketId": "D-QA-001",
+      "requirement": "immutable records reject update/delete under every runtime role"
+    },
+    {
+      "ticketId": "D-QA-002",
+      "requirement": "event attribution and relationship assertions reject mutation"
+    },
+    {
+      "ticketId": "D-QA-003",
+      "requirement": "correction assertion removal or effective-head mismatch is detected"
+    },
+    {
+      "ticketId": "D-QA-004",
+      "requirement": "multi-object attribution is queryable from immutable assertions"
+    },
+    {
+      "ticketId": "D-QA-005",
+      "requirement": "case and execution order survives concurrent writers using shared heads"
+    },
+    {
+      "ticketId": "D-QA-006",
+      "requirement": "same-stream duplicate placement fails while legitimate multi-stream membership succeeds"
+    },
+    {
+      "ticketId": "D-QA-007",
+      "requirement": "corrections append and never mutate committed envelope or assertions"
+    },
+    {
+      "ticketId": "D-QA-008",
+      "requirement": "mutation is detected against an independently retained trusted anchor"
+    },
+    {
+      "ticketId": "B-QA-023",
+      "requirement": "Stage 2 trace/event contract uses the run cursor and excludes internal commitments"
+    }
+  ],
+  "clauseToTickets": {
+    "8.2": ["A-069", "A-DB-024", "A-DB-045"],
+    "10.1": ["A-070", "A-DB-025"],
+    "10.2": ["A-070", "A-DB-025", "A-DB-048", "A-DB-049", "A-DB-050", "A-DB-051", "A-DB-052"],
+    "10.3": ["A-071", "A-107", "A-CMD-024"],
+    "10.4": ["A-072", "A-074", "D-DB-001", "D-048", "D-049", "D-050", "D-051"],
+    "10.5": ["A-DB-046", "A-CMD-024", "A-108"],
+    "10.6": ["A-DB-047", "A-DB-029", "B-DB-007", "B-DB-032", "B-DB-008"],
+    "10.7": ["A-073", "A-CMD-023", "D-052"],
+    "20.5": ["A-DB-024", "A-DB-025", "A-DB-026", "A-DB-027", "A-DB-028", "A-DB-029", "D-DB-001"],
+    "21.2": ["A-CMD-022", "A-CMD-023", "A-CMD-024"],
+    "21.3": ["A-API-005", "B-API-008", "B-CMD-042", "B-DB-031"],
+    "23.5": ["A-076", "D-051"],
+    "33.4": ["A-107", "A-108", "D-050", "D-052", "D-053"],
+    "33.10-event": ["B-077", "B-089", "B-092", "B-107", "B-105", "B-110"]
+  },
+  "acceptanceCommands": [
+    {
+      "command": "node scripts/check-normative-spec.mjs",
+      "exitCode": 0,
+      "output": "normative specification ok: v1.1 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5"
+    },
+    {
+      "command": "001S allocation/inventory/reciprocity/acyclic validator",
+      "exitCode": 0,
+      "output": "001S validated 51 A-G event-ticket operations."
+    },
+    {
+      "command": "001S post-Q dependency-patch evidence validator",
+      "exitCode": 0,
+      "output": "Verified 12 post-Q dependency patches and preserved-semantics records."
+    },
+    {
+      "command": "pnpm exec prettier --check (001S operation batches)",
+      "exitCode": 0,
+      "output": "All three operation batches use Prettier code style."
+    },
+    {
+      "command": "git diff --check (001S operation batches)",
+      "exitCode": 0,
+      "output": "All three operation batches passed whitespace validation."
+    },
+    {
+      "command": "pnpm exec prettier --check and git diff --check (001S evidence)",
+      "exitCode": 0,
+      "output": "Evidence formatting and whitespace validation passed."
+    }
+  ],
+  "handoffs": [
+    "001U owns D-QA-001 through D-QA-008 and B-QA-023 requirement/trace leaves; no U file was edited.",
+    "G-046 owns the production cadence/profile values consumed by D-049; no G file was edited.",
+    "A-107 owns the executable cross-language golden corpus; this Phase 0 ticket specifies, but does not implement, fixture code.",
+    "All 12 transferred 001Q consumers preserve their route, admission, reservation, grant, no-execution, claim, disclosure, and artifact semantics."
+  ],
+  "risks": [
+    "Independent external signer/object-store/key fixtures remain implementation work in D-048 through D-050.",
+    "Physical rename detection for transferred Q files depends on source-control similarity heuristics; evidence records explicit oldPath/path pairs."
+  ]
+}
