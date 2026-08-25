@@ -555,6 +555,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Preserve trusted formatter from the immutable base
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          cp -LR node_modules/prettier "$RUNNER_TEMP/prettier"
+          cp .prettierrc.json "$RUNNER_TEMP/prettierrc.json"
+          cp .prettierignore "$RUNNER_TEMP/prettierignore"
+
       - name: Preserve trusted factory controllers
         run: cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
 
@@ -591,6 +610,38 @@ jobs:
           safety-strategy: drop-sudo
           codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
+
+      - name: Format changed files with the trusted base formatter
+        run: |
+          set -euo pipefail
+          trusted_ignore="$GITHUB_WORKSPACE/.factory-prettierignore"
+          if [ -e "$trusted_ignore" ] || [ -L "$trusted_ignore" ]; then
+            echo "::error::Candidate created reserved formatter control: $trusted_ignore"
+            exit 1
+          fi
+          cp "$RUNNER_TEMP/prettierignore" "$trusted_ignore"
+          trap 'rm -f "$trusted_ignore"' EXIT
+
+          git add -N .
+          mapfile -d '' changed_files < <(
+            git diff HEAD --name-only -z --diff-filter=ACMRT
+          )
+          if [ "${#changed_files[@]}" -gt 0 ]; then
+            for changed_file in "${changed_files[@]}"; do
+              if [ -L "$changed_file" ]; then
+                echo "::error::Refusing to format changed symbolic link: $changed_file"
+                exit 1
+              fi
+            done
+            node "$RUNNER_TEMP/prettier/bin/prettier.cjs" \
+              --write \
+              --config "$RUNNER_TEMP/prettierrc.json" \
+              --ignore-path "$trusted_ignore" \
+              --ignore-unknown \
+              --no-editorconfig \
+              -- \
+              "${changed_files[@]}"
+          fi
 
       - name: Create bounded patch
         id: patch

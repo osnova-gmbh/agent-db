@@ -123,6 +123,39 @@ test('implementation prompt requires a real product diff including manifests', (
   assert.match(prompt, /Product tests belong with the product code they cover/);
 });
 
+test('factory formats changed files and validates formatting before publication', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const validator = read('scripts/factory/run-isolated-validation.sh');
+  const prompt = read('.github/codex/prompts/implement.md');
+  const generate = workflow.slice(workflow.indexOf('  generate:'), workflow.indexOf('  validate:'));
+  const preserve = generate.indexOf('Preserve trusted formatter from the immutable base');
+  const implement = generate.indexOf('Implement with Codex');
+  const format = generate.indexOf('Format changed files with the trusted base formatter');
+  const patch = generate.indexOf('Create bounded patch');
+
+  assert.ok(preserve >= 0);
+  assert.ok(preserve < implement);
+  assert.ok(implement < format);
+  assert.ok(format < patch);
+  assert.match(generate, /pnpm\/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4/);
+  assert.match(generate, /cp -LR node_modules\/prettier "\$RUNNER_TEMP\/prettier"/);
+  assert.match(generate, /cp \.prettierrc\.json "\$RUNNER_TEMP\/prettierrc\.json"/);
+  assert.match(generate, /cp \.prettierignore "\$RUNNER_TEMP\/prettierignore"/);
+  assert.match(generate, /trusted_ignore="\$GITHUB_WORKSPACE\/\.factory-prettierignore"/);
+  assert.match(generate, /Candidate created reserved formatter control/);
+  assert.match(generate, /cp "\$RUNNER_TEMP\/prettierignore" "\$trusted_ignore"/);
+  assert.match(generate, /trap 'rm -f "\$trusted_ignore"' EXIT/);
+  assert.match(generate, /git add -N \.\s+mapfile -d '' changed_files/);
+  assert.match(generate, /git diff HEAD --name-only -z --diff-filter=ACMRT/);
+  assert.match(generate, /if \[ -L "\$changed_file" \]/);
+  assert.match(generate, /"\$RUNNER_TEMP\/prettier\/bin\/prettier\.cjs"/);
+  assert.match(generate, /--config "\$RUNNER_TEMP\/prettierrc\.json"/);
+  assert.match(generate, /--ignore-path "\$trusted_ignore"/);
+  assert.match(generate, /--no-editorconfig/);
+  assert.match(validator, /corepack pnpm run format:check/);
+  assert.match(prompt, /trusted base formatter/);
+});
+
 test('Codex evaluation has a prompt and a bounded structured output', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/evaluate.md');

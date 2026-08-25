@@ -15,6 +15,6 @@ Rules:
 5. Implement the issue completely. If the work needs a workspace dependency, lockfile, TypeScript, lint, or package-script change, make that change. Do not stop because a file is a manifest or config.
 6. Do not rewrite factory controls unless the issue is about the factory: `.github/workflows/`, `.github/codex/`, `scripts/factory/`, `scripts/run-factory.mjs`.
 7. Do not commit, push, open or merge pull requests, label issues, or post comments. Deterministic workflow steps handle all GitHub writes.
-8. Do not require the Gemini API key for validation. The controller will run install, lint, tests, and build after you finish.
+8. Do not require the Gemini API key for validation. The controller will format changed files with the trusted base formatter, then run install, format checking, lint, tests, and build after you finish.
 
 Leave a real git diff. An empty checkout is a failed implementation. Finish with a concise summary of the files and behavior changed.

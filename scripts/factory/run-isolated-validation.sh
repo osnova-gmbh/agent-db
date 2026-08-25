@@ -23,6 +23,7 @@ runner_uid="$(id -u)"
 runner_gid="$(id -g)"
 
 for validation_command in \
+  "corepack pnpm run format:check" \
   "corepack pnpm run lint" \
   "corepack pnpm run build && corepack pnpm exec node scripts/verify-pristine.mjs --gate test" \
   "corepack pnpm exec node --test scripts/factory/*.test.mjs"; do
