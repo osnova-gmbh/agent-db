@@ -6,12 +6,16 @@
 and deliver deterministic event producers for the Cogit SDK and supported
 hook-based coding agents without coupling AgentDb to any agent implementation.
 
+Sprint 013 is the near-term execution queue. The now-tracked Sprint 001 tree is
+the long-horizon master backlog and is not yet dispatch-ready.
+
 ## Context
 
 A previous Factory run (11.5 h, stopped 2026-08-21) built approximately 70–80%
 of Slice A. Branch reconciliation merged all salvageable work onto `main` on
-2026-08-23. The remaining gaps are: dual connection pools, HTTP probes, OpenAPI
-skeleton, and the full 8-gate verification.
+2026-08-23. Dual connection pools, HTTP probes, and the live-PostgreSQL
+8-gate runner are implemented. The remaining Slice A work is the OpenAPI
+skeleton and a successful fresh end-to-end run of the full gate suite.
 
 See `docs/db/factory-run-mt25q92i-stop-handoff.md` for the prior run's stop
 record.
@@ -27,16 +31,19 @@ Read these in order:
 
 ## Current facts
 
-- `main` is at `a6eda15` (reconciled implementation plus the initial Sprint 013
-  ticket set).
+- `main` is pinned at `24fd224` for this queue reconciliation.
 - All non-Docker tests pass (11 files, 59 tests).
 - Docker-dependent tests (migration-runner, queue-install, roles-provision,
   pgboss-spike, compose-postgres) require Docker Engine running.
 - Core migrations exist: `000001__core_hardening`, `000002__core_bootstrap_tables`.
 - Queue install via pg-boss 12.27.0 is implemented.
 - Security audit module with transitive closure and cross-schema invariants exists.
-- API/coordinator are non-serving process shells (no pools, no HTTP, no probes).
-- `gate-slice-a.mjs` validates manifest/invariants but does not query live PG.
+- API and coordinator each use separate scoped core and pg-boss pools.
+- Both services expose `/health`, `/ready`, and `/version` operational probes
+  over HTTP.
+- `scripts/gate-slice-a.mjs` implements all eight gates with live PostgreSQL
+  checks; this records implementation status, not a claim that the full suite
+  has passed.
 - No OpenAPI schema exists.
 
 ## Ticket queue
@@ -44,11 +51,11 @@ Read these in order:
 | Ticket                                     | Task                                                 | Effort | Dependencies               | Status  |
 | ------------------------------------------ | ---------------------------------------------------- | -----: | -------------------------- | ------- |
 | [T00](./T00-dispatch-reconciliation.md)    | Reconcile queue after state changes                  |      S | State-change event         | Ready   |
-| [T01](./T01-connection-pools.md)           | Wire dual connection pools into services             |      M | None                       | Ready   |
-| [T02](./T02-http-probes.md)                | Add HTTP health/readiness/version probes             |      M | T01                        | Blocked |
-| [T03](./T03-openapi-skeleton.md)           | Create OpenAPI v1 skeleton                           |      S | T02                        | Blocked |
-| [T04](./T04-gate-script-completion.md)     | Complete gate-slice-a to query live PG               |      M | T01                        | Blocked |
-| [T05](./T05-slice-a-gate-pass.md)          | Run full 8-gate suite end-to-end                     |      L | T01, T02, T03, T04         | Blocked |
+| [T01](./T01-connection-pools.md)           | Wire dual connection pools into services             |      M | None                       | Done    |
+| [T02](./T02-http-probes.md)                | Add HTTP health/readiness/version probes             |      M | T01                        | Done    |
+| [T03](./T03-openapi-skeleton.md)           | Create OpenAPI v1 skeleton                           |      S | None                       | Ready   |
+| [T04](./T04-gate-script-completion.md)     | Complete gate-slice-a to query live PG               |      M | T01                        | Done    |
+| [T05](./T05-slice-a-gate-pass.md)          | Run full 8-gate suite end-to-end                     |      L | T03                        | Blocked |
 | [T06](./T06-normative-refresh.md)          | Refresh normative copies after upstream amendments   |      S | Upstream T05 on cogit-core | Blocked |
 | [T07](./T07-branch-cleanup.md)             | Delete stale Factory branches                        |      S | T05                        | Blocked |
 | [T08](./T08-ci-verification.md)            | Wire CI workflow to pnpm verify + Docker gates       |      M | T05                        | Blocked |
@@ -64,16 +71,11 @@ Read these in order:
 
 ## Dispatch order
 
-Dispatch immediately, in parallel:
-
-- Agent A → T01
-- Agent B → T09
-
-Then sequentially:
+T01, T02, and T04 are complete. T03 and T09 are ready to dispatch. The
+remaining dependency flow is:
 
 ```text
-T01 -> T02 -> T03 -> T05
-T01 -> T04 -> T05
+T03 -> T05
 T05 -> T07
 T05 -> T08
 T09 -> T10 -> T11 -> T12 -> T13 -+
@@ -95,8 +97,9 @@ T06 is blocked until the complete upstream `cogit-core` amendment chain
 7. `public` is not writable by PUBLIC.
 8. Release manifest reports core/API/Postgres/pg-boss dimensions independently.
 
-Gates 2, 3, 4, 6, 7 are already tested by existing Docker integration tests.
-Gates 1, 5, and 8 need the services to actually connect with their scoped pools.
+`scripts/gate-slice-a.mjs` implements all eight gates against live PostgreSQL,
+including service connections through scoped pools for gates 1, 5, and 8. A
+successful fresh end-to-end execution remains T05 work.
 
 ## Status and evidence
 
@@ -109,8 +112,8 @@ Queue states: `Ready`, `In progress`, `Blocked`, `Done`, `Failed`.
 ## Sprint definition of done
 
 - [ ] All 8 Slice A gates pass as one fresh end-to-end run.
-- [ ] API and coordinator connect with their scoped dual pools.
-- [ ] Health/readiness/version probes respond over HTTP.
+- [x] API and coordinator connect with their scoped dual pools.
+- [x] Health/readiness/version probes respond over HTTP.
 - [ ] OpenAPI v1 skeleton is generated/served.
 - [ ] `pnpm verify` passes all static and Docker gates.
 - [ ] No Slice B schema or implementation exists.
