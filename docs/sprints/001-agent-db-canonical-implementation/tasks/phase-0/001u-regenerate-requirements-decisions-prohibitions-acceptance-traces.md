@@ -58,6 +58,10 @@ renaming files.
 - Add FR-049–FR-065 with dependencies on the Q/R/S/T outputs.
 - Rewrite `A-FR-004` to the current governed publisher/definition/version/tool/
   installation requirement and remove the old tenant-agent interpretation.
+- Rename the phase-inverted `B-FR-019` file/identity to `C-FR-019`, because its
+  complete proof depends on `C-041`. Update `C-041`'s reciprocal unlock and the
+  `G-063` aggregate in the same operation; record the old/new paths and Stage 3
+  assignment. No `001V-*` child owns or repeats this move.
 - Ensure FR-049–FR-065 cover stable publisher keys, installations/deployments/
   pools, claim-derived worker context, runs, run grants, three reservation
   lifecycles, atomic query acceptance, parent/routing invariants,
@@ -132,7 +136,9 @@ set. `G-072` is owned by `001T`.
 3. existing `G-QA-015` and new `G-QA-030` through `G-QA-051`; no other QA
    file;
 4. aggregate files `G-057`, `G-063`, `G-064`, `G-065`, `G-067`, and `G-070`;
-5. `tasks/phase-0/evidence/001u-trace-map.json`.
+5. `C-041` only for the reciprocal unlock replacement
+   `B-FR-019` → `C-FR-019`;
+6. `tasks/phase-0/evidence/001u-trace-map.json`.
 
 001U must not edit Q/R/S implementation tickets; T-owned overview,
 architecture, or gate files; X-owned READMEs or derived tables; any other
@@ -157,18 +163,21 @@ no-replacement reason.
 3. Inventory all current FR/NFR/DEC/PRO files and the exact U-owned QA IDs.
    Classify each owned file as retain, rewrite, rename, delete, or split.
    Inventory all other QA files read-only for the `001V` handoff.
-4. Regenerate FR-001–065, NFR-001–017, DEC-001–031, and PRO-001–030. Every leaf
+4. Perform the frozen `B-FR-019` → `C-FR-019` rename, patch only `C-041`'s
+   reciprocal unlock metadata, and bind the new trace to Stage 3 and its
+   canonical gate.
+5. Regenerate FR-001–065, NFR-001–017, DEC-001–031, and PRO-001–030. Every leaf
    must have implementation dependencies, T-policy Stage/profile/gate
    assignment, focused evidence, negative cases where applicable, and a
    runnable command.
-5. Add one leaf per §33.10 bullet, the two §33.2 run-grant leaves, and the four
+6. Add one leaf per §33.10 bullet, the two §33.2 run-grant leaves, and the four
    additional final-verification leaves named above. Rewrite `G-QA-015`.
-6. Rewrite the six numeric aggregate files in the write set so they depend on
+7. Rewrite the six numeric aggregate files in the write set so they depend on
    every required leaf rather than summarizing an old count.
-7. Delete superseded duplicate trace files and repair links inside U-owned
+8. Delete superseded duplicate trace files and repair links inside U-owned
    files. Record every resulting assignment for `001X`; hand final README/map
    changes to `001X` and gate-membership changes to `001D`.
-8. Validate exact sequences, source-bullet coverage, link targets, formatting,
+9. Validate exact sequences, source-bullet coverage, link targets, formatting,
    and evidence.
 
 ## Required leaf content
@@ -211,6 +220,9 @@ not executable.
 
 - [ ] Active leaves are exactly FR-001–FR-065, NFR-001–NFR-017,
       DEC-001–DEC-031, and PRO-001–PRO-030 with no gaps or duplicates.
+- [ ] FR-019 exists only as `C-FR-019`, depends on `C-041`, carries its Stage 3
+      assignment, and is reciprocally unlocked by `C-041`; `B-FR-019` and stale
+      aggregate links are absent.
 - [ ] `G-063`, `G-064`, `G-065`, and `G-067` aggregate exactly 65, 17, 31,
       and 30 corresponding leaves.
 - [ ] Every trace leaf cites specification 1.1, has actual implementation/gate
@@ -409,7 +421,8 @@ Leave `tasks/phase-0/evidence/001u-trace-map.json` with:
 4. all old-to-new/rename/delete mappings and all A–G file operations; every
    operation includes a T-policy `stageAssignment`, every delete has a
    replacement/no-replacement disposition, and every `add`/`rename` assignment
-   matches metadata in the resulting ticket;
+   matches metadata in the resulting ticket; this includes the exact
+   `B-FR-019` → `C-FR-019` rename and `C-041` reciprocal-link patch;
 5. proof that each leaf has a real command and evidence target;
 6. explicit records for the two run-grant tests, sixteen §33.10 leaves,
    route-mismatch, public-gateway, operational-envelope, Proposal 013, and

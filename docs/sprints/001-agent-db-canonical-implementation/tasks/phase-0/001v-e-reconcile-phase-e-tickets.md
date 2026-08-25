@@ -5,7 +5,7 @@
 **Optional:** `no`  
 **Status:** `blocked` on `001U`  
 **Dependencies:** `001U` (`001Q`, `001R`, `001S`, and `001T` transitively)  
-**Unlocks:** `001V` only  
+**Unlocks:** [`001V-D`](001v-d-reconcile-phase-d-tickets.md), then aggregate `001V`
 **Canonical source:** [AgentDb Canonical Specification 1.1](../../../../normative/agent.db%20--%20full%20spec.md)  
 **Readiness source:** [Sprint 001 task-dispatch readiness assessment](../../task-dispatch-readiness-assessment-2026-08-25.md)
 
@@ -59,12 +59,12 @@ Start the file with one fenced JSON summary containing `phase`, `sourceTicketCou
 `operationConflictCount`, `operationLedgerSha256`, `finalTicketCount`, `stageAssignmentCount`,
 `unassignedStageAssignmentCount`, `stageAssignmentConflictCount`,
 `stageAssignmentLedgerSha256`, `unassignedBlockingMismatchCount`, `operations`, and
-`stageAssignments`. Every final `stageAssignments` entry contains exactly `ticketId`, final `path`,
-`policyVersion`, `stage`, `profile`, `gateId`, and `rationale`; it is the phase-local final-tree
-projection and never contains a removed ticket. Sort both arrays by normalized path, then ticket ID
-(and operation for `operations`). Compute each ledger SHA-256 over `JSON.stringify` of the
-corresponding array. `policyVersion` and `policySha256` must equal the checked-in `001T` policy, and
-every nested or final assignment must carry that same policy version.
+`stageAssignments`. Preserve the final-tree projection shape: every final `stageAssignments` entry
+contains exactly `id`, final `path`, `stage`, `profile`, and `gateId`, and never contains a removed
+ticket. Its matching non-remove operation supplies `policyVersion` and `rationale`. Sort both arrays
+by normalized path, then ticket ID (and operation for `operations`). Compute each ledger SHA-256
+over `JSON.stringify` of the corresponding array. `policyVersion` and `policySha256` must equal the
+checked-in `001T` policy, and every nested operation assignment must carry that same policy version.
 
 For count reconciliation, only the child owning a cross-phase move's `sourcePath` counts that move
 as a classified source ticket. The target child's identical move remains an evidence/operation row
@@ -143,7 +143,9 @@ Apply every Phase E finding in the readiness assessment:
   as `keep`; do not edit, move, remove, or replace them.
 - Coordinate FR-040's move with `001V-D`; Phase E records the source disposition and only the Phase
   D owner writes the target path.
-- Other `001V-*` children may run in parallel because they own different phase directories.
+- This child runs in the first reconciliation wave with `001V-A`, `001V-B`,
+  `001V-F`, and `001V-G`. `001V-D` must wait for this child's checksummed
+  `FR-040` move record before writing its Phase D target.
 - This child does not unlock or implement `001W`; only aggregate `001V` may unlock it.
 
 ## Acceptance criteria
@@ -196,10 +198,11 @@ const normalize = (value) => value.replaceAll('\\', '/');
 const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exactKeys = (value, expected) =>
   JSON.stringify(Object.keys(value)) === JSON.stringify(expected);
+const compareKeys = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
 const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
 const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
-const finalAssignmentFields = ['ticketId', 'path', ...assignmentFields];
+const finalAssignmentFields = ['id', 'path', 'stage', 'profile', 'gateId'];
 const { sha256: recordedPolicySha256, ...policyPayload } = seed.policy ?? {};
 if (!seed.policy?.version ||
     !/^[a-f0-9]{64}$/i.test(recordedPolicySha256 ?? '') ||
@@ -237,11 +240,15 @@ for (const name of operationNames) {
   }
 }
 const operationOrder = [...summary.operations].sort((left, right) =>
-  [normalize(left.path), left.ticketId, left.operation].join('\0')
-    .localeCompare([normalize(right.path), right.ticketId, right.operation].join('\0')));
+  compareKeys(
+    [normalize(left.path), left.ticketId, left.operation].join('\0'),
+    [normalize(right.path), right.ticketId, right.operation].join('\0'),
+  ));
 const assignmentOrder = [...summary.stageAssignments].sort((left, right) =>
-  [normalize(left.path), left.ticketId].join('\0')
-    .localeCompare([normalize(right.path), right.ticketId].join('\0')));
+  compareKeys(
+    [normalize(left.path), left.id].join('\0'),
+    [normalize(right.path), right.id].join('\0'),
+  ));
 if (JSON.stringify(operationOrder) !== JSON.stringify(summary.operations) ||
     JSON.stringify(assignmentOrder) !== JSON.stringify(summary.stageAssignments)) {
   throw new Error('Phase E ledgers are not in deterministic order');
@@ -254,18 +261,27 @@ function validateAssignment(assignment, label, finalRecord = false) {
   )) {
     throw new Error(`Invalid ${label} assignment fields`);
   }
-  if (assignment.policyVersion !== summary.policyVersion ||
-      !Number.isInteger(assignment.stage) ||
+  if (!Number.isInteger(assignment.stage) ||
       assignment.stage < 0 ||
       assignment.stage > 7 ||
       typeof assignment.profile !== 'string' ||
       !assignment.profile.trim() ||
       typeof assignment.gateId !== 'string' ||
       !assignment.gateId.trim() ||
-      typeof assignment.rationale !== 'string' ||
-      !assignment.rationale.trim() ||
       gateStages.get(assignment.gateId) !== assignment.stage) {
     throw new Error(`Invalid ${label} assignment`);
+  }
+  if (finalRecord) {
+    if (typeof assignment.id !== 'string' ||
+        !assignment.id ||
+        typeof assignment.path !== 'string' ||
+        !assignment.path) {
+      throw new Error(`Invalid ${label} final identity`);
+    }
+  } else if (assignment.policyVersion !== summary.policyVersion ||
+             typeof assignment.rationale !== 'string' ||
+             !assignment.rationale.trim()) {
+    throw new Error(`Invalid ${label} policy assignment`);
   }
 }
 const discoveredById = new Map();
@@ -296,15 +312,15 @@ if (summary.finalTicketCount !== discoveredById.size ||
 }
 const finalById = new Map();
 for (const assignment of summary.stageAssignments) {
-  validateAssignment(assignment, `final ${assignment.ticketId}`, true);
+  validateAssignment(assignment, `final ${assignment.id}`, true);
   const normalizedPath = normalize(assignment.path);
   if (assignment.path !== normalizedPath ||
-      discoveredById.get(assignment.ticketId) !== normalizedPath ||
-      discoveredByPath.get(normalizedPath) !== assignment.ticketId ||
-      finalById.has(assignment.ticketId)) {
-    throw new Error(`Invalid or duplicate final Phase E assignment: ${assignment.ticketId}`);
+      discoveredById.get(assignment.id) !== normalizedPath ||
+      discoveredByPath.get(normalizedPath) !== assignment.id ||
+      finalById.has(assignment.id)) {
+    throw new Error(`Invalid or duplicate final Phase E assignment: ${assignment.id}`);
   }
-  finalById.set(assignment.ticketId, assignment);
+  finalById.set(assignment.id, assignment);
 }
 const operationIds = new Set();
 const localPrefix = `${phaseRoot}/`;
@@ -352,13 +368,9 @@ for (const operation of summary.operations) {
   }
   if (operation.path.startsWith(localPrefix)) {
     if (!finalAssignment ||
-        JSON.stringify({
-          policyVersion: finalAssignment.policyVersion,
-          stage: finalAssignment.stage,
-          profile: finalAssignment.profile,
-          gateId: finalAssignment.gateId,
-          rationale: finalAssignment.rationale,
-        }) !== JSON.stringify(operation.stageAssignment) ||
+        finalAssignment.stage !== operation.stageAssignment.stage ||
+        finalAssignment.profile !== operation.stageAssignment.profile ||
+        finalAssignment.gateId !== operation.stageAssignment.gateId ||
         finalAssignment.path !== operation.path) {
       throw new Error(`Operation/final assignment mismatch: ${operation.ticketId}`);
     }

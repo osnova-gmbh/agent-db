@@ -1,4 +1,4 @@
-# 001D: Move FR-019 to its canonical stage and materialize gate scheduling
+# 001D: Verify FR-019 placement and materialize gate scheduling
 
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
@@ -9,9 +9,9 @@
 
 ## Objective
 
-Move the FR-019 verification ticket into the phase assigned to its complete
-canonical dependency closure, then materialize deterministic gate membership
-and aggregate-completion metadata for the current Stage 0–7 task graph.
+Verify the U-owned FR-019 move against its complete canonical dependency
+closure, then materialize deterministic gate membership and
+aggregate-completion metadata for the current Stage 0–7 task graph.
 
 ## Canonical source
 
@@ -26,27 +26,23 @@ membership from the old A–G directory names.
 
 ## Scope
 
-### Move FR-019 to its actual stage
+### Verify the U-owned FR-019 move
 
-1. Resolve `B-FR-019` and every dependency to their post-`001C`/`001W`
+1. Resolve `C-FR-019` and every dependency to their post-`001C`/`001W`
    identities under the stage policy seeded by `001T` and refined by
    `001U`–`001W`.
-2. Determine the earliest canonical stage at which all implementation evidence
-   required to prove FR-019 becomes complete. Calculate that stage from the full
-   dependency closure, including the regenerated successor of `C-041` when that
-   ticket still supplies required fencing coverage.
-3. Physically move the FR-019 ticket to the directory mapped to that stage. If
-   ticket prefixes encode phase ownership, rename the ticket ID and filename
-   consistently while retaining the canonical FR-019 identity in its title and
-   trace metadata. Leave registry-row reconciliation to `001X`.
-4. Update its filename, H1, phase, stage, dependencies, parent, gate membership,
-   trace metadata, reverse unlocks, and every inbound reference in executable
-   ticket bodies. Record the move/rename and affected derived links or rows for
-   `001X` using `001T`'s operation-assignment schema, including the policy
-   version, stage, profile, gate ID, and rationale; do not edit README
-   registries, overview tables, or counts here.
-5. Do not hide the inversion with an `executionPhase` override and do not remove
-   required fencing evidence merely to keep the old phase label.
+2. Verify that `001U` recorded the sole `B-FR-019` → `C-FR-019` rename,
+   removed the Phase B source, patched `C-041`'s reciprocal unlock, and assigned
+   the trace to Stage 3 with the canonical gate.
+3. Recompute the complete dependency closure, including the regenerated
+   successor of `C-041`, and fail if the Stage 3 assignment is not the earliest
+   stage at which FR-019 proof is complete.
+4. Do not move, rename, or rewrite the U-owned trace. Materialize only its
+   final gate membership in this ticket's own ledger and hand README/registry
+   reconciliation to `001X`.
+5. Any surviving `B-FR-019`, stale inbound link, duplicate move operation, or
+   mismatched stage reopens `001U`/`001V`; do not hide the inversion with an
+   `executionPhase` override or remove fencing evidence.
 
 ### Materialize gate membership
 
@@ -119,17 +115,18 @@ IDs, use those IDs instead.
 3. Compare the closure with the dynamically discovered mandatory tickets for
    the gate's stage/profile and add or correct metadata until the sets match.
 4. Re-run cycle, dangling-ID, duplicate-membership, stage-monotonicity, and
-   profile checks after moving FR-019.
+   profile checks after verifying FR-019 placement.
 5. Persist the final `requiredLeaves` and `gateMemberships` arrays in the
    standardized ticket-body lines above. Do not create frontmatter; `001E` owns
    that transformation after `001X`.
 6. Write
-   `tasks/phase-0/evidence/001d-gate-membership-finalization.json`. Record the
-   FR-019 move/rename and every other file operation using `001T`'s
-   operation-assignment schema, the checksums of all consumed ledgers, the
-   complete gate/member/required-leaf sets, and every README, registry,
-   overview, gate-list, link, or count surface that `001X` must regenerate from
-   the final ticket bodies.
+   `tasks/phase-0/evidence/001d-gate-membership-finalization.json`. Reference
+   and checksum the U-owned FR-019 move without duplicating it; record only
+   D-owned gate-membership operations using `001T`'s operation-assignment
+   schema, the checksums of all consumed ledgers, the complete
+   gate/member/required-leaf sets, and every README, registry, overview,
+   gate-list, link, or count surface that `001X` must regenerate from the final
+   ticket bodies.
 
 ### Out of scope
 
@@ -142,10 +139,9 @@ IDs, use those IDs instead.
 
 ## Acceptance criteria
 
-- [ ] The FR-019 verification ticket is physically moved and, when required,
-      renamed into the phase for its actual canonical stage, has no
-      forward-stage dependency, and has every executable ticket-body reference
-      updated.
+- [ ] The U-owned `C-FR-019` rename is checksummed and verified at its actual
+      canonical stage, has no forward-stage dependency, and leaves no active
+      `B-FR-019` or stale executable reference; 001D records no duplicate move.
 - [ ] No `executionPhase` override or removed evidence dependency is used to
       conceal the former inversion.
 - [ ] Every executable ticket body has exactly one explicit machine-readable

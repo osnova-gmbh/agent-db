@@ -13,15 +13,21 @@
 
 Coordinate and validate the seven phase-local implementation-ticket reconciliations. Prove complete
 A–G coverage, coherent cross-phase moves and dependencies, current specification 1.1 citations, and
-zero unassigned blocking mismatches. Merge the seven checksummed child operation ledgers in declared
-dependency order under `001T` policy, preserve complete final-tree assignments, and hand one
-checksummed merged ledger to `001W`, `001C`, `001D`, and `001X`.
+zero unassigned blocking mismatches. After the explicit child dependency DAG
+completes, merge the seven checksummed operation ledgers in canonical phase
+order under `001T` policy, preserve complete final-tree assignments, and hand
+one checksummed merged ledger to `001W`, `001C`, `001D`, and `001X`.
 
 ## Child contract
 
-All seven children are mandatory and depend directly on `001U`, which carries `001Q`, `001R`,
-`001S`, and `001T` transitively. `001T` supplies the canonical stage policy and seed map; each child
-must record every reconciliation operation plus its phase-local final assignments:
+All seven children are mandatory and consume `001U`, which carries `001Q`,
+`001R`, `001S`, and `001T` transitively. `001V-A`, `001V-B`, `001V-E`,
+`001V-F`, and `001V-G` form the first bounded parallel wave; `001V-C` then
+consumes `001V-B`; `001V-D` finally consumes both `001V-C` and `001V-E`.
+This explicit DAG serializes every known cross-phase source/target move while
+preserving safe phase-local parallelism. `001T` supplies the canonical stage
+policy and seed map; each child must record every reconciliation operation plus
+its phase-local final assignments:
 
 | Child    | Exclusive non-README phase ownership | Required evidence                           |
 | -------- | ------------------------------------ | ------------------------------------------- |
@@ -63,14 +69,16 @@ It must:
    has matching source/target records and every remove carries its removed assignment and exactly
    one replacement ID or explicit no-replacement reason. Prove every T-owned gate has exactly one
    `keep` operation at its recorded path and remains byte-identical to T's `contentSha256`.
-4. Merge child `operations` after their common `001U` predecessor in deterministic dependency
-   order `001V-A` → `001V-B` → `001V-C` → `001V-D` → `001V-E` → `001V-F` → `001V-G`.
+4. After the child execution DAG completes, merge child `operations` in
+   deterministic canonical phase order
+   `001V-A` → `001V-B` → `001V-C` → `001V-D` → `001V-E` → `001V-F` → `001V-G`.
    Coalesce only byte-equivalent duplicate move operations. Reject duplicate or conflicting ticket
    IDs, active paths, operations, policy versions, assignments, or replacement dispositions.
 5. Merge the seven phase-local `stageAssignments` lists in the same order. Rediscover the final
    A–G tree dynamically and prove every final ID/path has exactly one Stage 0–7, non-empty
-   profile/track, gate, rationale, and matching non-remove operation. Prove every removed ticket ID
-   is absent; if a replacement reuses its path, that path must resolve only to the replacement ID.
+   profile/track, and gate plus a matching non-remove operation carrying policy version and
+   rationale. Prove every removed ticket ID is absent; if a replacement reuses its path, that path
+   must resolve only to the replacement ID.
 6. Record a cross-phase mismatch ledger with owner, resolution ticket, blocking status, and
    canonical section. The final unassigned blocking count must be zero.
 7. Record citation validation against the checksummed consolidated specification 1.1 and reject
@@ -78,8 +86,9 @@ It must:
 8. Record dependency validation for dangling IDs, self-dependencies, parent/required-leaf
    composition, stage inversions, optional-to-baseline inversions, move targets, gate membership,
    and aggregate-suite membership.
-9. Start the evidence with a fenced JSON summary containing `phases`, `mergeOrder`, `handoffs`,
-   `policyVersion`, `policySha256`, `sourceTicketCount`, `classifiedSourceTicketCount`,
+9. Start the evidence with a fenced JSON summary containing `phases`,
+   `executionWaves`, `mergeOrder`, `handoffs`, `policyVersion`, `policySha256`,
+   `sourceTicketCount`, `classifiedSourceTicketCount`,
    `evidenceRowCount`, `operationCount`, `dispositionCounts`, `perPhaseDispositionCounts`,
    `unassignedOperationCount`, `operationConflictCount`, `childOperationLedgerSha256`,
    `operationLedgerSha256`, `finalTicketCount`, `stageAssignmentCount`,
@@ -89,22 +98,27 @@ It must:
    `unassignedBlockingMismatchCount`, `operations`, and `stageAssignments`.
 
 The aggregate `operations` array is the dependency-ordered, first-occurrence merge of child
-operations. Every final `stageAssignments` entry contains exactly `ticketId`, `path`,
-`policyVersion`, `stage`, `profile`, `gateId`, and `rationale`. Compute the operation and assignment
-SHA-256 values over `JSON.stringify` of their arrays. Compute `mergedLedgerSha256` over
-`JSON.stringify` of an object containing, in this order, `policyVersion`, `policySha256`,
-`mergeOrder`, `childOperationLedgerSha256`, `childStageAssignmentLedgerSha256`, `operations`,
-`stageAssignments`, and `handoffs`. The `handoffs` array is exactly `["001W", "001C", "001D",
-"001X"]`. `evidenceRowCount` is the sum of child rows before equivalent cross-phase moves are
-coalesced; `operationCount` is the merged operation count.
+operations. Preserve the final-tree projection shape: every final `stageAssignments` entry contains
+exactly `id`, `path`, `stage`, `profile`, and `gateId`; its matching non-remove operation supplies
+`policyVersion` and `rationale`. Compute the operation and assignment SHA-256 values over
+`JSON.stringify` of their arrays. Compute `mergedLedgerSha256` over `JSON.stringify` of an object
+containing, in this order, `policyVersion`, `policySha256`, `mergeOrder`,
+`executionWaves`, `childOperationLedgerSha256`,
+`childStageAssignmentLedgerSha256`, `operations`, `stageAssignments`, and
+`handoffs`. `executionWaves` is exactly
+`[["001V-A","001V-B","001V-E","001V-F","001V-G"],["001V-C"],["001V-D"]]`.
+The `handoffs` array is exactly `["001W", "001C", "001D", "001X"]`.
+`evidenceRowCount` is the sum of child rows before equivalent cross-phase moves
+are coalesced; `operationCount` is the merged operation count.
 
 ## Stage-map handoff
 
 - Treat `001T`'s stage policy and checked-in seed map as authoritative inputs, not as the final
   post-`001U`/`001V`/`001W` inventory.
 - The aggregate `operations` array is the unique merged `001V` mutation ledger. The
-  `stageAssignments` array remains a complete final-tree projection: one ID maps to one final path
-  and one policy-versioned stage/profile/gate/rationale. Any child conflict reopens every owner.
+  `stageAssignments` array remains a complete five-field final-tree projection: one ID maps to one
+  final path and one stage/profile/gate, while its operation supplies policy version and rationale.
+  Any child conflict reopens every owner.
 - `001W`, `001C`, and `001D` consume this checksummed ledger in their declared sequence and append
   their own `001T`-conforming operation ledgers. `001X` consumes the `001T` seed plus the `001U`,
   merged `001V`, `001W`, `001C`, and `001D` ledgers in dependency order to rebuild the final map
@@ -153,6 +167,10 @@ owning child must be reopened.
 ## Acceptance criteria
 
 - [ ] All seven mandatory child tickets and all seven per-phase evidence files are complete.
+- [ ] Child execution followed the explicit waves
+      `{001V-A,001V-B,001V-E,001V-F,001V-G}` → `{001V-C}` → `{001V-D}`;
+      every target child consumed the checksummed source move ledger before
+      writing a cross-phase target.
 - [ ] Every source and final A–G ticket is covered by an unambiguous disposition; moves, removals,
       and new tickets are fully cross-referenced.
 - [ ] Every readiness finding listed above is resolved or assigned to a named mandatory ticket.
@@ -161,13 +179,14 @@ owning child must be reopened.
 - [ ] Every child operation ledger matches `001T`'s policy version, checksum, operation schema, and
       nested assignment schema; remove operations retain removed assignments and replacement
       disposition.
-- [ ] All seven child operation ledgers are merged in declared dependency order; only identical
+- [ ] All seven child operation ledgers are merged in canonical phase order after the dependency
+      DAG completes; only identical
       cross-phase moves are coalesced, and operation/ID/path/assignment conflicts are rejected.
 - [ ] Every gate listed by `001T` has exactly one `keep` operation at the
       recorded path and its current bytes match T's `contentSha256`; no V child
       edits, moves, removes, or replaces a T-owned gate.
-- [ ] Every final child ticket has one valid policy-versioned Stage 0–7/profile/gate/rationale
-      assignment, every non-remove operation resolves to it, and no removed ticket does.
+- [ ] Every final child ticket has one valid five-field Stage 0–7/profile/gate assignment and a
+      matching policy-versioned operation assignment/rationale; no removed ticket does.
 - [ ] The checksummed merged operation and final-assignment ledger is handed to `001W`, `001C`,
       `001D`, and `001X`, while all README/count and final-map updates remain `001X`-owned.
 - [ ] Aggregate evidence reports `completeCoverage: true` and
@@ -189,6 +208,11 @@ const nodePath = require('node:path');
 const crypto = require('node:crypto');
 const phases = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const mergeOrder = phases.map((phase) => `001V-${phase}`);
+const executionWaves = [
+  ["001V-A", "001V-B", "001V-E", "001V-F", "001V-G"],
+  ["001V-C"],
+  ["001V-D"],
+];
 const handoffs = ['001W', '001C', '001D', '001X'];
 const taskRoot = 'docs/sprints/001-agent-db-canonical-implementation/tasks';
 const evidenceRoot = 'docs/sprints/001-agent-db-canonical-implementation/evidence';
@@ -196,10 +220,11 @@ const normalize = (value) => value.replaceAll('\\', '/');
 const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exactKeys = (value, expected) =>
   JSON.stringify(Object.keys(value)) === JSON.stringify(expected);
+const compareKeys = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
 const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
 const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
-const finalAssignmentFields = ['ticketId', 'path', ...assignmentFields];
+const finalAssignmentFields = ['id', 'path', 'stage', 'profile', 'gateId'];
 function readSummary(file) {
   const text = fs.readFileSync(file, 'utf8');
   const match = text.match(/```json\s*([\s\S]*?)```/);
@@ -232,34 +257,34 @@ function validateAssignment(assignment, label, policyVersion, finalRecord = fals
   if (!assignment || !exactKeys(assignment, fields)) {
     throw new Error(`Invalid ${label} assignment fields`);
   }
-  if (assignment.policyVersion !== policyVersion ||
-      !Number.isInteger(assignment.stage) ||
+  if (!Number.isInteger(assignment.stage) ||
       assignment.stage < 0 ||
       assignment.stage > 7 ||
       typeof assignment.profile !== 'string' ||
       !assignment.profile.trim() ||
       typeof assignment.gateId !== 'string' ||
       !assignment.gateId.trim() ||
-      typeof assignment.rationale !== 'string' ||
-      !assignment.rationale.trim() ||
       gateStages.get(assignment.gateId) !== assignment.stage) {
     throw new Error(`Invalid ${label} assignment`);
   }
-  if (finalRecord &&
-      (typeof assignment.ticketId !== 'string' ||
-       !assignment.ticketId ||
-       typeof assignment.path !== 'string' ||
-       assignment.path !== normalize(assignment.path))) {
-    throw new Error(`Invalid ${label} final identity`);
+  if (finalRecord) {
+    if (typeof assignment.id !== 'string' ||
+        !assignment.id ||
+        typeof assignment.path !== 'string' ||
+        assignment.path !== normalize(assignment.path)) {
+      throw new Error(`Invalid ${label} final identity`);
+    }
+  } else if (assignment.policyVersion !== policyVersion ||
+             typeof assignment.rationale !== 'string' ||
+             !assignment.rationale.trim()) {
+    throw new Error(`Invalid ${label} policy assignment`);
   }
 }
 function stagePayload(assignment) {
   return {
-    policyVersion: assignment.policyVersion,
     stage: assignment.stage,
     profile: assignment.profile,
     gateId: assignment.gateId,
-    rationale: assignment.rationale,
   };
 }
 function validateOperation(operation, label, policyVersion) {
@@ -329,11 +354,15 @@ for (const phase of phases) {
     throw new Error(`Incomplete ${phase} evidence`);
   }
   const operationOrder = [...summary.operations].sort((left, right) =>
-    [normalize(left.path), left.ticketId, left.operation].join('\0')
-      .localeCompare([normalize(right.path), right.ticketId, right.operation].join('\0')));
+    compareKeys(
+      [normalize(left.path), left.ticketId, left.operation].join('\0'),
+      [normalize(right.path), right.ticketId, right.operation].join('\0'),
+    ));
   const assignmentOrder = [...summary.stageAssignments].sort((left, right) =>
-    [normalize(left.path), left.ticketId].join('\0')
-      .localeCompare([normalize(right.path), right.ticketId].join('\0')));
+    compareKeys(
+      [normalize(left.path), left.id].join('\0'),
+      [normalize(right.path), right.id].join('\0'),
+    ));
   if (JSON.stringify(operationOrder) !== JSON.stringify(summary.operations) ||
       JSON.stringify(assignmentOrder) !== JSON.stringify(summary.stageAssignments)) {
     throw new Error(`Phase ${phase} ledgers are not in deterministic order`);
@@ -360,14 +389,14 @@ for (const phase of phases) {
   for (const assignment of summary.stageAssignments) {
     validateAssignment(assignment, `Phase ${phase} final`, summary.policyVersion, true);
     if (!assignment.path.startsWith(localPrefix) ||
-        childFinalById.has(assignment.ticketId) ||
-        assignmentById.has(assignment.ticketId) ||
+        childFinalById.has(assignment.id) ||
+        assignmentById.has(assignment.id) ||
         assignmentByPath.has(assignment.path)) {
-      throw new Error(`Conflicting Phase ${phase} final assignment ${assignment.ticketId}`);
+      throw new Error(`Conflicting Phase ${phase} final assignment ${assignment.id}`);
     }
-    childFinalById.set(assignment.ticketId, assignment);
-    assignmentById.set(assignment.ticketId, assignment);
-    assignmentByPath.set(assignment.path, assignment.ticketId);
+    childFinalById.set(assignment.id, assignment);
+    assignmentById.set(assignment.id, assignment);
+    assignmentByPath.set(assignment.path, assignment.id);
     mergedAssignments.push(assignment);
   }
   for (const operation of summary.operations) {
@@ -548,8 +577,8 @@ for (const [ticketId, file] of discoveredById) {
   }
 }
 for (const assignment of mergedAssignments) {
-  if (discoveredByPath.get(assignment.path) !== assignment.ticketId) {
-    throw new Error(`Assignment points to a nonexistent final ticket ${assignment.ticketId}`);
+  if (discoveredByPath.get(assignment.path) !== assignment.id) {
+    throw new Error(`Assignment points to a nonexistent final ticket ${assignment.id}`);
   }
 }
 const mergedDispositionCounts = Object.fromEntries(
@@ -570,6 +599,7 @@ const aggregate = readSummary(
   `${evidenceRoot}/001v-implementation-ticket-reconciliation.md`,
 );
 if (JSON.stringify(aggregate.phases) !== JSON.stringify(phases) ||
+    JSON.stringify(aggregate.executionWaves) !== JSON.stringify(executionWaves) ||
     JSON.stringify(aggregate.mergeOrder) !== JSON.stringify(mergeOrder) ||
     JSON.stringify(aggregate.handoffs) !== JSON.stringify(handoffs) ||
     aggregate.policyVersion !== seed.policy.version ||
@@ -619,6 +649,7 @@ const mergedLedgerPayload = {
   policyVersion: aggregate.policyVersion,
   policySha256: aggregate.policySha256,
   mergeOrder: aggregate.mergeOrder,
+  executionWaves: aggregate.executionWaves,
   childOperationLedgerSha256: aggregate.childOperationLedgerSha256,
   childStageAssignmentLedgerSha256: aggregate.childStageAssignmentLedgerSha256,
   operations: aggregate.operations,
