@@ -202,14 +202,35 @@ failure. The scheduler must not assume configuration from a checked-in marker al
 ## Acceptance commands
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+
 $Repo = gh repo view --json nameWithOwner --jq '.nameWithOwner'
+if ($LASTEXITCODE -ne 0 -or -not $Repo) { throw 'Repository lookup failed.' }
+
 $DefaultBranch = gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name'
+if ($LASTEXITCODE -ne 0 -or -not $DefaultBranch) { throw 'Default-branch lookup failed.' }
+
 gh api "repos/$Repo" --jq '{default_branch,allow_merge_commit,allow_squash_merge,allow_rebase_merge}'
+if ($LASTEXITCODE -ne 0) { throw 'Repository merge-policy lookup failed.' }
+
 gh api "repos/$Repo/branches/$DefaultBranch/protection"
+if ($LASTEXITCODE -ne 0) { throw 'Branch-protection lookup failed.' }
+
 gh api "repos/$Repo/rulesets"
+if ($LASTEXITCODE -ne 0) { throw 'Ruleset lookup failed.' }
+
 gh variable list
+if ($LASTEXITCODE -ne 0) { throw 'Repository variable lookup failed.' }
+
 gh secret list
+if ($LASTEXITCODE -ne 0) { throw 'Repository secret lookup failed.' }
+
 node scripts/sprint-dag/check-dispatch-protections.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Dispatch-protection preflight failed.' }
+
 node --test scripts/sprint-dag/scheduler-state-pr.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Scheduler state-PR tests failed.' }
+
 node --test scripts/factory/factory-contract.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Factory contract tests failed.' }
 ```

@@ -20,8 +20,9 @@ Use AgentDb Specification 1.1,
 especially §31 FR-019 and §34 Stages 0–7 and their gates. Use `001T`'s stage
 policy and seed mapping together with the downstream stage/profile assignments
 materialized by `001U`, `001V`, `001W`, and `001C`, plus the final ticket-body
-identities produced by `001C`. `001X` has not run and is not an input to this
-task; do not infer stage membership from the old A–G directory names.
+identities produced by `001C` and the checksummed normalization evidence from
+`001A`. `001X` has not run and is not an input to this task; do not infer stage
+membership from the old A–G directory names.
 
 ## Scope
 

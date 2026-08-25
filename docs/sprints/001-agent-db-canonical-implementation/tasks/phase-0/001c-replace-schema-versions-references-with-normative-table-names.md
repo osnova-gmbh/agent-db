@@ -75,11 +75,11 @@ Specification version `1.1` has SHA-256
    all reverse `unlocks`/parent relationships.
 8. Write `tasks/phase-0/evidence/001c-ledger-split.json` as the deterministic
    handoff for `001D` and `001X`. It must checksum its consumed `001T`, `001V`,
-   and `001W` evidence; encode every created, edited, removed, renamed, or split
-   ticket through `001T`'s operation-assignment schema; and list every derived
-   README, registry, overview, gate-list, link, or count surface affected by the
-   semantic split. `001X` alone performs that final derived-document
-   reconciliation.
+   `001W`, and `001A` evidence; encode every created, edited, removed, renamed,
+   or split ticket through `001T`'s operation-assignment schema; and list every
+   derived README, registry, overview, gate-list, link, or count surface
+   affected by the semantic split. `001X` alone performs that final
+   derived-document reconciliation.
 
 ### Out of scope
 

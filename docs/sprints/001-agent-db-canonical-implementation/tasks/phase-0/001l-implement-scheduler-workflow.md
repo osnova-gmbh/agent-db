@@ -11,7 +11,8 @@
 
 Implement a serialized GitHub Actions scheduler that validates the canonical manifest, reconciles
 factory completion, computes the dependency/profile/resource-safe ready frontier, and dispatches a
-bounded live batch through the adapter defined by `001M`.
+bounded live batch of explicitly dispatchable Phase A–G `agent` leaves through the adapter defined
+by `001M`.
 
 Dry-run execution is observational only. Live execution must fail closed until the repository
 protections and the separate Scheduler/Factory GitHub App configurations from `001N` are
@@ -59,8 +60,10 @@ Store state at
 `docs/sprints/001-agent-db-canonical-implementation/state.json`. It must identify its schema
 version, canonical manifest/source digest, selected profiles, a `dispatchEnabled` safety flag,
 update/base commit, and a task-state map. Initialize `dispatchEnabled` to `false`; changing it to
-`true` requires a separate protected state PR after `001O` passes. Only dispatchable implementation
-tasks belong in the live task-state map; Phase 0 control-plane records remain manifest context.
+`true` requires a separate protected state PR after `001O` passes. Only records with
+`dispatchable: true`, `controlPlane: false`, Phase A–G, and `executionMode: agent` belong in the
+live task-state map. Phase 0 control-plane records, aggregates, and gates remain manifest/DAG
+context and must never receive live task state.
 
 The only valid task statuses are:
 
@@ -76,19 +79,21 @@ Do not add `skipped` or treat an absent state as success. Supplemental state may
 dispatch token, Scheduler state-PR/run/attestation identity, issue number/URL, adapter and factory
 run IDs/attempts/URLs, PR number/URL, branch, timestamps, failure code, and held resources.
 
-Every selected task must first persist one `dispatchReservation` containing its token, task
-ID/path, manifest digest, authority identity, state-proposal base SHA, selected profile, exact held
-resources, and reservation status `reserved`. The token must occur exactly once across the whole
-state document; duplicate or incomplete reservations invalidate state and prevent every side
-effect.
+Every selected dispatchable agent leaf must first persist one `dispatchReservation` containing its
+token, task ID/path, manifest digest, authority identity, state-proposal base SHA, selected profile,
+exact held resources, and reservation status `reserved`. The token must occur exactly once across
+the whole state document; duplicate or incomplete reservations invalidate state and prevent every
+side effect.
 
 ### State transitions
 
-1. Initialize a new dispatchable task as `pending`.
-2. Move `pending` to `ready` only when every effective predecessor from dependencies,
-   `requiredLeaves`, `gateMemberships`, and scheduled aggregate-parent metadata is `completed`, the
-   task’s Stage/profile is currently eligible, its required gate entry conditions hold, and no
-   active lock conflicts.
+1. Initialize a new dispatchable Phase A–G agent leaf as `pending`.
+2. Move such a leaf from `pending` to `ready` only when every incoming prerequisite edge is
+   satisfied. Ordinary dependencies may point from completed agent leaves or scheduler-derived
+   aggregates/gates. `requiredLeaf`, `gateMembership`, and `aggregateParent` edges point outward
+   from the leaf toward their aggregate/gate and never make the leaf wait for its own parent or
+   release gate. The task’s Stage/profile must also be currently eligible, every explicitly
+   declared prior-gate dependency must be satisfied, and no active lock may conflict.
 3. A selected `ready` task becomes `dispatched` only after a unique dispatch intent/token and its
    resource reservation are durably recorded.
 4. Move `dispatched` to `in_progress` when the recorded synthetic issue enters the factory or a
@@ -103,13 +108,15 @@ effect.
    Recompute this status when its cause changes.
 8. `completed` is terminal unless a human-reviewed manifest migration explicitly invalidates it.
 
-Aggregate and gate readiness/completion is determined by `requiredLeaves`, not by `parent`. An
-aggregate or gate cannot become `ready` or `completed` until all applicable required leaves are
-complete.
+Aggregate and gate satisfaction is derived by the scheduler from `requiredLeaves` and the effective
+graph, not from `parent` and not from a live task-state entry. An aggregate or gate is unsatisfied
+until all applicable required leaves are complete; it never becomes a dispatch frontier member,
+receives a reservation, or transitions to `ready`, `dispatched`, or `in_progress`.
 
 ## Completion reconciliation
 
-Before computing readiness, reconcile every `dispatched` and `in_progress` task against GitHub.
+Before computing readiness, reconcile every `dispatched` and `in_progress` dispatchable agent leaf
+against GitHub.
 The `factory:done` label is only a hint to perform reconciliation. It is never completion
 authority, and its presence or absence cannot by itself change task status.
 
@@ -137,14 +144,26 @@ transitioning to `completed`.
 
 ## Readiness, resources, and batch selection
 
+Compute the candidate set strictly from explicit manifest metadata:
+`dispatchable: true`, `controlPlane: false`, Phase A–G, and `executionMode: agent`. The selected
+profile must then admit the candidate. Phase 0 records, aggregates, and gates remain in the
+unchanged effective DAG for dependency, cycle, and derived-completion evaluation, but they must
+never enter the ready frontier or selected batch.
+
+The validated manifest must contain no scheduling edge between Phase 0 and Phase A–G. Provenance
+or reconciliation relationships across that boundary are evidence only. Abort if such an edge
+survives validation rather than treating a control-plane record as implicitly completed.
+
 1. Run the compiler in check mode and `validate-graph.mjs`; abort on any manifest/authority
    mismatch.
-2. Reconcile completion and failure state.
-3. Recompute `pending`, `ready`, and `blocked` from dependencies, required leaves, selected
-   profiles, gates, and locks.
+2. Reconcile completion and failure state for dispatchable agent leaves.
+3. Derive aggregate/gate satisfaction from incoming member/required-leaf edges, then recompute
+   `pending`, `ready`, and `blocked` only for candidate leaves from their incoming dependencies,
+   selected profiles, explicit prior-gate dependencies, and locks. Never reverse a member-to-gate
+   edge during readiness calculation.
 4. Treat resources held by both `dispatched` and `in_progress` tasks as exclusive.
-5. Select a deterministic ready batch, ordered by canonical Stage and task ID, up to a configured
-   `maxConcurrent` value (default `5`) after subtracting active work.
+5. Select a deterministic ready batch only from candidate leaves, ordered by canonical Stage and
+   task ID, up to a configured `maxConcurrent` value (default `5`) after subtracting active work.
 6. Never select two tasks sharing a lock, including migration slots, even if both entered the
    initial ready frontier.
 
@@ -252,8 +271,9 @@ dispatch reservation, invoke the adapter, or mutate GitHub state.
 ## Dry-run contract
 
 With `dry_run: true`, run the same authority validation, state reconciliation simulation,
-readiness calculation, resource filtering, and deterministic batch selection entirely in memory.
-Output the frontier, selected batch, blocked reasons, and simulated transitions as logs/artifacts.
+derived aggregate/gate evaluation, dispatchable-agent readiness calculation, resource filtering,
+and deterministic batch selection entirely in memory. Output the frontier, selected batch, blocked
+reasons, and simulated transitions as logs/artifacts.
 
 A dry run must not:
 
@@ -282,6 +302,14 @@ A dry run must not:
       and complete issue/run/attempt/dispatch association.
 - [ ] Resource locks, migration slots, profiles, gates, required leaves, and `maxConcurrent`
       constrain the deterministic ready batch.
+- [ ] Controller fixtures prove that only explicit dispatchable Phase A–G `agent` leaves enter
+      state/readiness/selection and that Phase 0, aggregates, and gates can never receive a
+      reservation or dispatch.
+- [ ] Readiness fixtures prove a member contributes to its own gate without depending on that gate,
+      explicit dependencies on earlier derived gates still block correctly, and every
+      Phase-0/A–G scheduling edge fails closed.
+- [ ] Aggregate and gate satisfaction is scheduler-derived from the unchanged effective DAG and
+      required leaves without creating live task-state entries.
 - [ ] Concurrent/stale state updates fail compare-and-swap without dispatching.
 - [ ] State PRs use only `sprint-001/state-<run>-<attempt>`, the configured Scheduler App, immutable
       scheduler attestation, and an exact state-only diff; all lookalikes fail inside the existing
@@ -295,10 +323,23 @@ A dry run must not:
 ## Acceptance commands
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+
 node --test scripts/sprint-dag/scheduler.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Scheduler controller tests failed.' }
+
 node --test scripts/sprint-dag/scheduler-state-pr.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Scheduler state-PR tests failed.' }
+
 node scripts/sprint-dag/parse-tasks.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Manifest compilation failed.' }
+
 node scripts/sprint-dag/validate-graph.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Graph validation failed.' }
+
 node --test scripts/factory/factory-contract.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Factory contract tests failed.' }
+
 actionlint .github/workflows/sprint-001-scheduler.yml .github/workflows/pr-validation.yml
+if ($LASTEXITCODE -ne 0) { throw 'Scheduler or PR-validation workflow lint failed.' }
 ```

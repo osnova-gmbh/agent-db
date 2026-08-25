@@ -15,12 +15,12 @@ Reconcile every Phase A implementation ticket against specification 1.1 after th
 publication, compatibility, event, stage, and trace regenerations complete. Preserve reusable
 foundation work while correcting identity, event, migration, and Stage 0/1 gate semantics.
 
-## Required disposition evidence
+## Required operation evidence
 
 Create
 `docs/sprints/001-agent-db-canonical-implementation/evidence/001v-a-phase-a-reconciliation.md`.
 Inventory the Phase A directory before editing and give every source ticket exactly one primary
-disposition:
+operation/disposition:
 
 - `keep`: semantics, placement, and dependencies remain correct; citation-only refresh is allowed;
 - `rewrite`: retain the identity but materially replace stale semantics;
@@ -28,18 +28,39 @@ disposition:
 - `remove`: delete obsolete or duplicated work and identify its replacement when one exists;
 - `new`: add missing schema, command, API, integration, or QA work.
 
-The evidence matrix must include ticket ID, source path, disposition, target ID/path, canonical
-sections, dependency/gate result, predecessor owner (`001Q`/`001R`/`001S`/`001U` when applicable),
-and rationale. For every final `keep`, `rewrite`, `move`, or `new` ticket, also record exactly one
-canonical `stage` integer from 0 through 7, non-empty `profile` value representing its baseline or
-selected profile/track, and owning `gateId` under `001T` policy. A `remove` row has no final stage
-assignment. Record moved-in and new tickets too.
+The evidence matrix and the summary `operations` array are two renderings of one authoritative
+ledger, not separate disposition and assignment schemas. Every `keep`, `rewrite`, `move`, `remove`,
+and `new` row must use `001T`'s operation-assignment schema:
+
+- `ticketId`, `operation`, and `path`;
+- nested `stageAssignment` containing exactly `policyVersion`, `stage`, `profile`, `gateId`, and
+  `rationale`.
+
+For `keep`, `rewrite`, and `new`, `path` is the final path. A `move` preserves `ticketId`, uses the
+final target as `path`, and adds `sourcePath`; an identity change is a `remove` plus `new`, not a
+move. Source and target children record the same cross-phase move operation, and aggregate `001V`
+coalesces only byte-equivalent records. A `remove` is the `001V` spelling of `001T`'s delete
+semantic: `path` is the removed path, `stageAssignment` is the assignment being removed, and the
+row adds exactly one of `replacementTicketId` or a non-empty `noReplacementReason`. Removed
+tickets are absent from final `stageAssignments`.
+
+The matrix must also include canonical sections, dependency/gate result, predecessor owner
+(`001Q`/`001R`/`001S`/`001U` when applicable), and any move target or replacement details. These
+columns are supporting evidence and must not flatten or replace the operation schema. Record
+moved-in and new tickets too.
 
 Start the file with one fenced JSON summary containing `phase`, `sourceTicketCount`,
-`classifiedSourceTicketCount`, `evidenceRowCount`, `dispositionCounts` (all five names above),
-`finalTicketCount`, `stageAssignmentCount`, `unassignedStageAssignmentCount`,
-`stageAssignmentConflictCount`, `unassignedBlockingMismatchCount`, and `stageAssignments`. Every
-`stageAssignments` entry must contain `id`, final `path`, `stage`, `profile`, and `gateId`.
+`classifiedSourceTicketCount`, `evidenceRowCount`, `policyVersion`, `policySha256`,
+`operationCount`, `dispositionCounts` (all five names above), `unassignedOperationCount`,
+`operationConflictCount`, `operationLedgerSha256`, `finalTicketCount`, `stageAssignmentCount`,
+`unassignedStageAssignmentCount`, `stageAssignmentConflictCount`,
+`stageAssignmentLedgerSha256`, `unassignedBlockingMismatchCount`, `operations`, and
+`stageAssignments`. Every final `stageAssignments` entry contains exactly `ticketId`, final `path`,
+`policyVersion`, `stage`, `profile`, `gateId`, and `rationale`; it is the phase-local final-tree
+projection and never contains a removed ticket. Sort both arrays by normalized path, then ticket ID
+(and operation for `operations`). Compute each ledger SHA-256 over `JSON.stringify` of the
+corresponding array. `policyVersion` and `policySha256` must equal the checked-in `001T` policy, and
+every nested or final assignment must carry that same policy version.
 
 ## Required Phase A reconciliation
 
@@ -50,8 +71,9 @@ Apply every Phase A finding in the readiness assessment:
    before treating `A-057`–`A-068` as complete.
 2. **Migration authority:** rewrite `A-012`, `A-DB-001`, `A-013`, `A-019`, `A-020`, `A-088`, and
    `A-NFR-010` around separate `schema_migrations` and `component_versions` contracts.
-3. **Physical identity:** refresh `A-015`, `A-032`, `A-DEC-002`, `A-093`, and `A-106` to use
-   `core` and `tenant_t_<opaque>`.
+3. **Physical identity:** refresh `A-015`, `A-032`, and `A-DEC-002` to use
+   `core` and `tenant_t_<opaque>`. Validate the same naming in T-owned
+   `A-093`/`A-106` without editing those gate files.
 4. **Publication identity:** remove the tenant-agent model from `A-050`–`A-056`, `A-DB-011`,
    `A-DB-012`, `A-DB-018`, `A-CMD-010`–`A-CMD-013`, `A-FR-004`, and `A-API-006`; consume the
    final `001Q`/`001R` output for publisher, definition/version, installation/principal,
@@ -63,8 +85,10 @@ Apply every Phase A finding in the readiness assessment:
    platform allocation, platform/tenant audit streams, typed platform links, unified append, and
    external anchors. `A-071` must freeze the exact `agentdb-event-v1` encoding and cross-language
    golden fixtures.
-7. **Gates:** replace the old Phase A gate assumptions in `A-091`, `A-093`, and `A-106` with the
-   Stage 0 authority/bootstrap gate and Stage 1 identity/object/event gate from `001T`.
+7. **Gates:** preserve the exact gate IDs, paths, bytes, and Stage 0/1 semantics
+   already produced by `001T` from `A-091`, `A-093`, `A-106`, or their
+   replacements. Record them as `keep`; any mismatch reopens `001T` instead of
+   letting this child overwrite them.
 8. **Baseline seed:** keep only the minimal catalog/module seed mandatory in `A-099`–`A-105`.
    Record profile-sensitive remainder for `001W`; do not finalize capability-profile flags here.
 
@@ -72,14 +96,17 @@ Apply every Phase A finding in the readiness assessment:
 
 - Consume `001T`'s canonical Stage 0–7 policy and checked-in seed map as inputs. The seed map is not
   the final map after `001U`, `001V`, and `001W` have rewritten, moved, removed, or added tickets.
-- Give every final `keep`, `rewrite`, `move`, and `new` ticket exactly one stage/profile/gate
-  assignment. A final ID or path may not have two assignments. Matching records for a cross-phase
-  move must use the same final ID, path, stage, profile, and gate in both phase evidence files.
+- Record every operation, including `remove`, with the complete nested assignment required by
+  `001T`. Give every ticket in the final Phase A tree exactly one final assignment; a final ID or
+  path may not have two assignments, and removed tickets must have none.
+- Matching operation records for a cross-phase move must use the same ticket ID, source/final paths,
+  policy version, stage, profile, gate, and rationale. Only the target phase includes the ticket in
+  its phase-local final `stageAssignments`.
 - If `001W` must refine profile details, assign the `001T` policy track now and mark the explicit
   `001W` handoff; do not leave stage, profile, or gate blank.
-- Hand the complete assignment records and every delta from the `001T` seed map to `001X` through
-  this evidence file. `001X` builds the final stage map and exclusively owns README, count,
-  registry, gate-list-table, and overview updates after `001W`.
+- Hand the checksummed operation ledger, final assignments, and every delta from the `001T` seed to
+  aggregate `001V`. The aggregate validates and hands the merged ledger to `001W`, `001C`, `001D`,
+  and `001X`; `001X` alone builds the final map and derived README/count/registry/gate-list views.
 
 ## Citation and dependency rules
 
@@ -102,6 +129,9 @@ Apply every Phase A finding in the readiness assessment:
 - Paths or ticket groups claimed by `001Q`, `001R`, `001S`, or `001U` are exceptions to that phase
   lock. Do not edit them concurrently. Wait for the predecessor handoff and ownership release, then
   reconcile its final output without creating a competing copy.
+- Gate IDs/paths listed in `001T` evidence are immutable predecessor outputs
+  during every `001V-*` child. Validate their content hashes and classify them
+  as `keep`; do not edit, move, remove, or replace them.
 - Other `001V-*` children may run in parallel because they own different phase directories.
 - This child does not unlock `001W`; only aggregate `001V` may do so.
 
@@ -111,13 +141,21 @@ Apply every Phase A finding in the readiness assessment:
       every missing ticket is represented as `new`, and all final tickets appear in the evidence.
 - [ ] All foundation, identity, event, migration, baseline-seed, and Stage 0/1 gate findings above
       are implemented or assigned to a named mandatory ticket.
+- [ ] Every `001T` gate in Phase A is byte-identical to T's recorded checksum
+      and has exactly one `keep` operation.
 - [ ] Canonical citations point to specification 1.1 sections that directly support each ticket.
 - [ ] Dependency, parent, move, and gate checks have no dangling or inverted blocking edges.
-- [ ] Every final ticket has exactly one valid `001T`-policy stage/profile/gate record, including
-      matching assignments for cross-phase moves, and the records are handed to `001X`.
+- [ ] Every evidence row is represented exactly once in `operations` with `001T`'s nested
+      operation-assignment schema and matching policy version; operation coverage and conflict
+      counts are zero.
+- [ ] Every `remove` operation carries the removed assignment and exactly one replacement ID or
+      explicit no-replacement reason, and no removed ticket appears in final `stageAssignments`.
+- [ ] Every final Phase A ticket has exactly one valid `001T`-policy assignment; cross-phase move
+      operations agree, and the checksummed operation and assignment ledgers are handed to `001V`.
 - [ ] The evidence JSON reports equal source/classified counts, equal final/stage-assignment counts,
+      `unassignedOperationCount: 0`, `operationConflictCount: 0`,
       `unassignedStageAssignmentCount: 0`, `stageAssignmentConflictCount: 0`, and
-      `unassignedBlockingMismatchCount: 0`.
+      `unassignedBlockingMismatchCount: 0`, without relying on a historical ticket total.
 - [ ] No README, count, registry row, gate-list table, or overview table is changed.
 
 ## Acceptance commands (PowerShell)
@@ -127,14 +165,42 @@ node scripts/check-normative-spec.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Canonical specification check failed.' }
 @'
 const fs = require('node:fs');
-const path = 'docs/sprints/001-agent-db-canonical-implementation/evidence/001v-a-phase-a-reconciliation.md';
-const text = fs.readFileSync(path, 'utf8');
+const nodePath = require('node:path');
+const crypto = require('node:crypto');
+const phase = 'A';
+const key = phase.toLowerCase();
+const taskRoot = 'docs/sprints/001-agent-db-canonical-implementation/tasks';
+const phaseRoot = `${taskRoot}/phase-${key}`;
+const evidencePath = `docs/sprints/001-agent-db-canonical-implementation/evidence/001v-${key}-phase-${key}-reconciliation.md`;
+const seedPath = `${taskRoot}/phase-0/evidence/001t-stage-policy-seed.json`;
+const text = fs.readFileSync(evidencePath, 'utf8');
 const match = text.match(/```json\s*([\s\S]*?)```/);
 if (!match) throw new Error('Missing Phase A evidence summary');
 const summary = JSON.parse(match[1]);
-if (summary.phase !== 'A' ||
+const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+const normalize = (value) => value.replaceAll('\\', '/');
+const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const exactKeys = (value, expected) =>
+  JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
+const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
+const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
+const finalAssignmentFields = ['ticketId', 'path', ...assignmentFields];
+const { sha256: recordedPolicySha256, ...policyPayload } = seed.policy ?? {};
+if (!seed.policy?.version ||
+    !/^[a-f0-9]{64}$/i.test(recordedPolicySha256 ?? '') ||
+    sha256(policyPayload) !== recordedPolicySha256) {
+  throw new Error('Invalid 001T policy identity or checksum');
+}
+if (summary.phase !== phase ||
     summary.sourceTicketCount !== summary.classifiedSourceTicketCount ||
-    summary.finalTicketCount !== summary.stageAssignmentCount ||
+    summary.policyVersion !== seed.policy.version ||
+    summary.policySha256 !== recordedPolicySha256 ||
+    summary.evidenceRowCount !== summary.operationCount ||
+    !Array.isArray(summary.operations) ||
+    summary.operations.length !== summary.operationCount ||
+    summary.unassignedOperationCount !== 0 ||
+    summary.operationConflictCount !== 0 ||
     summary.unassignedStageAssignmentCount !== 0 ||
     summary.stageAssignmentConflictCount !== 0 ||
     !Array.isArray(summary.stageAssignments) ||
@@ -142,16 +208,36 @@ if (summary.phase !== 'A' ||
     summary.unassignedBlockingMismatchCount !== 0) {
   throw new Error('Phase A reconciliation summary failed');
 }
-for (const name of ['keep', 'rewrite', 'move', 'remove', 'new']) {
-  if (!Number.isInteger(summary.dispositionCounts[name])) {
-    throw new Error(`Missing disposition ${name}`);
+if (summary.operationLedgerSha256 !== sha256(summary.operations) ||
+    summary.stageAssignmentLedgerSha256 !== sha256(summary.stageAssignments)) {
+  throw new Error('Phase A ledger checksum failed');
+}
+for (const name of operationNames) {
+  const actual = summary.operations.filter(({ operation }) => operation === name).length;
+  if (!Number.isInteger(summary.dispositionCounts?.[name]) ||
+      summary.dispositionCounts[name] !== actual) {
+    throw new Error(`Invalid disposition count ${name}`);
   }
 }
-const assignedIds = new Set();
-const assignedPaths = new Set();
-for (const assignment of summary.stageAssignments) {
-  if (!assignment.id ||
-      !assignment.path ||
+const operationOrder = [...summary.operations].sort((left, right) =>
+  [normalize(left.path), left.ticketId, left.operation].join('\0')
+    .localeCompare([normalize(right.path), right.ticketId, right.operation].join('\0')));
+const assignmentOrder = [...summary.stageAssignments].sort((left, right) =>
+  [normalize(left.path), left.ticketId].join('\0')
+    .localeCompare([normalize(right.path), right.ticketId].join('\0')));
+if (JSON.stringify(operationOrder) !== JSON.stringify(summary.operations) ||
+    JSON.stringify(assignmentOrder) !== JSON.stringify(summary.stageAssignments)) {
+  throw new Error('Phase A ledgers are not in deterministic order');
+}
+const gateStages = new Map((seed.gates ?? []).map(({ id, stage }) => [id, stage]));
+function validateAssignment(assignment, label, finalRecord = false) {
+  if (!assignment || !exactKeys(
+    assignment,
+    finalRecord ? finalAssignmentFields : assignmentFields,
+  )) {
+    throw new Error(`Invalid ${label} assignment fields`);
+  }
+  if (assignment.policyVersion !== summary.policyVersion ||
       !Number.isInteger(assignment.stage) ||
       assignment.stage < 0 ||
       assignment.stage > 7 ||
@@ -159,12 +245,135 @@ for (const assignment of summary.stageAssignments) {
       !assignment.profile.trim() ||
       typeof assignment.gateId !== 'string' ||
       !assignment.gateId.trim() ||
-      assignedIds.has(assignment.id) ||
-      assignedPaths.has(assignment.path)) {
-    throw new Error(`Invalid or duplicate Phase A stage assignment: ${assignment.id}`);
+      typeof assignment.rationale !== 'string' ||
+      !assignment.rationale.trim() ||
+      gateStages.get(assignment.gateId) !== assignment.stage) {
+    throw new Error(`Invalid ${label} assignment`);
   }
-  assignedIds.add(assignment.id);
-  assignedPaths.add(assignment.path);
+}
+const discoveredById = new Map();
+const discoveredByPath = new Map();
+function discover(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = nodePath.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      discover(file);
+      continue;
+    }
+    if (!entry.isFile() || entry.name === 'README.md' || !entry.name.endsWith('.md')) continue;
+    const heading = fs.readFileSync(file, 'utf8').match(/^#\s+([A-G]-(?:[A-Z]+-)?\d{3}):/m);
+    if (!heading) throw new Error(`Cannot read ticket ID from ${file}`);
+    const ticketId = heading[1];
+    const relativePath = normalize(nodePath.relative('.', file));
+    if (discoveredById.has(ticketId) || discoveredByPath.has(relativePath)) {
+      throw new Error(`Duplicate final Phase A ticket ${ticketId}`);
+    }
+    discoveredById.set(ticketId, relativePath);
+    discoveredByPath.set(relativePath, ticketId);
+  }
+}
+discover(phaseRoot);
+if (summary.finalTicketCount !== discoveredById.size ||
+    summary.finalTicketCount !== summary.stageAssignmentCount) {
+  throw new Error('Phase A final-tree count mismatch');
+}
+const finalById = new Map();
+for (const assignment of summary.stageAssignments) {
+  validateAssignment(assignment, `final ${assignment.ticketId}`, true);
+  const normalizedPath = normalize(assignment.path);
+  if (assignment.path !== normalizedPath ||
+      discoveredById.get(assignment.ticketId) !== normalizedPath ||
+      discoveredByPath.get(normalizedPath) !== assignment.ticketId ||
+      finalById.has(assignment.ticketId)) {
+    throw new Error(`Invalid or duplicate final Phase A assignment: ${assignment.ticketId}`);
+  }
+  finalById.set(assignment.ticketId, assignment);
+}
+const operationIds = new Set();
+const localPrefix = `${phaseRoot}/`;
+for (const operation of summary.operations) {
+  if (!operationNames.includes(operation.operation) ||
+      typeof operation.ticketId !== 'string' ||
+      !operation.ticketId ||
+      typeof operation.path !== 'string' ||
+      operation.path !== normalize(operation.path) ||
+      operationIds.has(operation.ticketId)) {
+    throw new Error(`Invalid or duplicate Phase A operation: ${operation.ticketId}`);
+  }
+  const expectedFields = [...operationFields];
+  if (operation.operation === 'move') {
+    expectedFields.push('sourcePath');
+    if (typeof operation.sourcePath !== 'string' ||
+        operation.sourcePath !== normalize(operation.sourcePath) ||
+        operation.sourcePath === operation.path ||
+        (!operation.sourcePath.startsWith(localPrefix) && !operation.path.startsWith(localPrefix))) {
+      throw new Error(`Invalid Phase A move operation: ${operation.ticketId}`);
+    }
+  } else if (operation.operation === 'remove') {
+    const hasReplacement = typeof operation.replacementTicketId === 'string' &&
+      operation.replacementTicketId.trim();
+    const hasNoReplacement = typeof operation.noReplacementReason === 'string' &&
+      operation.noReplacementReason.trim();
+    if (Boolean(hasReplacement) === Boolean(hasNoReplacement)) {
+      throw new Error(`Remove ${operation.ticketId} needs one replacement disposition`);
+    }
+    expectedFields.push(hasReplacement ? 'replacementTicketId' : 'noReplacementReason');
+  }
+  if (!exactKeys(operation, expectedFields) ||
+      (operation.operation !== 'move' && !operation.path.startsWith(localPrefix))) {
+    throw new Error(`Invalid Phase A operation fields: ${operation.ticketId}`);
+  }
+  validateAssignment(operation.stageAssignment, `operation ${operation.ticketId}`);
+  operationIds.add(operation.ticketId);
+  const finalAssignment = finalById.get(operation.ticketId);
+  if (operation.operation === 'remove') {
+    if (finalAssignment ||
+        discoveredById.has(operation.ticketId)) {
+      throw new Error(`Removed ticket remains in Phase A final assignments: ${operation.ticketId}`);
+    }
+    continue;
+  }
+  if (operation.path.startsWith(localPrefix)) {
+    if (!finalAssignment ||
+        JSON.stringify({
+          policyVersion: finalAssignment.policyVersion,
+          stage: finalAssignment.stage,
+          profile: finalAssignment.profile,
+          gateId: finalAssignment.gateId,
+          rationale: finalAssignment.rationale,
+        }) !== JSON.stringify(operation.stageAssignment) ||
+        finalAssignment.path !== operation.path) {
+      throw new Error(`Operation/final assignment mismatch: ${operation.ticketId}`);
+    }
+  }
+}
+for (const gate of (seed.gates ?? []).filter(({ path }) =>
+  normalize(path).startsWith(localPrefix),
+)) {
+  const gatePath = normalize(gate.path);
+  const gateOperations = summary.operations.filter(
+    ({ ticketId }) => ticketId === gate.id,
+  );
+  const contentSha256 = crypto
+    .createHash("sha256")
+    .update(fs.readFileSync(gatePath))
+    .digest("hex");
+  if (
+    gateOperations.length !== 1 ||
+    gateOperations[0].operation !== "keep" ||
+    normalize(gateOperations[0].path) !== gatePath ||
+    !/^[a-f0-9]{64}$/.test(gate.contentSha256 ?? "") ||
+    contentSha256 !== gate.contentSha256
+  ) {
+    throw new Error(`Phase A modified T-owned gate ${gate.id}`);
+  }
+}
+for (const [ticketId, assignment] of finalById) {
+  const operation = summary.operations.find((candidate) =>
+    candidate.ticketId === ticketId &&
+    candidate.operation !== 'remove' &&
+    candidate.path === assignment.path);
+  if (!operation) throw new Error(`Final Phase A ticket lacks an operation: ${ticketId}`);
 }
 '@ | node
 if ($LASTEXITCODE -ne 0) { throw 'Phase A evidence validation failed.' }

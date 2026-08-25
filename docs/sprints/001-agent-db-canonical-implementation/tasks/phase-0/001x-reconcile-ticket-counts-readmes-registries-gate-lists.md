@@ -42,10 +42,11 @@ ticket metadata is inconsistent, stop and report the owning `001Q`–`001W`,
    deleting, renaming, splitting, bulk-rewriting, or changing gate membership.
 2. Consume the mapping policy and provisional Stage 0–7 evidence from `001T`;
    the identity and trace handoffs from `001Q`, `001R`, `001S`, `001U`, and
-   `001V`; the operation-assignment ledgers from `001W` and `001C`; and
-   `001D`'s final operation, dependency, and executable-gate evidence. Replay
-   those sources in dependency order under `001T`'s policy and fail if they
-   disagree or omit a final ticket.
+   `001V`; the operation-assignment ledgers from `001W` and `001C`; `001A`'s
+   checksummed normalization inventory/operations; and `001D`'s final
+   operation, dependency, and executable-gate evidence. Replay those sources in
+   dependency order under `001T`'s policy and fail if they disagree, mutate an
+   immutable predecessor handoff, or omit a final ticket.
 3. Discover every `*.md` task file below `tasks/phase-0/` and
    `tasks/phase-a/` through `tasks/phase-g/`, excluding each directory's
    `README.md`. Do not seed the inventory with `908`, `923`, or any other
@@ -92,9 +93,12 @@ later by `001J` becomes the durable machine-readable path.
 
 ## Phase 0 registry rules
 
-The Phase 0 README is the authoritative registry for its own 31 mandatory
-tickets. Reconcile its statuses from completed dependencies rather than copying
-stale `ready` labels. Preserve the dependency graph defined there, including:
+The Phase 0 README is the authoritative registry for every dynamically
+discovered Phase 0 ticket. Do not use `31` or another fixed total as an
+acceptance input. Mark a ticket `completed` only from its trusted completion
+evidence, `ready` only when it is incomplete and every dependency is complete,
+and `blocked` otherwise; never copy stale labels. Preserve the dependency graph
+defined there, including:
 
 - `001Q` after completed `001P`, then `001R` and `001S` after `001Q`;
 - `001T` after `001R` and `001S`, followed by `001U`;
@@ -135,7 +139,7 @@ derived map or table choose one.
 - Changing dependency, optional/profile, stage, gate-membership, or resource
   metadata.
 - Repairing an inconsistency in `001T` policy or a `001Q`/`001R`/`001S`/`001U`/
-  `001V`/`001W`/`001C`/`001D` handoff.
+  `001V`/`001W`/`001A`/`001C`/`001D` handoff.
 - Regenerating canonical excerpts, requirements, decisions, prohibitions,
   schemas, commands, APIs, tests, or fixtures.
 - Creating the manifest compiler, graph validator, scheduler, or permanent

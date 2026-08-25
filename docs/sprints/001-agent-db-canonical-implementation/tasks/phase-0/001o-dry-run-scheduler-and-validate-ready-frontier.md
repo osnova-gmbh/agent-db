@@ -40,7 +40,7 @@ Do not treat a structurally valid DAG as semantically valid. Abort before the wo
 any `001P`–`001X` closure evidence is absent or if active A–G ticket metadata/prose still asserts
 any of these stale contracts:
 
-- `agent_core` as the protected platform schema;
+- the legacy protected-schema identifier instead of `core`;
 - one combined `schema_versions` table instead of separate `schema_migrations` and
   `component_versions`;
 - tenant `agents`/`agent_versions`, `register_agent`, or `agent_tool_grants` as canonical physical

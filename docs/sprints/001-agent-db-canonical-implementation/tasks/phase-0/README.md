@@ -15,9 +15,9 @@ This file is the authoritative Phase 0 registry and dependency order. Only
 is ready after `001P`. `001S` is blocked until `001Q` completes; every other
 incomplete ticket is also blocked by at least one declared dependency.
 
-Commit `9e20928` performed an early `agent_core`-to-`core` pass. `001A` remains
-blocked—not complete—because the authoritative normalization must rerun after
-`001W` on the semantically settled tree.
+Commit `9e20928` performed an early legacy-schema-to-`core` pass. `001A`
+remains blocked—not complete—because the authoritative normalization must rerun
+after `001W` on the semantically settled tree.
 
 ## Ticket registry
 
@@ -31,7 +31,7 @@ blocked—not complete—because the authoritative normalization must rerun afte
 | 001F   | [`001f-expand-unicode-range-dependencies-into-explicit-arrays.md`](001f-expand-unicode-range-dependencies-into-explicit-arrays.md)                     | no       | 001E                                                                   | blocked        |
 | 001G   | [`001g-add-resource-lock-declarations-to-task-frontmatter.md`](001g-add-resource-lock-declarations-to-task-frontmatter.md)                             | no       | 001E, 001X                                                             | blocked        |
 | 001H   | [`001h-reconcile-sprint-013-readme-with-current-repo-state.md`](001h-reconcile-sprint-013-readme-with-current-repo-state.md)                           | no       | —                                                                      | ready          |
-| 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001E, 001F, 001G, 001H, 001X                                           | blocked        |
+| 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001B, 001E, 001F, 001G, 001H, 001X                                     | blocked        |
 | 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | blocked        |
 | 001K   | [`001k-implement-dag-graph-validator.md`](001k-implement-dag-graph-validator.md)                                                                       | no       | 001J                                                                   | blocked        |
 | 001L   | [`001l-implement-scheduler-workflow.md`](001l-implement-scheduler-workflow.md)                                                                         | no       | 001I, 001J, 001K                                                       | blocked        |
@@ -84,8 +84,8 @@ authoritative order is:
 13. **Machine-readable metadata:** `001E` after `001X`.
 14. **Dependency and lock metadata:** `001F` after `001E`; `001G` after
     `001E` and `001X`. `001F` and `001G` may run in parallel after `001E`.
-15. **Authoritative baseline:** `001I` after `001E`, `001F`, `001G`, `001H`,
-    and `001X`.
+15. **Authoritative baseline:** `001I` after completed `001B`, plus `001E`,
+    `001F`, `001G`, `001H`, and `001X`.
 16. **Compiler and validator:** `001J` after `001I`, `001E`, `001F`, and
     `001G`; then `001K` after `001J`.
 17. **Scheduler and worker:** `001L` after `001I`, `001J`, and `001K`; then

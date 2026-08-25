@@ -4,7 +4,7 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `blocked` until every dependency below is complete
-**Dependencies:** `001E`, `001F`, `001G`, `001H`, `001X`
+**Dependencies:** `001B`, `001E`, `001F`, `001G`, `001H`, `001X`
 **Unlocks:** [`001J`](001j-implement-task-manifest-compiler.md), [`001L`](001l-implement-scheduler-workflow.md)
 **Canonical authority:** `docs/normative/agent.db -- full spec.md`, version `1.1`, identified by `docs/normative-manifest.json`
 
@@ -65,10 +65,22 @@ outputs, or otherwise create a dependency cycle with `001J` or `001K`.
 At minimum, run:
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+$SprintPath = 'docs/sprints/001-agent-db-canonical-implementation'
+
 node scripts/check-normative-spec.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Canonical specification check failed.' }
+
 pnpm exec prettier --check "docs/sprints/001-agent-db-canonical-implementation/**/*.md"
-git status --short --untracked-files=all -- docs/sprints/001-agent-db-canonical-implementation
-git ls-files -- docs/sprints/001-agent-db-canonical-implementation
+if ($LASTEXITCODE -ne 0) { throw 'Sprint Markdown formatting check failed.' }
+
+$Dirty = @(git status --porcelain=v1 --untracked-files=all -- $SprintPath)
+if ($LASTEXITCODE -ne 0) { throw 'Sprint working-tree inspection failed.' }
+if ($Dirty.Count -ne 0) { throw "Sprint baseline is not clean:`n$($Dirty -join "`n")" }
+
+$Tracked = @(git ls-files -- $SprintPath)
+if ($LASTEXITCODE -ne 0) { throw 'Tracked Sprint inventory failed.' }
+if ($Tracked.Count -eq 0) { throw 'Tracked Sprint inventory is empty.' }
 ```
 
 Use the prerequisite metadata checks to compare dynamic discovery with the tracked-file list and

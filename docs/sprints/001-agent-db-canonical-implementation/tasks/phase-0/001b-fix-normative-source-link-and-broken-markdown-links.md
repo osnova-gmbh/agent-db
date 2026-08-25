@@ -5,7 +5,7 @@
 **Optional:** `no`  
 **Status:** `completed`
 **Dependencies:** [`001P`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)
-**Unlocks:** —
+**Unlocks:** [`001I`](001i-commit-sprint-001-tree-to-repository.md)
 
 ## Objective
 

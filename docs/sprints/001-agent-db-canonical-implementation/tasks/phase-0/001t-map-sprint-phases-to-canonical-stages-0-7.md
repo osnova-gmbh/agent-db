@@ -39,7 +39,7 @@ maps agree on:
 
 Stage policy or seed assignment before those identities stabilize would be
 invalid. Conversely, the completed Q/R/S seed must not be mislabeled final
-while U/V/W mutations remain outstanding.
+while U/V/W/C/D mutations remain outstanding.
 
 ## Canonical basis
 
@@ -90,6 +90,10 @@ shortcut for assignment.
   `001D` in dependency order, rediscover the final tree, validate D's
   membership, and emit the final complete stage map before rebuilding overview
   tables and all READMEs.
+- `001A` is not a Stage-assignment producer because it may change only the
+  protected-schema spelling after `001W`; it must preserve IDs, paths, stages,
+  profiles, gates, and immutable predecessor evidence. `001X` still consumes
+  A's separate checksummed normalization ledger between W and C.
 
 ### Exact assessment placement constraints
 
@@ -155,7 +159,10 @@ acceptance and also references a mandatory baseline negative gate.
 Create exactly one named release-gate identity for each Stage 0–7. Existing
 gate files may be rewritten/renamed, and new gate files may be added where no
 correct identity exists. The eight gate IDs and paths must be pairwise
-distinct. Every seed gate must contain:
+distinct. Every `gates` evidence record also stores the lowercase SHA-256 of
+the exact resulting UTF-8 gate-file bytes so downstream `001V` children can
+prove they did not overwrite T-owned gate semantics. Every seed gate must
+contain:
 
 - its one canonical stage and immutable gate ID;
 - dependencies on the immediately required earlier gate(s);
@@ -229,7 +236,7 @@ expanding this write set.
 - Making every phase correspond to one stage.
 - Making optional analytics, learning, governance, or schema-evolution
   contracts part of the baseline.
-- Claiming the pre-U/V/W seed is final or claiming completion without actual
+- Claiming the pre-U/V/W/C/D seed is final or claiming completion without actual
   A–G gate operations.
 
 ## Acceptance criteria
@@ -244,7 +251,8 @@ expanding this write set.
 - [ ] The exact assessment placement and profile groups above are represented
       without range omissions.
 - [ ] Exactly eight gates exist: one for each Stage 0–7, with eight distinct
-      gate IDs and paths and no duplicate stage assignment.
+      gate IDs and paths, valid content SHA-256 values, and no duplicate stage
+      assignment.
 - [ ] Stage 0 and Stage 1 no longer share one ambiguous Phase A gate;
       `B-083`, `C-048`, `D-064`, `F-034`, and `G-072` express canonical Stage
       2, 4, 5, 6, and 7 exits respectively.
@@ -338,6 +346,7 @@ const gateIds = seed.gates.map(({ id }) => id);
 const gatePaths = seed.gates.map(({ path: gatePath }) =>
   gatePath.replaceAll("\\", "/"),
 );
+const gateContentHashes = seed.gates.map(({ contentSha256 }) => contentSha256);
 if (JSON.stringify(gateStages) !== JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7])) {
   throw new Error(`Expected one gate per Stage 0-7; received ${gateStages.join(", ")}`);
 }
@@ -350,6 +359,16 @@ if (new Set(gatePaths).size !== 8) {
 for (let index = 0; index < seed.gates.length; index++) {
   if (discovered.get(gateIds[index]) !== gatePaths[index]) {
     throw new Error(`Gate ID/path mismatch: ${gateIds[index]} at ${gatePaths[index]}`);
+  }
+  const contentSha256 = crypto
+    .createHash("sha256")
+    .update(fs.readFileSync(gatePaths[index]))
+    .digest("hex");
+  if (
+    !/^[a-f0-9]{64}$/.test(gateContentHashes[index] ?? "") ||
+    gateContentHashes[index] !== contentSha256
+  ) {
+    throw new Error(`Gate content checksum mismatch: ${gateIds[index]}`);
   }
 }
 const gateIdSet = new Set(gateIds);
@@ -437,8 +456,9 @@ Leave `tasks/phase-0/evidence/001t-stage-policy-seed.json` with:
    `operationAssignmentFields`/`stageAssignmentFields`;
 3. one `seedEntries` record per Q/R/S-stabilized executable A–G ticket with ID,
    path, stage, profile, optionality, gate ID, rationale, and provenance;
-4. exactly eight `gates` records with unique stage, ID, and path plus ordering,
-   exit semantics, and profile preconditions—never final membership;
+4. exactly eight `gates` records with unique stage, ID, path, and exact
+   `contentSha256` plus ordering, exit semantics, and profile
+   preconditions—never final membership;
 5. `downstreamProducers` containing exactly `001U`, `001V-A`–`001V-G`, `001W`,
    `001C`, and `001D`;
 6. `finalization` naming `001D` as gate-membership owner and `001X` as the

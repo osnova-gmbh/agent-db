@@ -10,8 +10,9 @@
 ## Objective
 
 Prepend a complete, deterministic YAML frontmatter contract to every current
-executable Sprint 001 ticket, including Phase 0, so the manifest compiler and
-scheduler never need to infer scheduling behavior from prose.
+Sprint 001 task record, including non-dispatchable Phase 0 control-plane
+records, so the manifest compiler and scheduler never need to infer scheduling
+behavior from prose.
 
 ## Canonical authority
 
@@ -30,7 +31,8 @@ not a warning.
 Write an idempotent script that recursively examines
 `docs/sprints/001-agent-db-canonical-implementation/tasks/**/*.md`.
 
-A Markdown file is executable when all of these are true:
+A Markdown file is a task record requiring frontmatter when all of these are
+true:
 
 1. its basename is not `README.md`;
 2. its first H1 has the form `# <ticket-id>: <title>`;
@@ -49,7 +51,7 @@ metadata. Do not read `001T`'s seed as though it were the final map.
 
 ## Frontmatter schema
 
-The script must emit every field below for every executable ticket:
+The script must emit every field below for every Phase 0 or A–G task record:
 
 ```yaml
 ---
@@ -60,10 +62,12 @@ executionPhase: A
 kind: implementation
 optional: false
 profile: baseline
+controlPlane: false
 authority:
   version: '1.1'
   checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
 executionMode: agent
+dispatchable: true
 dependencies:
   - A-015
 unlocks:
@@ -85,22 +89,36 @@ migrationSlot: null
   registry.
 - `phase`: quoted `"0"` for Phase 0 or the current documentary phase label
   `A`–`G`.
-- `stage`: integer `0` through `7`, copied from the final post-`001X` stage map;
-  it is not inferred from the phase letter or directly from `001T`'s seed.
+- `stage`: `null` for Phase 0. For Phase A–G, it is integer `0` through `7`
+  copied from `tasks/phase-0/evidence/001x-final-stage-map.json`; it is never
+  inferred from Phase 0, a phase letter, or directly from `001T`'s seed.
 - `executionPhase`: scheduler phase label (`"0"` or `A`–`G`) after all physical
   ticket moves. It normally equals `phase` and cannot be used to conceal a
   forward dependency.
 - `kind`: normalized lowercase kind from the Markdown metadata.
 - `optional`: YAML boolean, never the strings `yes` or `no`.
-- `profile`: `baseline` for mandatory baseline work. Optional work uses the
-  exact signed capability-profile identifier assigned by the semantic
-  reconciliation; `optional` is not a profile name.
+- `profile`: exactly `control-plane` for Phase 0. For Phase A–G, use `baseline`
+  for mandatory baseline work; optional work uses the exact signed
+  capability-profile identifier assigned by the semantic reconciliation.
+  `optional` is not a profile name.
+- `controlPlane`: YAML boolean. It is `true` exactly for Phase 0 records and
+  `false` exactly for Phase A–G records.
 - `authority.version` and `authority.checksum`: the exact values above.
 - `executionMode`: exactly `agent`, `aggregate`, or `gate`. Implementation and
   leaf tickets are `agent`; composition/integration closeouts are `aggregate`;
   release predicates are `gate`.
+- `dispatchable`: YAML boolean. `true` is permitted only for a Phase A–G
+  `executionMode: agent` leaf and means structurally eligible for worker
+  dispatch; selected-profile policy still controls runtime eligibility. It is
+  `false` for every Phase 0 record and every `aggregate` or `gate`, whose
+  completion is scheduler-derived. A dispatchable leaf must have
+  `requiredLeaves: []`; do not derive this field from the currently selected
+  profiles.
 - `dependencies`: sorted, duplicate-free array of authoritative prerequisite
-  IDs. Preserve any Unicode range scalars for `001F` to expand.
+  IDs. Preserve any Unicode range scalars for `001F` to expand. Every effective
+  scheduling relationship stays within the control plane or within Phase A–G;
+  cross-plane provenance belongs in evidence, not this array or another
+  scheduling field.
 - `unlocks`: sorted reverse adjacency derived from authoritative scheduling
   edges. It is present for diagnostics only and is never accepted as readiness
   authority. Recompute it from `dependencies`, scheduled parent/leaf edges,
@@ -137,13 +155,24 @@ The script must fail nonzero for:
 
 - a discovered ticket missing any required field;
 - duplicate IDs or disagreement among ID, H1, filename, and registry;
-- an invalid enum, type, Stage 0–7 value, profile, parent relationship, or
-  authority pin;
+- an invalid enum, type, Stage/profile/control-plane tuple, dispatchability
+  value, parent relationship, or authority pin;
+- a Phase 0 record whose `stage` is not `null`, whose `profile` is not
+  `control-plane`, whose `controlPlane` is not `true`, or whose `dispatchable`
+  is not `false`;
+- a Phase A–G record whose `stage` is not an integer from `0` through `7`,
+  whose `profile` is `control-plane`, or whose `controlPlane` is not `false`;
+- `dispatchable: true` on anything other than a Phase A–G
+  `executionMode: agent` leaf;
+- `dispatchable: true` on an `aggregate` or `gate`, or a non-empty
+  `requiredLeaves` array on an `agent`;
+- an effective dependency, required-leaf, gate-membership, or scheduled-parent
+  edge with exactly one Phase 0 endpoint;
 - a referenced dependency, parent, required leaf, gate, or derived unlock that
   does not exist;
-- a `stage` value that differs from the final `001X` stage map, or a
-  `requiredLeaves`/`gateMemberships` value that differs from its ticket-body
-  source;
+- a Phase A–G `stage` or `profile` value that differs from the final `001X`
+  stage map, or a `requiredLeaves`/`gateMemberships` value that differs from
+  its ticket-body source;
 - body hash drift;
 - frontmatter that changes on a second run.
 
@@ -156,7 +185,7 @@ The script must fail nonzero for:
 
 ## Acceptance criteria
 
-- [ ] Every dynamically discovered executable ticket, including every Phase 0
+- [ ] Every dynamically discovered task record, including every Phase 0
       ticket, has valid YAML frontmatter with all fields defined above.
 - [ ] The emitted ticket count equals the current discovery result; no
       hard-coded historical count is used.
@@ -164,8 +193,17 @@ The script must fail nonzero for:
       SHA-256 checksum.
 - [ ] Every ID/reference resolves, and all enums and field types satisfy this
       schema.
-- [ ] Every `stage` equals the final post-`001X` stage map, and every
-      `requiredLeaves` and `gateMemberships` array exactly matches the
+- [ ] Every Phase 0 record has `stage: null`, `profile: control-plane`,
+      `controlPlane: true`, and `dispatchable: false`; none is classified as
+      canonical AgentDb Stage 0 work.
+- [ ] Every Phase A–G record has `controlPlane: false`, and its `stage` and
+      `profile` equal the final post-`001X` map.
+- [ ] `dispatchable: true` appears only on Phase A–G `agent` leaves;
+      aggregates and gates are explicitly non-dispatchable, and profile
+      selection does not rewrite the authored boolean.
+- [ ] No scheduling edge crosses between Phase 0 and Phase A–G; any such
+      provenance is recorded only in evidence metadata.
+- [ ] Every `requiredLeaves` and `gateMemberships` array exactly matches the
       machine-readable ticket-body metadata written by `001D`.
 - [ ] `unlocks` equals the derived reverse adjacency and has no scheduling
       authority.

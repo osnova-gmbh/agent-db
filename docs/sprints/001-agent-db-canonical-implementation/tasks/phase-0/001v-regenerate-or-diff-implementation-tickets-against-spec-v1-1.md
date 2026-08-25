@@ -13,14 +13,15 @@
 
 Coordinate and validate the seven phase-local implementation-ticket reconciliations. Prove complete
 A–G coverage, coherent cross-phase moves and dependencies, current specification 1.1 citations, and
-zero unassigned blocking mismatches. Merge the child stage assignments under `001T` policy before
-capability-profile ticket `001W` or the downstream `001C` handoff can proceed.
+zero unassigned blocking mismatches. Merge the seven checksummed child operation ledgers in declared
+dependency order under `001T` policy, preserve complete final-tree assignments, and hand one
+checksummed merged ledger to `001W`, `001C`, `001D`, and `001X`.
 
 ## Child contract
 
 All seven children are mandatory and depend directly on `001U`, which carries `001Q`, `001R`,
 `001S`, and `001T` transitively. `001T` supplies the canonical stage policy and seed map; each child
-must record its post-reconciliation stage assignments for `001X` to build the final map:
+must record every reconciliation operation plus its phase-local final assignments:
 
 | Child    | Exclusive non-README phase ownership | Required evidence                           |
 | -------- | ------------------------------------ | ------------------------------------------- |
@@ -34,8 +35,18 @@ must record its post-reconciliation stage assignments for `001X` to build the fi
 
 Within each phase, paths or ticket groups already claimed by `001Q`, `001R`, `001S`, or `001U`
 remain exceptions to the child's phase lock. No child may edit those groups concurrently; it must
-wait for the predecessor handoff and ownership release. A source-phase child records a move, while
-only the target-phase child writes the target path.
+wait for the predecessor handoff and ownership release. The eight gate IDs/paths in `001T` evidence
+are stricter immutable predecessor outputs during V: each child validates the recorded file hash
+and emits only `keep` for those paths. A mismatch reopens T. A source-phase child records a move,
+while only the target-phase child writes the target path.
+
+Each child evidence summary must carry the checked-in `001T` `policyVersion` and `policySha256`,
+an `operationLedgerSha256`, and a `stageAssignmentLedgerSha256`. Its `operations` array is the
+authoritative disposition ledger. Every entry contains `ticketId`, `operation`, `path`, and nested
+`stageAssignment` with exactly `policyVersion`, `stage`, `profile`, `gateId`, and `rationale`.
+Moves additionally contain `sourcePath`. Removes contain the removed assignment and exactly one of
+`replacementTicketId` or `noReplacementReason`. The separate `stageAssignments` array is retained
+only as the complete phase-local final-tree projection; removed tickets never appear in it.
 
 ## Aggregate evidence
 
@@ -43,17 +54,22 @@ Create
 `docs/sprints/001-agent-db-canonical-implementation/evidence/001v-implementation-ticket-reconciliation.md`.
 It must:
 
-1. Link all seven per-phase evidence files and reproduce their source, classified, new/final, and
-   disposition totals.
+1. Link all seven per-phase evidence files and reproduce their source, classified, operation,
+   new/final, and disposition totals plus both child ledger checksums.
 2. Prove every source ticket has exactly one primary `keep`, `rewrite`, `move`, or `remove`
-   disposition and every missing ticket has a `new` row.
-3. Prove every final ticket is covered, every move has one source and one target, every removal has
-   a reason/replacement, and no ticket ID or owned path has conflicting dispositions.
-4. Prove that, within each child, every final `keep`, `rewrite`, `move`, or `new` ticket has exactly
-   one evidence record containing its final ID/path, canonical Stage 0–7, non-empty profile/track,
-   and owning gate under `001T` policy. Removed tickets have no final stage assignment.
-5. Merge child stage assignments by final ID/path. Coalesce only equivalent five-field cross-phase
-   move records and reject any conflicting ID, path, stage, profile, or gate assignment.
+   operation and every missing ticket has a `new` operation.
+3. Validate every child operation against `001T`'s exact core and nested schemas. Prove every move
+   has matching source/target records and every remove carries its removed assignment and exactly
+   one replacement ID or explicit no-replacement reason. Prove every T-owned gate has exactly one
+   `keep` operation at its recorded path and remains byte-identical to T's `contentSha256`.
+4. Merge child `operations` after their common `001U` predecessor in deterministic dependency
+   order `001V-A` → `001V-B` → `001V-C` → `001V-D` → `001V-E` → `001V-F` → `001V-G`.
+   Coalesce only byte-equivalent duplicate move operations. Reject duplicate or conflicting ticket
+   IDs, active paths, operations, policy versions, assignments, or replacement dispositions.
+5. Merge the seven phase-local `stageAssignments` lists in the same order. Rediscover the final
+   A–G tree dynamically and prove every final ID/path has exactly one Stage 0–7, non-empty
+   profile/track, gate, rationale, and matching non-remove operation. Prove every removed ticket ID
+   is absent; if a replacement reuses its path, that path must resolve only to the replacement ID.
 6. Record a cross-phase mismatch ledger with owner, resolution ticket, blocking status, and
    canonical section. The final unassigned blocking count must be zero.
 7. Record citation validation against the checksummed consolidated specification 1.1 and reject
@@ -61,27 +77,40 @@ It must:
 8. Record dependency validation for dangling IDs, self-dependencies, parent/required-leaf
    composition, stage inversions, optional-to-baseline inversions, move targets, gate membership,
    and aggregate-suite membership.
-9. Hand one merged stage-assignment ledger to both `001W` and `001X`. Start the evidence with a
-   fenced JSON summary containing `phases`, `sourceTicketCount`, `classifiedSourceTicketCount`,
-   `evidenceRowCount`, `finalTicketCount`, `stageAssignmentCount`,
+9. Start the evidence with a fenced JSON summary containing `phases`, `mergeOrder`, `handoffs`,
+   `policyVersion`, `policySha256`, `sourceTicketCount`, `classifiedSourceTicketCount`,
+   `evidenceRowCount`, `operationCount`, `dispositionCounts`, `perPhaseDispositionCounts`,
+   `unassignedOperationCount`, `operationConflictCount`, `childOperationLedgerSha256`,
+   `operationLedgerSha256`, `finalTicketCount`, `stageAssignmentCount`,
    `unassignedStageAssignmentCount`, `stageAssignmentConflictCount`,
-   `completeStageAssignmentCoverage`, `completeCoverage`, `unassignedBlockingMismatchCount`,
-   `stageAssignments`, and per-phase disposition totals. Every `stageAssignments` entry contains
-   `id`, final `path`, `stage`, `profile`, and `gateId`.
+   `childStageAssignmentLedgerSha256`, `stageAssignmentLedgerSha256`, `mergedLedgerSha256`,
+   `completeOperationCoverage`, `completeStageAssignmentCoverage`, `completeCoverage`,
+   `unassignedBlockingMismatchCount`, `operations`, and `stageAssignments`.
+
+The aggregate `operations` array is the dependency-ordered, first-occurrence merge of child
+operations. Every final `stageAssignments` entry contains exactly `ticketId`, `path`,
+`policyVersion`, `stage`, `profile`, `gateId`, and `rationale`. Compute the operation and assignment
+SHA-256 values over `JSON.stringify` of their arrays. Compute `mergedLedgerSha256` over
+`JSON.stringify` of an object containing, in this order, `policyVersion`, `policySha256`,
+`mergeOrder`, `childOperationLedgerSha256`, `childStageAssignmentLedgerSha256`, `operations`,
+`stageAssignments`, and `handoffs`. The `handoffs` array is exactly `["001W", "001C", "001D",
+"001X"]`. `evidenceRowCount` is the sum of child rows before equivalent cross-phase moves are
+coalesced; `operationCount` is the merged operation count.
 
 ## Stage-map handoff
 
 - Treat `001T`'s stage policy and checked-in seed map as authoritative inputs, not as the final
   post-`001U`/`001V`/`001W` inventory.
-- The aggregate `stageAssignments` array is the unique merged ledger. An ID maps to one final path,
-  and a final path maps to one ID, stage, profile/track, and owning gate. Identical duplicate records
-  created by a cross-phase move are coalesced; any difference reopens both owning children.
-- `001W` consumes the merged ledger when finalizing capability-profile details and records its
-  deltas. `001X` consumes the `001T` seed, this merged ledger, and `001W` deltas to build the final
-  stage map and derived README/count/registry/gate-list views.
-- This aggregate records the downstream `001C` handoff where represented, but does not make `001C`
-  ready by itself. The `001X`-owned Phase 0 README defines `001C` sequencing after `001A`/`001W`;
-  this ticket must not edit that README.
+- The aggregate `operations` array is the unique merged `001V` mutation ledger. The
+  `stageAssignments` array remains a complete final-tree projection: one ID maps to one final path
+  and one policy-versioned stage/profile/gate/rationale. Any child conflict reopens every owner.
+- `001W`, `001C`, and `001D` consume this checksummed ledger in their declared sequence and append
+  their own `001T`-conforming operation ledgers. `001X` consumes the `001T` seed plus the `001U`,
+  merged `001V`, `001W`, `001C`, and `001D` ledgers in dependency order to rebuild the final map
+  and derived README/count/registry/gate-list views.
+- The checksummed handoff does not make `001C`, `001D`, or `001X` ready early. Their existing
+  dependency sequence remains authoritative, and the `001X`-owned Phase 0 README must not be edited
+  here.
 
 ## Required coverage decision
 
@@ -113,7 +142,8 @@ owning child must be reopened.
 - It exclusively owns
   `evidence/001v-implementation-ticket-reconciliation.md` and coordination of child reopen/handoff
   decisions.
-- It must not repair a child phase silently or overlap `001Q`/`001R`/`001S`/`001U` ownership.
+- It must not repair a child phase silently or overlap
+  `001Q`/`001R`/`001S`/`001T`/`001U` ownership.
 - It must not edit any README, count, registry row, gate-list table, overview table, or the final
   stage map owned by `001X`.
 - No child unlocks `001W` or `001C`. The aggregate emits those handoffs only after every criterion
@@ -127,13 +157,22 @@ owning child must be reopened.
 - [ ] Every readiness finding listed above is resolved or assigned to a named mandatory ticket.
 - [ ] Canonical citations and all dependency/parent/gate/aggregate relationships pass validation.
 - [ ] Each phase reports equal source/classified counts and zero unassigned blocking mismatches.
-- [ ] Every final child ticket has one valid Stage 0–7/profile/gate assignment; merged IDs and paths
-      are complete, unique, and nonconflicting under `001T` policy.
-- [ ] The merged stage-assignment ledger is handed to `001W` and `001X`, while all README/count and
-      final-map updates remain `001X`-owned.
+- [ ] Every child operation ledger matches `001T`'s policy version, checksum, operation schema, and
+      nested assignment schema; remove operations retain removed assignments and replacement
+      disposition.
+- [ ] All seven child operation ledgers are merged in declared dependency order; only identical
+      cross-phase moves are coalesced, and operation/ID/path/assignment conflicts are rejected.
+- [ ] Every gate listed by `001T` has exactly one `keep` operation at the
+      recorded path and its current bytes match T's `contentSha256`; no V child
+      edits, moves, removes, or replaces a T-owned gate.
+- [ ] Every final child ticket has one valid policy-versioned Stage 0–7/profile/gate/rationale
+      assignment, every non-remove operation resolves to it, and no removed ticket does.
+- [ ] The checksummed merged operation and final-assignment ledger is handed to `001W`, `001C`,
+      `001D`, and `001X`, while all README/count and final-map updates remain `001X`-owned.
 - [ ] Aggregate evidence reports `completeCoverage: true` and
-      `completeStageAssignmentCoverage: true`, with zero unassigned stage assignments, stage
-      conflicts, and blocking mismatches.
+      `completeOperationCoverage: true` and `completeStageAssignmentCoverage: true`, with zero
+      unassigned operations, operation conflicts, unassigned stage assignments, stage conflicts,
+      and blocking mismatches.
 - [ ] `001W` and the downstream `001C` handoff remain blocked unless and until this aggregate is
       complete; `001C` readiness remains subject to the README-defined `001A`/`001W` sequence.
 - [ ] No README, count, registry row, gate-list table, overview table, or `001X` final map is changed.
@@ -145,97 +184,397 @@ node scripts/check-normative-spec.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Canonical specification check failed.' }
 @'
 const fs = require('node:fs');
-function readSummary(path) {
-  const text = fs.readFileSync(path, 'utf8');
+const nodePath = require('node:path');
+const crypto = require('node:crypto');
+const phases = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+const mergeOrder = phases.map((phase) => `001V-${phase}`);
+const handoffs = ['001W', '001C', '001D', '001X'];
+const taskRoot = 'docs/sprints/001-agent-db-canonical-implementation/tasks';
+const evidenceRoot = 'docs/sprints/001-agent-db-canonical-implementation/evidence';
+const normalize = (value) => value.replaceAll('\\', '/');
+const sha256 = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const exactKeys = (value, expected) =>
+  JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+const operationNames = ['keep', 'rewrite', 'move', 'remove', 'new'];
+const operationFields = ['ticketId', 'operation', 'path', 'stageAssignment'];
+const assignmentFields = ['policyVersion', 'stage', 'profile', 'gateId', 'rationale'];
+const finalAssignmentFields = ['ticketId', 'path', ...assignmentFields];
+function readSummary(file) {
+  const text = fs.readFileSync(file, 'utf8');
   const match = text.match(/```json\s*([\s\S]*?)```/);
-  if (!match) throw new Error(`Missing evidence summary in ${path}`);
+  if (!match) throw new Error(`Missing evidence summary in ${file}`);
   return JSON.parse(match[1]);
 }
-function validateAssignments(summary, label) {
-  if (summary.finalTicketCount !== summary.stageAssignmentCount ||
-      summary.unassignedStageAssignmentCount !== 0 ||
-      summary.stageAssignmentConflictCount !== 0 ||
-      !Array.isArray(summary.stageAssignments) ||
-      summary.stageAssignments.length !== summary.stageAssignmentCount) {
-    throw new Error(`${label} stage-assignment counts failed`);
-  }
-  const ids = new Set();
-  const paths = new Set();
-  return summary.stageAssignments.map((assignment) => {
-    if (!assignment.id ||
-        !assignment.path ||
-        !Number.isInteger(assignment.stage) ||
-        assignment.stage < 0 ||
-        assignment.stage > 7 ||
-        typeof assignment.profile !== 'string' ||
-        !assignment.profile.trim() ||
-        typeof assignment.gateId !== 'string' ||
-        !assignment.gateId.trim()) {
-      throw new Error(`Invalid ${label} stage assignment: ${assignment.id}`);
-    }
-    const normalized = {
-      id: assignment.id,
-      path: assignment.path.replaceAll('\\', '/'),
-      stage: assignment.stage,
-      profile: assignment.profile,
-      gateId: assignment.gateId,
-    };
-    if (ids.has(normalized.id) || paths.has(normalized.path)) {
-      throw new Error(`Duplicate ${label} stage assignment: ${normalized.id}`);
-    }
-    ids.add(normalized.id);
-    paths.add(normalized.path);
-    return normalized;
-  });
+const seed = JSON.parse(
+  fs.readFileSync(`${taskRoot}/phase-0/evidence/001t-stage-policy-seed.json`, 'utf8'),
+);
+const { sha256: policySha256, ...policyPayload } = seed.policy ?? {};
+if (!seed.policy?.version ||
+    !/^[a-f0-9]{64}$/i.test(policySha256 ?? '') ||
+    sha256(policyPayload) !== policySha256) {
+  throw new Error('Invalid 001T policy identity or checksum');
 }
-const mergedById = new Map();
-const mergedPathOwners = new Map();
-for (const phase of ['A', 'B', 'C', 'D', 'E', 'F', 'G']) {
+const gateStages = new Map((seed.gates ?? []).map(({ id, stage }) => [id, stage]));
+const seedGates = new Map((seed.gates ?? []).map((gate) => [gate.id, gate]));
+if (
+  seedGates.size !== 8 ||
+  [...seedGates.values()].some(
+    ({ path, contentSha256 }) =>
+      !path || !/^[a-f0-9]{64}$/.test(contentSha256 ?? ""),
+  )
+) {
+  throw new Error("001T gate identity/content checksums are incomplete");
+}
+const seenSeedGates = new Set();
+function validateAssignment(assignment, label, policyVersion, finalRecord = false) {
+  const fields = finalRecord ? finalAssignmentFields : assignmentFields;
+  if (!assignment || !exactKeys(assignment, fields)) {
+    throw new Error(`Invalid ${label} assignment fields`);
+  }
+  if (assignment.policyVersion !== policyVersion ||
+      !Number.isInteger(assignment.stage) ||
+      assignment.stage < 0 ||
+      assignment.stage > 7 ||
+      typeof assignment.profile !== 'string' ||
+      !assignment.profile.trim() ||
+      typeof assignment.gateId !== 'string' ||
+      !assignment.gateId.trim() ||
+      typeof assignment.rationale !== 'string' ||
+      !assignment.rationale.trim() ||
+      gateStages.get(assignment.gateId) !== assignment.stage) {
+    throw new Error(`Invalid ${label} assignment`);
+  }
+  if (finalRecord &&
+      (typeof assignment.ticketId !== 'string' ||
+       !assignment.ticketId ||
+       typeof assignment.path !== 'string' ||
+       assignment.path !== normalize(assignment.path))) {
+    throw new Error(`Invalid ${label} final identity`);
+  }
+}
+function stagePayload(assignment) {
+  return {
+    policyVersion: assignment.policyVersion,
+    stage: assignment.stage,
+    profile: assignment.profile,
+    gateId: assignment.gateId,
+    rationale: assignment.rationale,
+  };
+}
+function validateOperation(operation, label, policyVersion) {
+  if (!operationNames.includes(operation?.operation) ||
+      typeof operation.ticketId !== 'string' ||
+      !operation.ticketId ||
+      typeof operation.path !== 'string' ||
+      operation.path !== normalize(operation.path)) {
+    throw new Error(`Invalid ${label} operation identity`);
+  }
+  const fields = [...operationFields];
+  if (operation.operation === 'move') {
+    fields.push('sourcePath');
+    if (typeof operation.sourcePath !== 'string' ||
+        operation.sourcePath !== normalize(operation.sourcePath) ||
+        operation.sourcePath === operation.path) {
+      throw new Error(`Invalid ${label} move paths`);
+    }
+  } else if (operation.operation === 'remove') {
+    const hasReplacement = typeof operation.replacementTicketId === 'string' &&
+      operation.replacementTicketId.trim();
+    const hasNoReplacement = typeof operation.noReplacementReason === 'string' &&
+      operation.noReplacementReason.trim();
+    if (Boolean(hasReplacement) === Boolean(hasNoReplacement)) {
+      throw new Error(`${label} remove needs one replacement disposition`);
+    }
+    fields.push(hasReplacement ? 'replacementTicketId' : 'noReplacementReason');
+  }
+  if (!exactKeys(operation, fields)) throw new Error(`Invalid ${label} operation fields`);
+  validateAssignment(operation.stageAssignment, `${label} operation`, policyVersion);
+}
+const childOperationLedgerSha256 = {};
+const childStageAssignmentLedgerSha256 = {};
+const perPhaseDispositionCounts = {};
+const mergedOperations = [];
+const operationById = new Map();
+const activeOperationPathOwners = new Map();
+const mergedAssignments = [];
+const assignmentById = new Map();
+const assignmentByPath = new Map();
+const operationOccurrences = new Map();
+let sourceTicketCount = 0;
+let classifiedSourceTicketCount = 0;
+let evidenceRowCount = 0;
+for (const phase of phases) {
   const key = phase.toLowerCase();
-  const path = `docs/sprints/001-agent-db-canonical-implementation/evidence/001v-${key}-phase-${key}-reconciliation.md`;
-  const summary = readSummary(path);
+  const localPrefix = `${taskRoot}/phase-${key}/`;
+  const evidencePath = `${evidenceRoot}/001v-${key}-phase-${key}-reconciliation.md`;
+  const summary = readSummary(evidencePath);
   if (summary.phase !== phase ||
       summary.sourceTicketCount !== summary.classifiedSourceTicketCount ||
+      summary.policyVersion !== seed.policy.version ||
+      summary.policySha256 !== policySha256 ||
+      summary.evidenceRowCount !== summary.operationCount ||
+      !Array.isArray(summary.operations) ||
+      summary.operations.length !== summary.operationCount ||
+      summary.unassignedOperationCount !== 0 ||
+      summary.operationConflictCount !== 0 ||
+      summary.operationLedgerSha256 !== sha256(summary.operations) ||
+      summary.finalTicketCount !== summary.stageAssignmentCount ||
+      !Array.isArray(summary.stageAssignments) ||
+      summary.stageAssignments.length !== summary.stageAssignmentCount ||
+      summary.unassignedStageAssignmentCount !== 0 ||
+      summary.stageAssignmentConflictCount !== 0 ||
+      summary.stageAssignmentLedgerSha256 !== sha256(summary.stageAssignments) ||
       summary.unassignedBlockingMismatchCount !== 0) {
     throw new Error(`Incomplete ${phase} evidence`);
   }
-  for (const name of ['keep', 'rewrite', 'move', 'remove', 'new']) {
-    if (!Number.isInteger(summary.dispositionCounts[name])) {
-      throw new Error(`Missing ${phase} disposition ${name}`);
+  const operationOrder = [...summary.operations].sort((left, right) =>
+    [normalize(left.path), left.ticketId, left.operation].join('\0')
+      .localeCompare([normalize(right.path), right.ticketId, right.operation].join('\0')));
+  const assignmentOrder = [...summary.stageAssignments].sort((left, right) =>
+    [normalize(left.path), left.ticketId].join('\0')
+      .localeCompare([normalize(right.path), right.ticketId].join('\0')));
+  if (JSON.stringify(operationOrder) !== JSON.stringify(summary.operations) ||
+      JSON.stringify(assignmentOrder) !== JSON.stringify(summary.stageAssignments)) {
+    throw new Error(`Phase ${phase} ledgers are not in deterministic order`);
+  }
+  for (const name of operationNames) {
+    const actual = summary.operations.filter(({ operation }) => operation === name).length;
+    if (!Number.isInteger(summary.dispositionCounts?.[name]) ||
+        summary.dispositionCounts[name] !== actual) {
+      throw new Error(`Invalid ${phase} disposition count ${name}`);
     }
   }
-  for (const assignment of validateAssignments(summary, `Phase ${phase}`)) {
-    const existing = mergedById.get(assignment.id);
-    if (existing && JSON.stringify(existing) !== JSON.stringify(assignment)) {
-      throw new Error(`Conflicting child stage assignment for ${assignment.id}`);
+  sourceTicketCount += summary.sourceTicketCount;
+  classifiedSourceTicketCount += summary.classifiedSourceTicketCount;
+  evidenceRowCount += summary.operationCount;
+  childOperationLedgerSha256[`001V-${phase}`] = summary.operationLedgerSha256;
+  childStageAssignmentLedgerSha256[`001V-${phase}`] =
+    summary.stageAssignmentLedgerSha256;
+  perPhaseDispositionCounts[phase] = summary.dispositionCounts;
+  const childOperationIds = new Set();
+  const childFinalById = new Map();
+  for (const assignment of summary.stageAssignments) {
+    validateAssignment(assignment, `Phase ${phase} final`, summary.policyVersion, true);
+    if (!assignment.path.startsWith(localPrefix) ||
+        childFinalById.has(assignment.ticketId) ||
+        assignmentById.has(assignment.ticketId) ||
+        assignmentByPath.has(assignment.path)) {
+      throw new Error(`Conflicting Phase ${phase} final assignment ${assignment.ticketId}`);
     }
-    const pathOwner = mergedPathOwners.get(assignment.path);
-    if (pathOwner && pathOwner !== assignment.id) {
-      throw new Error(`Conflicting child stage path ${assignment.path}`);
+    childFinalById.set(assignment.ticketId, assignment);
+    assignmentById.set(assignment.ticketId, assignment);
+    assignmentByPath.set(assignment.path, assignment.ticketId);
+    mergedAssignments.push(assignment);
+  }
+  for (const operation of summary.operations) {
+    validateOperation(operation, `Phase ${phase} ${operation?.ticketId}`, summary.policyVersion);
+    const seedGate = seedGates.get(operation.ticketId);
+    if (seedGate) {
+      const gatePath = normalize(seedGate.path);
+      const currentContentSha256 = crypto
+        .createHash("sha256")
+        .update(fs.readFileSync(gatePath))
+        .digest("hex");
+      if (
+        operation.operation !== "keep" ||
+        normalize(operation.path) !== gatePath ||
+        currentContentSha256 !== seedGate.contentSha256 ||
+        seenSeedGates.has(operation.ticketId)
+      ) {
+        throw new Error(`001V modified T-owned gate ${operation.ticketId}`);
+      }
+      seenSeedGates.add(operation.ticketId);
     }
-    mergedById.set(assignment.id, assignment);
-    mergedPathOwners.set(assignment.path, assignment.id);
+    if (childOperationIds.has(operation.ticketId)) {
+      throw new Error(`Duplicate Phase ${phase} operation ${operation.ticketId}`);
+    }
+    childOperationIds.add(operation.ticketId);
+    const occurrences = operationOccurrences.get(operation.ticketId) ?? [];
+    occurrences.push(phase);
+    operationOccurrences.set(operation.ticketId, occurrences);
+    if (operation.operation === 'move') {
+      if (!operation.sourcePath.startsWith(localPrefix) &&
+          !operation.path.startsWith(localPrefix)) {
+        throw new Error(`Phase ${phase} does not own move ${operation.ticketId}`);
+      }
+    } else if (!operation.path.startsWith(localPrefix)) {
+      throw new Error(`Phase ${phase} does not own operation ${operation.ticketId}`);
+    }
+    const localFinal = childFinalById.get(operation.ticketId);
+    if (operation.operation === 'remove') {
+      if (localFinal) {
+        throw new Error(`Removed Phase ${phase} ticket is still final: ${operation.ticketId}`);
+      }
+    } else if (operation.path.startsWith(localPrefix) &&
+               (!localFinal ||
+                localFinal.path !== operation.path ||
+                JSON.stringify(stagePayload(localFinal)) !==
+                  JSON.stringify(stagePayload(operation.stageAssignment)))) {
+      throw new Error(`Phase ${phase} operation/final mismatch ${operation.ticketId}`);
+    }
+    const existing = operationById.get(operation.ticketId);
+    if (existing) {
+      if (operation.operation !== 'move' ||
+          existing.operation !== 'move' ||
+          JSON.stringify(existing) !== JSON.stringify(operation)) {
+        throw new Error(`Conflicting child operation for ${operation.ticketId}`);
+      }
+    } else {
+      operationById.set(operation.ticketId, operation);
+      mergedOperations.push(operation);
+    }
+    if (operation.operation !== 'remove') {
+      const owner = activeOperationPathOwners.get(operation.path);
+      if (owner && owner !== operation.ticketId) {
+        throw new Error(`Conflicting active operation path ${operation.path}`);
+      }
+      activeOperationPathOwners.set(operation.path, operation.ticketId);
+    }
+  }
+  for (const [ticketId, assignment] of childFinalById) {
+    const operation = summary.operations.find((candidate) =>
+      candidate.ticketId === ticketId &&
+      candidate.operation !== 'remove' &&
+      candidate.path === assignment.path);
+    if (!operation) throw new Error(`Final Phase ${phase} ticket lacks an operation: ${ticketId}`);
+  }
+}
+if (seenSeedGates.size !== seedGates.size) {
+  const missing = [...seedGates.keys()].filter((id) => !seenSeedGates.has(id));
+  throw new Error(`001V gate keep coverage is incomplete: ${missing.join(", ")}`);
+}
+for (const operation of mergedOperations) {
+  const occurrences = operationOccurrences.get(operation.ticketId) ?? [];
+  if (operation.operation === 'move') {
+    const sourceMatch = operation.sourcePath.match(/\/phase-([a-g])\//);
+    const targetMatch = operation.path.match(/\/phase-([a-g])\//);
+    if (!sourceMatch || !targetMatch) {
+      throw new Error(`Move path lacks phase ownership ${operation.ticketId}`);
+    }
+    const owners = [...new Set([sourceMatch[1].toUpperCase(), targetMatch[1].toUpperCase()])];
+    if (JSON.stringify([...occurrences].sort()) !== JSON.stringify([...owners].sort())) {
+      throw new Error(`Move source/target evidence mismatch ${operation.ticketId}`);
+    }
+  } else if (occurrences.length !== 1) {
+    throw new Error(`Operation has conflicting child owners ${operation.ticketId}`);
+  }
+}
+for (const operation of mergedOperations) {
+  const assignment = assignmentById.get(operation.ticketId);
+  if (operation.operation === 'remove') {
+    if (assignment) throw new Error(`Removed ticket has final assignment ${operation.ticketId}`);
+    if (operation.replacementTicketId &&
+        !assignmentById.has(operation.replacementTicketId)) {
+      throw new Error(`Missing replacement assignment ${operation.replacementTicketId}`);
+    }
+    continue;
+  }
+  if (!assignment ||
+      assignment.path !== operation.path ||
+      JSON.stringify(stagePayload(assignment)) !==
+        JSON.stringify(stagePayload(operation.stageAssignment))) {
+    throw new Error(`Merged operation/final mismatch ${operation.ticketId}`);
+  }
+}
+for (const [ticketId, assignment] of assignmentById) {
+  const operation = operationById.get(ticketId);
+  if (!operation ||
+      operation.operation === 'remove' ||
+      operation.path !== assignment.path) {
+    throw new Error(`Final ticket lacks merged operation ${ticketId}`);
+  }
+}
+const discoveredById = new Map();
+const discoveredByPath = new Map();
+function discover(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = nodePath.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      discover(file);
+      continue;
+    }
+    if (!entry.isFile() || entry.name === 'README.md' || !entry.name.endsWith('.md')) continue;
+    const heading = fs.readFileSync(file, 'utf8').match(/^#\s+([A-G]-(?:[A-Z]+-)?\d{3}):/m);
+    if (!heading) throw new Error(`Cannot read ticket ID from ${file}`);
+    const ticketId = heading[1];
+    const relativePath = normalize(nodePath.relative('.', file));
+    if (discoveredById.has(ticketId) || discoveredByPath.has(relativePath)) {
+      throw new Error(`Duplicate final ticket ${ticketId}`);
+    }
+    discoveredById.set(ticketId, relativePath);
+    discoveredByPath.set(relativePath, ticketId);
+  }
+}
+for (const phase of phases) discover(`${taskRoot}/phase-${phase.toLowerCase()}`);
+if (discoveredById.size !== mergedAssignments.length) {
+  throw new Error('Merged assignment count does not cover the discovered final tree');
+}
+for (const [ticketId, file] of discoveredById) {
+  if (assignmentById.get(ticketId)?.path !== file) {
+    throw new Error(`Missing or stale final assignment ${ticketId}`);
+  }
+}
+for (const assignment of mergedAssignments) {
+  if (discoveredByPath.get(assignment.path) !== assignment.ticketId) {
+    throw new Error(`Assignment points to a nonexistent final ticket ${assignment.ticketId}`);
   }
 }
 const aggregate = readSummary(
-  'docs/sprints/001-agent-db-canonical-implementation/evidence/001v-implementation-ticket-reconciliation.md',
+  `${evidenceRoot}/001v-implementation-ticket-reconciliation.md`,
 );
-const aggregateAssignments = validateAssignments(aggregate, 'Aggregate 001V');
-if (JSON.stringify(aggregate.phases) !== JSON.stringify(['A', 'B', 'C', 'D', 'E', 'F', 'G']) ||
+if (JSON.stringify(aggregate.phases) !== JSON.stringify(phases) ||
+    JSON.stringify(aggregate.mergeOrder) !== JSON.stringify(mergeOrder) ||
+    JSON.stringify(aggregate.handoffs) !== JSON.stringify(handoffs) ||
+    aggregate.policyVersion !== seed.policy.version ||
+    aggregate.policySha256 !== policySha256 ||
+    aggregate.sourceTicketCount !== sourceTicketCount ||
+    aggregate.classifiedSourceTicketCount !== classifiedSourceTicketCount ||
     aggregate.sourceTicketCount !== aggregate.classifiedSourceTicketCount ||
+    aggregate.evidenceRowCount !== evidenceRowCount ||
+    aggregate.operationCount !== mergedOperations.length ||
+    aggregate.unassignedOperationCount !== 0 ||
+    aggregate.operationConflictCount !== 0 ||
+    aggregate.finalTicketCount !== discoveredById.size ||
+    aggregate.stageAssignmentCount !== mergedAssignments.length ||
+    aggregate.unassignedStageAssignmentCount !== 0 ||
+    aggregate.stageAssignmentConflictCount !== 0 ||
+    aggregate.unassignedBlockingMismatchCount !== 0 ||
     aggregate.completeCoverage !== true ||
+    aggregate.completeOperationCoverage !== true ||
     aggregate.completeStageAssignmentCoverage !== true ||
-    aggregate.finalTicketCount !== mergedById.size ||
-    aggregate.unassignedBlockingMismatchCount !== 0) {
+    JSON.stringify(aggregate.childOperationLedgerSha256) !==
+      JSON.stringify(childOperationLedgerSha256) ||
+    JSON.stringify(aggregate.childStageAssignmentLedgerSha256) !==
+      JSON.stringify(childStageAssignmentLedgerSha256) ||
+    JSON.stringify(aggregate.perPhaseDispositionCounts) !==
+      JSON.stringify(perPhaseDispositionCounts) ||
+    JSON.stringify(aggregate.operations) !== JSON.stringify(mergedOperations) ||
+    JSON.stringify(aggregate.stageAssignments) !== JSON.stringify(mergedAssignments)) {
   throw new Error('Aggregate 001V coverage failed');
 }
-if (aggregateAssignments.length !== mergedById.size) {
-  throw new Error('Aggregate 001V stage-assignment coverage failed');
-}
-for (const assignment of aggregateAssignments) {
-  if (JSON.stringify(mergedById.get(assignment.id)) !== JSON.stringify(assignment)) {
-    throw new Error(`Aggregate stage-assignment mismatch for ${assignment.id}`);
+for (const name of operationNames) {
+  const actual = mergedOperations.filter(({ operation }) => operation === name).length;
+  if (!Number.isInteger(aggregate.dispositionCounts?.[name]) ||
+      aggregate.dispositionCounts[name] !== actual) {
+    throw new Error(`Invalid aggregate disposition count ${name}`);
   }
+}
+if (aggregate.operationLedgerSha256 !== sha256(aggregate.operations) ||
+    aggregate.stageAssignmentLedgerSha256 !== sha256(aggregate.stageAssignments)) {
+  throw new Error('Aggregate ledger checksum failed');
+}
+const mergedLedgerPayload = {
+  policyVersion: aggregate.policyVersion,
+  policySha256: aggregate.policySha256,
+  mergeOrder: aggregate.mergeOrder,
+  childOperationLedgerSha256: aggregate.childOperationLedgerSha256,
+  childStageAssignmentLedgerSha256: aggregate.childStageAssignmentLedgerSha256,
+  operations: aggregate.operations,
+  stageAssignments: aggregate.stageAssignments,
+  handoffs: aggregate.handoffs,
+};
+if (aggregate.mergedLedgerSha256 !== sha256(mergedLedgerPayload)) {
+  throw new Error('Aggregate merged-ledger checksum failed');
 }
 '@ | node
 if ($LASTEXITCODE -ne 0) { throw 'Aggregate 001V evidence validation failed.' }

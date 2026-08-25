@@ -226,8 +226,17 @@ candidate code.
 ## Acceptance commands
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+
 node --test scripts/sprint-dag/factory-adapter.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Factory-adapter tests failed.' }
+
 node --test scripts/factory/factory-contract.test.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Factory contract tests failed.' }
+
 actionlint .github/workflows/sprint-task-worker.yml
+if ($LASTEXITCODE -ne 0) { throw 'Worker workflow lint failed.' }
+
 actionlint .github/workflows/codex-factory.yml .github/workflows/pr-validation.yml
+if ($LASTEXITCODE -ne 0) { throw 'Factory or PR-validation workflow lint failed.' }
 ```
