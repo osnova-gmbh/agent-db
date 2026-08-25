@@ -256,8 +256,19 @@ if ($LASTEXITCODE -ne 0) { throw '001R removal/link validation failed.' }
 ```powershell
 $report = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001r-agent-removal-map.json' -Raw | ConvertFrom-Json
 $files = @($report.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
-pnpm exec prettier --check $files
-if ($LASTEXITCODE -ne 0) { throw 'Prettier check failed for 001R outputs.' }
+if ($files.Count -eq 0) { throw '001R did not record any files to format-check.' }
+for ($offset = 0; $offset -lt $files.Count; $offset += 20) {
+  $last = [Math]::Min($offset + 19, $files.Count - 1)
+  $batch = @($files[$offset..$last])
+  & pnpm exec prettier --check @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Prettier check failed for 001R output batch beginning at index $offset."
+  }
+  & git diff --check -- @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Whitespace validation failed for 001R output batch beginning at index $offset."
+  }
+}
 ```
 
 ## Handoff evidence

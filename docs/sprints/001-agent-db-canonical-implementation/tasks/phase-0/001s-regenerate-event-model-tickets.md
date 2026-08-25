@@ -132,8 +132,10 @@ from Q's `nextUnusedByKind` frontier. Fail if the current tree differs from Q's
 occupied set or if any candidate collides. Allocate new Phase A IDs from a
 fresh current-tree inventory. Freeze every allocation before creating its
 file and record `phaseBAllocationResult` with `allocatedIdsByKind` plus the
-advanced `nextUnusedByKind`. New QA, FR, NFR, DEC, or PRO IDs are not permitted
-in this ticket.
+advanced `nextUnusedByKind`. Both objects preserve Q's ordered kind keys;
+untouched kinds use an empty allocation array and retain Q's frontier. Allocated
+IDs are contiguous from Q's frontier. New QA, FR, NFR, DEC, or PRO IDs are not
+permitted in this ticket.
 
 001S must not edit:
 
@@ -197,6 +199,9 @@ in this ticket.
 - [ ] `B-036` has a recorded post-Q `edit` or `rename` operation and depends on
       the canonical stream-schema, append, encoding, and stream-head tickets
       without changing its publication/run/execution semantics.
+- [ ] The owned event-ticket subgraph is acyclic, and every dependency edge
+      whose two endpoints are owned by `001S` has one reciprocal `unlocks`
+      declaration.
 - [ ] S evidence consumes the exact checksummed Q allocation map and every new
       Phase B ID advances Q's recorded next-unused frontier without collision.
 - [ ] No Q-owned file outside transferred `B-036` and no R/T/U-owned file was
@@ -240,20 +245,61 @@ const allocationResult = report.phaseBAllocationResult;
 if (!allocationResult?.allocatedIdsByKind || !allocationResult?.nextUnusedByKind) {
   throw new Error("001S is missing its Phase B allocation result.");
 }
-for (const [kind, ids] of Object.entries(allocationResult.allocatedIdsByKind)) {
+const qKinds = Object.keys(qReport.phaseBAllocation.occupiedIdsByKind);
+if (
+  JSON.stringify(Object.keys(allocationResult.allocatedIdsByKind)) !==
+    JSON.stringify(qKinds) ||
+  JSON.stringify(Object.keys(allocationResult.nextUnusedByKind)) !==
+    JSON.stringify(qKinds)
+) {
+  throw new Error("001S allocation result must preserve every ordered Q kind.");
+}
+const idPrefixByKind = {
+  API: "B-API-",
+  CMD: "B-CMD-",
+  DB: "B-DB-",
+  DEC: "B-DEC-",
+  FR: "B-FR-",
+  INT: "B-",
+  PRO: "B-PRO-",
+  QA: "B-QA-",
+};
+const ordinal = (id, kind) => {
+  const prefix = idPrefixByKind[kind];
+  if (!prefix || !id.startsWith(prefix)) {
+    throw new Error(`001S has an invalid ${kind} identity: ${id}`);
+  }
+  const value = id.slice(prefix.length);
+  if (!/^\d{3}$/.test(value)) {
+    throw new Error(`001S has an invalid ${kind} ordinal: ${id}`);
+  }
+  return Number(value);
+};
+const expectedId = (kind, value) =>
+  `${idPrefixByKind[kind]}${String(value).padStart(3, "0")}`;
+for (const kind of qKinds) {
+  const ids = allocationResult.allocatedIdsByKind[kind];
   const qOccupied = qReport.phaseBAllocation.occupiedIdsByKind[kind] ?? [];
   const qNext = qReport.phaseBAllocation.nextUnusedByKind[kind];
-  if (!Array.isArray(ids) || new Set(ids).size !== ids.length) {
+  if (
+    !Array.isArray(ids) ||
+    new Set(ids).size !== ids.length ||
+    JSON.stringify(ids) !== JSON.stringify([...ids].sort())
+  ) {
     throw new Error(`001S has duplicate or invalid Phase B IDs for ${kind}.`);
   }
   if (ids.some((id) => qOccupied.includes(id))) {
     throw new Error(`001S reused a Q-occupied Phase B ID for ${kind}.`);
   }
-  if (ids.length > 0 && ids[0] !== qNext) {
-    throw new Error(`001S allocation for ${kind} did not start at ${qNext}.`);
+  const start = ordinal(qNext, kind);
+  const expectedIds = Array.from({ length: ids.length }, (_, index) =>
+    expectedId(kind, start + index),
+  );
+  if (JSON.stringify(ids) !== JSON.stringify(expectedIds)) {
+    throw new Error(`001S allocation for ${kind} is not contiguous from ${qNext}.`);
   }
   const next = allocationResult.nextUnusedByKind[kind];
-  if (typeof next !== "string" || qOccupied.includes(next) || ids.includes(next)) {
+  if (next !== expectedId(kind, start + ids.length)) {
     throw new Error(`001S has an invalid advanced frontier for ${kind}: ${next}`);
   }
 }
@@ -275,6 +321,33 @@ if (
   JSON.stringify([...newPhaseBIds].sort())
 ) {
   throw new Error("001S Phase B allocation result does not match new tickets.");
+}
+const phaseBDirectory =
+  "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b";
+const currentPhaseBIds = fs
+  .readdirSync(phaseBDirectory, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isFile() && entry.name !== "README.md" && entry.name.endsWith(".md"),
+  )
+  .map((entry) => {
+    const file = path.join(phaseBDirectory, entry.name);
+    const id = fs
+      .readFileSync(file, "utf8")
+      .match(/^#\s+(B-(?:[A-Z]+-)?\d{3}):/m)?.[1];
+    if (!id) throw new Error(`001S cannot read a Phase B ticket identity: ${file}`);
+    return id;
+  })
+  .sort();
+const expectedPhaseBIds = [
+  ...Object.values(qReport.phaseBAllocation.occupiedIdsByKind).flat(),
+  ...allocatedPhaseBIds,
+].sort();
+if (
+  JSON.stringify(currentPhaseBIds) !== JSON.stringify(expectedPhaseBIds) ||
+  new Set(currentPhaseBIds).size !== currentPhaseBIds.length
+) {
+  throw new Error("001S final Phase B identity inventory differs from Q plus S.");
 }
 const expected = [
   ...Array.from({ length: 8 }, (_, index) => `A-${String(index + 69).padStart(3, "0")}`),
@@ -324,6 +397,64 @@ for (const token of required) {
     throw new Error(`001S outputs do not cover required token: ${token}`);
   }
 }
+const ownedTickets = new Map();
+for (const file of changed) {
+  const contents = fs.readFileSync(path.resolve(file), "utf8");
+  const id = contents.match(/^#\s+([A-G](?:-[A-Z]+)?-\d{3}):/m)?.[1];
+  if (!id || ownedTickets.has(id)) {
+    throw new Error(`001S has a missing or duplicate ticket identity at ${file}.`);
+  }
+  const idsFrom = (label) => {
+    const value =
+      contents.match(new RegExp(`^\\*\\*${label}:\\*\\*\\s*(.*)$`, "m"))?.[1] ??
+      "";
+    return [...value.matchAll(/`([A-G](?:-[A-Z]+)?-\d{3})`/g)].map(
+      (match) => match[1],
+    );
+  };
+  ownedTickets.set(id, {
+    dependencies: idsFrom("Dependencies"),
+    unlocks: idsFrom("Unlocks"),
+  });
+}
+for (const [id, ticket] of ownedTickets) {
+  for (const dependency of ticket.dependencies.filter((value) =>
+    ownedTickets.has(value),
+  )) {
+    if (!ownedTickets.get(dependency).unlocks.includes(id)) {
+      throw new Error(`${dependency} does not declare its 001S dependent ${id}.`);
+    }
+  }
+  for (const dependent of ticket.unlocks.filter((value) =>
+    ownedTickets.has(value),
+  )) {
+    if (!ownedTickets.get(dependent).dependencies.includes(id)) {
+      throw new Error(`${id} declares ${dependent} without a reciprocal dependency.`);
+    }
+  }
+}
+const visitState = new Map();
+const stack = [];
+const visit = (id) => {
+  if (visitState.get(id) === "visiting") {
+    throw new Error(
+      `001S dependency cycle: ${[...stack.slice(stack.indexOf(id)), id].join(
+        " -> ",
+      )}`,
+    );
+  }
+  if (visitState.get(id) === "visited") return;
+  visitState.set(id, "visiting");
+  stack.push(id);
+  for (const dependency of ownedTickets
+    .get(id)
+    .dependencies.filter((value) => ownedTickets.has(value))) {
+    visit(dependency);
+  }
+  stack.pop();
+  visitState.set(id, "visited");
+};
+for (const id of ownedTickets.keys()) visit(id);
 const ag = report.operations.filter(({ path: file }) =>
   /\/phase-[a-g]\//i.test(file.replaceAll("\\", "/")),
 );
@@ -338,8 +469,19 @@ if ($LASTEXITCODE -ne 0) { throw '001S event-ticket validation failed.' }
 ```powershell
 $report = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001s-event-ticket-map.json' -Raw | ConvertFrom-Json
 $files = @($report.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
-pnpm exec prettier --check $files
-if ($LASTEXITCODE -ne 0) { throw 'Prettier check failed for 001S outputs.' }
+if ($files.Count -eq 0) { throw '001S did not record any files to format-check.' }
+for ($offset = 0; $offset -lt $files.Count; $offset += 20) {
+  $last = [Math]::Min($offset + 19, $files.Count - 1)
+  $batch = @($files[$offset..$last])
+  & pnpm exec prettier --check @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Prettier check failed for 001S output batch beginning at index $offset."
+  }
+  & git diff --check -- @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Whitespace validation failed for 001S output batch beginning at index $offset."
+  }
+}
 ```
 
 ## Handoff evidence
