@@ -6,6 +6,8 @@
 
 Every row links to one task file. Leaf tickets are independently assignable. `integration` and `coordination` tickets aggregate their required child tickets and must not duplicate child work. Leaf tasks may run in parallel after their dependencies are complete while they do not claim the same migration, contract source, or shared fixture.
 
+**Execution-phase override:** `B-FR-019` remains registered in Phase B but declares `executionPhase: C` because it depends on `C-041`.
+
 | Ticket | Kind | Optional | Title | Parent |
 | --- | --- | --- | --- | --- |
 | [`B-001`](b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md) | `integration` | no | Create versioned `case_types` with object type, state schema, state machine, completion policy, defaults, and module binding | — |

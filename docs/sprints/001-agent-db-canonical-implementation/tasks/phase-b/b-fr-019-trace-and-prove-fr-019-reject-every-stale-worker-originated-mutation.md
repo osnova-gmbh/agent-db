@@ -1,6 +1,7 @@
 # B-FR-019: Trace and prove FR-019: Reject every stale worker-originated mutation
 
 **Phase:** B — Cases and shared work  
+**Execution phase:** C (`executionPhase: C` override)
 **Track:** Functional requirements: Work and coordination  
 **Kind:** `requirement-verification`  
 **Optional:** `no`  
