@@ -1,12 +1,13 @@
 # Sprint 001: AgentDb canonical implementation
 
 **Status:** Ready for execution planning  
-**Normative source:** [`docs/agent-db/agent.db -- full spec.md`](../agent-db/agent.db%20--%20full%20spec.md), version `1.0-draft`, consolidated 2026-08-23  
+**Normative source:** [`docs/normative/012-agent-db.md`](../../normative/012-agent-db.md), version `1.0-draft`, consolidated 2026-08-23\
+**Excerpt references:** Section and line references in ticket excerpts target the consolidated specification and may need reverification.\
 **Goal:** Deliver the complete AgentDb canonical specification through small, dependency-ordered tasks without changing its identities, invariants, lifecycles, boundaries, or seven-phase roadmap.  
 **Duration:** Multi-release master sprint. This scope is intentionally not presented as one two-week commitment. Each phase must be capacity-planned into one or more time-boxed execution sprints with 20% contingency.  
 **Owner:** Unassigned  
-**Executable tickets:** [908 detailed per-task files, grouped by phases A–G](001-agent-db-canonical-implementation/tasks/README.md)  
-**Architecture contract:** [AgentDb package boundaries, contracts, and dependency rules](001-agent-db-canonical-implementation/architecture-boundaries.md)
+**Executable tickets:** [908 detailed per-task files, grouped by phases A–G](tasks/README.md)\
+**Architecture contract:** [AgentDb package boundaries, contracts, and dependency rules](architecture-boundaries.md)
 
 ## How to use this backlog
 
