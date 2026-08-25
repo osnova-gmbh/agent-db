@@ -23,29 +23,15 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L2271: ### 20.3 Platform and identity tables
-> L2272:
-> L2273: | Table | Purpose |
-> L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
-> L2276: | `tenants` | Isolation and ownership boundary |
-> L2277: | `organizations` | Business hierarchy inside a tenant |
-> L2278: | `workspaces` | Collaboration/domain scopes |
-> L2279: | `principals` | Users, agents, and services |
-> L2280: | `tenant_memberships` | Tenant role and lifecycle |
-> L2281: | `organization_memberships` | Organization-scoped role |
-> L2282: | `workspace_memberships` | Workspace-scoped role |
-> L2283: | `teams`, `team_memberships` | Group assignment |
-> L2284: | `agents` | Stable logical agents |
-> L2285: | `agent_versions` | Immutable executable/configuration versions |
-> L2286: | `resource_refs` | External-to-canonical identity mapping |
-> L2287: | `capabilities` | Namespaced operation capabilities |
-> L2288: | `capability_grants` | Scoped principal/agent authority |
-> L2289: | `tools`, `tool_versions` | Tool identity and immutable manifests |
-> L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
-> L2291: | `access_requests` | Purpose-bound requests for additional authority |
-> L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293:
+> L2835: ### 20.3 Platform and identity tables
+>
+> L2860: | `resource_refs` | External-to-canonical identity mapping |
+> L2861: | `capabilities` | Namespaced operation capabilities |
+> L2862: | `capability_grants` | Scoped principal/installation authority |
+> L2863: | `tools`, `tool_versions` | Tool identity and immutable manifests |
+> L2864: | `installation_tool_grants` | Scoped, versioned installation tool authority |
+> L2865: | `access_requests` | Purpose-bound requests for additional authority |
+> L2866: | `temporary_grants` | Approved expiring least-privilege grants |
 > L2643: ### 22.5 Access requests and temporary grants
 > L2644:
 > L2645: When a principal lacks required access, it may create an `access_request`

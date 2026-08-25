@@ -38,15 +38,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1032: - state-machine version;
 > L1033: - mutable-row version and timestamps.
 > L1034:
-> L1035: `task_assignments` records one or more accountable, responsible, reviewer, or
-> L1036: observer assignments to principals, agents, teams, or capability selectors,
-> L1037: with validity, assignment event, acceptance, and release. A task may retain a
-> L1038: single current accountable assignment in a read view, but `tasks` contains no
-> L1039: independently writable assignment duplicate. The assignment rows are
-> L1040: authoritative. Exactly one non-overlapping active `accountable` assignment is
-> L1041: allowed unless the task-kind contract explicitly declares plural
-> L1042: accountability; transfer occurs atomically under the case lock.
-> L1043:
+> L1454: `task_assignments` records one or more accountable, responsible, reviewer, or
+> L1455: observer assignments to principals, installations, teams, or capability
+> selectors,
+> L1456: with validity, assignment event, acceptance, and release. A task may retain a
+> L1457: single current accountable assignment in a read view, but `tasks` contains no
+> L1458: independently writable assignment duplicate. The assignment rows are
+> L1459: authoritative.
 > L2328: ### 20.6 Work and execution tables
 > L2329:
 > L2330: | Table | Purpose |

@@ -1,4 +1,4 @@
-# B-020: Create temporal `task_assignments` for principal, agent, team, and capability selectors
+# B-020: Create temporal `task_assignments` for principal, installation, team, and capability selectors
 
 **Phase:** B — Cases and shared work  
 **Track:** B.2 Tasks, assignments, dependencies, work, and executions  
@@ -12,7 +12,7 @@
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create temporal `task_assignments` for principal, agent, team, and capability selectors. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Coordinate and verify the required leaf artifacts for: Create temporal `task_assignments` for principal, installation, team, and capability selectors. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
 
 ## Why this ticket exists
 
@@ -37,21 +37,19 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1032: - state-machine version;
 > L1033: - mutable-row version and timestamps.
 > L1034:
-> L1035: `task_assignments` records one or more accountable, responsible, reviewer, or
-> L1036: observer assignments to principals, agents, teams, or capability selectors,
-> L1037: with validity, assignment event, acceptance, and release. A task may retain a
-> L1038: single current accountable assignment in a read view, but `tasks` contains no
-> L1039: independently writable assignment duplicate. The assignment rows are
-> L1040: authoritative. Exactly one non-overlapping active `accountable` assignment is
-> L1041: allowed unless the task-kind contract explicitly declares plural
-> L1042: accountability; transfer occurs atomically under the case lock.
-> L1043:
+> L1454: `task_assignments` records one or more accountable, responsible, reviewer, or
+> L1455: observer assignments to principals, installations, teams, or capability
+> selectors,
+> L1456: with validity, assignment event, acceptance, and release. A task may retain a
+> L1457: single current accountable assignment in a read view, but `tasks` contains no
+> L1458: independently writable assignment duplicate. The assignment rows are
+> L1459: authoritative.
 
 ## Scope
 
 ### In scope
 
-- Coordinate and verify: Create temporal `task_assignments` for principal, agent, team, and capability selectors.
+- Coordinate and verify: Create temporal `task_assignments` for principal, installation, team, and capability selectors.
 - The focused validation needed to prove: Assignment type, validity, acceptance, release, and attribution are preserved.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 

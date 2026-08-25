@@ -5,7 +5,7 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`A-051`](../phase-a/a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md)  
+**Dependencies:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`B-DB-023`](b-db-023-implement-publishers-definitions-and-immutable-agent-versions.md), [`B-DB-024`](b-db-024-implement-installations-deployments-pools-and-worker-identities.md)
 **Unlocks:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§12.1; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
@@ -28,9 +28,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1214: An execution is one agent-loop run, never the case itself. `executions` contains:
 > L1215:
 > L1216: - `id`, registered as a runtime object;
-> L1217: - tenant, case, optional task and work attempt;
-> L1218: - agent and immutable agent version;
-> L1219: - optional parent execution and session;
+> L1677: - tenant and non-null work attempt;
+> L1678: - inherited nullable case, task, and run IDs;
+> L1679: - inherited installation, deployment, pool, pool-worker/effective principal,
+> and immutable agent version;
+> L1681: - optional parent execution and session;
 > L1220: - mode: `execution` or `schema_planning`, plus the exact authorizing capability
 > L1221: grant;
 > L1222: - trigger and SDK-compatible status;

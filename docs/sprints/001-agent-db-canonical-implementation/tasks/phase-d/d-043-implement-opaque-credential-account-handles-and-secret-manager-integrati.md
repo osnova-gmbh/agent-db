@@ -22,21 +22,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L1868: ### 17.4 Tool and secret handling
-> L1869:
-> L1870: `tools`, immutable `tool_versions`, `capabilities`, and `agent_tool_grants`
-> L1871: record:
-> L1872:
-> L1873: - exact operation manifests and schemas;
-> L1874: - risk and side-effect class;
-> L1875: - idempotency and reconciliation support;
-> L1876: - secret-handle requirements;
-> L1877: - policy and approval requirements;
-> L1878: - scoped grant, validity, quota, and revocation.
-> L1879:
-> L1880: Secrets live in a secret manager or encrypted credential service. AgentDb stores
-> L1881: opaque handles and metadata, never ordinary plaintext tool tokens.
-> L1882:
+> L2368: ### 17.4 Tool and secret handling
+> L2369:
+> L2370: `tools`, immutable `tool_versions`, `capabilities`, and
+> L2371: `installation_tool_grants` record:
+> L2372:
+> L2373: - exact operation manifests and schemas;
+> L2374: - risk and side-effect class;
+> L2375: - idempotency and reconciliation support;
+> L2376: - secret-handle requirements;
+> L2377: - policy and approval requirements;
+> L2378: - scoped grant, validity, quota, and revocation.
+> L2379:
+> L2380: Secrets live in a secret manager or encrypted credential service. AgentDb stores
+> L2381: opaque handles and metadata, never ordinary plaintext tool tokens.
 > L2694: ### 22.8 Data protection
 > L2695:
 > L2696: - Secrets are external handles.

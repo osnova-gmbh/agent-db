@@ -5,7 +5,7 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md), [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
+**Dependencies:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`B-084`](../phase-b/b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md)
 **Unlocks:** [`A-087`](a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`A-091`](a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§§23.1, 24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -22,18 +22,19 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L2719: ### 23.1 Identity and objects
-> L2720:
-> L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723: `complete_tenant_deletion`;
-> L2724: - `register_principal`, `transition_principal`;
-> L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
-> L2726: - `grant_capability`, `revoke_capability`;
-> L2727: - `create_organization`, `transition_organization`;
-> L2728: - `create_workspace`, `transition_workspace`;
-> L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
-> L2730: - object and relationship queries filtered by effective access.
+> L3438: ### 23.1 Identity and objects
+> L3439:
+> L3440: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
+> L3441: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L3442: `complete_tenant_deletion`;
+> L3443: - `register_principal`, `transition_principal`;
+> L3444: - `sync_external_identity`, `accept_entitlement_snapshot`,
+> L3445: `accept_quota_policy_snapshot`;
+> L3446: - `grant_capability`, `revoke_capability`;
+> L3447: - `create_organization`, `transition_organization`;
+> L3448: - `create_workspace`, `transition_workspace`;
+> L3449: - `register_object`, `relate_objects`, `end_object_relationship`;
+> L3450: - object and relationship queries filtered by effective access.
 > L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
@@ -110,6 +111,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Acceptance criteria
 
 - [ ] Routes authenticate, authorize, validate, and never perform general table DML.
+- [ ] `/v1/agents` remains only the A-API-006 installation compatibility
+      projection and owns no table or write path.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

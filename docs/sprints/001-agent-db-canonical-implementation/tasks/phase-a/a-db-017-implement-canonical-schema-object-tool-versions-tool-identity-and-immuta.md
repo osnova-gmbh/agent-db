@@ -23,44 +23,25 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L1868: ### 17.4 Tool and secret handling
-> L1869:
-> L1870: `tools`, immutable `tool_versions`, `capabilities`, and `agent_tool_grants`
-> L1871: record:
-> L1872:
-> L1873: - exact operation manifests and schemas;
-> L1874: - risk and side-effect class;
-> L1875: - idempotency and reconciliation support;
-> L1876: - secret-handle requirements;
-> L1877: - policy and approval requirements;
-> L1878: - scoped grant, validity, quota, and revocation.
-> L1879:
-> L1880: Secrets live in a secret manager or encrypted credential service. AgentDb stores
-> L1881: opaque handles and metadata, never ordinary plaintext tool tokens.
-> L1882:
-> L2271: ### 20.3 Platform and identity tables
-> L2272:
-> L2273: | Table | Purpose |
-> L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
-> L2276: | `tenants` | Isolation and ownership boundary |
-> L2277: | `organizations` | Business hierarchy inside a tenant |
-> L2278: | `workspaces` | Collaboration/domain scopes |
-> L2279: | `principals` | Users, agents, and services |
-> L2280: | `tenant_memberships` | Tenant role and lifecycle |
-> L2281: | `organization_memberships` | Organization-scoped role |
-> L2282: | `workspace_memberships` | Workspace-scoped role |
-> L2283: | `teams`, `team_memberships` | Group assignment |
-> L2284: | `agents` | Stable logical agents |
-> L2285: | `agent_versions` | Immutable executable/configuration versions |
-> L2286: | `resource_refs` | External-to-canonical identity mapping |
-> L2287: | `capabilities` | Namespaced operation capabilities |
-> L2288: | `capability_grants` | Scoped principal/agent authority |
-> L2289: | `tools`, `tool_versions` | Tool identity and immutable manifests |
-> L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
-> L2291: | `access_requests` | Purpose-bound requests for additional authority |
-> L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293:
+> L2368: ### 17.4 Tool and secret handling
+> L2369:
+> L2370: `tools`, immutable `tool_versions`, `capabilities`, and
+> L2371: `installation_tool_grants` record:
+> L2372:
+> L2373: - exact operation manifests and schemas;
+> L2374: - risk and side-effect class;
+> L2375: - idempotency and reconciliation support;
+> L2376: - secret-handle requirements;
+> L2377: - policy and approval requirements;
+> L2378: - scoped grant, validity, quota, and revocation.
+> L2379:
+> L2380: Secrets live in a secret manager or encrypted credential service. AgentDb stores
+> L2381: opaque handles and metadata, never ordinary plaintext tool tokens.
+>
+> L2861: | `capabilities` | Namespaced operation capabilities |
+> L2862: | `capability_grants` | Scoped principal/installation authority |
+> L2863: | `tools`, `tool_versions` | Tool identity and immutable manifests |
+> L2864: | `installation_tool_grants` | Scoped, versioned installation tool authority |
 
 ## Scope
 

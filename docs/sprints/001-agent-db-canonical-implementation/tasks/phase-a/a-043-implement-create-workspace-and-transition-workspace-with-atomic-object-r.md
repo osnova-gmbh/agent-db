@@ -111,7 +111,8 @@ L586: `
 > L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
 > L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
-> L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
+> L3444: - `sync_external_identity`, `accept_entitlement_snapshot`,
+> L3445: `accept_quota_policy_snapshot`;
 > L2726: - `grant_capability`, `revoke_capability`;
 > L2727: - `create_organization`, `transition_organization`;
 > L2728: - `create_workspace`, `transition_workspace`;

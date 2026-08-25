@@ -1,140 +1,140 @@
-# A-API-006: Implement HTTP resource `/v1/agents`
+# A-API-006: Implement /v1/agents as the installation compatibility projection
 
-**Phase:** A — Executable foundation  
-**Track:** Required HTTP /v1 resources  
-**Kind:** `api-resource`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md), [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
-**Unlocks:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§§23.1, 24.2; §24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)
+**Phase:** A - Stage 2 publication and installation compatibility
+**Track:** Required HTTP `/v1` resources
+**Kind:** `api-resource`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Dependencies:** [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`B-084`](../phase-b/b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-API-005`](../phase-b/b-api-005-implement-publication-resources.md), [`B-API-006`](../phase-b/b-api-006-implement-installation-deployment-pool-and-worker-resources.md), [`B-CMD-034`](../phase-b/b-cmd-034-implement-publication-lifecycle-commands.md), [`B-CMD-035`](../phase-b/b-cmd-035-implement-installation-deployment-pool-and-worker-commands.md)
+**Unlocks:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.4-7.6, 21.1-21.3, 23.2, and 24.2-24.5
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+**Parent verification:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)
 
-## Objective
+## Description
 
-Implement HTTP resource `/v1/agents`. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement `/v1/agents` only as the specification 1.1 compatibility projection
+over global publication identity and tenant installation identity. The legacy
+`id` is `agent_installations.id`; it is not a definition ID, version ID,
+principal ID, alias, or row from an `agents` table.
 
-## Why this ticket exists
+Reads project canonical publication/installation rows. Every accepted write is
+translated to canonical publication or installation commands. The adapter owns
+no domain state, performs no direct domain SQL, and cannot become a second
+writer.
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+## Canonical basis
 
-## Canonical detail
+- Sections 7.4 through 7.6: global definitions/versions, tenant installations,
+  deployments/pools, and separate principal identity.
+- Sections 21.1 through 21.3: trusted request context, concurrency, and atomic
+  command/event/outbox behavior.
+- Section 23.2: publication, installation, and selected-version commands.
+- Sections 24.2 through 24.5: required resources, stable errors, and the exact
+  `/v1/agents` compatibility identity, response, write, and no-parallel-table
+  contract.
+- FR-004, FR-046, FR-049, FR-050, FR-063.
+- Resolved decisions 5, 12, and 13.
+- Design prohibitions 1 and 6.
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+## Compatibility identity and read projection
 
-> L2719: ### 23.1 Identity and objects
-> L2720:
-> L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723: `complete_tenant_deletion`;
-> L2724: - `register_principal`, `transition_principal`;
-> L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
-> L2726: - `grant_capability`, `revoke_capability`;
-> L2727: - `create_organization`, `transition_organization`;
-> L2728: - `create_workspace`, `transition_workspace`;
-> L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
-> L2730: - object and relationship queries filtered by effective access.
-> L2731:
-> L2732: Tenant commands are platform-administrator commands, never ordinary tenant
-> L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
-> L2734: catalog, grants, and default workspace idempotently before activation.
-> L2735: `replace_default_workspace` requires an active same-tenant workspace and
-> L2736: atomically changes the pointer. The prior default cannot be deleted while still
-> L2737: referenced, and a workspace containing live cases/objects must be migrated or
-> L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
-> L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740:
-> L2845: ### 24.2 Required `/v1` resources
-> L2846:
-> L2847: - `/v1/tenants` for standalone administration;
-> L2848: - `/v1/organizations`;
-> L2849: - `/v1/workspaces`;
-> L2850: - `/v1/objects` and relationships;
-> L2851: - `/v1/cases`, participants, transitions, state, completion, and timeline;
-> L2852: - `/v1/tasks`, dependencies, work, attempts, waits, signals, and decisions;
-> L2853: - `/v1/events`;
-> L2854: - `/v1/executions`, steps, calls, checkpoints, and trace;
-> L2855: - `/v1/context/items`, manifests, and compiled snapshots;
-> L2856: - `/v1/artifacts`;
-> L2857: - `/v1/communications`;
-> L2858: - `/v1/actions`;
-> L2859: - `/v1/queue/items`, claim, heartbeat, park, settlement, and watermarks;
-> L2860: - `/v1/evals` and `/v1/learnings`;
-> L2861: - `/v1/catalog`, `/v1/catalog/bundle`, modules, and schema-change requests;
-> L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
-> L2863: - `/v1/access-requests` and temporary grants;
-> L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865:
+The resource MUST return:
 
-## Scope
+- `id`: `agent_installations.id`, preserving the legacy compatibility field;
+- `definitionId`: `agent_definitions.id`;
+- `versionId`: the installation's selected immutable `agent_versions.id`;
+- `publisherKey`: the governing publisher's stable key;
+- `stableKey`: the stable definition key;
+- any additional generated compatibility fields explicitly derived from
+  canonical rows.
 
-### In scope
+Reads join only:
 
-- Implement HTTP resource `/v1/agents`.
-- The focused validation needed to prove: `/v1/agents` is represented in generated OpenAPI and SDK fixtures, authenticates and authorizes through transaction-local context, invokes only canonical commands/queries, applies effective-access filtering, and returns stable versioned errors.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+- `agent_definitions`;
+- `agent_versions`;
+- `agent_installations`;
+- the installation's same-tenant `principals` binding where principal data is
+  part of the compatibility shape.
 
-### Out of scope
+The projection MUST NOT synthesize an independent logical-agent lifecycle,
+mutable version record, or alternate stable identity.
 
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
+## Canonical write translation
 
-## Expected artifacts
+Compatibility writes MUST resolve to the canonical command families:
 
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+- definition registration: `register_agent_definition`;
+- immutable version publication: `publish_agent_version`;
+- tenant installation: `install_agent_definition`;
+- selected-version change: `select_installation_version`;
+- installation lifecycle change: `transition_agent_installation`.
 
-- Source model or route implementation in the package established by A-001.
-- Regenerated committed OpenAPI/JSON Schema/client fixtures affected by this task.
-- Focused contract and authorization tests.
+The adapter MUST:
 
-## Implementation steps
+1. use the standard authenticated command/query wrapper;
+2. preserve tenant, actor/effective principal, trace/correlation, idempotency,
+   and concurrency inputs;
+3. invoke the relevant canonical command without writing domain rows directly;
+4. return the canonical command result projected into the compatibility shape;
+5. propagate typed canonical errors without partial compatibility state;
+6. emit no duplicate domain event, outbox row, or audit row.
 
-1. Read `§§23.1, 24.2; §24.2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Open the committed generated OpenAPI and enumerate every operation whose path belongs to: Implement HTTP resource `/v1/agents`.
-4. If the generated contract does not define an exact method, request/response schema, headers, status codes, or errors, stop and complete the owning contract-definition ticket; do not invent an unversioned interface here.
-5. Map each generated operation to one canonical command/query and record that mapping in the focused contract test.
-6. Implement authentication, transaction-local context, effective-access filtering, idempotency headers for mutations, keyset pagination for collections, and stable error translation.
-7. Regenerate OpenAPI/SDK fixtures from their source and reject any unrelated contract drift.
-8. Add one positive operation fixture and authorization/not-found/version/idempotency negative fixtures for every generated operation under this resource.
-9. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-10. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+`register_agent` is not a command and MUST NOT be introduced as an alias,
+stored procedure, queue operation, SDK method, or private second writer.
 
-## Required test cases
+## Failure semantics
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Sensitive-body/token redaction and classification/purpose enforcement.
-- [ ] Generated contract round-trip and drift check.
+- Missing definition, version, installation, or principal: `not_found`.
+- Cross-tenant access: `tenant_scope_violation`; unauthorized access:
+  `permission_denied`.
+- Invalid compatibility payload or unsupported legacy-only behavior:
+  `validation_failed`.
+- Stable-key, immutable-version, or stale mutable-version conflict:
+  `version_conflict`; idempotency payload mismatch: `idempotency_conflict`.
+
+Failures use the standard HTTP error envelope and leave no domain, audit,
+outbox, or idempotency residue.
 
 ## Acceptance criteria
 
-- [ ] `/v1/agents` is represented in generated OpenAPI and SDK fixtures, authenticates and authorizes through transaction-local context, invokes only canonical commands/queries, applies effective-access filtering, and returns stable versioned errors.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The compatibility `id` equals `agent_installations.id`.
+- [ ] Responses expose `definitionId`, `versionId`, `publisherKey`, and
+      `stableKey` from canonical rows.
+- [ ] Reads use only definitions, versions, installations, and the bound
+      principal where required.
+- [ ] Every write invokes exactly one appropriate canonical publication or
+      installation command path.
+- [ ] Idempotency, concurrency, authorization, audit, and outbox behavior are
+      inherited from the canonical command.
+- [ ] The adapter creates no domain table, repository, lifecycle, event, audit,
+      outbox, or idempotency store of its own.
+- [ ] No schema, SQL, fixture, generated contract, or test introduces a
+      writable tenant `agents` table.
+- [ ] No handler invokes or exposes `register_agent`.
+- [ ] Generated OpenAPI and SDK artifacts label the route as compatibility
+      behavior and identify the canonical replacement routes.
+- [ ] Focused tests prove projection identity, canonical command delegation,
+      idempotent replay, typed failures, cross-tenant denial, and transaction
+      rollback.
 
-## Parallelization and file ownership
+## Negative acceptance
 
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+- Creating, updating, or deleting an `agents` row from this route MUST be
+  impossible.
+- Returning definition ID, principal ID, or an adapter-generated ID as legacy
+  `id` MUST fail tests.
+- Performing direct SQL or invoking both a compatibility writer and a canonical
+  command MUST fail tests.
+- Successful translation MUST produce only the canonical command's domain,
+  audit, outbox, and event effects.
 
-## Validation and handoff
+## Deliverables
 
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+- Compatibility query projection and HTTP adapter.
+- Typed generated request/response/OpenAPI/SDK artifacts.
+- Delegation, identity, authorization, idempotency, rollback, and
+  no-second-writer tests.
+- Deprecation guidance pointing clients to the canonical definition,
+  installation, deployment, and pool resources.

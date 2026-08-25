@@ -1,122 +1,107 @@
-# A-054: Implement `grant_capability` and `revoke_capability`
+# A-054: Implement grant_capability and revoke_capability
 
-**Phase:** A — Executable foundation  
-**Track:** A.3 Tenants, organizations, workspaces, principals, agents, and tools  
-**Kind:** `integration`  
-**Optional:** `no`  
-**Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
-**Unlocks:** No direct ticket; this task contributes to its phase gate.  
-**Canonical source:** `§23.1`  
+**Phase:** A - Stage 1 identity and structural truth
+**Track:** Canonical Stage 1 family
+**Kind:** `integration`
+**Optional:** `no`
+**Status:** `blocked until every required leaf is complete`
+**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-CMD-013`](a-cmd-013-implement-database-command-grant-capability.md), [`A-CMD-014`](a-cmd-014-implement-database-command-revoke-capability.md)
+**Unlocks:** none
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 21.1-21.3, 22.4, 23.1, and 24.4
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
-## Objective
+## Description
 
-Coordinate and verify the required leaf artifacts for: Implement `grant_capability` and `revoke_capability`. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Implement the canonical parent behavior for granting and revoking capability
+authority. A grant targets exactly one principal or agent installation and uses
+a canonical tenant, organization, workspace, non-run object, case, or tool
+scope.
 
-## Why this ticket exists
+These commands are the only mutation path for `capability_grants`. They do not
+create or mutate a tenant-local agent record, and a run is never an
+authorization scope.
 
-This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+## Canonical basis
 
-## Canonical detail
+- Section 7.6: principal-or-installation grants and canonical scope taxonomy.
+- Section 22.4: effective least-privilege authority.
+- Sections 21.1 through 21.3: command-only writes, idempotency, atomic
+  transaction, audit, and outbox behavior.
+- FR-005, FR-006, FR-049, FR-050.
+- Resolved decisions 12 and 13.
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+## `grant_capability`
 
-> L2719: ### 23.1 Identity and objects
-> L2720:
-> L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723: `complete_tenant_deletion`;
-> L2724: - `register_principal`, `transition_principal`;
-> L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
-> L2726: - `grant_capability`, `revoke_capability`;
-> L2727: - `create_organization`, `transition_organization`;
-> L2728: - `create_workspace`, `transition_workspace`;
-> L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
-> L2730: - object and relationship queries filtered by effective access.
-> L2731:
-> L2732: Tenant commands are platform-administrator commands, never ordinary tenant
-> L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
-> L2734: catalog, grants, and default workspace idempotently before activation.
-> L2735: `replace_default_workspace` requires an active same-tenant workspace and
-> L2736: atomically changes the pointer. The prior default cannot be deleted while still
-> L2737: referenced, and a workspace containing live cases/objects must be migrated or
-> L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
-> L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740:
+The command accepts:
 
-## Scope
+- actor/effective principal and tenant context;
+- idempotency key and expected version where applicable;
+- capability ID;
+- exactly one of principal ID or agent installation ID;
+- one canonical scope;
+- optional validity interval and approved policy/provenance references.
 
-### In scope
+The command MUST:
 
-- Coordinate and verify: Implement `grant_capability` and `revoke_capability`.
-- The focused validation needed to prove: A manifest requirement never grants authority and revocation takes effect at command time.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+1. authorize the actor before mutation;
+2. resolve and same-tenant validate the target and scope;
+3. reject run scope and ambiguous/absent grant targets;
+4. create one canonical grant or return the prior idempotent result;
+5. write audit and outbox records in the same transaction.
 
-### Out of scope
+## `revoke_capability`
 
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-- Work assigned to a required child ticket listed below.
+The command accepts the grant ID, revocation reason, actor/effective principal,
+tenant context, idempotency key, and expected mutable version.
 
-## Expected artifacts
+The command MUST:
 
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+1. load and authorize against the current grant;
+2. reject cross-tenant or stale-version mutation;
+3. record revocation without deleting authority history;
+4. return the prior result for an identical idempotent replay;
+5. atomically write audit and outbox records.
 
-- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
-- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
-- No duplicate migration, command, route, focused verification, or canonical state.
+## Failure semantics
 
-## Implementation steps
+- Missing capability, grant, principal, installation, or scope: `not_found`.
+- Cross-tenant operation: `tenant_scope_violation`; unauthorized operation:
+  `permission_denied`.
+- Invalid target cardinality, run scope, or validity interval:
+  `validation_failed`.
+- Duplicate active grant or stale version: `version_conflict`; idempotency
+  payload mismatch: `idempotency_conflict`.
 
-1. Read `§23.1` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
-4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
-5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
-6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
-7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
-
-## Required test cases
-
-- [ ] Happy path using the smallest valid canonical fixture.
+Every failure rolls back domain, audit, and outbox writes.
 
 ## Acceptance criteria
 
-- [ ] A manifest requirement never grants authority and revocation takes effect at command time.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] Grant and revoke use the standard command envelope and transaction
+      wrapper.
+- [ ] A grant targets exactly one principal or agent installation.
+- [ ] Same-tenant and canonical scope constraints are enforced.
+- [ ] Run scope is rejected.
+- [ ] Identical retries return the original outcome; mismatched key reuse
+      conflicts.
+- [ ] Revocation preserves authority history.
+- [ ] Domain mutation, audit, and outbox writes commit atomically.
+- [ ] No command accepts `agent_id`, invokes `register_agent`, or writes an
+      `agents` table.
+- [ ] Focused tests cover principal and installation grants, revocation,
+      duplicate grants, stale versions, cross-tenant targets, run scope, and
+      rollback.
 
-## Required leaf tickets
+## Negative acceptance
 
-This coordination ticket is not complete until every leaf ticket below is complete:
+- Resolving an installation compatibility ID into a new agent row MUST be
+  impossible.
+- Direct SQL writes that bypass these commands MUST fail repository policy
+  checks.
 
-- [`A-CMD-013`](a-cmd-013-implement-database-command-grant-capability.md)
-- [`A-CMD-014`](a-cmd-014-implement-database-command-revoke-capability.md)
+## Deliverables
 
-## Parallelization and file ownership
-
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
-
-## Validation and handoff
-
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+- Parent command contracts and shared validation behavior.
+- Focused command tests and fixtures.
+- Audit/outbox assertions and generated artifacts required by repository
+  conventions.
