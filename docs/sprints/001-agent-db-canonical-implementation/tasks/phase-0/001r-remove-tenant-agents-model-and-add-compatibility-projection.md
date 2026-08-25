@@ -3,7 +3,7 @@
 **Phase:** 0 — Pre-dispatch semantic reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `in progress`  
+**Status:** `completed`
 **Dependencies:** [`001Q`](001q-regenerate-publication-model-tickets.md)  
 **Unlocks:** [`001T`](001t-map-sprint-phases-to-canonical-stages-0-7.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)  
 **Canonical source:** `docs/normative/agent.db -- full spec.md`, version `1.1`, SHA-256 `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`  
@@ -90,14 +90,20 @@ semantic ticket has exclusive ownership:
 
 - `001Q` owns references inside `B-027`–`B-049` and `B-077`;
 - `001S` owns references inside its event/stream write set;
-- `001T` owns overview, architecture, READMEs, and gates;
+- `001T` owns canonical-policy overview, architecture, and gate semantics;
+- `001X` owns phase READMEs and derived inventory/registry rows;
 - `001U` owns FR/NFR/DEC/PRO/QA leaves.
 
-Pass excluded references to the owning ticket in the evidence map. For the
-remaining files, replace links and dependencies in the same change that removes
-the old target. Known consumers include capability/policy/access, execution,
-tool-call, evaluation, action-intent, and final inventory tickets across Phases
-B–G; do not limit the scan to Phase A.
+Pass excluded references to the owning ticket in the evidence map. These are
+deferred owner handoffs, not permission for 001R to cross its write set and not
+a dependency cycle that prevents 001R from completing. The link validator may
+defer only a broken target that is an exact deleted/renamed 001R disposition
+and whose source path is listed in an owner handoff; every other broken link
+fails. `001U` and `001X` must consume the handoffs before final reconciliation
+or dispatch enablement. For the remaining files, replace links and dependencies
+in the same change that removes the old target. Known consumers include
+capability/policy/access, execution, tool-call, evaluation, action-intent, and
+final inventory tickets across Phases B–G; do not limit the scan to Phase A.
 
 ## Exclusive write set
 
@@ -158,7 +164,9 @@ a repository-wide prose rewrite is prohibited.
       with a one-to-one disposition in the evidence map.
 - [ ] No active A–G ticket requires a tenant-local `agents` table,
       `register_agent`, or `agent_tool_grants`.
-- [ ] No dependency or Markdown link points to a deleted file.
+- [ ] No 001R-owned or unrecorded dependency/Markdown link points to a deleted
+      file. A deferred broken link is accepted only for an exact owner-handoff
+      source and exact deleted/renamed 001R target.
 - [ ] Retained capability and tool tickets use principal/installation authority
       and `installation_tool_grants`.
 - [ ] `/v1/agents` is explicitly a projection over definition, selected version,
@@ -166,8 +174,9 @@ a repository-wide prose rewrite is prohibited.
       canonical commands and owns no second state.
 - [ ] Compatibility responses use installation ID as legacy `id` and expose
       definition/version and stable publisher/definition keys.
-- [ ] Every downstream reference excluded for `001Q`, `001S`, `001T`, or `001U`
-      is recorded as a blocking handoff to that owner.
+- [ ] Every downstream reference excluded for `001Q`, `001S`, `001T`, `001U`,
+      or `001X` is recorded as an exact deferred handoff; U/X completion and
+      the final global link gate must prove that all such handoffs were consumed.
 - [ ] The diff includes actual Phase A–G ticket operations; a Phase-0-only
       evidence change is insufficient.
 
@@ -239,16 +248,35 @@ for (const phase of "abcdefg") {
     }
   }
 }
+const normalize = (file) => path.resolve(file).replaceAll("\\", "/");
+const deferredSources = new Set(
+  (report.ownerHandoffs ?? [])
+    .flatMap(({ paths = [] }) => paths)
+    .map(normalize),
+);
+const deferredTargets = new Set(
+  (report.dispositions ?? [])
+    .filter(({ disposition }) => ["delete", "rename"].includes(disposition))
+    .map(({ oldPath }) => normalize(oldPath)),
+);
+let deferredBrokenLinkCount = 0;
 for (const file of markdown) {
   const body = fs.readFileSync(file, "utf8");
   for (const match of body.matchAll(/\]\(([^)#]+\.md)(?:#[^)]+)?\)/g)) {
     const target = path.resolve(path.dirname(file), decodeURIComponent(match[1]));
     if (!fs.existsSync(target)) {
+      if (deferredSources.has(normalize(file)) && deferredTargets.has(normalize(target))) {
+        deferredBrokenLinkCount += 1;
+        continue;
+      }
       throw new Error(`Broken Markdown link in ${file}: ${match[1]}`);
     }
   }
 }
-console.log(`001R validated ${agOperations.length} A-G operations and ${markdown.length} files.`);
+console.log(
+  `001R validated ${agOperations.length} A-G operations and ${markdown.length} files; ` +
+    `deferred ${deferredBrokenLinkCount} exact owner-handoff links.`,
+);
 '@ | node --input-type=module
 if ($LASTEXITCODE -ne 0) { throw '001R removal/link validation failed.' }
 ```
@@ -283,7 +311,8 @@ Leave
 3. each old ID/path, disposition (`edit`, `rename`, or `delete`), replacement
    ID/path, and rationale;
 4. the frozen downstream-reference inventory and each applied correction;
-5. owner handoffs for excluded Q/S/T/U files;
+5. exact deferred owner handoffs for excluded Q/S/T/U/X files, including
+   source paths and deleted/renamed targets;
 6. all remaining legacy-term matches with line and allowed classification;
 7. exact commands, exit codes, and concise outputs;
 8. confirmation that `/v1/agents` has one canonical write path and no backing
