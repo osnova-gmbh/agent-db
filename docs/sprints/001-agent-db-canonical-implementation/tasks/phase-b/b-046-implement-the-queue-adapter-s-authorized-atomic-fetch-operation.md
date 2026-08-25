@@ -1,191 +1,71 @@
-# B-046: Implement the queue adapter's authorized atomic fetch operation
+# B-046: Implement authorized atomic fetch for tenant and shared-pool claim
 
-**Phase:** B — Cases and shared work  
-**Track:** B.3 Pinned queue adapter and shared-work protocol  
-**Kind:** `adapter`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md), [`B-043`](b-043-implement-server-derived-internal-routing-from-authenticated-tenant-capa.md)  
-**Unlocks:** [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-073`](b-073-test-concurrent-claims-and-cross-tenant-queue-isolation-starvation-resis.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-016`](b-cmd-016-implement-database-command-claim-work.md), [`B-QA-011`](b-qa-011-verify-concurrent-claim-returns-one-current-attempt.md), [`B-QA-012`](b-qa-012-verify-tenant-a-cannot-fetch-infer-delay-dead-letter-or-starve-tenant-b.md)  
-**Canonical source:** `§§11.6, 25.2`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `adapter`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md), [`B-043`](b-043-implement-server-derived-internal-routing-from-authenticated-tenant-capa.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md)
+**Unlocks:** [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 11.6, 21.1, 25.1-25.2, 33.10, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement the queue adapter's authorized atomic fetch operation. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Fetch one opaque dispatch atomically from a server-authorized route while preserving distinct tenant-principal and platform pool-worker authentication entries.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- Tenant claim derives a tenant/capability route from authenticated request context. Pool claim authenticates a worker and broker route without tenant input; core validation derives the tenant only after fetch.
+- A backend unable to isolate tenant routes is used only by the trusted all-tenant broker, which never exposes a foreign job before canonical authorization.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- port: `packages/application/src/ports/queue-dispatch-fetcher.ts`.
+- deterministic fake: `packages/application/src/testing/deterministic-queue-dispatch-fetcher.ts`.
+- production implementation: `packages/queue-pgboss/src/fetch.ts`.
+- conformance test: `tests/stage2/queue-fetch.adapter.test.ts`.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L1126: ### 11.6 Claim, heartbeat, park, and settlement
-> L1127:
-> L1128: Claim:
-> L1129:
-> L1130: 1. The API derives an internal route from authenticated tenant, principal/agent,
-> L1131: capability, risk, and routing-policy version. The client cannot select an
-> L1132: arbitrary physical queue.
-> L1133: 2. `pg-boss` atomically fetches from that authorized route through its public
-> L1134: API.
-> L1135: 3. The API locks the work item.
-> L1136: 4. AgentDb verifies exact dispatch, availability, attempt limits, capabilities, and
-> L1137: cancellation.
-> L1138: 5. AgentDb creates the attempt, stores the token hash, updates the current
-> L1139: pointer, and emits events.
-> L1140: 6. The claim response returns work identity, attempt identity, token, lease, and
-> L1141: deadline.
-> L1142:
-> L1143: If the queue backend cannot provide tenant/capability-isolated fetch routes, only
-> L1144: a trusted all-tenant broker may fetch. It assigns a fetched job after core
-> L1145: authorization and never exposes a foreign job to a tenant worker.
-> L1146:
-> L1147: If validation rejects a fetched job before attempt creation, the API records a
-> L1148: transport disposition without creating a semantic attempt:
-> L1149:
-> L1150: - already settled, cancelled, dead, or superseded work: idempotently complete
-> L1151: the vendor job;
-> L1152: - missing, malformed, tenant-mismatched, or stale dispatch identity: persist a
-> L1153: quarantine/reconciliation record and attention item, then complete the
-> L1154: original job;
-> L1155: - claimant-specific capability/availability denial: release or reschedule
-> L1156: without consuming a semantic attempt; if the pinned vendor API lacks a safe
-> L1157: release operation, first commit one deterministic replacement dispatch and
-> L1158: outbox row with `supersedes_dispatch_id` and bounded backoff, then complete the
-> L1159: old job;
-> L1160: - exhausted semantic attempts: transition work to `dead`, create attention, and
-> L1161: complete the vendor job;
-> L1162: - transient core/database failure: create no attempt and allow a short bounded
-> L1163: transport retry/lease expiry.
-> L1164:
-> L1165: Every path is keyed by dispatch identity and is safe if interrupted. A
-> L1166: deterministic rejection must not loop until vendor dead-letter by accident.
-> L1167: Redelivery of a superseded job detects the committed replacement and completes
-> L1168: the old job idempotently. A crash cannot occur after old-job completion while
-> L1169: the replacement exists only in process memory.
-> L1170:
-> L1171: Heartbeat:
-> L1172:
-> L1173: - requires the current token;
-> L1174: - validates core state without extending it;
-> L1175: - touches the exact transport job and records the provider-observed expiry;
-> L1176: - locks and revalidates the same current attempt/fencing generation before
-> L1177: extending the domain lease;
-> L1178: - never revives an expired or replaced attempt;
-> L1179: - is idempotent for the same fencing generation.
-> L1180:
-> L1181: A transport touch followed by failed core revalidation is safe but may delay
-> L1182: redelivery until the bounded transport lease expires. Reconciliation reports and
-> L1183: repairs lease divergence.
-> L1184:
-> L1185: Park:
-> L1186:
-> L1187: - atomically commits checkpoint/result, parked attempt/work/task projection,
-> L1188: durable wait, continuation template/idempotency key, and immutable events;
-> L1189: - completes the exact transport job only after that semantic transaction commits;
-> L1190: - creates no worker that sleeps for the wait duration.
-> L1191:
-> L1192: If transport redelivers after the semantic park committed, claim returns
-> L1193: `already_parked` and idempotently completes the vendor job without executing
-> L1194: work. If transport completion fails, reconciliation retries it; the durable wait
-> L1195: remains authoritative.
-> L1196:
-> L1197: Settlement:
-> L1198:
-> L1199: - locks work and attempt;
-> L1200: - validates the token and current pointer;
-> L1201: - records result/error and immutable event;
-> L1202: - updates task/work projection;
-> L1203: - commits the semantic outcome first;
-> L1204: - completes/fails the exact transport job second and records reconciliation;
-> L1205: - rejects stale settlement with a structured conflict.
-> L1206:
-> L1207: If transport redelivers after semantic settlement, claim returns
-> L1208: `already_settled` and the API idempotently completes the duplicate vendor job.
-> L1209:
-> L2977: ### 25.2 Queue topology
-> L2978:
-> L2979: Queues are partitioned by capability/risk/priority according to measured scale,
-> L2980: with authenticated tenant isolation as a hard constraint. A physical queue may
-> L2981: be shared across tenants only behind the trusted broker described in the claim
-> L2982: protocol; an ordinary tenant worker never fetches from it directly. Otherwise,
-> L2983: the internal route is tenant-and-capability scoped. Every job carries opaque
-> L2984: work and dispatch IDs, not bulk business payload.
-> L2985:
-> L2986: Queue policies define retry, backoff, dead letter, expiry, concurrency, and
-> L2987: retention. Semantic attempt policy remains in AgentDb.
-> L2988:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Implement the queue adapter's authorized atomic fetch operation.
-- The focused validation needed to prove: A tenant worker cannot fetch a foreign route; trusted broker mode reveals no foreign job.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- A narrow adapter behind the canonical interface, using only supported provider APIs.
-- A deterministic fake plus version-specific integration tests.
-- Normalized errors and no provider-specific state leaking into canonical contracts.
-
-## Implementation steps
-
-1. Read `§§11.6, 25.2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Define the smallest provider interface needed for: Implement the queue adapter's authorized atomic fetch operation.
-4. Use only documented public provider APIs and stable canonical identities; keep provider tables and payload shapes private.
-5. Normalize retries, timeouts, duplicates, unknown outcomes, and provider errors into canonical results.
-6. Implement a deterministic fake before the live integration and cover interruption/retry behavior.
-7. Verify least-privilege credentials and redact payloads, tokens, and provider secrets.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Define the fetcher port around a server-authorized opaque route capability and one opaque dispatch/job result; exclude tenant selection, business payload, provider rows, and claimant authority.
+2. Implement the deterministic fake as a scripted source for empty/fetched/redelivered/malformed/timeout/unavailable outcomes and the production adapter only through the pinned public atomic-fetch API.
+3. Keep fetch outside core database locks. Return the opaque result to `claim_work`/`claim_pool_work`, which alone derives tenant/publication context and creates an attempt.
+4. Run identical conformance vectors against fake and production implementations, including contention, trusted-broker isolation, least privilege, and provider-shape redaction.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
-- [ ] Generated contract round-trip and drift check.
+- [ ] Port positive: fake and production implementations atomically return one opaque dispatch/job for a supplied server-authorized route capability with identical normalized metadata.
+- [ ] Negative: caller-selected route/tenant, ordinary worker on shared route, wrong pool worker, foreign payload disclosure, malformed dispatch treated as attempt, or excess queue privilege.
+- [ ] Concurrency: adapter contention returns at most one active fetch lease for the exact job; semantic attempt uniqueness remains a supplied command-layer responsibility.
+- [ ] Idempotency: redelivered/superseded/already-settled opaque jobs are surfaced deterministically for command-layer disposition without adapter-authored attempts.
+- [ ] Conformance requires no HTTP router or complete claim fixture and proves neither implementation owns tenant context, work, attempt, execution, ACL, reservation, or result truth.
 
 ## Acceptance criteria
 
-- [ ] A tenant worker cannot fetch a foreign route; trusted broker mode reveals no foreign job.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
-## Parallelization and file ownership
+## Acceptance commands
 
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+Run from the repository root in PowerShell:
 
-## Validation and handoff
+```powershell
+pnpm exec vitest run "tests/stage2/queue-fetch.adapter.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-046 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-046 typecheck failed.' }
+```
 
-The implementing agent must leave:
+## Handoff
 
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.

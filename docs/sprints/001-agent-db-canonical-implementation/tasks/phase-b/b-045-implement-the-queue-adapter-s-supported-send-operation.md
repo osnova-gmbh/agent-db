@@ -1,123 +1,71 @@
-# B-045: Implement the queue adapter's supported send operation
+# B-045: Implement the pinned queue send adapter for admitted work
 
-**Phase:** B — Cases and shared work  
-**Track:** B.3 Pinned queue adapter and shared-work protocol  
-**Kind:** `adapter`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md)  
-**Unlocks:** [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-015`](b-cmd-015-implement-database-command-dispatch-work.md)  
-**Canonical source:** `§§25.1, 25.2`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `adapter`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md), [`B-044`](b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md)
+**Unlocks:** [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.4, 25.1-25.2, 25.3, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement the queue adapter's supported send operation. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Send only a committed Stage 2 dispatch through the pinned public `pg-boss` API using its preassigned transport identity.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- Adapter input contains provider route, transport UUID, work ID, dispatch ID, bounded routing metadata, and policy/version commitments - never business payload, tenant authority, or canonical state.
+- Duplicate and uncertain send outcomes normalize to durable dispatch/outbox reconciliation; provider types never leak into contracts.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- port: `packages/application/src/ports/queue-dispatch-publisher.ts`.
+- deterministic fake: `packages/application/src/testing/deterministic-queue-dispatch-publisher.ts`.
+- production implementation: `packages/queue-pgboss/src/send.ts`.
+- conformance test: `tests/stage2/queue-send.adapter.test.ts`.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L2959: ### 25.1 Transport boundary
-> L2960:
-> L2961: AgentDb uses a current, exactly pinned `pg-boss` release only after verifying:
-> L2962:
-> L2963: - caller-supplied deterministic job IDs;
-> L2964: - manual fetch;
-> L2965: - heartbeat/touch;
-> L2966: - complete/fail;
-> L2967: - dead-letter and redrive;
-> L2968: - job lookup and reconciliation;
-> L2969: - least-privilege grants;
-> L2970: - migration behavior.
-> L2971:
-> L2972: Code accesses `pg-boss` through its supported public API. Direct queries or
-> L2973: writes to undocumented vendor tables are prohibited except isolated diagnostic
-> L2974: adapters covered by version-specific tests and never used as the public
-> L2975: contract.
-> L2976:
-> L2977: ### 25.2 Queue topology
-> L2978:
-> L2979: Queues are partitioned by capability/risk/priority according to measured scale,
-> L2980: with authenticated tenant isolation as a hard constraint. A physical queue may
-> L2981: be shared across tenants only behind the trusted broker described in the claim
-> L2982: protocol; an ordinary tenant worker never fetches from it directly. Otherwise,
-> L2983: the internal route is tenant-and-capability scoped. Every job carries opaque
-> L2984: work and dispatch IDs, not bulk business payload.
-> L2985:
-> L2986: Queue policies define retry, backoff, dead letter, expiry, concurrency, and
-> L2987: retention. Semantic attempt policy remains in AgentDb.
-> L2988:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Implement the queue adapter's supported send operation.
-- The focused validation needed to prove: It uses public APIs only and sends opaque work/dispatch IDs, not business payloads.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- A narrow adapter behind the canonical interface, using only supported provider APIs.
-- A deterministic fake plus version-specific integration tests.
-- Normalized errors and no provider-specific state leaking into canonical contracts.
-
-## Implementation steps
-
-1. Read `§§25.1, 25.2` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Define the smallest provider interface needed for: Implement the queue adapter's supported send operation.
-4. Use only documented public provider APIs and stable canonical identities; keep provider tables and payload shapes private.
-5. Normalize retries, timeouts, duplicates, unknown outcomes, and provider errors into canonical results.
-6. Implement a deterministic fake before the live integration and cover interruption/retry behavior.
-7. Verify least-privilege credentials and redact payloads, tokens, and provider secrets.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Define the publisher port around a committed opaque dispatch ID, stored transport UUID, server-derived route token, and bounded metadata; exclude business payload, tenant authority, and provider types.
+2. Implement the deterministic fake as a scripted source for accepted/existing/timeout/unavailable/ambiguous outcomes and the production adapter only through the pinned public `pg-boss` send API.
+3. Keep the send outside database locks and return normalized transport evidence for the outbox/reconciliation owner without mutating semantic dispatch state.
+4. Run identical conformance vectors against fake and production implementations, including deterministic duplicate sends and credential/route redaction.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
+- [ ] Port positive: fake and production implementations accept one committed opaque dispatch and return the same normalized accepted/existing transport identity.
+- [ ] Negative: uncommitted dispatch, mismatched ID/route, bulk payload, excess credential, unsupported API, or provider error mapped to false success.
+- [ ] Concurrency: parallel duplicate sends converge on one deterministic vendor job.
+- [ ] Idempotency: retry uses the stored transport UUID and returns existing/accepted transport identity without a second semantic dispatch.
+- [ ] Conformance requires no HTTP router or complete run/claim fixture and proves neither adapter implementation owns canonical work, dispatch, attempt, execution, ACL, reservation, or result truth.
 
 ## Acceptance criteria
 
-- [ ] It uses public APIs only and sends opaque work/dispatch IDs, not business payloads.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
-## Parallelization and file ownership
+## Acceptance commands
 
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+Run from the repository root in PowerShell:
 
-## Validation and handoff
+```powershell
+pnpm exec vitest run "tests/stage2/queue-send.adapter.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-045 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-045 typecheck failed.' }
+```
 
-The implementing agent must leave:
+## Handoff
 
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.

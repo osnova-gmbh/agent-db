@@ -1,111 +1,71 @@
-# B-047: Implement exact-job touch, complete, fail, lookup, and redrive adapter operations
+# B-047: Implement exact-job queue lifecycle adapter operations
 
-**Phase:** B — Cases and shared work  
-**Track:** B.3 Pinned queue adapter and shared-work protocol  
-**Kind:** `adapter`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md)  
-**Unlocks:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md), [`B-052`](b-052-implement-claimant-specific-denial-with-safe-release-or-one-committed-de.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md), [`B-059`](b-059-implement-parked-job-redelivery-as-already-parked.md), [`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-017`](b-cmd-017-implement-database-command-heartbeat-attempt.md)  
-**Canonical source:** `§25.1`  
+**Phase:** B - Stage 2 executable publication/query vertical
+**Track:** Regenerated Stage 2 work, execution, and queue slice
+**Kind:** `adapter`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md)
+**Unlocks:** [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
+**Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.6, 25.1, 25.3, and 34 Stage 2
+**Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement exact-job touch, complete, fail, lookup, and redrive adapter operations. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement public-API touch, complete, fail, lookup, and bounded redrive against the exact stored transport job and semantic dispatch.
 
-## Why this ticket exists
+## Canonical semantics
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+- Specification 1.1 is the sole semantic authority; no embedded 1.0-draft excerpt is authoritative.
+- The stable external identity is `(publisher_key, stable_key)`. The pinned publication route is `(agent_definition_id, agent_version_id, tenant_id, agent_installation_id, installation_principal_id, agent_deployment_id, agent_deployment_pool_id)`; pool claim adds canonical `pool_worker_identity_id`, `work_item_id`, `queue_dispatch_id`, `work_attempt_id`, and `fencing_generation`.
+- `accept_query` checks idempotency before route or policy resolution and atomically creates accepted commitments, the pinned route and policy versions, independent usage/occupancy reservations, an object-backed run, initial submitter grant, run-only work, preidentified dispatch, generic events with required positions, and outbox. It creates no execution.
+- `run_access_grants` is the exclusive run ACL; reservations remain independent; every production execution requires a current fenced attempt; pool workers cannot supply tenant, installation, deployment, or principal context.
+- Every operation receives exact dispatch/job identity and process-specific credential; provider observations update reconciliation evidence but cannot settle semantic work independently.
+- Touch occurs before locked core heartbeat revalidation; semantic settlement commits before complete/fail; lookup/redrive reconcile from canonical dispatch state.
 
-## Canonical detail
+## Concrete artifacts
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- port: `packages/application/src/ports/queue-job-lifecycle.ts`.
+- deterministic fake: `packages/application/src/testing/deterministic-queue-job-lifecycle.ts`.
+- production implementation: `packages/queue-pgboss/src/job-lifecycle.ts`.
+- conformance test: `tests/stage2/queue-job-lifecycle.adapter.test.ts`.
+- Exact migration/contract IDs, least-privilege grants, generated drift result, and implementation handoff evidence for this ticket.
 
-> L2959: ### 25.1 Transport boundary
-> L2960:
-> L2961: AgentDb uses a current, exactly pinned `pg-boss` release only after verifying:
-> L2962:
-> L2963: - caller-supplied deterministic job IDs;
-> L2964: - manual fetch;
-> L2965: - heartbeat/touch;
-> L2966: - complete/fail;
-> L2967: - dead-letter and redrive;
-> L2968: - job lookup and reconciliation;
-> L2969: - least-privilege grants;
-> L2970: - migration behavior.
-> L2971:
-> L2972: Code accesses `pg-boss` through its supported public API. Direct queries or
-> L2973: writes to undocumented vendor tables are prohibited except isolated diagnostic
-> L2974: adapters covered by version-specific tests and never used as the public
-> L2975: contract.
-> L2976:
+## Implementation requirements
 
-## Scope
-
-### In scope
-
-- Implement exact-job touch, complete, fail, lookup, and redrive adapter operations.
-- The focused validation needed to prove: Version-specific adapter tests pass without undocumented vendor-table writes.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
-### Out of scope
-
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- A narrow adapter behind the canonical interface, using only supported provider APIs.
-- A deterministic fake plus version-specific integration tests.
-- Normalized errors and no provider-specific state leaking into canonical contracts.
-
-## Implementation steps
-
-1. Read `§25.1` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Define the smallest provider interface needed for: Implement exact-job touch, complete, fail, lookup, and redrive adapter operations.
-4. Use only documented public provider APIs and stable canonical identities; keep provider tables and payload shapes private.
-5. Normalize retries, timeouts, duplicates, unknown outcomes, and provider errors into canonical results.
-6. Implement a deterministic fake before the live integration and cover interruption/retry behavior.
-7. Verify least-privilege credentials and redact payloads, tokens, and provider secrets.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+1. Define the lifecycle port around exact opaque dispatch/job identity and touch, complete, fail, lookup, and authorized-redrive outcomes; exclude semantic status, attempt tokens, tenant authority, and provider types.
+2. Implement the deterministic fake as a scripted source for success, duplicate, missing, timeout, stale, unavailable, and interruption outcomes and the production adapter only through pinned public `pg-boss` APIs.
+3. Keep all lifecycle calls outside core database locks. The port reports provider observation only: it cannot authorize heartbeat, settle work, or create a redrive dispatch.
+4. Run identical conformance vectors against fake and production implementations, including transport/core one-sided success and least-privilege credentials.
+5. Record executable evidence and reject completion on skipped tests, placeholders, hand-authored generated output, or unresolved dependency links.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Concurrent writer or stale expected-version conflict.
+- [ ] Port positive: fake and production implementations return identical normalized observations for exact-job touch, complete, fail, lookup, and an already-authorized redrive request.
+- [ ] Negative: wrong job/dispatch, stale attempt/coordinator claim, unsupported direct table access, foreign route, or provider outcome treated as business truth.
+- [ ] Concurrency: touch/complete/fail races expose exact provider observations without reviving or deciding semantic authority.
+- [ ] Idempotency: repeated lifecycle operations are safe for one exact job; redrive accepts an already-authorized replacement identity and never creates one.
+- [ ] Transport/core matrix: transport success/core rejection and core settlement/transport failure remain explicit outcomes for reconciliation; neither fake nor production implementation owns canonical work/attempt status.
 
 ## Acceptance criteria
 
-- [ ] Version-specific adapter tests pass without undocumented vendor-table writes.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+- [ ] The named artifact and every hard dependency exist and enforce the cited Specification 1.1 semantics.
+- [ ] Publication route, run grant, independent reservation, claim-derived context, fencing, and no-execution-before-claim invariants remain exact.
+- [ ] Focused tests fail when the relevant constraint, lock, grant filter, idempotency lookup, reservation check, or fence is removed.
+- [ ] No 1.0-draft excerpt, tenant-local logical-agent assumption, direct vendor-table contract, or duplicate writer remains in this ticket.
 
-## Parallelization and file ownership
+## Acceptance commands
 
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
+Run from the repository root in PowerShell:
 
-## Validation and handoff
+```powershell
+pnpm exec vitest run "tests/stage2/queue-job-lifecycle.adapter.test.ts"
+if ($LASTEXITCODE -ne 0) { throw 'B-047 focused acceptance failed.' }
+pnpm typecheck
+if ($LASTEXITCODE -ne 0) { throw 'B-047 typecheck failed.' }
+```
 
-The implementing agent must leave:
+## Handoff
 
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact files, migration/contract identifiers, positive/negative/concurrency/idempotency results, process/role used, generated drift result, and any downstream dependency still owned outside this write set.
