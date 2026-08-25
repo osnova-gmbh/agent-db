@@ -41,7 +41,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
-> L2572: | `agentdb_owner` | No | Owns `agent_core` |
+> L2572: | `agentdb_owner` | No | Owns `core` |
 > L2573: | `agentdb_migrator` | Deployment only | Signed platform/module migrations |
 > L2574: | `agentdb_extension_owner` | No | Approved extensions |
 > L2575: | `agentdb_queue_owner` | No | Owns only `pgboss` |
@@ -60,7 +60,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2588: `pg_read_all_data`, or membership in an owner role.
 > L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
-> L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
+> L2591: credential cannot read `core`; a core credential cannot access `pgboss`.
 > L2592:
 > L2593: ### 22.3 RLS
 > L2594:
@@ -140,7 +140,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2668: workspace, case/object, purpose, and classification predicates as API queries.
 > L2669: It receives:
 > L2670:
-> L2671: - no base-table `SELECT` and no `agent_core` write;
+> L2671: - no base-table `SELECT` and no `core` write;
 > L2672: - no `pgboss` access;
 > L2673: - no cross-tenant role;
 > L2674: - no protected or module DDL;
@@ -192,7 +192,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3618:
 > L3619: Deliver:
 > L3620:
-> L3621: - PostgreSQL image, roles, migrations, `agent_core`, forced RLS;
+> L3621: - PostgreSQL image, roles, migrations, `core`, forced RLS;
 > L3622: - API/coordinator skeleton and generated contract;
 > L3623: - tenants, principals, agents/versions, capabilities/tools;
 > L3624: - objects, object types, organizations, and workspaces;

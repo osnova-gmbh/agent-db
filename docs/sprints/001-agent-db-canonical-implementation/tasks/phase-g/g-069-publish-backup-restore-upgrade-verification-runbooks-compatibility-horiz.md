@@ -29,7 +29,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3166: AgentDb ships as a versioned deployment bundle:
 > L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
-> L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
+> L3169: - immutable SQL migrations for roles, `core`, RLS, commands, catalogs, and
 > L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;
