@@ -441,8 +441,19 @@ if ($LASTEXITCODE -ne 0) { throw '001T stage-policy seed validation failed.' }
 ```powershell
 $seed = Get-Content 'docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001t-stage-policy-seed.json' -Raw | ConvertFrom-Json
 $files = @($seed.operations | Where-Object { $_.operation -ne 'delete' } | ForEach-Object { $_.path })
-pnpm exec prettier --check $files
-if ($LASTEXITCODE -ne 0) { throw 'Prettier check failed for 001T outputs.' }
+if ($files.Count -eq 0) { throw '001T did not record any files to format-check.' }
+for ($offset = 0; $offset -lt $files.Count; $offset += 20) {
+  $last = [Math]::Min($offset + 19, $files.Count - 1)
+  $batch = @($files[$offset..$last])
+  & pnpm exec prettier --check @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Prettier check failed for 001T output batch beginning at index $offset."
+  }
+  & git diff --check -- @batch
+  if ($LASTEXITCODE -ne 0) {
+    throw "Whitespace validation failed for 001T output batch beginning at index $offset."
+  }
+}
 ```
 
 ## Handoff evidence
