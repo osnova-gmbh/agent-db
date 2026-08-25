@@ -68,6 +68,57 @@ Each parent/integration ticket must name all required leaf tickets as hard
 dependencies. Schema, command, API, adapter, and focused test work must remain
 separate when they cross package boundaries.
 
+Use one acyclic dependency shape for all nine families:
+
+1. Families are ordered 1 through 9 as listed above.
+2. A schema leaf may depend on completed earlier-family parents and foundation
+   leaves; a command leaf may additionally depend on its schema leaf; an API
+   leaf may depend on its command/query leaves and required adapters; the
+   focused implementation test may depend on every leaf it exercises.
+3. The family parent depends on every required leaf and any earlier-family
+   parent whose integrated behavior it consumes.
+4. No leaf may depend on its own parent, a later boundary in the same family,
+   or a later-family parent. A later family consumes an earlier parent, never
+   the reverse.
+5. Shared leaves must remain below every parent that consumes them. Do not
+   create parent → leaf → parent cycles to express cross-family reuse.
+
+Boundary leaves must be executable independently at their named seam. A schema
+leaf tests SQL through the least-privileged database role; a command leaf tests
+the typed command and unit-of-work boundary; an adapter leaf owns a port,
+deterministic fake, production implementation, and conformance test; an API
+leaf tests HTTP with its lower boundaries supplied; the focused family test and
+parent own the complete cross-boundary fixture. Do not copy parent-wide
+acceptance into every leaf.
+
+Apply these family-specific ownership rules:
+
+- Family 4 grant commands/API/query boundaries authorize the grantor and enforce
+  each of `run.read`, `run.events`, `run.result`, `run.artifacts`, and
+  `run.cancel` independently. The artifact-store adapter receives only a
+  pre-authorized opaque handle plus transfer constraints; it never interprets
+  grants or performs canonical authorization.
+- Family 5 defines separate typed reserve/commit/release/expire/reconcile
+  commands and mutation-sensitive tests for usage-window and active-run
+  occupancy ledgers. Model-call intent/budget commands remain a third
+  independent lifecycle. Provider-dispatch integration remains owned by
+  `B-034` and its downstream execution family; the Family 5 parent must not
+  claim that later wiring as completed.
+- Family 6 schema, command, parent, and test tickets hard-depend on the existing
+  idempotency aggregate/leaf (`A-079`, `A-DB-037`) and receive their generic
+  event/run-stream append dependencies through the explicit `001S` handoff.
+- Family 7 task/work commands own `claim_work`, `claim_pool_work`,
+  `begin_attempt_context`, `heartbeat_attempt`, `complete_attempt`,
+  `fail_attempt`, and `cancel_work` for the Stage 2 path. Its execution command
+  dependency owns `start_execution`, and the family cannot claim an
+  attempt-bound production execution without that dependency.
+- Family 8 schema and commands own the complete fenced artifact upload
+  lifecycle: `artifact_upload_leases`, `allocate_artifact_upload`,
+  `extend_artifact_upload`, `finalize_artifact_upload`, and
+  `abort_artifact_upload`, including consume-once and orphan cleanup behavior.
+- Family 9 HTTP/grant tests include wrong-permission and unauthorized-grantor
+  cases for every run endpoint, not merely missing/revoked/expired grants.
+
 ### Existing Phase B tickets owned by 001Q
 
 Regenerate every existing ticket in these exact groups:
@@ -128,10 +179,11 @@ the mapped A–G tickets.
 
 - `A-050`–`A-056`, old agent schema/command/API leaves, or `/v1/agents`
   compatibility work owned by `001R`;
-- event schema/append/stream tickets owned by `001S`. Q owns `B-036` only for
-  this initial Stage 2 regeneration, must not define event schema or encoding
-  there, and must hand its exact post-Q path to `001S` for the serialized
-  event/stream dependency patch;
+- event schema/append/stream tickets owned by `001S`. Q must not define event
+  schema or encoding and must transfer these exact post-Q paths for serialized
+  event/run-stream dependency patches: `B-036`, `B-DB-028`, `B-CMD-039`,
+  `B-089`, `B-107`, `B-DB-031`, `B-CMD-042`, `B-API-008`, `B-105`, `B-110`,
+  `B-092`, and `B-077`;
 - sprint overview, architecture boundaries, READMEs, or gate tickets owned by
   `001T`;
 - any FR, NFR, DEC, PRO, or QA leaf owned by `001U`.
@@ -156,8 +208,8 @@ the mapped A–G tickets.
 7. Connect all new parents and leaves in both dependency directions without
    treating `unlocks` as scheduling authority.
 8. Record out-of-scope downstream groups and the exact replacement IDs they
-   must consume. Add an explicit post-Q ownership handoff for `B-036` to
-   `001S`.
+   must consume. Add explicit post-Q ownership handoffs for every exact
+   event-consuming Q path listed above to `001S`.
 9. Run the acceptance commands and store their outputs in the evidence map.
 
 ## Non-goals
@@ -184,18 +236,34 @@ the mapped A–G tickets.
 - [ ] The owned tickets cite specification `1.1`, contain no authoritative
       1.0-draft excerpt, and describe the exact publication-routing tuple.
 - [ ] `accept_query` tickets require one atomic run/grant/reservations/work/
-      dispatch/events/outbox result and explicitly prohibit execution creation.
+      dispatch/events/outbox result, hard-depend on `A-079`/`A-DB-037`, receive
+      their event/run-stream seams through `001S`, and explicitly prohibit
+      execution creation.
 - [ ] Claim and execution tickets derive tenant and publication context from a
-      fenced pool claim and reject caller-supplied or mismatched context.
+      fenced pool claim, own the complete Stage 2 heartbeat/settlement command
+      set, depend on `start_execution`, and reject caller-supplied or mismatched
+      context.
 - [ ] `B-034` requires immutable model-call intent plus a sufficient current
       token/cost reservation before provider dispatch.
+- [ ] Run access tests prove exact endpoint-permission separation and
+      unauthorized-grantor denial; artifact adapters transfer only
+      pre-authorized opaque handles.
+- [ ] Usage, occupancy, and model-call reservations have separately named
+      command lifecycles and tests for independent release, expiry,
+      reconciliation, and mutation-sensitive production-dispatch denial.
+- [ ] Artifact/context tickets own the fenced upload lease and complete
+      allocate/extend/finalize/abort protocol.
+- [ ] Every boundary leaf names only boundary-local fixtures and acceptance,
+      and every adapter leaf names both fake and production implementation
+      artifacts.
 - [ ] The regenerated `B-077` requires an end-to-end restart proof with
       immutable result artifacts and no queue-owned truth.
 - [ ] The owned ticket subgraph is acyclic, and every dependency edge whose two
       endpoints are owned by `001Q` has one reciprocal `unlocks` declaration.
 - [ ] `phaseBAllocation` records a collision-free post-Q occupied set and
-      next-unused frontier by kind, and the handoff transfers the exact `B-036`
-      path to `001S` for its event/stream dependency patch.
+      next-unused frontier by kind, and the handoff transfers every exact
+      event-consuming Q path listed in the exclusive-write-set boundary to
+      `001S`.
 - [ ] No file owned by `001R`, `001S`, `001T`, or `001U` was changed.
 - [ ] The evidence map records actual A–G `add`, `edit`, or `delete` operations;
       an evidence-only or Phase-0-only diff fails.
@@ -247,11 +315,55 @@ for (const [kind, ids] of Object.entries(allocation.occupiedIdsByKind)) {
     throw new Error(`001Q has an invalid next-unused ID for ${kind}: ${next}`);
   }
 }
-const b036Handoff = report.postQOwnershipHandoffs?.find(
-  ({ id, owner }) => id === "B-036" && owner === "001S",
-);
-if (!b036Handoff?.path) {
-  throw new Error("001Q is missing the post-Q B-036 ownership handoff to 001S.");
+const expected001SHandoffs = [
+  "B-036",
+  "B-DB-028",
+  "B-CMD-039",
+  "B-089",
+  "B-107",
+  "B-DB-031",
+  "B-CMD-042",
+  "B-API-008",
+  "B-105",
+  "B-110",
+  "B-092",
+  "B-077",
+].sort();
+const actual001SHandoffs = (report.postQOwnershipHandoffs ?? [])
+  .filter(({ owner }) => owner === "001S")
+  .map(({ id, path: file }) => {
+    if (!file) throw new Error(`001Q handoff ${id} has no exact path.`);
+    return id;
+  })
+  .sort();
+if (
+  JSON.stringify(actual001SHandoffs) !==
+  JSON.stringify(expected001SHandoffs)
+) {
+  throw new Error("001Q event-consumer handoffs to 001S are incomplete.");
+}
+const requiredAcceptanceCommands = [
+  "canonical-specification",
+  "ticket-map-validation",
+  "owned-prettier",
+  "owned-diff-whitespace",
+];
+if (
+  !Array.isArray(report.acceptanceCommands) ||
+  JSON.stringify(report.acceptanceCommands.map(({ name }) => name)) !==
+    JSON.stringify(requiredAcceptanceCommands) ||
+  report.acceptanceCommands.some(
+    ({ exitCode, output }) =>
+      exitCode !== 0 || typeof output !== "string" || !output.trim(),
+  )
+) {
+  throw new Error("001Q acceptance evidence is missing, failed, or out of order.");
+}
+if (
+  !Array.isArray(report.unresolvedRisks) ||
+  report.resultSummary?.blockerCount !== 0
+) {
+  throw new Error("001Q blocker accounting is incomplete.");
 }
 const ag = report.operations.filter(
   ({ path: file }) =>
@@ -282,11 +394,28 @@ for (const { operation, path: file } of report.operations) {
   };
   tickets.set(id, {
     file,
+    contents,
+    kind: contents.match(/^\*\*Kind:\*\*\s*`?([^`\r\n]+)`?\s*$/m)?.[1]?.trim(),
+    parent:
+      contents.match(
+        /^\*\*Parent verification:\*\*\s*\[[^\]]+\]\([^)]*\)|^\*\*Parent verification\/gate:\*\*\s*\[[^\]]+\]\([^)]*\)/m,
+      )?.[0].match(ticketIdPattern)?.[0] ?? null,
     dependencies: idsFrom("Dependencies"),
     unlocks: idsFrom("Unlocks"),
   });
 }
 for (const [id, ticket] of tickets) {
+  if (ticket.parent && ticket.dependencies.includes(ticket.parent)) {
+    throw new Error(`${id} depends on its own parent ${ticket.parent}.`);
+  }
+  if (
+    /(?:schema|command|api)-leaf|adapter/.test(ticket.kind ?? "") &&
+    ticket.contents.includes(
+      "smallest complete canonical fixture through the public command/query/adapter boundary",
+    )
+  ) {
+    throw new Error(`${id} copied parent-wide acceptance into a boundary leaf.`);
+  }
   for (const dependency of ticket.dependencies.filter((value) =>
     tickets.has(value),
   )) {
@@ -300,6 +429,74 @@ for (const [id, ticket] of tickets) {
     }
   }
 }
+const requireDependencies = (id, required) => {
+  const ticket = tickets.get(id);
+  if (!ticket) throw new Error(`001Q is missing required ticket ${id}.`);
+  for (const dependency of required) {
+    if (!ticket.dependencies.includes(dependency)) {
+      throw new Error(`${id} is missing hard dependency ${dependency}.`);
+    }
+  }
+};
+const requireTokens = (id, required) => {
+  const ticket = tickets.get(id);
+  if (!ticket) throw new Error(`001Q is missing required ticket ${id}.`);
+  for (const token of required) {
+    if (!ticket.contents.includes(token)) {
+      throw new Error(`${id} is missing required semantic token ${token}.`);
+    }
+  }
+};
+requireDependencies("B-DB-028", ["A-079", "A-DB-037"]);
+requireDependencies("B-CMD-039", ["A-079", "A-DB-037", "B-DB-028"]);
+requireDependencies("B-090", ["B-CMD-040", "B-CMD-041"]);
+if (tickets.get("B-CMD-041")?.dependencies.includes("B-090")) {
+  throw new Error("B-CMD-041 may not depend on its consuming Family 7 parent B-090.");
+}
+requireTokens("B-CMD-040", [
+  "claim_work",
+  "claim_pool_work",
+  "begin_attempt_context",
+  "heartbeat_attempt",
+  "complete_attempt",
+  "fail_attempt",
+  "cancel_work",
+]);
+requireTokens("B-CMD-041", [
+  "start_execution",
+  "allocate_artifact_upload",
+  "extend_artifact_upload",
+  "finalize_artifact_upload",
+  "abort_artifact_upload",
+]);
+requireTokens("B-DB-030", ["artifact_upload_leases"]);
+requireTokens("B-096", [
+  "pre-authorized opaque handle",
+  "never interprets grants",
+]);
+requireTokens("B-105", ["wrong-permission", "unauthorized grantor"]);
+requireTokens("B-110", ["wrong-permission", "unauthorized grantor"]);
+requireTokens("B-CMD-038", [
+  "reserve_usage_window",
+  "commit_usage_reservation",
+  "release_usage_reservation",
+  "expire_usage_reservation",
+  "reconcile_usage_reservation",
+  "reserve_active_run",
+  "commit_active_run_reservation",
+  "release_active_run_reservation",
+  "expire_active_run_reservation",
+  "reconcile_active_run_reservation",
+]);
+requireTokens("B-106", [
+  "independent release",
+  "independent expiry",
+  "independent reconciliation",
+]);
+requireTokens("B-097", [
+  "deterministic fake",
+  "production adapter",
+]);
 const visitState = new Map();
 const stack = [];
 const visit = (id) => {
@@ -366,8 +563,8 @@ Leave
    required leaves;
 4. `phaseBAllocation` with the complete sorted post-Q `occupiedIdsByKind` and
    collision-free `nextUnusedByKind`;
-5. `postQOwnershipHandoffs` containing the exact `B-036` ID/path transfer to
-   `001S`;
+5. `postQOwnershipHandoffs` containing every exact event-consumer ID/path
+   transfer to `001S`;
 6. every file operation as `add`, `edit`, or `delete`;
 7. old-to-new ID mappings and proof that replaced files no longer remain;
 8. downstream dependency handoffs for every assessment group outside the write

@@ -76,14 +76,17 @@ parents active is a failure.
 001S owns:
 
 - `B-005` and `B-DB-007` for `case_event_stream`;
-- post-Q `B-036` for the event/stream dependency patch;
+- the post-Q event-consumer dependency patch set: `B-036`, `B-DB-028`,
+  `B-CMD-039`, `B-089`, `B-107`, `B-DB-031`, `B-CMD-042`, `B-API-008`,
+  `B-105`, `B-110`, `B-092`, and `B-077`;
 - `B-DB-008` for `execution_event_stream`;
 - one new boundary-local schema leaf for `run_event_stream`.
 
-`001Q` owns the initial regeneration and then transfers the exact `B-036` path
-to 001S. The post-Q edit is limited to replacing its event/stream dependencies
-with the canonical schema, append, encoding, and stream-head ticket IDs. It
-must not reopen Q-owned publication, run, execution, or model-call semantics.
+`001Q` owns the initial regeneration and then transfers the exact paths for
+that fixed patch set to 001S. Each post-Q edit is limited to adding or replacing
+event/run-stream schema, append, encoding, query, test, and stream-head
+dependencies or event-specific acceptance. It must not reopen Q-owned
+publication, run, grant, reservation, execution, artifact, or HTTP semantics.
 
 ### Phase D stream and integrity tickets
 
@@ -119,8 +122,8 @@ files.
 
 001S may write only:
 
-1. the exact Phase A, B, and D ticket IDs listed above, including the
-   post-Q `B-036` dependency patch;
+1. the exact Phase A, B, and D ticket IDs listed above, including the fixed
+   post-Q event-consumer patch set;
 2. new A/B schema, integration, command, or focused implementation-test ticket
    files whose sole subject is one of the missing event identities enumerated
    above;
@@ -139,8 +142,8 @@ permitted in this ticket.
 
 001S must not edit:
 
-- publication/run/query numeric tickets owned by `001Q`, except the explicitly
-  transferred post-Q `B-036` event/stream dependency patch;
+- publication/run/query tickets owned by `001Q`, except the explicitly
+  transferred post-Q event-consumer dependency patch set;
 - tenant-agent compatibility files owned by `001R`;
 - overview, architecture boundaries, READMEs, or gate tickets owned by `001T`;
 - any FR/NFR/DEC/PRO/QA leaf owned by `001U`.
@@ -157,8 +160,9 @@ permitted in this ticket.
 4. Add immutable type-version, stream-head, platform-stream, run-stream, typed
    platform-link, append, and encoding-fixture tickets.
 5. Regenerate Phase B case/execution/run stream leaves so all consume one append
-   contract and one head allocator. Apply the transferred `B-036` dependency
-   correction directly and leave its Q-owned non-event semantics unchanged.
+   contract and one head allocator. Apply every transferred event-consumer
+   dependency correction directly and leave all Q-owned non-event semantics
+   unchanged.
 6. Regenerate `D-048`–`D-053` and `D-DB-001` for every production stream,
    trusted external anchoring, authorized gaps, and integrity verification.
 7. Give `001U` the exact §33.4/§33.10 QA leaf requirements without editing its
@@ -196,16 +200,17 @@ permitted in this ticket.
       normative normalization boundary and both hash formulas.
 - [ ] `D-052`/`D-053` depend on the unified append, run/platform/tenant/case/
       execution streams, encoding fixtures, and trusted anchor work.
-- [ ] `B-036` has a recorded post-Q `edit` or `rename` operation and depends on
-      the canonical stream-schema, append, encoding, and stream-head tickets
-      without changing its publication/run/execution semantics.
+- [ ] Every transferred Q event consumer has a recorded post-Q `edit` or
+      `rename` operation and the exact canonical stream-schema, append,
+      encoding, query/test, and stream-head dependencies it needs, without
+      changing its non-event semantics.
 - [ ] The owned event-ticket subgraph is acyclic, and every dependency edge
       whose two endpoints are owned by `001S` has one reciprocal `unlocks`
       declaration.
 - [ ] S evidence consumes the exact checksummed Q allocation map and every new
       Phase B ID advances Q's recorded next-unused frontier without collision.
-- [ ] No Q-owned file outside transferred `B-036` and no R/T/U-owned file was
-      changed.
+- [ ] No Q-owned file outside the fixed transferred patch set and no
+      R/T/U-owned file was changed.
 - [ ] Evidence records actual Phase A/B/D operations; a Phase-0-only change is
       insufficient.
 
@@ -356,22 +361,52 @@ const expected = [
   "A-CMD-023",
   "A-API-005",
   "B-005",
-  "B-036",
   "B-DB-007",
   "B-DB-008",
+  "B-036",
+  "B-DB-028",
+  "B-CMD-039",
+  "B-089",
+  "B-107",
+  "B-DB-031",
+  "B-CMD-042",
+  "B-API-008",
+  "B-105",
+  "B-110",
+  "B-092",
+  "B-077",
   ...Array.from({ length: 6 }, (_, index) => `D-${String(index + 48).padStart(3, "0")}`),
   "D-DB-001",
 ].sort();
 if (JSON.stringify([...report.existingOwnedIds].sort()) !== JSON.stringify(expected)) {
   throw new Error("001S exact owned ID inventory is incomplete.");
 }
-if (
-  !report.operations.some(
+const transferredQConsumers = [
+  "B-036",
+  "B-DB-028",
+  "B-CMD-039",
+  "B-089",
+  "B-107",
+  "B-DB-031",
+  "B-CMD-042",
+  "B-API-008",
+  "B-105",
+  "B-110",
+  "B-092",
+  "B-077",
+].sort();
+const patchedQConsumers = report.operations
+  .filter(
     ({ ticketId, operation }) =>
-      ticketId === "B-036" && ["edit", "rename"].includes(operation),
+      transferredQConsumers.includes(ticketId) &&
+      ["edit", "rename"].includes(operation),
   )
+  .map(({ ticketId }) => ticketId)
+  .sort();
+if (
+  JSON.stringify(patchedQConsumers) !== JSON.stringify(transferredQConsumers)
 ) {
-  throw new Error("001S did not record the post-Q B-036 dependency patch.");
+  throw new Error("001S did not record every transferred Q event-consumer patch.");
 }
 const changed = report.operations
   .filter(({ operation }) => operation !== "delete")
@@ -492,15 +527,15 @@ Leave
 1. ticket ID, canonical version/checksum, and execution timestamp;
 2. `consumedQEvidenceSha256`, an exact `consumedQPhaseBAllocation` copy, and
    `phaseBAllocationResult` with allocated IDs and advanced frontiers by kind;
-3. `existingOwnedIds` containing the exact A/B/D groups above, including
-   `B-036`;
+3. `existingOwnedIds` containing the exact A/B/D groups above, including every
+   transferred Q event consumer;
 4. `newTickets` containing every new semantic identity, allocated ticket ID,
    kind, path, parent, and required leaves; its Phase B IDs exactly match
    `phaseBAllocationResult`;
 5. all `add`, `edit`, `rename`, and `delete` operations with `ticketId`;
 6. old-to-new mappings and resolved dependency links;
-7. the post-Q `B-036` operation and resolved canonical event/stream
-   dependencies, plus QA/trace handoffs to `001U`;
+7. every post-Q event-consumer operation and its resolved canonical
+   event/stream dependencies, plus QA/trace handoffs to `001U`;
 8. a clause-to-ticket matrix for §§8.2, 10.1–10.7, 20.5, 21.2–21.3, 23.5,
    33.4, and the event portions of §33.10;
 9. commands, exit codes, concise outputs, and remaining risks.

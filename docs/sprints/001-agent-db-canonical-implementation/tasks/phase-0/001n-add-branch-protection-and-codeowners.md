@@ -33,13 +33,18 @@ Configure a branch protection rule or repository ruleset targeting the actual de
 2. At least one approving review is required.
 3. Code-owner review is required for matched paths.
 4. Stale approvals are dismissed when the reviewed commit changes.
-5. The exact required status-check context is `validate`, the job named `validate` in
-   `.github/workflows/pr-validation.yml`.
+5. The exact required status check is the `validate` job in
+   `.github/workflows/pr-validation.yml`, represented by a source-pinned
+   `(context: validate, app_id: PR_VALIDATION_APP_ID)` check record. A legacy
+   context-only requirement is insufficient.
 6. Branch deletion and force pushes are blocked.
 
 Do not invent required `lint`, `typecheck`, `pnpm check`, or worker-specific checks; the current
-`validate` job already owns the repository validation contract. Verify the check is reported for
-factory, attested Scheduler state, and trusted human-authored non-factory PRs.
+`validate` job already owns the repository validation contract. Derive `PR_VALIDATION_APP_ID` from
+a successful default-branch run of that exact workflow, store the non-secret numeric value as a
+repository variable, and verify both the check-run App identity and associated workflow path/SHA
+for factory, attested Scheduler state, and trusted human-authored non-factory PRs. Reject another
+workflow or App that emits the same context.
 
 Do not enable “require linear history,” squash-only merging, or a squash-only merge queue. The
 existing factory requests auto-merge with the repository’s merge-commit method and must remain
@@ -115,12 +120,13 @@ contract, and fixture—and confirm GitHub requests the expected code owner.
 Configure and verify:
 
 - repository variables: `SCHEDULER_APP_ID`, `SCHEDULER_APP_SLUG`,
-  `SCHEDULER_APP_BOT_ID`;
+  `SCHEDULER_APP_BOT_ID`, and the independently derived `PR_VALIDATION_APP_ID`;
 - repository secret: `SCHEDULER_APP_PRIVATE_KEY`;
 - repository permissions: Metadata read, Contents read/write, Pull requests read/write, and Actions
-  read/write for adapter workflow dispatch and run correlation;
+  read/write for adapter workflow dispatch and run correlation, plus Administration read solely
+  for effective branch-protection/ruleset preflight;
 - live installation permission sufficient for the adapter’s `admin|maintain|write` actor guard;
-- no Issues permission, no Administration permission, and no ruleset/branch-protection bypass; and
+- no Issues permission, no Administration write, and no ruleset/branch-protection bypass; and
 - bot login/commit/PR identity derived from the configured values.
 
 The Scheduler App may own only `sprint-001/state-<run>-<attempt>` state branches/PRs and dispatch
@@ -153,11 +159,14 @@ and reject equal Scheduler/Factory App IDs or slugs.
 Complete the protection preflight used by `001L`/`001M` so it queries GitHub and verifies:
 
 - default branch and matching protection/ruleset;
-- exact required `validate` context;
+- exact required `(validate, PR_VALIDATION_APP_ID)` check record, with no
+  context-only fallback, plus a successful check run associated with the exact
+  `.github/workflows/pr-validation.yml` workflow path and trusted workflow SHA;
 - approving-review and code-owner-review requirements;
 - effective CODEOWNERS coverage for every protected path class;
 - Scheduler App installation, distinct identity, exact variables/private-key secret, minimal
-  permission set, state-branch author identity, and immutable attestation path;
+  permission set including Administration read but not write/bypass, state-branch author identity,
+  and immutable attestation path;
 - Factory App installation, distinct identity, exact variables/private-key/API-key secret,
   permission set, and `codex/issue-*` author identity;
 - rejection of cross-App branches/attestations and extra state-PR paths; and
@@ -179,18 +188,21 @@ failure. The scheduler must not assume configuration from a checked-in marker al
 
 - [ ] `Optional` is `no`, and `001M` is complete before configuration begins.
 - [ ] PRs targeting the default branch require one approval, matching code-owner review, and the
-      exact `validate` status check.
+      source-pinned `(validate, PR_VALIDATION_APP_ID)` status check; a context-only check cannot
+      satisfy protection.
 - [ ] Force pushes/deletion are blocked without imposing linear history or squash-only merging.
 - [ ] `.github/CODEOWNERS` names a valid principal and effectively covers the canonical spec,
       normative manifest, sprint manifest, scheduler state, workflows, migrations, contracts, and
       fixtures.
 - [ ] Representative PRs prove GitHub requests the expected owner for every protected path class.
 - [ ] Scheduler App variables `SCHEDULER_APP_ID`/`SLUG`/`BOT_ID`, secret
-      `SCHEDULER_APP_PRIVATE_KEY`, minimal permissions, and exact bot identity are present without
-      exposing values.
+      `SCHEDULER_APP_PRIVATE_KEY`, `PR_VALIDATION_APP_ID`, Administration read but no
+      Administration write/bypass, the other minimal permissions, and exact bot identity are
+      present without exposing secret values.
 - [ ] Factory App identity, variables, private-key/API-key secret names, and required permissions
       remain separately present; Scheduler and Factory IDs/slugs differ.
-- [ ] Factory and trusted non-factory PRs both report the required `validate` check.
+- [ ] Factory and trusted non-factory PRs both report the required `validate` check from the pinned
+      App and exact trusted workflow path/SHA; a same-named check from any other source fails.
 - [ ] Exact Scheduler App state PRs report that same `validate` check only after immutable
       scheduler-attestation and exact-state-diff verification; every lookalike fails.
 - [ ] The live preflight passes with the configured protections and fails when any one required

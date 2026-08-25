@@ -59,8 +59,12 @@ semantics against the default-branch SHA.
 Store state at
 `docs/sprints/001-agent-db-canonical-implementation/state.json`. It must identify its schema
 version, canonical manifest/source digest, selected profiles, a `dispatchEnabled` safety flag,
-update/base commit, and a task-state map. Initialize `dispatchEnabled` to `false`; changing it to
-`true` requires a separate protected state PR after `001O` passes. Only records with
+update/base commit, a `liveEnablement` record, and a task-state map. Initialize
+`dispatchEnabled` to `false` and `liveEnablement` to `null`; changing it to
+`true` requires a separate protected state PR after `001O` passes.
+`liveEnablement` then records the fixed 001O evidence path/blob SHA-256,
+dispatch-log SHA-256, tested commit, manifest/state/protection digests,
+authorizing human login, and Scheduler run/attempt. Only records with
 `dispatchable: true`, `controlPlane: false`, Phase A–G, and `executionMode: agent` belong in the
 live task-state map. Phase 0 control-plane records, aggregates, and gates remain manifest/DAG
 context and must never receive live task state.
@@ -132,8 +136,10 @@ Move a task to `completed` only when all of these facts are proved as one identi
 5. The immutable factory attestation is downloaded from the same repository and parsed
    run/attempt, and its current factory-contract fields match issue, factory run, attempt, workflow
    SHA, base SHA, and the PR’s exact head SHA.
-6. The existing `validate` check from `.github/workflows/pr-validation.yml` concluded `success`
-   for that attested PR head/merge candidate and came from the trusted default-branch workflow.
+6. The source-pinned `validate` check concluded `success` for that attested PR
+   head/merge candidate; its check-run App ID equals `PR_VALIDATION_APP_ID` and
+   its associated run uses `.github/workflows/pr-validation.yml` at the trusted
+   default-branch workflow SHA.
 7. The issue marker, adapter artifact, factory attestation, branch tuple, PR metadata, and state
    record all agree on issue/run/attempt/dispatch identity.
 
@@ -251,12 +257,16 @@ Before any live state commit, issue creation, label mutation, adapter dispatch, 
 invocation, query repository configuration and prove `001N` is active:
 
 - default-branch protection/ruleset is enabled;
-- required check context is exactly the existing `validate` job from
-  `.github/workflows/pr-validation.yml`;
+- required protection contains the exact `(validate, PR_VALIDATION_APP_ID)`
+  check record rather than a context-only entry, and the observed successful
+  check run is associated with `.github/workflows/pr-validation.yml` at the
+  trusted workflow SHA;
 - required approving/code-owner review policy is active;
 - required CODEOWNERS coverage exists;
-- the configured Scheduler App is installed with the state-branch/PR/Actions permissions and exact
-  variables/secret required by the attested path;
+- the configured Scheduler App is installed with the state-branch/PR/Actions
+  permissions, read-only Administration permission needed to inspect effective
+  protection, no Administration write or bypass, and the exact variables/secret
+  required by the attested path;
 - the configured Factory App remains separately installed with its issue/factory/PR permissions;
   and
 - both Apps’ required identity variables and private-key secret names exist.
@@ -267,6 +277,40 @@ hard failure, not a warning or an automatic downgrade to dry-run.
 Also require `dispatchEnabled: true` from a protected state commit that postdates a passing
 `001O` dispatch log. Cron/push runs while it is false may validate and log, but cannot propose a
 dispatch reservation, invoke the adapter, or mutate GitHub state.
+
+## Manual live-enable transition
+
+The only path from `dispatchEnabled: false` to `true` is a deliberate
+`workflow_dispatch` enable mode run by an authorized human after the protected
+`001O` evidence PR is merged. The Scheduler App, not the human actor, authors the
+resulting state-only PR through the attested path above.
+
+Before proposing that PR, the controller must:
+
+1. load
+   `docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json`
+   and `dispatch-log-000.md` from the captured default-branch commit;
+2. verify the evidence checksum, `PASS — DRY RUN ONLY` verdict, tested commit,
+   scheduler run/attempt, manifest digest, state blob digest, exact frontier,
+   no-side-effect proof, and dispatch-log checksum;
+3. require the tested commit to be an ancestor of the captured commit and fail
+   if the canonical authority, manifest digest, graph, selected profile, state
+   blob, protection digest, or workflow SHA changed after the dry run;
+4. require no open Scheduler state PR, active dispatch reservation, held
+   resource, synthetic Sprint 001 issue, active adapter/factory run, or open
+   Sprint 001 implementation PR;
+5. produce a state transition that changes only `dispatchEnabled` from `false`
+   to `true` and enablement audit metadata—no task state, reservation, resource,
+   or completion field may change; and
+6. pass the normal Scheduler attestation, source-pinned `validate` check,
+   code-owner review, and protected merge path.
+
+The PR validator independently detects a `false` → `true` transition and repeats
+these checks from the PR base/head. A direct human state edit, generic state PR,
+cron/push transition, stale dry-run artifact, or Scheduler-App PR with any
+additional state mutation fails closed. Disabling live dispatch may use the same
+protected state-only path without `001O`; re-enabling always requires fresh
+evidence for the current authority/manifest/state/protection identities.
 
 ## Dry-run contract
 
@@ -298,8 +342,9 @@ A dry run must not:
 - [ ] Controller tests cover every allowed status/transition and reject every other status.
 - [ ] Manifest/authority failure prevents state mutation and dispatch.
 - [ ] `factory:done` is hint-only. Completion requires the exact trusted merged `codex/issue-*` PR,
-      immutable factory attestation, successful trusted `validate` check, configured Factory App,
-      and complete issue/run/attempt/dispatch association.
+      immutable factory attestation, successful source-pinned `validate` check from the exact
+      workflow path/SHA, configured Factory App, and complete issue/run/attempt/dispatch
+      association.
 - [ ] Resource locks, migration slots, profiles, gates, required leaves, and `maxConcurrent`
       constrain the deterministic ready batch.
 - [ ] Controller fixtures prove that only explicit dispatchable Phase A–G `agent` leaves enter
@@ -316,7 +361,9 @@ A dry run must not:
       `validate` job.
 - [ ] Live mode fails before side effects when any `001N` prerequisite is absent.
 - [ ] Live mode cannot dispatch while `dispatchEnabled` is false, and enabling it requires a
-      protected post-`001O` state PR.
+      manual, protected, Scheduler-attested post-`001O` state PR whose only state changes are the
+      false-to-true flag and complete `liveEnablement` evidence; stale or changed authority,
+      manifest, graph, state, protection, or workflow identity requires a fresh dry run.
 - [ ] Dry-run tests prove byte-identical `state.json`, no state commit, no issue/PR mutation, no
       adapter dispatch, and no factory workflow invocation.
 

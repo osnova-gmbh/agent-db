@@ -266,8 +266,29 @@ Create
   effects; and
 - final verdict `PASS — DRY RUN ONLY` or `FAIL — DISPATCH BLOCKED`.
 
-Submit the log through the normal protected PR process. Merging the log does not itself invoke the
-factory or enable live dispatch.
+Also create the machine-readable enablement input
+`docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json`.
+It must contain only non-secret, independently verifiable values:
+
+- schema version, exact evidence/log paths, and lowercase SHA-256 of the exact
+  UTF-8 dispatch-log bytes;
+- tested default-branch commit, scheduler run ID/attempt/URL, completion time,
+  and operator;
+- canonical authority version/checksum, manifest source digest, state blob
+  SHA-256, protection/preflight digest, and trusted scheduler/validation
+  workflow SHAs;
+- measured task/edge/Stage/profile/gate counts, `frontier: ["A-001"]`, and
+  `selectedBatch: ["A-001"]`;
+- before/after snapshot digests for state, issues, adapter/factory runs, PRs,
+  reservations, and held resources;
+- `noSideEffects: true`, `blockerCount: 0`, and exact verdict
+  `PASS — DRY RUN ONLY`.
+
+Generate the JSON and Markdown from the same captured result, validate their
+cross-checks, and submit both in one normal protected evidence PR. A failed run
+may record diagnostics in the Markdown but must not create a passing JSON
+enablement input. Merging the evidence does not itself invoke the factory or
+enable live dispatch.
 
 ## Out of scope
 
@@ -288,6 +309,7 @@ factory or enable live dispatch.
       and selected batch.
 - [ ] State blob/hash, Scheduler state PRs/attestations, issues, adapter runs, factory runs, factory
       PRs, dispatch tokens, and held resources are unchanged; no factory invocation occurred.
-- [ ] `dispatch-log-000.md` contains all required evidence and is merged through protected review.
+- [ ] `dispatch-log-000.md` and `evidence/001o-dry-run.json` contain matching required evidence,
+      validate each other's exact byte checksum, and are merged together through protected review.
 - [ ] The result remains explicitly dry-run-only; the first live dispatch requires a separate,
       deliberate enablement after this ticket passes.
