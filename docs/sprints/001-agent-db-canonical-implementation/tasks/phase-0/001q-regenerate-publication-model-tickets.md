@@ -3,7 +3,7 @@
 **Phase:** 0 — Pre-dispatch semantic reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `ready`  
+**Status:** `completed`  
 **Dependencies:** [`001P`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)  
 **Unlocks:** [`001R`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md), [`001S`](001s-regenerate-event-model-tickets.md), [`001O`](001o-dry-run-scheduler-and-validate-ready-frontier.md)  
 **Canonical source:** `docs/normative/agent.db -- full spec.md`, version `1.1`, SHA-256 `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`  

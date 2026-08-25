@@ -3,7 +3,7 @@
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `ready`  
+**Status:** `completed`  
 **Dependencies:** —  
 **Unlocks:** [`001I`](001i-commit-sprint-001-tree-to-repository.md)
 
