@@ -4,7 +4,7 @@
   "canonicalSha256": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
   "canonicalPath": "docs/normative/agent.db -- full spec.md",
   "allocationFrozenAt": "2026-08-25T21:20:00Z",
-  "executedAt": "2026-08-25T21:39:58Z",
+  "executedAt": "2026-08-25T22:04:51Z",
   "consumedQEvidenceSha256": "d89555aae45317adce958bd06ee29c040f9a9e4b898413c5d8a4b9d4ab30ec5a",
   "consumedQPhaseBAllocation": {
     "occupiedIdsByKind": {
@@ -561,69 +561,58 @@
     },
     {
       "ticketId": "B-DB-028",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-implement-query-admission-constraints-and-idempotency-commitments.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-query-admission-event-stream-dependencies.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-implement-query-admission-constraints-and-idempotency-commitments.md"
     },
     {
       "ticketId": "B-CMD-039",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-implement-atomic-accept-query.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-atomic-accept-query-event-append.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-implement-atomic-accept-query.md"
     },
     {
       "ticketId": "B-089",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-integrate-deterministic-routing-and-atomic-accept-query.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-route-and-accept-query-event-integration.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-integrate-deterministic-routing-and-atomic-accept-query.md"
     },
     {
       "ticketId": "B-107",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-routing-replay-and-no-execution.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-event-stream-contract.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-routing-replay-and-no-execution.md"
     },
     {
       "ticketId": "B-DB-031",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-implement-stage-2-security-barrier-http-read-projections.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-stage2-http-event-read-projections.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-implement-stage-2-security-barrier-http-read-projections.md"
     },
     {
       "ticketId": "B-CMD-042",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-implement-stage-2-resource-query-boundaries.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-stage2-resource-event-query-boundaries.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-implement-stage-2-resource-query-boundaries.md"
     },
     {
       "ticketId": "B-API-008",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-implement-run-grant-result-event-and-artifact-resources.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-stage2-run-event-resources.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-implement-run-grant-result-event-and-artifact-resources.md"
     },
     {
       "ticketId": "B-105",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-isolation-and-nonleaking-disclosure.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-event-isolation.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-isolation-and-nonleaking-disclosure.md"
     },
     {
       "ticketId": "B-110",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage-2-http-contract-grants-and-reservation-input-denial.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage2-http-event-contract.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage-2-http-contract-grants-and-reservation-input-denial.md"
     },
     {
       "ticketId": "B-092",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-integrate-stage-2-publication-query-and-run-http-surface.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-stage2-publication-query-run-event-http.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-integrate-stage-2-publication-query-and-run-http-surface.md"
     },
     {
       "ticketId": "B-077",
-      "operation": "rename",
-      "oldPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-stage2-vertical-event-stream-integration.md"
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md"
     },
     {
       "ticketId": "D-048",
@@ -780,8 +769,8 @@
     },
     {
       "ticketId": "B-DB-028",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-query-admission-event-stream-dependencies.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-028-implement-query-admission-constraints-and-idempotency-commitments.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -795,8 +784,8 @@
     },
     {
       "ticketId": "B-CMD-039",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-atomic-accept-query-event-append.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-039-implement-atomic-accept-query.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -812,8 +801,8 @@
     },
     {
       "ticketId": "B-089",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-route-and-accept-query-event-integration.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-089-integrate-deterministic-routing-and-atomic-accept-query.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -831,8 +820,8 @@
     },
     {
       "ticketId": "B-107",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-event-stream-contract.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-107-test-accept-query-routing-replay-and-no-execution.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -850,8 +839,8 @@
     },
     {
       "ticketId": "B-DB-031",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-stage2-http-event-read-projections.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-031-implement-stage-2-security-barrier-http-read-projections.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -872,8 +861,8 @@
     },
     {
       "ticketId": "B-CMD-042",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-stage2-resource-event-query-boundaries.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-cmd-042-implement-stage-2-resource-query-boundaries.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -889,8 +878,8 @@
     },
     {
       "ticketId": "B-API-008",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-stage2-run-event-resources.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-api-008-implement-run-grant-result-event-and-artifact-resources.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -909,8 +898,8 @@
     },
     {
       "ticketId": "B-105",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-event-isolation.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-105-test-run-grant-isolation-and-nonleaking-disclosure.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -928,8 +917,8 @@
     },
     {
       "ticketId": "B-110",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage2-http-event-contract.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-110-test-stage-2-http-contract-grants-and-reservation-input-denial.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -951,8 +940,8 @@
     },
     {
       "ticketId": "B-092",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-stage2-publication-query-run-event-http.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-092-integrate-stage-2-publication-query-and-run-http-surface.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -975,8 +964,8 @@
     },
     {
       "ticketId": "B-077",
-      "operation": "rename",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-stage2-vertical-event-stream-integration.md",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md",
       "eventDependencies": [
         "A-070",
         "A-071",
@@ -1053,7 +1042,7 @@
     {
       "command": "node scripts/check-normative-spec.mjs",
       "exitCode": 0,
-      "output": "normative specification ok: v1.1 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5"
+      "output": "normative specification ok: v1.1 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5 docs/normative/agent.db -- full spec.md"
     },
     {
       "command": "001S allocation/inventory/reciprocity/acyclic validator",
@@ -1063,7 +1052,7 @@
     {
       "command": "001S post-Q dependency-patch evidence validator",
       "exitCode": 0,
-      "output": "Verified 12 post-Q dependency patches and preserved-semantics records."
+      "output": "001S verified 12 in-place post-Q dependency patches and preserved-semantics records."
     },
     {
       "command": "pnpm exec prettier --check (001S operation batches)",
@@ -1079,16 +1068,78 @@
       "command": "pnpm exec prettier --check and git diff --check (001S evidence)",
       "exitCode": 0,
       "output": "Evidence formatting and whitespace validation passed."
+    },
+    {
+      "command": "repository-wide A-G Markdown link scan",
+      "exitCode": 0,
+      "output": "Scanned 973 A-G Markdown files; 23 out-of-scope 001R handoff links remain across 10 targets (001T: 22 links across 10 targets; 001U: 1 link to one overlapping target); no broken target uses a restored Q-consumer path."
     }
   ],
+  "repositoryMarkdownLinkScan": {
+    "markdownFiles": 973,
+    "brokenLinks": 23,
+    "brokenTargets": 10,
+    "restoredQConsumerBrokenLinks": 0,
+    "groupedByOwner": {
+      "001T": [
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-050-create-agents-with-one-immutable-same-tenant-agent-principal-binding.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md",
+          "links": 4
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-056-create-agent-tool-grants-with-exact-tool-version-scope-validity-quota-po.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-010-implement-database-command-register-agent.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-011-implement-database-command-publish-agent-version.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-cmd-012-implement-database-command-retire-agent-version.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-011-implement-canonical-schema-object-agents-stable-logical-agents.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-012-implement-canonical-schema-object-agent-versions-immutable-executable-co.md",
+          "links": 2
+        },
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-018-implement-canonical-schema-object-agent-tool-grants-scoped-versioned-too.md",
+          "links": 2
+        }
+      ],
+      "001U": [
+        {
+          "target": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md",
+          "links": 1
+        }
+      ]
+    }
+  },
   "handoffs": [
     "001U owns D-QA-001 through D-QA-008 and B-QA-023 requirement/trace leaves; no U file was edited.",
     "G-046 owns the production cadence/profile values consumed by D-049; no G file was edited.",
     "A-107 owns the executable cross-language golden corpus; this Phase 0 ticket specifies, but does not implement, fixture code.",
-    "All 12 transferred 001Q consumers preserve their route, admission, reservation, grant, no-execution, claim, disclosure, and artifact semantics."
+    "All 12 transferred 001Q consumers preserve their route, admission, reservation, grant, no-execution, claim, disclosure, and artifact semantics.",
+    "The repository-wide link scan leaves only 23 out-of-scope 001R handoff links: 22 owned by 001T and 1 owned by 001U; no restored Q-consumer target remains broken."
   ],
   "risks": [
     "Independent external signer/object-store/key fixtures remain implementation work in D-048 through D-050.",
-    "Physical rename detection for transferred Q files depends on source-control similarity heuristics; evidence records explicit oldPath/path pairs."
+    "Ten deleted or renamed 001R targets remain referenced by 001T/001U-owned files until those owners apply their recorded handoffs."
   ]
 }
