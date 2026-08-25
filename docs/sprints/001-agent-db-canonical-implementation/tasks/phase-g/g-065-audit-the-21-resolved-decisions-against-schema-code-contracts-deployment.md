@@ -8,7 +8,7 @@
 **Dependencies:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md), [`G-064`](g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md)  
 **Unlocks:** [`G-067`](g-067-add-automated-architecture-tests-for-every-design-prohibition.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§35`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,19 +23,19 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3725: ## 35. Resolved decisions
-> L3726: 
+> L3726:
 > L3727: The following are no longer open architectural forks:
-> L3728: 
+> L3728:
 > L3729: 1. PostgreSQL 17 is the canonical shared backend.
 > L3730: 2. `agent_core` plus one governed domain schema per tenant is the baseline.
 > L3731: 3. Tenant and organization are distinct concepts.
 > L3732: 4. Agent-specific canonical schemas are prohibited.
 > L3733: 5. Important entities use a selective object registry; not every row is an
-> L3734:    object.
+> L3734: object.
 > L3735: 6. Every case is a business object.
 > L3736: 7. Typed tenant tables own business state; the object registry owns identity.
 > L3737: 8. Events use one immutable envelope, multi-object attribution, and explicit
-> L3738:    case/execution stream positions.
+> L3738: case/execution stream positions.
 > L3739: 9. Current projections are mutable; historical facts are append-only.
 > L3740: 10. `pg-boss` is transport only and is exactly pinned after a protocol spike.
 > L3741: 11. Work item, dispatch, attempt, execution, session, and action are separate.
@@ -44,15 +44,15 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3744: 14. Preferences are soft context; policies/invariants are deterministic.
 > L3745: 15. State machines define control envelopes, not agent cognition.
 > L3746: 16. Runtime DDL is prohibited; governed agent-proposed schema evolution is
-> L3747:     supported through scratch/judge/approval/executor separation.
+> L3747: supported through scratch/judge/approval/executor separation.
 > L3748: 17. The semantic catalog is required.
 > L3749: 18. OpenTelemetry/Phoenix is not canonical truth.
 > L3750: 19. Cogit SDK/OpenAPI is the public compatibility boundary.
 > L3751: 20. Factory is a specialized module or API peer, not a second generic core.
 > L3752: 21. Tenant isolation profiles are `shared_cluster` and
-> L3753:     `dedicated_database`; both preserve the same logical tenant columns,
-> L3754:     commands, events, modules, and API semantics.
-> L3755: 
+> L3753: `dedicated_database`; both preserve the same logical tenant columns,
+> L3754: commands, events, modules, and API semantics.
+> L3755:
 
 ## Scope
 
@@ -61,7 +61,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Audit the 21 resolved decisions against schema, code, contracts, deployment, and tests.
 - The focused validation needed to prove: No alternate identity, schema, queue, event, action, policy, telemetry, SDK, Factory, or isolation architecture exists.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -133,7 +132,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-DEC-019`](g-dec-019-guard-resolved-decision-19-cogit-sdk-openapi-is-the-public-compatibility.md)
 - [`E-DEC-020`](../phase-e/e-dec-020-guard-resolved-decision-20-factory-is-a-specialized-module-or-api-peer-n.md)
 - [`E-DEC-021`](../phase-e/e-dec-021-guard-resolved-decision-21-tenant-isolation-profiles-are-shared-cluster.md)
-
 
 ## Parallelization and file ownership
 

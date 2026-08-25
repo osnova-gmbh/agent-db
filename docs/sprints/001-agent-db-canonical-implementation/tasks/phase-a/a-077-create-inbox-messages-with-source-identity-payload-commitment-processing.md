@@ -8,7 +8,7 @@
 **Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Unlocks:** [`C-004`](../phase-c/c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](../phase-c/c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](../phase-c/c-023-implement-record-communication-and-inbound-deduplication.md), [`C-API-001`](../phase-c/c-api-001-implement-http-resource-v1-communications.md), [`C-CMD-001`](../phase-c/c-cmd-001-implement-database-command-ingest-signal.md), [`C-CMD-006`](../phase-c/c-cmd-006-implement-database-command-request-attention.md), [`C-CMD-007`](../phase-c/c-cmd-007-implement-database-command-resolve-attention.md), [`C-CMD-009`](../phase-c/c-cmd-009-implement-database-command-create-handoff.md), [`C-CMD-010`](../phase-c/c-cmd-010-implement-database-command-accept-handoff.md), [`C-CMD-011`](../phase-c/c-cmd-011-implement-database-command-reject-handoff.md), [`C-CMD-012`](../phase-c/c-cmd-012-implement-database-command-create-proposal.md), [`C-CMD-013`](../phase-c/c-cmd-013-implement-database-command-revise-proposal.md), [`C-CMD-014`](../phase-c/c-cmd-014-implement-database-command-submit-proposal.md), [`C-CMD-015`](../phase-c/c-cmd-015-implement-database-command-request-proposal-revision.md), [`C-CMD-016`](../phase-c/c-cmd-016-implement-database-command-accept-proposal.md), [`C-CMD-017`](../phase-c/c-cmd-017-implement-database-command-reject-proposal.md), [`C-CMD-018`](../phase-c/c-cmd-018-implement-database-command-withdraw-proposal.md), [`C-CMD-019`](../phase-c/c-cmd-019-implement-database-command-record-communication.md), [`D-037`](../phase-d/d-037-implement-signed-provider-callback-ingestion-through-inbox-and-unique-pr.md), [`G-015`](../phase-g/g-015-implement-atomic-source-outbox-lifecycle-synchronization-with-stable-ids.md)  
 **Canonical source:** `§§10.6, 20.9`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1003: ### 10.6 Event ingestion
-> L1004: 
+> L1004:
 > L1005: At-least-once submission is deduplicated by
 > L1006: `(tenant_id, source_system, source_event_id)` or a scoped idempotency key.
 > L1007: External clients do not receive a general ability to append arbitrary case
 > L1008: facts. They invoke typed commands or `ingest_signal`; those operations validate
 > L1009: authority and emit attributed events.
-> L1010: 
+> L1010:
 > L1011: Email, upload, API, webhook, chat, schedule, provider callback, and human UI
 > L1012: entry points use the same versioned case-resolution rules and source/object
 > L1013: identity map. They update one existing canonical case when they concern the same
 > L1014: business lifecycle; they must not create channel-specific realities. Ambiguous
 > L1015: resolution is quarantined or sent to attention rather than silently creating a
 > L1016: second case.
-> L1017: 
+> L1017:
 > L2386: ### 20.9 Action and integration tables
-> L2387: 
+> L2387:
 > L2388: | Table | Purpose |
 > L2389: | --- | --- |
 > L2390: | `actions` | External-effect identity and current lifecycle projection |
@@ -50,7 +50,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2396: | `idempotency_records` | API command retry results |
 > L2397: | `maintenance_claims` | Fenced bounded coordinator work |
 > L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
-> L2399: 
+> L2399:
 
 ## Scope
 
@@ -59,7 +59,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `inbox_messages` with source identity, payload commitment, processing status, result, and deduplication.
 - The focused validation needed to prove: Duplicate source delivery produces one accepted semantic result.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -108,7 +107,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-035`](a-db-035-implement-canonical-schema-object-inbox-messages-inbound-deduplication.md)
-
 
 ## Parallelization and file ownership
 

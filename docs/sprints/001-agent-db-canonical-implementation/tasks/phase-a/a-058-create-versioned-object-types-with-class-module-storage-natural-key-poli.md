@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`A-059`](a-059-seed-the-canonical-always-object-backed-platform-object-types.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md), [`A-DB-021`](a-db-021-implement-canonical-schema-object-object-relationship-types-allowed-rela.md), [`A-DB-024`](a-db-024-implement-canonical-schema-object-event-types-namespaced-event-schemas.md), [`B-001`](../phase-b/b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md), [`B-DB-001`](../phase-b/b-db-001-implement-canonical-schema-object-case-types-case-state-lifecycle-comple.md), [`C-028`](../phase-c/c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`C-DB-013`](../phase-c/c-db-013-implement-canonical-schema-object-preferences-soft-versioned-guidance.md), [`C-DB-014`](../phase-c/c-db-014-implement-canonical-schema-object-preference-bindings-preference-scope.md)  
 **Canonical source:** `§8.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L526: ### 8.2 `object_types`
-> L527: 
+> L527:
 > L528: `object_types` defines versioned semantic types:
-> L529: 
+> L529:
 > L530: - `id uuid`;
 > L531: - `tenant_id uuid null` for platform-global types;
 > L532: - `namespace`, `name`, `version`;
@@ -36,10 +36,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L537: - optional JSON Schema for bounded extension envelopes;
 > L538: - semantic description and examples;
 > L539: - `status`, timestamps, checksum.
-> L540: 
+> L540:
 > L541: Unique: `(tenant_id, namespace, name, version)` with a corresponding uniqueness
 > L542: rule for global types.
-> L543: 
+> L543:
 
 ## Scope
 
@@ -48,7 +48,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create versioned `object_types` with class, module, storage, natural-key, policy, schema, status, and checksum fields.
 - The focused validation needed to prove: Tenant/global uniqueness rules and allowed object classes are enforced.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -97,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-019`](a-db-019-implement-canonical-schema-object-object-types-versioned-first-class-obj.md)
-
 
 ## Parallelization and file ownership
 

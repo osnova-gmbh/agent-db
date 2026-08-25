@@ -8,7 +8,7 @@
 **Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
 **Unlocks:** [`B-058`](b-058-implement-park-attempt-semantic-transaction-with-checkpoint-reference-wa.md), [`B-CMD-018`](b-cmd-018-implement-database-command-park-attempt.md), [`C-037`](../phase-c/c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md)  
 **Canonical source:** `§§11.6, 12.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,78 +23,78 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1126: ### 11.6 Claim, heartbeat, park, and settlement
-> L1127: 
+> L1127:
 > L1128: Claim:
-> L1129: 
+> L1129:
 > L1130: 1. The API derives an internal route from authenticated tenant, principal/agent,
-> L1131:    capability, risk, and routing-policy version. The client cannot select an
-> L1132:    arbitrary physical queue.
+> L1131: capability, risk, and routing-policy version. The client cannot select an
+> L1132: arbitrary physical queue.
 > L1133: 2. `pg-boss` atomically fetches from that authorized route through its public
-> L1134:    API.
+> L1134: API.
 > L1135: 3. The API locks the work item.
 > L1136: 4. AgentDb verifies exact dispatch, availability, attempt limits, capabilities, and
-> L1137:    cancellation.
+> L1137: cancellation.
 > L1138: 5. AgentDb creates the attempt, stores the token hash, updates the current
-> L1139:    pointer, and emits events.
+> L1139: pointer, and emits events.
 > L1140: 6. The claim response returns work identity, attempt identity, token, lease, and
-> L1141:    deadline.
-> L1142: 
+> L1141: deadline.
+> L1142:
 > L1143: If the queue backend cannot provide tenant/capability-isolated fetch routes, only
 > L1144: a trusted all-tenant broker may fetch. It assigns a fetched job after core
 > L1145: authorization and never exposes a foreign job to a tenant worker.
-> L1146: 
+> L1146:
 > L1147: If validation rejects a fetched job before attempt creation, the API records a
 > L1148: transport disposition without creating a semantic attempt:
-> L1149: 
+> L1149:
 > L1150: - already settled, cancelled, dead, or superseded work: idempotently complete
-> L1151:   the vendor job;
+> L1151: the vendor job;
 > L1152: - missing, malformed, tenant-mismatched, or stale dispatch identity: persist a
-> L1153:   quarantine/reconciliation record and attention item, then complete the
-> L1154:   original job;
+> L1153: quarantine/reconciliation record and attention item, then complete the
+> L1154: original job;
 > L1155: - claimant-specific capability/availability denial: release or reschedule
-> L1156:   without consuming a semantic attempt; if the pinned vendor API lacks a safe
-> L1157:   release operation, first commit one deterministic replacement dispatch and
-> L1158:   outbox row with `supersedes_dispatch_id` and bounded backoff, then complete the
-> L1159:   old job;
+> L1156: without consuming a semantic attempt; if the pinned vendor API lacks a safe
+> L1157: release operation, first commit one deterministic replacement dispatch and
+> L1158: outbox row with `supersedes_dispatch_id` and bounded backoff, then complete the
+> L1159: old job;
 > L1160: - exhausted semantic attempts: transition work to `dead`, create attention, and
-> L1161:   complete the vendor job;
+> L1161: complete the vendor job;
 > L1162: - transient core/database failure: create no attempt and allow a short bounded
-> L1163:   transport retry/lease expiry.
-> L1164: 
+> L1163: transport retry/lease expiry.
+> L1164:
 > L1165: Every path is keyed by dispatch identity and is safe if interrupted. A
 > L1166: deterministic rejection must not loop until vendor dead-letter by accident.
 > L1167: Redelivery of a superseded job detects the committed replacement and completes
 > L1168: the old job idempotently. A crash cannot occur after old-job completion while
 > L1169: the replacement exists only in process memory.
-> L1170: 
+> L1170:
 > L1171: Heartbeat:
-> L1172: 
+> L1172:
 > L1173: - requires the current token;
 > L1174: - validates core state without extending it;
 > L1175: - touches the exact transport job and records the provider-observed expiry;
 > L1176: - locks and revalidates the same current attempt/fencing generation before
-> L1177:   extending the domain lease;
+> L1177: extending the domain lease;
 > L1178: - never revives an expired or replaced attempt;
 > L1179: - is idempotent for the same fencing generation.
-> L1180: 
+> L1180:
 > L1181: A transport touch followed by failed core revalidation is safe but may delay
 > L1182: redelivery until the bounded transport lease expires. Reconciliation reports and
 > L1183: repairs lease divergence.
-> L1184: 
+> L1184:
 > L1185: Park:
-> L1186: 
+> L1186:
 > L1187: - atomically commits checkpoint/result, parked attempt/work/task projection,
-> L1188:   durable wait, continuation template/idempotency key, and immutable events;
+> L1188: durable wait, continuation template/idempotency key, and immutable events;
 > L1189: - completes the exact transport job only after that semantic transaction commits;
 > L1190: - creates no worker that sleeps for the wait duration.
-> L1191: 
+> L1191:
 > L1192: If transport redelivers after the semantic park committed, claim returns
 > L1193: `already_parked` and idempotently completes the vendor job without executing
 > L1194: work. If transport completion fails, reconciliation retries it; the durable wait
 > L1195: remains authoritative.
-> L1196: 
+> L1196:
 > L1197: Settlement:
-> L1198: 
+> L1198:
 > L1199: - locks work and attempt;
 > L1200: - validates the token and current pointer;
 > L1201: - records result/error and immutable event;
@@ -102,14 +102,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1203: - commits the semantic outcome first;
 > L1204: - completes/fails the exact transport job second and records reconciliation;
 > L1205: - rejects stale settlement with a structured conflict.
-> L1206: 
+> L1206:
 > L1207: If transport redelivers after semantic settlement, claim returns
 > L1208: `already_settled` and the API idempotently completes the duplicate vendor job.
-> L1209: 
+> L1209:
 > L1282: ### 12.5 Resume
-> L1283: 
+> L1283:
 > L1284: Resume:
-> L1285: 
+> L1285:
 > L1286: 1. verifies the checkpoint and compatibility;
 > L1287: 2. rereads current case, task, object, policy, and action state;
 > L1288: 3. rejects or migrates an incompatible resume format;
@@ -117,10 +117,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1290: 5. reconstructs bounded current context;
 > L1291: 6. creates a new attempt/execution as required;
 > L1292: 7. links the new execution to the checkpoint and prior execution.
-> L1293: 
+> L1293:
 > L1294: Resume does not promise identical model output. It promises safe continuation
 > L1295: from canonical current truth and recorded evidence.
-> L1296: 
+> L1296:
 
 ## Scope
 
@@ -129,7 +129,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create the foundational `checkpoints` schema required for atomic park and later resume.
 - The focused validation needed to prove: Checkpoints are tenant/execution/attempt preserving, immutable where published, and can reference external artifact bodies.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -181,7 +180,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-020`](b-db-020-implement-canonical-schema-object-checkpoints-immutable-resumable-state.md)
-
 
 ## Parallelization and file ownership
 

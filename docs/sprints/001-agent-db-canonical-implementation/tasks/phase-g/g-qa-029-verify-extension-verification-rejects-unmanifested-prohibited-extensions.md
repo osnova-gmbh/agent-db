@@ -9,7 +9,7 @@
 **Unlocks:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)  
 **Canonical source:** `§33.9`; canonical lines 3607–3608  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)  
+**Parent verification/gate:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3607: - Extension verification rejects unmanifested/prohibited extensions and runtime
-> L3608:   install authority.
+> L3608: install authority.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Extension verification rejects unmanifested/prohibited extensions and runtime install authority.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -76,7 +74,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

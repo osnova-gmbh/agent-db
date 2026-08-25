@@ -8,7 +8,7 @@
 **Dependencies:** [`A-086`](../phase-a/a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`B-066`](../phase-b/b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`C-023`](../phase-c/c-023-implement-record-communication-and-inbound-deduplication.md), [`D-022`](../phase-d/d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-042`](../phase-d/d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`E-039`](../phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`F-029`](../phase-f/f-029-add-schema-change-request-revision-validation-approval-routes.md)  
 **Unlocks:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md), [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md), [`G-031`](g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md), [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -52,14 +52,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every resource listed in §24.2 is implemented or returns the specified installed-capability error.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -92,7 +90,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

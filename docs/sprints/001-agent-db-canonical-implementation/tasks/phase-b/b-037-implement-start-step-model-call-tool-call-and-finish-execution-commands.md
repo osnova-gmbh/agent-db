@@ -8,7 +8,7 @@
 **Dependencies:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)–[`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-033`](b-033-create-ordered-execution-steps.md)–[`B-036`](b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md)  
 **Unlocks:** [`B-067`](b-067-implement-the-python-runtime-adapter-for-claim-execution-recording-heart.md), [`B-071`](b-071-test-task-execution-success-completion-requirements-cancellation-and-reo.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-QA-007`](b-qa-007-verify-task-or-execution-success-does-not-close-a-case.md), [`B-QA-009`](b-qa-009-verify-completion-fails-until-every-deterministic-requirement-passes.md), [`B-QA-010`](b-qa-010-verify-reopen-preserves-and-supersedes-prior-outcome.md), [`D-054`](../phase-d/d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md), [`D-FR-013`](../phase-d/d-fr-013-trace-and-prove-fr-013-preserve-immutable-model-tool-action-context-evid.md), [`D-QA-009`](../phase-d/d-qa-009-verify-trace-retrieval-identifies-exact-agent-model-tool-policy-context.md)  
 **Canonical source:** `§23.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,13 +23,13 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2774: ### 23.5 Execution and context
-> L2775: 
+> L2775:
 > L2776: - `start_execution`, `record_execution_step`, `finish_execution`;
 > L2777: - `record_model_call`, `record_tool_call`;
 > L2778: - `create_checkpoint`;
 > L2779: - `create_context_manifest`, `record_compiled_context`;
 > L2780: - authorized artifact/context queries.
-> L2781: 
+> L2781:
 
 ## Scope
 
@@ -38,7 +38,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement start, step, model-call, tool-call, and finish execution commands.
 - The focused validation needed to prove: Every worker write is fenced and projection transitions are explained by immutable events.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -92,7 +91,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`B-CMD-032`](b-cmd-032-implement-database-command-record-model-call.md)
 - [`B-CMD-033`](b-cmd-033-implement-database-command-record-tool-call.md)
 - [`B-API-003`](b-api-003-implement-http-resource-v1-executions.md)
-
 
 ## Parallelization and file ownership
 

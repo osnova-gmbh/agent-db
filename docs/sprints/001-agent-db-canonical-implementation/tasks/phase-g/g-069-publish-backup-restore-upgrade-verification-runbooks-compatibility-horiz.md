@@ -8,7 +8,7 @@
 **Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)–[`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)–[`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md)  
 **Unlocks:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§28–29, 38`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,54 +23,54 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3162: ## 28. Packaging and deployment
-> L3163: 
+> L3163:
 > L3164: ### 28.1 Release bundle
-> L3165: 
+> L3165:
 > L3166: AgentDb ships as a versioned deployment bundle:
-> L3167: 
+> L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
 > L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
-> L3170:   tenant baseline;
+> L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;
 > L3173: - generated OpenAPI and SDK contract fixtures;
 > L3174: - Compose and production deployment examples;
 > L3175: - backup, restore, upgrade, and verification commands;
 > L3176: - security, compatibility, recovery, and migration tests.
-> L3177: 
+> L3177:
 > L3178: It does not ship a prepopulated mutable PostgreSQL data directory.
-> L3179: 
+> L3179:
 > L3180: The pinned extension manifest is:
-> L3181: 
+> L3181:
 > L3182: - baseline approved/required where used by migrations: `pgcrypto`, `citext`,
-> L3183:   `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
+> L3183: `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
 > L3184: - optional profiles: `pgaudit` for compliance and `vector` for derived/context
-> L3185:   search;
+> L3185: search;
 > L3186: - prohibited by default: untrusted procedural languages, arbitrary foreign data
-> L3187:   wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
-> L3188:   routine runtime superuser authority.
-> L3189: 
+> L3187: wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
+> L3188: routine runtime superuser authority.
+> L3189:
 > L3190: Any additional extension requires a signed release decision, version pin,
 > L3191: privilege review, backup/restore test, and updated manifest. Runtime roles cannot
 > L3192: install extensions.
-> L3193: 
+> L3193:
 > L3194: ### 28.2 Processes
-> L3195: 
+> L3195:
 > L3196: One service image exposes separate entry points:
-> L3197: 
+> L3197:
 > L3198: - `agentdb api`;
 > L3199: - `agentdb coordinator`;
 > L3200: - `agentdb migrate`;
 > L3201: - `agentdb verify`;
 > L3202: - schema judge and migration executor modes where enabled.
-> L3203: 
+> L3203:
 > L3204: API, coordinator, judge, and executor run as separate processes with separate
 > L3205: credentials and resource limits.
-> L3206: 
+> L3206:
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -81,83 +81,83 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 > L3226: ### 28.4 Deployment modes
-> L3227: 
+> L3227:
 > L3228: - **Standalone:** one AgentDb installation, API, coordinator, PostgreSQL, and
-> L3229:   object store.
+> L3229: object store.
 > L3230: - **Hosted Cogit:** Cogit facade/auth plus shared or dedicated AgentDb. Cogit
-> L3231:   authenticates the request, derives tenant/principal context, forwards a
-> L3232:   signed short-lived assertion and idempotency/correlation metadata, and
-> L3233:   exposes compatibility routes; AgentDb still performs object/case/policy
-> L3234:   authorization.
+> L3231: authenticates the request, derives tenant/principal context, forwards a
+> L3232: signed short-lived assertion and idempotency/correlation metadata, and
+> L3233: exposes compatibility routes; AgentDb still performs object/case/policy
+> L3234: authorization.
 > L3235: - **Local single tenant:** same schema/API and seeded tenant; no bypass of tenant
-> L3236:   columns, event recording, or commands.
+> L3236: columns, event recording, or commands.
 > L3237: - **Regulated dedicated:** same contracts in a tenant-dedicated database.
-> L3238: 
+> L3238:
 > L3239: Deployment topology does not change application semantics.
-> L3240: 
+> L3240:
 > L3241: SQLite may be used only for disposable client caches, tests, or export artifacts.
 > L3242: It is not an AgentDb backend: it cannot satisfy the canonical concurrency, RLS,
 > L3243: queue, event-stream, migration, or extension contracts.
-> L3244: 
+> L3244:
 > L3245: ## 29. Operations
-> L3246: 
+> L3246:
 > L3247: ### 29.1 Health and readiness
-> L3248: 
+> L3248:
 > L3249: API readiness requires database connectivity, compatible schema version,
 > L3250: required extensions, and command access. Coordinator readiness additionally
 > L3251: requires queue and maintenance locks. Dependency status reports queue, object
 > L3252: store, and telemetry without secret details.
-> L3253: 
+> L3253:
 > L3254: ### 29.2 Backup and disaster recovery
-> L3255: 
+> L3255:
 > L3256: Baseline:
-> L3257: 
+> L3257:
 > L3258: - PostgreSQL physical backup and point-in-time recovery;
 > L3259: - object-store versioning/retention aligned with artifact metadata;
 > L3260: - encryption-key recovery procedure;
 > L3261: - periodic isolated restore test;
 > L3262: - post-restore queue/domain and artifact/hash reconciliation;
 > L3263: - documented RPO/RTO profiles.
-> L3264: 
+> L3264:
 > L3265: A backup is not accepted until restore and reconciliation succeed.
-> L3266: 
+> L3266:
 > L3267: A restored installation starts in recovery/read-only mode with worker dispatch,
 > L3268: queue redrive, outbox publication, and external actions frozen. Before enabling
 > L3269: work it reconciles:
-> L3270: 
+> L3270:
 > L3271: - every action that may have been in flight at or after the recovery point,
-> L3272:   using stable provider operation/idempotency identities;
+> L3272: using stable provider operation/idempotency identities;
 > L3273: - queue jobs and semantic dispatches;
 > L3274: - inbox/outbox watermarks;
 > L3275: - object-store versions and hashes;
 > L3276: - event-stream heads and integrity anchors.
-> L3277: 
+> L3277:
 > L3278: Unresolved provider effects become `unknown`. No non-idempotent action or job is
 > L3279: blindly redriven. Runtime dispatch resumes only after an authorized recovery
 > L3280: decision records reconciliation completion and remaining exceptions.
-> L3281: 
+> L3281:
 > L3282: ### 29.3 Retention
-> L3283: 
+> L3283:
 > L3284: Retention policies cover events, artifacts, traces, raw ingestion, context,
 > L3285: communications, idempotency, queue transport, and derived data independently.
 > L3286: Legal hold and audit requirements are explicit. Vendor queue retention never
 > L3287: defines business evidence retention.
-> L3288: 
+> L3288:
 > L3289: Partition high-volume event and audit tables only after measured volume, using
 > L3290: time/tenant-aware designs that preserve per-case and per-execution retrieval.
-> L3291: 
+> L3291:
 > L3292: ### 29.4 Observability
-> L3293: 
+> L3293:
 > L3294: Metrics and traces include:
-> L3295: 
+> L3295:
 > L3296: - correlation, tenant where policy permits, case, object, task, work, attempt,
-> L3297:   execution, event, and action IDs;
+> L3297: execution, event, and action IDs;
 > L3298: - API latency/errors and authorization denials;
 > L3299: - queue lag, claim, heartbeat, expiry, dead-letter, and redrive;
 > L3300: - outbox/inbox and dispatch reconciliation;
@@ -167,22 +167,22 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3304: - schema/catalog drift and migration state;
 > L3305: - RLS/security anomalies;
 > L3306: - backup/restore and integrity-anchor verification.
-> L3307: 
+> L3307:
 > L3308: OpenTelemetry/Phoenix is observability, not canonical business truth.
-> L3309: 
+> L3309:
 > L3798: ## 38. Change control
-> L3799: 
+> L3799:
 > L3800: Any normative change to this specification must include:
-> L3801: 
+> L3801:
 > L3802: - the changed decision and rationale;
 > L3803: - affected schema, API, security, migration, and acceptance criteria;
 > L3804: - compatibility impact;
 > L3805: - migration and recovery plan;
 > L3806: - updated change-log entry.
-> L3807: 
+> L3807:
 > L3808: An implementation detail that does not change these contracts may be documented
 > L3809: outside this file.
-> L3810: 
+> L3810:
 
 ## Scope
 
@@ -192,14 +192,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A new operator can deploy, verify, upgrade, restore, reconcile, and diagnose without undocumented knowledge; optional direct-SQL material is included only when selected.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -233,7 +231,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

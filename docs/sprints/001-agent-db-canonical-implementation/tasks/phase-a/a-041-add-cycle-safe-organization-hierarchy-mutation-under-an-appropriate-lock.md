@@ -8,7 +8,7 @@
 **Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md)  
 **Unlocks:** [`A-FR-002`](a-fr-002-trace-and-prove-fr-002-represent-organization-hierarchy-and-scoped-membe.md)  
 **Canonical source:** `§§7.2, 21.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,69 +23,69 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L378: ### 7.2 Organization
-> L379: 
+> L379:
 > L380: An organization is a legal entity, business unit, department, program, or other
 > L381: durable organizational scope inside one tenant. It is not the security tenant
 > L382: itself, although a simple deployment may have one root organization per tenant.
-> L383: 
+> L383:
 > L384: `organizations` contains:
-> L385: 
+> L385:
 > L386: - `id uuid`, also registered as a first-class business object;
 > L387: - `tenant_id`;
 > L388: - optional `parent_organization_id`;
 > L389: - `kind`: `legal_entity`, `business_unit`, `department`, `program`, or approved
-> L390:   tenant extension;
+> L390: tenant extension;
 > L391: - `name`, `external_ref`, `status`;
 > L392: - effective dates and audit timestamps.
-> L393: 
+> L393:
 > L394: Organization hierarchy must remain inside one tenant and must be cycle-free.
 > L395: Organization membership can grant scoped authority but never bypass tenant
 > L396: isolation.
-> L397: 
+> L397:
 > L2441: ### 21.2 Optimistic and serialized updates
-> L2442: 
+> L2442:
 > L2443: - Mutable resources use expected `version` compare-and-set.
 > L2444: - Case event sequence, task graph changes, and multi-row case transitions take a
-> L2445:   transaction-scoped advisory lock keyed by case.
+> L2445: transaction-scoped advisory lock keyed by case.
 > L2446: - Execution event sequence takes an execution-scoped transaction lock or stream
-> L2447:   head compare-and-set.
+> L2447: head compare-and-set.
 > L2448: - Attempt settlement locks attempt and work item.
 > L2449: - Action dispatch locks action and validates current status.
 > L2450: - Organization and task graph updates detect cycles under an appropriate lock.
 > L2451: - Schema migration uses tenant/module advisory locks and immutable checksums.
-> L2452: 
+> L2452:
 > L2453: When concurrent commands target one version, one commits and the other receives
 > L2454: a structured conflict with the new version. The losing caller rereads and
 > L2455: rebases, withdraws, or raises attention. Arbitrary JSON patches are not
 > L2456: automatically merged.
-> L2457: 
+> L2457:
 > L2458: Long-running or multi-agent planning uses explicit proposal artifacts:
-> L2459: 
+> L2459:
 > L2460: - `proposals` is the mutable lifecycle envelope with status `draft`,
-> L2461:   `submitted`, `revision_requested`, `accepted`, `rejected`, `withdrawn`,
-> L2462:   `expired`, or `superseded`, and a current-version pointer;
+> L2461: `submitted`, `revision_requested`, `accepted`, `rejected`, `withdrawn`,
+> L2462: `expired`, or `superseded`, and a current-version pointer;
 > L2463: - immutable `proposal_versions` record author, base object/case versions,
-> L2464:   affected resources, evidence, expected result, expiry, content hash, and
-> L2465:   superseded version;
+> L2464: affected resources, evidence, expected result, expiry, content hash, and
+> L2465: superseded version;
 > L2466: - ordered `proposal_operations` belong to one immutable version and use
-> L2467:   cataloged typed command operations rather than arbitrary patches;
+> L2467: cataloged typed command operations rather than arbitrary patches;
 > L2468: - a reviewer/supervisor accepts, rejects, requests revision, or selects among
-> L2469:   proposals through the same decision and command APIs;
+> L2469: proposals through the same decision and command APIs;
 > L2470: - acceptance revalidates every base version, policy, capability, and invariant
-> L2471:   in one command and records the exact accepted proposal version;
+> L2471: in one command and records the exact accepted proposal version;
 > L2472: - module-defined branch/merge is permitted only for immutable proposal state,
-> L2473:   never by merging live table snapshots or letting a supervisor write around
-> L2474:   normal commands.
-> L2475: 
+> L2473: never by merging live table snapshots or letting a supervisor write around
+> L2474: normal commands.
+> L2475:
 > L2476: A revision request never edits a submitted version. The author creates a new
 > L2477: version linked to the prior version and resubmits it; accepting/rejecting one
 > L2478: version atomically closes competing versions according to the proposal's
 > L2479: selection policy.
-> L2480: 
+> L2480:
 > L2481: Supervisors are ordinary authorized principals or agents with explicit roles and
 > L2482: capabilities. They have no hidden database authority. Escalation produces an
 > L2483: attention item, decision, or handoff and remains fully attributable.
-> L2484: 
+> L2484:
 
 ## Scope
 
@@ -95,14 +95,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Self and concurrent multi-node cycles are rejected.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -136,7 +134,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

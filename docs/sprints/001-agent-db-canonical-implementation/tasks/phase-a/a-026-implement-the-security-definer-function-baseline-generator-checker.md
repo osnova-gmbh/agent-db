@@ -8,7 +8,7 @@
 **Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§22.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2681: ### 22.7 Security-definer baseline
-> L2682: 
+> L2682:
 > L2683: Every security-definer function:
-> L2684: 
+> L2684:
 > L2685: - is owned by a no-login owner;
 > L2686: - pins `search_path` to trusted schemas;
 > L2687: - fully qualifies objects;
@@ -34,7 +34,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2690: - accepts no arbitrary role or SQL expression;
 > L2691: - has explicit input limits;
 > L2692: - is covered by permission and tenant-negative tests.
-> L2693: 
+> L2693:
 
 ## Scope
 
@@ -44,14 +44,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Functions pin `search_path`, qualify objects, revoke `PUBLIC`, validate identifiers, and enforce input bounds.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -84,7 +82,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

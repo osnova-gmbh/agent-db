@@ -8,7 +8,7 @@
 **Dependencies:** [`G-038`](g-038-add-standalone-hosted-shared-local-single-tenant-and-regulated-dedicated.md)  
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-FR-047`](g-fr-047-trace-and-prove-fr-047-support-hosted-standalone-local-and-dedicated-dep.md)  
 **Canonical source:** `§28.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3226: ### 28.4 Deployment modes
-> L3227: 
+> L3227:
 > L3228: - **Standalone:** one AgentDb installation, API, coordinator, PostgreSQL, and
-> L3229:   object store.
+> L3229: object store.
 > L3230: - **Hosted Cogit:** Cogit facade/auth plus shared or dedicated AgentDb. Cogit
-> L3231:   authenticates the request, derives tenant/principal context, forwards a
-> L3232:   signed short-lived assertion and idempotency/correlation metadata, and
-> L3233:   exposes compatibility routes; AgentDb still performs object/case/policy
-> L3234:   authorization.
+> L3231: authenticates the request, derives tenant/principal context, forwards a
+> L3232: signed short-lived assertion and idempotency/correlation metadata, and
+> L3233: exposes compatibility routes; AgentDb still performs object/case/policy
+> L3234: authorization.
 > L3235: - **Local single tenant:** same schema/API and seeded tenant; no bypass of tenant
-> L3236:   columns, event recording, or commands.
+> L3236: columns, event recording, or commands.
 > L3237: - **Regulated dedicated:** same contracts in a tenant-dedicated database.
-> L3238: 
+> L3238:
 > L3239: Deployment topology does not change application semantics.
-> L3240: 
+> L3240:
 > L3241: SQLite may be used only for disposable client caches, tests, or export artifacts.
 > L3242: It is not an AgentDb backend: it cannot satisfy the canonical concurrency, RLS,
 > L3243: queue, event-stream, migration, or extension contracts.
-> L3244: 
+> L3244:
 
 ## Scope
 
@@ -50,14 +50,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: No production profile can select SQLite as AgentDb backend.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -90,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

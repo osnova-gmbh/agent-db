@@ -9,7 +9,7 @@
 **Unlocks:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.4; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md)  
+**Parent verification/gate:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md)
 
 ## Objective
 
@@ -24,20 +24,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1559: ### 14.4 Handoffs
-> L1560: 
+> L1560:
 > L1561: A handoff records transfer or delegation of responsibility:
-> L1562: 
+> L1562:
 > L1563: - source and destination principal/agent/team/capability;
 > L1564: - case, task, work, and object scope;
 > L1565: - reason and expected result;
 > L1566: - evidence/context manifest;
 > L1567: - acceptance, rejection, expiry, and completion events.
-> L1568: 
+> L1568:
 > L1569: Direct agent chat may exist as communication history, but durable objects,
 > L1570: handoffs, tasks, events, and evidence remain the coordination authority.
-> L1571: 
+> L1571:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -59,7 +59,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -69,14 +69,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `handoffs` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -111,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
 **Unlocks:** [`G-038`](g-038-add-standalone-hosted-shared-local-single-tenant-and-regulated-dedicated.md), [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-055`](g-055-implement-metrics-traces-for-api-auth-denial-queue-attempts-outbox-inbox.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§28.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,35 +23,35 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3164: ### 28.1 Release bundle
-> L3165: 
+> L3165:
 > L3166: AgentDb ships as a versioned deployment bundle:
-> L3167: 
+> L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
 > L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
-> L3170:   tenant baseline;
+> L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;
 > L3173: - generated OpenAPI and SDK contract fixtures;
 > L3174: - Compose and production deployment examples;
 > L3175: - backup, restore, upgrade, and verification commands;
 > L3176: - security, compatibility, recovery, and migration tests.
-> L3177: 
+> L3177:
 > L3178: It does not ship a prepopulated mutable PostgreSQL data directory.
-> L3179: 
+> L3179:
 > L3180: The pinned extension manifest is:
-> L3181: 
+> L3181:
 > L3182: - baseline approved/required where used by migrations: `pgcrypto`, `citext`,
-> L3183:   `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
+> L3183: `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
 > L3184: - optional profiles: `pgaudit` for compliance and `vector` for derived/context
-> L3185:   search;
+> L3185: search;
 > L3186: - prohibited by default: untrusted procedural languages, arbitrary foreign data
-> L3187:   wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
-> L3188:   routine runtime superuser authority.
-> L3189: 
+> L3187: wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
+> L3188: routine runtime superuser authority.
+> L3189:
 > L3190: Any additional extension requires a signed release decision, version pin,
 > L3191: privilege review, backup/restore test, and updated manifest. Runtime roles cannot
 > L3192: install extensions.
-> L3193: 
+> L3193:
 
 ## Scope
 
@@ -61,14 +61,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Release contains every §28.1 artifact and no mutable database directory.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -103,7 +101,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

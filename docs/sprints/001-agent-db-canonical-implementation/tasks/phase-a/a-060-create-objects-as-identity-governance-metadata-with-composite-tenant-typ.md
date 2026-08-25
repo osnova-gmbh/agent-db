@@ -8,7 +8,7 @@
 **Dependencies:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
 **Unlocks:** [`A-061`](a-061-implement-protected-register-object-with-atomic-typed-row-creation.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md), [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md), [`A-067`](a-067-create-time-bounded-object-access-grants.md), [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md), [`A-CMD-019`](a-cmd-019-implement-database-command-register-object.md), [`A-DB-022`](a-db-022-implement-canonical-schema-object-object-relationships-temporal-object-g.md), [`A-DB-023`](a-db-023-implement-canonical-schema-object-object-access-grants-bounded-non-case.md), [`A-DB-026`](a-db-026-implement-canonical-schema-object-event-objects-immutable-multi-object-a.md), [`A-DB-027`](a-db-027-implement-canonical-schema-object-event-attribution-heads-effective-attr.md), [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`B-DB-002`](../phase-b/b-db-002-implement-canonical-schema-object-cases-current-case-projection-and-stre.md), [`B-DB-012`](../phase-b/b-db-012-implement-canonical-schema-object-tasks-durable-case-objectives.md), [`D-003`](../phase-d/d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-DB-010`](../phase-d/d-db-010-implement-canonical-schema-object-artifacts-immutable-external-content-m.md)  
 **Canonical source:** `§8.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L544: ### 8.3 `objects`
-> L545: 
+> L545:
 > L546: `objects` is identity and governance metadata only:
-> L547: 
+> L547:
 > L548: - `id uuid`;
 > L549: - `tenant_id uuid`;
 > L550: - `object_type_id uuid`;
@@ -36,48 +36,48 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L555: - exact classification-profile and retention-profile versions;
 > L556: - typed storage locator from the catalog;
 > L557: - `version`, creation, update, and tombstone timestamps.
-> L558: 
+> L558:
 > L559: The typed table owns business state. `objects` must not contain an arbitrary
 > L560: `data jsonb` column. The object ID is reused as the primary key of its typed
 > L561: table whenever the table is cohosted. The registry has a primary key on `id`
 > L562: and unique keys on `(tenant_id, id)` and
 > L563: `(tenant_id, id, object_type_id, object_class)` so typed tables can use
 > L564: tenant- and type-preserving composite foreign keys.
-> L565: 
+> L565:
 > L566: Example:
-> L567: 
-> L568: ```sql
-> L569: CREATE TABLE tenant_t_ab12cd34.customers (
-> L570:     id uuid PRIMARY KEY,
-> L571:     tenant_id uuid NOT NULL,
-> L572:     object_type_id uuid NOT NULL,
-> L573:     object_class text NOT NULL DEFAULT 'business'
-> L574:         CHECK (object_class = 'business'),
-> L575:     customer_number text NOT NULL,
-> L576:     legal_name text NOT NULL,
-> L577:     status text NOT NULL,
-> L578:     version bigint NOT NULL DEFAULT 1,
-> L579:     created_at timestamptz NOT NULL,
-> L580:     updated_at timestamptz NOT NULL,
-> L581:     FOREIGN KEY (tenant_id, id, object_type_id, object_class)
-> L582:         REFERENCES agent_core.objects
-> L583:             (tenant_id, id, object_type_id, object_class),
-> L584:     UNIQUE (tenant_id, customer_number)
-> L585: );
-> L586: ```
-> L587: 
+> L567:
+> L568: `sql
+L569: CREATE TABLE tenant_t_ab12cd34.customers (
+L570:     id uuid PRIMARY KEY,
+L571:     tenant_id uuid NOT NULL,
+L572:     object_type_id uuid NOT NULL,
+L573:     object_class text NOT NULL DEFAULT 'business'
+L574:         CHECK (object_class = 'business'),
+L575:     customer_number text NOT NULL,
+L576:     legal_name text NOT NULL,
+L577:     status text NOT NULL,
+L578:     version bigint NOT NULL DEFAULT 1,
+L579:     created_at timestamptz NOT NULL,
+L580:     updated_at timestamptz NOT NULL,
+L581:     FOREIGN KEY (tenant_id, id, object_type_id, object_class)
+L582:         REFERENCES agent_core.objects
+L583:             (tenant_id, id, object_type_id, object_class),
+L584:     UNIQUE (tenant_id, customer_number)
+L585: );
+L586: `
+> L587:
 > L588: The module migration fixes or constrains the allowed `object_type_id`.
 > L589: Registration and typed-row creation occur through one protected command.
 > L590: Protected constraint triggers verify that the object type is global or belongs
 > L591: to the same tenant, that its declared storage target matches the typed table,
 > L592: and that no second incompatible subtype claims the same object.
-> L593: 
+> L593:
 > L594: `objects` is the authoritative source of an object's workspace and owning
 > L595: organization. If both are present, the organization must match the workspace's
 > L596: organization or an explicit workspace policy must allow the cross-organization
 > L597: scope. Subtype tables and API responses may expose these as read-only joins, not
 > L598: independent authorization-bearing columns.
-> L599: 
+> L599:
 
 ## Scope
 
@@ -86,7 +86,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `objects` as identity/governance metadata with composite tenant/type/class keys and no arbitrary state JSON.
 - The focused validation needed to prove: Schema inspection finds no generic `data` column and enforces all composite keys.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -135,7 +134,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md)
-
 
 ## Parallelization and file ownership
 

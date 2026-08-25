@@ -8,7 +8,7 @@
 **Dependencies:** [`A-050`](a-050-create-agents-with-one-immutable-same-tenant-agent-principal-binding.md), [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md)  
 **Unlocks:** [`B-035`](../phase-b/b-035-create-normalized-tool-calls-with-exact-tool-version-grant-and-artifact.md), [`B-DB-011`](../phase-b/b-db-011-implement-canonical-schema-object-tool-calls-normalized-tool-call-projec.md)  
 **Canonical source:** `§17.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1868: ### 17.4 Tool and secret handling
-> L1869: 
+> L1869:
 > L1870: `tools`, immutable `tool_versions`, `capabilities`, and `agent_tool_grants`
 > L1871: record:
-> L1872: 
+> L1872:
 > L1873: - exact operation manifests and schemas;
 > L1874: - risk and side-effect class;
 > L1875: - idempotency and reconciliation support;
 > L1876: - secret-handle requirements;
 > L1877: - policy and approval requirements;
 > L1878: - scoped grant, validity, quota, and revocation.
-> L1879: 
+> L1879:
 > L1880: Secrets live in a secret manager or encrypted credential service. AgentDb stores
 > L1881: opaque handles and metadata, never ordinary plaintext tool tokens.
-> L1882: 
+> L1882:
 
 ## Scope
 
@@ -45,7 +45,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `agent_tool_grants` with exact tool version, scope, validity, quota, policy, and revocation.
 - The focused validation needed to prove: A tool call with a missing, wrong-version, expired, or revoked grant fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -94,7 +93,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-018`](a-db-018-implement-canonical-schema-object-agent-tool-grants-scoped-versioned-too.md)
-
 
 ## Parallelization and file ownership
 

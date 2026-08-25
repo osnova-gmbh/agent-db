@@ -8,7 +8,7 @@
 **Dependencies:** [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-046`](c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md)  
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
 **Canonical source:** `§§10.6, 33.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,42 +23,42 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1003: ### 10.6 Event ingestion
-> L1004: 
+> L1004:
 > L1005: At-least-once submission is deduplicated by
 > L1006: `(tenant_id, source_system, source_event_id)` or a scoped idempotency key.
 > L1007: External clients do not receive a general ability to append arbitrary case
 > L1008: facts. They invoke typed commands or `ingest_signal`; those operations validate
 > L1009: authority and emit attributed events.
-> L1010: 
+> L1010:
 > L1011: Email, upload, API, webhook, chat, schedule, provider callback, and human UI
 > L1012: entry points use the same versioned case-resolution rules and source/object
 > L1013: identity map. They update one existing canonical case when they concern the same
 > L1014: business lifecycle; they must not create channel-specific realities. Ambiguous
 > L1015: resolution is quarantined or sent to attention rather than silently creating a
 > L1016: second case.
-> L1017: 
+> L1017:
 > L3475: ### 33.3 Object and case tests
-> L3476: 
+> L3476:
 > L3477: - A case and typed domain object share stable object identity without storing
-> L3478:   domain state in the registry.
+> L3478: domain state in the registry.
 > L3479: - A subtype row with the wrong object type/class/storage target is rejected.
 > L3480: - One case links to multiple customers/orders/invoices and one object may relate
-> L3481:   to multiple cases according to policy.
+> L3481: to multiple cases according to policy.
 > L3482: - Scope/owner/assignment reads have one normalized authoritative source.
 > L3483: - Concurrent case commands produce one winner and a structured conflict.
 > L3484: - Event order and state version remain atomic with projection updates.
 > L3485: - Task or execution success does not close a case.
 > L3486: - Owner/accountable overlap is rejected when the active case/task contract is
-> L3487:   singular. When plural responsibility is explicitly enabled, overlap is
-> L3488:   bounded by policy and the singular projection is unavailable rather than
-> L3489:   choosing arbitrarily.
+> L3487: singular. When plural responsibility is explicitly enabled, overlap is
+> L3488: bounded by policy and the singular projection is unavailable rather than
+> L3489: choosing arbitrarily.
 > L3490: - Completion fails until every deterministic requirement passes.
 > L3491: - Reopen preserves and supersedes prior outcome.
 > L3492: - A six-month virtual-time case waits without active process or lease and resumes
-> L3493:   with a reproducible timeline.
+> L3493: with a reproducible timeline.
 > L3494: - Email, webhook, upload, API, and schedule ingress for one source/object
-> L3495:   lifecycle converge on one case; ambiguous matching creates attention.
-> L3496: 
+> L3495: lifecycle converge on one case; ambiguous matching creates attention.
+> L3496:
 
 ## Scope
 
@@ -67,7 +67,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test email, webhook, upload, API, chat, and schedule ingress convergence on one canonical case.
 - The focused validation needed to prove: Same source/object lifecycle resolves once; ambiguity is quarantined or creates attention.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -115,7 +114,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md)
-
 
 ## Parallelization and file ownership
 

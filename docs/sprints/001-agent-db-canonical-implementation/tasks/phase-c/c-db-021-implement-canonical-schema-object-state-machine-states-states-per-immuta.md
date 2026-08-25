@@ -9,7 +9,7 @@
 **Unlocks:** [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§16.2; §20.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md)  
+**Parent verification/gate:** [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1667: ### 16.2 Schema
-> L1668: 
+> L1668:
 > L1669: `state_machines` and immutable `state_machine_versions` define:
-> L1670: 
+> L1670:
 > L1671: - namespaced identity and version;
 > L1672: - subject object types;
 > L1673: - initial and terminal states;
@@ -37,16 +37,16 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1678: - timeout and escalation behavior;
 > L1679: - event type emitted for each accepted transition;
 > L1680: - checksum, status, and compatibility.
-> L1681: 
+> L1681:
 > L1682: `state_machine_bindings` associates a version with a case type, task kind, work
 > L1683: kind, action type, schema-change workflow, or tenant-domain object type.
-> L1684: 
+> L1684:
 > L1685: Typed rows retain their current state. `state_machine_instances` is used only
 > L1686: for module-defined objects that do not already have a dedicated projection
 > L1687: table.
-> L1688: 
+> L1688:
 > L2369: ### 20.8 Rule and lifecycle tables
-> L2370: 
+> L2370:
 > L2371: | Table | Purpose |
 > L2372: | --- | --- |
 > L2373: | `preferences` | Soft versioned guidance |
@@ -61,7 +61,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2382: | `state_machine_transitions` | Allowed guarded transitions |
 > L2383: | `state_machine_bindings` | Subject lifecycle selection |
 > L2384: | `state_machine_instances` | Module-defined current projections when needed |
-> L2385: 
+> L2385:
 
 ## Scope
 
@@ -71,14 +71,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `state_machine_states` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -115,7 +113,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

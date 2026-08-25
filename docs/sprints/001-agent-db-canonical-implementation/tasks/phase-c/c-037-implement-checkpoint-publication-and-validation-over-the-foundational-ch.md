@@ -8,7 +8,7 @@
 **Dependencies:** [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-081`](../phase-b/b-081-create-the-foundational-checkpoints-schema-required-for-atomic-park-and.md)  
 **Unlocks:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-CMD-002`](c-cmd-002-implement-database-command-create-checkpoint.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§12.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,14 +23,14 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1259: ### 12.4 Checkpoints
-> L1260: 
+> L1260:
 > L1261: `checkpoints` contains:
-> L1262: 
+> L1262:
 > L1263: - tenant, execution, attempt;
 > L1264: - monotonically increasing checkpoint number;
 > L1265: - case/task/work/attempt identity;
 > L1266: - agent, code, model, tool, policy, module, catalog, and tenant-schema
-> L1267:   compatibility requirements;
+> L1267: compatibility requirements;
 > L1268: - execution mode and authorizing grant;
 > L1269: - deterministic resume cursor;
 > L1270: - state artifact and hash;
@@ -39,12 +39,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1273: - context manifest;
 > L1274: - resume-format version;
 > L1275: - timestamp.
-> L1276: 
+> L1276:
 > L1277: A checkpoint supports future execution. It is not a command to replay previous
 > L1278: effects and does not preserve a Python stack or open database transaction.
 > L1279: Resume cannot change execution mode; a mode change starts a new execution with
 > L1280: a newly authorized grant.
-> L1281: 
+> L1281:
 
 ## Scope
 
@@ -54,14 +54,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A checkpoint contains no Python stack, transaction, or replay command.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -98,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

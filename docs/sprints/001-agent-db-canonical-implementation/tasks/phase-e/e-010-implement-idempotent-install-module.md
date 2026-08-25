@@ -8,7 +8,7 @@
 **Dependencies:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`A-019`](../phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md)  
 **Unlocks:** [`E-011`](e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md), [`E-012`](e-012-implement-policy-safe-disable-module.md), [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-029`](e-029-implement-typed-domain-command-application-plus-event-provenance-append.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md), [`E-CMD-013`](e-cmd-013-implement-database-command-upgrade-module.md), [`E-CMD-014`](e-cmd-014-implement-database-command-disable-module.md), [`G-032`](../phase-g/g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md)  
 **Canonical source:** `§§18.2, 23.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,49 +23,49 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1928: ### 18.2 Reusable tenant modules
-> L1929: 
+> L1929:
 > L1930: A tenant module is a signed, immutable, versioned bundle containing:
-> L1931: 
+> L1931:
 > L1932: - SQL migrations and checksums;
 > L1933: - object, table, column, relationship, event, signal, state-machine, and policy
-> L1934:   catalog entries;
+> L1934: catalog entries;
 > L1935: - command/query functions and OpenAPI adapters;
 > L1936: - seed/reference data;
 > L1937: - validation and migration tests;
 > L1938: - compatibility and retention metadata;
 > L1939: - optional context and UI descriptors.
-> L1940: 
+> L1940:
 > L1941: The maintained starter library should include:
-> L1942: 
+> L1942:
 > L1943: - shared identity, organization, party, contact, and address foundations;
 > L1944: - optional product/catalog, order, invoicing/payment, project/deliverable, and
-> L1945:   shipment/fulfilment modules;
+> L1945: shipment/fulfilment modules;
 > L1946: - at least one complete case domain such as procurement or service operations.
-> L1947: 
+> L1947:
 > L1948: These are reusable installable modules, not one mandatory universal CRM schema.
 > L1949: No tenant receives a module it did not explicitly install.
-> L1950: 
+> L1950:
 > L2810: ### 23.8 Governance
-> L2811: 
+> L2811:
 > L2812: - `submit_schema_change`, `submit_schema_revision`;
 > L2813: - `record_schema_validation`;
 > L2814: - `approve_schema_revision`;
 > L2815: - coordinator/executor-only migration and catalog-refresh commands;
 > L2816: - `record_evaluation`, `propose_learning`, `request_learning_review`,
-> L2817:   `accept_learning`, `reject_learning`, `supersede_learning`,
-> L2818:   `start_learning_experiment`, `complete_learning_experiment`,
-> L2819:   `start_learning_rollout`,
-> L2820:   `pause_learning_rollout`, `resume_learning_rollout`,
-> L2821:   `complete_learning_rollout`;
+> L2817: `accept_learning`, `reject_learning`, `supersede_learning`,
+> L2818: `start_learning_experiment`, `complete_learning_experiment`,
+> L2819: `start_learning_rollout`,
+> L2820: `pause_learning_rollout`, `resume_learning_rollout`,
+> L2821: `complete_learning_rollout`;
 > L2822: - `request_access`, `approve_access`, `issue_temporary_grant`,
-> L2823:   `revoke_temporary_grant`;
+> L2823: `revoke_temporary_grant`;
 > L2824: - `install_module`, `upgrade_module`, `disable_module`.
-> L2825: 
+> L2825:
 > L2826: Every lifecycle command requires expected version where applicable, idempotency,
 > L2827: authorization/policy evaluation, immutable event emission, and atomic
 > L2828: outbox/timer writes. Corresponding queries apply the same effective-access
 > L2829: policy as commands.
-> L2830: 
+> L2830:
 
 ## Scope
 
@@ -74,7 +74,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement idempotent `install_module`.
 - The focused validation needed to prove: Only explicitly selected modules install; schema, catalog, commands, seed, tests, and version commit consistently.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -124,7 +123,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`E-CMD-012`](e-cmd-012-implement-database-command-install-module.md)
-
 
 ## Parallelization and file ownership
 

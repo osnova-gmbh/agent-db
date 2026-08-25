@@ -24,7 +24,7 @@ phase: A
 executionPhase: A
 kind: implementation
 optional: false
-executionMode: agent  # agent | aggregate | gate
+executionMode: agent # agent | aggregate | gate
 dependencies:
   - A-015
 unlocks:
@@ -34,11 +34,12 @@ parent: null
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []  # populated by 001G
+resources: [] # populated by 001G
 ---
 ```
 
 Rules:
+
 - `id`: extracted from filename or first heading.
 - `phase`: from the Phase line.
 - `executionPhase`: same as `phase` unless overridden (B-FR-019 fix from 001D).

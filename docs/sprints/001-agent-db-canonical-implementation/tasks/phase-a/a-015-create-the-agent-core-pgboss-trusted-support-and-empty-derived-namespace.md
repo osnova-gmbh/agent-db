@@ -8,7 +8,7 @@
 **Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
 **Unlocks:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)  
 **Canonical source:** `§6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,49 +23,49 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L280: ## 6. Physical data layout
-> L281: 
+> L281:
 > L282: ### 6.1 `agent_core`
-> L283: 
+> L283:
 > L284: There is one shared platform schema per AgentDb installation. It contains every
 > L285: standardized identity, object registry, case, task, work, event, execution,
 > L286: action, context, evidence, policy, coordination, audit, catalog, and governance
 > L287: table.
-> L288: 
+> L288:
 > L289: Every tenant-scoped row contains `tenant_id` directly and is protected by forced
 > L290: RLS.
-> L291: 
+> L291:
 > L292: ### 6.2 `tenant_<opaque_key>`
-> L293: 
+> L293:
 > L294: Every tenant receives one opaque domain schema. It contains:
-> L295: 
+> L295:
 > L296: - customers, contacts, orders, invoices, projects, products, and other typed
-> L297:   business entities;
+> L297: business entities;
 > L298: - typed state and projections for installed case types;
 > L299: - reusable domain modules;
 > L300: - tenant-defined governed extensions;
 > L301: - approved command/query functions and views.
-> L302: 
+> L302:
 > L303: The schema name is generated and immutable. It never contains an unsanitized
 > L304: tenant or organization name. There is no schema per agent. Workspaces are logical
 > L305: scopes inside the tenant; they do not receive separate schemas by default.
-> L306: 
+> L306:
 > L307: The opaque schema name is not a security mechanism. The API role receives no
 > L308: general tenant-table DML. Approved module functions pin `search_path`,
 > L309: schema-qualify dynamic access, validate that the module installation belongs to
 > L310: the authenticated tenant, and expose only cataloged commands/queries.
-> L311: 
+> L311:
 > L312: ### 6.3 Support namespaces
-> L313: 
+> L313:
 > L314: - `pgboss` is vendor-managed transport state and is not a public contract.
 > L315: - `public` contains only approved extensions or temporary compatibility views.
 > L316: - scratch schemas are isolated, time-limited environments created by the schema
-> L317:   governance service.
+> L317: governance service.
 > L318: - derived analytical schemas contain rebuildable non-authoritative projections.
-> L319: 
+> L319:
 > L320: The old conceptual planes—control, runtime, context, governance, integration,
 > L321: workspace, scratch, and derived—remain design responsibilities. They are not
 > L322: required to be separate physical PostgreSQL schemas.
-> L323: 
+> L323:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Ownership and grants match the canonical physical layout; `public` has no accidental application objects.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -115,7 +113,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

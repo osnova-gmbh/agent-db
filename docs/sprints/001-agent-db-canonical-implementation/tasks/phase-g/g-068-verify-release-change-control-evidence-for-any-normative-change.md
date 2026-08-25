@@ -8,7 +8,7 @@
 **Dependencies:** [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§38`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3798: ## 38. Change control
-> L3799: 
+> L3799:
 > L3800: Any normative change to this specification must include:
-> L3801: 
+> L3801:
 > L3802: - the changed decision and rationale;
 > L3803: - affected schema, API, security, migration, and acceptance criteria;
 > L3804: - compatibility impact;
 > L3805: - migration and recovery plan;
 > L3806: - updated change-log entry.
-> L3807: 
+> L3807:
 > L3808: An implementation detail that does not change these contracts may be documented
 > L3809: outside this file.
-> L3810: 
+> L3810:
 
 ## Scope
 
@@ -44,14 +44,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Decision/rationale, schema/API/security/acceptance impact, compatibility, migration/recovery, and change-log entry all exist.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -88,7 +86,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

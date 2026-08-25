@@ -8,7 +8,7 @@
 **Dependencies:** [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)  
 **Unlocks:** [`A-104`](a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md), [`A-DB-044`](a-db-044-implement-canonical-schema-object-relationship-catalog-typed-relational.md), [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-002`](../phase-e/e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md)  
 **Canonical source:** `§§18.1, 20.10`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,14 +23,14 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1885: ### 18.1 Semantic catalog
-> L1886: 
+> L1886:
 > L1887: Agents must not discover an entire database by repeatedly querying raw
 > L1888: `information_schema`. AgentDb maintains a versioned, agent-readable semantic
 > L1889: catalog synchronized with installed schemas.
-> L1890: 
+> L1890:
 > L1891: `schema_catalog` records approved schemas, tables, views, materialized views,
 > L1892: functions, and object types:
-> L1893: 
+> L1893:
 > L1894: - physical qualified name and stable semantic ID;
 > L1895: - owning tenant/module and version;
 > L1896: - business purpose and authoritative/derived classification;
@@ -39,34 +39,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1899: - access and retention classification;
 > L1900: - expected row scale and query guidance;
 > L1901: - status, checksum, and timestamps.
-> L1902: 
+> L1902:
 > L1903: `column_catalog` records:
-> L1904: 
+> L1904:
 > L1905: - stable column semantic ID;
 > L1906: - data type, nullability, units, format, and sensitivity;
 > L1907: - business meaning, examples, and quality rules;
 > L1908: - natural-key and relationship semantics;
 > L1909: - whether safe for context, search, export, or aggregation;
 > L1910: - deprecation and replacement metadata.
-> L1911: 
+> L1911:
 > L1912: `relationship_catalog`, `event_type_catalog`, `signal_type_catalog`,
 > L1913: `policy_catalog`, and `module_catalog` expose corresponding versioned semantics.
 > L1914: These names are catalog views over the authoritative relationship, event type,
 > L1915: signal type, policy, and module tables; they are not duplicate writable stores.
-> L1916: 
+> L1916:
 > L1917: Catalog records combine introspected facts with reviewed semantic annotations.
 > L1918: They are refreshed and validated in the same migration workflow that changes the
 > L1919: schema. An upgrade is not complete while physical schema and semantic catalog
 > L1920: disagree.
-> L1921: 
+> L1921:
 > L1922: The catalog service exposes one bounded, versioned **catalog bundle** for a
 > L1923: tenant/workspace/module scope. It returns the relevant objects, tables, columns,
 > L1924: relationships, event/signal types, commands, policies, examples, checksums, and
 > L1925: compatibility versions in one artifact/reference. Agents must not require
 > L1926: hundreds of metadata round trips to understand an authorized domain.
-> L1927: 
+> L1927:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -80,7 +80,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -89,7 +89,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `column_catalog` entries and schema-catalog table/view/function entries with physical identity, semantics, mutability, classification, retention, and checksum metadata.
 - The focused validation needed to prove: Catalog entries resolve to real governed objects and reject missing required semantics without inventing a separate table catalog.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -138,7 +137,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-043`](a-db-043-implement-canonical-schema-object-column-catalog-agent-facing-field-sema.md)
-
 
 ## Parallelization and file ownership
 

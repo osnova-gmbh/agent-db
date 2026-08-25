@@ -9,7 +9,7 @@
 **Unlocks:** [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§10.2; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)  
+**Parent verification/gate:** [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)
 
 ## Objective
 
@@ -24,26 +24,26 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L840: ### 10.2 Multi-object attribution
-> L841: 
+> L841:
 > L842: `event_objects` is an immutable attribution-assertion ledger:
-> L843: 
+> L843:
 > L844: - `assertion_id`, `tenant_id`, `target_event_id`, `object_id`;
 > L845: - role: `primary`, `subject`, `input`, `output`, `context`, `affected`,
-> L846:   `evidence`, or namespaced extension;
+> L846: `evidence`, or namespaced extension;
 > L847: - operation: `add` or `retract`;
 > L848: - `asserted_by_event_id` and optional `supersedes_assertion_id`;
 > L849: - attribution metadata and canonical assertion hash.
-> L850: 
+> L850:
 > L851: One event may concern a case, customer, invoice, task, action, and evaluation
 > L852: without putting nullable foreign keys for every possible domain entity into the
 > L853: event table.
-> L854: 
+> L854:
 > L855: The complete initial `add` set targets and is asserted by the new event, is
 > L856: inserted in the same transaction, and is part of the event's canonical record
 > L857: hash. A later correction event appends an `add` or `retract` assertion targeting
 > L858: the original event and superseding the exact current assertion. It never edits
 > L859: or deletes the original link.
-> L860: 
+> L860:
 > L861: There is one root assertion chain per
 > L862: `(tenant_id, target_event_id, object_id, role)`, and only one assertion may
 > L863: supersede a given assertion. Corrections serialize under a target-event advisory
@@ -51,12 +51,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L865: points to the current terminal assertion. `effective_event_objects` exposes
 > L866: heads whose operation is `add`; event authorization and ordinary timeline
 > L867: queries use this view. Historical/audit queries may inspect the full chain.
-> L868: 
+> L868:
 > L869: Every assertion authored by a correction event is included in that correction
 > L870: event's canonical record hash, and the correction event is appended to every
 > L871: affected case stream plus the tenant audit stream. Only the authorized
 > L872: `correct_event_attribution` command may create correction assertions.
-> L873: 
+> L873:
 > L874: `event_relationships` is reserved for relationships that are not the direct
 > L875: causation edge, such as `correlates_with`, `corrects`, `supersedes`, or an
 > L876: explicitly labeled `inferred_cause`. It records relationship type, provenance,
@@ -64,9 +64,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L878: relationships never replace the producer-recorded causation edge.
 > L879: Every relationship assertion is append-only, has its own canonical hash, and is
 > L880: created by an attributed event.
-> L881: 
+> L881:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -82,7 +82,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -92,14 +92,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `event_attribution_heads` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -134,7 +132,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
 **Unlocks:** [`A-056`](a-056-create-agent-tool-grants-with-exact-tool-version-scope-validity-quota-po.md), [`A-DB-018`](a-db-018-implement-canonical-schema-object-agent-tool-grants-scoped-versioned-too.md), [`A-FR-004`](a-fr-004-trace-and-prove-fr-004-register-immutable-agent-and-tool-versions.md), [`D-024`](../phase-d/d-024-create-immutable-one-per-action-action-intents.md), [`D-043`](../phase-d/d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md), [`D-DB-014`](../phase-d/d-db-014-implement-canonical-schema-object-action-intents-immutable-provider-tool.md)  
 **Canonical source:** `§§17.4, 20.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1868: ### 17.4 Tool and secret handling
-> L1869: 
+> L1869:
 > L1870: `tools`, immutable `tool_versions`, `capabilities`, and `agent_tool_grants`
 > L1871: record:
-> L1872: 
+> L1872:
 > L1873: - exact operation manifests and schemas;
 > L1874: - risk and side-effect class;
 > L1875: - idempotency and reconciliation support;
 > L1876: - secret-handle requirements;
 > L1877: - policy and approval requirements;
 > L1878: - scoped grant, validity, quota, and revocation.
-> L1879: 
+> L1879:
 > L1880: Secrets live in a secret manager or encrypted credential service. AgentDb stores
 > L1881: opaque handles and metadata, never ordinary plaintext tool tokens.
-> L1882: 
+> L1882:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -59,7 +59,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -68,7 +68,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `tools` and immutable `tool_versions` with operation schemas, risk, effect, idempotency, reconciliation, and secret-handle requirements.
 - The focused validation needed to prove: Published versions are immutable and plaintext secret fields are absent.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -120,7 +119,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`A-DB-016`](a-db-016-implement-canonical-schema-object-tools-tool-identity-and-immutable-mani.md)
 - [`A-DB-017`](a-db-017-implement-canonical-schema-object-tool-versions-tool-identity-and-immuta.md)
-
 
 ## Parallelization and file ownership
 

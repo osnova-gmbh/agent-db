@@ -8,7 +8,7 @@
 **Dependencies:** [`B-010`](b-010-implement-explicit-case-completion-through-the-completion-policy.md)  
 **Unlocks:** [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-071`](b-071-test-task-execution-success-completion-requirements-cancellation-and-reo.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-QA-007`](b-qa-007-verify-task-or-execution-success-does-not-close-a-case.md), [`B-QA-009`](b-qa-009-verify-completion-fails-until-every-deterministic-requirement-passes.md), [`B-QA-010`](b-qa-010-verify-reopen-preserves-and-supersedes-prior-outcome.md)  
 **Canonical source:** `§9.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,45 +23,45 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L695: ### 9.3 Lifecycle
-> L696: 
-> L697: ```mermaid
-> L698: stateDiagram-v2
-> L699:     [*] --> pending
-> L700:     pending --> processing
-> L701:     processing --> waiting_for_input
-> L702:     processing --> waiting_for_approval
-> L703:     processing --> retrying
-> L704:     retrying --> processing
-> L705:     waiting_for_input --> processing
-> L706:     waiting_for_approval --> processing
-> L707:     processing --> succeeded
-> L708:     processing --> failed
-> L709:     pending --> cancelled
-> L710:     processing --> cancelled
-> L711:     waiting_for_input --> cancelled
-> L712:     waiting_for_approval --> cancelled
-> L713:     retrying --> cancelled
-> L714:     failed --> processing: authorized reopen
-> L715:     succeeded --> processing: authorized reopen
-> L716: ```
-> L717: 
+> L696:
+> L697: `mermaid
+L698: stateDiagram-v2
+L699:     [*] --> pending
+L700:     pending --> processing
+L701:     processing --> waiting_for_input
+L702:     processing --> waiting_for_approval
+L703:     processing --> retrying
+L704:     retrying --> processing
+L705:     waiting_for_input --> processing
+L706:     waiting_for_approval --> processing
+L707:     processing --> succeeded
+L708:     processing --> failed
+L709:     pending --> cancelled
+L710:     processing --> cancelled
+L711:     waiting_for_input --> cancelled
+L712:     waiting_for_approval --> cancelled
+L713:     retrying --> cancelled
+L714:     failed --> processing: authorized reopen
+L715:     succeeded --> processing: authorized reopen
+L716: `
+> L717:
 > L718: Rules:
-> L719: 
+> L719:
 > L720: - a case may have no active work while waiting;
 > L721: - retrying one attempt does not require the case to be `retrying`;
 > L722: - case-level `retrying` is used only when a versioned case policy pauses or
-> L723:   reschedules the overall lifecycle for a recoverable systemic condition;
-> L724:   ordinary task/work retries remain below the case;
+> L723: reschedules the overall lifecycle for a recoverable systemic condition;
+> L724: ordinary task/work retries remain below the case;
 > L725: - terminal tasks, attempts, or executions never imply a terminal case;
 > L726: - completion requires an explicit authorized command and a successful
-> L727:   deterministic completion-policy evaluation;
+> L727: deterministic completion-policy evaluation;
 > L728: - reopening records actor, reason, prior outcome, and a new event;
 > L729: - cancellation stops new dispatch and requests cancellation of active work but
-> L730:   does not erase evidence; non-dispatched actions cancel/expire atomically,
-> L731:   while possibly dispatched actions enter reconciliation rather than being
-> L732:   falsely cancelled;
+> L730: does not erase evidence; non-dispatched actions cancel/expire atomically,
+> L731: while possibly dispatched actions enter reconciliation rather than being
+> L732: falsely cancelled;
 > L733: - users interact with the case, not with a permanently assigned agent identity.
-> L734: 
+> L734:
 
 ## Scope
 
@@ -70,7 +70,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement authorized `reopen_case`.
 - The focused validation needed to prove: Reopen records actor, reason, prior outcome, new state version, and event without deleting history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -119,7 +118,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-CMD-003`](b-cmd-003-implement-database-command-reopen-case.md)
-
 
 ## Parallelization and file ownership
 

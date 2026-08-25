@@ -8,7 +8,7 @@
 **Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
 **Unlocks:** [`A-093`](a-093-add-immutable-event-attribution-correction-audit-and-migration-checksum.md)  
 **Canonical source:** `§22.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2593: ### 22.3 RLS
-> L2594: 
+> L2594:
 > L2595: Every shared tenant table:
-> L2596: 
+> L2596:
 > L2597: - stores `tenant_id` directly;
 > L2598: - enables and forces RLS;
 > L2599: - has both `USING` and `WITH CHECK`;
 > L2600: - uses indexed direct columns and leak-safe context helpers;
 > L2601: - is owned by a no-login owner;
 > L2602: - remains protected even from ordinary application table grants.
-> L2603: 
+> L2603:
 > L2604: Cross-tenant maintenance occurs only through bounded security-definer functions
 > L2605: that claim limited batches, return minimal fields, and write audit events.
-> L2606: 
+> L2606:
 > L2607: Platform-global catalog rows use `tenant_id IS NULL`, are writable only by
 > L2608: signed platform/module migration roles, and are exposed through explicit
 > L2609: read policies. Tenant-created catalog rows remain tenant-scoped. A nullable
 > L2610: catalog tenant key is never copied to operational tables.
-> L2611: 
+> L2611:
 
 ## Scope
 
@@ -50,14 +50,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Global rows are writable only by signed migration roles; tenant rows remain isolated; operational tables reject nullable tenant keys.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -92,7 +90,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

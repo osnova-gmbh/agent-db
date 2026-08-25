@@ -9,7 +9,7 @@
 **Unlocks:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§13.1; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)  
+**Parent verification/gate:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1299: ### 13.1 Context items
-> L1300: 
+> L1300:
 > L1301: `context_items` stores durable, versioned context units:
-> L1302: 
+> L1302:
 > L1303: - ID and tenant;
 > L1304: - kind and authority class;
 > L1305: - content artifact/reference and hash;
@@ -35,9 +35,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1308: - superseded item/version;
 > L1309: - exact classification-profile, retention-profile, and content-schema versions;
 > L1310: - timestamps.
-> L1311: 
+> L1311:
 > L1312: Authority classes include:
-> L1313: 
+> L1313:
 > L1314: - `canonical`: authoritative current business fact;
 > L1315: - `evidence`: immutable source or observation;
 > L1316: - `instruction`: approved operating instruction;
@@ -45,11 +45,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1318: - `summary`: derived compression;
 > L1319: - `conversation`: communication history;
 > L1320: - `hypothesis`: unaccepted interpretation.
-> L1321: 
+> L1321:
 > L1322: Derived or model-authored context never silently overrides canonical typed state.
-> L1323: 
+> L1323:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -71,7 +71,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -81,14 +81,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `context_items` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -124,7 +122,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

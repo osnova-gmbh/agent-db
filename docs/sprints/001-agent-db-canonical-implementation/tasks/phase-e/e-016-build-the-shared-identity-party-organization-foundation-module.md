@@ -8,7 +8,7 @@
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-013`](e-013-add-module-lint-rules-for-typed-columns-pks-natural-keys-fks-tenant-keys.md)  
 **Unlocks:** [`E-017`](e-017-build-the-contact-and-address-module-on-the-shared-foundation.md), [`E-018`](e-018-build-the-optional-product-catalog-module.md), [`E-020`](e-020-build-the-optional-invoicing-payment-module.md), [`E-021`](e-021-build-the-optional-project-deliverable-module.md), [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§18.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,28 +23,28 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1928: ### 18.2 Reusable tenant modules
-> L1929: 
+> L1929:
 > L1930: A tenant module is a signed, immutable, versioned bundle containing:
-> L1931: 
+> L1931:
 > L1932: - SQL migrations and checksums;
 > L1933: - object, table, column, relationship, event, signal, state-machine, and policy
-> L1934:   catalog entries;
+> L1934: catalog entries;
 > L1935: - command/query functions and OpenAPI adapters;
 > L1936: - seed/reference data;
 > L1937: - validation and migration tests;
 > L1938: - compatibility and retention metadata;
 > L1939: - optional context and UI descriptors.
-> L1940: 
+> L1940:
 > L1941: The maintained starter library should include:
-> L1942: 
+> L1942:
 > L1943: - shared identity, organization, party, contact, and address foundations;
 > L1944: - optional product/catalog, order, invoicing/payment, project/deliverable, and
-> L1945:   shipment/fulfilment modules;
+> L1945: shipment/fulfilment modules;
 > L1946: - at least one complete case domain such as procurement or service operations.
-> L1947: 
+> L1947:
 > L1948: These are reusable installable modules, not one mandatory universal CRM schema.
 > L1949: No tenant receives a module it did not explicitly install.
-> L1950: 
+> L1950:
 
 ## Scope
 
@@ -54,14 +54,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Typed entities, object registrations, commands, catalog, migration, and tests install in one tenant schema.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -96,7 +94,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

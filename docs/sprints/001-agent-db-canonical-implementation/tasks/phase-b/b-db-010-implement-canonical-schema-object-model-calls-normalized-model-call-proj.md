@@ -9,7 +9,7 @@
 **Unlocks:** [`B-034`](b-034-create-normalized-model-calls-with-immutable-lifecycle-evidence-and-safe.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§10.5, 12.3; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-034`](b-034-create-normalized-model-calls-with-immutable-lifecycle-evidence-and-safe.md)  
+**Parent verification/gate:** [`B-034`](b-034-create-normalized-model-calls-with-immutable-lifecycle-evidence-and-safe.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L971: ### 10.5 Immutable execution trace
-> L972: 
+> L972:
 > L973: The immutable trace consists of:
-> L974: 
+> L974:
 > L975: - execution lifecycle events;
 > L976: - model-call request/response artifact hashes and usage metadata;
 > L977: - tool-call intent, arguments artifact, result artifact, and status events;
@@ -35,42 +35,42 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L980: - checkpoints;
 > L981: - action intent/attempt/reconciliation events;
 > L982: - actor, agent version, code digest, policy versions, and correlation IDs.
-> L983: 
+> L983:
 > L984: Executions, events, model calls, tool calls, and action attempts carry normalized
 > L985: telemetry references where available:
-> L986: 
+> L986:
 > L987: - provider and project/tenant-safe project reference;
 > L988: - trace ID, span ID, and parent span ID;
 > L989: - capture level: `none`, `metadata`, `redacted`, or `full`;
 > L990: - capture status: `complete`, `truncated`, `redacted`, or `unavailable`;
 > L991: - capture-policy version and dropped-attribute count.
-> L992: 
+> L992:
 > L993: AgentDb stores stable provider identifiers, never a brittle observability UI
 > L994: URL. Missing or policy-suppressed telemetry is represented explicitly rather
 > L995: than appearing complete.
-> L996: 
+> L996:
 > L997: Mutable execution or step rows are convenience projections. The trace remains
 > L998: append-only and can explain every projection transition.
-> L999: 
+> L999:
 > L1000: AgentDb records model inputs, outputs, concise decision summaries, evidence, and
 > L1001: policy results. It must not require or expose hidden chain-of-thought.
-> L1002: 
+> L1002:
 > L1245: ### 12.3 Steps, model calls, and tool calls
-> L1246: 
+> L1246:
 > L1247: `execution_steps` is an ordered convenience projection with:
-> L1248: 
+> L1248:
 > L1249: - tenant, execution, unique step order;
 > L1250: - kind, status, timing;
 > L1251: - input/output artifact references;
 > L1252: - error and usage summaries.
-> L1253: 
+> L1253:
 > L1254: `model_calls` and `tool_calls` provide specialized normalized records for
 > L1255: queryability. Their lifecycle events and immutable evidence remain in the event
 > L1256: ledger. Tool calls reference the exact tool version and grant used. Secret
 > L1257: values are never stored in call arguments or trace payloads.
-> L1258: 
+> L1258:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -86,7 +86,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -96,14 +96,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `model_calls` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -138,7 +136,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

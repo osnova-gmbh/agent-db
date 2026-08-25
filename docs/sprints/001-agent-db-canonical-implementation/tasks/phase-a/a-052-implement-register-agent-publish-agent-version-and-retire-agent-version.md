@@ -8,7 +8,7 @@
 **Dependencies:** [`A-050`](a-050-create-agents-with-one-immutable-same-tenant-agent-principal-binding.md), [`A-051`](a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md)  
 **Unlocks:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`A-API-001`](a-api-001-implement-http-resource-v1-tenants.md), [`A-API-002`](a-api-002-implement-http-resource-v1-organizations.md), [`A-API-003`](a-api-003-implement-http-resource-v1-workspaces.md), [`A-API-004`](a-api-004-implement-http-resource-v1-objects.md), [`A-API-005`](a-api-005-implement-http-resource-v1-events.md), [`A-API-006`](a-api-006-implement-http-resource-v1-agents.md)  
 **Canonical source:** `§23.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -34,7 +34,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -43,7 +43,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `register_agent`, `publish_agent_version`, and `retire_agent_version`.
 - The focused validation needed to prove: Exact version attribution survives replacement and retired versions cannot start new executions.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -102,7 +101,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`A-CMD-010`](a-cmd-010-implement-database-command-register-agent.md)
 - [`A-CMD-011`](a-cmd-011-implement-database-command-publish-agent-version.md)
 - [`A-CMD-012`](a-cmd-012-implement-database-command-retire-agent-version.md)
-
 
 ## Parallelization and file ownership
 

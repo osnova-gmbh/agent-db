@@ -8,7 +8,7 @@
 **Dependencies:** [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`F-005`](f-005-create-ordered-typed-schema-change-operations.md), [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-007`](f-007-create-schema-migration-runs-with-executor-approved-revision-base-cas-st.md), [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-DB-003`](f-db-003-implement-canonical-schema-object-schema-change-operations-ordered-typed.md), [`F-DB-004`](f-db-004-implement-canonical-schema-object-schema-validation-runs-judge-test-resu.md), [`F-DB-005`](f-db-005-implement-canonical-schema-object-schema-migration-runs-restricted-execu.md)  
 **Canonical source:** `§18.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2008: ### 18.6 Governed schema-change workflow
-> L2009: 
+> L2009:
 > L2010: AgentDb supports agent-proposed schema evolution without granting runtime DDL.
-> L2011: 
+> L2011:
 > L2012: An agent is always in one explicit mode:
-> L2013: 
+> L2013:
 > L2014: - **execution mode** may read cataloged data and invoke approved commands but
-> L2015:   cannot propose or run DDL;
+> L2015: cannot propose or run DDL;
 > L2016: - **schema-planning mode** may create proposal artifacts and validation
-> L2017:   requests but has no production DDL or business-action capability.
-> L2018: 
+> L2017: requests but has no production DDL or business-action capability.
+> L2018:
 > L2019: Mode changes require a new execution/grant and are recorded as events.
-> L2020: 
+> L2020:
 > L2021: Core records:
-> L2022: 
+> L2022:
 > L2023: - `schema_change_requests`;
 > L2024: - immutable `schema_change_revisions`;
 > L2025: - ordered `schema_change_operations`;
@@ -45,37 +45,37 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2028: - `schema_migration_runs`;
 > L2029: - rollback/recovery plans;
 > L2030: - catalog refresh and verification results.
-> L2031: 
+> L2031:
 > L2032: Every immutable revision is bound to:
-> L2033: 
+> L2033:
 > L2034: - `base_schema_version_id`;
 > L2035: - physical schema and semantic-catalog checksums;
 > L2036: - installed module/dependency versions;
 > L2037: - representative data/statistics snapshot;
 > L2038: - compatibility target set.
-> L2039: 
+> L2039:
 > L2040: Approval is valid only for that base. The executor compare-and-sets the base
 > L2041: version immediately before applying. Any drift invalidates validation and
 > L2042: approval and requires a rebased revision.
-> L2043: 
+> L2043:
 > L2044: Workflow:
-> L2045: 
+> L2045:
 > L2046: 1. A principal or agent creates a request describing the business need.
 > L2047: 2. A revision provides typed operations, forward plan, data migration,
-> L2048:    validation, compatibility, retention, and recovery plan.
+> L2048: validation, compatibility, retention, and recovery plan.
 > L2049: 3. A scratch or isolated validation environment is provisioned.
 > L2050: 4. The database judge performs deterministic safety, semantic compatibility,
-> L2051:    and operational-impact checks.
+> L2051: and operational-impact checks.
 > L2052: 5. Tests run against representative and golden cases.
 > L2053: 6. Required human/policy approvals are recorded.
 > L2054: 7. A restricted migration executor applies the immutable approved revision.
 > L2055: 8. The semantic catalog refreshes and is compared with physical schema.
 > L2056: 9. Post-migration validation runs.
 > L2057: 10. Success or recovery is recorded as immutable governance events.
-> L2058: 
+> L2058:
 > L2059: The runtime agent, database designer, judge, approver, and migration executor are
 > L2060: separate capabilities. No requester can grant itself migration authority.
-> L2061: 
+> L2061:
 
 ## Scope
 
@@ -84,7 +84,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `schema_change_revisions` with base versions/checksums, dependencies, data snapshot, targets, plans, and content hash.
 - The focused validation needed to prove: Submitted revision cannot mutate.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -132,7 +131,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`F-DB-002`](f-db-002-implement-canonical-schema-object-schema-change-revisions-immutable-prop.md)
-
 
 ## Parallelization and file ownership
 

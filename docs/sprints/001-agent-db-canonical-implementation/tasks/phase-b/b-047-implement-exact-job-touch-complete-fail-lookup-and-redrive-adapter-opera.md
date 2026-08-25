@@ -8,7 +8,7 @@
 **Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md)  
 **Unlocks:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md), [`B-052`](b-052-implement-claimant-specific-denial-with-safe-release-or-one-committed-de.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md), [`B-059`](b-059-implement-parked-job-redelivery-as-already-parked.md), [`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-017`](b-cmd-017-implement-database-command-heartbeat-attempt.md)  
 **Canonical source:** `§25.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2959: ### 25.1 Transport boundary
-> L2960: 
+> L2960:
 > L2961: AgentDb uses a current, exactly pinned `pg-boss` release only after verifying:
-> L2962: 
+> L2962:
 > L2963: - caller-supplied deterministic job IDs;
 > L2964: - manual fetch;
 > L2965: - heartbeat/touch;
@@ -34,12 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2968: - job lookup and reconciliation;
 > L2969: - least-privilege grants;
 > L2970: - migration behavior.
-> L2971: 
+> L2971:
 > L2972: Code accesses `pg-boss` through its supported public API. Direct queries or
 > L2973: writes to undocumented vendor tables are prohibited except isolated diagnostic
 > L2974: adapters covered by version-specific tests and never used as the public
 > L2975: contract.
-> L2976: 
+> L2976:
 
 ## Scope
 
@@ -49,14 +49,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Version-specific adapter tests pass without undocumented vendor-table writes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -90,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

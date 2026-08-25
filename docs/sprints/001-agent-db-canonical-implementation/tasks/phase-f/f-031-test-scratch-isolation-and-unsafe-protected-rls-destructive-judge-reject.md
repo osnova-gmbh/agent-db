@@ -8,7 +8,7 @@
 **Dependencies:** [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md)  
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  
 **Canonical source:** `§33.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,23 +23,23 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3576: ### 33.8 Schema-governance tests
-> L3577: 
+> L3577:
 > L3578: - Runtime DDL fails.
 > L3579: - Execution-mode grants cannot propose schema changes; schema-planning grants
-> L3580:   cannot perform business actions or production DDL, and checkpoints cannot
-> L3581:   switch modes.
+> L3580: cannot perform business actions or production DDL, and checkpoints cannot
+> L3581: switch modes.
 > L3582: - Scratch changes cannot reach production directly.
 > L3583: - Unsafe protected/RLS/destructive operations are rejected by the judge.
 > L3584: - Approved immutable revisions alone can be executed.
 > L3585: - Submitted proposal versions and operations are immutable; revision creates a
-> L3586:   superseding version, and acceptance revalidates its exact base versions.
+> L3586: superseding version, and acceptance revalidates its exact base versions.
 > L3587: - Every learning command follows the specified state/event matrix, including
-> L3588:   failed experiment, rollout pause/resume, and failed rollout paths.
+> L3588: failed experiment, rollout pause/resume, and failed rollout paths.
 > L3589: - Base schema/catalog drift invalidates validation and approval before execute.
 > L3590: - Concurrent revisions serialize safely.
 > L3591: - Physical schema and semantic catalog agree before activation.
 > L3592: - A failed migration cannot report installed status.
-> L3593: 
+> L3593:
 
 ## Scope
 
@@ -48,7 +48,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test scratch isolation and unsafe protected/RLS/destructive judge rejection.
 - The focused validation needed to prove: Scratch cannot reach production and unsafe fixtures cannot be approved.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -97,7 +96,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`F-QA-003`](f-qa-003-verify-scratch-changes-cannot-reach-production-directly.md)
 - [`F-QA-004`](f-qa-004-verify-unsafe-protected-rls-destructive-operations-are-rejected-by-the-j.md)
-
 
 ## Parallelization and file ownership
 

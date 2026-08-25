@@ -9,7 +9,7 @@
 **Unlocks:** [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§17.4, 20.3; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md)  
+**Parent verification/gate:** [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md)
 
 ## Objective
 
@@ -24,22 +24,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1868: ### 17.4 Tool and secret handling
-> L1869: 
+> L1869:
 > L1870: `tools`, immutable `tool_versions`, `capabilities`, and `agent_tool_grants`
 > L1871: record:
-> L1872: 
+> L1872:
 > L1873: - exact operation manifests and schemas;
 > L1874: - risk and side-effect class;
 > L1875: - idempotency and reconciliation support;
 > L1876: - secret-handle requirements;
 > L1877: - policy and approval requirements;
 > L1878: - scoped grant, validity, quota, and revocation.
-> L1879: 
+> L1879:
 > L1880: Secrets live in a secret manager or encrypted credential service. AgentDb stores
 > L1881: opaque handles and metadata, never ordinary plaintext tool tokens.
-> L1882: 
+> L1882:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -60,7 +60,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -70,14 +70,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `tools` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -113,7 +111,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

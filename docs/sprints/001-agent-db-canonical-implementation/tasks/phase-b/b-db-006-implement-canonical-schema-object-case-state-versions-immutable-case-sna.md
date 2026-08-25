@@ -9,7 +9,7 @@
 **Unlocks:** [`B-004`](b-004-create-immutable-case-state-versions-with-schema-version-cause-event-seq.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§9.5; §20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-004`](b-004-create-immutable-case-state-versions-with-schema-version-cause-event-seq.md)  
+**Parent verification/gate:** [`B-004`](b-004-create-immutable-case-state-versions-with-schema-version-cause-event-seq.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L778: ### 9.5 State versions
-> L779: 
+> L779:
 > L780: `case_state_versions` is immutable:
-> L781: 
+> L781:
 > L782: - `tenant_id`, `case_id`, `version`;
 > L783: - schema-validated `state jsonb`;
 > L784: - state-schema version;
@@ -34,15 +34,15 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L786: - cause event ID and case sequence;
 > L787: - state hash;
 > L788: - timestamp.
-> L789: 
+> L789:
 > L790: Unique: `(tenant_id, case_id, version)`.
-> L791: 
+> L791:
 > L792: A state-changing command locks or compare-and-sets the case, inserts the next
 > L793: state version, appends the event and stream position, updates the case projection,
 > L794: and writes required outbox records in one transaction.
-> L795: 
+> L795:
 > L2294: ### 20.4 Object and case tables
-> L2295: 
+> L2295:
 > L2296: | Table | Purpose |
 > L2297: | --- | --- |
 > L2298: | `object_types` | Versioned first-class object semantics |
@@ -56,7 +56,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2306: | `case_access_grants` | Bounded case/field/evidence access |
 > L2307: | `object_access_grants` | Bounded non-case object access |
 > L2308: | `case_state_versions` | Immutable case snapshots |
-> L2309: 
+> L2309:
 
 ## Scope
 
@@ -66,14 +66,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `case_state_versions` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -109,7 +107,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

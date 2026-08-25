@@ -8,7 +8,7 @@
 **Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`A-081`](a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md), [`A-089`](a-089-implement-coordinator-health-readiness-for-core-queue-pool-and-maintenan.md), [`B-057`](../phase-b/b-057-implement-queue-core-lease-divergence-detection-and-reconciliation.md), [`B-065`](../phase-b/b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`B-076`](../phase-b/b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md), [`B-QA-015`](../phase-b/b-qa-015-verify-an-expired-worker-is-fenced-from-every-command-not-only-settlemen.md), [`B-QA-019`](../phase-b/b-qa-019-verify-an-expired-coordinator-claim-cannot-acknowledge-a-newer-outbox-ti.md), [`B-QA-020`](../phase-b/b-qa-020-verify-crash-at-every-dispatch-outbox-action-boundary-preserves-durable.md), [`B-QA-021`](../phase-b/b-qa-021-verify-missing-duplicate-vendor-jobs-reconcile-to-semantic-dispatch-stat.md), [`B-QA-022`](../phase-b/b-qa-022-verify-dead-letter-creates-attention-and-does-not-silently-fail-a-case.md), [`B-QA-023`](../phase-b/b-qa-023-verify-restart-of-every-service-reconstructs-the-complete-timeline.md), [`C-005`](../phase-c/c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md), [`C-009`](../phase-c/c-009-implement-fenced-due-timer-claim-and-one-continuation-dispatch.md), [`C-DB-001`](../phase-c/c-db-001-implement-canonical-schema-object-schedules-versioned-recurrence-definit.md), [`D-007`](../phase-d/d-007-add-artifact-object-store-version-hash-reconciliation.md), [`D-051`](../phase-d/d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md), [`D-060`](../phase-d/d-060-implement-controlled-candidate-versus-live-comparison-and-coordinator-on.md), [`F-010`](../phase-f/f-010-implement-scratch-provision-load-representative-data-statistics-validate.md), [`F-023`](../phase-f/f-023-implement-bounded-resumable-backfill-orchestration.md)  
 **Canonical source:** `§§20.9, 21.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2386: ### 20.9 Action and integration tables
-> L2387: 
+> L2387:
 > L2388: | Table | Purpose |
 > L2389: | --- | --- |
 > L2390: | `actions` | External-effect identity and current lifecycle projection |
@@ -35,33 +35,33 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2396: | `idempotency_records` | API command retry results |
 > L2397: | `maintenance_claims` | Fenced bounded coordinator work |
 > L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
-> L2399: 
+> L2399:
 > L2527: ### 21.6 Coordinator claim fencing
-> L2528: 
+> L2528:
 > L2529: Outbox messages, due timers/waits, stale-action reconciliation, retention work,
 > L2530: catalog refresh, and other coordinator batches use the same fenced claim
 > L2531: protocol.
-> L2532: 
+> L2532:
 > L2533: Claimable rows contain:
-> L2534: 
+> L2534:
 > L2535: - claimant service instance;
 > L2536: - hashed claim token;
 > L2537: - monotonically increasing fencing generation;
 > L2538: - claim and lease-expiry timestamps;
 > L2539: - attempt count, next retry time, and last error;
 > L2540: - current status and mutable version.
-> L2541: 
+> L2541:
 > L2542: Bounded claim functions select with `FOR UPDATE SKIP LOCKED`, increment the
 > L2543: generation, store the token hash, and return the plaintext token once.
 > L2544: `acknowledge`, `fail`, `extend`, and reconciliation commands require the current
 > L2545: unexpired token and generation. A delayed coordinator cannot acknowledge,
 > L2546: delete, or overwrite work claimed by its replacement.
-> L2547: 
+> L2547:
 > L2548: Outbox publication uses a stable message ID/idempotency key. Publication success
 > L2549: is acknowledged only after the destination confirms that identity. This protocol
 > L2550: also governs timer release, retention deletion, action reconciliation, and
 > L2551: projection rebuild batches.
-> L2552: 
+> L2552:
 
 ## Scope
 
@@ -70,7 +70,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement the generic fenced `maintenance_claims` protocol with one-time token, generation, lease, retry, and status.
 - The focused validation needed to prove: A stale coordinator cannot extend, acknowledge, fail, delete, or overwrite a replacement claim.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -119,7 +118,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-038`](a-db-038-implement-canonical-schema-object-maintenance-claims-fenced-bounded-coor.md)
-
 
 ## Parallelization and file ownership
 

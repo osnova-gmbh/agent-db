@@ -8,7 +8,7 @@
 **Dependencies:** [`B-012`](b-012-create-temporal-case-participants-with-canonical-roles-constraints-and-a.md)  
 **Unlocks:** [`B-014`](b-014-implement-atomic-owner-transfer-under-the-case-lock.md), [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-072`](b-072-test-singular-plural-owner-and-accountable-overlap-policies.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-QA-008`](b-qa-008-verify-owner-accountable-overlap-is-rejected-when-the-active-case-task-c.md)  
 **Canonical source:** `§9.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,32 +23,32 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L735: ### 9.4 Participants and authority
-> L736: 
+> L736:
 > L737: `case_participants` replaces JSON agent assignment:
-> L738: 
+> L738:
 > L739: - `id`, `tenant_id`, `case_id`, `principal_id`;
 > L740: - role: `owner`, `coordinator`, `worker`, `reviewer`, `requester`, `approver`,
-> L741:   `observer`, or versioned extension;
+> L741: `observer`, or versioned extension;
 > L742: - status and validity interval;
 > L743: - role-policy version and bounded constraints;
 > L744: - join, leave, and attribution metadata.
-> L745: 
+> L745:
 > L746: Exactly one non-overlapping active `owner` participant exists for an active
 > L747: case. Owner transfer takes the case lock and atomically ends the prior interval,
 > L748: creates the new interval, updates events, and preserves history. A case-type
 > L749: policy may explicitly permit plural ownership; when it does, the singular owner
 > L750: projection is unavailable rather than arbitrarily selecting one.
-> L751: 
+> L751:
 > L752: A `coordinator` may decompose and assign work; a `worker` may claim compatible
 > L753: work and submit evidence. One principal may hold multiple compatible roles.
 > L754: Legacy `assignedAgentIds` projects active coordinator and worker agent
 > L755: principals.
-> L756: 
+> L756:
 > L757: `case_role_permissions` maps versioned roles to operations.
 > L758: `case_access_grants` adds bounded per-case, field, and artifact permissions.
-> L759: 
+> L759:
 > L760: The stable core permission keys are:
-> L761: 
+> L761:
 > L762: - `case.read`, `case.transition`, `case.complete`, `case.reopen`;
 > L763: - `participant.manage`;
 > L764: - `task.create`, `task.assign`, `task.transition`;
@@ -58,13 +58,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L768: - `attention.request`, `decision.record`, `handoff.create`;
 > L769: - `communication.read`, `communication.send`;
 > L770: - `context.compile`.
-> L771: 
+> L771:
 > L772: Modules may add namespaced keys but cannot redefine core semantics.
-> L773: 
+> L773:
 > L774: Tenant membership alone is insufficient. Every case command checks active
 > L775: membership, case role, explicit grants, capabilities, artifact classification,
 > L776: separation-of-duty policy, and—when a worker acts—the current attempt token.
-> L777: 
+> L777:
 
 ## Scope
 
@@ -74,14 +74,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Singular overlap fails; plural mode disables the singular owner projection.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -114,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

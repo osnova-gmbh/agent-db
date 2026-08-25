@@ -8,7 +8,7 @@
 **Dependencies:** [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md)  
 **Unlocks:** [`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-API-001`](d-api-001-implement-http-resource-v1-context-items.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md)  
 **Canonical source:** `§13.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,25 +23,25 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1382: ### 13.4 Context manifest
-> L1383: 
+> L1383:
 > L1384: A context manifest is an immutable authorized selection:
-> L1385: 
+> L1385:
 > L1386: - tenant, case, task, execution, and principal;
 > L1387: - complete ordered context-policy/binding version set, resolution hash, and
-> L1388:   token/byte budget;
+> L1388: token/byte budget;
 > L1389: - ordered item IDs and exact versions;
 > L1390: - every referenced resource type/ID, exact version or as-of watermark,
-> L1391:   valid/recorded time, and content hash;
+> L1391: valid/recorded time, and content hash;
 > L1392: - query/reference descriptors for bounded live retrieval, including required
-> L1393:   purpose and authorization predicate version;
+> L1393: purpose and authorization predicate version;
 > L1394: - exclusions and redactions;
 > L1395: - manifest hash and creation time.
-> L1396: 
+> L1396:
 > L1397: The manifest records **what was authorized and selected**, not final
 > L1398: model-specific rendering. It is immutable evidence, not a bearer capability.
 > L1399: Every live reference is reauthorized immediately before compilation and again
 > L1400: before provider/tool use when the operation crosses a trust boundary.
-> L1401: 
+> L1401:
 
 ## Scope
 
@@ -51,14 +51,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Revoked access after selection prevents compilation/provider/tool use.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -93,7 +91,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

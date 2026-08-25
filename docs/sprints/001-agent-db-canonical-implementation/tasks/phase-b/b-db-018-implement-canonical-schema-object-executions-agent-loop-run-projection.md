@@ -9,7 +9,7 @@
 **Unlocks:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§12.1; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
+**Parent verification/gate:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)
 
 ## Objective
 
@@ -24,30 +24,30 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1212: ### 12.1 Execution
-> L1213: 
+> L1213:
 > L1214: An execution is one agent-loop run, never the case itself. `executions` contains:
-> L1215: 
+> L1215:
 > L1216: - `id`, registered as a runtime object;
 > L1217: - tenant, case, optional task and work attempt;
 > L1218: - agent and immutable agent version;
 > L1219: - optional parent execution and session;
 > L1220: - mode: `execution` or `schema_planning`, plus the exact authorizing capability
-> L1221:   grant;
+> L1221: grant;
 > L1222: - trigger and SDK-compatible status;
 > L1223: - exact runtime/model/policy, module, semantic-catalog, and tenant-schema release
-> L1224:   digests;
+> L1224: digests;
 > L1225: - context manifest and compiled snapshot;
 > L1226: - `next_event_sequence` and `current_stream_hash`;
 > L1227: - input/output summaries;
 > L1228: - start, finish, usage, outcome, and error projection;
 > L1229: - mutable version and timestamps.
-> L1230: 
+> L1230:
 > L1231: An attempt may have multiple executions after a controlled resume, and an
 > L1232: execution may perform multiple model or tool calls. The linkage must remain
 > L1233: explicit.
-> L1234: 
+> L1234:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -62,7 +62,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -72,14 +72,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `executions` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -114,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

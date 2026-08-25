@@ -8,7 +8,7 @@
 **Dependencies:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md), [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`A-087`](a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`A-091`](a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§§23.1, 24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -34,7 +34,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -43,9 +43,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -64,7 +64,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -73,7 +73,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1` identity, organization, workspace, object, relationship, and event resource skeletons wired only to canonical commands/queries.
 - The focused validation needed to prove: Routes authenticate, authorize, validate, and never perform general table DML.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -126,7 +125,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`A-API-004`](a-api-004-implement-http-resource-v1-objects.md)
 - [`A-API-005`](a-api-005-implement-http-resource-v1-events.md)
 - [`A-API-006`](a-api-006-implement-http-resource-v1-agents.md)
-
 
 ## Parallelization and file ownership
 

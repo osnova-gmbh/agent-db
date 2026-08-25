@@ -8,7 +8,7 @@
 **Dependencies:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`C-019`](c-019-implement-record-decision-and-supersession.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-CMD-008`](c-cmd-008-implement-database-command-record-decision.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1540: ### 14.3 Attention and decisions
-> L1541: 
+> L1541:
 > L1542: `attention_items` records a durable request for judgment with severity, owner,
 > L1543: due time, related objects, and resolution state.
-> L1544: 
+> L1544:
 > L1545: `decisions` is append-only and records:
-> L1546: 
+> L1546:
 > L1547: - decision type and outcome;
 > L1548: - deciding principal or policy;
 > L1549: - authority and policy version;
@@ -37,10 +37,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1552: - effective interval;
 > L1553: - superseded decision;
 > L1554: - source and resulting events.
-> L1555: 
+> L1555:
 > L1556: No decision record contains hidden chain-of-thought. It contains the reviewable
 > L1557: rationale necessary for governance.
-> L1558: 
+> L1558:
 
 ## Scope
 
@@ -49,7 +49,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create append-only object-backed `decisions` with authority, policy, evidence, alternatives, concise rationale, interval, and supersession.
 - The focused validation needed to prove: Hidden chain-of-thought fields are absent and mutation fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -97,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-DB-008`](c-db-008-implement-canonical-schema-object-decisions-immutable-governed-decisions.md)
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`G-065`](../phase-g/g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md)  
 **Canonical source:** `§35 decision 10`; canonical lines 3740–3740  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-065`](../phase-g/g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md)  
+**Parent verification/gate:** [`G-065`](../phase-g/g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md)
 
 ## Objective
 
@@ -33,14 +33,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Schema, code, contracts, and tests conform to resolved decision 10: `pg-boss` is transport only and is exactly pinned after a protocol spike.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -74,7 +72,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

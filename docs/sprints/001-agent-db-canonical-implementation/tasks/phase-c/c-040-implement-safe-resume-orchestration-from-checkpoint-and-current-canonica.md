@@ -8,7 +8,7 @@
 **Dependencies:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`B-049`](../phase-b/b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-FR-022`](c-fr-022-trace-and-prove-fr-022-resume-from-checkpoints-and-current-canonical-sta.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-062`](../phase-d/d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md)  
 **Canonical source:** `§12.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1282: ### 12.5 Resume
-> L1283: 
+> L1283:
 > L1284: Resume:
-> L1285: 
+> L1285:
 > L1286: 1. verifies the checkpoint and compatibility;
 > L1287: 2. rereads current case, task, object, policy, and action state;
 > L1288: 3. rejects or migrates an incompatible resume format;
@@ -33,10 +33,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1290: 5. reconstructs bounded current context;
 > L1291: 6. creates a new attempt/execution as required;
 > L1292: 7. links the new execution to the checkpoint and prior execution.
-> L1293: 
+> L1293:
 > L1294: Resume does not promise identical model output. It promises safe continuation
 > L1295: from canonical current truth and recorded evidence.
-> L1296: 
+> L1296:
 
 ## Scope
 
@@ -46,14 +46,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Resume rereads state, reconciles uncertain effects, reconstructs context hook, and links new attempt/execution.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -88,7 +86,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

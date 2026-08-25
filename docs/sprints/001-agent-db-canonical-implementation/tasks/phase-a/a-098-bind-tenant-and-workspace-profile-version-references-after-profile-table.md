@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md)  
 **Unlocks:** [`A-106`](a-106-run-and-record-the-phase-a-gate.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§7.1, 7.3, 22.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L326: ### 7.1 Tenant
-> L327: 
+> L327:
 > L328: A tenant is the hard isolation, ownership, encryption, retention, quota, and
 > L329: administrative boundary.
-> L330: 
+> L330:
 > L331: `tenants` contains:
-> L332: 
+> L332:
 > L333: - `id uuid`;
 > L334: - `external_ref text`;
 > L335: - `slug text`;
@@ -42,57 +42,57 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L343: - `external_source_revision bigint`;
 > L344: - `tombstoned_at`;
 > L345: - audit timestamps.
-> L346: 
+> L346:
 > L347: Tenant slugs are not authorization keys. Deletion creates a tombstone before
 > L348: physical retention processing. Delayed lifecycle messages cannot resurrect a
 > L349: newer suspension or deletion.
-> L350: 
+> L350:
 > L351: `shared_cluster` uses the canonical per-tenant domain schema plus tenant columns,
 > L352: forced RLS, and command authorization. `dedicated_database` deploys the same
 > L353: logical contracts on an isolated database for regulatory or scale needs; it
 > L354: does not change API, event, or module semantics. A tenant cannot be `active`
 > L355: without one tenant-preserving default workspace.
-> L356: 
+> L356:
 > L357: A tenant remains `provisioning` until its opaque schema, baseline modules,
 > L358: catalog, grants, RLS/security checks, and seed checks complete idempotently.
 > L359: Provisioning, suspended, deleting, and deleted tenants cannot claim or execute
 > L360: agent work. Only bounded provisioning/recovery commands are allowed before
 > L361: activation.
-> L362: 
+> L362:
 > L363: Allowed tenant transitions are:
-> L364: 
+> L364:
 > L365: - `provisioning → active | deleting`;
 > L366: - `active → suspended | deleting`;
 > L367: - `suspended → active | deleting`;
 > L368: - `deleting → deleted`;
 > L369: - `deleted → provisioning` only through `restore_tenant`.
-> L370: 
+> L370:
 > L371: Every transition compare-and-sets tenant version and source revision. Restore
 > L372: requires an explicitly authorized source revision greater than the tombstone,
 > L373: proof that required data is still retained or has been restored, and a complete
 > L374: rerun of provisioning checks. If retained data cannot be restored, a new tenant
 > L375: identity is provisioned instead. No delayed or equal-revision message can restore
 > L376: a suspended/deleted tenant.
-> L377: 
+> L377:
 > L398: ### 7.3 Workspace
-> L399: 
+> L399:
 > L400: A workspace is a collaboration, case, or domain scope inside one tenant. It may
 > L401: belong to an organization and may host many cases and business objects.
-> L402: 
+> L402:
 > L403: `workspaces` contains:
-> L404: 
+> L404:
 > L405: - `id uuid`, registered as a first-class control object;
 > L406: - `tenant_id`;
 > L407: - `key`, `name`;
 > L408: - `status`: `active`, `suspended`, `retired`, or `deleted`;
 > L409: - exact default policy, retention-profile, and classification-profile versions;
 > L410: - settings and audit timestamps.
-> L411: 
+> L411:
 > L412: A tenant may use one default workspace. Workspace boundaries are enforced by
 > L413: authorization and indexed keys, not by trusting a request filter.
 > L414: The workspace object's `objects.organization_id` is the sole physical owning
 > L415: organization value; workspace views expose it through a join.
-> L416: 
+> L416:
 > L417: Workspace transitions are `active → suspended | retired`,
 > L418: `suspended → active | retired`, and `retired → active | deleted`; restoration
 > L419: revalidates policy and module compatibility. A tenant's default workspace must
@@ -100,9 +100,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L421: deletion of the default unless `replace_default_workspace` atomically installs
 > L422: another active same-tenant workspace. Deletion additionally requires no live
 > L423: object/case references and no legal hold.
-> L424: 
+> L424:
 > L2694: ### 22.8 Data protection
-> L2695: 
+> L2695:
 > L2696: - Secrets are external handles.
 > L2697: - Sensitive fields and artifacts carry classifications.
 > L2698: - Logs and traces redact credentials, tokens, personal data, and artifact bodies.
@@ -111,14 +111,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2701: - Legal holds override retention deletion.
 > L2702: - Backup access is separately authorized and audited.
 > L2703: - Exports preserve classification and provenance.
-> L2704: 
+> L2704:
 > L2705: `classification_profiles` and immutable `classification_profile_versions`
 > L2706: define sensitivity, handling, residency, purpose, export, and redaction rules.
 > L2707: `retention_profiles` and immutable `retention_profile_versions` define minimum
 > L2708: and maximum retention, legal-hold behavior, payload erasure, envelope retention,
 > L2709: and archival. Every classification or retention reference targets an exact
 > L2710: version; mutable labels are never relied upon for historical enforcement.
-> L2711: 
+> L2711:
 
 ## Scope
 
@@ -128,14 +128,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every non-null profile reference is tenant-preserving and points to an immutable exact version.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -171,7 +169,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md)  
 **Canonical source:** `§33.9`; canonical lines 3599–3600  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md)  
+**Parent verification/gate:** [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3599: - AI Org and `pg-boss` cannot create independent retries for one non-idempotent
-> L3600:   action.
+> L3600: action.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: AI Org and `pg-boss` cannot create independent retries for one non-idempotent action.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

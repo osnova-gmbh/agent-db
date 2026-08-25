@@ -8,7 +8,7 @@
 **Dependencies:** [`G-055`](g-055-implement-metrics-traces-for-api-auth-denial-queue-attempts-outbox-inbox.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md)  
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-DEC-019`](g-dec-019-guard-resolved-decision-19-cogit-sdk-openapi-is-the-public-compatibility.md), [`G-INV-001`](g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md), [`G-NFR-001`](g-nfr-001-measure-and-prove-nfr-001-security-least-privilege-fail-closed-authoriza.md), [`G-NFR-002`](g-nfr-002-measure-and-prove-nfr-002-durability-committed-canonical-state-survives.md), [`G-NFR-005`](g-nfr-005-measure-and-prove-nfr-005-scalability-indexes-and-bounded-commands-suppo.md), [`G-NFR-008`](g-nfr-008-measure-and-prove-nfr-008-privacy-purpose-classification-retention-redac.md), [`G-NFR-009`](g-nfr-009-measure-and-prove-nfr-009-portability-the-http-sdk-contract-is-language.md), [`G-NFR-011`](g-nfr-011-measure-and-prove-nfr-011-observability-failures-waits-stale-work-ambigu.md), [`G-NFR-012`](g-nfr-012-measure-and-prove-nfr-012-recovery-documented-rpo-rto-and-tested-restore.md), [`G-PRO-016`](g-pro-016-enforce-prohibition-16-agentdb-must-not-dual-write-canonical-resources-i.md), [`G-PRO-017`](g-pro-017-enforce-prohibition-17-agentdb-must-not-fabricate-migration-history.md)  
 **Canonical source:** `§§29.4, 32 NFR-011`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,11 +23,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3292: ### 29.4 Observability
-> L3293: 
+> L3293:
 > L3294: Metrics and traces include:
-> L3295: 
+> L3295:
 > L3296: - correlation, tenant where policy permits, case, object, task, work, attempt,
-> L3297:   execution, event, and action IDs;
+> L3297: execution, event, and action IDs;
 > L3298: - API latency/errors and authorization denials;
 > L3299: - queue lag, claim, heartbeat, expiry, dead-letter, and redrive;
 > L3300: - outbox/inbox and dispatch reconciliation;
@@ -37,35 +37,35 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3304: - schema/catalog drift and migration state;
 > L3305: - RLS/security anomalies;
 > L3306: - backup/restore and integrity-anchor verification.
-> L3307: 
+> L3307:
 > L3308: OpenTelemetry/Phoenix is observability, not canonical business truth.
-> L3309: 
+> L3309:
 > L3411: ## 32. Nonfunctional requirements
-> L3412: 
+> L3412:
 > L3413: - **NFR-001 Security:** least privilege, fail-closed authorization, audited
-> L3414:   privilege use, secret redaction, and tenant-negative tests.
+> L3414: privilege use, secret redaction, and tenant-negative tests.
 > L3415: - **NFR-002 Durability:** committed canonical state survives process, worker,
-> L3416:   queue, runtime, and deployment restart.
+> L3416: queue, runtime, and deployment restart.
 > L3417: - **NFR-003 Integrity:** constraints, hashes, idempotency, fencing, and
-> L3418:   reconciliation prevent silent contradiction.
+> L3418: reconciliation prevent silent contradiction.
 > L3419: - **NFR-004 Availability:** no long-running case requires one long-lived process
-> L3420:   or lease.
+> L3420: or lease.
 > L3421: - **NFR-005 Scalability:** indexes and bounded commands support tenant, case,
-> L3422:   queue, and time access paths; large bodies are externalized.
+> L3422: queue, and time access paths; large bodies are externalized.
 > L3423: - **NFR-006 Reproducibility:** agent, model, tool, policy, schema, context,
-> L3424:   evidence, and code versions are attributable.
+> L3424: evidence, and code versions are attributable.
 > L3425: - **NFR-007 Explainability:** accepted outcomes can be traced through events,
-> L3426:   evidence, decisions, and policies.
+> L3426: evidence, decisions, and policies.
 > L3427: - **NFR-008 Privacy:** purpose, classification, retention, redaction, export, and
-> L3428:   deletion are explicit and testable.
+> L3428: deletion are explicit and testable.
 > L3429: - **NFR-009 Portability:** the HTTP/SDK contract is language-neutral; PostgreSQL
-> L3430:   is the canonical shared backend.
+> L3430: is the canonical shared backend.
 > L3431: - **NFR-010 Maintainability:** forward-only checksummed migrations and generated
-> L3432:   contracts prevent schema/API drift.
+> L3432: contracts prevent schema/API drift.
 > L3433: - **NFR-011 Observability:** failures, waits, stale work, ambiguity, security,
-> L3434:   and migration drift are measurable.
+> L3434: and migration drift are measurable.
 > L3435: - **NFR-012 Recovery:** documented RPO/RTO and tested restore/reconciliation.
-> L3436: 
+> L3436:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Injected failure triggers the expected alert without exposing secrets.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -119,7 +117,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

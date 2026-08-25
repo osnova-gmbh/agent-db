@@ -18,6 +18,7 @@ Build a GitHub Actions workflow that acts as the DAG scheduler. It computes the 
 Create `.github/workflows/sprint-001-scheduler.yml`:
 
 **Triggers:**
+
 - `schedule: cron '*/10 * * * *'` (every 10 minutes).
 - `push` to `main` (when a task-PR merges).
 - `workflow_dispatch` with optional `dry_run: boolean` input.
@@ -47,6 +48,7 @@ State is a JSON file committed to the repository at `docs/sprints/001-agent-db-c
 Valid statuses: `pending`, `dispatched`, `completed`, `failed`, `skipped`.
 
 **Algorithm:**
+
 1. Load `sprint-manifest.json` and `state.json`.
 2. For each task still `pending`:
    - Check if all `dependencies` are `completed` or `skipped`.
@@ -60,9 +62,11 @@ Valid statuses: `pending`, `dispatched`, `completed`, `failed`, `skipped`.
 6. If `dry_run`, log the ready set but don't dispatch.
 
 **Concurrency:**
+
 - Use a GitHub Actions concurrency group `sprint-scheduler` with `cancel-in-progress: false` to prevent simultaneous scheduler runs.
 
 **Labels:**
+
 - Apply label `sprint-001/phase-A` etc. to dispatched issues/PRs for filtering.
 
 ### Out of scope

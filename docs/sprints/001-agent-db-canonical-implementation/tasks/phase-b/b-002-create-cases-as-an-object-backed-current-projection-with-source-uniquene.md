@@ -8,7 +8,7 @@
 **Dependencies:** [`A-060`](../phase-a/a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`B-001`](b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md)  
 **Unlocks:** [`B-003`](b-003-add-protected-case-subtype-constraints-and-one-transaction-object-case-r.md), [`B-004`](b-004-create-immutable-case-state-versions-with-schema-version-cause-event-seq.md), [`B-005`](b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`B-012`](b-012-create-temporal-case-participants-with-canonical-roles-constraints-and-a.md), [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`B-080`](b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md), [`B-DB-003`](b-db-003-implement-canonical-schema-object-case-participants-normalized-actors-an.md), [`B-DB-006`](b-db-006-implement-canonical-schema-object-case-state-versions-immutable-case-sna.md), [`B-DB-007`](b-db-007-implement-canonical-schema-object-case-event-stream-authoritative-per-ca.md), [`B-DB-012`](b-db-012-implement-canonical-schema-object-tasks-durable-case-objectives.md), [`B-DB-022`](b-db-022-implement-canonical-schema-object-wait-conditions-durable-waits.md), [`C-016`](../phase-c/c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`C-022`](../phase-c/c-022-create-object-backed-communications-with-channel-participants-external-i.md), [`C-024`](../phase-c/c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md), [`C-DB-003`](../phase-c/c-db-003-implement-canonical-schema-object-communications-structured-inbound-outb.md), [`C-DB-007`](../phase-c/c-db-007-implement-canonical-schema-object-attention-items-requests-for-judgment.md), [`C-DB-010`](../phase-c/c-db-010-implement-canonical-schema-object-proposals-version-bound-multi-agent-ch.md), [`C-DB-011`](../phase-c/c-db-011-implement-canonical-schema-object-proposal-versions-version-bound-multi.md), [`C-DB-012`](../phase-c/c-db-012-implement-canonical-schema-object-proposal-operations-version-bound-mult.md), [`D-023`](../phase-d/d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`D-DB-013`](../phase-d/d-db-013-implement-canonical-schema-object-actions-external-effect-identity-and-c.md), [`G-032`](../phase-g/g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`G-033`](../phase-g/g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
 **Canonical source:** `§§8.5, 9.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,25 +23,25 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L630: ### 8.5 Cases as business objects
-> L631: 
+> L631:
 > L632: A case is always an `objects` row with `object_class = 'business'`, plus one
 > L633: `cases` row using the same UUID as its primary key. `cases` carries the matching
 > L634: `object_type_id`; a composite foreign key and protected constraint trigger
 > L635: require it to equal both the object row type and the `case_types.object_type_id`.
-> L636: 
+> L636:
 > L637: A case may itself be the main business object—for example, a request, claim,
 > L638: review, engagement, or project. It may also coordinate work around other objects,
 > L639: such as a customer, order, invoice, product, shipment, or installation. Those
 > L640: links use typed foreign keys and/or `object_relationships`.
-> L641: 
+> L641:
 > L642: The case is not automatically identical to its final product. It is the durable
 > L643: operational lifecycle connecting the work, evidence, decisions, and effects
 > L644: that produce or change business outcomes.
-> L645: 
+> L645:
 > L666: ### 9.2 Case projection
-> L667: 
+> L667:
 > L668: `cases` contains the current operational projection:
-> L669: 
+> L669:
 > L670: - `id uuid`, primary/foreign key to `objects`;
 > L671: - `tenant_id`, `case_type_id`, `object_type_id`;
 > L672: - `source_type`, `source_id`;
@@ -58,15 +58,15 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L683: - SDK-compatible `error` and structured `error_details`;
 > L684: - bounded metadata;
 > L685: - mutable-row `version` and timestamps.
-> L686: 
+> L686:
 > L687: Unique source key: `(tenant_id, source_type, source_id)`.
-> L688: 
+> L688:
 > L689: The `objects` row is authoritative for organization/workspace scope. The active
 > L690: `case_participants` row with role `owner` is authoritative for ownership.
 > L691: Convenience views may expose `organization_id`, `workspace_id`, and
 > L692: `owner_principal_id` on a case response, but no independently writable duplicate
 > L693: exists in `cases`.
-> L694: 
+> L694:
 
 ## Scope
 
@@ -75,7 +75,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `cases` as an object-backed current projection with source uniqueness, stream head, outcome, errors, and version.
 - The focused validation needed to prove: Case ID/type/class must match its object and case type; scope is not duplicated.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -124,7 +123,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-002`](b-db-002-implement-canonical-schema-object-cases-current-case-projection-and-stre.md)
-
 
 ## Parallelization and file ownership
 

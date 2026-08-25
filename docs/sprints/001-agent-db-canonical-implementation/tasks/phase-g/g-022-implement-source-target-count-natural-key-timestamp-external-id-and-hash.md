@@ -8,7 +8,7 @@
 **Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-021`](g-021-append-one-case-imported-event-per-imported-case-with-source-revision-ch.md)  
 **Unlocks:** [`G-023`](g-023-implement-read-only-shadow-comparison.md), [`G-027`](g-027-implement-tenant-resource-family-compare-and-set-writer-cutover.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  
 **Canonical source:** `§§27.2, 33.9`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,11 +23,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3045: ### 27.2 Current Cogit case migration
-> L3046: 
+> L3046:
 > L3047: For every legacy case:
-> L3048: 
+> L3048:
 > L3049: - provision and persist the tenant's canonical default workspace before case
-> L3050:   import when no explicit legacy workspace exists;
+> L3050: import when no explicit legacy workspace exists;
 > L3051: - preserve tenant and source natural key;
 > L3052: - map status without inventing semantics;
 > L3053: - register an object and case;
@@ -36,39 +36,39 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3056: - map reliable retry evidence to work/attempt records;
 > L3057: - preserve timestamps and external ID mapping;
 > L3058: - append one `case.imported` event with source revision/checksum.
-> L3059: 
+> L3059:
 > L3060: Do not invent historical events that the source never recorded.
-> L3061: 
+> L3061:
 > L3062: Legacy executions and steps are imported as historical projections/evidence with
 > L3063: source checksums and explicit completeness. Known deployed agents map to exact
 > L3064: agent versions. Unknown or incomplete provenance maps to a non-executable
 > L3065: `legacy_unknown` agent-version record whose manifest says attribution is
 > L3066: incomplete; migration never guesses model, code, tool, or policy versions.
-> L3067: 
+> L3067:
 > L3068: After cutover:
-> L3069: 
+> L3069:
 > L3070: - AgentDb owns cases, tasks, work, attempts, actions, events, and execution
-> L3071:   evidence;
+> L3071: evidence;
 > L3072: - retries belong below the case;
 > L3073: - execution completion does not close a case;
 > L3074: - legacy fields and routes are projections/facades only.
-> L3075: 
+> L3075:
 > L3594: ### 33.9 Migration and operations tests
-> L3595: 
+> L3595:
 > L3596: - Backfill preserves external IDs, counts, natural keys, timestamps, and hashes.
 > L3597: - Legacy fan-out maps schedule/items/parent/children/cursor to the documented
-> L3598:   schedule/work/execution/evidence identities before its old lease is retired.
+> L3598: schedule/work/execution/evidence identities before its old lease is retired.
 > L3599: - AI Org and `pg-boss` cannot create independent retries for one non-idempotent
-> L3600:   action.
+> L3600: action.
 > L3601: - Shadow comparison finds deliberate divergence.
 > L3602: - Cutover has one writer.
 > L3603: - Backup restore reconstructs DB/object-store references and queue/domain state.
 > L3604: - Restored dispatch remains frozen until potentially in-flight external actions
-> L3605:   are reconciled.
+> L3605: are reconciled.
 > L3606: - Readiness fails on incompatible migration or extension versions.
 > L3607: - Extension verification rejects unmanifested/prohibited extensions and runtime
-> L3608:   install authority.
-> L3609: 
+> L3608: install authority.
+> L3609:
 
 ## Scope
 
@@ -78,14 +78,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Any deliberate divergence is reported before cutover.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -120,7 +118,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

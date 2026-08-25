@@ -8,7 +8,7 @@
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Unlocks:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md), [`E-DB-005`](e-db-005-implement-canonical-schema-object-import-batches-idempotent-ingestion-un.md)  
 **Canonical source:** `§19.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2088: ### 19.1 Ingestion
-> L2089: 
+> L2089:
 > L2090: Raw external data must be accepted without pretending it already satisfies the
 > L2091: canonical business schema.
-> L2092: 
+> L2092:
 > L2093: `ingestion_sources`, `import_batches`, and `import_records` record:
-> L2094: 
+> L2094:
 > L2095: - source identity, schema/version, and authorization;
 > L2096: - batch ID, checksum, time range, status, and idempotency key;
 > L2097: - immutable raw-record artifact or bounded payload;
@@ -37,9 +37,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2100: - canonical object/event mappings;
 > L2101: - rejection/quarantine reason and signals;
 > L2102: - counts and reconciliation totals.
-> L2103: 
+> L2103:
 > L2104: Workflow:
-> L2105: 
+> L2105:
 > L2106: 1. record batch intent;
 > L2107: 2. persist raw evidence;
 > L2108: 3. validate and normalize;
@@ -48,10 +48,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2111: 6. append events and provenance;
 > L2112: 7. reconcile source, accepted, rejected, and duplicate counts;
 > L2113: 8. retain or expire raw material by policy.
-> L2114: 
+> L2114:
 > L2115: Malformed data is quarantined, not silently coerced. Large files remain in
 > L2116: object storage. Ingestion is idempotent.
-> L2117: 
+> L2117:
 
 ## Scope
 
@@ -60,7 +60,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `ingestion_sources` with source schema/version, identity, authorization, and lifecycle.
 - The focused validation needed to prove: Only authorized versioned sources can create batches.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -109,7 +108,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`E-DB-004`](e-db-004-implement-canonical-schema-object-ingestion-sources-authorized-source-co.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-047`](b-047-implement-exact-job-touch-complete-fail-lookup-and-redrive-adapter-opera.md), [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`B-076`](b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-002`](b-api-002-implement-http-resource-v1-tasks.md), [`B-API-004`](b-api-004-implement-http-resource-v1-queue-items.md), [`B-CMD-011`](b-cmd-011-implement-database-command-assign-task.md), [`B-CMD-012`](b-cmd-012-implement-database-command-accept-task-assignment.md), [`B-CMD-013`](b-cmd-013-implement-database-command-release-task-assignment.md), [`B-CMD-014`](b-cmd-014-implement-database-command-create-work-item.md), [`B-CMD-022`](b-cmd-022-implement-database-command-inspect-dead-letters.md), [`B-CMD-023`](b-cmd-023-implement-database-command-authorize-redrive.md), [`B-CMD-024`](b-cmd-024-implement-database-command-create-schedule.md), [`B-CMD-025`](b-cmd-025-implement-database-command-revise-schedule.md), [`B-CMD-026`](b-cmd-026-implement-database-command-disable-schedule.md), [`B-CMD-027`](b-cmd-027-implement-database-command-create-timer.md), [`B-CMD-028`](b-cmd-028-implement-database-command-cancel-timer.md), [`B-QA-015`](b-qa-015-verify-an-expired-worker-is-fenced-from-every-command-not-only-settlemen.md), [`B-QA-019`](b-qa-019-verify-an-expired-coordinator-claim-cannot-acknowledge-a-newer-outbox-ti.md), [`B-QA-020`](b-qa-020-verify-crash-at-every-dispatch-outbox-action-boundary-preserves-durable.md), [`B-QA-021`](b-qa-021-verify-missing-duplicate-vendor-jobs-reconcile-to-semantic-dispatch-stat.md), [`B-QA-022`](b-qa-022-verify-dead-letter-creates-attention-and-does-not-silently-fail-a-case.md), [`B-QA-023`](b-qa-023-verify-restart-of-every-service-reconstructs-the-complete-timeline.md), [`G-050`](../phase-g/g-050-reconcile-in-flight-actions-queue-dispatch-inbox-outbox-object-store-has.md)  
 **Canonical source:** `§25.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2989: ### 25.3 Recovery matrix
-> L2990: 
+> L2990:
 > L2991: | Failure | Required behavior |
 > L2992: | --- | --- |
 > L2993: | Crash before intent commit | No external action or queue send occurred |
@@ -37,7 +37,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3001: | No runnable work | Explicit wait/attention or invariant signal |
 > L3002: | Poison work exhausted | Dead letter plus attention; case policy decides outcome |
 > L3003: | Database restart | Recover from durable projections, streams, attempts, and outbox |
-> L3004: 
+> L3004:
 
 ## Scope
 
@@ -47,14 +47,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Reconciliation safely recreates or completes transport without changing semantic identity.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -90,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

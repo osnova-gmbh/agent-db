@@ -8,7 +8,7 @@
 **Dependencies:** [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md)  
 **Unlocks:** [`D-057`](d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md), [`E-023`](../phase-e/e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-035`](../phase-e/e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-DB-001`](../phase-e/e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md), [`F-015`](../phase-f/f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Canonical source:** `§36.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3769: 8. Select the first production domain module and golden case set.
-> L3770: 
+> L3770:
 > L3771: Results update this document's implementation defaults; they do not create
 > L3772: parallel specifications.
 
@@ -35,14 +35,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A decision record names the selected module and criteria; at least one full representative case has reviewable expected intermediate and final outcomes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

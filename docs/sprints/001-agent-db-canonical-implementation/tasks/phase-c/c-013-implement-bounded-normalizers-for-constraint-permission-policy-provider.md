@@ -8,7 +8,7 @@
 **Dependencies:** [`C-011`](c-011-create-signal-types-and-immutable-signal-type-versions.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,31 +23,31 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1503: ### 14.2 Signals
-> L1504: 
+> L1504:
 > L1505: A signal is structured deterministic feedback or an inbound condition. `signals`
 > L1506: contains:
-> L1507: 
+> L1507:
 > L1508: - ID, tenant, source, immutable signal-type version, severity;
 > L1509: - recoverability: `automatic_retry`, `agent_replan`, `requires_user_input`,
-> L1510:   `requires_operator`, or `nonrecoverable`;
+> L1510: `requires_operator`, or `nonrecoverable`;
 > L1511: - related objects, case, task, attempt, execution, action, and event;
 > L1512: - normalized code and schema-validated details;
 > L1513: - source input hash, normalizer/version/configuration digest, and output hash;
 > L1514: - status and resolution event;
 > L1515: - optional superseded signal;
 > L1516: - timestamps.
-> L1517: 
+> L1517:
 > L1518: `signal_types` and immutable `signal_type_versions` define namespaced identity,
 > L1519: input/output schemas, default severity/recoverability, owning normalizer, and
 > L1520: compatibility. Re-normalizing old source evidence creates a new superseding
 > L1521: signal; it never reinterprets or mutates the historical signal.
-> L1522: 
+> L1522:
 > L1523: Signals do not replace events. The event records that a signal was observed;
 > L1524: the signal projection supports routing and resolution.
-> L1525: 
+> L1525:
 > L1526: Sources include constraints, permission failures, policy evaluations, provider
 > L1527: errors, validation results, deadlines, schema checks, and external webhooks.
-> L1528: 
+> L1528:
 > L1529: | Recoverability | Allowed controller response |
 > L1530: | --- | --- |
 > L1531: | `automatic_retry` | Retry under bounded attempt/backoff policy |
@@ -55,10 +55,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1533: | `requires_user_input` | Create input wait and attention request |
 > L1534: | `requires_operator` | Escalate to authorized operator/supervisor |
 > L1535: | `nonrecoverable` | Fail affected attempt/task or block case per policy |
-> L1536: 
+> L1536:
 > L1537: The controller uses this mapping; agents do not parse raw PostgreSQL/provider
 > L1538: error strings to invent recovery behavior.
-> L1539: 
+> L1539:
 
 ## Scope
 
@@ -68,14 +68,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Raw error strings are converted to stable schema-valid codes by pinned versions.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -111,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md)  
 **Unlocks:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§§14.4, 23.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,29 +23,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1559: ### 14.4 Handoffs
-> L1560: 
+> L1560:
 > L1561: A handoff records transfer or delegation of responsibility:
-> L1562: 
+> L1562:
 > L1563: - source and destination principal/agent/team/capability;
 > L1564: - case, task, work, and object scope;
 > L1565: - reason and expected result;
 > L1566: - evidence/context manifest;
 > L1567: - acceptance, rejection, expiry, and completion events.
-> L1568: 
+> L1568:
 > L1569: Direct agent chat may exist as communication history, but durable objects,
 > L1570: handoffs, tasks, events, and evidence remain the coordination authority.
-> L1571: 
+> L1571:
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 
 ## Scope
 
@@ -55,14 +55,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every edge validates destination authority and emits an attributed event.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -96,7 +94,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

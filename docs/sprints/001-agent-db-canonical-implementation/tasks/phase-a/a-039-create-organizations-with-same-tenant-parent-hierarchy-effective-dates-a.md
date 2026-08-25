@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-041`](a-041-add-cycle-safe-organization-hierarchy-mutation-under-an-appropriate-lock.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md), [`A-CMD-015`](a-cmd-015-implement-database-command-create-organization.md), [`A-CMD-016`](a-cmd-016-implement-database-command-transition-organization.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md)  
 **Canonical source:** `§7.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,25 +23,25 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L378: ### 7.2 Organization
-> L379: 
+> L379:
 > L380: An organization is a legal entity, business unit, department, program, or other
 > L381: durable organizational scope inside one tenant. It is not the security tenant
 > L382: itself, although a simple deployment may have one root organization per tenant.
-> L383: 
+> L383:
 > L384: `organizations` contains:
-> L385: 
+> L385:
 > L386: - `id uuid`, also registered as a first-class business object;
 > L387: - `tenant_id`;
 > L388: - optional `parent_organization_id`;
 > L389: - `kind`: `legal_entity`, `business_unit`, `department`, `program`, or approved
-> L390:   tenant extension;
+> L390: tenant extension;
 > L391: - `name`, `external_ref`, `status`;
 > L392: - effective dates and audit timestamps.
-> L393: 
+> L393:
 > L394: Organization hierarchy must remain inside one tenant and must be cycle-free.
 > L395: Organization membership can grant scoped authority but never bypass tenant
 > L396: isolation.
-> L397: 
+> L397:
 
 ## Scope
 
@@ -50,7 +50,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `organizations` with same-tenant parent hierarchy, effective dates, and status.
 - The focused validation needed to prove: Cross-tenant parents and invalid dates fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -98,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-003`](a-db-003-implement-canonical-schema-object-organizations-business-hierarchy-insid.md)
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`B-035`](b-035-create-normalized-tool-calls-with-exact-tool-version-grant-and-artifact.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§12.3; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-035`](b-035-create-normalized-tool-calls-with-exact-tool-version-grant-and-artifact.md)  
+**Parent verification/gate:** [`B-035`](b-035-create-normalized-tool-calls-with-exact-tool-version-grant-and-artifact.md)
 
 ## Objective
 
@@ -24,21 +24,21 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1245: ### 12.3 Steps, model calls, and tool calls
-> L1246: 
+> L1246:
 > L1247: `execution_steps` is an ordered convenience projection with:
-> L1248: 
+> L1248:
 > L1249: - tenant, execution, unique step order;
 > L1250: - kind, status, timing;
 > L1251: - input/output artifact references;
 > L1252: - error and usage summaries.
-> L1253: 
+> L1253:
 > L1254: `model_calls` and `tool_calls` provide specialized normalized records for
 > L1255: queryability. Their lifecycle events and immutable evidence remain in the event
 > L1256: ledger. Tool calls reference the exact tool version and grant used. Secret
 > L1257: values are never stored in call arguments or trace payloads.
-> L1258: 
+> L1258:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -54,7 +54,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -64,14 +64,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `tool_calls` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -106,7 +104,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

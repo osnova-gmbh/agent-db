@@ -8,7 +8,7 @@
 **Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`A-056`](../phase-a/a-056-create-agent-tool-grants-with-exact-tool-version-scope-validity-quota-po.md)  
 **Unlocks:** [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-003`](b-api-003-implement-http-resource-v1-executions.md), [`B-CMD-029`](b-cmd-029-implement-database-command-start-execution.md), [`B-CMD-030`](b-cmd-030-implement-database-command-record-execution-step.md), [`B-CMD-031`](b-cmd-031-implement-database-command-finish-execution.md), [`B-CMD-032`](b-cmd-032-implement-database-command-record-model-call.md), [`B-CMD-033`](b-cmd-033-implement-database-command-record-tool-call.md), [`D-054`](../phase-d/d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md), [`D-QA-009`](../phase-d/d-qa-009-verify-trace-retrieval-identifies-exact-agent-model-tool-policy-context.md), [`G-020`](../phase-g/g-020-import-legacy-execution-step-evidence-with-completeness-and-exact-known.md)  
 **Canonical source:** `§12.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,19 +23,19 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1245: ### 12.3 Steps, model calls, and tool calls
-> L1246: 
+> L1246:
 > L1247: `execution_steps` is an ordered convenience projection with:
-> L1248: 
+> L1248:
 > L1249: - tenant, execution, unique step order;
 > L1250: - kind, status, timing;
 > L1251: - input/output artifact references;
 > L1252: - error and usage summaries.
-> L1253: 
+> L1253:
 > L1254: `model_calls` and `tool_calls` provide specialized normalized records for
 > L1255: queryability. Their lifecycle events and immutable evidence remain in the event
 > L1256: ledger. Tool calls reference the exact tool version and grant used. Secret
 > L1257: values are never stored in call arguments or trace payloads.
-> L1258: 
+> L1258:
 
 ## Scope
 
@@ -44,7 +44,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create normalized `tool_calls` with exact tool version/grant and artifact-backed arguments/results.
 - The focused validation needed to prove: Secret values cannot enter arguments or trace payloads.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -94,7 +93,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-011`](b-db-011-implement-canonical-schema-object-tool-calls-normalized-tool-call-projec.md)
-
 
 ## Parallelization and file ownership
 

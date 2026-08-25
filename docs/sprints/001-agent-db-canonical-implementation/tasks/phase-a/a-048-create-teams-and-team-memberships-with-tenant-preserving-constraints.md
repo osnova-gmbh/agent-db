@@ -8,7 +8,7 @@
 **Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
 **Unlocks:** [`B-020`](../phase-b/b-020-create-temporal-task-assignments-for-principal-agent-team-and-capability.md), [`B-DB-013`](../phase-b/b-db-013-implement-canonical-schema-object-task-assignments-normalized-multi-acto.md)  
 **Canonical source:** `§7.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L425: ### 7.4 Principals and memberships
-> L426: 
+> L426:
 > L427: `principals` represents authenticated or attributed users, agents, and services:
-> L428: 
+> L428:
 > L429: - `id`, `tenant_id`;
 > L430: - `kind`: `user`, `agent`, `service`;
 > L431: - `external_ref`, `display_name`, `status`;
 > L432: - lifecycle revision and tombstone;
 > L433: - bounded attributes.
-> L434: 
+> L434:
 > L435: Membership tables are explicit:
-> L436: 
+> L436:
 > L437: - `tenant_memberships`;
 > L438: - `organization_memberships`;
 > L439: - `workspace_memberships`;
 > L440: - `teams`;
 > L441: - `team_memberships`.
-> L442: 
+> L442:
 > L443: Each membership records role, validity interval, grantor, policy version, and
 > L444: revocation. A principal's statement that it belongs to an organization or case
 > L445: is not authorization.
-> L446: 
+> L446:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `teams` and `team_memberships` with tenant-preserving constraints.
 - The focused validation needed to prove: Team membership cannot cross tenants and has attributable validity history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -101,7 +100,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`A-DB-009`](a-db-009-implement-canonical-schema-object-teams-group-assignment.md)
 - [`A-DB-010`](a-db-010-implement-canonical-schema-object-team-memberships-group-assignment.md)
-
 
 ## Parallelization and file ownership
 

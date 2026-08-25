@@ -8,7 +8,7 @@
 **Dependencies:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md)  
 **Unlocks:** [`B-075`](b-075-test-replacement-heartbeat-park-and-settlement-crash-boundaries.md), [`B-083`](b-083-run-and-record-the-phase-b-gate.md), [`B-QA-016`](b-qa-016-verify-heartbeat-never-revives-a-replaced-attempt.md), [`B-QA-017`](b-qa-017-verify-queue-core-heartbeat-and-settlement-interruption-converges-throug.md), [`B-QA-018`](b-qa-018-verify-crash-between-semantic-park-and-transport-completion-redelivers-a.md)  
 **Canonical source:** `§§5.4, 11.5, 25.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L251: ### 5.4 Coordinator owns
-> L252: 
+> L252:
 > L253: - `pg-boss` startup, schedules, retries, dead letters, and redrive;
 > L254: - due timer and continuation dispatch;
 > L255: - outbox publication and inbox/dispatch reconciliation;
@@ -31,36 +31,36 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L257: - queue/domain consistency checks;
 > L258: - retention, archival, and projection rebuild jobs;
 > L259: - bounded cross-tenant maintenance.
-> L260: 
+> L260:
 > L261: The coordinator does not execute agent work.
-> L262: 
+> L262:
 > L1101: ### 11.5 Work attempt
-> L1102: 
+> L1102:
 > L1103: `work_attempts` records one claimed effort:
-> L1104: 
+> L1104:
 > L1105: - `id`, registered as a runtime object;
 > L1106: - tenant, work item, exact queue dispatch, routing-policy version, attempt number;
 > L1107: - claimant principal/agent and agent version;
 > L1108: - hashed attempt token and fencing generation;
 > L1109: - status: `claimed`, `running`, `parked`, `succeeded`, `failed`, `expired`,
-> L1110:   `cancelled`;
+> L1110: `cancelled`;
 > L1111: - claim, lease-expiry, heartbeat, start, and finish timestamps;
 > L1112: - checkpoint, result, and error references;
 > L1113: - settlement idempotency key.
-> L1114: 
+> L1114:
 > L1115: Unique: `(tenant_id, work_item_id, attempt_no)`.
-> L1116: 
+> L1116:
 > L1117: Claim returns the plaintext token once. AgentDb stores only a secure hash. Every
 > L1118: worker-originated mutation revalidates tenant, claimant, active status, current
 > L1119: attempt pointer, token, and fencing generation. This includes case/task changes,
 > L1120: evidence links, execution writes, waits, handoffs, attention requests, and
 > L1121: action preparation—not only heartbeat and settlement.
-> L1122: 
+> L1122:
 > L1123: An expired worker may continue running remotely, but it cannot commit through
 > L1124: AgentDb. Queue expiration is not remote process termination.
-> L1125: 
+> L1125:
 > L2989: ### 25.3 Recovery matrix
-> L2990: 
+> L2990:
 > L2991: | Failure | Required behavior |
 > L2992: | --- | --- |
 > L2993: | Crash before intent commit | No external action or queue send occurred |
@@ -74,7 +74,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3001: | No runnable work | Explicit wait/attention or invariant signal |
 > L3002: | Poison work exhausted | Dead letter plus attention; case policy decides outcome |
 > L3003: | Database restart | Recover from durable projections, streams, attempts, and outbox |
-> L3004: 
+> L3004:
 
 ## Scope
 
@@ -84,14 +84,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Expired attempts cannot revive; one replacement claim wins and every prior token/generation is rejected.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -125,7 +123,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

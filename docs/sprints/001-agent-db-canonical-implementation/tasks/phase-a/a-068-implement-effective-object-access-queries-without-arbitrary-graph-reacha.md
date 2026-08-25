@@ -8,7 +8,7 @@
 **Dependencies:** [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-067`](a-067-create-time-bounded-object-access-grants.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md)  
 **Unlocks:** [`A-FR-005`](a-fr-005-trace-and-prove-fr-005-register-selected-first-class-objects-while-prese.md), [`G-043`](../phase-g/g-043-implement-optional-direct-sql-principal-mapping-to-security-barrier-view.md), [`G-FR-044`](../phase-g/g-fr-044-trace-and-prove-fr-044-enforce-case-object-capability-policy-in-addition.md)  
 **Canonical source:** `§§8.4, 23.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,40 +23,40 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L600: ### 8.4 Object relationships
-> L601: 
+> L601:
 > L602: `object_relationship_types` defines namespaced, directed semantics, inverse
 > L603: labels, allowed source/target types, cardinality, temporal behavior, and whether
 > L604: the relation is structural, observed, inferred, or proposed.
-> L605: 
+> L605:
 > L606: `object_relationships` contains:
-> L607: 
+> L607:
 > L608: - `id`, `tenant_id`;
 > L609: - `source_object_id`, `relationship_type_id`, `target_object_id`;
 > L610: - `role`, confidence, and provenance event;
 > L611: - `valid_from`, `valid_to`;
 > L612: - creation and supersession metadata.
-> L613: 
+> L613:
 > L614: Relationships never replace important domain foreign keys. If a relationship is
 > L615: structurally required for correctness, the typed domain table must also enforce
 > L616: it with a foreign key or command invariant.
-> L617: 
+> L617:
 > L618: Relationship commands and protected constraint triggers enforce same-tenant
 > L619: endpoints, allowed source/target object types, temporal overlap, direction, and
 > L620: declared cardinality. Proposed or inferred relationships are evidence only and
 > L621: can never confer authority.
-> L622: 
+> L622:
 > L623: `object_access_grants` adds explicit, time-bounded read or operation permissions
 > L624: for non-case objects. Effective object access combines tenant membership,
 > L625: organization/workspace role, object-type policy, relationship-derived authority,
 > L626: classification, and explicit grants. Relationship-derived authority must be
 > L627: declared by the relationship type; arbitrary graph reachability never grants
 > L628: access.
-> L629: 
+> L629:
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -64,7 +64,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -73,7 +73,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 
 ## Scope
 
@@ -83,14 +83,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Only declared relationship-derived authority contributes and hidden objects do not leak.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -124,7 +122,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

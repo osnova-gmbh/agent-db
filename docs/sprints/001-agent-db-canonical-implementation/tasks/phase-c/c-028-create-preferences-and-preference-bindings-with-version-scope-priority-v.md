@@ -8,7 +8,7 @@
 **Dependencies:** [`A-058`](../phase-a/a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§15.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,21 +23,21 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1590: ### 15.2 Preferences
-> L1591: 
+> L1591:
 > L1592: `preferences` contains:
-> L1593: 
+> L1593:
 > L1594: - ID, tenant, namespaced key, version;
 > L1595: - scope: tenant, organization, workspace, object, case type, case, task, agent,
-> L1596:   or communication channel;
+> L1596: or communication channel;
 > L1597: - natural-language guidance and optional structured parameters;
 > L1598: - priority and conflict-resolution rule;
 > L1599: - validity interval and provenance;
 > L1600: - classification and status.
-> L1601: 
+> L1601:
 > L1602: Preferences are selected into context with explicit provenance. They may guide
 > L1603: stochastic choices but cannot authorize a tool, suppress a policy, or override
 > L1604: canonical state.
-> L1605: 
+> L1605:
 
 ## Scope
 
@@ -46,7 +46,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `preferences` and `preference_bindings` with version, scope, priority, validity, provenance, classification, and conflict rule.
 - The focused validation needed to prove: Preferences enter context but cannot grant a tool or suppress policy.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -97,7 +96,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`C-DB-013`](c-db-013-implement-canonical-schema-object-preferences-soft-versioned-guidance.md)
 - [`C-DB-014`](c-db-014-implement-canonical-schema-object-preference-bindings-preference-scope.md)
-
 
 ## Parallelization and file ownership
 

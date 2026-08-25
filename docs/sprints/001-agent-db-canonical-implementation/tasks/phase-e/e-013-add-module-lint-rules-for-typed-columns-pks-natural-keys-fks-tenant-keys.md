@@ -8,7 +8,7 @@
 **Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
 **Unlocks:** [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§18.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,28 +23,28 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1951: ### 18.3 Tenant-domain modeling norms
-> L1952: 
+> L1952:
 > L1953: Tenant modules must:
-> L1954: 
+> L1954:
 > L1955: - use typed columns, primary keys, natural-key uniqueness, foreign keys, and
-> L1956:   deterministic constraints for important business state;
+> L1956: deterministic constraints for important business state;
 > L1957: - use `objects` only for first-class identity, never as a substitute for typed
-> L1958:   tables;
+> L1958: tables;
 > L1959: - include direct `tenant_id` on shared/cross-schema references;
 > L1960: - represent monetary values with amount and currency;
 > L1961: - represent effective and recorded time separately where the domain requires
-> L1962:   bitemporal meaning;
+> L1962: bitemporal meaning;
 > L1963: - declare and implement the historical-version strategy for every
-> L1964:   context-addressable first-class object;
+> L1964: context-addressable first-class object;
 > L1965: - use explicit status/lifecycle fields and versioned transition contracts;
 > L1966: - document tables and columns in the semantic catalog;
 > L1967: - treat soft deletion as a domain/retention decision rather than a universal
-> L1968:   default;
+> L1968: default;
 > L1969: - keep analytical denormalization in derived views/tables;
 > L1970: - bound, validate, and document every JSONB extension.
-> L1971: 
+> L1971:
 > L1972: SQL and query contracts also follow these norms:
-> L1973: 
+> L1973:
 > L1974: - every query has an explicit tenant and authorization scope;
 > L1975: - keyset pagination is the default for mutable/high-volume collections;
 > L1976: - `OFFSET` pagination is limited to bounded administrative views;
@@ -52,11 +52,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1978: - cursors contain a stable sort tuple and version, not opaque mutable state;
 > L1979: - typed set operations and prepared statements replace per-row loops;
 > L1980: - query examples and indexes are cataloged with the read contract.
-> L1981: 
+> L1981:
 > L1982: Views expose stable read contracts. Materialized views are derived and carry
 > L1983: refresh status. Partitioning is introduced from measured volume and retention
 > L1984: needs, not by default.
-> L1985: 
+> L1985:
 
 ## Scope
 
@@ -66,14 +66,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A violating fixture fails with one finding per modeling norm.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -108,7 +106,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

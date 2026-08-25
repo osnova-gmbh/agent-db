@@ -8,7 +8,7 @@
 **Dependencies:** [`G-013`](g-013-create-migration-cutovers-with-tenant-resource-family-source-target-auth.md), [`G-022`](g-022-implement-source-target-count-natural-key-timestamp-external-id-and-hash.md), [`G-026`](g-026-implement-stop-old-claimant-before-new-dispatch-cutover-ordering.md)  
 **Unlocks:** [`G-028`](g-028-implement-pre-semantic-cutover-rollback-and-shadow-rebuild.md), [`G-029`](g-029-enforce-post-semantic-cutover-forward-fix-full-agentdb-restore-boundary.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  
 **Canonical source:** `§§27.1, 27.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,49 +23,49 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3032: ### 27.1 Coexistence
-> L3033: 
+> L3033:
 > L3034: During hosted migration one PostgreSQL installation may contain:
-> L3035: 
+> L3035:
 > L3036: - `public`: legacy Cogit SaaS tables;
 > L3037: - `agent_core`: canonical AgentDb platform;
 > L3038: - `pgboss`: internal queue transport;
 > L3039: - `tenant_<opaque>`: governed tenant domain schema;
 > L3040: - isolated scratch/derived schemas.
-> L3041: 
+> L3041:
 > L3042: There is exactly one authoritative writer for each resource at every phase.
 > L3043: Best-effort dual writes are prohibited.
-> L3044: 
+> L3044:
 > L3076: ### 27.3 Hosted dispatch and fan-out migration
-> L3077: 
+> L3077:
 > L3078: If AI Org remains an execution provider, it is an adapter:
-> L3079: 
+> L3079:
 > L3080: - AgentDb work and attempt identity is canonical;
 > L3081: - dispatch intent is recorded before the AI Org request;
 > L3082: - AI Org request ID is the provider/transport reference;
 > L3083: - callback or polling result settles the same attempt idempotently;
 > L3084: - AI Org and `pg-boss` share the same attempt/action/idempotency identity.
-> L3085: 
+> L3085:
 > L3086: AI Org and `pg-boss` must never independently retry the same non-idempotent
 > L3087: business action. Transport retry cannot create a second action intent.
-> L3088: 
+> L3088:
 > L3089: Legacy scheduled fan-out maps as follows:
-> L3090: 
+> L3090:
 > L3091: - schedule trigger to a durable AgentDb schedule/wakeup policy;
 > L3092: - each fan-out item to a task/work item;
 > L3093: - parent execution to a coordinating execution or immutable batch artifact;
 > L3094: - child execution to a work attempt/execution;
 > L3095: - legacy cursor metadata to imported evidence, not future canonical state;
 > L3096: - `activeExecutionId`/`leaseExpiresAt` to migration evidence only, then retired.
-> L3097: 
+> L3097:
 > L3098: Cutover stops the legacy fan-out/retry claimant for a tenant before AgentDb
 > L3099: dispatch becomes authoritative.
-> L3100: 
+> L3100:
 > L3101: `migration_cutovers` persists, per tenant and resource family, the source and
 > L3102: target systems, current authoritative writer, source/target watermarks,
 > L3103: validation checksum, cutover event, rollback eligibility, and timestamps.
 > L3104: Routing changes compare-and-set this record. No process infers authority from
 > L3105: deployment order or a feature flag alone.
-> L3106: 
+> L3106:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Exactly one writer exists at every transition.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -117,7 +115,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

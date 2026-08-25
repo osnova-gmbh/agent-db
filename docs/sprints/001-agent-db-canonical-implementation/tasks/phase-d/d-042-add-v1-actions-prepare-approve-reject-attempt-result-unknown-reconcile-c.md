@@ -8,7 +8,7 @@
 **Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-041`](d-041-implement-compensation-supersession-and-original-action-projection-trans.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`D-055`](d-055-test-every-action-safety-scenario-intent-first-duplicate-effect-approval.md), [`D-QA-010`](d-qa-010-verify-no-provider-call-occurs-before-committed-intent.md), [`D-QA-011`](d-qa-011-verify-two-principals-cannot-prepare-the-same-provider-account-operation.md), [`D-QA-012`](d-qa-012-verify-approval-and-separation-of-duty-block-dispatch.md), [`D-QA-013`](d-qa-013-verify-timeout-after-possible-dispatch-becomes-unknown.md), [`D-QA-014`](d-qa-014-verify-non-idempotent-retry-is-blocked-until-reconciliation.md), [`D-QA-015`](d-qa-015-verify-a-not-applied-reconciliation-may-authorize-one-new-fenced-attempt.md), [`D-QA-016`](d-qa-016-verify-a-stale-action-attempt-token-cannot-record-provider-result-or-rec.md), [`D-QA-017`](d-qa-017-verify-provider-operation-intent-action-and-attempt-action-mismatches-ar.md), [`D-QA-018`](d-qa-018-verify-provider-callbacks-resolve-exactly-one-uniquely-constrained-provi.md), [`D-QA-019`](d-qa-019-verify-a-delayed-provider-callback-racing-a-current-reconciliation-attem.md), [`D-QA-020`](d-qa-020-verify-case-cancellation-never-labels-a-possibly-dispatched-effect-cance.md), [`D-QA-021`](d-qa-021-verify-expired-human-approval-never-transitions-an-action-case-as-approv.md), [`D-QA-022`](d-qa-022-verify-compensation-is-a-new-authorized-action-with-its-own-evidence.md), [`D-QA-023`](d-qa-023-verify-at-most-one-nonterminal-compensation-targets-an-original-action-a.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -51,7 +51,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1/actions` prepare, approve/reject, attempt, result, unknown, reconcile, cancel, and compensate routes.
 - The focused validation needed to prove: All routes use current tokens where required and generated fixtures cover every state.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -101,7 +100,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`D-CMD-004`](d-cmd-004-implement-database-command-approve-action.md)
 - [`D-CMD-005`](d-cmd-005-implement-database-command-reject-action.md)
 - [`D-API-003`](d-api-003-implement-http-resource-v1-actions.md)
-
 
 ## Parallelization and file ownership
 

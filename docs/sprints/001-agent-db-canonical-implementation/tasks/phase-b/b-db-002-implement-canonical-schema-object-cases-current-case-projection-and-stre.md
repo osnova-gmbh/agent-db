@@ -9,7 +9,7 @@
 **Unlocks:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§8.5, 9.2; §20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)  
+**Parent verification/gate:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)
 
 ## Objective
 
@@ -24,25 +24,25 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L630: ### 8.5 Cases as business objects
-> L631: 
+> L631:
 > L632: A case is always an `objects` row with `object_class = 'business'`, plus one
 > L633: `cases` row using the same UUID as its primary key. `cases` carries the matching
 > L634: `object_type_id`; a composite foreign key and protected constraint trigger
 > L635: require it to equal both the object row type and the `case_types.object_type_id`.
-> L636: 
+> L636:
 > L637: A case may itself be the main business object—for example, a request, claim,
 > L638: review, engagement, or project. It may also coordinate work around other objects,
 > L639: such as a customer, order, invoice, product, shipment, or installation. Those
 > L640: links use typed foreign keys and/or `object_relationships`.
-> L641: 
+> L641:
 > L642: The case is not automatically identical to its final product. It is the durable
 > L643: operational lifecycle connecting the work, evidence, decisions, and effects
 > L644: that produce or change business outcomes.
-> L645: 
+> L645:
 > L666: ### 9.2 Case projection
-> L667: 
+> L667:
 > L668: `cases` contains the current operational projection:
-> L669: 
+> L669:
 > L670: - `id uuid`, primary/foreign key to `objects`;
 > L671: - `tenant_id`, `case_type_id`, `object_type_id`;
 > L672: - `source_type`, `source_id`;
@@ -59,17 +59,17 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L683: - SDK-compatible `error` and structured `error_details`;
 > L684: - bounded metadata;
 > L685: - mutable-row `version` and timestamps.
-> L686: 
+> L686:
 > L687: Unique source key: `(tenant_id, source_type, source_id)`.
-> L688: 
+> L688:
 > L689: The `objects` row is authoritative for organization/workspace scope. The active
 > L690: `case_participants` row with role `owner` is authoritative for ownership.
 > L691: Convenience views may expose `organization_id`, `workspace_id`, and
 > L692: `owner_principal_id` on a case response, but no independently writable duplicate
 > L693: exists in `cases`.
-> L694: 
+> L694:
 > L2294: ### 20.4 Object and case tables
-> L2295: 
+> L2295:
 > L2296: | Table | Purpose |
 > L2297: | --- | --- |
 > L2298: | `object_types` | Versioned first-class object semantics |
@@ -83,7 +83,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2306: | `case_access_grants` | Bounded case/field/evidence access |
 > L2307: | `object_access_grants` | Bounded non-case object access |
 > L2308: | `case_state_versions` | Immutable case snapshots |
-> L2309: 
+> L2309:
 
 ## Scope
 
@@ -93,14 +93,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `cases` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -135,7 +133,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

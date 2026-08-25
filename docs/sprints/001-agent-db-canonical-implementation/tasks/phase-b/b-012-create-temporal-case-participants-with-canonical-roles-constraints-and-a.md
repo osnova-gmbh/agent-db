@@ -8,7 +8,7 @@
 **Dependencies:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`A-046`](../phase-a/a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
 **Unlocks:** [`B-013`](b-013-enforce-exactly-one-active-owner-unless-the-pinned-case-type-policy-allo.md), [`B-015`](b-015-create-versioned-case-role-permissions-and-scoped-case-access-grants.md), [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-DB-004`](b-db-004-implement-canonical-schema-object-case-role-permissions-versioned-role-o.md), [`B-DB-005`](b-db-005-implement-canonical-schema-object-case-access-grants-bounded-case-field.md), [`G-004`](../phase-g/g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md), [`G-018`](../phase-g/g-018-map-justified-processed-agents-to-participants-task-assignments.md)  
 **Canonical source:** `§9.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,32 +23,32 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L735: ### 9.4 Participants and authority
-> L736: 
+> L736:
 > L737: `case_participants` replaces JSON agent assignment:
-> L738: 
+> L738:
 > L739: - `id`, `tenant_id`, `case_id`, `principal_id`;
 > L740: - role: `owner`, `coordinator`, `worker`, `reviewer`, `requester`, `approver`,
-> L741:   `observer`, or versioned extension;
+> L741: `observer`, or versioned extension;
 > L742: - status and validity interval;
 > L743: - role-policy version and bounded constraints;
 > L744: - join, leave, and attribution metadata.
-> L745: 
+> L745:
 > L746: Exactly one non-overlapping active `owner` participant exists for an active
 > L747: case. Owner transfer takes the case lock and atomically ends the prior interval,
 > L748: creates the new interval, updates events, and preserves history. A case-type
 > L749: policy may explicitly permit plural ownership; when it does, the singular owner
 > L750: projection is unavailable rather than arbitrarily selecting one.
-> L751: 
+> L751:
 > L752: A `coordinator` may decompose and assign work; a `worker` may claim compatible
 > L753: work and submit evidence. One principal may hold multiple compatible roles.
 > L754: Legacy `assignedAgentIds` projects active coordinator and worker agent
 > L755: principals.
-> L756: 
+> L756:
 > L757: `case_role_permissions` maps versioned roles to operations.
 > L758: `case_access_grants` adds bounded per-case, field, and artifact permissions.
-> L759: 
+> L759:
 > L760: The stable core permission keys are:
-> L761: 
+> L761:
 > L762: - `case.read`, `case.transition`, `case.complete`, `case.reopen`;
 > L763: - `participant.manage`;
 > L764: - `task.create`, `task.assign`, `task.transition`;
@@ -58,13 +58,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L768: - `attention.request`, `decision.record`, `handoff.create`;
 > L769: - `communication.read`, `communication.send`;
 > L770: - `context.compile`.
-> L771: 
+> L771:
 > L772: Modules may add namespaced keys but cannot redefine core semantics.
-> L773: 
+> L773:
 > L774: Tenant membership alone is insufficient. Every case command checks active
 > L775: membership, case role, explicit grants, capabilities, artifact classification,
 > L776: separation-of-duty policy, and—when a worker acts—the current attempt token.
-> L777: 
+> L777:
 
 ## Scope
 
@@ -73,7 +73,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create temporal `case_participants` with canonical roles, constraints, and attribution.
 - The focused validation needed to prove: Cross-tenant participants and invalid/overlapping intervals fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -121,7 +120,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-003`](b-db-003-implement-canonical-schema-object-case-participants-normalized-actors-an.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`D-001`](../phase-d/d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md), [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Unlocks:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-061`](g-061-complete-an-independent-least-privilege-rls-security-definer-secret-clas.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§22.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2694: ### 22.8 Data protection
-> L2695: 
+> L2695:
 > L2696: - Secrets are external handles.
 > L2697: - Sensitive fields and artifacts carry classifications.
 > L2698: - Logs and traces redact credentials, tokens, personal data, and artifact bodies.
@@ -32,14 +32,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2701: - Legal holds override retention deletion.
 > L2702: - Backup access is separately authorized and audited.
 > L2703: - Exports preserve classification and provenance.
-> L2704: 
+> L2704:
 > L2705: `classification_profiles` and immutable `classification_profile_versions`
 > L2706: define sensitivity, handling, residency, purpose, export, and redaction rules.
 > L2707: `retention_profiles` and immutable `retention_profile_versions` define minimum
 > L2708: and maximum retention, legal-hold behavior, payload erasure, envelope retention,
 > L2709: and archival. Every classification or retention reference targets an exact
 > L2710: version; mutable labels are never relied upon for historical enforcement.
-> L2711: 
+> L2711:
 
 ## Scope
 
@@ -49,14 +49,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Security scan and runtime tests find no plaintext credential/token/PII/artifact-body leak.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -93,7 +91,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

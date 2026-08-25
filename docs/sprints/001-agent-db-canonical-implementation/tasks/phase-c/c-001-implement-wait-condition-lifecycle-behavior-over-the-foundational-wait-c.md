@@ -8,7 +8,7 @@
 **Dependencies:** [`B-080`](../phase-b/b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md)  
 **Unlocks:** [`C-002`](c-002-implement-create-wait-satisfy-wait-and-cancel-wait.md), [`C-010`](c-010-prove-parked-waiting-work-retains-no-active-queue-lease-process-model-ca.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-CMD-003`](c-cmd-003-implement-database-command-create-wait.md), [`C-CMD-004`](c-cmd-004-implement-database-command-satisfy-wait.md), [`C-CMD-005`](c-cmd-005-implement-database-command-cancel-wait.md)  
 **Canonical source:** `§14.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1477: ### 14.1 Wait conditions
-> L1478: 
+> L1478:
 > L1479: `wait_conditions` contains:
-> L1480: 
+> L1480:
 > L1481: - ID, tenant, case, optional task/work;
 > L1482: - kind: `time`, `event`, `human`, `external_status`;
 > L1483: - status: `pending`, `satisfied`, `expired`, `cancelled`;
@@ -34,20 +34,20 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1486: - satisfaction event/decision;
 > L1487: - continuation work template and idempotency key;
 > L1488: - version and timestamps.
-> L1489: 
+> L1489:
 > L1490: No active queue lease, process, or model invocation remains alive during a long
 > L1491: wait.
-> L1492: 
+> L1492:
 > L1493: Expiry of a human approval wait never means approval. It produces an explicit
 > L1494: expired/escalated state and signal/attention item according to policy. Only an
 > L1495: authorized decision can satisfy an approval wait.
-> L1496: 
+> L1496:
 > L1497: `schedules` defines versioned recurring wakeup policy, timezone, misfire
 > L1498: behavior, target template, validity, and deduplication key. `timers` represents
 > L1499: one durable due occurrence. The coordinator converts a due timer into one
 > L1500: idempotent continuation dispatch; vendor schedules are transport optimization,
 > L1501: not the canonical schedule.
-> L1502: 
+> L1502:
 
 ## Scope
 
@@ -57,14 +57,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Predicate data is schema-validated and wait identity is tenant-preserving.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -101,7 +99,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

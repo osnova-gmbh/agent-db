@@ -9,7 +9,7 @@
 **Unlocks:** [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.1; §7.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md)  
+**Parent verification/gate:** [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L447: ### 7.5 Agents and versions
-> L448: 
+> L448:
 > L449: `agents` is the stable logical agent identity and contains `id`, `tenant_id`,
 > L450: and `principal_id`. `(tenant_id, principal_id)` is unique, and a
 > L451: tenant-preserving foreign key binds the agent to exactly one principal whose
@@ -32,34 +32,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L453: one principal. Active/suspended/revoked status is checked at every command and
 > L454: claim; suspension removes authority without invalidating historical attribution
 > L455: or foreign keys.
-> L456: 
+> L456:
 > L457: `agent_versions` is immutable after publication and records:
-> L458: 
+> L458:
 > L459: - semantic version;
 > L460: - code digest;
 > L461: - model/runtime policy references;
 > L462: - runtime contract version;
 > L463: - manifest and capability requirements;
 > L464: - publication and retirement timestamps.
-> L465: 
+> L465:
 > L466: Executions reference the exact agent version. Replacing an agent version never
 > L467: changes historical attribution and never destroys a case.
-> L468: 
+> L468:
 > L469: `capability_grants` grants a principal or agent a namespaced capability within an
 > L470: explicit tenant, organization, workspace, object, case, or tool scope. It
 > L471: records grantor, policy version, validity, use/quota limits, delegation policy,
 > L472: and revocation. Agent/version manifests declare capability requirements; they
 > L473: never confer authority.
-> L474: 
+> L474:
 > L475: An execution or attempt carrying principal, agent, and agent-version IDs must
 > L476: prove through composite foreign keys and command validation that all three
 > L477: belong to the same tenant and binding.
-> L478: 
+> L478:
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -67,7 +67,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -76,7 +76,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 
 ## Scope
 
@@ -86,14 +86,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `publish_agent_version` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -134,7 +132,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
 **Unlocks:** [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1559: ### 14.4 Handoffs
-> L1560: 
+> L1560:
 > L1561: A handoff records transfer or delegation of responsibility:
-> L1562: 
+> L1562:
 > L1563: - source and destination principal/agent/team/capability;
 > L1564: - case, task, work, and object scope;
 > L1565: - reason and expected result;
 > L1566: - evidence/context manifest;
 > L1567: - acceptance, rejection, expiry, and completion events.
-> L1568: 
+> L1568:
 > L1569: Direct agent chat may exist as communication history, but durable objects,
 > L1570: handoffs, tasks, events, and evidence remain the coordination authority.
-> L1571: 
+> L1571:
 
 ## Scope
 
@@ -43,7 +43,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `handoffs` with source/destination, scope, evidence, manifest, lifecycle, and events.
 - The focused validation needed to prove: Delegation history remains durable and direct chat cannot substitute for it.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -92,7 +91,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-DB-009`](c-db-009-implement-canonical-schema-object-handoffs-responsibility-transfer.md)
-
 
 ## Parallelization and file ownership
 

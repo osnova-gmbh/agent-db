@@ -8,7 +8,7 @@
 **Dependencies:** [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)  
 **Unlocks:** [`B-067`](../phase-b/b-067-implement-the-python-runtime-adapter-for-claim-execution-recording-heart.md)  
 **Canonical source:** `§§5.5, 24`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L263: ### 5.5 Runtime and SDK own
-> L264: 
+> L264:
 > L265: The SDK is the language-facing contract. Cogit Runtime is the primary Python
 > L266: worker adapter. A worker:
-> L267: 
+> L267:
 > L268: - claims work through the API;
 > L269: - executes the agent loop;
 > L270: - renders model-specific input from an authorized context manifest;
@@ -35,26 +35,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L273: - records execution evidence;
 > L274: - settles or parks work through the API;
 > L275: - keeps only private local recovery/cache/outbox state.
-> L276: 
+> L276:
 > L277: The runtime-local database is never shared coordination authority when AgentDb is
 > L278: configured.
-> L279: 
+> L279:
 > L2831: ## 24. HTTP and SDK contract
-> L2832: 
+> L2832:
 > L2833: ### 24.1 Contract generation
-> L2834: 
+> L2834:
 > L2835: This document owns semantic meaning and invariants. SDK-exported JSON Schema and
 > L2836: generated, committed OpenAPI are the executable release contracts for exact
 > L2837: payload shapes, methods, headers, status codes, and errors; they are subordinate
 > L2838: to this specification and may not silently change its semantics. Every release
 > L2839: records their versions and checksums. Contract tests require all three to agree.
-> L2840: 
+> L2840:
 > L2841: HTTP JSON is camelCase. Database and Python internals may use snake_case.
 > L2842: Datetimes use RFC 3339 UTC. Unknown additive response fields are tolerated.
 > L2843: Breaking semantics require a versioned contract.
-> L2844: 
+> L2844:
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -73,12 +73,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 > L2866: ### 24.3 Errors
-> L2867: 
+> L2867:
 > L2868: Errors include stable code, message, correlation ID, retryability, and structured
 > L2869: details. Required classes include:
-> L2870: 
+> L2870:
 > L2871: - `authentication_required`;
 > L2872: - `permission_denied`;
 > L2873: - `tenant_scope_violation`;
@@ -94,13 +94,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2883: - `capability_not_installed`;
 > L2884: - `validation_failed`;
 > L2885: - `rate_limited`.
-> L2886: 
+> L2886:
 > L2887: Authorization failures must not leak cross-tenant existence.
-> L2888: 
+> L2888:
 > L2889: ### 24.4 Existing Cogit SDK compatibility
-> L2890: 
+> L2890:
 > L2891: Existing routes and models remain supported:
-> L2892: 
+> L2892:
 > L2893: - `Context` remains immutable request metadata;
 > L2894: - `Case` projects from `cases` plus active participants;
 > L2895: - `QueueItem` projects from work plus current attempt/dispatch state;
@@ -108,9 +108,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2897: - `assignedAgentIds` projects active coordinator/worker agent participants;
 > L2898: - legacy retry fields are read-only projections from work attempts;
 > L2899: - current case and queue status vocabularies remain wire-compatible.
-> L2900: 
+> L2900:
 > L2901: The exact existing kernel routes retained are:
-> L2902: 
+> L2902:
 > L2903: - `/v1/executions`;
 > L2904: - `/v1/execution-steps`;
 > L2905: - `/v1/agents`;
@@ -122,13 +122,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2911: - `/v1/evals`;
 > L2912: - `/v1/learnings`;
 > L2913: - `/v1/experiments`.
-> L2914: 
+> L2914:
 > L2915: On the legacy claim route, `queue_name` is a logical SDK name. The server maps it
 > L2916: to an authorized internal tenant/capability route; it is never accepted as a
 > L2917: physical vendor queue name.
-> L2918: 
+> L2918:
 > L2919: Internal work status projects to existing `QueueItem.status` as follows:
-> L2920: 
+> L2920:
 > L2921: | Internal | Existing wire status |
 > L2922: | --- | --- |
 > L2923: | `pending`, `available` | `pending` |
@@ -137,34 +137,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2926: | `succeeded` | `processed` |
 > L2927: | `failed` | `failed` |
 > L2928: | `dead`, `cancelled` | `dead` |
-> L2929: 
+> L2929:
 > L2930: Until the SDK adds `cancelled`, cancellation projects as `dead` with a structured
 > L2931: cancellation error.
-> L2932: 
+> L2932:
 > L2933: Hosted compatibility facades may retain `/ai-org/executions`,
 > L2934: `/ai-org/execution-steps`, `/ai-org/agents`, and `/ai-org/cases`. They translate
 > L2935: authentication and shape, invoke canonical `/v1` commands, emit deprecation
 > L2936: telemetry, and perform no second write.
-> L2937: 
+> L2937:
 > L2938: Every compatibility route/field has a published support horizon and replacement.
 > L2939: Removal requires release-note notice, deprecation telemetry, migration fixtures,
 > L2940: and proof that supported clients no longer depend on it. Shadow comparison is
 > L2941: read-only and never constitutes a second canonical writer.
-> L2942: 
+> L2942:
 > L2943: Legacy case helpers are constrained:
-> L2944: 
+> L2944:
 > L2945: - `check_batch` is a read-only, tenant-authorized source-key
-> L2946:   existence/status lookup;
+> L2946: existence/status lookup;
 > L2947: - `find_or_create` is idempotent by source key;
 > L2948: - `claim`/`release` uses a compatibility task and is allowed only in documented
-> L2949:   legacy mode;
+> L2949: legacy mode;
 > L2950: - `complete` closes only a legacy single-task case whose completion policy
-> L2951:   passes;
+> L2951: passes;
 > L2952: - `set_status` invokes the transition matrix rather than arbitrary patching.
-> L2953: 
+> L2953:
 > L2954: Shared concurrent workers require the token-capable SDK. An old queue client
 > L2955: without fencing must not be advertised as safe for multi-worker coordination.
-> L2956: 
+> L2956:
 
 ## Scope
 
@@ -174,14 +174,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Both clients pass the same wire fixtures and unknown additive response fields.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -215,7 +213,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

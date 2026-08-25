@@ -9,7 +9,7 @@
 **Unlocks:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.3; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md)  
+**Parent verification/gate:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md)
 
 ## Objective
 
@@ -24,12 +24,12 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1540: ### 14.3 Attention and decisions
-> L1541: 
+> L1541:
 > L1542: `attention_items` records a durable request for judgment with severity, owner,
 > L1543: due time, related objects, and resolution state.
-> L1544: 
+> L1544:
 > L1545: `decisions` is append-only and records:
-> L1546: 
+> L1546:
 > L1547: - decision type and outcome;
 > L1548: - deciding principal or policy;
 > L1549: - authority and policy version;
@@ -38,12 +38,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1552: - effective interval;
 > L1553: - superseded decision;
 > L1554: - source and resulting events.
-> L1555: 
+> L1555:
 > L1556: No decision record contains hidden chain-of-thought. It contains the reviewable
 > L1557: rationale necessary for governance.
-> L1558: 
+> L1558:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -65,7 +65,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `attention_items` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -117,7 +115,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

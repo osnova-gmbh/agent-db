@@ -8,7 +8,7 @@
 **Dependencies:** [`D-045`](../phase-d/d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`E-046`](e-046-add-optional-knowledge-learning-module-capability-negotiation.md), [`E-API-005`](e-api-005-implement-http-resource-v1-knowledge-query.md), [`E-DEC-007`](e-dec-007-guard-resolved-decision-7-typed-tenant-tables-own-business-state-the-obj.md), [`E-DEC-017`](e-dec-017-guard-resolved-decision-17-the-semantic-catalog-is-required.md), [`E-DEC-020`](e-dec-020-guard-resolved-decision-20-factory-is-a-specialized-module-or-api-peer-n.md), [`E-DEC-021`](e-dec-021-guard-resolved-decision-21-tenant-isolation-profiles-are-shared-cluster.md), [`E-FR-040`](e-fr-040-trace-and-prove-fr-040-evaluate-complete-cases-and-preserve-versioned-ev.md), [`E-PRO-018`](e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -51,7 +51,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1/evals`, `/v1/learnings`, and installed-module routes.
 - The focused validation needed to prove: Generated contract covers complete lifecycle and stable missing-capability errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -101,7 +100,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`E-API-001`](e-api-001-implement-http-resource-v1-evals.md)
 - [`E-API-002`](e-api-002-implement-http-resource-v1-learnings.md)
-
 
 ## Parallelization and file ownership
 

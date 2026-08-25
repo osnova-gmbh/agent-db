@@ -8,7 +8,7 @@
 **Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`G-014`](g-014-implement-hosted-signed-short-lived-identity-assertion-verification-and.md)  
 **Unlocks:** [`G-016`](g-016-implement-explicit-higher-revision-hosted-identity-restore.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
 **Canonical source:** `§27.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,19 +23,19 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3107: ### 27.4 Identity lifecycle synchronization
-> L3108: 
+> L3108:
 > L3109: Hosted Cogit remains authoritative for product tenant/user authentication and
 > L3110: agent deployment configuration. Lifecycle messages use:
-> L3111: 
+> L3111:
 > L3112: - stable event IDs;
 > L3113: - monotonically increasing source revisions;
 > L3114: - atomic source outbox;
 > L3115: - AgentDb last-applied revision;
 > L3116: - tombstones for revocation/deletion;
 > L3117: - explicit higher-revision restore.
-> L3118: 
+> L3118:
 > L3119: Older or duplicate messages cannot clear newer suspension or deletion.
-> L3120: 
+> L3120:
 
 ## Scope
 
@@ -45,14 +45,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Duplicate/older events cannot clear newer suspension/deletion.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -87,7 +85,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

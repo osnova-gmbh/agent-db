@@ -8,7 +8,7 @@
 **Dependencies:** [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md), [`C-031`](c-031-implement-policy-publication-checksum-test-vector-validation-and-signed.md)  
 **Unlocks:** [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§16.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1667: ### 16.2 Schema
-> L1668: 
+> L1668:
 > L1669: `state_machines` and immutable `state_machine_versions` define:
-> L1670: 
+> L1670:
 > L1671: - namespaced identity and version;
 > L1672: - subject object types;
 > L1673: - initial and terminal states;
@@ -36,14 +36,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1678: - timeout and escalation behavior;
 > L1679: - event type emitted for each accepted transition;
 > L1680: - checksum, status, and compatibility.
-> L1681: 
+> L1681:
 > L1682: `state_machine_bindings` associates a version with a case type, task kind, work
 > L1683: kind, action type, schema-change workflow, or tenant-domain object type.
-> L1684: 
+> L1684:
 > L1685: Typed rows retain their current state. `state_machine_instances` is used only
 > L1686: for module-defined objects that do not already have a dedicated projection
 > L1687: table.
-> L1688: 
+> L1688:
 
 ## Scope
 
@@ -53,14 +53,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Unreachable/duplicate states, invalid guards, and missing event types fail publication.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -95,7 +93,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

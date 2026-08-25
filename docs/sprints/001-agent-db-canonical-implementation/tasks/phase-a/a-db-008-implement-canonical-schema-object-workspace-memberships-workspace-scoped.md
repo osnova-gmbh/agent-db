@@ -9,7 +9,7 @@
 **Unlocks:** [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§7.4; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md)  
+**Parent verification/gate:** [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md)
 
 ## Objective
 
@@ -24,29 +24,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L425: ### 7.4 Principals and memberships
-> L426: 
+> L426:
 > L427: `principals` represents authenticated or attributed users, agents, and services:
-> L428: 
+> L428:
 > L429: - `id`, `tenant_id`;
 > L430: - `kind`: `user`, `agent`, `service`;
 > L431: - `external_ref`, `display_name`, `status`;
 > L432: - lifecycle revision and tombstone;
 > L433: - bounded attributes.
-> L434: 
+> L434:
 > L435: Membership tables are explicit:
-> L436: 
+> L436:
 > L437: - `tenant_memberships`;
 > L438: - `organization_memberships`;
 > L439: - `workspace_memberships`;
 > L440: - `teams`;
 > L441: - `team_memberships`.
-> L442: 
+> L442:
 > L443: Each membership records role, validity interval, grantor, policy version, and
 > L444: revocation. A principal's statement that it belongs to an organization or case
 > L445: is not authorization.
-> L446: 
+> L446:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -67,7 +67,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -77,14 +77,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `workspace_memberships` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -119,7 +117,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

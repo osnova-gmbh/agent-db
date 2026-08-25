@@ -8,7 +8,7 @@
 **Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md)  
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  
 **Canonical source:** `§33.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,23 +23,23 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3576: ### 33.8 Schema-governance tests
-> L3577: 
+> L3577:
 > L3578: - Runtime DDL fails.
 > L3579: - Execution-mode grants cannot propose schema changes; schema-planning grants
-> L3580:   cannot perform business actions or production DDL, and checkpoints cannot
-> L3581:   switch modes.
+> L3580: cannot perform business actions or production DDL, and checkpoints cannot
+> L3581: switch modes.
 > L3582: - Scratch changes cannot reach production directly.
 > L3583: - Unsafe protected/RLS/destructive operations are rejected by the judge.
 > L3584: - Approved immutable revisions alone can be executed.
 > L3585: - Submitted proposal versions and operations are immutable; revision creates a
-> L3586:   superseding version, and acceptance revalidates its exact base versions.
+> L3586: superseding version, and acceptance revalidates its exact base versions.
 > L3587: - Every learning command follows the specified state/event matrix, including
-> L3588:   failed experiment, rollout pause/resume, and failed rollout paths.
+> L3588: failed experiment, rollout pause/resume, and failed rollout paths.
 > L3589: - Base schema/catalog drift invalidates validation and approval before execute.
 > L3590: - Concurrent revisions serialize safely.
 > L3591: - Physical schema and semantic catalog agree before activation.
 > L3592: - A failed migration cannot report installed status.
-> L3593: 
+> L3593:
 
 ## Scope
 
@@ -48,7 +48,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test physical/catalog agreement and failed-migration non-installation.
 - The focused validation needed to prove: Deliberate drift/failure blocks activation and preserves recovery evidence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -99,7 +98,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`F-QA-008`](f-qa-008-verify-physical-schema-and-semantic-catalog-agree-before-activation.md)
 - [`F-QA-009`](f-qa-009-verify-a-failed-migration-cannot-report-installed-status.md)
-
 
 ## Parallelization and file ownership
 

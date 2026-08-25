@@ -9,7 +9,7 @@
 **Unlocks:** [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§18.1, 20.10; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)  
+**Parent verification/gate:** [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)
 
 ## Objective
 
@@ -24,14 +24,14 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1885: ### 18.1 Semantic catalog
-> L1886: 
+> L1886:
 > L1887: Agents must not discover an entire database by repeatedly querying raw
 > L1888: `information_schema`. AgentDb maintains a versioned, agent-readable semantic
 > L1889: catalog synchronized with installed schemas.
-> L1890: 
+> L1890:
 > L1891: `schema_catalog` records approved schemas, tables, views, materialized views,
 > L1892: functions, and object types:
-> L1893: 
+> L1893:
 > L1894: - physical qualified name and stable semantic ID;
 > L1895: - owning tenant/module and version;
 > L1896: - business purpose and authoritative/derived classification;
@@ -40,34 +40,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1899: - access and retention classification;
 > L1900: - expected row scale and query guidance;
 > L1901: - status, checksum, and timestamps.
-> L1902: 
+> L1902:
 > L1903: `column_catalog` records:
-> L1904: 
+> L1904:
 > L1905: - stable column semantic ID;
 > L1906: - data type, nullability, units, format, and sensitivity;
 > L1907: - business meaning, examples, and quality rules;
 > L1908: - natural-key and relationship semantics;
 > L1909: - whether safe for context, search, export, or aggregation;
 > L1910: - deprecation and replacement metadata.
-> L1911: 
+> L1911:
 > L1912: `relationship_catalog`, `event_type_catalog`, `signal_type_catalog`,
 > L1913: `policy_catalog`, and `module_catalog` expose corresponding versioned semantics.
 > L1914: These names are catalog views over the authoritative relationship, event type,
 > L1915: signal type, policy, and module tables; they are not duplicate writable stores.
-> L1916: 
+> L1916:
 > L1917: Catalog records combine introspected facts with reviewed semantic annotations.
 > L1918: They are refreshed and validated in the same migration workflow that changes the
 > L1919: schema. An upgrade is not complete while physical schema and semantic catalog
 > L1920: disagree.
-> L1921: 
+> L1921:
 > L1922: The catalog service exposes one bounded, versioned **catalog bundle** for a
 > L1923: tenant/workspace/module scope. It returns the relevant objects, tables, columns,
 > L1924: relationships, event/signal types, commands, policies, examples, checksums, and
 > L1925: compatibility versions in one artifact/reference. Agents must not require
 > L1926: hundreds of metadata round trips to understand an authorized domain.
-> L1927: 
+> L1927:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -81,7 +81,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -91,14 +91,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `schema_catalog` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -133,7 +131,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

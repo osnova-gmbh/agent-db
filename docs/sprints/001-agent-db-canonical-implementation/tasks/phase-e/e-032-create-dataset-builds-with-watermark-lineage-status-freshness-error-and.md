@@ -8,7 +8,7 @@
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)  
 **Unlocks:** [`E-033`](e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md), [`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-045`](e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md), [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-API-006`](e-api-006-implement-http-resource-v1-experiments.md)  
 **Canonical source:** `§19.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2118: ### 19.2 Derived analytics
-> L2119: 
+> L2119:
 > L2120: Transactional schemas remain normalized and authoritative. Derived schemas may
 > L2121: contain:
-> L2122: 
+> L2122:
 > L2123: - process-mining projections;
 > L2124: - case, task, agent, action, and evaluation metrics;
 > L2125: - materialized views and feature datasets;
 > L2126: - full-text or vector indexes;
 > L2127: - quality and anomaly summaries.
-> L2128: 
+> L2128:
 > L2129: Derived data:
-> L2130: 
+> L2130:
 > L2131: - carries source version/watermark and build lineage;
 > L2132: - is rebuildable from canonical data and evidence;
 > L2133: - cannot write transactional truth;
 > L2134: - is clearly marked stale when refresh fails;
 > L2135: - follows tenant, classification, retention, and export policy.
-> L2136: 
+> L2136:
 > L2137: Graph or search systems are optional projections. PostgreSQL remains the
 > L2138: canonical identity and integrity system.
-> L2139: 
+> L2139:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `dataset_builds` with watermark, lineage, status, freshness, error, and output references.
 - The focused validation needed to prove: Failed refresh marks data stale and prior lineage remains queryable.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -99,7 +98,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`E-DB-008`](e-db-008-implement-canonical-schema-object-dataset-builds-watermark-lineage-and-r.md)
-
 
 ## Parallelization and file ownership
 

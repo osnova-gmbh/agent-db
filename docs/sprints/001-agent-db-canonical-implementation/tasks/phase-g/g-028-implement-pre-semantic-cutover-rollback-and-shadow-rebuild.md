@@ -8,7 +8,7 @@
 **Dependencies:** [`G-027`](g-027-implement-tenant-resource-family-compare-and-set-writer-cutover.md)  
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  
 **Canonical source:** `§27.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3145: ### 27.6 Cutover and rollback boundary
-> L3146: 
+> L3146:
 > L3147: Migration uses:
-> L3148: 
+> L3148:
 > L3149: 1. contract fixtures and current-system hardening;
 > L3150: 2. AgentDb foundation;
 > L3151: 3. backfill and read-only shadow validation;
 > L3152: 4. tenant-by-tenant command cutover;
 > L3153: 5. tenant module rollout;
 > L3154: 6. legacy worker/write retirement.
-> L3155: 
+> L3155:
 > L3156: Before semantic cutover, routing may revert and shadow data may be rebuilt.
 > L3157: After AgentDb-only operations such as multi-object events, case reopen, action
 > L3158: reconciliation, or governed schema evolution, the legacy model is lossy.
 > L3159: Recovery is forward fix or complete AgentDb restore, not a false backward
 > L3160: projection.
-> L3161: 
+> L3161:
 
 ## Scope
 
@@ -48,14 +48,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Routing can revert only while rollback eligibility remains true.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -88,7 +86,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

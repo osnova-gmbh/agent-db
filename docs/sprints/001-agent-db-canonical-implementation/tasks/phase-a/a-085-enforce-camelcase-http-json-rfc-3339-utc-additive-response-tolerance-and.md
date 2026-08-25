@@ -8,7 +8,7 @@
 **Dependencies:** [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
 **Unlocks:** [`G-002`](../phase-g/g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)  
 **Canonical source:** `§24.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,17 +23,17 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2833: ### 24.1 Contract generation
-> L2834: 
+> L2834:
 > L2835: This document owns semantic meaning and invariants. SDK-exported JSON Schema and
 > L2836: generated, committed OpenAPI are the executable release contracts for exact
 > L2837: payload shapes, methods, headers, status codes, and errors; they are subordinate
 > L2838: to this specification and may not silently change its semantics. Every release
 > L2839: records their versions and checksums. Contract tests require all three to agree.
-> L2840: 
+> L2840:
 > L2841: HTTP JSON is camelCase. Database and Python internals may use snake_case.
 > L2842: Datetimes use RFC 3339 UTC. Unknown additive response fields are tolerated.
 > L2843: Breaking semantics require a versioned contract.
-> L2844: 
+> L2844:
 
 ## Scope
 
@@ -43,14 +43,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Round-trip fixtures cover names, times, additive fields, and version errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -85,7 +83,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

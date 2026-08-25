@@ -9,7 +9,7 @@
 **Unlocks:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.4; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)  
+**Parent verification/gate:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)
 
 ## Objective
 
@@ -24,22 +24,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2159: ### 19.4 Learnings
-> L2160: 
+> L2160:
 > L2161: `learnings` stores reviewable improvement proposals derived from repeated
 > L2162: evidence:
-> L2163: 
+> L2163:
 > L2164: - scope and affected object/case/task/tool/agent/policy/module types;
 > L2165: - hypothesis and supporting evaluations/events;
 > L2166: - confidence, expected benefit, and risk;
 > L2167: - proposed preference, policy, tool, prompt, schema, or process change;
 > L2168: - validation plan and golden-case set;
 > L2169: - status: `proposed`, `review_required`, `accepted`, `rejected`, `superseded`,
-> L2170:   `experimenting`, `experiment_failed`, `rollout_pending`, `rolling_out`,
-> L2171:   `rollout_paused`, `rollout_failed`, or `rolled_out`.
-> L2172: 
+> L2170: `experimenting`, `experiment_failed`, `rollout_pending`, `rolling_out`,
+> L2171: `rollout_paused`, `rollout_failed`, or `rolled_out`.
+> L2172:
 > L2173: Review moves a proposal to `review_required`; an authorized decision accepts,
 > L2174: rejects, or supersedes it. Allowed post-acceptance transitions are:
-> L2175: 
+> L2175:
 > L2176: - `accepted → experimenting | rollout_pending`;
 > L2177: - `experimenting → rollout_pending | experiment_failed`;
 > L2178: - `experiment_failed → review_required | rejected | superseded`;
@@ -47,35 +47,35 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2180: - `rolling_out → rollout_paused | rollout_failed | rolled_out`;
 > L2181: - `rollout_paused → rolling_out | rollout_failed`;
 > L2182: - `rollout_failed → review_required | superseded`.
-> L2183: 
+> L2183:
 > L2184: Only a successful governed experiment/validation may reach `rollout_pending`
 > L2185: where policy requires one. Every failed experiment/rollout records an evaluation
 > L2186: and signal; it cannot silently mark success.
-> L2187: 
+> L2187:
 > L2188: A learning never silently changes production behavior. Accepted learnings create
 > L2189: separate versioned changes through the appropriate policy, agent-version,
 > L2190: module, or schema-governance workflow.
-> L2191: 
+> L2191:
 > L2192: Learning lifecycle changes emit namespaced signals/events:
-> L2193: 
+> L2193:
 > L2194: - `learning.proposed`, `learning.review_required`, and
-> L2195:   `learning.experiment_requested`;
+> L2195: `learning.experiment_requested`;
 > L2196: - `learning.accepted`, `learning.rejected`, and `learning.superseded`;
 > L2197: - `learning.experiment_started`, `learning.experiment_completed`, and
-> L2198:   `learning.experiment_failed`;
+> L2198: `learning.experiment_failed`;
 > L2199: - `learning.rollout_ready`, `learning.rollout_started`,
-> L2200:   `learning.rollout_paused`, `learning.rollout_resumed`,
-> L2201:   `learning.rollout_failed`, and `learning.rollout_completed`.
-> L2202: 
+> L2200: `learning.rollout_paused`, `learning.rollout_resumed`,
+> L2201: `learning.rollout_failed`, and `learning.rollout_completed`.
+> L2202:
 > L2203: Each carries the learning ID, source evaluation set, affected versioned
 > L2204: resources, and correlation/causation IDs. A resulting
 > L2205: proposal/experiment/rollout ID is required only for a transition that creates or
 > L2206: targets one. Duplicate delivery is idempotent. These signals route governed
 > L2207: follow-up; they do not directly mutate prompts, tools, policies, schemas, or
 > L2208: modules.
-> L2209: 
+> L2209:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -97,7 +97,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -107,14 +107,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `learnings` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -149,7 +147,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`D-011`](d-011-create-context-policy-bindings-with-exact-scope-rank-priority-validity-p.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§13.3; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-011`](d-011-create-context-policy-bindings-with-exact-scope-rank-priority-validity-p.md)  
+**Parent verification/gate:** [`D-011`](d-011-create-context-policy-bindings-with-exact-scope-rank-priority-validity-p.md)
 
 ## Objective
 
@@ -24,10 +24,10 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1335: ### 13.3 Context policies
-> L1336: 
+> L1336:
 > L1337: `context_policies` provides stable identity and immutable
 > L1338: `context_policy_versions` define:
-> L1339: 
+> L1339:
 > L1340: - mandatory and excluded authority classes;
 > L1341: - selection, ranking, recency, and diversity rules;
 > L1342: - redaction and classification rules;
@@ -35,14 +35,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1344: - live-reference and historical-mode behavior;
 > L1345: - required unresolved signals, decisions, instructions, and evidence;
 > L1346: - compiler compatibility and tests.
-> L1347: 
+> L1347:
 > L1348: `context_policy_bindings` scopes an exact version to tenants, organizations,
 > L1349: workspaces, case/task/object types and instances, agents/agent versions, tools,
 > L1350: or execution triggers. A binding records priority, validity, mandatory/overlay
 > L1351: mode, and provenance.
-> L1352: 
+> L1352:
 > L1353: Primary binding scope order is explicit:
-> L1354: 
+> L1354:
 > L1355: 1. exact execution trigger;
 > L1356: 2. task instance;
 > L1357: 3. case instance;
@@ -56,22 +56,22 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1365: 11. organization;
 > L1366: 12. tenant;
 > L1367: 13. platform.
-> L1368: 
+> L1368:
 > L1369: The first rank containing a valid primary binding wins; highest explicit
 > L1370: priority applies only among bindings at that identical rank. Different primary
 > L1371: versions tied at the same rank and priority fail closed—binding ID never chooses
 > L1372: security-affecting behavior. Module-defined scope kinds must declare their rank
 > L1373: in the signed module.
-> L1374: 
+> L1374:
 > L1375: All applicable mandatory overlays compose: classification/redaction takes the
 > L1376: most restrictive result, budgets take the minimum, mandatory inclusions union,
 > L1377: and an exclusion cannot remove a mandatory authority item. An unresolved hard
 > L1378: conflict fails closed and creates attention. Published versions are immutable
 > L1379: and cataloged. Every manifest and compiled snapshot records the complete ordered
 > L1380: set of resolved context-policy/binding versions and the resolution hash.
-> L1381: 
+> L1381:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -93,7 +93,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -103,14 +103,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `context_policy_bindings` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -146,7 +144,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

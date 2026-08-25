@@ -8,7 +8,7 @@
 **Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)–[`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)  
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
 **Canonical source:** `§§15, 16`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1572: ## 15. Preferences, objectives, requirements, policies, and invariants
-> L1573: 
+> L1573:
 > L1574: ### 15.1 Rule taxonomy
-> L1575: 
+> L1575:
 > L1576: | Kind | Meaning | Enforcement |
 > L1577: | --- | --- | --- |
 > L1578: | Preference | Soft desired behavior | Included in authorized context; never grants authority |
@@ -35,92 +35,92 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1582: | Invariant | Condition that must always hold | Constraint, trigger, or command function |
 > L1583: | Capability | Operation a principal/agent may perform | Grant checked at command time |
 > L1584: | Transition guard | Condition permitting a state transition | State-machine command |
-> L1585: 
+> L1585:
 > L1586: Prompt instructions must not be used as the only enforcement mechanism for a
 > L1587: requirement, policy, invariant, permission, spending limit, approval, data
 > L1588: classification, or side-effect rule.
-> L1589: 
+> L1589:
 > L1590: ### 15.2 Preferences
-> L1591: 
+> L1591:
 > L1592: `preferences` contains:
-> L1593: 
+> L1593:
 > L1594: - ID, tenant, namespaced key, version;
 > L1595: - scope: tenant, organization, workspace, object, case type, case, task, agent,
-> L1596:   or communication channel;
+> L1596: or communication channel;
 > L1597: - natural-language guidance and optional structured parameters;
 > L1598: - priority and conflict-resolution rule;
 > L1599: - validity interval and provenance;
 > L1600: - classification and status.
-> L1601: 
+> L1601:
 > L1602: Preferences are selected into context with explicit provenance. They may guide
 > L1603: stochastic choices but cannot authorize a tool, suppress a policy, or override
 > L1604: canonical state.
-> L1605: 
+> L1605:
 > L1606: ### 15.3 Policies and requirements
-> L1607: 
+> L1607:
 > L1608: `policy_versions` is immutable and contains:
-> L1609: 
+> L1609:
 > L1610: - namespaced policy ID and version;
 > L1611: - rule kind and enforcement point;
 > L1612: - deterministic expression or signed evaluator reference;
 > L1613: - input/output schema;
 > L1614: - effect: `allow`, `deny`, `require_approval`, `require_evidence`,
-> L1615:   `require_compensation`, or `signal`;
+> L1615: `require_compensation`, or `signal`;
 > L1616: - tests, checksum, publisher, validity, and status.
-> L1617: 
+> L1617:
 > L1618: `policy_bindings` scopes policy versions to tenants, organizations, workspaces,
 > L1619: object types, case types, tools, actions, queues, or state machines.
-> L1620: 
+> L1620:
 > L1621: `policy_evaluations` records input hashes, result, reasons/codes, evaluator
 > L1622: version, related objects/events, and time. Sensitive raw inputs remain artifact
 > L1623: references.
-> L1624: 
+> L1624:
 > L1625: Policies must use a bounded expression language or signed evaluator. Runtime
 > L1626: clients cannot submit arbitrary SQL for privileged execution.
-> L1627: 
+> L1627:
 > L1628: ### 15.4 Conflict handling
-> L1629: 
+> L1629:
 > L1630: Harder rules win over softer rules:
-> L1631: 
+> L1631:
 > L1632: 1. invariant;
 > L1633: 2. security/capability policy;
 > L1634: 3. transition guard and requirement;
 > L1635: 4. approved objective;
 > L1636: 5. preference.
-> L1637: 
+> L1637:
 > L1638: Resolution is deterministic:
-> L1639: 
+> L1639:
 > L1640: 1. collect every valid binding for the operation and record its version;
 > L1641: 2. apply platform security, tenant isolation, legal hold, and protected-schema
-> L1642:    rules as non-overridable;
+> L1642: rules as non-overridable;
 > L1643: 3. within each hard-rule level, any `deny` overrides every ordinary `allow`;
 > L1644: 4. union compatible obligations (`require_approval`, `require_evidence`,
-> L1645:    `require_compensation`) and emit every deduplicated `signal` effect;
+> L1645: `require_compensation`) and emit every deduplicated `signal` effect;
 > L1646: 5. use scope specificity and versioned priority only to select among conflicting
-> L1647:    non-security values or an exception path explicitly authorized by the policy
-> L1648:    being narrowed;
+> L1647: non-security values or an exception path explicitly authorized by the policy
+> L1648: being narrowed;
 > L1649: 6. fail closed and create attention for any unresolved hard-rule conflict.
-> L1650: 
+> L1650:
 > L1651: A narrower allow therefore cannot silently cancel a broader deny. Objectives and
 > L1652: preferences are considered only after all hard rules pass.
-> L1653: 
+> L1653:
 > L1654: Every governed case, task, work item, action, and module-defined lifecycle
 > L1655: records the exact state-machine and policy versions used for accepted
 > L1656: transitions.
-> L1657: 
+> L1657:
 > L1658: ## 16. State machines
-> L1659: 
+> L1659:
 > L1660: ### 16.1 Purpose
-> L1661: 
+> L1661:
 > L1662: State machines define the deterministic control envelope, not agent cognition.
 > L1663: They state which transitions are legal and which policies, capabilities,
 > L1664: evidence, or approvals are required. An agent may choose or propose among allowed
 > L1665: actions; it cannot invent a forbidden transition.
-> L1666: 
+> L1666:
 > L1667: ### 16.2 Schema
-> L1668: 
+> L1668:
 > L1669: `state_machines` and immutable `state_machine_versions` define:
-> L1670: 
+> L1670:
 > L1671: - namespaced identity and version;
 > L1672: - subject object types;
 > L1673: - initial and terminal states;
@@ -131,18 +131,18 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1678: - timeout and escalation behavior;
 > L1679: - event type emitted for each accepted transition;
 > L1680: - checksum, status, and compatibility.
-> L1681: 
+> L1681:
 > L1682: `state_machine_bindings` associates a version with a case type, task kind, work
 > L1683: kind, action type, schema-change workflow, or tenant-domain object type.
-> L1684: 
+> L1684:
 > L1685: Typed rows retain their current state. `state_machine_instances` is used only
 > L1686: for module-defined objects that do not already have a dedicated projection
 > L1687: table.
-> L1688: 
+> L1688:
 > L1689: ### 16.3 Transition command
-> L1690: 
+> L1690:
 > L1691: Every transition:
-> L1692: 
+> L1692:
 > L1693: 1. establishes authenticated tenant/principal/attempt context;
 > L1694: 2. locks or compare-and-sets the subject version;
 > L1695: 3. loads the pinned state-machine and policy versions;
@@ -151,10 +151,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1698: 6. appends the immutable transition event and stream position;
 > L1699: 7. creates signals, waits, actions, or outbox entries;
 > L1700: 8. commits atomically.
-> L1701: 
+> L1701:
 > L1702: General workflow-language design is not required. State machines remain a
 > L1703: bounded lifecycle and authorization mechanism.
-> L1704: 
+> L1704:
 
 ## Scope
 
@@ -164,14 +164,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Broader deny cannot be narrowed silently and forbidden transitions fail closed.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -204,7 +202,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

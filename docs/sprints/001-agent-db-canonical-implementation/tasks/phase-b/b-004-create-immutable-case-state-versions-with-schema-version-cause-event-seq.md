@@ -8,7 +8,7 @@
 **Dependencies:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`B-006`](b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`B-CMD-001`](b-cmd-001-implement-database-command-create-case.md), [`B-FR-008`](b-fr-008-trace-and-prove-fr-008-store-current-case-projection-immutable-state-ver.md)  
 **Canonical source:** `§9.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L778: ### 9.5 State versions
-> L779: 
+> L779:
 > L780: `case_state_versions` is immutable:
-> L781: 
+> L781:
 > L782: - `tenant_id`, `case_id`, `version`;
 > L783: - schema-validated `state jsonb`;
 > L784: - state-schema version;
@@ -33,13 +33,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L786: - cause event ID and case sequence;
 > L787: - state hash;
 > L788: - timestamp.
-> L789: 
+> L789:
 > L790: Unique: `(tenant_id, case_id, version)`.
-> L791: 
+> L791:
 > L792: A state-changing command locks or compare-and-sets the case, inserts the next
 > L793: state version, appends the event and stream position, updates the case projection,
 > L794: and writes required outbox records in one transaction.
-> L795: 
+> L795:
 
 ## Scope
 
@@ -48,7 +48,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `case_state_versions` with schema version, cause event/sequence, creator, and hash.
 - The focused validation needed to prove: `(tenant, case, version)` is unique and published state cannot mutate.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -99,7 +98,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-006`](b-db-006-implement-canonical-schema-object-case-state-versions-immutable-case-sna.md)
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.5; §12`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md)  
+**Parent verification/gate:** [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md)
 
 ## Objective
 
@@ -24,63 +24,63 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1210: ## 12. Executions, sessions, steps, and checkpoints
-> L1211: 
+> L1211:
 > L1212: ### 12.1 Execution
-> L1213: 
+> L1213:
 > L1214: An execution is one agent-loop run, never the case itself. `executions` contains:
-> L1215: 
+> L1215:
 > L1216: - `id`, registered as a runtime object;
 > L1217: - tenant, case, optional task and work attempt;
 > L1218: - agent and immutable agent version;
 > L1219: - optional parent execution and session;
 > L1220: - mode: `execution` or `schema_planning`, plus the exact authorizing capability
-> L1221:   grant;
+> L1221: grant;
 > L1222: - trigger and SDK-compatible status;
 > L1223: - exact runtime/model/policy, module, semantic-catalog, and tenant-schema release
-> L1224:   digests;
+> L1224: digests;
 > L1225: - context manifest and compiled snapshot;
 > L1226: - `next_event_sequence` and `current_stream_hash`;
 > L1227: - input/output summaries;
 > L1228: - start, finish, usage, outcome, and error projection;
 > L1229: - mutable version and timestamps.
-> L1230: 
+> L1230:
 > L1231: An attempt may have multiple executions after a controlled resume, and an
 > L1232: execution may perform multiple model or tool calls. The linkage must remain
 > L1233: explicit.
-> L1234: 
+> L1234:
 > L1235: ### 12.2 Session
-> L1236: 
+> L1236:
 > L1237: A session provides conversational or model continuity. It may relate to a case
 > L1238: and many executions, but:
-> L1239: 
+> L1239:
 > L1240: - it is not authoritative case state;
 > L1241: - deletion or truncation cannot delete case truth;
 > L1242: - a case may continue with a new session;
 > L1243: - access follows case and artifact policy.
-> L1244: 
+> L1244:
 > L1245: ### 12.3 Steps, model calls, and tool calls
-> L1246: 
+> L1246:
 > L1247: `execution_steps` is an ordered convenience projection with:
-> L1248: 
+> L1248:
 > L1249: - tenant, execution, unique step order;
 > L1250: - kind, status, timing;
 > L1251: - input/output artifact references;
 > L1252: - error and usage summaries.
-> L1253: 
+> L1253:
 > L1254: `model_calls` and `tool_calls` provide specialized normalized records for
 > L1255: queryability. Their lifecycle events and immutable evidence remain in the event
 > L1256: ledger. Tool calls reference the exact tool version and grant used. Secret
 > L1257: values are never stored in call arguments or trace payloads.
-> L1258: 
+> L1258:
 > L1259: ### 12.4 Checkpoints
-> L1260: 
+> L1260:
 > L1261: `checkpoints` contains:
-> L1262: 
+> L1262:
 > L1263: - tenant, execution, attempt;
 > L1264: - monotonically increasing checkpoint number;
 > L1265: - case/task/work/attempt identity;
 > L1266: - agent, code, model, tool, policy, module, catalog, and tenant-schema
-> L1267:   compatibility requirements;
+> L1267: compatibility requirements;
 > L1268: - execution mode and authorizing grant;
 > L1269: - deterministic resume cursor;
 > L1270: - state artifact and hash;
@@ -89,16 +89,16 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1273: - context manifest;
 > L1274: - resume-format version;
 > L1275: - timestamp.
-> L1276: 
+> L1276:
 > L1277: A checkpoint supports future execution. It is not a command to replay previous
 > L1278: effects and does not preserve a Python stack or open database transaction.
 > L1279: Resume cannot change execution mode; a mode change starts a new execution with
 > L1280: a newly authorized grant.
-> L1281: 
+> L1281:
 > L1282: ### 12.5 Resume
-> L1283: 
+> L1283:
 > L1284: Resume:
-> L1285: 
+> L1285:
 > L1286: 1. verifies the checkpoint and compatibility;
 > L1287: 2. rereads current case, task, object, policy, and action state;
 > L1288: 3. rejects or migrates an incompatible resume format;
@@ -106,18 +106,18 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1290: 5. reconstructs bounded current context;
 > L1291: 6. creates a new attempt/execution as required;
 > L1292: 7. links the new execution to the checkpoint and prior execution.
-> L1293: 
+> L1293:
 > L1294: Resume does not promise identical model output. It promises safe continuation
 > L1295: from canonical current truth and recorded evidence.
-> L1296: 
+> L1296:
 > L2774: ### 23.5 Execution and context
-> L2775: 
+> L2775:
 > L2776: - `start_execution`, `record_execution_step`, `finish_execution`;
 > L2777: - `record_model_call`, `record_tool_call`;
 > L2778: - `create_checkpoint`;
 > L2779: - `create_context_manifest`, `record_compiled_context`;
 > L2780: - authorized artifact/context queries.
-> L2781: 
+> L2781:
 
 ## Scope
 
@@ -127,14 +127,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `record_model_call` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -175,7 +173,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

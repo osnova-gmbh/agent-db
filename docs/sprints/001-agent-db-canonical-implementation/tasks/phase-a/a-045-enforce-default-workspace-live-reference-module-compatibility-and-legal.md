@@ -8,7 +8,7 @@
 **Dependencies:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-044`](a-044-implement-atomic-replace-default-workspace.md)  
 **Unlocks:** [`A-FR-003`](a-fr-003-trace-and-prove-fr-003-create-workspaces-and-enforce-workspace-scoped-au.md)  
 **Canonical source:** `§7.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L398: ### 7.3 Workspace
-> L399: 
+> L399:
 > L400: A workspace is a collaboration, case, or domain scope inside one tenant. It may
 > L401: belong to an organization and may host many cases and business objects.
-> L402: 
+> L402:
 > L403: `workspaces` contains:
-> L404: 
+> L404:
 > L405: - `id uuid`, registered as a first-class control object;
 > L406: - `tenant_id`;
 > L407: - `key`, `name`;
 > L408: - `status`: `active`, `suspended`, `retired`, or `deleted`;
 > L409: - exact default policy, retention-profile, and classification-profile versions;
 > L410: - settings and audit timestamps.
-> L411: 
+> L411:
 > L412: A tenant may use one default workspace. Workspace boundaries are enforced by
 > L413: authorization and indexed keys, not by trusting a request filter.
 > L414: The workspace object's `objects.organization_id` is the sole physical owning
 > L415: organization value; workspace views expose it through a join.
-> L416: 
+> L416:
 > L417: Workspace transitions are `active → suspended | retired`,
 > L418: `suspended → active | retired`, and `retired → active | deleted`; restoration
 > L419: revalidates policy and module compatibility. A tenant's default workspace must
@@ -48,7 +48,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L421: deletion of the default unless `replace_default_workspace` atomically installs
 > L422: another active same-tenant workspace. Deletion additionally requires no live
 > L423: object/case references and no legal hold.
-> L424: 
+> L424:
 
 ## Scope
 
@@ -58,14 +58,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Suspension/retirement/deletion tests fail unless all canonical conditions are met.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -99,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

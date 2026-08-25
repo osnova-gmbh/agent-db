@@ -8,7 +8,7 @@
 **Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)  
 **Unlocks:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-API-001`](c-api-001-implement-http-resource-v1-communications.md), [`C-CMD-006`](c-cmd-006-implement-database-command-request-attention.md), [`C-CMD-007`](c-cmd-007-implement-database-command-resolve-attention.md), [`C-CMD-009`](c-cmd-009-implement-database-command-create-handoff.md), [`C-CMD-010`](c-cmd-010-implement-database-command-accept-handoff.md), [`C-CMD-011`](c-cmd-011-implement-database-command-reject-handoff.md), [`C-CMD-012`](c-cmd-012-implement-database-command-create-proposal.md), [`C-CMD-013`](c-cmd-013-implement-database-command-revise-proposal.md), [`C-CMD-014`](c-cmd-014-implement-database-command-submit-proposal.md), [`C-CMD-015`](c-cmd-015-implement-database-command-request-proposal-revision.md), [`C-CMD-016`](c-cmd-016-implement-database-command-accept-proposal.md), [`C-CMD-017`](c-cmd-017-implement-database-command-reject-proposal.md), [`C-CMD-018`](c-cmd-018-implement-database-command-withdraw-proposal.md), [`C-CMD-019`](c-cmd-019-implement-database-command-record-communication.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§13.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,21 +23,21 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1459: ### 13.8 Communications
-> L1460: 
+> L1460:
 > L1461: Communications are first-class case history, not merely transient messages.
 > L1462: `communications` contains:
-> L1463: 
+> L1463:
 > L1464: - ID, tenant, case and related objects;
 > L1465: - direction, channel, participants, and external message/thread IDs;
 > L1466: - subject and body artifact;
 > L1467: - status: `draft`, `approved`, `sent`, `delivered`, `failed`, `received`;
 > L1468: - action and provider-attempt references;
 > L1469: - occurred/recorded timestamps and classification.
-> L1470: 
+> L1470:
 > L1471: Sending is an external action. A `sent` projection requires provider evidence or
 > L1472: an explicit reconciled outcome. Draft content and sent content are separate
 > L1473: immutable artifact versions.
-> L1474: 
+> L1474:
 
 ## Scope
 
@@ -46,7 +46,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `communications` with channel, participants, external IDs, artifact versions, action reference, and lifecycle.
 - The focused validation needed to prove: Draft and sent bodies are separate immutable versions; `sent` requires provider/reconciliation evidence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -96,7 +95,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-DB-003`](c-db-003-implement-canonical-schema-object-communications-structured-inbound-outb.md)
-
 
 ## Parallelization and file ownership
 

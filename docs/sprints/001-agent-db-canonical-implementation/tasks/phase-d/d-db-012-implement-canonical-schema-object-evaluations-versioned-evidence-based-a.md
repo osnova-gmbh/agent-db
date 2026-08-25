@@ -9,7 +9,7 @@
 **Unlocks:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.3; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)  
+**Parent verification/gate:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2140: ### 19.3 Evaluations
-> L2141: 
+> L2141:
 > L2142: `evaluations` is an evidence object containing:
-> L2143: 
+> L2143:
 > L2144: - target object/case/task/execution/action/artifact and exact version;
 > L2145: - evaluation type and versioned evaluator;
 > L2146: - deterministic and/or model-based method;
@@ -34,16 +34,16 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2148: - evidence artifact links;
 > L2149: - evaluator agent/model/policy versions;
 > L2150: - status, finalization, supersession, and timestamps.
-> L2151: 
+> L2151:
 > L2152: Evaluation levels include component, task, workflow, and complete case. Case
 > L2153: evaluation is the production outcome measure; a correct model response does not
 > L2154: prove that the complete case succeeded.
-> L2155: 
+> L2155:
 > L2156: Finalized evaluations are immutable. A reevaluation creates a new record and
 > L2157: links the prior version.
-> L2158: 
+> L2158:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -65,7 +65,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `evaluations` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -118,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

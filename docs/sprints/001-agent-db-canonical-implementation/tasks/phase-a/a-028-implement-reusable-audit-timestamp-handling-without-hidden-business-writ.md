@@ -8,7 +8,7 @@
 **Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§21.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2508: ### 21.5 Trigger policy
-> L2509: 
+> L2509:
 > L2510: Triggers may:
-> L2511: 
+> L2511:
 > L2512: - enforce immutability;
 > L2513: - maintain audit timestamps;
 > L2514: - validate direct tenant keys and critical same-tenant relationships;
 > L2515: - prevent unsafe deletion;
 > L2516: - enqueue an outbox row within the same transaction.
-> L2517: 
+> L2517:
 > L2518: Triggers must not:
-> L2519: 
+> L2519:
 > L2520: - invoke models or tools;
 > L2521: - perform network requests;
 > L2522: - enqueue by writing undocumented vendor tables;
 > L2523: - infer an entire workflow;
 > L2524: - execute arbitrary dynamic SQL;
 > L2525: - hide business writes from the command result.
-> L2526: 
+> L2526:
 
 ## Scope
 
@@ -50,14 +50,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Mutable fixtures receive deterministic timestamps and command output reports all business changes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -90,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

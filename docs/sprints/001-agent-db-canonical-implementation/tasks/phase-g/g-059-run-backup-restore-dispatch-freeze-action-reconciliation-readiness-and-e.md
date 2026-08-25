@@ -8,7 +8,7 @@
 **Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
 **Unlocks:** [`G-062`](g-062-complete-an-isolated-restore-drill-against-the-canary-release.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§33.9`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,21 +23,21 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3594: ### 33.9 Migration and operations tests
-> L3595: 
+> L3595:
 > L3596: - Backfill preserves external IDs, counts, natural keys, timestamps, and hashes.
 > L3597: - Legacy fan-out maps schedule/items/parent/children/cursor to the documented
-> L3598:   schedule/work/execution/evidence identities before its old lease is retired.
+> L3598: schedule/work/execution/evidence identities before its old lease is retired.
 > L3599: - AI Org and `pg-boss` cannot create independent retries for one non-idempotent
-> L3600:   action.
+> L3600: action.
 > L3601: - Shadow comparison finds deliberate divergence.
 > L3602: - Cutover has one writer.
 > L3603: - Backup restore reconstructs DB/object-store references and queue/domain state.
 > L3604: - Restored dispatch remains frozen until potentially in-flight external actions
-> L3605:   are reconciled.
+> L3605: are reconciled.
 > L3606: - Readiness fails on incompatible migration or extension versions.
 > L3607: - Extension verification rejects unmanifested/prohibited extensions and runtime
-> L3608:   install authority.
-> L3609: 
+> L3608: install authority.
+> L3609:
 
 ## Scope
 
@@ -46,7 +46,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Run backup/restore, dispatch-freeze, action reconciliation, readiness, and extension-manifest tests.
 - The focused validation needed to prove: Every operations assertion in §33.9 passes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -99,7 +98,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-QA-027`](g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md)
 - [`G-QA-028`](g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md)
 - [`G-QA-029`](g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)
-
 
 ## Parallelization and file ownership
 

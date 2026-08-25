@@ -8,7 +8,7 @@
 **Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md), [`A-011`](a-011-add-strict-configuration-loading-and-startup-secret-validation-for-every.md)  
 **Unlocks:** [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`G-014`](../phase-g/g-014-implement-hosted-signed-short-lived-identity-assertion-verification-and.md)  
 **Canonical source:** `§§5.3, 22.1, FR-043`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L235: ### 5.3 API owns
-> L236: 
+> L236:
 > L237: - authentication and principal resolution;
 > L238: - request validation and versioned HTTP contracts;
 > L239: - external-to-canonical identity mapping;
@@ -34,23 +34,23 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L244: - bounded artifact upload and download;
 > L245: - normalized errors and idempotency headers;
 > L246: - generated OpenAPI.
-> L247: 
+> L247:
 > L248: The API must contain no agent loop, tenant-specific hidden workflow, long-running
 > L249: in-process job, duplicated retry scheduler, or post-response hidden write.
-> L250: 
+> L250:
 > L2555: ### 22.1 Boundaries
-> L2556: 
+> L2556:
 > L2557: AgentDb uses four reinforcing boundaries:
-> L2558: 
+> L2558:
 > L2559: 1. the API authenticates a principal and derives tenant context;
 > L2560: 2. capability, role, object, artifact, and policy checks authorize operations;
 > L2561: 3. database roles restrict reachable commands and schemas;
 > L2562: 4. forced RLS and constraints enforce tenant and state invariants.
-> L2563: 
+> L2563:
 > L2564: RLS protects against application query mistakes. It does not make a leaked
 > L2565: all-tenant API database credential tenant-safe. That credential is trusted,
 > L2566: isolated, rotated, monitored, and never given to ordinary agents.
-> L2567: 
+> L2567:
 > L3401: - **FR-043:** Derive request tenant/principal from trusted authentication.
 
 ## Scope
@@ -61,14 +61,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Caller-supplied tenant fields cannot alter authenticated scope.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -103,7 +101,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

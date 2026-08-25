@@ -19,7 +19,7 @@ Fix the one known phase-dependency inversion and define explicit gate membership
    - Move `B-FR-019` to Phase C (rename file, update registry), or
    - Change its `executionPhase` to C in frontmatter while keeping its parent link to Phase B gate, or
    - Remove the `C-041` dependency if the ticket can be satisfied with Phase B evidence alone.
-   Choose the option that preserves the requirement's intent with the least disruption.
+     Choose the option that preserves the requirement's intent with the least disruption.
 
 2. **Materialize phase gate membership:** For each of the 7 phase-exit gates (A-106, B-083, C-048, D-064, E-051, F-034, G-072), add a `gate_members` section listing every mandatory non-optional same-phase task that must complete before the gate can run. The audit found 174 tasks missing from gate transitive closures. List them explicitly.
 

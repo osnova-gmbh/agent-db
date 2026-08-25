@@ -8,7 +8,7 @@
 **Dependencies:** [`B-003`](b-003-add-protected-case-subtype-constraints-and-one-transaction-object-case-r.md), [`B-004`](b-004-create-immutable-case-state-versions-with-schema-version-cause-event-seq.md), [`B-005`](b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`A-081`](../phase-a/a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md)  
 **Unlocks:** [`B-007`](b-007-implement-the-canonical-case-status-transition-matrix-with-expected-vers.md), [`B-009`](b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-004`](b-cmd-004-implement-database-command-evaluate-case-completion.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-FR-006`](b-fr-006-trace-and-prove-fr-006-represent-every-case-as-a-business-object.md), [`C-046`](../phase-c/c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md), [`G-017`](../phase-g/g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)  
 **Canonical source:** `§§23.2, 21.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,31 +23,31 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2485: ### 21.3 Command-event-outbox atomicity
-> L2486: 
+> L2486:
 > L2487: Every accepted state-changing command atomically records:
-> L2488: 
+> L2488:
 > L2489: 1. immutable input/decision evidence where required;
 > L2490: 2. new immutable version or attempt record;
 > L2491: 3. current projection update;
 > L2492: 4. event and stream position;
 > L2493: 5. policy/signal/decision result;
 > L2494: 6. outbox or timer records.
-> L2495: 
+> L2495:
 > L2496: The database must never commit a business state transition and then perform a
 > L2497: best-effort queue send outside a durable outbox/dispatch protocol.
-> L2498: 
+> L2498:
 > L2741: ### 23.2 Cases
-> L2742: 
+> L2742:
 > L2743: - `create_case`;
 > L2744: - `transition_case`;
 > L2745: - `reopen_case`;
 > L2746: - `evaluate_case_completion`;
 > L2747: - `add_case_participant`, `remove_case_participant`;
 > L2748: - `get_case`, search, and timeline.
-> L2749: 
+> L2749:
 > L2750: `create_case` registers the object, inserts case projection and initial state,
 > L2751: appends `case.created`, and writes required outbox records atomically.
-> L2752: 
+> L2752:
 
 ## Scope
 
@@ -56,7 +56,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement atomic `create_case` including object, projection, initial state, `case.created`, attribution, stream position, and outbox.
 - The focused validation needed to prove: Fault injection at each write leaves all-or-nothing state.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -104,7 +103,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-CMD-001`](b-cmd-001-implement-database-command-create-case.md)
-
 
 ## Parallelization and file ownership
 

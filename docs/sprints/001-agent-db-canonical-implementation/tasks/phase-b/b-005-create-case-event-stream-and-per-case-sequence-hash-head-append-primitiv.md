@@ -8,7 +8,7 @@
 **Dependencies:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`A-071`](../phase-a/a-071-implement-versioned-rfc-8785-sha-256-canonical-event-encoding-with-agent.md)  
 **Unlocks:** [`B-006`](b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`B-014`](b-014-implement-atomic-owner-transfer-under-the-case-lock.md), [`B-017`](b-017-implement-get-case-search-state-completion-and-timeline-queries-using-ef.md), [`B-070`](b-070-test-concurrent-case-commands-state-version-event-order-and-projection-a.md), [`B-CMD-001`](b-cmd-001-implement-database-command-create-case.md), [`B-CMD-007`](b-cmd-007-implement-database-command-get-case.md), [`B-QA-005`](b-qa-005-verify-concurrent-case-commands-produce-one-winner-and-a-structured-conf.md), [`B-QA-006`](b-qa-006-verify-event-order-and-state-version-remain-atomic-with-projection-updat.md), [`C-035`](../phase-c/c-035-implement-the-generic-atomic-transition-command.md), [`D-049`](../phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md), [`D-053`](../phase-d/d-053-test-concurrent-case-execution-ordering-canonical-encoding-multi-stream.md), [`D-058`](../phase-d/d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md), [`D-QA-003`](../phase-d/d-qa-003-verify-removing-a-correction-assertion-or-attribution-head-mismatch-is-d.md), [`D-QA-005`](../phase-d/d-qa-005-verify-per-case-and-per-execution-ordering-survives-concurrent-writers-a.md), [`D-QA-006`](../phase-d/d-qa-006-verify-one-event-cannot-occupy-two-positions-in-the-same-stream-attribut.md), [`D-QA-008`](../phase-d/d-qa-008-verify-stream-hash-verification-detects-mutation-when-checked-against-a.md), [`E-033`](../phase-e/e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md)  
 **Canonical source:** `§10.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L882: ### 10.3 Ordered streams
-> L883: 
+> L883:
 > L884: `case_event_stream` contains:
-> L885: 
+> L885:
 > L886: - `tenant_id`, `case_id`, `sequence`, `event_id`;
 > L887: - previous stream hash and resulting stream hash;
 > L888: - recorded timestamp.
-> L889: 
+> L889:
 > L890: The sequence is strictly increasing and authoritative within a case. Gaps caused
 > L891: by rolled-back allocations are valid. Sequence numbers are never reused.
 > L892: `(tenant_id, case_id, event_id)` is also unique, so retrying acceptance cannot
 > L893: position the same fact twice in one case stream.
-> L894: 
+> L894:
 > L895: `execution_event_stream` similarly provides authoritative order within an
 > L896: execution. `executions.next_event_sequence` and
 > L897: `executions.current_stream_hash` are the stream head. Appending takes an
@@ -42,24 +42,24 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L899: inserts one unique `(tenant_id, execution_id, sequence)` position, updates the
 > L900: head, and retries only the allocation transaction on conflict.
 > L901: `(tenant_id, execution_id, event_id)` is unique as well.
-> L902: 
+> L902:
 > L903: Business facts belong in case streams. Runtime observations belong in execution
 > L904: streams. A runtime observation that causes an accepted business fact normally
 > L905: produces two events connected by causation; the same fact is not independently
 > L906: authored twice.
-> L907: 
+> L907:
 > L908: An event may be positioned in multiple case streams when one accepted fact
 > L909: legitimately affects multiple cases. Each case assigns its own sequence.
-> L910: 
+> L910:
 > L911: Specialized audit, call, and trace tables are extensions or projections of the
 > L912: base event: their primary key references `events.id`, or their lifecycle is
 > L913: fully represented by linked events. They do not author a second unrelated fact
 > L914: for the same occurrence.
-> L915: 
+> L915:
 > L916: `tenant_audit_stream` provides per-tenant ordered hash-chain positions for
 > L917: security/governance events and correction events that require an integrity
 > L918: anchor independently of a case or execution.
-> L919: 
+> L919:
 
 ## Scope
 
@@ -68,7 +68,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `case_event_stream` and per-case sequence/hash-head append primitive.
 - The focused validation needed to prove: Concurrent writers get unique authoritative positions and retries cannot position one event twice.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -117,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-007`](b-db-007-implement-canonical-schema-object-case-event-stream-authoritative-per-ca.md)
-
 
 ## Parallelization and file ownership
 

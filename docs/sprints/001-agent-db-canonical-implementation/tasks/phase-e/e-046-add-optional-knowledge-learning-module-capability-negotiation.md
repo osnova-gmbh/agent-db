@@ -8,7 +8,7 @@
 **Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3310: ## 30. Advanced optional capabilities
-> L3311: 
+> L3311:
 > L3312: These capabilities extend the canonical model without changing its authority:
-> L3313: 
+> L3313:
 > L3314: - hybrid full-text/vector context retrieval over authorized context and
-> L3315:   artifacts;
+> L3315: artifacts;
 > L3316: - safe text-to-SQL through read-only, tenant-bound, cost-limited query plans;
 > L3317: - dynamic interface descriptors generated from semantic catalog and policy;
 > L3318: - graph projections for relationship exploration and process mining;
 > L3319: - automated derived-dataset design under analytics-only permissions;
 > L3320: - experiments comparing agent/model/tool/policy/schema versions;
 > L3321: - knowledge and learning modules behind stable capability errors when absent.
-> L3322: 
+> L3322:
 > L3323: Text-to-SQL never receives write authority or unbounded query execution.
 > L3324: Generated interfaces do not define authorization. Vector and graph indexes are
 > L3325: rebuildable projections and never become canonical truth.
-> L3326: 
+> L3326:
 
 ## Scope
 
@@ -95,7 +95,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`E-API-005`](e-api-005-implement-http-resource-v1-knowledge-query.md)
-
 
 ## Parallelization and file ownership
 

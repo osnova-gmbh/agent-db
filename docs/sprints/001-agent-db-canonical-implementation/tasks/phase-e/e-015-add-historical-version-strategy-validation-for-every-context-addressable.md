@@ -8,7 +8,7 @@
 **Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`D-021`](../phase-d/d-021-add-module-historical-strategy-registration-and-historical-version-unava.md)  
 **Unlocks:** [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§§13.6, 18.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1416: ### 13.6 Context precedence
-> L1417: 
+> L1417:
 > L1418: Default precedence is:
-> L1419: 
+> L1419:
 > L1420: 1. current typed domain state and case projection;
 > L1421: 2. effective deterministic policies and requirements;
 > L1422: 3. current accepted decisions;
@@ -35,44 +35,44 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1426: 7. preferences;
 > L1427: 8. summaries and conversations;
 > L1428: 9. hypotheses.
-> L1429: 
+> L1429:
 > L1430: A current user request may ask to change state or supersede a decision, but it is
 > L1431: not itself canonical truth and cannot bypass policy. The corresponding command
 > L1432: or new decision must be accepted before the projection changes.
-> L1433: 
+> L1433:
 > L1434: Historical context mode reconstructs versions valid at a requested time or event
 > L1435: sequence. Hybrid mode includes historical evidence plus clearly labeled current
 > L1436: policy. The two must never be silently mixed.
-> L1437: 
+> L1437:
 > L1438: Every tenant module declares whether and how each resource supports historical
 > L1439: versions: immutable row versions, bitemporal rows, event reducer, or snapshot
 > L1440: artifacts. Historical reconstruction fails explicitly with
 > L1441: `historical_version_unavailable` when an exact requested version cannot be
 > L1442: proved; it never substitutes a current mutable row.
-> L1443: 
+> L1443:
 > L1951: ### 18.3 Tenant-domain modeling norms
-> L1952: 
+> L1952:
 > L1953: Tenant modules must:
-> L1954: 
+> L1954:
 > L1955: - use typed columns, primary keys, natural-key uniqueness, foreign keys, and
-> L1956:   deterministic constraints for important business state;
+> L1956: deterministic constraints for important business state;
 > L1957: - use `objects` only for first-class identity, never as a substitute for typed
-> L1958:   tables;
+> L1958: tables;
 > L1959: - include direct `tenant_id` on shared/cross-schema references;
 > L1960: - represent monetary values with amount and currency;
 > L1961: - represent effective and recorded time separately where the domain requires
-> L1962:   bitemporal meaning;
+> L1962: bitemporal meaning;
 > L1963: - declare and implement the historical-version strategy for every
-> L1964:   context-addressable first-class object;
+> L1964: context-addressable first-class object;
 > L1965: - use explicit status/lifecycle fields and versioned transition contracts;
 > L1966: - document tables and columns in the semantic catalog;
 > L1967: - treat soft deletion as a domain/retention decision rather than a universal
-> L1968:   default;
+> L1968: default;
 > L1969: - keep analytical denormalization in derived views/tables;
 > L1970: - bound, validate, and document every JSONB extension.
-> L1971: 
+> L1971:
 > L1972: SQL and query contracts also follow these norms:
-> L1973: 
+> L1973:
 > L1974: - every query has an explicit tenant and authorization scope;
 > L1975: - keyset pagination is the default for mutable/high-volume collections;
 > L1976: - `OFFSET` pagination is limited to bounded administrative views;
@@ -80,11 +80,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1978: - cursors contain a stable sort tuple and version, not opaque mutable state;
 > L1979: - typed set operations and prepared statements replace per-row loops;
 > L1980: - query examples and indexes are cataloged with the read contract.
-> L1981: 
+> L1981:
 > L1982: Views expose stable read contracts. Materialized views are derived and carry
 > L1983: refresh status. Partitioning is introduced from measured volume and retention
 > L1984: needs, not by default.
-> L1985: 
+> L1985:
 
 ## Scope
 
@@ -94,14 +94,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Module publication fails without immutable, bitemporal, reducer, or snapshot strategy.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -138,7 +136,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

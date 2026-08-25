@@ -8,7 +8,7 @@
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§18.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1986: ### 18.4 Reference sets
-> L1987: 
+> L1987:
 > L1988: `reference_sets` and immutable `reference_values` provide versioned controlled
 > L1989: vocabularies with stable keys, labels, validity, provenance, tenant override
 > L1990: policy, and replacement links. Domain foreign keys reference stable values;
 > L1991: free-text labels do not become authorization or lifecycle keys.
-> L1992: 
+> L1992:
 
 ## Scope
 
@@ -37,7 +37,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `reference_sets` and `reference_values` with validity, provenance, override policy, and replacement links.
 - The focused validation needed to prove: Domain keys use stable values, not labels, for lifecycle/authorization.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -86,7 +85,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`E-DB-002`](e-db-002-implement-canonical-schema-object-reference-sets-versioned-controlled-vo.md)
 - [`E-DB-003`](e-db-003-implement-canonical-schema-object-reference-values-versioned-controlled.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)  
 **Unlocks:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`B-044`](b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-DB-017`](b-db-017-implement-canonical-schema-object-work-attempts-fenced-claimed-efforts.md), [`G-005`](../phase-g/g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-019`](../phase-g/g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md)  
 **Canonical source:** `§11.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1079: ### 11.4 Queue dispatch
-> L1080: 
+> L1080:
 > L1081: `queue_dispatches` maps semantic work to transport:
-> L1082: 
+> L1082:
 > L1083: - `id`, tenant, work item;
 > L1084: - provider, server-derived internal route, and routing-policy version;
 > L1085: - preassigned transport UUID and vendor job ID;
@@ -34,16 +34,16 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1088: - status and provider timestamps;
 > L1089: - request hash, reconciliation state, error;
 > L1090: - creation event and timestamps.
-> L1091: 
+> L1091:
 > L1092: `pg-boss` owns atomic delivery, transport retries, schedules, priority, and dead
 > L1093: letters. AgentDb owns semantic attempt limits, business status, fencing, evidence,
 > L1094: and reconciliation.
-> L1095: 
+> L1095:
 > L1096: `(provider, transport_job_id)` and `(tenant_id, work_item_id, dispatch_no)` are
 > L1097: unique. The deterministic transport UUID is persisted with the semantic
 > L1098: dispatch and outbox before send, then supplied as the vendor job ID. A duplicate
 > L1099: send therefore resolves to the same transport identity.
-> L1100: 
+> L1100:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `queue_dispatches` with deterministic transport UUID, dispatch number, supersession, request hash, and reconciliation state.
 - The focused validation needed to prove: Provider/job and work/dispatch uniqueness constraints hold.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -102,7 +101,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-016`](b-db-016-implement-canonical-schema-object-queue-dispatches-vendor-transport-mapp.md)
-
 
 ## Parallelization and file ownership
 

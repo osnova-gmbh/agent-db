@@ -9,7 +9,7 @@
 **Unlocks:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§24.2; §14; §23.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md)  
+**Parent verification/gate:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md)
 
 ## Objective
 
@@ -24,11 +24,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1475: ## 14. Waits, signals, attention, decisions, and handoffs
-> L1476: 
+> L1476:
 > L1477: ### 14.1 Wait conditions
-> L1478: 
+> L1478:
 > L1479: `wait_conditions` contains:
-> L1480: 
+> L1480:
 > L1481: - ID, tenant, case, optional task/work;
 > L1482: - kind: `time`, `event`, `human`, `external_status`;
 > L1483: - status: `pending`, `satisfied`, `expired`, `cancelled`;
@@ -37,46 +37,46 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1486: - satisfaction event/decision;
 > L1487: - continuation work template and idempotency key;
 > L1488: - version and timestamps.
-> L1489: 
+> L1489:
 > L1490: No active queue lease, process, or model invocation remains alive during a long
 > L1491: wait.
-> L1492: 
+> L1492:
 > L1493: Expiry of a human approval wait never means approval. It produces an explicit
 > L1494: expired/escalated state and signal/attention item according to policy. Only an
 > L1495: authorized decision can satisfy an approval wait.
-> L1496: 
+> L1496:
 > L1497: `schedules` defines versioned recurring wakeup policy, timezone, misfire
 > L1498: behavior, target template, validity, and deduplication key. `timers` represents
 > L1499: one durable due occurrence. The coordinator converts a due timer into one
 > L1500: idempotent continuation dispatch; vendor schedules are transport optimization,
 > L1501: not the canonical schedule.
-> L1502: 
+> L1502:
 > L1503: ### 14.2 Signals
-> L1504: 
+> L1504:
 > L1505: A signal is structured deterministic feedback or an inbound condition. `signals`
 > L1506: contains:
-> L1507: 
+> L1507:
 > L1508: - ID, tenant, source, immutable signal-type version, severity;
 > L1509: - recoverability: `automatic_retry`, `agent_replan`, `requires_user_input`,
-> L1510:   `requires_operator`, or `nonrecoverable`;
+> L1510: `requires_operator`, or `nonrecoverable`;
 > L1511: - related objects, case, task, attempt, execution, action, and event;
 > L1512: - normalized code and schema-validated details;
 > L1513: - source input hash, normalizer/version/configuration digest, and output hash;
 > L1514: - status and resolution event;
 > L1515: - optional superseded signal;
 > L1516: - timestamps.
-> L1517: 
+> L1517:
 > L1518: `signal_types` and immutable `signal_type_versions` define namespaced identity,
 > L1519: input/output schemas, default severity/recoverability, owning normalizer, and
 > L1520: compatibility. Re-normalizing old source evidence creates a new superseding
 > L1521: signal; it never reinterprets or mutates the historical signal.
-> L1522: 
+> L1522:
 > L1523: Signals do not replace events. The event records that a signal was observed;
 > L1524: the signal projection supports routing and resolution.
-> L1525: 
+> L1525:
 > L1526: Sources include constraints, permission failures, policy evaluations, provider
 > L1527: errors, validation results, deadlines, schema checks, and external webhooks.
-> L1528: 
+> L1528:
 > L1529: | Recoverability | Allowed controller response |
 > L1530: | --- | --- |
 > L1531: | `automatic_retry` | Retry under bounded attempt/backoff policy |
@@ -84,17 +84,17 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1533: | `requires_user_input` | Create input wait and attention request |
 > L1534: | `requires_operator` | Escalate to authorized operator/supervisor |
 > L1535: | `nonrecoverable` | Fail affected attempt/task or block case per policy |
-> L1536: 
+> L1536:
 > L1537: The controller uses this mapping; agents do not parse raw PostgreSQL/provider
 > L1538: error strings to invent recovery behavior.
-> L1539: 
+> L1539:
 > L1540: ### 14.3 Attention and decisions
-> L1541: 
+> L1541:
 > L1542: `attention_items` records a durable request for judgment with severity, owner,
 > L1543: due time, related objects, and resolution state.
-> L1544: 
+> L1544:
 > L1545: `decisions` is append-only and records:
-> L1546: 
+> L1546:
 > L1547: - decision type and outcome;
 > L1548: - deciding principal or policy;
 > L1549: - authority and policy version;
@@ -103,25 +103,25 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1552: - effective interval;
 > L1553: - superseded decision;
 > L1554: - source and resulting events.
-> L1555: 
+> L1555:
 > L1556: No decision record contains hidden chain-of-thought. It contains the reviewable
 > L1557: rationale necessary for governance.
-> L1558: 
+> L1558:
 > L1559: ### 14.4 Handoffs
-> L1560: 
+> L1560:
 > L1561: A handoff records transfer or delegation of responsibility:
-> L1562: 
+> L1562:
 > L1563: - source and destination principal/agent/team/capability;
 > L1564: - case, task, work, and object scope;
 > L1565: - reason and expected result;
 > L1566: - evidence/context manifest;
 > L1567: - acceptance, rejection, expiry, and completion events.
-> L1568: 
+> L1568:
 > L1569: Direct agent chat may exist as communication history, but durable objects,
 > L1570: handoffs, tasks, events, and evidence remain the coordination authority.
-> L1571: 
+> L1571:
 > L2763: ### 23.4 Tasks and work
-> L2764: 
+> L2764:
 > L2765: - `create_task`, `add_task_dependency`, `transition_task`;
 > L2766: - `assign_task`, `accept_task_assignment`, `release_task_assignment`;
 > L2767: - `create_work_item`, `dispatch_work`;
@@ -130,9 +130,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2770: - `inspect_dead_letters`, `authorize_redrive`;
 > L2771: - `create_schedule`, `revise_schedule`, `disable_schedule`;
 > L2772: - `create_timer`, `cancel_timer`.
-> L2773: 
+> L2773:
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -151,7 +151,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -161,14 +161,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `create_timer` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -209,7 +207,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

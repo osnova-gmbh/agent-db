@@ -9,7 +9,7 @@
 **Unlocks:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§13.4; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)  
+**Parent verification/gate:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)
 
 ## Objective
 
@@ -24,27 +24,27 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1382: ### 13.4 Context manifest
-> L1383: 
+> L1383:
 > L1384: A context manifest is an immutable authorized selection:
-> L1385: 
+> L1385:
 > L1386: - tenant, case, task, execution, and principal;
 > L1387: - complete ordered context-policy/binding version set, resolution hash, and
-> L1388:   token/byte budget;
+> L1388: token/byte budget;
 > L1389: - ordered item IDs and exact versions;
 > L1390: - every referenced resource type/ID, exact version or as-of watermark,
-> L1391:   valid/recorded time, and content hash;
+> L1391: valid/recorded time, and content hash;
 > L1392: - query/reference descriptors for bounded live retrieval, including required
-> L1393:   purpose and authorization predicate version;
+> L1393: purpose and authorization predicate version;
 > L1394: - exclusions and redactions;
 > L1395: - manifest hash and creation time.
-> L1396: 
+> L1396:
 > L1397: The manifest records **what was authorized and selected**, not final
 > L1398: model-specific rendering. It is immutable evidence, not a bearer capability.
 > L1399: Every live reference is reauthorized immediately before compilation and again
 > L1400: before provider/tool use when the operation crosses a trust boundary.
-> L1401: 
+> L1401:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -66,7 +66,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -76,14 +76,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `context_manifest_items` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -118,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

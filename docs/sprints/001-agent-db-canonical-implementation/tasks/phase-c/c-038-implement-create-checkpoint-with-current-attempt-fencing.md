@@ -8,7 +8,7 @@
 **Dependencies:** [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
 **Unlocks:** [`C-040`](c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md), [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§23.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,13 +23,13 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2774: ### 23.5 Execution and context
-> L2775: 
+> L2775:
 > L2776: - `start_execution`, `record_execution_step`, `finish_execution`;
 > L2777: - `record_model_call`, `record_tool_call`;
 > L2778: - `create_checkpoint`;
 > L2779: - `create_context_manifest`, `record_compiled_context`;
 > L2780: - authorized artifact/context queries.
-> L2781: 
+> L2781:
 
 ## Scope
 
@@ -38,7 +38,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `create_checkpoint` with current attempt fencing.
 - The focused validation needed to prove: Checkpoint and event commit atomically and stale workers fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -87,7 +86,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-CMD-002`](c-cmd-002-implement-database-command-create-checkpoint.md)
-
 
 ## Parallelization and file ownership
 

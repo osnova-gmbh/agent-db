@@ -9,7 +9,7 @@
 **Unlocks:** [`C-044`](c-044-test-proposal-immutability-revision-competing-version-closure-and-superv.md)  
 **Canonical source:** `§33.8`; canonical lines 3585–3586  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-044`](c-044-test-proposal-immutability-revision-competing-version-closure-and-superv.md)  
+**Parent verification/gate:** [`C-044`](c-044-test-proposal-immutability-revision-competing-version-closure-and-superv.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3585: - Submitted proposal versions and operations are immutable; revision creates a
-> L3586:   superseding version, and acceptance revalidates its exact base versions.
+> L3586: superseding version, and acceptance revalidates its exact base versions.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Submitted proposal versions and operations are immutable; revision creates a superseding version, and acceptance revalidates its exact base versions.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

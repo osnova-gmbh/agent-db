@@ -8,7 +8,7 @@
 **Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md), [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Unlocks:** [`A-032`](a-032-implement-opaque-immutable-tenant-schema-name-generation.md), [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md), [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md), [`A-057`](a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md), [`A-094`](a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md), [`A-098`](a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`A-101`](a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md), [`A-CMD-001`](a-cmd-001-implement-database-command-provision-tenant.md), [`A-DB-003`](a-db-003-implement-canonical-schema-object-organizations-business-hierarchy-insid.md), [`A-DB-004`](a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md), [`A-DB-005`](a-db-005-implement-canonical-schema-object-principals-users-agents-and-services.md), [`A-DB-013`](a-db-013-implement-canonical-schema-object-resource-refs-external-to-canonical-id.md), [`A-DB-019`](a-db-019-implement-canonical-schema-object-object-types-versioned-first-class-obj.md), [`A-DB-031`](a-db-031-implement-canonical-schema-object-classification-profiles-versioned-data.md), [`A-DB-033`](a-db-033-implement-canonical-schema-object-retention-profiles-versioned-retention.md), [`A-DB-041`](a-db-041-implement-canonical-schema-object-tenant-modules-installed-signed-module.md), [`A-DB-042`](a-db-042-implement-canonical-schema-object-schema-catalog-agent-facing-schema-sem.md), [`G-013`](../phase-g/g-013-create-migration-cutovers-with-tenant-resource-family-source-target-auth.md), [`G-DB-003`](../phase-g/g-db-003-implement-canonical-schema-object-migration-cutovers-per-tenant-authorit.md)  
 **Canonical source:** `§7.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L326: ### 7.1 Tenant
-> L327: 
+> L327:
 > L328: A tenant is the hard isolation, ownership, encryption, retention, quota, and
 > L329: administrative boundary.
-> L330: 
+> L330:
 > L331: `tenants` contains:
-> L332: 
+> L332:
 > L333: - `id uuid`;
 > L334: - `external_ref text`;
 > L335: - `slug text`;
@@ -42,38 +42,38 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L343: - `external_source_revision bigint`;
 > L344: - `tombstoned_at`;
 > L345: - audit timestamps.
-> L346: 
+> L346:
 > L347: Tenant slugs are not authorization keys. Deletion creates a tombstone before
 > L348: physical retention processing. Delayed lifecycle messages cannot resurrect a
 > L349: newer suspension or deletion.
-> L350: 
+> L350:
 > L351: `shared_cluster` uses the canonical per-tenant domain schema plus tenant columns,
 > L352: forced RLS, and command authorization. `dedicated_database` deploys the same
 > L353: logical contracts on an isolated database for regulatory or scale needs; it
 > L354: does not change API, event, or module semantics. A tenant cannot be `active`
 > L355: without one tenant-preserving default workspace.
-> L356: 
+> L356:
 > L357: A tenant remains `provisioning` until its opaque schema, baseline modules,
 > L358: catalog, grants, RLS/security checks, and seed checks complete idempotently.
 > L359: Provisioning, suspended, deleting, and deleted tenants cannot claim or execute
 > L360: agent work. Only bounded provisioning/recovery commands are allowed before
 > L361: activation.
-> L362: 
+> L362:
 > L363: Allowed tenant transitions are:
-> L364: 
+> L364:
 > L365: - `provisioning → active | deleting`;
 > L366: - `active → suspended | deleting`;
 > L367: - `suspended → active | deleting`;
 > L368: - `deleting → deleted`;
 > L369: - `deleted → provisioning` only through `restore_tenant`.
-> L370: 
+> L370:
 > L371: Every transition compare-and-sets tenant version and source revision. Restore
 > L372: requires an explicitly authorized source revision greater than the tombstone,
 > L373: proof that required data is still retained or has been restored, and a complete
 > L374: rerun of provisioning checks. If retained data cannot be restored, a new tenant
 > L375: identity is provisioned instead. No delayed or equal-revision message can restore
 > L376: a suspended/deleted tenant.
-> L377: 
+> L377:
 
 ## Scope
 
@@ -82,7 +82,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create the `tenants` table, statuses, isolation profiles, lifecycle version, source revision, tombstone, settings, and retention-profile reference.
 - The focused validation needed to prove: Constraints reject invalid profiles/statuses and duplicate external references/slugs.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -132,7 +131,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-002`](a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md)
-
 
 ## Parallelization and file ownership
 

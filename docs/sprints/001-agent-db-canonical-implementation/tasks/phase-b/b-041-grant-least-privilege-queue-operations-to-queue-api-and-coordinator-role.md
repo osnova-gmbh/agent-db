@@ -8,7 +8,7 @@
 **Dependencies:** [`B-040`](b-040-apply-the-pinned-queue-migration-with-agentdb-queue-migrator-only.md)  
 **Unlocks:** [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md), [`B-046`](b-046-implement-the-queue-adapter-s-authorized-atomic-fetch-operation.md), [`B-047`](b-047-implement-exact-job-touch-complete-fail-lookup-and-redrive-adapter-opera.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§§22.2, 25.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2568: ### 22.2 Database roles
-> L2569: 
+> L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
 > L2572: | `agentdb_owner` | No | Owns `agent_core` |
@@ -40,17 +40,17 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2583: | `agentdb_analytics_builder` | Service only | Rebuild derived structures |
 > L2584: | `agentdb_health` | Yes | Health/version checks |
 > L2585: | `agentdb_backup` | Operations only | Backup and restore |
-> L2586: 
+> L2586:
 > L2587: No runtime role owns an application table or holds `SUPERUSER`, `BYPASSRLS`,
 > L2588: `pg_read_all_data`, or membership in an owner role.
-> L2589: 
+> L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
 > L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
-> L2592: 
+> L2592:
 > L2959: ### 25.1 Transport boundary
-> L2960: 
+> L2960:
 > L2961: AgentDb uses a current, exactly pinned `pg-boss` release only after verifying:
-> L2962: 
+> L2962:
 > L2963: - caller-supplied deterministic job IDs;
 > L2964: - manual fetch;
 > L2965: - heartbeat/touch;
@@ -59,12 +59,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2968: - job lookup and reconciliation;
 > L2969: - least-privilege grants;
 > L2970: - migration behavior.
-> L2971: 
+> L2971:
 > L2972: Code accesses `pg-boss` through its supported public API. Direct queries or
 > L2973: writes to undocumented vendor tables are prohibited except isolated diagnostic
 > L2974: adapters covered by version-specific tests and never used as the public
 > L2975: contract.
-> L2976: 
+> L2976:
 
 ## Scope
 
@@ -74,14 +74,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Role tests prove only the required public API operations are reachable.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -118,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

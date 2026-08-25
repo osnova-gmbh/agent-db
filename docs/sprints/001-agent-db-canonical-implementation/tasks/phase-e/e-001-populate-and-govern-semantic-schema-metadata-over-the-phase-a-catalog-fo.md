@@ -8,7 +8,7 @@
 **Dependencies:** [`A-102`](../phase-a/a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)–[`A-104`](../phase-a/a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md)  
 **Unlocks:** [`E-002`](e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md), [`E-003`](e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md), [`E-004`](e-004-implement-schema-introspection-plus-reviewed-semantic-annotation-refresh.md), [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md), [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md), [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`E-DB-002`](e-db-002-implement-canonical-schema-object-reference-sets-versioned-controlled-vo.md), [`E-DB-003`](e-db-003-implement-canonical-schema-object-reference-values-versioned-controlled.md), [`E-DB-004`](e-db-004-implement-canonical-schema-object-ingestion-sources-authorized-source-co.md), [`E-DB-007`](e-db-007-implement-canonical-schema-object-derived-datasets-versioned-analytical.md), [`F-003`](../phase-f/f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`F-DB-001`](../phase-f/f-db-001-implement-canonical-schema-object-schema-change-requests-business-need-a.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§18.1, 18.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,14 +23,14 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1885: ### 18.1 Semantic catalog
-> L1886: 
+> L1886:
 > L1887: Agents must not discover an entire database by repeatedly querying raw
 > L1888: `information_schema`. AgentDb maintains a versioned, agent-readable semantic
 > L1889: catalog synchronized with installed schemas.
-> L1890: 
+> L1890:
 > L1891: `schema_catalog` records approved schemas, tables, views, materialized views,
 > L1892: functions, and object types:
-> L1893: 
+> L1893:
 > L1894: - physical qualified name and stable semantic ID;
 > L1895: - owning tenant/module and version;
 > L1896: - business purpose and authoritative/derived classification;
@@ -39,36 +39,36 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1899: - access and retention classification;
 > L1900: - expected row scale and query guidance;
 > L1901: - status, checksum, and timestamps.
-> L1902: 
+> L1902:
 > L1903: `column_catalog` records:
-> L1904: 
+> L1904:
 > L1905: - stable column semantic ID;
 > L1906: - data type, nullability, units, format, and sensitivity;
 > L1907: - business meaning, examples, and quality rules;
 > L1908: - natural-key and relationship semantics;
 > L1909: - whether safe for context, search, export, or aggregation;
 > L1910: - deprecation and replacement metadata.
-> L1911: 
+> L1911:
 > L1912: `relationship_catalog`, `event_type_catalog`, `signal_type_catalog`,
 > L1913: `policy_catalog`, and `module_catalog` expose corresponding versioned semantics.
 > L1914: These names are catalog views over the authoritative relationship, event type,
 > L1915: signal type, policy, and module tables; they are not duplicate writable stores.
-> L1916: 
+> L1916:
 > L1917: Catalog records combine introspected facts with reviewed semantic annotations.
 > L1918: They are refreshed and validated in the same migration workflow that changes the
 > L1919: schema. An upgrade is not complete while physical schema and semantic catalog
 > L1920: disagree.
-> L1921: 
+> L1921:
 > L1922: The catalog service exposes one bounded, versioned **catalog bundle** for a
 > L1923: tenant/workspace/module scope. It returns the relevant objects, tables, columns,
 > L1924: relationships, event/signal types, commands, policies, examples, checksums, and
 > L1925: compatibility versions in one artifact/reference. Agents must not require
 > L1926: hundreds of metadata round trips to understand an authorized domain.
-> L1927: 
+> L1927:
 > L1993: ### 18.5 Mutability classes
-> L1994: 
+> L1994:
 > L1995: Every cataloged schema object has one mutability class:
-> L1996: 
+> L1996:
 > L1997: | Class | Meaning | Change authority |
 > L1998: | --- | --- | --- |
 > L1999: | `protected` | AgentDb identity, security, event, work, action, and audit structures | Signed platform migration only |
@@ -76,10 +76,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2001: | `governed` | Tenant-owned persistent extension | Approved schema-change workflow |
 > L2002: | `scratch` | Isolated, temporary experiment | Scoped agent capability with quota and TTL |
 > L2003: | `derived` | Rebuildable analytics/projection | Analytics builder under policy |
-> L2004: 
+> L2004:
 > L2005: Runtime agents cannot execute DDL against protected, module-managed, governed,
 > L2006: or derived production schemas.
-> L2007: 
+> L2007:
 
 ## Scope
 
@@ -89,14 +89,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every cataloged schema object has one mutability class.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -132,7 +130,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

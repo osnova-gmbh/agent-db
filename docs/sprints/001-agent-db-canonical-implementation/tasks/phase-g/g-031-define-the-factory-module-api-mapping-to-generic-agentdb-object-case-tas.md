@@ -8,7 +8,7 @@
 **Dependencies:** [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Unlocks:** [`G-032`](g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`G-033`](g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
 **Canonical source:** `§27.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,29 +23,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3121: ### 27.5 Factory integration
-> L3122: 
+> L3122:
 > L3123: Factory DB is a specialized module or peer, not a competing AgentDb core:
-> L3124: 
+> L3124:
 > L3125: - AgentDb provides generic object, case, task, work, attempt, execution, event,
-> L3126:   action, context, policy, and evidence identities;
+> L3126: action, context, policy, and evidence identities;
 > L3127: - Factory retains repository, objective/task group, sprint and self-sprint, run,
-> L3128:   session, branch, commit, merge, worktree, evaluator/verdict, and
-> L3129:   software-delivery tables;
+> L3128: session, branch, commit, merge, worktree, evaluator/verdict, and
+> L3129: software-delivery tables;
 > L3130: - cohosted Factory tables live in the tenant domain schema as a versioned module;
 > L3131: - separate Factory deployments integrate through AgentDb APIs and resource refs;
 > L3132: - Factory transport rows never become business truth;
 > L3133: - a Factory run/objective may link to a case;
 > L3134: - Factory tasks and executions map to generic identities without duplicate
-> L3135:   independently authored facts;
+> L3135: independently authored facts;
 > L3136: - vector indexes and graph projections may support Factory repository retrieval
-> L3137:   and process mining, but remain derived/rebuildable rather than canonical
-> L3138:   ownership or event history.
-> L3139: 
+> L3137: and process mining, but remain derived/rebuildable rather than canonical
+> L3138: ownership or event history.
+> L3139:
 > L3140: A legacy `factory` schema may coexist only as a migration source or temporary
 > L3141: compatibility surface. New cohosted installations never create it as a second
 > L3142: canonical namespace: its typed tables install into the tenant's opaque domain
 > L3143: schema, and cutover records the sole writer and source-to-object mappings.
-> L3144: 
+> L3144:
 
 ## Scope
 
@@ -55,14 +55,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Mapping contains no competing generic core or independently authored duplicate facts.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -102,7 +100,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

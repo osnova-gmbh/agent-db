@@ -8,7 +8,7 @@
 **Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`A-019`](../phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md)  
 **Unlocks:** [`B-041`](b-041-grant-least-privilege-queue-operations-to-queue-api-and-coordinator-role.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§§22.2, 28.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2568: ### 22.2 Database roles
-> L2569: 
+> L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
 > L2572: | `agentdb_owner` | No | Owns `agent_core` |
@@ -40,17 +40,17 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2583: | `agentdb_analytics_builder` | Service only | Rebuild derived structures |
 > L2584: | `agentdb_health` | Yes | Health/version checks |
 > L2585: | `agentdb_backup` | Operations only | Backup and restore |
-> L2586: 
+> L2586:
 > L2587: No runtime role owns an application table or holds `SUPERUSER`, `BYPASSRLS`,
 > L2588: `pg_read_all_data`, or membership in an owner role.
-> L2589: 
+> L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
 > L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
-> L2592: 
+> L2592:
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -61,11 +61,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: API/coordinator core roles cannot migrate or inspect vendor tables.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -119,7 +117,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

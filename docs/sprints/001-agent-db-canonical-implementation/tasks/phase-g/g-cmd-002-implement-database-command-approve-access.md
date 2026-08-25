@@ -9,7 +9,7 @@
 **Unlocks:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-INV-001`](g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§22.5, 23.8; §22.5; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md)  
+**Parent verification/gate:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md)
 
 ## Objective
 
@@ -24,45 +24,45 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2643: ### 22.5 Access requests and temporary grants
-> L2644: 
+> L2644:
 > L2645: When a principal lacks required access, it may create an `access_request`
 > L2646: identifying:
-> L2647: 
+> L2647:
 > L2648: - requested capability, object/case/artifact scope, and purpose;
 > L2649: - requested duration and least privilege;
 > L2650: - originating task, attempt, and execution;
 > L2651: - data classification and policy context;
 > L2652: - required approver and separation-of-duty rule.
-> L2653: 
+> L2653:
 > L2654: A dedicated grant broker may issue a `temporary_grant` only after approval. The
 > L2655: grant records exact scope, issuer, policy version, validity, use limits, and
 > L2656: revocation. It expires automatically, is checked at command time, and emits
 > L2657: audit events on issue, use, expiry, and revocation.
-> L2658: 
+> L2658:
 > L2659: The requester, approving principal, and grant broker are distinct capabilities.
 > L2660: An agent cannot approve or issue its own grant.
-> L2661: 
+> L2661:
 > L2810: ### 23.8 Governance
-> L2811: 
+> L2811:
 > L2812: - `submit_schema_change`, `submit_schema_revision`;
 > L2813: - `record_schema_validation`;
 > L2814: - `approve_schema_revision`;
 > L2815: - coordinator/executor-only migration and catalog-refresh commands;
 > L2816: - `record_evaluation`, `propose_learning`, `request_learning_review`,
-> L2817:   `accept_learning`, `reject_learning`, `supersede_learning`,
-> L2818:   `start_learning_experiment`, `complete_learning_experiment`,
-> L2819:   `start_learning_rollout`,
-> L2820:   `pause_learning_rollout`, `resume_learning_rollout`,
-> L2821:   `complete_learning_rollout`;
+> L2817: `accept_learning`, `reject_learning`, `supersede_learning`,
+> L2818: `start_learning_experiment`, `complete_learning_experiment`,
+> L2819: `start_learning_rollout`,
+> L2820: `pause_learning_rollout`, `resume_learning_rollout`,
+> L2821: `complete_learning_rollout`;
 > L2822: - `request_access`, `approve_access`, `issue_temporary_grant`,
-> L2823:   `revoke_temporary_grant`;
+> L2823: `revoke_temporary_grant`;
 > L2824: - `install_module`, `upgrade_module`, `disable_module`.
-> L2825: 
+> L2825:
 > L2826: Every lifecycle command requires expected version where applicable, idempotency,
 > L2827: authorization/policy evaluation, immutable event emission, and atomic
 > L2828: outbox/timer writes. Corresponding queries apply the same effective-access
 > L2829: policy as commands.
-> L2830: 
+> L2830:
 
 ## Scope
 
@@ -72,14 +72,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `approve_access` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -120,7 +118,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

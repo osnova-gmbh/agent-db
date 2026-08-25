@@ -8,7 +8,7 @@
 **Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-021`](a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)  
 **Unlocks:** [`A-023`](a-023-create-leak-safe-request-context-helper-functions-for-rls-policies.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`A-CMD-008`](a-cmd-008-implement-database-command-register-principal.md), [`A-CMD-009`](a-cmd-009-implement-database-command-transition-principal.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
 **Canonical source:** `§21.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2428: ### 21.1 Request context
-> L2429: 
+> L2429:
 > L2430: Every API command starts a transaction and invokes a trusted
 > L2431: `begin_request(...)` function with:
-> L2432: 
+> L2432:
 > L2433: - tenant;
 > L2434: - principal;
 > L2435: - request and correlation IDs;
 > L2436: - optional current attempt ID and token.
-> L2437: 
+> L2437:
 > L2438: The function validates active identity and membership, verifies the attempt, and
 > L2439: sets transaction-local context. Missing or invalid context fails closed.
-> L2440: 
+> L2440:
 
 ## Scope
 
@@ -44,14 +44,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Missing, inactive, or mismatched identity fails closed before a command runs.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -87,7 +85,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

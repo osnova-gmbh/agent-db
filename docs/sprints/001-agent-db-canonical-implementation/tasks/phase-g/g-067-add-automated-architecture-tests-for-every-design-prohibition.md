@@ -8,7 +8,7 @@
 **Dependencies:** [`G-065`](g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md)  
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§37`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3774: ## 37. Design prohibitions
-> L3775: 
+> L3775:
 > L3776: AgentDb must not:
-> L3777: 
+> L3777:
 > L3778: - collapse a case into one execution or queue job;
 > L3779: - store tenant business state only in prompts, files, or generic JSON;
 > L3780: - turn every database row into an object;
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3794: - fabricate migration history;
 > L3795: - silently apply learnings or schema changes;
 > L3796: - equate a user-facing case with a permanent agent identity.
-> L3797: 
+> L3797:
 
 ## Scope
 
@@ -54,7 +54,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add automated architecture tests for every design prohibition.
 - The focused validation needed to prove: All nineteen prohibitions in §37 have a static, migration, permission, contract, or integration guard.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -122,7 +121,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-PRO-017`](g-pro-017-enforce-prohibition-17-agentdb-must-not-fabricate-migration-history.md)
 - [`E-PRO-018`](../phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md)
 - [`B-PRO-019`](../phase-b/b-pro-019-enforce-prohibition-19-agentdb-must-not-equate-a-user-facing-case-with-a.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-075`](../phase-a/a-075-create-tenant-audit-stream-with-ordered-positions-and-hash-chain-fields.md), [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)  
 **Unlocks:** [`D-049`](d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)  
 **Canonical source:** `§10.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L920: ### 10.4 Immutability
-> L921: 
+> L921:
 > L922: Events, stream positions, state versions, decisions, finalized evaluations,
 > L923: published artifacts, action evidence, event-object links, event-relationship
 > L924: assertions, and audit records:
-> L925: 
+> L925:
 > L926: - have no application `UPDATE` or general `DELETE` grant;
 > L927: - reject mutation through triggers owned by a non-runtime role;
 > L928: - are corrected only by superseding records and correction events;
 > L929: - include canonical hashes;
 > L930: - are anchored to externally signed or write-once storage at the cadence required
-> L931:   by the tenant integrity profile.
-> L932: 
+> L931: by the tenant integrity profile.
+> L932:
 > L933: Canonical event encoding is versioned. The baseline uses RFC 8785 JSON
 > L934: canonicalization and SHA-256 with an explicit AgentDb domain separator. The
 > L935: event `record_hash` commits the immutable envelope, canonical payload or payload
@@ -42,26 +42,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L937: that event. A stream
 > L938: hash commits its stream ID, sequence, event record hash, and previous stream
 > L939: hash. Algorithm and encoding version are stored with every hash and anchor.
-> L940: 
+> L940:
 > L941: A hash chain detects tampering only when a trusted anchor is retained outside the
 > L942: mutable database. AgentDb must not claim cryptographic tamper-proofing from an
 > L943: unanchored database hash alone.
-> L944: 
+> L944:
 > L945: Production profiles must anchor case, execution, and tenant-audit stream roots.
 > L946: Local/test profiles may disable external anchoring only when the capability and
 > L947: resulting assurance reduction are reported explicitly by health and verification
 > L948: commands.
-> L949: 
+> L949:
 > L950: `audit_events` is an immutable event extension containing effective and
 > L951: authenticated principal, service/database role, operation, target resources,
 > L952: outcome, request/correlation/client metadata, policy evaluation references,
 > L953: before/after commitments where permitted, and record hash.
-> L954: 
+> L954:
 > L955: `integrity_anchors` records stream/audit scope, inclusive sequence or time range,
 > L956: encoding/hash algorithm, Merkle or stream root, signer and key version,
 > L957: signature, write-once external locator, anchor time, and latest verification
 > L958: state. Anchor keys are external to the database.
-> L959: 
+> L959:
 > L960: Retention deletion is performed only by a separately owned, bounded, audited
 > L961: function after legal-hold and retention checks. Deletion itself emits an audit
 > L962: record and leaves the permitted tombstone or aggregate proof. A stream envelope
@@ -72,7 +72,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L967: retention overlay marks an artifact unavailable. If law requires envelope
 > L968: deletion, a signed retention manifest records the removed range so chain
 > L969: verification reports an authorized gap rather than silently appearing intact.
-> L970: 
+> L970:
 
 ## Scope
 
@@ -81,7 +81,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `integrity_anchors` with scope/range, encoding, root, signer/key, signature, write-once locator, and verification state.
 - The focused validation needed to prove: Anchor key is external and every stored anchor verifies independently.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -129,7 +128,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-001`](d-db-001-implement-canonical-schema-object-integrity-anchors-external-hash-chain.md)
-
 
 ## Parallelization and file ownership
 

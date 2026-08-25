@@ -9,7 +9,7 @@
 **Unlocks:** [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md)  
 **Canonical source:** `§33.8`; canonical lines 3579–3581  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md)  
+**Parent verification/gate:** [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md)
 
 ## Objective
 
@@ -24,8 +24,8 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3579: - Execution-mode grants cannot propose schema changes; schema-planning grants
-> L3580:   cannot perform business actions or production DDL, and checkpoints cannot
-> L3581:   switch modes.
+> L3580: cannot perform business actions or production DDL, and checkpoints cannot
+> L3581: switch modes.
 
 ## Scope
 
@@ -35,14 +35,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Execution-mode grants cannot propose schema changes; schema-planning grants cannot perform business actions or production DDL, and checkpoints cannot switch modes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

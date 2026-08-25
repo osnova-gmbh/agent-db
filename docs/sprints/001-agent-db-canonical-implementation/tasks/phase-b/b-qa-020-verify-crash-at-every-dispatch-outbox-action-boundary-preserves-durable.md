@@ -9,7 +9,7 @@
 **Unlocks:** [`B-076`](b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md)  
 **Canonical source:** `§33.5`; canonical lines 3531–3534  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-076`](b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md)  
+**Parent verification/gate:** [`B-076`](b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3531: - Crash at every dispatch/outbox/action boundary preserves durable recovery
-> L3532:   evidence and never blindly redispatches a non-idempotent effect. Where the
-> L3533:   provider offers neither idempotency nor status lookup, the action remains
-> L3534:   `unknown`/requires attention rather than claiming automatic convergence.
+> L3532: evidence and never blindly redispatches a non-idempotent effect. Where the
+> L3533: provider offers neither idempotency nor status lookup, the action remains
+> L3534: `unknown`/requires attention rather than claiming automatic convergence.
 
 ## Scope
 
@@ -36,14 +36,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Crash at every dispatch/outbox/action boundary preserves durable recovery evidence and never blindly redispatches a non-idempotent effect. Where the provider offers neither idempotency nor status lookup, the action remains `unknown`/requires attention rather than claiming automatic convergence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -81,7 +79,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

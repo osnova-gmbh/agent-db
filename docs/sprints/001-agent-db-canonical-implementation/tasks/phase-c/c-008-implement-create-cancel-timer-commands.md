@@ -8,7 +8,7 @@
 **Dependencies:** [`C-006`](c-006-create-durable-one-occurrence-timers.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§23.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2763: ### 23.4 Tasks and work
-> L2764: 
+> L2764:
 > L2765: - `create_task`, `add_task_dependency`, `transition_task`;
 > L2766: - `assign_task`, `accept_task_assignment`, `release_task_assignment`;
 > L2767: - `create_work_item`, `dispatch_work`;
@@ -32,7 +32,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2770: - `inspect_dead_letters`, `authorize_redrive`;
 > L2771: - `create_schedule`, `revise_schedule`, `disable_schedule`;
 > L2772: - `create_timer`, `cancel_timer`.
-> L2773: 
+> L2773:
 
 ## Scope
 
@@ -42,14 +42,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Cancellation and repeated creation are idempotent.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -83,7 +81,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-010`](a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md), [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`A-089`](a-089-implement-coordinator-health-readiness-for-core-queue-pool-and-maintenan.md)  
 **Unlocks:** [`A-093`](a-093-add-immutable-event-attribution-correction-audit-and-migration-checksum.md), [`A-DEC-001`](a-dec-001-guard-resolved-decision-1-postgresql-17-is-the-canonical-shared-backend.md), [`A-DEC-002`](a-dec-002-guard-resolved-decision-2-agent-core-plus-one-governed-domain-schema-per.md), [`A-DEC-003`](a-dec-003-guard-resolved-decision-3-tenant-and-organization-are-distinct-concepts.md), [`A-DEC-004`](a-dec-004-guard-resolved-decision-4-agent-specific-canonical-schemas-are-prohibite.md), [`A-DEC-005`](a-dec-005-guard-resolved-decision-5-important-entities-use-a-selective-object-regi.md), [`A-DEC-009`](a-dec-009-guard-resolved-decision-9-current-projections-are-mutable-historical-fac.md), [`A-NFR-010`](a-nfr-010-measure-and-prove-nfr-010-maintainability-forward-only-checksummed-migra.md), [`A-PRO-002`](a-pro-002-enforce-prohibition-2-agentdb-must-not-store-tenant-business-state-only.md), [`A-PRO-003`](a-pro-003-enforce-prohibition-3-agentdb-must-not-turn-every-database-row-into-an-o.md), [`A-PRO-004`](a-pro-004-enforce-prohibition-4-agentdb-must-not-use-the-object-registry-as-eav.md), [`A-PRO-005`](a-pro-005-enforce-prohibition-5-agentdb-must-not-treat-events-as-mutable-state-row.md), [`A-PRO-006`](a-pro-006-enforce-prohibition-6-agentdb-must-not-claim-exactly-once-external-effec.md), [`A-PRO-007`](a-pro-007-enforce-prohibition-7-agentdb-must-not-replay-historical-side-effects.md), [`A-PRO-008`](a-pro-008-enforce-prohibition-8-agentdb-must-not-accept-arbitrary-unattributed-eve.md), [`A-PRO-009`](a-pro-009-enforce-prohibition-9-agentdb-must-not-trust-source-timestamps-for-strea.md), [`A-PRO-010`](a-pro-010-enforce-prohibition-10-agentdb-must-not-trust-caller-supplied-tenant-ide.md), [`B-077`](../phase-b/b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§§32 NFR-002, 34 Phase A`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,133 +23,133 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3411: ## 32. Nonfunctional requirements
-> L3412: 
+> L3412:
 > L3413: - **NFR-001 Security:** least privilege, fail-closed authorization, audited
-> L3414:   privilege use, secret redaction, and tenant-negative tests.
+> L3414: privilege use, secret redaction, and tenant-negative tests.
 > L3415: - **NFR-002 Durability:** committed canonical state survives process, worker,
-> L3416:   queue, runtime, and deployment restart.
+> L3416: queue, runtime, and deployment restart.
 > L3417: - **NFR-003 Integrity:** constraints, hashes, idempotency, fencing, and
-> L3418:   reconciliation prevent silent contradiction.
+> L3418: reconciliation prevent silent contradiction.
 > L3419: - **NFR-004 Availability:** no long-running case requires one long-lived process
-> L3420:   or lease.
+> L3420: or lease.
 > L3421: - **NFR-005 Scalability:** indexes and bounded commands support tenant, case,
-> L3422:   queue, and time access paths; large bodies are externalized.
+> L3422: queue, and time access paths; large bodies are externalized.
 > L3423: - **NFR-006 Reproducibility:** agent, model, tool, policy, schema, context,
-> L3424:   evidence, and code versions are attributable.
+> L3424: evidence, and code versions are attributable.
 > L3425: - **NFR-007 Explainability:** accepted outcomes can be traced through events,
-> L3426:   evidence, decisions, and policies.
+> L3426: evidence, decisions, and policies.
 > L3427: - **NFR-008 Privacy:** purpose, classification, retention, redaction, export, and
-> L3428:   deletion are explicit and testable.
+> L3428: deletion are explicit and testable.
 > L3429: - **NFR-009 Portability:** the HTTP/SDK contract is language-neutral; PostgreSQL
-> L3430:   is the canonical shared backend.
+> L3430: is the canonical shared backend.
 > L3431: - **NFR-010 Maintainability:** forward-only checksummed migrations and generated
-> L3432:   contracts prevent schema/API drift.
+> L3432: contracts prevent schema/API drift.
 > L3433: - **NFR-011 Observability:** failures, waits, stale work, ambiguity, security,
-> L3434:   and migration drift are measurable.
+> L3434: and migration drift are measurable.
 > L3435: - **NFR-012 Recovery:** documented RPO/RTO and tested restore/reconciliation.
-> L3436: 
+> L3436:
 > L3610: ## 34. Delivery roadmap
-> L3611: 
+> L3611:
 > L3612: This is the scope-complete target draft. Delivery is phased to reduce risk, not
 > L3613: to create alternate architectures. A spike that changes a normative identity,
 > L3614: invariant, lifecycle, or boundary must update this document in place before
 > L3615: implementation.
-> L3616: 
+> L3616:
 > L3617: ### Phase A — executable foundation
-> L3618: 
+> L3618:
 > L3619: Deliver:
-> L3620: 
+> L3620:
 > L3621: - PostgreSQL image, roles, migrations, `agent_core`, forced RLS;
 > L3622: - API/coordinator skeleton and generated contract;
 > L3623: - tenants, principals, agents/versions, capabilities/tools;
 > L3624: - objects, object types, organizations, and workspaces;
 > L3625: - events, object attribution, audit, inbox/outbox/idempotency;
 > L3626: - standalone Compose and security baseline.
-> L3627: 
+> L3627:
 > L3628: Gate: two-tenant isolation, immutable events, identity mapping, migration
 > L3629: checksum, and restart tests pass.
-> L3630: 
+> L3630:
 > L3631: ### Phase B — cases and shared work
-> L3632: 
+> L3632:
 > L3633: Deliver:
-> L3634: 
+> L3634:
 > L3635: - case types, case objects, state versions, streams, participants, permissions;
 > L3636: - tasks, dependencies, work, dispatches, attempts;
 > L3637: - verified pinned `pg-boss` adapter;
 > L3638: - claim/heartbeat/park/settlement and runtime adapter;
 > L3639: - explicit completion/reopen.
-> L3640: 
+> L3640:
 > L3641: Gate: concurrent/crash suite and a complete case/work/execution path pass.
-> L3642: 
+> L3642:
 > L3643: ### Phase C — long-running coordination
-> L3644: 
+> L3644:
 > L3645: Deliver:
-> L3646: 
+> L3646:
 > L3647: - waits, signals, timers, schedules;
 > L3648: - attention, decisions, handoffs, communications;
 > L3649: - checkpoints and safe resume;
 > L3650: - state machines, requirements, policies, and preferences;
 > L3651: - six-month virtual-time scenario.
-> L3652: 
+> L3652:
 > L3653: Gate: no active resource during waits, stale-worker fencing on every command,
 > L3654: and reproducible timeline.
-> L3655: 
+> L3655:
 > L3656: ### Phase D — safe effects, context, and evidence
-> L3657: 
+> L3657:
 > L3658: Deliver:
-> L3659: 
+> L3659:
 > L3660: - action intent/attempt/reconciliation/compensation;
 > L3661: - artifacts and object storage;
 > L3662: - context items/links/manifests/compiled snapshots;
 > L3663: - evaluations and golden cases;
 > L3664: - integrity anchors.
-> L3665: 
+> L3665:
 > L3666: Gate: ambiguous-provider, compensation, context reproduction, and complete-case
 > L3667: evaluation scenarios pass.
-> L3668: 
+> L3668:
 > L3669: ### Phase E — domain platform
-> L3670: 
+> L3670:
 > L3671: Deliver:
-> L3672: 
+> L3672:
 > L3673: - semantic catalog;
 > L3674: - signed module installation;
 > L3675: - initial identity/contact and procurement/service module;
 > L3676: - ingestion/staging;
 > L3677: - derived analytics and process mining;
 > L3678: - learnings.
-> L3679: 
+> L3679:
 > L3680: Gate: typed object module, catalog consistency, raw-data reconciliation, and
 > L3681: derived-data isolation pass.
-> L3682: 
+> L3682:
 > L3683: ### Phase F — governed evolution
-> L3684: 
+> L3684:
 > L3685: Deliver:
-> L3686: 
+> L3686:
 > L3687: - scratch environments;
 > L3688: - schema requests/revisions/operations;
 > L3689: - database judge and policy engine;
 > L3690: - restricted migration executor;
 > L3691: - expand/backfill/contract orchestration.
-> L3692: 
+> L3692:
 > L3693: Gate: agent-proposed safe change reaches production only after deterministic
 > L3694: validation and approval; unsafe changes fail.
-> L3695: 
+> L3695:
 > L3696: ### Phase G — hosted migration and hardening
-> L3697: 
+> L3697:
 > L3698: Deliver:
-> L3699: 
+> L3699:
 > L3700: - Cogit lifecycle synchronization and legacy facade;
 > L3701: - backfill, shadow comparison, and tenant cutover;
 > L3702: - Factory module/API integration;
 > L3703: - production backup/restore, retention, performance, and compliance profiles.
-> L3704: 
+> L3704:
 > L3705: Gate: canary tenant, reconciliation window, security review, restore drill, and
 > L3706: operational SLOs pass.
-> L3707: 
+> L3707:
 > L3708: ### First vertical implementation
-> L3709: 
+> L3709:
 > L3710: The first executable slice must:
-> L3711: 
+> L3711:
 > L3712: 1. start the deployment;
 > L3713: 2. migrate and seed catalogs;
 > L3714: 3. authenticate one tenant agent;
@@ -162,7 +162,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3721: 10. evaluate completion and explicitly complete the case;
 > L3722: 11. restart every service and verify the immutable timeline;
 > L3723: 12. prove another tenant cannot observe or alter anything.
-> L3724: 
+> L3724:
 
 ## Scope
 
@@ -172,14 +172,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Restart preserves committed identity, event, outbox, and migration history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -217,7 +215,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

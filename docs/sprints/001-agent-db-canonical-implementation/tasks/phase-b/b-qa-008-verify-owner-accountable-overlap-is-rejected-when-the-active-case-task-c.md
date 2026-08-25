@@ -9,7 +9,7 @@
 **Unlocks:** [`B-072`](b-072-test-singular-plural-owner-and-accountable-overlap-policies.md)  
 **Canonical source:** `§33.3`; canonical lines 3486–3489  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-072`](b-072-test-singular-plural-owner-and-accountable-overlap-policies.md)  
+**Parent verification/gate:** [`B-072`](b-072-test-singular-plural-owner-and-accountable-overlap-policies.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3486: - Owner/accountable overlap is rejected when the active case/task contract is
-> L3487:   singular. When plural responsibility is explicitly enabled, overlap is
-> L3488:   bounded by policy and the singular projection is unavailable rather than
-> L3489:   choosing arbitrarily.
+> L3487: singular. When plural responsibility is explicitly enabled, overlap is
+> L3488: bounded by policy and the singular projection is unavailable rather than
+> L3489: choosing arbitrarily.
 
 ## Scope
 
@@ -36,14 +36,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Owner/accountable overlap is rejected when the active case/task contract is singular. When plural responsibility is explicitly enabled, overlap is bounded by policy and the singular projection is unavailable rather than choosing arbitrarily.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -78,7 +76,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

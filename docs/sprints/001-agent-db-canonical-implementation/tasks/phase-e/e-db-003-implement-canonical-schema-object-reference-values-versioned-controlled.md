@@ -9,7 +9,7 @@
 **Unlocks:** [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§18.4; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md)  
+**Parent verification/gate:** [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md)
 
 ## Objective
 
@@ -24,14 +24,14 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1986: ### 18.4 Reference sets
-> L1987: 
+> L1987:
 > L1988: `reference_sets` and immutable `reference_values` provide versioned controlled
 > L1989: vocabularies with stable keys, labels, validity, provenance, tenant override
 > L1990: policy, and replacement links. Domain foreign keys reference stable values;
 > L1991: free-text labels do not become authorization or lifecycle keys.
-> L1992: 
+> L1992:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -55,14 +55,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `reference_values` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -97,7 +95,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

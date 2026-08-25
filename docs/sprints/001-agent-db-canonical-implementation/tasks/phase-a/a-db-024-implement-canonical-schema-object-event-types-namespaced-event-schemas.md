@@ -9,7 +9,7 @@
 **Unlocks:** [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§10.1; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
+**Parent verification/gate:** [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)
 
 ## Objective
 
@@ -24,11 +24,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L815: ### 10.1 Event model
-> L816: 
+> L816:
 > L817: AgentDb uses one immutable event envelope with explicit stream membership.
-> L818: 
+> L818:
 > L819: `events` contains:
-> L820: 
+> L820:
 > L821: - `id uuid`;
 > L822: - `tenant_id`;
 > L823: - `event_type_id` and namespaced event name;
@@ -41,15 +41,15 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L830: - bounded payload or payload artifact reference;
 > L831: - canonical payload hash and record hash;
 > L832: - exact classification-profile and retention-profile versions.
-> L833: 
+> L833:
 > L834: `occurred_at` is informational ordering. Source clocks are not trusted to define
 > L835: case or execution order.
-> L836: 
+> L836:
 > L837: `event_types` records namespace, schema version, payload schema, owner, allowed
 > L838: categories, retention class, and lifecycle.
-> L839: 
+> L839:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -65,7 +65,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `event_types` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -118,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

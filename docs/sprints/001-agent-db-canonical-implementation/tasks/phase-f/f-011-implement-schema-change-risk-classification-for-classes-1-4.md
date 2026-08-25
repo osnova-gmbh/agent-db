@@ -8,7 +8,7 @@
 **Dependencies:** [`F-005`](f-005-create-ordered-typed-schema-change-operations.md)  
 **Unlocks:** [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-014`](f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md), [`F-031`](f-031-test-scratch-isolation-and-unsafe-protected-rls-destructive-judge-reject.md), [`F-QA-003`](f-qa-003-verify-scratch-changes-cannot-reach-production-directly.md), [`F-QA-004`](f-qa-004-verify-unsafe-protected-rls-destructive-operations-are-rejected-by-the-j.md)  
 **Canonical source:** `§18.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,29 +23,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2062: ### 18.7 Change risk
-> L2063: 
+> L2063:
 > L2064: - **Class 1 — semantically safe additive:** nullable column or new isolated
-> L2065:   table; operational impact is scored separately.
+> L2065: table; operational impact is scored separately.
 > L2066: - **Class 2 — constrained additive:** non-null data with backfill, new invariant,
-> L2067:   new object registration.
+> L2067: new object registration.
 > L2068: - **Class 3 — breaking:** rename, type change, contract removal, destructive
-> L2069:   backfill.
+> L2069: backfill.
 > L2070: - **Class 4 — restricted:** security/RLS/ownership change, protected schema,
-> L2071:   unbounded dynamic SQL, extension, or destructive data operation.
-> L2072: 
+> L2071: unbounded dynamic SQL, extension, or destructive data operation.
+> L2072:
 > L2073: Class 1 may receive policy approval after complete automated validation.
 > L2074: Classes 2–4 require progressively stronger review. Class 4 platform changes
 > L2075: remain signed release migrations rather than tenant agent changes.
-> L2076: 
+> L2076:
 > L2077: An index is not automatically low risk merely because it is semantically
 > L2078: additive. Validation estimates lock duration, scan/runtime, disk and WAL growth,
 > L2079: replication lag, and cancellation behavior. Large changes require an online
 > L2080: strategy, explicit resource thresholds, observation, and recovery plan.
-> L2081: 
+> L2081:
 > L2082: Production migrations use expand/backfill/validate/contract. Forward fix or
 > L2083: restore is the recovery model; a nominal down migration is not proof of safe
 > L2084: rollback.
-> L2085: 
+> L2085:
 
 ## Scope
 
@@ -55,14 +55,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every typed operation gets semantic and operational risk; Class 4 tenant execution is rejected.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -98,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

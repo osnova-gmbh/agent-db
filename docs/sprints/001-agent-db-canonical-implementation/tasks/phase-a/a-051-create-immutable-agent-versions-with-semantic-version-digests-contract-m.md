@@ -8,7 +8,7 @@
 **Dependencies:** [`A-050`](a-050-create-agents-with-one-immutable-same-tenant-agent-principal-binding.md)  
 **Unlocks:** [`A-052`](a-052-implement-register-agent-publish-agent-version-and-retire-agent-version.md), [`A-CMD-010`](a-cmd-010-implement-database-command-register-agent.md), [`A-CMD-011`](a-cmd-011-implement-database-command-publish-agent-version.md), [`A-CMD-012`](a-cmd-012-implement-database-command-retire-agent-version.md), [`A-FR-004`](a-fr-004-trace-and-prove-fr-004-register-immutable-agent-and-tool-versions.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-DB-018`](../phase-b/b-db-018-implement-canonical-schema-object-executions-agent-loop-run-projection.md), [`D-044`](../phase-d/d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`D-DB-012`](../phase-d/d-db-012-implement-canonical-schema-object-evaluations-versioned-evidence-based-a.md)  
 **Canonical source:** `§7.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L447: ### 7.5 Agents and versions
-> L448: 
+> L448:
 > L449: `agents` is the stable logical agent identity and contains `id`, `tenant_id`,
 > L450: and `principal_id`. `(tenant_id, principal_id)` is unique, and a
 > L451: tenant-preserving foreign key binds the agent to exactly one principal whose
@@ -31,29 +31,29 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L453: one principal. Active/suspended/revoked status is checked at every command and
 > L454: claim; suspension removes authority without invalidating historical attribution
 > L455: or foreign keys.
-> L456: 
+> L456:
 > L457: `agent_versions` is immutable after publication and records:
-> L458: 
+> L458:
 > L459: - semantic version;
 > L460: - code digest;
 > L461: - model/runtime policy references;
 > L462: - runtime contract version;
 > L463: - manifest and capability requirements;
 > L464: - publication and retirement timestamps.
-> L465: 
+> L465:
 > L466: Executions reference the exact agent version. Replacing an agent version never
 > L467: changes historical attribution and never destroys a case.
-> L468: 
+> L468:
 > L469: `capability_grants` grants a principal or agent a namespaced capability within an
 > L470: explicit tenant, organization, workspace, object, case, or tool scope. It
 > L471: records grantor, policy version, validity, use/quota limits, delegation policy,
 > L472: and revocation. Agent/version manifests declare capability requirements; they
 > L473: never confer authority.
-> L474: 
+> L474:
 > L475: An execution or attempt carrying principal, agent, and agent-version IDs must
 > L476: prove through composite foreign keys and command validation that all three
 > L477: belong to the same tenant and binding.
-> L478: 
+> L478:
 
 ## Scope
 
@@ -62,7 +62,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `agent_versions` with semantic version, digests, contract, manifest, capability requirements, and lifecycle.
 - The focused validation needed to prove: Published fields cannot mutate and retirement preserves historical references.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -112,7 +111,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-012`](a-db-012-implement-canonical-schema-object-agent-versions-immutable-executable-co.md)
-
 
 ## Parallelization and file ownership
 

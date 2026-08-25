@@ -8,7 +8,7 @@
 **Dependencies:** [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`B-006`](../phase-b/b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md)  
 **Unlocks:** [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md), [`C-048`](c-048-run-and-record-the-phase-c-gate.md), [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md)  
 **Canonical source:** `§10.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1003: ### 10.6 Event ingestion
-> L1004: 
+> L1004:
 > L1005: At-least-once submission is deduplicated by
 > L1006: `(tenant_id, source_system, source_event_id)` or a scoped idempotency key.
 > L1007: External clients do not receive a general ability to append arbitrary case
 > L1008: facts. They invoke typed commands or `ingest_signal`; those operations validate
 > L1009: authority and emit attributed events.
-> L1010: 
+> L1010:
 > L1011: Email, upload, API, webhook, chat, schedule, provider callback, and human UI
 > L1012: entry points use the same versioned case-resolution rules and source/object
 > L1013: identity map. They update one existing canonical case when they concern the same
 > L1014: business lifecycle; they must not create channel-specific realities. Ambiguous
 > L1015: resolution is quarantined or sent to attention rather than silently creating a
 > L1016: second case.
-> L1017: 
+> L1017:
 
 ## Scope
 
@@ -46,14 +46,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every ingress path uses the same idempotent source/object/case resolution; ambiguity quarantines or creates attention instead of duplicating a case.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -89,7 +87,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

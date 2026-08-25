@@ -8,7 +8,7 @@
 **Dependencies:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md)  
 **Unlocks:** [`B-043`](b-043-implement-server-derived-internal-routing-from-authenticated-tenant-capa.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Canonical source:** `§§25.2, 36.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,17 +23,17 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2977: ### 25.2 Queue topology
-> L2978: 
+> L2978:
 > L2979: Queues are partitioned by capability/risk/priority according to measured scale,
 > L2980: with authenticated tenant isolation as a hard constraint. A physical queue may
 > L2981: be shared across tenants only behind the trusted broker described in the claim
 > L2982: protocol; an ordinary tenant worker never fetches from it directly. Otherwise,
 > L2983: the internal route is tenant-and-capability scoped. Every job carries opaque
 > L2984: work and dispatch IDs, not bulk business payload.
-> L2985: 
+> L2985:
 > L2986: Queue policies define retry, backoff, dead letter, expiry, concurrency, and
 > L2987: retention. Semantic attempt policy remains in AgentDb.
-> L2988: 
+> L2988:
 > L3763: 2. Measure queue topology at expected hosted tenant/capability counts.
 
 ## Scope
@@ -44,14 +44,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Results select a bounded topology and record queue count, latency, and isolation evidence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -87,7 +85,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

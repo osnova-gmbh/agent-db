@@ -8,7 +8,7 @@
 **Dependencies:** [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`G-002`](../phase-g/g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)  
 **Canonical source:** `§24.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2866: ### 24.3 Errors
-> L2867: 
+> L2867:
 > L2868: Errors include stable code, message, correlation ID, retryability, and structured
 > L2869: details. Required classes include:
-> L2870: 
+> L2870:
 > L2871: - `authentication_required`;
 > L2872: - `permission_denied`;
 > L2873: - `tenant_scope_violation`;
@@ -42,9 +42,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2883: - `capability_not_installed`;
 > L2884: - `validation_failed`;
 > L2885: - `rate_limited`.
-> L2886: 
+> L2886:
 > L2887: Authorization failures must not leak cross-tenant existence.
-> L2888: 
+> L2888:
 
 ## Scope
 
@@ -54,14 +54,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every required error class has a fixture and authorization errors do not leak existence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -94,7 +92,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md)  
 **Unlocks:** [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`G-059`](../phase-g/g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-QA-026`](../phase-g/g-qa-026-verify-backup-restore-reconstructs-db-object-store-references-and-queue.md), [`G-QA-027`](../phase-g/g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md), [`G-QA-028`](../phase-g/g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md), [`G-QA-029`](../phase-g/g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)  
 **Canonical source:** `§§28.3, 29.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -36,18 +36,18 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 > L3247: ### 29.1 Health and readiness
-> L3248: 
+> L3248:
 > L3249: API readiness requires database connectivity, compatible schema version,
 > L3250: required extensions, and command access. Coordinator readiness additionally
 > L3251: requires queue and maintenance locks. Dependency status reports queue, object
 > L3252: store, and telemetry without secret details.
-> L3253: 
+> L3253:
 
 ## Scope
 
@@ -57,14 +57,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Missing migration or extension makes readiness fail and performs no privileged write.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -99,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

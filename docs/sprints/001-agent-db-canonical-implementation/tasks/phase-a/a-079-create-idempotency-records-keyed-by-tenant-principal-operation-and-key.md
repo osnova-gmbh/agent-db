@@ -8,7 +8,7 @@
 **Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§21.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,14 +23,14 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2499: ### 21.4 Idempotency
-> L2500: 
+> L2500:
 > L2501: `idempotency_records` is keyed by tenant, principal, operation, and key. It
 > L2502: stores request hash, response or resource reference, and expiry. Reusing a key
 > L2503: with a different request hash is a conflict.
-> L2504: 
+> L2504:
 > L2505: All inbound signals, queue dispatches, actions, communications, and migration
 > L2506: messages use stable idempotency or source keys.
-> L2507: 
+> L2507:
 
 ## Scope
 
@@ -39,7 +39,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `idempotency_records` keyed by tenant, principal, operation, and key.
 - The focused validation needed to prove: Same request returns the recorded result; different request hash returns `idempotency_conflict`.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -88,7 +87,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-037`](a-db-037-implement-canonical-schema-object-idempotency-records-api-command-retry.md)
-
 
 ## Parallelization and file ownership
 

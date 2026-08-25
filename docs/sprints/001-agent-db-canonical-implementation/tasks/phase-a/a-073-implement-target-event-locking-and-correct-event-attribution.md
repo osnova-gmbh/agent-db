@@ -8,7 +8,7 @@
 **Dependencies:** [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)  
 **Unlocks:** [`A-093`](a-093-add-immutable-event-attribution-correction-audit-and-migration-checksum.md), [`D-052`](../phase-d/d-052-test-immutable-event-attribution-relationship-mutation-denial-and-correc.md), [`D-FR-012`](../phase-d/d-fr-012-trace-and-prove-fr-012-allocate-authoritative-per-case-and-per-execution.md), [`D-QA-001`](../phase-d/d-qa-001-verify-attempts-to-update-delete-immutable-records-fail-under-every-runt.md), [`D-QA-002`](../phase-d/d-qa-002-verify-attempts-to-mutate-event-attribution-or-relationship-assertions-f.md), [`D-QA-004`](../phase-d/d-qa-004-verify-multi-object-event-attribution-is-queryable.md), [`D-QA-007`](../phase-d/d-qa-007-verify-corrections-append-rather-than-mutate.md)  
 **Canonical source:** `§10.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,26 +23,26 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L840: ### 10.2 Multi-object attribution
-> L841: 
+> L841:
 > L842: `event_objects` is an immutable attribution-assertion ledger:
-> L843: 
+> L843:
 > L844: - `assertion_id`, `tenant_id`, `target_event_id`, `object_id`;
 > L845: - role: `primary`, `subject`, `input`, `output`, `context`, `affected`,
-> L846:   `evidence`, or namespaced extension;
+> L846: `evidence`, or namespaced extension;
 > L847: - operation: `add` or `retract`;
 > L848: - `asserted_by_event_id` and optional `supersedes_assertion_id`;
 > L849: - attribution metadata and canonical assertion hash.
-> L850: 
+> L850:
 > L851: One event may concern a case, customer, invoice, task, action, and evaluation
 > L852: without putting nullable foreign keys for every possible domain entity into the
 > L853: event table.
-> L854: 
+> L854:
 > L855: The complete initial `add` set targets and is asserted by the new event, is
 > L856: inserted in the same transaction, and is part of the event's canonical record
 > L857: hash. A later correction event appends an `add` or `retract` assertion targeting
 > L858: the original event and superseding the exact current assertion. It never edits
 > L859: or deletes the original link.
-> L860: 
+> L860:
 > L861: There is one root assertion chain per
 > L862: `(tenant_id, target_event_id, object_id, role)`, and only one assertion may
 > L863: supersede a given assertion. Corrections serialize under a target-event advisory
@@ -50,12 +50,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L865: points to the current terminal assertion. `effective_event_objects` exposes
 > L866: heads whose operation is `add`; event authorization and ordinary timeline
 > L867: queries use this view. Historical/audit queries may inspect the full chain.
-> L868: 
+> L868:
 > L869: Every assertion authored by a correction event is included in that correction
 > L870: event's canonical record hash, and the correction event is appended to every
 > L871: affected case stream plus the tenant audit stream. Only the authorized
 > L872: `correct_event_attribution` command may create correction assertions.
-> L873: 
+> L873:
 > L874: `event_relationships` is reserved for relationships that are not the direct
 > L875: causation edge, such as `correlates_with`, `corrects`, `supersedes`, or an
 > L876: explicitly labeled `inferred_cause`. It records relationship type, provenance,
@@ -63,7 +63,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L878: relationships never replace the producer-recorded causation edge.
 > L879: Every relationship assertion is append-only, has its own canonical hash, and is
 > L880: created by an attributed event.
-> L881: 
+> L881:
 
 ## Scope
 
@@ -72,7 +72,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement target-event locking and `correct_event_attribution`.
 - The focused validation needed to prove: Corrections append add/retract assertions, supersede one head, and never edit the original event/link.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -120,7 +119,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-CMD-023`](a-cmd-023-implement-database-command-correct-event-attribution.md)
-
 
 ## Parallelization and file ownership
 

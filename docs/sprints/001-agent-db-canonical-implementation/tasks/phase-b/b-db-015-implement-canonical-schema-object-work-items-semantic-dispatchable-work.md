@@ -9,7 +9,7 @@
 **Unlocks:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§11.3; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)  
+**Parent verification/gate:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)
 
 ## Objective
 
@@ -24,27 +24,27 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1059: ### 11.3 Work item
-> L1060: 
+> L1060:
 > L1061: A work item is one dispatchable unit for a task:
-> L1062: 
+> L1062:
 > L1063: - `id`, registered as a control object;
 > L1064: - `tenant_id`, `case_id`, `task_id`;
 > L1065: - queue/capability route;
 > L1066: - kind and bounded payload or artifact reference;
 > L1067: - status: `pending`, `available`, `claimed`, `parked`, `succeeded`, `failed`,
-> L1068:   `dead`, `cancelled`;
+> L1068: `dead`, `cancelled`;
 > L1069: - priority, availability, expiry, and deadline;
 > L1070: - max attempts, current attempt number, current attempt ID;
 > L1071: - deduplication and idempotency keys;
 > L1072: - required agent/runtime/tool capabilities;
 > L1073: - exact state-machine and routing/retry-policy versions;
 > L1074: - mutable version and timestamps.
-> L1075: 
+> L1075:
 > L1076: The semantic work item survives queue replacement and may produce several
 > L1077: attempts.
-> L1078: 
+> L1078:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -59,7 +59,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -69,14 +69,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `work_items` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -111,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

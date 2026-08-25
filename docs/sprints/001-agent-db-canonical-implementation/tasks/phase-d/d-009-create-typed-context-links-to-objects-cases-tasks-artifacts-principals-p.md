@@ -8,7 +8,7 @@
 **Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)  
 **Unlocks:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-API-001`](d-api-001-implement-http-resource-v1-context-items.md), [`D-DB-007`](d-db-007-implement-canonical-schema-object-context-manifests-immutable-authorized.md), [`D-DB-008`](d-db-008-implement-canonical-schema-object-context-manifest-items-ordered-exact-i.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md), [`E-040`](../phase-e/e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md)  
 **Canonical source:** `§13.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,16 +23,16 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1324: ### 13.2 Context links
-> L1325: 
+> L1325:
 > L1326: `context_links` associates an item with objects, cases, tasks, artifacts,
 > L1327: principals, policies, or tenant-domain resources using a typed relationship.
 > L1328: Access is the intersection of:
-> L1329: 
+> L1329:
 > L1330: - principal and case/object authorization;
 > L1331: - item classification;
 > L1332: - artifact visibility;
 > L1333: - purpose and retention policy.
-> L1334: 
+> L1334:
 
 ## Scope
 
@@ -41,7 +41,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create typed `context_links` to objects, cases, tasks, artifacts, principals, policies, and domain resources.
 - The focused validation needed to prove: Retrieval applies the intersection of principal, object/case, item, artifact, purpose, and retention access.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -90,7 +89,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-003`](d-db-003-implement-canonical-schema-object-context-links-typed-context-relationsh.md)
-
 
 ## Parallelization and file ownership
 

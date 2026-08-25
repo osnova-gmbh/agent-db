@@ -8,7 +8,7 @@
 **Dependencies:** [`B-038`](../phase-b/b-038-run-the-pg-boss-public-api-spike-for-deterministic-ids-fetch-touch-compl.md), [`B-042`](../phase-b/b-042-benchmark-tenant-capability-risk-priority-queue-topologies-at-expected-s.md), [`C-030`](../phase-c/c-030-spike-and-select-the-bounded-deterministic-policy-guard-expression-engin.md), [`D-001`](../phase-d/d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md), [`D-047`](../phase-d/d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md), [`F-009`](../phase-f/f-009-spike-and-select-tenant-module-migration-runner-and-scratch-isolation-me.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md), [`G-054`](g-054-benchmark-event-audit-partitioning-and-implement-it-only-when-measured-t.md), [`G-071`](g-071-benchmark-integrity-anchor-cadence-independently-from-event-partitioning.md)  
 **Unlocks:** [`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§36`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3756: ## 36. Implementation spikes that do not change the model
-> L3757: 
+> L3757:
 > L3758: These require measurement or vendor verification but do not authorize a second
 > L3759: architecture:
-> L3760: 
+> L3760:
 > L3761: 1. Select and pin the exact `pg-boss` release after public-API and least-grant
-> L3762:    verification.
+> L3762: verification.
 > L3763: 2. Measure queue topology at expected hosted tenant/capability counts.
 > L3764: 3. Choose the bounded deterministic policy/guard expression engine.
 > L3765: 4. Select object storage and envelope-encryption implementation.
@@ -36,10 +36,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3767: 6. Define RPO/RTO and retention profiles.
 > L3768: 7. Benchmark event partitioning and integrity-anchor cadence.
 > L3769: 8. Select the first production domain module and golden case set.
-> L3770: 
+> L3770:
 > L3771: Results update this document's implementation defaults; they do not create
 > L3772: parallel specifications.
-> L3773: 
+> L3773:
 
 ## Scope
 
@@ -49,14 +49,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every spike has an accepted result; no result silently creates a parallel specification.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -89,7 +87,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

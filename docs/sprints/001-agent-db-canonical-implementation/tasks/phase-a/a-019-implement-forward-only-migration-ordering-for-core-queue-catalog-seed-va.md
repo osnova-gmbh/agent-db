@@ -8,7 +8,7 @@
 **Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
 **Unlocks:** [`B-040`](../phase-b/b-040-apply-the-pinned-queue-migration-with-agentdb-queue-migrator-only.md), [`E-010`](../phase-e/e-010-implement-idempotent-install-module.md), [`E-CMD-012`](../phase-e/e-cmd-012-implement-database-command-install-module.md)  
 **Canonical source:** `§28.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -36,11 +36,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 
 ## Scope
 
@@ -50,14 +50,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Empty-database and previous-release upgrade tests produce the same recorded component versions.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -93,7 +91,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

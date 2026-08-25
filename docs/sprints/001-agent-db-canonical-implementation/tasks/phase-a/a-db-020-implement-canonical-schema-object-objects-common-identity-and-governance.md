@@ -9,7 +9,7 @@
 **Unlocks:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§8.3; §20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)  
+**Parent verification/gate:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L544: ### 8.3 `objects`
-> L545: 
+> L545:
 > L546: `objects` is identity and governance metadata only:
-> L547: 
+> L547:
 > L548: - `id uuid`;
 > L549: - `tenant_id uuid`;
 > L550: - `object_type_id uuid`;
@@ -37,50 +37,50 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L555: - exact classification-profile and retention-profile versions;
 > L556: - typed storage locator from the catalog;
 > L557: - `version`, creation, update, and tombstone timestamps.
-> L558: 
+> L558:
 > L559: The typed table owns business state. `objects` must not contain an arbitrary
 > L560: `data jsonb` column. The object ID is reused as the primary key of its typed
 > L561: table whenever the table is cohosted. The registry has a primary key on `id`
 > L562: and unique keys on `(tenant_id, id)` and
 > L563: `(tenant_id, id, object_type_id, object_class)` so typed tables can use
 > L564: tenant- and type-preserving composite foreign keys.
-> L565: 
+> L565:
 > L566: Example:
-> L567: 
-> L568: ```sql
-> L569: CREATE TABLE tenant_t_ab12cd34.customers (
-> L570:     id uuid PRIMARY KEY,
-> L571:     tenant_id uuid NOT NULL,
-> L572:     object_type_id uuid NOT NULL,
-> L573:     object_class text NOT NULL DEFAULT 'business'
-> L574:         CHECK (object_class = 'business'),
-> L575:     customer_number text NOT NULL,
-> L576:     legal_name text NOT NULL,
-> L577:     status text NOT NULL,
-> L578:     version bigint NOT NULL DEFAULT 1,
-> L579:     created_at timestamptz NOT NULL,
-> L580:     updated_at timestamptz NOT NULL,
-> L581:     FOREIGN KEY (tenant_id, id, object_type_id, object_class)
-> L582:         REFERENCES agent_core.objects
-> L583:             (tenant_id, id, object_type_id, object_class),
-> L584:     UNIQUE (tenant_id, customer_number)
-> L585: );
-> L586: ```
-> L587: 
+> L567:
+> L568: `sql
+L569: CREATE TABLE tenant_t_ab12cd34.customers (
+L570:     id uuid PRIMARY KEY,
+L571:     tenant_id uuid NOT NULL,
+L572:     object_type_id uuid NOT NULL,
+L573:     object_class text NOT NULL DEFAULT 'business'
+L574:         CHECK (object_class = 'business'),
+L575:     customer_number text NOT NULL,
+L576:     legal_name text NOT NULL,
+L577:     status text NOT NULL,
+L578:     version bigint NOT NULL DEFAULT 1,
+L579:     created_at timestamptz NOT NULL,
+L580:     updated_at timestamptz NOT NULL,
+L581:     FOREIGN KEY (tenant_id, id, object_type_id, object_class)
+L582:         REFERENCES agent_core.objects
+L583:             (tenant_id, id, object_type_id, object_class),
+L584:     UNIQUE (tenant_id, customer_number)
+L585: );
+L586: `
+> L587:
 > L588: The module migration fixes or constrains the allowed `object_type_id`.
 > L589: Registration and typed-row creation occur through one protected command.
 > L590: Protected constraint triggers verify that the object type is global or belongs
 > L591: to the same tenant, that its declared storage target matches the typed table,
 > L592: and that no second incompatible subtype claims the same object.
-> L593: 
+> L593:
 > L594: `objects` is the authoritative source of an object's workspace and owning
 > L595: organization. If both are present, the organization must match the workspace's
 > L596: organization or an explicit workspace policy must allow the cross-organization
 > L597: scope. Subtype tables and API responses may expose these as read-only joins, not
 > L598: independent authorization-bearing columns.
-> L599: 
+> L599:
 > L2294: ### 20.4 Object and case tables
-> L2295: 
+> L2295:
 > L2296: | Table | Purpose |
 > L2297: | --- | --- |
 > L2298: | `object_types` | Versioned first-class object semantics |
@@ -94,7 +94,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2306: | `case_access_grants` | Bounded case/field/evidence access |
 > L2307: | `object_access_grants` | Bounded non-case object access |
 > L2308: | `case_state_versions` | Immutable case snapshots |
-> L2309: 
+> L2309:
 
 ## Scope
 
@@ -104,14 +104,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `objects` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -146,7 +144,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

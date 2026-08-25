@@ -9,7 +9,7 @@
 **Unlocks:** [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§13.8; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md)  
+**Parent verification/gate:** [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md)
 
 ## Objective
 
@@ -24,23 +24,23 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1459: ### 13.8 Communications
-> L1460: 
+> L1460:
 > L1461: Communications are first-class case history, not merely transient messages.
 > L1462: `communications` contains:
-> L1463: 
+> L1463:
 > L1464: - ID, tenant, case and related objects;
 > L1465: - direction, channel, participants, and external message/thread IDs;
 > L1466: - subject and body artifact;
 > L1467: - status: `draft`, `approved`, `sent`, `delivered`, `failed`, `received`;
 > L1468: - action and provider-attempt references;
 > L1469: - occurred/recorded timestamps and classification.
-> L1470: 
+> L1470:
 > L1471: Sending is an external action. A `sent` projection requires provider evidence or
 > L1472: an explicit reconciled outcome. Draft content and sent content are separate
 > L1473: immutable artifact versions.
-> L1474: 
+> L1474:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -62,7 +62,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -72,14 +72,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `communications` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -114,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

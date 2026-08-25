@@ -8,7 +8,7 @@
 **Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md), [`C-034`](c-034-implement-state-machine-publication-and-deterministic-validation.md), [`B-005`](../phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md)  
 **Unlocks:** [`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§16.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1689: ### 16.3 Transition command
-> L1690: 
+> L1690:
 > L1691: Every transition:
-> L1692: 
+> L1692:
 > L1693: 1. establishes authenticated tenant/principal/attempt context;
 > L1694: 2. locks or compare-and-sets the subject version;
 > L1695: 3. loads the pinned state-machine and policy versions;
@@ -34,10 +34,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1698: 6. appends the immutable transition event and stream position;
 > L1699: 7. creates signals, waits, actions, or outbox entries;
 > L1700: 8. commits atomically.
-> L1701: 
+> L1701:
 > L1702: General workflow-language design is not required. State machines remain a
 > L1703: bounded lifecycle and authorization mechanism.
-> L1704: 
+> L1704:
 
 ## Scope
 
@@ -47,14 +47,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Context, lock/CAS, pinned versions, guard/evidence/idempotency, projection, event, signal/wait/action/outbox commit together.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -93,7 +91,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

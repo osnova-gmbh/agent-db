@@ -8,7 +8,7 @@
 **Dependencies:** [`A-007`](a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
 **Unlocks:** [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
 **Canonical source:** `§§28.1, 28.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,39 +23,39 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3164: ### 28.1 Release bundle
-> L3165: 
+> L3165:
 > L3166: AgentDb ships as a versioned deployment bundle:
-> L3167: 
+> L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
 > L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
-> L3170:   tenant baseline;
+> L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;
 > L3173: - generated OpenAPI and SDK contract fixtures;
 > L3174: - Compose and production deployment examples;
 > L3175: - backup, restore, upgrade, and verification commands;
 > L3176: - security, compatibility, recovery, and migration tests.
-> L3177: 
+> L3177:
 > L3178: It does not ship a prepopulated mutable PostgreSQL data directory.
-> L3179: 
+> L3179:
 > L3180: The pinned extension manifest is:
-> L3181: 
+> L3181:
 > L3182: - baseline approved/required where used by migrations: `pgcrypto`, `citext`,
-> L3183:   `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
+> L3183: `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
 > L3184: - optional profiles: `pgaudit` for compliance and `vector` for derived/context
-> L3185:   search;
+> L3185: search;
 > L3186: - prohibited by default: untrusted procedural languages, arbitrary foreign data
-> L3187:   wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
-> L3188:   routine runtime superuser authority.
-> L3189: 
+> L3187: wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
+> L3188: routine runtime superuser authority.
+> L3189:
 > L3190: Any additional extension requires a signed release decision, version pin,
 > L3191: privilege review, backup/restore test, and updated manifest. Runtime roles cannot
 > L3192: install extensions.
-> L3193: 
+> L3193:
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -66,11 +66,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 
 ## Scope
 
@@ -80,14 +80,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Runtime credentials cannot install extensions; migrator installs only manifest entries.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -121,7 +119,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

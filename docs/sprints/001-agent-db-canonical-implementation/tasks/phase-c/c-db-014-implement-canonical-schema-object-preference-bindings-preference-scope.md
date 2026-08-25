@@ -9,7 +9,7 @@
 **Unlocks:** [`C-028`](c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§15.2; §20.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-028`](c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md)  
+**Parent verification/gate:** [`C-028`](c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md)
 
 ## Objective
 
@@ -24,23 +24,23 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1590: ### 15.2 Preferences
-> L1591: 
+> L1591:
 > L1592: `preferences` contains:
-> L1593: 
+> L1593:
 > L1594: - ID, tenant, namespaced key, version;
 > L1595: - scope: tenant, organization, workspace, object, case type, case, task, agent,
-> L1596:   or communication channel;
+> L1596: or communication channel;
 > L1597: - natural-language guidance and optional structured parameters;
 > L1598: - priority and conflict-resolution rule;
 > L1599: - validity interval and provenance;
 > L1600: - classification and status.
-> L1601: 
+> L1601:
 > L1602: Preferences are selected into context with explicit provenance. They may guide
 > L1603: stochastic choices but cannot authorize a tool, suppress a policy, or override
 > L1604: canonical state.
-> L1605: 
+> L1605:
 > L2369: ### 20.8 Rule and lifecycle tables
-> L2370: 
+> L2370:
 > L2371: | Table | Purpose |
 > L2372: | --- | --- |
 > L2373: | `preferences` | Soft versioned guidance |
@@ -55,7 +55,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2382: | `state_machine_transitions` | Allowed guarded transitions |
 > L2383: | `state_machine_bindings` | Subject lifecycle selection |
 > L2384: | `state_machine_instances` | Module-defined current projections when needed |
-> L2385: 
+> L2385:
 
 ## Scope
 
@@ -65,14 +65,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `preference_bindings` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -107,7 +105,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

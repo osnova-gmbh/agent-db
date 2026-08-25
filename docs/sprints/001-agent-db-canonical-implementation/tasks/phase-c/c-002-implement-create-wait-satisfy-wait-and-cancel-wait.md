@@ -8,7 +8,7 @@
 **Dependencies:** [`C-001`](c-001-implement-wait-condition-lifecycle-behavior-over-the-foundational-wait-c.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
 **Unlocks:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md), [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)  
 **Canonical source:** `§23.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,16 +23,16 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 
 ## Scope
 
@@ -41,7 +41,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `create_wait`, `satisfy_wait`, and `cancel_wait`.
 - The focused validation needed to prove: Commands are fenced when worker-originated, emit events, and dispatch one continuation.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -92,7 +91,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`C-CMD-003`](c-cmd-003-implement-database-command-create-wait.md)
 - [`C-CMD-004`](c-cmd-004-implement-database-command-satisfy-wait.md)
 - [`C-CMD-005`](c-cmd-005-implement-database-command-cancel-wait.md)
-
 
 ## Parallelization and file ownership
 

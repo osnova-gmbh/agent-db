@@ -8,7 +8,7 @@
 **Dependencies:** [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`C-039`](../phase-c/c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md)  
 **Unlocks:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)  
 **Canonical source:** `§18.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2008: ### 18.6 Governed schema-change workflow
-> L2009: 
+> L2009:
 > L2010: AgentDb supports agent-proposed schema evolution without granting runtime DDL.
-> L2011: 
+> L2011:
 > L2012: An agent is always in one explicit mode:
-> L2013: 
+> L2013:
 > L2014: - **execution mode** may read cataloged data and invoke approved commands but
-> L2015:   cannot propose or run DDL;
+> L2015: cannot propose or run DDL;
 > L2016: - **schema-planning mode** may create proposal artifacts and validation
-> L2017:   requests but has no production DDL or business-action capability.
-> L2018: 
+> L2017: requests but has no production DDL or business-action capability.
+> L2018:
 > L2019: Mode changes require a new execution/grant and are recorded as events.
-> L2020: 
+> L2020:
 > L2021: Core records:
-> L2022: 
+> L2022:
 > L2023: - `schema_change_requests`;
 > L2024: - immutable `schema_change_revisions`;
 > L2025: - ordered `schema_change_operations`;
@@ -45,37 +45,37 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2028: - `schema_migration_runs`;
 > L2029: - rollback/recovery plans;
 > L2030: - catalog refresh and verification results.
-> L2031: 
+> L2031:
 > L2032: Every immutable revision is bound to:
-> L2033: 
+> L2033:
 > L2034: - `base_schema_version_id`;
 > L2035: - physical schema and semantic-catalog checksums;
 > L2036: - installed module/dependency versions;
 > L2037: - representative data/statistics snapshot;
 > L2038: - compatibility target set.
-> L2039: 
+> L2039:
 > L2040: Approval is valid only for that base. The executor compare-and-sets the base
 > L2041: version immediately before applying. Any drift invalidates validation and
 > L2042: approval and requires a rebased revision.
-> L2043: 
+> L2043:
 > L2044: Workflow:
-> L2045: 
+> L2045:
 > L2046: 1. A principal or agent creates a request describing the business need.
 > L2047: 2. A revision provides typed operations, forward plan, data migration,
-> L2048:    validation, compatibility, retention, and recovery plan.
+> L2048: validation, compatibility, retention, and recovery plan.
 > L2049: 3. A scratch or isolated validation environment is provisioned.
 > L2050: 4. The database judge performs deterministic safety, semantic compatibility,
-> L2051:    and operational-impact checks.
+> L2051: and operational-impact checks.
 > L2052: 5. Tests run against representative and golden cases.
 > L2053: 6. Required human/policy approvals are recorded.
 > L2054: 7. A restricted migration executor applies the immutable approved revision.
 > L2055: 8. The semantic catalog refreshes and is compared with physical schema.
 > L2056: 9. Post-migration validation runs.
 > L2057: 10. Success or recovery is recorded as immutable governance events.
-> L2058: 
+> L2058:
 > L2059: The runtime agent, database designer, judge, approver, and migration executor are
 > L2060: separate capabilities. No requester can grant itself migration authority.
-> L2061: 
+> L2061:
 
 ## Scope
 
@@ -85,14 +85,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Mode change requires a new execution/grant and checkpoint resume cannot switch mode.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -127,7 +125,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

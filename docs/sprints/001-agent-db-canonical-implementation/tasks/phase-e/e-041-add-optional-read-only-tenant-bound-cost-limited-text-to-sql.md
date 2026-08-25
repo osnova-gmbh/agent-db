@@ -8,7 +8,7 @@
 **Dependencies:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3310: ## 30. Advanced optional capabilities
-> L3311: 
+> L3311:
 > L3312: These capabilities extend the canonical model without changing its authority:
-> L3313: 
+> L3313:
 > L3314: - hybrid full-text/vector context retrieval over authorized context and
-> L3315:   artifacts;
+> L3315: artifacts;
 > L3316: - safe text-to-SQL through read-only, tenant-bound, cost-limited query plans;
 > L3317: - dynamic interface descriptors generated from semantic catalog and policy;
 > L3318: - graph projections for relationship exploration and process mining;
 > L3319: - automated derived-dataset design under analytics-only permissions;
 > L3320: - experiments comparing agent/model/tool/policy/schema versions;
 > L3321: - knowledge and learning modules behind stable capability errors when absent.
-> L3322: 
+> L3322:
 > L3323: Text-to-SQL never receives write authority or unbounded query execution.
 > L3324: Generated interfaces do not define authorization. Vector and graph indexes are
 > L3325: rebuildable projections and never become canonical truth.
-> L3326: 
+> L3326:
 
 ## Scope
 
@@ -55,7 +55,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -89,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

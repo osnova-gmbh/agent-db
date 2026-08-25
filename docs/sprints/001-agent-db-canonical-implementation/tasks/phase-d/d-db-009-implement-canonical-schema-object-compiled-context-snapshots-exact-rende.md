@@ -9,7 +9,7 @@
 **Unlocks:** [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§13.5; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md)  
+**Parent verification/gate:** [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md)
 
 ## Objective
 
@@ -24,21 +24,21 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1402: ### 13.5 Compiled context snapshot
-> L1403: 
+> L1403:
 > L1404: A compiled snapshot records **what was actually sent**:
-> L1405: 
+> L1405:
 > L1406: - manifest and execution;
 > L1407: - rendered-input artifact and hash;
 > L1408: - template, compiler, model, and tokenizer versions;
 > L1409: - token and byte counts;
 > L1410: - redaction result;
 > L1411: - creation timestamp.
-> L1412: 
+> L1412:
 > L1413: The SDK request `Context` envelope remains request metadata. It is not stored as
 > L1414: a substitute for context items, manifests, or snapshots.
-> L1415: 
+> L1415:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -60,7 +60,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 
 ## Scope
 
@@ -70,14 +70,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `compiled_context_snapshots` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -112,7 +110,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

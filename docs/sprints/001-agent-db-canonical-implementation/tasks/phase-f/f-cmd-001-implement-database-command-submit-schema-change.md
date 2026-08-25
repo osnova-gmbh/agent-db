@@ -9,7 +9,7 @@
 **Unlocks:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.8; §18.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md)  
+**Parent verification/gate:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md)
 
 ## Objective
 
@@ -24,20 +24,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2008: ### 18.6 Governed schema-change workflow
-> L2009: 
+> L2009:
 > L2010: AgentDb supports agent-proposed schema evolution without granting runtime DDL.
-> L2011: 
+> L2011:
 > L2012: An agent is always in one explicit mode:
-> L2013: 
+> L2013:
 > L2014: - **execution mode** may read cataloged data and invoke approved commands but
-> L2015:   cannot propose or run DDL;
+> L2015: cannot propose or run DDL;
 > L2016: - **schema-planning mode** may create proposal artifacts and validation
-> L2017:   requests but has no production DDL or business-action capability.
-> L2018: 
+> L2017: requests but has no production DDL or business-action capability.
+> L2018:
 > L2019: Mode changes require a new execution/grant and are recorded as events.
-> L2020: 
+> L2020:
 > L2021: Core records:
-> L2022: 
+> L2022:
 > L2023: - `schema_change_requests`;
 > L2024: - immutable `schema_change_revisions`;
 > L2025: - ordered `schema_change_operations`;
@@ -46,58 +46,58 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2028: - `schema_migration_runs`;
 > L2029: - rollback/recovery plans;
 > L2030: - catalog refresh and verification results.
-> L2031: 
+> L2031:
 > L2032: Every immutable revision is bound to:
-> L2033: 
+> L2033:
 > L2034: - `base_schema_version_id`;
 > L2035: - physical schema and semantic-catalog checksums;
 > L2036: - installed module/dependency versions;
 > L2037: - representative data/statistics snapshot;
 > L2038: - compatibility target set.
-> L2039: 
+> L2039:
 > L2040: Approval is valid only for that base. The executor compare-and-sets the base
 > L2041: version immediately before applying. Any drift invalidates validation and
 > L2042: approval and requires a rebased revision.
-> L2043: 
+> L2043:
 > L2044: Workflow:
-> L2045: 
+> L2045:
 > L2046: 1. A principal or agent creates a request describing the business need.
 > L2047: 2. A revision provides typed operations, forward plan, data migration,
-> L2048:    validation, compatibility, retention, and recovery plan.
+> L2048: validation, compatibility, retention, and recovery plan.
 > L2049: 3. A scratch or isolated validation environment is provisioned.
 > L2050: 4. The database judge performs deterministic safety, semantic compatibility,
-> L2051:    and operational-impact checks.
+> L2051: and operational-impact checks.
 > L2052: 5. Tests run against representative and golden cases.
 > L2053: 6. Required human/policy approvals are recorded.
 > L2054: 7. A restricted migration executor applies the immutable approved revision.
 > L2055: 8. The semantic catalog refreshes and is compared with physical schema.
 > L2056: 9. Post-migration validation runs.
 > L2057: 10. Success or recovery is recorded as immutable governance events.
-> L2058: 
+> L2058:
 > L2059: The runtime agent, database designer, judge, approver, and migration executor are
 > L2060: separate capabilities. No requester can grant itself migration authority.
-> L2061: 
+> L2061:
 > L2810: ### 23.8 Governance
-> L2811: 
+> L2811:
 > L2812: - `submit_schema_change`, `submit_schema_revision`;
 > L2813: - `record_schema_validation`;
 > L2814: - `approve_schema_revision`;
 > L2815: - coordinator/executor-only migration and catalog-refresh commands;
 > L2816: - `record_evaluation`, `propose_learning`, `request_learning_review`,
-> L2817:   `accept_learning`, `reject_learning`, `supersede_learning`,
-> L2818:   `start_learning_experiment`, `complete_learning_experiment`,
-> L2819:   `start_learning_rollout`,
-> L2820:   `pause_learning_rollout`, `resume_learning_rollout`,
-> L2821:   `complete_learning_rollout`;
+> L2817: `accept_learning`, `reject_learning`, `supersede_learning`,
+> L2818: `start_learning_experiment`, `complete_learning_experiment`,
+> L2819: `start_learning_rollout`,
+> L2820: `pause_learning_rollout`, `resume_learning_rollout`,
+> L2821: `complete_learning_rollout`;
 > L2822: - `request_access`, `approve_access`, `issue_temporary_grant`,
-> L2823:   `revoke_temporary_grant`;
+> L2823: `revoke_temporary_grant`;
 > L2824: - `install_module`, `upgrade_module`, `disable_module`.
-> L2825: 
+> L2825:
 > L2826: Every lifecycle command requires expected version where applicable, idempotency,
 > L2827: authorization/policy evaluation, immutable event emission, and atomic
 > L2828: outbox/timer writes. Corresponding queries apply the same effective-access
 > L2829: policy as commands.
-> L2830: 
+> L2830:
 
 ## Scope
 
@@ -107,14 +107,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `submit_schema_change` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -155,7 +153,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-006`](b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md)–[`B-017`](b-017-implement-get-case-search-state-completion-and-timeline-queries-using-ef.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -51,7 +51,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1/cases` participant, transition, state, completion, reopen, and timeline routes.
 - The focused validation needed to prove: Routes invoke only canonical commands and generated contract tests pass.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -102,7 +101,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md)
 - [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md)
 - [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md)
-
 
 ## Parallelization and file ownership
 

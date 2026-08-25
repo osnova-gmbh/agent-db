@@ -8,7 +8,7 @@
 **Dependencies:** [`B-023`](b-023-create-typed-task-dependencies-with-deterministic-conditions-and-creatio.md)  
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§11.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1044: ### 11.2 Dependencies
-> L1045: 
+> L1045:
 > L1046: `task_dependencies` records:
-> L1047: 
+> L1047:
 > L1048: - tenant;
 > L1049: - task and predecessor task;
 > L1050: - dependency type: `success`, `completion`, `artifact`, `approval`, `signal`, or
-> L1051:   versioned extension;
+> L1051: versioned extension;
 > L1052: - optional deterministic condition;
 > L1053: - creation event and timestamp.
-> L1054: 
+> L1054:
 > L1055: Self-dependencies and cross-case dependencies are rejected by default. Adding an
 > L1056: edge takes a case-scoped advisory lock and rejects cycles. Cross-case
 > L1057: dependencies require an explicit relationship type and deadlock-safe policy.
-> L1058: 
+> L1058:
 
 ## Scope
 
@@ -46,14 +46,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Cross-case edge requires an allowed relationship type and cannot deadlock a two-case fixture.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -87,7 +85,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

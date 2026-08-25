@@ -8,7 +8,7 @@
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
 **Unlocks:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
 **Canonical source:** `§§20.3, 28.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -44,11 +44,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -59,11 +59,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 
 ## Scope
 
@@ -72,7 +72,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `schema_versions` with component, version, migration checksum, applied time, and release identity.
 - The focused validation needed to prove: Reapplying the same checksum is idempotent; changing an applied checksum fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -122,7 +121,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-versions-applied-component-migr.md)
-
 
 ## Parallelization and file ownership
 

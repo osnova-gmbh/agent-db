@@ -8,7 +8,7 @@
 **Dependencies:** [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-033`](../phase-b/b-033-create-ordered-execution-steps.md)–[`B-037`](../phase-b/b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)  
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§33.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3497: ### 33.4 Event and trace tests
-> L3498: 
+> L3498:
 > L3499: - Attempts to update/delete immutable records fail under every runtime role.
 > L3500: - Attempts to mutate event attribution or relationship assertions fail.
 > L3501: - Removing a correction assertion or attribution head mismatch is detected by
-> L3502:   correction-event/audit-stream integrity verification.
+> L3502: correction-event/audit-stream integrity verification.
 > L3503: - Multi-object event attribution is queryable.
 > L3504: - Per-case and per-execution ordering survives concurrent writers and verifies
-> L3505:   against the specified canonical encoding.
+> L3505: against the specified canonical encoding.
 > L3506: - One event cannot occupy two positions in the same stream; attribution
-> L3507:   correction changes only the effective assertion view.
+> L3507: correction changes only the effective assertion view.
 > L3508: - Corrections append rather than mutate.
 > L3509: - Stream/hash verification detects mutation when checked against a trusted
-> L3510:   external anchor.
+> L3510: external anchor.
 > L3511: - Trace retrieval identifies exact agent/model/tool/policy/context/evidence
-> L3512:   versions and excludes secrets.
-> L3513: 
+> L3512: versions and excludes secrets.
+> L3513:
 
 ## Scope
 
@@ -47,7 +47,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test trace retrieval for exact agent/model/tool/policy/context/evidence versions with secret exclusion.
 - The focused validation needed to prove: Trace is complete, attributable, and redacted.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -96,7 +95,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-QA-009`](d-qa-009-verify-trace-retrieval-identifies-exact-agent-model-tool-policy-context.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§12.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,15 +23,15 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1235: ### 12.2 Session
-> L1236: 
+> L1236:
 > L1237: A session provides conversational or model continuity. It may relate to a case
 > L1238: and many executions, but:
-> L1239: 
+> L1239:
 > L1240: - it is not authoritative case state;
 > L1241: - deletion or truncation cannot delete case truth;
 > L1242: - a case may continue with a new session;
 > L1243: - access follows case and artifact policy.
-> L1244: 
+> L1244:
 
 ## Scope
 
@@ -90,7 +90,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-019`](b-db-019-implement-canonical-schema-object-sessions-optional-conversational-conti.md)
-
 
 ## Parallelization and file ownership
 

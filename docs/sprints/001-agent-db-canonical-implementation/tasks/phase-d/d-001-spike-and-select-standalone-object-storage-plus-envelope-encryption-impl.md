@@ -8,7 +8,7 @@
 **Dependencies:** [`A-010`](../phase-a/a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md)  
 **Unlocks:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`G-045`](../phase-g/g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Canonical source:** `§§13.7, 22.8, 36.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1444: ### 13.7 Artifacts
-> L1445: 
+> L1445:
 > L1446: `artifacts` is an evidence object containing:
-> L1447: 
+> L1447:
 > L1448: - ID and tenant;
 > L1449: - media/type, immutable version, size, URI;
 > L1450: - content hash and optional signature;
 > L1451: - creator, source event, exact classification/retention profile versions, legal
-> L1452:   hold;
+> L1452: hold;
 > L1453: - publication/finalization state and timestamps.
-> L1454: 
+> L1454:
 > L1455: Artifact bodies live in object storage. A new version receives a new immutable
 > L1456: artifact record. `artifact_links` associates versions with objects, cases,
 > L1457: tasks, executions, events, decisions, actions, evaluations, and context items.
-> L1458: 
+> L1458:
 > L2694: ### 22.8 Data protection
-> L2695: 
+> L2695:
 > L2696: - Secrets are external handles.
 > L2697: - Sensitive fields and artifacts carry classifications.
 > L2698: - Logs and traces redact credentials, tokens, personal data, and artifact bodies.
@@ -47,14 +47,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2701: - Legal holds override retention deletion.
 > L2702: - Backup access is separately authorized and audited.
 > L2703: - Exports preserve classification and provenance.
-> L2704: 
+> L2704:
 > L2705: `classification_profiles` and immutable `classification_profile_versions`
 > L2706: define sensitivity, handling, residency, purpose, export, and redaction rules.
 > L2707: `retention_profiles` and immutable `retention_profile_versions` define minimum
 > L2708: and maximum retention, legal-hold behavior, payload erasure, envelope retention,
 > L2709: and archival. Every classification or retention reference targets an exact
 > L2710: version; mutable labels are never relied upon for historical enforcement.
-> L2711: 
+> L2711:
 > L3765: 4. Select object storage and envelope-encryption implementation.
 
 ## Scope
@@ -65,14 +65,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Decision includes least privilege, versioning, retention, signed access, backup/restore, and failure tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -107,7 +105,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

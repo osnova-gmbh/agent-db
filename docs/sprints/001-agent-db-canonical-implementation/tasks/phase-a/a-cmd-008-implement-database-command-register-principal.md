@@ -9,7 +9,7 @@
 **Unlocks:** [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.1; §7.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-049`](a-049-implement-register-principal-and-transition-principal.md)  
+**Parent verification/gate:** [`A-049`](a-049-implement-register-principal-and-transition-principal.md)
 
 ## Objective
 
@@ -24,32 +24,32 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L425: ### 7.4 Principals and memberships
-> L426: 
+> L426:
 > L427: `principals` represents authenticated or attributed users, agents, and services:
-> L428: 
+> L428:
 > L429: - `id`, `tenant_id`;
 > L430: - `kind`: `user`, `agent`, `service`;
 > L431: - `external_ref`, `display_name`, `status`;
 > L432: - lifecycle revision and tombstone;
 > L433: - bounded attributes.
-> L434: 
+> L434:
 > L435: Membership tables are explicit:
-> L436: 
+> L436:
 > L437: - `tenant_memberships`;
 > L438: - `organization_memberships`;
 > L439: - `workspace_memberships`;
 > L440: - `teams`;
 > L441: - `team_memberships`.
-> L442: 
+> L442:
 > L443: Each membership records role, validity interval, grantor, policy version, and
 > L444: revocation. A principal's statement that it belongs to an organization or case
 > L445: is not authorization.
-> L446: 
+> L446:
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -57,7 +57,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -66,7 +66,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 
 ## Scope
 
@@ -76,14 +76,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `register_principal` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -124,7 +122,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

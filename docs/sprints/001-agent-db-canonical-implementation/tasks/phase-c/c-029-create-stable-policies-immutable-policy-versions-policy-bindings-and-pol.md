@@ -8,7 +8,7 @@
 **Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`C-030`](c-030-spike-and-select-the-bounded-deterministic-policy-guard-expression-engin.md), [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md), [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-DB-019`](c-db-019-implement-canonical-schema-object-state-machines-lifecycle-definitions.md), [`C-DB-020`](c-db-020-implement-canonical-schema-object-state-machine-versions-lifecycle-defin.md), [`C-DB-021`](c-db-021-implement-canonical-schema-object-state-machine-states-states-per-immuta.md), [`C-DB-022`](c-db-022-implement-canonical-schema-object-state-machine-transitions-allowed-guar.md), [`C-DB-023`](c-db-023-implement-canonical-schema-object-state-machine-bindings-subject-lifecyc.md), [`C-DB-024`](c-db-024-implement-canonical-schema-object-state-machine-instances-module-defined.md), [`C-FR-028`](c-fr-028-trace-and-prove-fr-028-distinguish-preferences-from-enforceable-policies.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-010`](../phase-d/d-010-create-stable-context-policies-and-immutable-context-policy-versions.md), [`D-DB-004`](../phase-d/d-db-004-implement-canonical-schema-object-context-policies-versioned-selection-r.md), [`D-DB-005`](../phase-d/d-db-005-implement-canonical-schema-object-context-policy-versions-versioned-sele.md), [`E-003`](../phase-e/e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md)  
 **Canonical source:** `§15.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1606: ### 15.3 Policies and requirements
-> L1607: 
+> L1607:
 > L1608: `policy_versions` is immutable and contains:
-> L1609: 
+> L1609:
 > L1610: - namespaced policy ID and version;
 > L1611: - rule kind and enforcement point;
 > L1612: - deterministic expression or signed evaluator reference;
 > L1613: - input/output schema;
 > L1614: - effect: `allow`, `deny`, `require_approval`, `require_evidence`,
-> L1615:   `require_compensation`, or `signal`;
+> L1615: `require_compensation`, or `signal`;
 > L1616: - tests, checksum, publisher, validity, and status.
-> L1617: 
+> L1617:
 > L1618: `policy_bindings` scopes policy versions to tenants, organizations, workspaces,
 > L1619: object types, case types, tools, actions, queues, or state machines.
-> L1620: 
+> L1620:
 > L1621: `policy_evaluations` records input hashes, result, reasons/codes, evaluator
 > L1622: version, related objects/events, and time. Sensitive raw inputs remain artifact
 > L1623: references.
-> L1624: 
+> L1624:
 > L1625: Policies must use a bounded expression language or signed evaluator. Runtime
 > L1626: clients cannot submit arbitrary SQL for privileged execution.
-> L1627: 
+> L1627:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create stable `policies`, immutable `policy_versions`, `policy_bindings`, and `policy_evaluations`.
 - The focused validation needed to prove: Exact inputs/results/evaluator versions are reproducible and sensitive inputs remain artifacts.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -103,7 +102,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`C-DB-016`](c-db-016-implement-canonical-schema-object-policy-versions-stable-identity-and-im.md)
 - [`C-DB-017`](c-db-017-implement-canonical-schema-object-policy-bindings-policy-scope.md)
 - [`C-DB-018`](c-db-018-implement-canonical-schema-object-policy-evaluations-reproducible-determ.md)
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`G-063`](../phase-g/g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)  
 **Canonical source:** `§31 FR-036`; canonical lines 3389–3390  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-063`](../phase-g/g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)  
+**Parent verification/gate:** [`G-063`](../phase-g/g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3389: - **FR-036:** Allow agent-proposed schema changes through scratch, judge,
-> L3390:   approval, and restricted execution.
+> L3390: approval, and restricted execution.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: FR-036 has direct implementation, automated test, and evidence links proving: Allow agent-proposed schema changes through scratch, judge, approval, and restricted execution.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -76,7 +74,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

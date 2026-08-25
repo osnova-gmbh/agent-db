@@ -8,7 +8,7 @@
 **Dependencies:** [`B-026`](b-026-implement-create-task-add-task-dependency-and-transition-task.md), [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md)–[`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`B-067`](b-067-implement-the-python-runtime-adapter-for-claim-execution-recording-heart.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -51,7 +51,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1/tasks`, dependencies, work, attempts, and queue claim/heartbeat/park/settlement routes.
 - The focused validation needed to prove: All routes use generated contracts, internal routing, fencing, and stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -112,7 +111,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`B-CMD-028`](b-cmd-028-implement-database-command-cancel-timer.md)
 - [`B-API-002`](b-api-002-implement-http-resource-v1-tasks.md)
 - [`B-API-004`](b-api-004-implement-http-resource-v1-queue-items.md)
-
 
 ## Parallelization and file ownership
 

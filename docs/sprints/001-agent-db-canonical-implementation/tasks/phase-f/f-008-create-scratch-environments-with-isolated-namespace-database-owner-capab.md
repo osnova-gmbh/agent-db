@@ -8,7 +8,7 @@
 **Dependencies:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md)  
 **Unlocks:** [`F-009`](f-009-spike-and-select-tenant-module-migration-runner-and-scratch-isolation-me.md), [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md)  
 **Canonical source:** `§§6.3, 18.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,21 +23,21 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L312: ### 6.3 Support namespaces
-> L313: 
+> L313:
 > L314: - `pgboss` is vendor-managed transport state and is not a public contract.
 > L315: - `public` contains only approved extensions or temporary compatibility views.
 > L316: - scratch schemas are isolated, time-limited environments created by the schema
-> L317:   governance service.
+> L317: governance service.
 > L318: - derived analytical schemas contain rebuildable non-authoritative projections.
-> L319: 
+> L319:
 > L320: The old conceptual planes—control, runtime, context, governance, integration,
 > L321: workspace, scratch, and derived—remain design responsibilities. They are not
 > L322: required to be separate physical PostgreSQL schemas.
-> L323: 
+> L323:
 > L1993: ### 18.5 Mutability classes
-> L1994: 
+> L1994:
 > L1995: Every cataloged schema object has one mutability class:
-> L1996: 
+> L1996:
 > L1997: | Class | Meaning | Change authority |
 > L1998: | --- | --- | --- |
 > L1999: | `protected` | AgentDb identity, security, event, work, action, and audit structures | Signed platform migration only |
@@ -45,10 +45,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2001: | `governed` | Tenant-owned persistent extension | Approved schema-change workflow |
 > L2002: | `scratch` | Isolated, temporary experiment | Scoped agent capability with quota and TTL |
 > L2003: | `derived` | Rebuildable analytics/projection | Analytics builder under policy |
-> L2004: 
+> L2004:
 > L2005: Runtime agents cannot execute DDL against protected, module-managed, governed,
 > L2006: or derived production schemas.
-> L2007: 
+> L2007:
 
 ## Scope
 
@@ -57,7 +57,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `scratch_environments` with isolated namespace/database, owner capability, quota, TTL, status, and cleanup evidence.
 - The focused validation needed to prove: Scratch has no production grants and expires through fenced cleanup.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -106,7 +105,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`F-DB-006`](f-db-006-implement-canonical-schema-object-scratch-environments-isolated-temporar.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-087`](../phase-a/a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md)  
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-DEC-006`](b-dec-006-guard-resolved-decision-6-every-case-is-a-business-object.md), [`B-DEC-008`](b-dec-008-guard-resolved-decision-8-events-use-one-immutable-envelope-multi-object.md), [`B-DEC-010`](b-dec-010-guard-resolved-decision-10-pg-boss-is-transport-only-and-is-exactly-pinn.md), [`B-DEC-011`](b-dec-011-guard-resolved-decision-11-work-item-dispatch-attempt-execution-session.md), [`B-DEC-012`](b-dec-012-guard-resolved-decision-12-worker-mutations-require-fencing.md), [`B-PRO-001`](b-pro-001-enforce-prohibition-1-agentdb-must-not-collapse-a-case-into-one-executio.md), [`B-PRO-013`](b-pro-013-enforce-prohibition-13-agentdb-must-not-let-a-stale-worker-mutate-throug.md), [`B-PRO-019`](b-pro-019-enforce-prohibition-19-agentdb-must-not-equate-a-user-facing-case-with-a.md)  
 **Canonical source:** `§5.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L263: ### 5.5 Runtime and SDK own
-> L264: 
+> L264:
 > L265: The SDK is the language-facing contract. Cogit Runtime is the primary Python
 > L266: worker adapter. A worker:
-> L267: 
+> L267:
 > L268: - claims work through the API;
 > L269: - executes the agent loop;
 > L270: - renders model-specific input from an authorized context manifest;
@@ -35,10 +35,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L273: - records execution evidence;
 > L274: - settles or parks work through the API;
 > L275: - keeps only private local recovery/cache/outbox state.
-> L276: 
+> L276:
 > L277: The runtime-local database is never shared coordination authority when AgentDb is
 > L278: configured.
-> L279: 
+> L279:
 
 ## Scope
 
@@ -48,14 +48,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Adapter keeps only private recovery state and never treats local storage as shared authority.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -90,7 +88,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

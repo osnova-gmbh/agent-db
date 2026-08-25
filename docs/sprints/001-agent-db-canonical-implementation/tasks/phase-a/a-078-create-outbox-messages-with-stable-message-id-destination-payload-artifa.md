@@ -8,7 +8,7 @@
 **Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Unlocks:** [`A-081`](a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md)  
 **Canonical source:** `§§20.9, 21.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2386: ### 20.9 Action and integration tables
-> L2387: 
+> L2387:
 > L2388: | Table | Purpose |
 > L2389: | --- | --- |
 > L2390: | `actions` | External-effect identity and current lifecycle projection |
@@ -35,21 +35,21 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2396: | `idempotency_records` | API command retry results |
 > L2397: | `maintenance_claims` | Fenced bounded coordinator work |
 > L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
-> L2399: 
+> L2399:
 > L2485: ### 21.3 Command-event-outbox atomicity
-> L2486: 
+> L2486:
 > L2487: Every accepted state-changing command atomically records:
-> L2488: 
+> L2488:
 > L2489: 1. immutable input/decision evidence where required;
 > L2490: 2. new immutable version or attempt record;
 > L2491: 3. current projection update;
 > L2492: 4. event and stream position;
 > L2493: 5. policy/signal/decision result;
 > L2494: 6. outbox or timer records.
-> L2495: 
+> L2495:
 > L2496: The database must never commit a business state transition and then perform a
 > L2497: best-effort queue send outside a durable outbox/dispatch protocol.
-> L2498: 
+> L2498:
 
 ## Scope
 
@@ -58,7 +58,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `outbox_messages` with stable message ID, destination, payload artifact/reference, claim fields, and publication state.
 - The focused validation needed to prove: A business transaction can commit an unpublished durable message without network I/O.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -107,7 +106,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-036`](a-db-036-implement-canonical-schema-object-outbox-messages-transactional-publicat.md)
-
 
 ## Parallelization and file ownership
 

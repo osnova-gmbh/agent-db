@@ -8,7 +8,7 @@
 **Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`A-083`](../phase-a/a-083-implement-the-stable-error-envelope-with-code-safe-message-correlation-i.md)–[`A-085`](../phase-a/a-085-enforce-camelcase-http-json-rfc-3339-utc-additive-response-tolerance-and.md)  
 **Unlocks:** [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  
 **Canonical source:** `§§24.1, 24.3, 33.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2833: ### 24.1 Contract generation
-> L2834: 
+> L2834:
 > L2835: This document owns semantic meaning and invariants. SDK-exported JSON Schema and
 > L2836: generated, committed OpenAPI are the executable release contracts for exact
 > L2837: payload shapes, methods, headers, status codes, and errors; they are subordinate
 > L2838: to this specification and may not silently change its semantics. Every release
 > L2839: records their versions and checksums. Contract tests require all three to agree.
-> L2840: 
+> L2840:
 > L2841: HTTP JSON is camelCase. Database and Python internals may use snake_case.
 > L2842: Datetimes use RFC 3339 UTC. Unknown additive response fields are tolerated.
 > L2843: Breaking semantics require a versioned contract.
-> L2844: 
+> L2844:
 > L2866: ### 24.3 Errors
-> L2867: 
+> L2867:
 > L2868: Errors include stable code, message, correlation ID, retryability, and structured
 > L2869: details. Required classes include:
-> L2870: 
+> L2870:
 > L2871: - `authentication_required`;
 > L2872: - `permission_denied`;
 > L2873: - `tenant_scope_violation`;
@@ -54,18 +54,18 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2883: - `capability_not_installed`;
 > L2884: - `validation_failed`;
 > L2885: - `rate_limited`.
-> L2886: 
+> L2886:
 > L2887: Authorization failures must not leak cross-tenant existence.
-> L2888: 
+> L2888:
 > L3439: ### 33.1 Contract tests
-> L3440: 
+> L3440:
 > L3441: - SDK camelCase payloads round-trip against generated OpenAPI.
 > L3442: - Datetimes, additive fields, status values, errors, and idempotency are fixed
-> L3443:   by fixtures.
+> L3443: by fixtures.
 > L3444: - Legacy Cogit clients retain documented basic case/execution behavior.
 > L3445: - Legacy `cases.check_batch` remains read-only and tenant-scoped.
 > L3446: - Token-capable clients demonstrate park, heartbeat, and stale-attempt errors.
-> L3447: 
+> L3447:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: SDK JSON Schema, OpenAPI, server, and clients round-trip all fixtures.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -118,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

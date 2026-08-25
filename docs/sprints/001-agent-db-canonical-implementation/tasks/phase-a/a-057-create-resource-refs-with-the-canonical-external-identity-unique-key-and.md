@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`C-046`](../phase-c/c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md), [`E-028`](../phase-e/e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md), [`G-033`](../phase-g/g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
 **Canonical source:** `§7.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L479: ### 7.6 External resource references
-> L480: 
+> L480:
 > L481: `resource_refs` maps stable external identities to canonical IDs:
-> L482: 
+> L482:
 > L483: - tenant;
 > L484: - source system;
 > L485: - resource type;
 > L486: - external ID and optional source revision;
 > L487: - canonical `object_id`;
 > L488: - timestamps.
-> L489: 
+> L489:
 > L490: The unique key is `(tenant_id, system, resource_type, external_id)`. Existing
 > L491: Cogit IDs remain aliases; `object_id` has a tenant-preserving foreign key to
 > L492: `objects`. Non-object identities such as principals or agent versions keep
 > L493: external references in their own typed tables; arbitrary polymorphic target IDs
 > L494: are prohibited.
-> L495: 
+> L495:
 
 ## Scope
 
@@ -47,7 +47,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `resource_refs` with the canonical external identity unique key and object-only target constraint.
 - The focused validation needed to prove: Duplicate source identity and arbitrary polymorphic non-object targets fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -95,7 +94,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-013`](a-db-013-implement-canonical-schema-object-resource-refs-external-to-canonical-id.md)
-
 
 ## Parallelization and file ownership
 

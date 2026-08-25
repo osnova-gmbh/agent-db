@@ -9,7 +9,7 @@
 **Unlocks:** [`A-079`](a-079-create-idempotency-records-keyed-by-tenant-principal-operation-and-key.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§21.4; §20.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-079`](a-079-create-idempotency-records-keyed-by-tenant-principal-operation-and-key.md)  
+**Parent verification/gate:** [`A-079`](a-079-create-idempotency-records-keyed-by-tenant-principal-operation-and-key.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2386: ### 20.9 Action and integration tables
-> L2387: 
+> L2387:
 > L2388: | Table | Purpose |
 > L2389: | --- | --- |
 > L2390: | `actions` | External-effect identity and current lifecycle projection |
@@ -36,16 +36,16 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2396: | `idempotency_records` | API command retry results |
 > L2397: | `maintenance_claims` | Fenced bounded coordinator work |
 > L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
-> L2399: 
+> L2399:
 > L2499: ### 21.4 Idempotency
-> L2500: 
+> L2500:
 > L2501: `idempotency_records` is keyed by tenant, principal, operation, and key. It
 > L2502: stores request hash, response or resource reference, and expiry. Reusing a key
 > L2503: with a different request hash is a conflict.
-> L2504: 
+> L2504:
 > L2505: All inbound signals, queue dispatches, actions, communications, and migration
 > L2506: messages use stable idempotency or source keys.
-> L2507: 
+> L2507:
 
 ## Scope
 
@@ -55,14 +55,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `idempotency_records` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -99,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

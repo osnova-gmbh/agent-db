@@ -8,7 +8,7 @@
 **Dependencies:** [`A-001`](a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)  
 **Unlocks:** [`A-005`](a-005-add-unit-database-integration-contract-and-end-to-end-ci-jobs.md)  
 **Canonical source:** `§32 NFR-010`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,31 +23,31 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3411: ## 32. Nonfunctional requirements
-> L3412: 
+> L3412:
 > L3413: - **NFR-001 Security:** least privilege, fail-closed authorization, audited
-> L3414:   privilege use, secret redaction, and tenant-negative tests.
+> L3414: privilege use, secret redaction, and tenant-negative tests.
 > L3415: - **NFR-002 Durability:** committed canonical state survives process, worker,
-> L3416:   queue, runtime, and deployment restart.
+> L3416: queue, runtime, and deployment restart.
 > L3417: - **NFR-003 Integrity:** constraints, hashes, idempotency, fencing, and
-> L3418:   reconciliation prevent silent contradiction.
+> L3418: reconciliation prevent silent contradiction.
 > L3419: - **NFR-004 Availability:** no long-running case requires one long-lived process
-> L3420:   or lease.
+> L3420: or lease.
 > L3421: - **NFR-005 Scalability:** indexes and bounded commands support tenant, case,
-> L3422:   queue, and time access paths; large bodies are externalized.
+> L3422: queue, and time access paths; large bodies are externalized.
 > L3423: - **NFR-006 Reproducibility:** agent, model, tool, policy, schema, context,
-> L3424:   evidence, and code versions are attributable.
+> L3424: evidence, and code versions are attributable.
 > L3425: - **NFR-007 Explainability:** accepted outcomes can be traced through events,
-> L3426:   evidence, decisions, and policies.
+> L3426: evidence, decisions, and policies.
 > L3427: - **NFR-008 Privacy:** purpose, classification, retention, redaction, export, and
-> L3428:   deletion are explicit and testable.
+> L3428: deletion are explicit and testable.
 > L3429: - **NFR-009 Portability:** the HTTP/SDK contract is language-neutral; PostgreSQL
-> L3430:   is the canonical shared backend.
+> L3430: is the canonical shared backend.
 > L3431: - **NFR-010 Maintainability:** forward-only checksummed migrations and generated
-> L3432:   contracts prevent schema/API drift.
+> L3432: contracts prevent schema/API drift.
 > L3433: - **NFR-011 Observability:** failures, waits, stale work, ambiguity, security,
-> L3434:   and migration drift are measurable.
+> L3434: and migration drift are measurable.
 > L3435: - **NFR-012 Recovery:** documented RPO/RTO and tested restore/reconciliation.
-> L3436: 
+> L3436:
 
 ## Scope
 
@@ -59,14 +59,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: CI runs each check separately and rejects one fixture per forbidden dependency category.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -113,7 +111,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

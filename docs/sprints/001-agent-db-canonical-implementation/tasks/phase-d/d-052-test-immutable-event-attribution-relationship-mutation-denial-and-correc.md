@@ -8,7 +8,7 @@
 **Dependencies:** [`A-072`](../phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)–[`A-074`](../phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)  
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§33.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3497: ### 33.4 Event and trace tests
-> L3498: 
+> L3498:
 > L3499: - Attempts to update/delete immutable records fail under every runtime role.
 > L3500: - Attempts to mutate event attribution or relationship assertions fail.
 > L3501: - Removing a correction assertion or attribution head mismatch is detected by
-> L3502:   correction-event/audit-stream integrity verification.
+> L3502: correction-event/audit-stream integrity verification.
 > L3503: - Multi-object event attribution is queryable.
 > L3504: - Per-case and per-execution ordering survives concurrent writers and verifies
-> L3505:   against the specified canonical encoding.
+> L3505: against the specified canonical encoding.
 > L3506: - One event cannot occupy two positions in the same stream; attribution
-> L3507:   correction changes only the effective assertion view.
+> L3507: correction changes only the effective assertion view.
 > L3508: - Corrections append rather than mutate.
 > L3509: - Stream/hash verification detects mutation when checked against a trusted
-> L3510:   external anchor.
+> L3510: external anchor.
 > L3511: - Trace retrieval identifies exact agent/model/tool/policy/context/evidence
-> L3512:   versions and excludes secrets.
-> L3513: 
+> L3512: versions and excludes secrets.
+> L3513:
 
 ## Scope
 
@@ -47,7 +47,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test immutable event/attribution/relationship mutation denial and correction-head integrity.
 - The focused validation needed to prove: All §33.4 mutation/correction cases pass under every runtime role.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -98,7 +97,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`D-QA-002`](d-qa-002-verify-attempts-to-mutate-event-attribution-or-relationship-assertions-f.md)
 - [`D-QA-004`](d-qa-004-verify-multi-object-event-attribution-is-queryable.md)
 - [`D-QA-007`](d-qa-007-verify-corrections-append-rather-than-mutate.md)
-
 
 ## Parallelization and file ownership
 

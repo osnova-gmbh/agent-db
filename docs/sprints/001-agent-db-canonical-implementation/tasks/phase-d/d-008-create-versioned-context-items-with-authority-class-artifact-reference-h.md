@@ -8,7 +8,7 @@
 **Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
 **Unlocks:** [`D-009`](d-009-create-typed-context-links-to-objects-cases-tasks-artifacts-principals-p.md), [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-063`](d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md), [`D-API-001`](d-api-001-implement-http-resource-v1-context-items.md), [`D-DB-003`](d-db-003-implement-canonical-schema-object-context-links-typed-context-relationsh.md), [`D-DB-007`](d-db-007-implement-canonical-schema-object-context-manifests-immutable-authorized.md), [`D-DB-008`](d-db-008-implement-canonical-schema-object-context-manifest-items-ordered-exact-i.md), [`D-FR-023`](d-fr-023-trace-and-prove-fr-023-store-provenance-aware-context-items-and-links.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md)  
 **Canonical source:** `§13.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1299: ### 13.1 Context items
-> L1300: 
+> L1300:
 > L1301: `context_items` stores durable, versioned context units:
-> L1302: 
+> L1302:
 > L1303: - ID and tenant;
 > L1304: - kind and authority class;
 > L1305: - content artifact/reference and hash;
@@ -34,9 +34,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1308: - superseded item/version;
 > L1309: - exact classification-profile, retention-profile, and content-schema versions;
 > L1310: - timestamps.
-> L1311: 
+> L1311:
 > L1312: Authority classes include:
-> L1313: 
+> L1313:
 > L1314: - `canonical`: authoritative current business fact;
 > L1315: - `evidence`: immutable source or observation;
 > L1316: - `instruction`: approved operating instruction;
@@ -44,9 +44,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1318: - `summary`: derived compression;
 > L1319: - `conversation`: communication history;
 > L1320: - `hypothesis`: unaccepted interpretation.
-> L1321: 
+> L1321:
 > L1322: Derived or model-authored context never silently overrides canonical typed state.
-> L1323: 
+> L1323:
 
 ## Scope
 
@@ -55,7 +55,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create versioned `context_items` with authority class, artifact/reference, hash, provenance, validity, supersession, classification, retention, and schema version.
 - The focused validation needed to prove: Derived context cannot overwrite canonical typed state.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -106,7 +105,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-002`](d-db-002-implement-canonical-schema-object-context-items-durable-versioned-contex.md)
-
 
 ## Parallelization and file ownership
 

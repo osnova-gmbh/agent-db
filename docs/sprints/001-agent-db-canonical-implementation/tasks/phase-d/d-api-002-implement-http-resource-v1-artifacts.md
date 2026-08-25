@@ -9,7 +9,7 @@
 **Unlocks:** [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§5.3, 13.7; §24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md)  
+**Parent verification/gate:** [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L235: ### 5.3 API owns
-> L236: 
+> L236:
 > L237: - authentication and principal resolution;
 > L238: - request validation and versioned HTTP contracts;
 > L239: - external-to-canonical identity mapping;
@@ -35,27 +35,27 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L244: - bounded artifact upload and download;
 > L245: - normalized errors and idempotency headers;
 > L246: - generated OpenAPI.
-> L247: 
+> L247:
 > L248: The API must contain no agent loop, tenant-specific hidden workflow, long-running
 > L249: in-process job, duplicated retry scheduler, or post-response hidden write.
-> L250: 
+> L250:
 > L1444: ### 13.7 Artifacts
-> L1445: 
+> L1445:
 > L1446: `artifacts` is an evidence object containing:
-> L1447: 
+> L1447:
 > L1448: - ID and tenant;
 > L1449: - media/type, immutable version, size, URI;
 > L1450: - content hash and optional signature;
 > L1451: - creator, source event, exact classification/retention profile versions, legal
-> L1452:   hold;
+> L1452: hold;
 > L1453: - publication/finalization state and timestamps.
-> L1454: 
+> L1454:
 > L1455: Artifact bodies live in object storage. A new version receives a new immutable
 > L1456: artifact record. `artifact_links` associates versions with objects, cases,
 > L1457: tasks, executions, events, decisions, actions, evaluations, and context items.
-> L1458: 
+> L1458:
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -74,7 +74,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -84,14 +84,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `/v1/artifacts` is represented in generated OpenAPI and SDK fixtures, authenticates and authorizes through transaction-local context, invokes only canonical commands/queries, applies effective-access filtering, and returns stable versioned errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -128,7 +126,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

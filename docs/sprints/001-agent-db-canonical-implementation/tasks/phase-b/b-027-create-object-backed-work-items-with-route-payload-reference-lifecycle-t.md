@@ -8,7 +8,7 @@
 **Dependencies:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
 **Unlocks:** [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`B-043`](b-043-implement-server-derived-internal-routing-from-authenticated-tenant-capa.md), [`B-062`](b-062-implement-cancel-work-with-projection-attempt-dispatch-and-case-policy-b.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-078`](b-078-create-queue-watermarks-as-tenant-scoped-optimistic-cursors-with-stable.md), [`B-080`](b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md), [`B-CMD-021`](b-cmd-021-implement-database-command-cancel-work.md), [`B-DB-016`](b-db-016-implement-canonical-schema-object-queue-dispatches-vendor-transport-mapp.md), [`B-DB-017`](b-db-017-implement-canonical-schema-object-work-attempts-fenced-claimed-efforts.md), [`B-DB-021`](b-db-021-implement-canonical-schema-object-queue-watermarks-tenant-scoped-optimis.md), [`B-DB-022`](b-db-022-implement-canonical-schema-object-wait-conditions-durable-waits.md), [`G-005`](../phase-g/g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-019`](../phase-g/g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md), [`G-025`](../phase-g/g-025-map-legacy-schedules-fan-out-items-parents-children-cursors-leases-to-ca.md)  
 **Canonical source:** `§11.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,25 +23,25 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1059: ### 11.3 Work item
-> L1060: 
+> L1060:
 > L1061: A work item is one dispatchable unit for a task:
-> L1062: 
+> L1062:
 > L1063: - `id`, registered as a control object;
 > L1064: - `tenant_id`, `case_id`, `task_id`;
 > L1065: - queue/capability route;
 > L1066: - kind and bounded payload or artifact reference;
 > L1067: - status: `pending`, `available`, `claimed`, `parked`, `succeeded`, `failed`,
-> L1068:   `dead`, `cancelled`;
+> L1068: `dead`, `cancelled`;
 > L1069: - priority, availability, expiry, and deadline;
 > L1070: - max attempts, current attempt number, current attempt ID;
 > L1071: - deduplication and idempotency keys;
 > L1072: - required agent/runtime/tool capabilities;
 > L1073: - exact state-machine and routing/retry-policy versions;
 > L1074: - mutable version and timestamps.
-> L1075: 
+> L1075:
 > L1076: The semantic work item survives queue replacement and may produce several
 > L1077: attempts.
-> L1078: 
+> L1078:
 
 ## Scope
 
@@ -50,7 +50,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `work_items` with route, payload reference, lifecycle, timing, attempts, keys, capabilities, and pinned policies.
 - The focused validation needed to prove: Work survives transport replacement and carries no bulk queue payload.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -100,7 +99,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-015`](b-db-015-implement-canonical-schema-object-work-items-semantic-dispatchable-work.md)
-
 
 ## Parallelization and file ownership
 

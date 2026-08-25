@@ -8,7 +8,7 @@
 **Dependencies:** [`B-015`](b-015-create-versioned-case-role-permissions-and-scoped-case-access-grants.md), [`B-005`](b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md)  
 **Unlocks:** [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-069`](b-069-test-multi-object-case-relationships-and-normalized-authoritative-scope.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-QA-003`](b-qa-003-verify-one-case-links-to-multiple-customers-orders-invoices-and-one-obje.md), [`B-QA-004`](b-qa-004-verify-scope-owner-assignment-reads-have-one-normalized-authoritative-so.md), [`G-004`](../phase-g/g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md)  
 **Canonical source:** `§§9.2, 22.4, 23.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L666: ### 9.2 Case projection
-> L667: 
+> L667:
 > L668: `cases` contains the current operational projection:
-> L669: 
+> L669:
 > L670: - `id uuid`, primary/foreign key to `objects`;
 > L671: - `tenant_id`, `case_type_id`, `object_type_id`;
 > L672: - `source_type`, `source_id`;
@@ -42,19 +42,19 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L683: - SDK-compatible `error` and structured `error_details`;
 > L684: - bounded metadata;
 > L685: - mutable-row `version` and timestamps.
-> L686: 
+> L686:
 > L687: Unique source key: `(tenant_id, source_type, source_id)`.
-> L688: 
+> L688:
 > L689: The `objects` row is authoritative for organization/workspace scope. The active
 > L690: `case_participants` row with role `owner` is authoritative for ownership.
 > L691: Convenience views may expose `organization_id`, `workspace_id`, and
 > L692: `owner_principal_id` on a case response, but no independently writable duplicate
 > L693: exists in `cases`.
-> L694: 
+> L694:
 > L2612: ### 22.4 Business authorization
-> L2613: 
+> L2613:
 > L2614: Tenant equality is necessary but insufficient. Command authorization may include:
-> L2615: 
+> L2615:
 > L2616: - active tenant, principal, and membership;
 > L2617: - organization/workspace role;
 > L2618: - case participant role and explicit access grant;
@@ -64,36 +64,36 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2622: - separation of duty;
 > L2623: - policy and state-machine guard;
 > L2624: - valid worker origin attempt.
-> L2625: 
+> L2625:
 > L2626: Human, service, and external-signal commands use their own explicit authority.
 > L2627: They never fabricate worker tokens.
-> L2628: 
+> L2628:
 > L2629: An agent principal mutating an existing case normally requires a validated
 > L2630: current origin attempt. The sole worker exception is the uncommon, explicit,
 > L2631: case-scoped `case.out_of_band_write` capability. It requires a purpose, short
 > L2632: validity, policy approval, and enhanced audit event; it never bypasses tenant,
 > L2633: case role, classification, transition, or separation-of-duty checks. No generic
 > L2634: service/agent grant implies this exception.
-> L2635: 
+> L2635:
 > L2636: For a multi-object event, tenant RLS alone is not sufficient. Event queries
 > L2637: evaluate event classification and object-link visibility. They return only
 > L2638: authorized links and a payload projection safe for the caller; policy may
 > L2639: require access to every primary/affected object before revealing the event.
 > L2640: Security/audit events use dedicated permissions and are not exposed merely
 > L2641: because one linked business object is visible.
-> L2642: 
+> L2642:
 > L2741: ### 23.2 Cases
-> L2742: 
+> L2742:
 > L2743: - `create_case`;
 > L2744: - `transition_case`;
 > L2745: - `reopen_case`;
 > L2746: - `evaluate_case_completion`;
 > L2747: - `add_case_participant`, `remove_case_participant`;
 > L2748: - `get_case`, search, and timeline.
-> L2749: 
+> L2749:
 > L2750: `create_case` registers the object, inserts case projection and initial state,
 > L2751: appends `case.created`, and writes required outbox records atomically.
-> L2752: 
+> L2752:
 
 ## Scope
 
@@ -102,7 +102,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `get_case`, search, state, completion, and timeline queries using effective access.
 - The focused validation needed to prove: Queries expose normalized scope/owner sources and redact unauthorized event links/payload.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -152,7 +151,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-CMD-007`](b-cmd-007-implement-database-command-get-case.md)
-
 
 ## Parallelization and file ownership
 

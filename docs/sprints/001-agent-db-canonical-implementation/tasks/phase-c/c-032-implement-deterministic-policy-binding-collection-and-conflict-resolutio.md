@@ -8,7 +8,7 @@
 **Dependencies:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`C-031`](c-031-implement-policy-publication-checksum-test-vector-validation-and-signed.md)  
 **Unlocks:** [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-028`](../phase-d/d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-CMD-003`](../phase-d/d-cmd-003-implement-database-command-prepare-action.md)  
 **Canonical source:** `§15.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,35 +23,35 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1628: ### 15.4 Conflict handling
-> L1629: 
+> L1629:
 > L1630: Harder rules win over softer rules:
-> L1631: 
+> L1631:
 > L1632: 1. invariant;
 > L1633: 2. security/capability policy;
 > L1634: 3. transition guard and requirement;
 > L1635: 4. approved objective;
 > L1636: 5. preference.
-> L1637: 
+> L1637:
 > L1638: Resolution is deterministic:
-> L1639: 
+> L1639:
 > L1640: 1. collect every valid binding for the operation and record its version;
 > L1641: 2. apply platform security, tenant isolation, legal hold, and protected-schema
-> L1642:    rules as non-overridable;
+> L1642: rules as non-overridable;
 > L1643: 3. within each hard-rule level, any `deny` overrides every ordinary `allow`;
 > L1644: 4. union compatible obligations (`require_approval`, `require_evidence`,
-> L1645:    `require_compensation`) and emit every deduplicated `signal` effect;
+> L1645: `require_compensation`) and emit every deduplicated `signal` effect;
 > L1646: 5. use scope specificity and versioned priority only to select among conflicting
-> L1647:    non-security values or an exception path explicitly authorized by the policy
-> L1648:    being narrowed;
+> L1647: non-security values or an exception path explicitly authorized by the policy
+> L1648: being narrowed;
 > L1649: 6. fail closed and create attention for any unresolved hard-rule conflict.
-> L1650: 
+> L1650:
 > L1651: A narrower allow therefore cannot silently cancel a broader deny. Objectives and
 > L1652: preferences are considered only after all hard rules pass.
-> L1653: 
+> L1653:
 > L1654: Every governed case, task, work item, action, and module-defined lifecycle
 > L1655: records the exact state-machine and policy versions used for accepted
 > L1656: transitions.
-> L1657: 
+> L1657:
 
 ## Scope
 
@@ -61,14 +61,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Non-overridable rules, deny precedence, obligation union, signal deduplication, specificity, and fail-closed conflict all pass fixtures.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -102,7 +100,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

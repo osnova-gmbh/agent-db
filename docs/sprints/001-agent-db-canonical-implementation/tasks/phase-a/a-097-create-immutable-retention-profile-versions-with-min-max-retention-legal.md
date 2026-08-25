@@ -8,7 +8,7 @@
 **Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md)  
 **Unlocks:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-098`](a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md), [`A-DB-004`](a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md), [`A-DB-043`](a-db-043-implement-canonical-schema-object-column-catalog-agent-facing-field-sema.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§20.8, 22.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2369: ### 20.8 Rule and lifecycle tables
-> L2370: 
+> L2370:
 > L2371: | Table | Purpose |
 > L2372: | --- | --- |
 > L2373: | `preferences` | Soft versioned guidance |
@@ -38,9 +38,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2382: | `state_machine_transitions` | Allowed guarded transitions |
 > L2383: | `state_machine_bindings` | Subject lifecycle selection |
 > L2384: | `state_machine_instances` | Module-defined current projections when needed |
-> L2385: 
+> L2385:
 > L2694: ### 22.8 Data protection
-> L2695: 
+> L2695:
 > L2696: - Secrets are external handles.
 > L2697: - Sensitive fields and artifacts carry classifications.
 > L2698: - Logs and traces redact credentials, tokens, personal data, and artifact bodies.
@@ -49,14 +49,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2701: - Legal holds override retention deletion.
 > L2702: - Backup access is separately authorized and audited.
 > L2703: - Exports preserve classification and provenance.
-> L2704: 
+> L2704:
 > L2705: `classification_profiles` and immutable `classification_profile_versions`
 > L2706: define sensitivity, handling, residency, purpose, export, and redaction rules.
 > L2707: `retention_profiles` and immutable `retention_profile_versions` define minimum
 > L2708: and maximum retention, legal-hold behavior, payload erasure, envelope retention,
 > L2709: and archival. Every classification or retention reference targets an exact
 > L2710: version; mutable labels are never relied upon for historical enforcement.
-> L2711: 
+> L2711:
 
 ## Scope
 
@@ -65,7 +65,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `retention_profile_versions` with min/max retention, legal hold, erasure, archive, and checksum rules.
 - The focused validation needed to prove: Published versions cannot be mutated or deleted and invalid retention windows fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -113,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-034`](a-db-034-implement-canonical-schema-object-retention-profile-versions-versioned-r.md)
-
 
 ## Parallelization and file ownership
 

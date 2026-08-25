@@ -8,7 +8,7 @@
 **Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`A-024`](../phase-a/a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Unlocks:** [`B-079`](b-079-implement-authorized-queue-watermark-read-update-queries-and-v1-queue-wa.md)  
 **Canonical source:** `§20.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -38,7 +38,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -47,7 +47,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `queue_watermarks` as tenant-scoped optimistic cursors with stable route, position, version, and audit timestamps.
 - The focused validation needed to prove: Cross-tenant cursors and stale compare-and-set updates fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -97,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-021`](b-db-021-implement-canonical-schema-object-queue-watermarks-tenant-scoped-optimis.md)
-
 
 ## Parallelization and file ownership
 

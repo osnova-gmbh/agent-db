@@ -8,7 +8,7 @@
 **Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md)  
 **Unlocks:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-016`](b-cmd-016-implement-database-command-claim-work.md), [`B-DB-018`](b-db-018-implement-canonical-schema-object-executions-agent-loop-run-projection.md), [`B-FR-017`](b-fr-017-trace-and-prove-fr-017-separate-work-dispatch-attempt-and-execution-iden.md), [`G-005`](../phase-g/g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-019`](../phase-g/g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md)  
 **Canonical source:** `§11.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,30 +23,30 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1101: ### 11.5 Work attempt
-> L1102: 
+> L1102:
 > L1103: `work_attempts` records one claimed effort:
-> L1104: 
+> L1104:
 > L1105: - `id`, registered as a runtime object;
 > L1106: - tenant, work item, exact queue dispatch, routing-policy version, attempt number;
 > L1107: - claimant principal/agent and agent version;
 > L1108: - hashed attempt token and fencing generation;
 > L1109: - status: `claimed`, `running`, `parked`, `succeeded`, `failed`, `expired`,
-> L1110:   `cancelled`;
+> L1110: `cancelled`;
 > L1111: - claim, lease-expiry, heartbeat, start, and finish timestamps;
 > L1112: - checkpoint, result, and error references;
 > L1113: - settlement idempotency key.
-> L1114: 
+> L1114:
 > L1115: Unique: `(tenant_id, work_item_id, attempt_no)`.
-> L1116: 
+> L1116:
 > L1117: Claim returns the plaintext token once. AgentDb stores only a secure hash. Every
 > L1118: worker-originated mutation revalidates tenant, claimant, active status, current
 > L1119: attempt pointer, token, and fencing generation. This includes case/task changes,
 > L1120: evidence links, execution writes, waits, handoffs, attention requests, and
 > L1121: action preparation—not only heartbeat and settlement.
-> L1122: 
+> L1122:
 > L1123: An expired worker may continue running remotely, but it cannot commit through
 > L1124: AgentDb. Queue expiration is not remote process termination.
-> L1125: 
+> L1125:
 
 ## Scope
 
@@ -55,7 +55,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `work_attempts` with token hash, generation, exact dispatch/policies, lease, result, and settlement key.
 - The focused validation needed to prove: Attempt number is unique and plaintext token is never stored.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -105,7 +104,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-017`](b-db-017-implement-canonical-schema-object-work-attempts-fenced-claimed-efforts.md)
-
 
 ## Parallelization and file ownership
 

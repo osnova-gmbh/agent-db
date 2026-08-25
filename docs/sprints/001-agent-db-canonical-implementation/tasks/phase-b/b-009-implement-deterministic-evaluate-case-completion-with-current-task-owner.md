@@ -8,7 +8,7 @@
 **Dependencies:** [`B-006`](b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md)  
 **Unlocks:** [`B-010`](b-010-implement-explicit-case-completion-through-the-completion-policy.md), [`B-018`](b-018-add-v1-cases-participant-transition-state-completion-reopen-and-timeline.md), [`B-071`](b-071-test-task-execution-success-completion-requirements-cancellation-and-reo.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-001`](b-api-001-implement-http-resource-v1-cases.md), [`B-CMD-002`](b-cmd-002-implement-database-command-transition-case.md), [`B-CMD-005`](b-cmd-005-implement-database-command-add-case-participant.md), [`B-CMD-006`](b-cmd-006-implement-database-command-remove-case-participant.md), [`B-FR-009`](b-fr-009-trace-and-prove-fr-009-support-explicit-case-completion-cancellation-and.md), [`B-QA-007`](b-qa-007-verify-task-or-execution-success-does-not-close-a-case.md), [`B-QA-009`](b-qa-009-verify-completion-fails-until-every-deterministic-requirement-passes.md), [`B-QA-010`](b-qa-010-verify-reopen-preserves-and-supersedes-prior-outcome.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`D-057`](../phase-d/d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md), [`D-063`](../phase-d/d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md)  
 **Canonical source:** `§9.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,13 +23,13 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L796: ### 9.6 Tasks and completion
-> L797: 
+> L797:
 > L798: A case contains zero or more tasks and may span many agents and systems. Task
 > L799: completion contributes evidence to the case completion policy but never closes
 > L800: the case automatically.
-> L801: 
+> L801:
 > L802: Completion policy may require:
-> L803: 
+> L803:
 > L804: - required tasks and dependency outcomes;
 > L805: - approvals and separation-of-duty checks;
 > L806: - required artifacts and validations;
@@ -38,7 +38,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L809: - every external action terminal or explicitly reconciled;
 > L810: - mandatory communications completed;
 > L811: - typed domain invariants satisfied.
-> L812: 
+> L812:
 
 ## Scope
 
@@ -47,7 +47,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement deterministic `evaluate_case_completion` with current task/owner checks and a typed unmet-requirement registry for later phase checks.
 - The focused validation needed to prove: The result deterministically enumerates current unmet requirements and stable extension IDs without querying nonexistent future-phase tables.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -95,7 +94,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-CMD-004`](b-cmd-004-implement-database-command-evaluate-case-completion.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md), [`C-046`](c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md)  
 **Canonical source:** `§§10.6, 23.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,30 +23,30 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1003: ### 10.6 Event ingestion
-> L1004: 
+> L1004:
 > L1005: At-least-once submission is deduplicated by
 > L1006: `(tenant_id, source_system, source_event_id)` or a scoped idempotency key.
 > L1007: External clients do not receive a general ability to append arbitrary case
 > L1008: facts. They invoke typed commands or `ingest_signal`; those operations validate
 > L1009: authority and emit attributed events.
-> L1010: 
+> L1010:
 > L1011: Email, upload, API, webhook, chat, schedule, provider callback, and human UI
 > L1012: entry points use the same versioned case-resolution rules and source/object
 > L1013: identity map. They update one existing canonical case when they concern the same
 > L1014: business lifecycle; they must not create channel-specific realities. Ambiguous
 > L1015: resolution is quarantined or sent to attention rather than silently creating a
 > L1016: second case.
-> L1017: 
+> L1017:
 > L2753: ### 23.3 Events and signals
-> L2754: 
+> L2754:
 > L2755: - `ingest_signal`;
 > L2756: - internal typed `emit_event`;
 > L2757: - `correct_event_attribution`;
 > L2758: - event/timeline queries;
 > L2759: - projection rebuild through coordinator-only functions.
-> L2760: 
+> L2760:
 > L2761: There is no public unattributed `append_case_event` command.
-> L2762: 
+> L2762:
 
 ## Scope
 
@@ -55,7 +55,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `ingest_signal` through inbox deduplication and typed event emission.
 - The focused validation needed to prove: Duplicate source IDs return one signal/event result and arbitrary case facts remain impossible.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -104,7 +103,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`C-CMD-001`](c-cmd-001-implement-database-command-ingest-signal.md)
-
 
 ## Parallelization and file ownership
 

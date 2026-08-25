@@ -9,7 +9,7 @@
 **Unlocks:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md)  
 **Canonical source:** `§12.2; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md)  
+**Parent verification/gate:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md)
 
 ## Objective
 
@@ -24,17 +24,17 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1235: ### 12.2 Session
-> L1236: 
+> L1236:
 > L1237: A session provides conversational or model continuity. It may relate to a case
 > L1238: and many executions, but:
-> L1239: 
+> L1239:
 > L1240: - it is not authoritative case state;
 > L1241: - deletion or truncation cannot delete case truth;
 > L1242: - a case may continue with a new session;
 > L1243: - access follows case and artifact policy.
-> L1244: 
+> L1244:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -49,7 +49,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -66,7 +66,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -101,7 +100,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

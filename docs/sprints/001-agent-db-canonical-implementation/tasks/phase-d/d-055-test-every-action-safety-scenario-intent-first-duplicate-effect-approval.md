@@ -8,7 +8,7 @@
 **Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)  
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§33.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,29 +23,29 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3539: ### 33.6 Action tests
-> L3540: 
+> L3540:
 > L3541: - No provider call occurs before committed intent.
 > L3542: - Two principals cannot prepare the same provider/account/operation/idempotency
-> L3543:   effect twice.
+> L3543: effect twice.
 > L3544: - Approval and separation of duty block dispatch.
 > L3545: - Timeout after possible dispatch becomes `unknown`.
 > L3546: - Non-idempotent retry is blocked until reconciliation.
 > L3547: - A `not_applied` reconciliation may authorize one new fenced attempt that
-> L3548:   reuses the same action/provider-operation/idempotency identity.
+> L3548: reuses the same action/provider-operation/idempotency identity.
 > L3549: - A stale action-attempt token cannot record provider result or reconciliation.
 > L3550: - Provider operation/intent/action and attempt/action mismatches are rejected by
-> L3551:   composite constraints.
+> L3551: composite constraints.
 > L3552: - Provider callbacks resolve exactly one uniquely constrained provider
-> L3553:   operation/action.
+> L3553: operation/action.
 > L3554: - A delayed provider callback racing a current reconciliation attempt converges
-> L3555:   under the action/provider-operation lock without losing evidence or accepting
-> L3556:   two outcomes.
+> L3555: under the action/provider-operation lock without losing evidence or accepting
+> L3556: two outcomes.
 > L3557: - Case cancellation never labels a possibly dispatched effect `cancelled`.
 > L3558: - Expired human approval never transitions an action/case as approved.
 > L3559: - Compensation is a new authorized action with its own evidence.
 > L3560: - At most one nonterminal compensation targets an original action, and linked
-> L3561:   dispatch/success/failure/ambiguity drives the documented original projection.
-> L3562: 
+> L3561: dispatch/success/failure/ambiguity drives the documented original projection.
+> L3562:
 
 ## Scope
 
@@ -54,7 +54,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test every action safety scenario: intent-first, duplicate effect, approval, timeout, reconcile, stale token, callback race, cancellation, and compensation.
 - The focused validation needed to prove: Every bullet in §33.6 has a deterministic integration test.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -117,7 +116,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`D-QA-021`](d-qa-021-verify-expired-human-approval-never-transitions-an-action-case-as-approv.md)
 - [`D-QA-022`](d-qa-022-verify-compensation-is-a-new-authorized-action-with-its-own-evidence.md)
 - [`D-QA-023`](d-qa-023-verify-at-most-one-nonterminal-compensation-targets-an-original-action-a.md)
-
 
 ## Parallelization and file ownership
 

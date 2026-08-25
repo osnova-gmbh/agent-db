@@ -8,7 +8,7 @@
 **Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-060`](b-060-implement-complete-attempt-and-fail-attempt-semantic-settlement.md)  
 **Unlocks:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-API-002`](b-api-002-implement-http-resource-v1-tasks.md), [`B-API-004`](b-api-004-implement-http-resource-v1-queue-items.md), [`B-CMD-011`](b-cmd-011-implement-database-command-assign-task.md), [`B-CMD-012`](b-cmd-012-implement-database-command-accept-task-assignment.md), [`B-CMD-013`](b-cmd-013-implement-database-command-release-task-assignment.md), [`B-CMD-014`](b-cmd-014-implement-database-command-create-work-item.md), [`B-CMD-022`](b-cmd-022-implement-database-command-inspect-dead-letters.md), [`B-CMD-023`](b-cmd-023-implement-database-command-authorize-redrive.md), [`B-CMD-024`](b-cmd-024-implement-database-command-create-schedule.md), [`B-CMD-025`](b-cmd-025-implement-database-command-revise-schedule.md), [`B-CMD-026`](b-cmd-026-implement-database-command-disable-schedule.md), [`B-CMD-027`](b-cmd-027-implement-database-command-create-timer.md), [`B-CMD-028`](b-cmd-028-implement-database-command-cancel-timer.md), [`B-FR-021`](b-fr-021-trace-and-prove-fr-021-retry-and-dead-letter-transport-without-making-qu.md)  
 **Canonical source:** `§23.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2763: ### 23.4 Tasks and work
-> L2764: 
+> L2764:
 > L2765: - `create_task`, `add_task_dependency`, `transition_task`;
 > L2766: - `assign_task`, `accept_task_assignment`, `release_task_assignment`;
 > L2767: - `create_work_item`, `dispatch_work`;
@@ -32,7 +32,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2770: - `inspect_dead_letters`, `authorize_redrive`;
 > L2771: - `create_schedule`, `revise_schedule`, `disable_schedule`;
 > L2772: - `create_timer`, `cancel_timer`.
-> L2773: 
+> L2773:
 
 ## Scope
 
@@ -41,7 +41,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `cancel_work` with projection, attempt, dispatch, and case-policy behavior.
 - The focused validation needed to prove: Cancellation blocks new claims and preserves active/terminal evidence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -91,7 +90,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-CMD-021`](b-cmd-021-implement-database-command-cancel-work.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
 **Unlocks:** [`A-054`](a-054-implement-grant-capability-and-revoke-capability.md), [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`A-067`](a-067-create-time-bounded-object-access-grants.md), [`A-CMD-013`](a-cmd-013-implement-database-command-grant-capability.md), [`A-CMD-014`](a-cmd-014-implement-database-command-revoke-capability.md), [`A-DB-016`](a-db-016-implement-canonical-schema-object-tools-tool-identity-and-immutable-mani.md), [`A-DB-017`](a-db-017-implement-canonical-schema-object-tool-versions-tool-identity-and-immuta.md), [`A-DB-023`](a-db-023-implement-canonical-schema-object-object-access-grants-bounded-non-case.md), [`B-015`](../phase-b/b-015-create-versioned-case-role-permissions-and-scoped-case-access-grants.md), [`B-020`](../phase-b/b-020-create-temporal-task-assignments-for-principal-agent-team-and-capability.md), [`B-DB-004`](../phase-b/b-db-004-implement-canonical-schema-object-case-role-permissions-versioned-role-o.md), [`B-DB-005`](../phase-b/b-db-005-implement-canonical-schema-object-case-access-grants-bounded-case-field.md), [`B-DB-013`](../phase-b/b-db-013-implement-canonical-schema-object-task-assignments-normalized-multi-acto.md), [`C-029`](../phase-c/c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`C-DB-015`](../phase-c/c-db-015-implement-canonical-schema-object-policies-stable-identity-and-immutable.md), [`C-DB-016`](../phase-c/c-db-016-implement-canonical-schema-object-policy-versions-stable-identity-and-im.md), [`C-DB-017`](../phase-c/c-db-017-implement-canonical-schema-object-policy-bindings-policy-scope.md), [`C-DB-018`](../phase-c/c-db-018-implement-canonical-schema-object-policy-evaluations-reproducible-determ.md), [`G-041`](../phase-g/g-041-create-access-requests-and-object-backed-temporary-grants.md), [`G-DB-001`](../phase-g/g-db-001-implement-canonical-schema-object-access-requests-purpose-bound-requests.md), [`G-DB-002`](../phase-g/g-db-002-implement-canonical-schema-object-temporary-grants-approved-expiring-lea.md)  
 **Canonical source:** `§§7.5, 20.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L447: ### 7.5 Agents and versions
-> L448: 
+> L448:
 > L449: `agents` is the stable logical agent identity and contains `id`, `tenant_id`,
 > L450: and `principal_id`. `(tenant_id, principal_id)` is unique, and a
 > L451: tenant-preserving foreign key binds the agent to exactly one principal whose
@@ -31,31 +31,31 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L453: one principal. Active/suspended/revoked status is checked at every command and
 > L454: claim; suspension removes authority without invalidating historical attribution
 > L455: or foreign keys.
-> L456: 
+> L456:
 > L457: `agent_versions` is immutable after publication and records:
-> L458: 
+> L458:
 > L459: - semantic version;
 > L460: - code digest;
 > L461: - model/runtime policy references;
 > L462: - runtime contract version;
 > L463: - manifest and capability requirements;
 > L464: - publication and retirement timestamps.
-> L465: 
+> L465:
 > L466: Executions reference the exact agent version. Replacing an agent version never
 > L467: changes historical attribution and never destroys a case.
-> L468: 
+> L468:
 > L469: `capability_grants` grants a principal or agent a namespaced capability within an
 > L470: explicit tenant, organization, workspace, object, case, or tool scope. It
 > L471: records grantor, policy version, validity, use/quota limits, delegation policy,
 > L472: and revocation. Agent/version manifests declare capability requirements; they
 > L473: never confer authority.
-> L474: 
+> L474:
 > L475: An execution or attempt carrying principal, agent, and agent-version IDs must
 > L476: prove through composite foreign keys and command validation that all three
 > L477: belong to the same tenant and binding.
-> L478: 
+> L478:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -76,7 +76,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -85,7 +85,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create stable `capabilities` and scoped `capability_grants`.
 - The focused validation needed to prove: Scope, validity, quota, delegation, policy, and revocation are represented and tenant-preserving.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -134,7 +133,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`A-DB-014`](a-db-014-implement-canonical-schema-object-capabilities-namespaced-operation-capa.md)
 - [`A-DB-015`](a-db-015-implement-canonical-schema-object-capability-grants-scoped-principal-age.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** —  
 **Unlocks:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md), [`A-003`](a-003-select-and-lock-the-node-package-manager-and-dependency-lockfile-for-age.md), [`A-004`](a-004-add-formatting-linting-and-type-check-commands-for-every-agentdb-package.md), [`A-005`](a-005-add-unit-database-integration-contract-and-end-to-end-ci-jobs.md)  
 **Canonical source:** `§§5, 21.1, 22.2, 28`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,51 +23,51 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L180: ## 5. System architecture
-> L181: 
-> L182: ```mermaid
-> L183: flowchart TB
-> L184:     User[Users and external systems]
-> L185:     SaaS[Cogit SaaS facade]
-> L186:     Runtime[Cogit Runtime or another worker]
-> L187:     SDK[Cogit Agent SDK / generated clients]
-> L188:     API[AgentDb API]
-> L189:     Coord[AgentDb coordinator]
-> L190:     Core[(agent_core)]
-> L191:     Domain[(tenant_<opaque>)]
-> L192:     Queue[(pgboss)]
-> L193:     Store[(object storage)]
-> L194:     Telemetry[OpenTelemetry / Phoenix]
-> L195: 
-> L196:     User --> SaaS
-> L197:     User --> API
-> L198:     SaaS --> API
-> L199:     Runtime --> SDK
-> L200:     SDK --> API
-> L201:     API --> Core
-> L202:     API --> Domain
-> L203:     API --> Queue
-> L204:     Coord --> Core
-> L205:     Coord --> Queue
-> L206:     API --> Store
-> L207:     Coord --> Store
-> L208:     Runtime --> Telemetry
-> L209: ```
-> L210: 
+> L181:
+> L182: `mermaid
+L183: flowchart TB
+L184:     User[Users and external systems]
+L185:     SaaS[Cogit SaaS facade]
+L186:     Runtime[Cogit Runtime or another worker]
+L187:     SDK[Cogit Agent SDK / generated clients]
+L188:     API[AgentDb API]
+L189:     Coord[AgentDb coordinator]
+L190:     Core[(agent_core)]
+L191:     Domain[(tenant_<opaque>)]
+L192:     Queue[(pgboss)]
+L193:     Store[(object storage)]
+L194:     Telemetry[OpenTelemetry / Phoenix]
+L195: 
+L196:     User --> SaaS
+L197:     User --> API
+L198:     SaaS --> API
+L199:     Runtime --> SDK
+L200:     SDK --> API
+L201:     API --> Core
+L202:     API --> Domain
+L203:     API --> Queue
+L204:     Coord --> Core
+L205:     Coord --> Queue
+L206:     API --> Store
+L207:     Coord --> Store
+L208:     Runtime --> Telemetry
+L209: `
+> L210:
 > L211: ### 5.1 PostgreSQL owns
-> L212: 
+> L212:
 > L213: - canonical IDs and relationships;
 > L214: - tenant, organization, workspace, principal, agent, object, case, task, work,
-> L215:   execution, event, action, context, and evidence records;
+> L215: execution, event, action, context, and evidence records;
 > L216: - current projections and immutable versions;
 > L217: - uniqueness, referential integrity, state-transition checks, and optimistic
-> L218:   concurrency;
+> L218: concurrency;
 > L219: - RLS and database-role boundaries;
 > L220: - inbox, outbox, idempotency, timers, waits, leases, and fencing state;
 > L221: - semantic catalog and schema-governance records;
 > L222: - metadata and hashes for external artifacts.
-> L223: 
+> L223:
 > L224: ### 5.2 PostgreSQL does not own
-> L225: 
+> L225:
 > L226: - model invocation or prompt rendering;
 > L227: - tool implementation;
 > L228: - arbitrary workflow interpretation;
@@ -76,9 +76,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L231: - raw binary storage;
 > L232: - product login or billing;
 > L233: - model chain-of-thought.
-> L234: 
+> L234:
 > L235: ### 5.3 API owns
-> L236: 
+> L236:
 > L237: - authentication and principal resolution;
 > L238: - request validation and versioned HTTP contracts;
 > L239: - external-to-canonical identity mapping;
@@ -89,12 +89,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L244: - bounded artifact upload and download;
 > L245: - normalized errors and idempotency headers;
 > L246: - generated OpenAPI.
-> L247: 
+> L247:
 > L248: The API must contain no agent loop, tenant-specific hidden workflow, long-running
 > L249: in-process job, duplicated retry scheduler, or post-response hidden write.
-> L250: 
+> L250:
 > L251: ### 5.4 Coordinator owns
-> L252: 
+> L252:
 > L253: - `pg-boss` startup, schedules, retries, dead letters, and redrive;
 > L254: - due timer and continuation dispatch;
 > L255: - outbox publication and inbox/dispatch reconciliation;
@@ -102,14 +102,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L257: - queue/domain consistency checks;
 > L258: - retention, archival, and projection rebuild jobs;
 > L259: - bounded cross-tenant maintenance.
-> L260: 
+> L260:
 > L261: The coordinator does not execute agent work.
-> L262: 
+> L262:
 > L263: ### 5.5 Runtime and SDK own
-> L264: 
+> L264:
 > L265: The SDK is the language-facing contract. Cogit Runtime is the primary Python
 > L266: worker adapter. A worker:
-> L267: 
+> L267:
 > L268: - claims work through the API;
 > L269: - executes the agent loop;
 > L270: - renders model-specific input from an authorized context manifest;
@@ -118,27 +118,27 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L273: - records execution evidence;
 > L274: - settles or parks work through the API;
 > L275: - keeps only private local recovery/cache/outbox state.
-> L276: 
+> L276:
 > L277: The runtime-local database is never shared coordination authority when AgentDb is
 > L278: configured.
-> L279: 
+> L279:
 > L2426: ## 21. Transactions, concurrency, and command invariants
-> L2427: 
+> L2427:
 > L2428: ### 21.1 Request context
-> L2429: 
+> L2429:
 > L2430: Every API command starts a transaction and invokes a trusted
 > L2431: `begin_request(...)` function with:
-> L2432: 
+> L2432:
 > L2433: - tenant;
 > L2434: - principal;
 > L2435: - request and correlation IDs;
 > L2436: - optional current attempt ID and token.
-> L2437: 
+> L2437:
 > L2438: The function validates active identity and membership, verifies the attempt, and
 > L2439: sets transaction-local context. Missing or invalid context fails closed.
-> L2440: 
+> L2440:
 > L2568: ### 22.2 Database roles
-> L2569: 
+> L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
 > L2572: | `agentdb_owner` | No | Owns `agent_core` |
@@ -155,62 +155,62 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2583: | `agentdb_analytics_builder` | Service only | Rebuild derived structures |
 > L2584: | `agentdb_health` | Yes | Health/version checks |
 > L2585: | `agentdb_backup` | Operations only | Backup and restore |
-> L2586: 
+> L2586:
 > L2587: No runtime role owns an application table or holds `SUPERUSER`, `BYPASSRLS`,
 > L2588: `pg_read_all_data`, or membership in an owner role.
-> L2589: 
+> L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
 > L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
-> L2592: 
+> L2592:
 > L3162: ## 28. Packaging and deployment
-> L3163: 
+> L3163:
 > L3164: ### 28.1 Release bundle
-> L3165: 
+> L3165:
 > L3166: AgentDb ships as a versioned deployment bundle:
-> L3167: 
+> L3167:
 > L3168: - PostgreSQL 17 image with approved pinned extensions;
 > L3169: - immutable SQL migrations for roles, `agent_core`, RLS, commands, catalogs, and
-> L3170:   tenant baseline;
+> L3170: tenant baseline;
 > L3171: - pinned `pg-boss` and its explicit migration;
 > L3172: - Node 22 API/coordinator/tooling image;
 > L3173: - generated OpenAPI and SDK contract fixtures;
 > L3174: - Compose and production deployment examples;
 > L3175: - backup, restore, upgrade, and verification commands;
 > L3176: - security, compatibility, recovery, and migration tests.
-> L3177: 
+> L3177:
 > L3178: It does not ship a prepopulated mutable PostgreSQL data directory.
-> L3179: 
+> L3179:
 > L3180: The pinned extension manifest is:
-> L3181: 
+> L3181:
 > L3182: - baseline approved/required where used by migrations: `pgcrypto`, `citext`,
-> L3183:   `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
+> L3183: `pg_trgm`, `btree_gist`, and `pg_stat_statements`;
 > L3184: - optional profiles: `pgaudit` for compliance and `vector` for derived/context
-> L3185:   search;
+> L3185: search;
 > L3186: - prohibited by default: untrusted procedural languages, arbitrary foreign data
-> L3187:   wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
-> L3188:   routine runtime superuser authority.
-> L3189: 
+> L3187: wrappers, `pg_cron` while `pg-boss` owns timers, and extensions requiring
+> L3188: routine runtime superuser authority.
+> L3189:
 > L3190: Any additional extension requires a signed release decision, version pin,
 > L3191: privilege review, backup/restore test, and updated manifest. Runtime roles cannot
 > L3192: install extensions.
-> L3193: 
+> L3193:
 > L3194: ### 28.2 Processes
-> L3195: 
+> L3195:
 > L3196: One service image exposes separate entry points:
-> L3197: 
+> L3197:
 > L3198: - `agentdb api`;
 > L3199: - `agentdb coordinator`;
 > L3200: - `agentdb migrate`;
 > L3201: - `agentdb verify`;
 > L3202: - schema judge and migration executor modes where enabled.
-> L3203: 
+> L3203:
 > L3204: API, coordinator, judge, and executor run as separate processes with separate
 > L3205: credentials and resource limits.
-> L3206: 
+> L3206:
 > L3207: ### 28.3 Migration lifecycle
-> L3208: 
+> L3208:
 > L3209: The one-shot migrator:
-> L3210: 
+> L3210:
 > L3211: 1. acquires an advisory migration lock;
 > L3212: 2. checks versions and immutable checksums;
 > L3213: 3. installs approved extensions with deployment authority;
@@ -221,30 +221,30 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3218: 8. seeds catalogs idempotently;
 > L3219: 9. records component versions;
 > L3220: 10. exits before runtime startup.
-> L3221: 
+> L3221:
 > L3222: API startup fails when required migrations are missing. It never silently runs
 > L3223: privileged DDL. Persistent installations do not depend on
 > L3224: `docker-entrypoint-initdb.d` for upgrades.
-> L3225: 
+> L3225:
 > L3226: ### 28.4 Deployment modes
-> L3227: 
+> L3227:
 > L3228: - **Standalone:** one AgentDb installation, API, coordinator, PostgreSQL, and
-> L3229:   object store.
+> L3229: object store.
 > L3230: - **Hosted Cogit:** Cogit facade/auth plus shared or dedicated AgentDb. Cogit
-> L3231:   authenticates the request, derives tenant/principal context, forwards a
-> L3232:   signed short-lived assertion and idempotency/correlation metadata, and
-> L3233:   exposes compatibility routes; AgentDb still performs object/case/policy
-> L3234:   authorization.
+> L3231: authenticates the request, derives tenant/principal context, forwards a
+> L3232: signed short-lived assertion and idempotency/correlation metadata, and
+> L3233: exposes compatibility routes; AgentDb still performs object/case/policy
+> L3234: authorization.
 > L3235: - **Local single tenant:** same schema/API and seeded tenant; no bypass of tenant
-> L3236:   columns, event recording, or commands.
+> L3236: columns, event recording, or commands.
 > L3237: - **Regulated dedicated:** same contracts in a tenant-dedicated database.
-> L3238: 
+> L3238:
 > L3239: Deployment topology does not change application semantics.
-> L3240: 
+> L3240:
 > L3241: SQLite may be used only for disposable client caches, tests, or export artifacts.
 > L3242: It is not an AgentDb backend: it cannot satisfy the canonical concurrency, RLS,
 > L3243: queue, event-stream, migration, or extension contracts.
-> L3244: 
+> L3244:
 
 ## Scope
 
@@ -257,14 +257,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: each boundary builds independently, the dependency graph is acyclic, and no package imports another boundary's internal implementation.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -315,7 +313,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

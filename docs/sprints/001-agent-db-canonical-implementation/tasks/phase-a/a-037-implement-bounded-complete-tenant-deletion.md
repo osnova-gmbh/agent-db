@@ -8,7 +8,7 @@
 **Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§7.1, 23.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,12 +23,12 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L326: ### 7.1 Tenant
-> L327: 
+> L327:
 > L328: A tenant is the hard isolation, ownership, encryption, retention, quota, and
 > L329: administrative boundary.
-> L330: 
+> L330:
 > L331: `tenants` contains:
-> L332: 
+> L332:
 > L333: - `id uuid`;
 > L334: - `external_ref text`;
 > L335: - `slug text`;
@@ -42,43 +42,43 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L343: - `external_source_revision bigint`;
 > L344: - `tombstoned_at`;
 > L345: - audit timestamps.
-> L346: 
+> L346:
 > L347: Tenant slugs are not authorization keys. Deletion creates a tombstone before
 > L348: physical retention processing. Delayed lifecycle messages cannot resurrect a
 > L349: newer suspension or deletion.
-> L350: 
+> L350:
 > L351: `shared_cluster` uses the canonical per-tenant domain schema plus tenant columns,
 > L352: forced RLS, and command authorization. `dedicated_database` deploys the same
 > L353: logical contracts on an isolated database for regulatory or scale needs; it
 > L354: does not change API, event, or module semantics. A tenant cannot be `active`
 > L355: without one tenant-preserving default workspace.
-> L356: 
+> L356:
 > L357: A tenant remains `provisioning` until its opaque schema, baseline modules,
 > L358: catalog, grants, RLS/security checks, and seed checks complete idempotently.
 > L359: Provisioning, suspended, deleting, and deleted tenants cannot claim or execute
 > L360: agent work. Only bounded provisioning/recovery commands are allowed before
 > L361: activation.
-> L362: 
+> L362:
 > L363: Allowed tenant transitions are:
-> L364: 
+> L364:
 > L365: - `provisioning → active | deleting`;
 > L366: - `active → suspended | deleting`;
 > L367: - `suspended → active | deleting`;
 > L368: - `deleting → deleted`;
 > L369: - `deleted → provisioning` only through `restore_tenant`.
-> L370: 
+> L370:
 > L371: Every transition compare-and-sets tenant version and source revision. Restore
 > L372: requires an explicitly authorized source revision greater than the tombstone,
 > L373: proof that required data is still retained or has been restored, and a complete
 > L374: rerun of provisioning checks. If retained data cannot be restored, a new tenant
 > L375: identity is provisioned instead. No delayed or equal-revision message can restore
 > L376: a suspended/deleted tenant.
-> L377: 
+> L377:
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -86,7 +86,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -95,7 +95,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 
 ## Scope
 
@@ -104,7 +104,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement bounded `complete_tenant_deletion`.
 - The focused validation needed to prove: Completion runs only after eligible retention processing and emits an audit event.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -152,7 +151,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-CMD-007`](a-cmd-007-implement-database-command-complete-tenant-deletion.md)
-
 
 ## Parallelization and file ownership
 

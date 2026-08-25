@@ -8,7 +8,7 @@
 **Dependencies:** [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md)  
 **Unlocks:** [`A-028`](a-028-implement-reusable-audit-timestamp-handling-without-hidden-business-writ.md), [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-094`](a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md), [`A-DB-002`](a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md), [`A-DB-031`](a-db-031-implement-canonical-schema-object-classification-profiles-versioned-data.md), [`A-DB-033`](a-db-033-implement-canonical-schema-object-retention-profiles-versioned-retention.md), [`A-DB-039`](a-db-039-implement-canonical-schema-object-modules-installed-signed-modules.md), [`A-DB-042`](a-db-042-implement-canonical-schema-object-schema-catalog-agent-facing-schema-sem.md)  
 **Canonical source:** `§§20.1, 32`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,45 +23,45 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2223: ### 20.1 Common conventions
-> L2224: 
+> L2224:
 > L2225: - Canonical IDs are PostgreSQL-generated UUIDs.
 > L2226: - All timestamps are `timestamptz` in UTC.
 > L2227: - Mutable projections have `version bigint`, `created_at`, and `updated_at`.
 > L2228: - Tenant rows carry `tenant_id` directly.
 > L2229: - Cross-tenant accidents are prevented with composite foreign keys containing
-> L2230:   `tenant_id`.
+> L2230: `tenant_id`.
 > L2231: - State values use text plus check/catalog constraints for additive evolution.
 > L2232: - Natural keys are explicitly unique inside their tenant/source scope.
 > L2233: - JSONB is bounded and schema-validated.
 > L2234: - Large bodies are artifacts.
 > L2235: - Business closure uses state; evidence is not cascade-deleted.
-> L2236: 
+> L2236:
 > L3411: ## 32. Nonfunctional requirements
-> L3412: 
+> L3412:
 > L3413: - **NFR-001 Security:** least privilege, fail-closed authorization, audited
-> L3414:   privilege use, secret redaction, and tenant-negative tests.
+> L3414: privilege use, secret redaction, and tenant-negative tests.
 > L3415: - **NFR-002 Durability:** committed canonical state survives process, worker,
-> L3416:   queue, runtime, and deployment restart.
+> L3416: queue, runtime, and deployment restart.
 > L3417: - **NFR-003 Integrity:** constraints, hashes, idempotency, fencing, and
-> L3418:   reconciliation prevent silent contradiction.
+> L3418: reconciliation prevent silent contradiction.
 > L3419: - **NFR-004 Availability:** no long-running case requires one long-lived process
-> L3420:   or lease.
+> L3420: or lease.
 > L3421: - **NFR-005 Scalability:** indexes and bounded commands support tenant, case,
-> L3422:   queue, and time access paths; large bodies are externalized.
+> L3422: queue, and time access paths; large bodies are externalized.
 > L3423: - **NFR-006 Reproducibility:** agent, model, tool, policy, schema, context,
-> L3424:   evidence, and code versions are attributable.
+> L3424: evidence, and code versions are attributable.
 > L3425: - **NFR-007 Explainability:** accepted outcomes can be traced through events,
-> L3426:   evidence, decisions, and policies.
+> L3426: evidence, decisions, and policies.
 > L3427: - **NFR-008 Privacy:** purpose, classification, retention, redaction, export, and
-> L3428:   deletion are explicit and testable.
+> L3428: deletion are explicit and testable.
 > L3429: - **NFR-009 Portability:** the HTTP/SDK contract is language-neutral; PostgreSQL
-> L3430:   is the canonical shared backend.
+> L3430: is the canonical shared backend.
 > L3431: - **NFR-010 Maintainability:** forward-only checksummed migrations and generated
-> L3432:   contracts prevent schema/API drift.
+> L3432: contracts prevent schema/API drift.
 > L3433: - **NFR-011 Observability:** failures, waits, stale work, ambiguity, security,
-> L3434:   and migration drift are measurable.
+> L3434: and migration drift are measurable.
 > L3435: - **NFR-012 Recovery:** documented RPO/RTO and tested restore/reconciliation.
-> L3436: 
+> L3436:
 
 ## Scope
 
@@ -71,14 +71,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Migration tests reject naive timestamps, unbounded extension payloads, and invalid statuses.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -112,7 +110,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** [`E-041`](e-041-add-optional-read-only-tenant-bound-cost-limited-text-to-sql.md), [`E-FR-034`](e-fr-034-trace-and-prove-fr-034-maintain-an-agent-readable-semantic-schema-column.md)  
 **Canonical source:** `§24.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -42,7 +42,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 
 ## Scope
 
@@ -51,7 +51,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Add `/v1/catalog` and `/v1/catalog/bundle` routes with bounded authorization.
 - The focused validation needed to prove: Agents can understand a domain without raw `information_schema` or hundreds of calls.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -100,7 +99,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`E-API-003`](e-api-003-implement-http-resource-v1-catalog.md)
 - [`E-API-004`](e-api-004-implement-http-resource-v1-catalog-bundle.md)
-
 
 ## Parallelization and file ownership
 

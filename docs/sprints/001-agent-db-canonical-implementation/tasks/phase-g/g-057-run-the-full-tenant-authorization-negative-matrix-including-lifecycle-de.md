@@ -8,7 +8,7 @@
 **Dependencies:** [`A-091`](../phase-a/a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md)  
 **Unlocks:** [`G-061`](g-061-complete-an-independent-least-privilege-rls-security-definer-secret-clas.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§33.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,32 +23,32 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3448: ### 33.2 Tenant and authorization tests
-> L3449: 
+> L3449:
 > L3450: - A second tenant cannot discover, read, mutate, infer existence, or link any
-> L3451:   first tenant row.
+> L3451: first tenant row.
 > L3452: - Application roles are non-superuser, non-owner, and non-`BYPASSRLS`.
 > L3453: - Missing request context fails closed.
 > L3454: - A provisioning/suspended tenant cannot claim or execute work.
 > L3455: - Tenant lifecycle rejects stale source revisions and invalid transitions;
-> L3456:   restore requires a higher revision and successful reprovision checks.
+> L3456: restore requires a higher revision and successful reprovision checks.
 > L3457: - The active default workspace cannot be suspended/retired/deleted without an
-> L3458:   atomic same-tenant active replacement.
+> L3458: atomic same-tenant active replacement.
 > L3459: - Caller-supplied tenant IDs cannot change authenticated scope.
 > L3460: - Organization/workspace membership cannot bypass case/object permission.
 > L3461: - Revoked participant, capability, tool grant, or attempt immediately loses
-> L3462:   mutation authority.
+> L3462: mutation authority.
 > L3463: - Principal, agent, and agent-version mismatches are rejected by
-> L3464:   tenant-preserving constraints.
+> L3464: tenant-preserving constraints.
 > L3465: - Artifact classification and separation of duty are negatively tested.
 > L3466: - An access requester cannot approve or issue its own temporary grant, and an
-> L3467:   expired grant fails immediately.
+> L3467: expired grant fails immediately.
 > L3468: - `case.out_of_band_write` is denied unless explicitly case-scoped, approved,
-> L3469:   current, and audited.
+> L3469: current, and audited.
 > L3470: - Direct SQL sees only the same purpose/classification/object scope authorized
-> L3471:   for its accountable principal; tenant membership alone reveals nothing.
+> L3471: for its accountable principal; tenant membership alone reveals nothing.
 > L3472: - A multi-object event does not leak hidden objects or payload fields through a
-> L3473:   visible object link.
-> L3474: 
+> L3473: visible object link.
+> L3474:
 
 ## Scope
 
@@ -57,7 +57,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Run the full tenant/authorization negative matrix, including lifecycle, default workspace, grants, out-of-band write, disabled-or-enabled direct SQL, and multi-object event redaction.
 - The focused validation needed to prove: Every bullet in §33.2 passes; a disabled direct-SQL profile exposes no login, while an enabled profile must separately pass G-044.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -121,7 +120,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-QA-018`](g-qa-018-verify-case-out-of-band-write-is-denied-unless-explicitly-case-scoped-ap.md)
 - [`G-QA-019`](g-qa-019-verify-direct-sql-sees-only-the-same-purpose-classification-object-scope.md)
 - [`G-QA-020`](g-qa-020-verify-a-multi-object-event-does-not-leak-hidden-objects-or-payload-fiel.md)
-
 
 ## Parallelization and file ownership
 

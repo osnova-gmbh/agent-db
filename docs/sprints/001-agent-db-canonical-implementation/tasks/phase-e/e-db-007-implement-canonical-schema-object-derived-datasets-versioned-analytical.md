@@ -9,7 +9,7 @@
 **Unlocks:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.2; §20.11`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)  
+**Parent verification/gate:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)
 
 ## Objective
 
@@ -24,29 +24,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2118: ### 19.2 Derived analytics
-> L2119: 
+> L2119:
 > L2120: Transactional schemas remain normalized and authoritative. Derived schemas may
 > L2121: contain:
-> L2122: 
+> L2122:
 > L2123: - process-mining projections;
 > L2124: - case, task, agent, action, and evaluation metrics;
 > L2125: - materialized views and feature datasets;
 > L2126: - full-text or vector indexes;
 > L2127: - quality and anomaly summaries.
-> L2128: 
+> L2128:
 > L2129: Derived data:
-> L2130: 
+> L2130:
 > L2131: - carries source version/watermark and build lineage;
 > L2132: - is rebuildable from canonical data and evidence;
 > L2133: - cannot write transactional truth;
 > L2134: - is clearly marked stale when refresh fails;
 > L2135: - follows tenant, classification, retention, and export policy.
-> L2136: 
+> L2136:
 > L2137: Graph or search systems are optional projections. PostgreSQL remains the
 > L2138: canonical identity and integrity system.
-> L2139: 
+> L2139:
 > L2416: ### 20.11 Ingestion and derived-data tables
-> L2417: 
+> L2417:
 > L2418: | Table | Purpose |
 > L2419: | --- | --- |
 > L2420: | `ingestion_sources` | Authorized source contracts |
@@ -54,7 +54,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2422: | `import_records` | Raw-to-canonical reconciliation |
 > L2423: | `derived_datasets` | Versioned analytical definitions |
 > L2424: | `dataset_builds` | Watermark, lineage, and refresh status |
-> L2425: 
+> L2425:
 
 ## Scope
 
@@ -64,14 +64,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `derived_datasets` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -106,7 +104,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

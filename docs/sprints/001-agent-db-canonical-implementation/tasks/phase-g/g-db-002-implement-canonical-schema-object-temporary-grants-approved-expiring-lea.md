@@ -9,7 +9,7 @@
 **Unlocks:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md), [`G-INV-001`](g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§22.5; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md)  
+**Parent verification/gate:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -45,26 +45,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 > L2643: ### 22.5 Access requests and temporary grants
-> L2644: 
+> L2644:
 > L2645: When a principal lacks required access, it may create an `access_request`
 > L2646: identifying:
-> L2647: 
+> L2647:
 > L2648: - requested capability, object/case/artifact scope, and purpose;
 > L2649: - requested duration and least privilege;
 > L2650: - originating task, attempt, and execution;
 > L2651: - data classification and policy context;
 > L2652: - required approver and separation-of-duty rule.
-> L2653: 
+> L2653:
 > L2654: A dedicated grant broker may issue a `temporary_grant` only after approval. The
 > L2655: grant records exact scope, issuer, policy version, validity, use limits, and
 > L2656: revocation. It expires automatically, is checked at command time, and emits
 > L2657: audit events on issue, use, expiry, and revocation.
-> L2658: 
+> L2658:
 > L2659: The requester, approving principal, and grant broker are distinct capabilities.
 > L2660: An agent cannot approve or issue its own grant.
-> L2661: 
+> L2661:
 
 ## Scope
 
@@ -74,14 +74,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `temporary_grants` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -116,7 +114,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

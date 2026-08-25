@@ -9,7 +9,7 @@
 **Unlocks:** [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§10.4; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md)  
+**Parent verification/gate:** [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md)
 
 ## Objective
 
@@ -24,18 +24,18 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L920: ### 10.4 Immutability
-> L921: 
+> L921:
 > L922: Events, stream positions, state versions, decisions, finalized evaluations,
 > L923: published artifacts, action evidence, event-object links, event-relationship
 > L924: assertions, and audit records:
-> L925: 
+> L925:
 > L926: - have no application `UPDATE` or general `DELETE` grant;
 > L927: - reject mutation through triggers owned by a non-runtime role;
 > L928: - are corrected only by superseding records and correction events;
 > L929: - include canonical hashes;
 > L930: - are anchored to externally signed or write-once storage at the cadence required
-> L931:   by the tenant integrity profile.
-> L932: 
+> L931: by the tenant integrity profile.
+> L932:
 > L933: Canonical event encoding is versioned. The baseline uses RFC 8785 JSON
 > L934: canonicalization and SHA-256 with an explicit AgentDb domain separator. The
 > L935: event `record_hash` commits the immutable envelope, canonical payload or payload
@@ -43,26 +43,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L937: that event. A stream
 > L938: hash commits its stream ID, sequence, event record hash, and previous stream
 > L939: hash. Algorithm and encoding version are stored with every hash and anchor.
-> L940: 
+> L940:
 > L941: A hash chain detects tampering only when a trusted anchor is retained outside the
 > L942: mutable database. AgentDb must not claim cryptographic tamper-proofing from an
 > L943: unanchored database hash alone.
-> L944: 
+> L944:
 > L945: Production profiles must anchor case, execution, and tenant-audit stream roots.
 > L946: Local/test profiles may disable external anchoring only when the capability and
 > L947: resulting assurance reduction are reported explicitly by health and verification
 > L948: commands.
-> L949: 
+> L949:
 > L950: `audit_events` is an immutable event extension containing effective and
 > L951: authenticated principal, service/database role, operation, target resources,
 > L952: outcome, request/correlation/client metadata, policy evaluation references,
 > L953: before/after commitments where permitted, and record hash.
-> L954: 
+> L954:
 > L955: `integrity_anchors` records stream/audit scope, inclusive sequence or time range,
 > L956: encoding/hash algorithm, Merkle or stream root, signer and key version,
 > L957: signature, write-once external locator, anchor time, and latest verification
 > L958: state. Anchor keys are external to the database.
-> L959: 
+> L959:
 > L960: Retention deletion is performed only by a separately owned, bounded, audited
 > L961: function after legal-hold and retention checks. Deletion itself emits an audit
 > L962: record and leaves the permitted tombstone or aggregate proof. A stream envelope
@@ -73,9 +73,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L967: retention overlay marks an artifact unavailable. If law requires envelope
 > L968: deletion, a signed retention manifest records the removed range so chain
 > L969: verification reports an authorized gap rather than silently appearing intact.
-> L970: 
+> L970:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -91,7 +91,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -101,14 +101,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `audit_events` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -144,7 +142,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

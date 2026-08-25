@@ -8,7 +8,7 @@
 **Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)  
 **Unlocks:** [`D-057`](d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md), [`D-063`](d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md), [`E-039`](../phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-API-001`](../phase-e/e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](../phase-e/e-api-002-implement-http-resource-v1-learnings.md)  
 **Canonical source:** `§§19.3, 23.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2140: ### 19.3 Evaluations
-> L2141: 
+> L2141:
 > L2142: `evaluations` is an evidence object containing:
-> L2143: 
+> L2143:
 > L2144: - target object/case/task/execution/action/artifact and exact version;
 > L2145: - evaluation type and versioned evaluator;
 > L2146: - deterministic and/or model-based method;
@@ -33,35 +33,35 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2148: - evidence artifact links;
 > L2149: - evaluator agent/model/policy versions;
 > L2150: - status, finalization, supersession, and timestamps.
-> L2151: 
+> L2151:
 > L2152: Evaluation levels include component, task, workflow, and complete case. Case
 > L2153: evaluation is the production outcome measure; a correct model response does not
 > L2154: prove that the complete case succeeded.
-> L2155: 
+> L2155:
 > L2156: Finalized evaluations are immutable. A reevaluation creates a new record and
 > L2157: links the prior version.
-> L2158: 
+> L2158:
 > L2810: ### 23.8 Governance
-> L2811: 
+> L2811:
 > L2812: - `submit_schema_change`, `submit_schema_revision`;
 > L2813: - `record_schema_validation`;
 > L2814: - `approve_schema_revision`;
 > L2815: - coordinator/executor-only migration and catalog-refresh commands;
 > L2816: - `record_evaluation`, `propose_learning`, `request_learning_review`,
-> L2817:   `accept_learning`, `reject_learning`, `supersede_learning`,
-> L2818:   `start_learning_experiment`, `complete_learning_experiment`,
-> L2819:   `start_learning_rollout`,
-> L2820:   `pause_learning_rollout`, `resume_learning_rollout`,
-> L2821:   `complete_learning_rollout`;
+> L2817: `accept_learning`, `reject_learning`, `supersede_learning`,
+> L2818: `start_learning_experiment`, `complete_learning_experiment`,
+> L2819: `start_learning_rollout`,
+> L2820: `pause_learning_rollout`, `resume_learning_rollout`,
+> L2821: `complete_learning_rollout`;
 > L2822: - `request_access`, `approve_access`, `issue_temporary_grant`,
-> L2823:   `revoke_temporary_grant`;
+> L2823: `revoke_temporary_grant`;
 > L2824: - `install_module`, `upgrade_module`, `disable_module`.
-> L2825: 
+> L2825:
 > L2826: Every lifecycle command requires expected version where applicable, idempotency,
 > L2827: authorization/policy evaluation, immutable event emission, and atomic
 > L2828: outbox/timer writes. Corresponding queries apply the same effective-access
 > L2829: policy as commands.
-> L2830: 
+> L2830:
 
 ## Scope
 
@@ -70,7 +70,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `record_evaluation` at component, task, workflow, and complete-case levels.
 - The focused validation needed to prove: Complete-case outcome remains distinct from one correct model response.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -117,7 +116,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-CMD-013`](d-cmd-013-implement-database-command-record-evaluation.md)
-
 
 ## Parallelization and file ownership
 

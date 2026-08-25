@@ -9,7 +9,7 @@
 **Unlocks:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md)  
 **Canonical source:** `§33.2`; canonical lines 3454–3454  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md)  
+**Parent verification/gate:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md)
 
 ## Objective
 
@@ -33,14 +33,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A provisioning/suspended tenant cannot claim or execute work.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -76,7 +74,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

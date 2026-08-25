@@ -9,7 +9,7 @@
 **Unlocks:** [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md)  
 **Canonical source:** `§33.7`; canonical lines 3566–3568  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md)  
+**Parent verification/gate:** [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md)
 
 ## Objective
 
@@ -24,8 +24,8 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3566: - Equal-ranked conflicting primary context bindings fail closed; mandatory
-> L3567:   overlays compose to the most restrictive result and the complete resolved set
-> L3568:   is present in the manifest.
+> L3567: overlays compose to the most restrictive result and the complete resolved set
+> L3568: is present in the manifest.
 
 ## Scope
 
@@ -35,14 +35,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Equal-ranked conflicting primary context bindings fail closed; mandatory overlays compose to the most restrictive result and the complete resolved set is present in the manifest.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

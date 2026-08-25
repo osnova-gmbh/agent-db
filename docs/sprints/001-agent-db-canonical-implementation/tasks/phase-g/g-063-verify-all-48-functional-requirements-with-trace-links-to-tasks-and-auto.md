@@ -8,7 +8,7 @@
 **Dependencies:** [`G-062`](g-062-complete-an-isolated-restore-drill-against-the-canary-release.md)  
 **Unlocks:** [`G-065`](g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§31`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,89 +23,89 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3327: ## 31. Functional requirements
-> L3328: 
+> L3328:
 > L3329: ### Identity, objects, and cases
-> L3330: 
+> L3330:
 > L3331: - **FR-001:** Register, suspend, restore, and tombstone tenants idempotently.
 > L3332: - **FR-002:** Represent organization hierarchy and scoped memberships without
-> L3333:   equating organization with tenant.
+> L3333: equating organization with tenant.
 > L3334: - **FR-003:** Create workspaces and enforce workspace-scoped authorization.
 > L3335: - **FR-004:** Register immutable agent and tool versions.
 > L3336: - **FR-005:** Register selected first-class objects while preserving typed
-> L3337:   relational state.
+> L3337: relational state.
 > L3338: - **FR-006:** Represent every case as a business object.
 > L3339: - **FR-007:** Relate a case to multiple typed business objects.
 > L3340: - **FR-008:** Store current case projection, immutable state versions, and
-> L3341:   ordered events.
+> L3341: ordered events.
 > L3342: - **FR-009:** Support explicit case completion, cancellation, and reopen.
-> L3343: 
+> L3343:
 > L3344: ### Events, traces, and evidence
-> L3345: 
+> L3345:
 > L3346: - **FR-010:** Append an immutable event with actor, time, schema, hash,
-> L3347:   correlation, and causation.
+> L3347: correlation, and causation.
 > L3348: - **FR-011:** Attribute one event to multiple objects.
 > L3349: - **FR-012:** Allocate authoritative per-case and per-execution sequence.
 > L3350: - **FR-013:** Preserve immutable model/tool/action/context evidence without
-> L3351:   storing hidden chain-of-thought.
+> L3351: storing hidden chain-of-thought.
 > L3352: - **FR-014:** Correct historical facts only through superseding records/events.
 > L3353: - **FR-015:** Verify anchored stream integrity.
-> L3354: 
+> L3354:
 > L3355: ### Work and coordination
-> L3356: 
+> L3356:
 > L3357: - **FR-016:** Create tasks and cycle-free dependencies.
 > L3358: - **FR-017:** Separate work, dispatch, attempt, and execution identity.
 > L3359: - **FR-018:** Claim work atomically with a unique attempt token.
 > L3360: - **FR-019:** Reject every stale worker-originated mutation.
 > L3361: - **FR-020:** Park work without retaining a worker or active lease.
 > L3362: - **FR-021:** Retry and dead-letter transport without making queue state case
-> L3363:   truth.
+> L3363: truth.
 > L3364: - **FR-022:** Resume from checkpoints and current canonical state.
-> L3365: 
+> L3365:
 > L3366: ### Context and collaboration
-> L3367: 
+> L3367:
 > L3368: - **FR-023:** Store provenance-aware context items and links.
 > L3369: - **FR-024:** Compile an authorized, budgeted immutable context manifest.
 > L3370: - **FR-025:** Record the exact rendered input and hash.
 > L3371: - **FR-026:** Store structured communications, waits, signals, decisions,
-> L3372:   attention, and handoffs.
+> L3372: attention, and handoffs.
 > L3373: - **FR-027:** Enforce classification and case/object access during retrieval.
-> L3374: 
+> L3374:
 > L3375: ### Rules and effects
-> L3376: 
+> L3376:
 > L3377: - **FR-028:** Distinguish preferences from enforceable policies and invariants.
 > L3378: - **FR-029:** Enforce versioned state-machine transitions.
 > L3379: - **FR-030:** Normalize database, policy, tool, and provider feedback into
-> L3380:   signals.
+> L3380: signals.
 > L3381: - **FR-031:** Persist external-action intent before provider dispatch.
 > L3382: - **FR-032:** Represent `unknown`, reconciliation, and compensation explicitly.
 > L3383: - **FR-033:** Keep secrets outside ordinary database strings and trace payloads.
-> L3384: 
+> L3384:
 > L3385: ### Schema, ingestion, and learning
-> L3386: 
+> L3386:
 > L3387: - **FR-034:** Maintain an agent-readable semantic schema/column catalog.
 > L3388: - **FR-035:** Install signed versioned tenant modules.
 > L3389: - **FR-036:** Allow agent-proposed schema changes through scratch, judge,
-> L3390:   approval, and restricted execution.
+> L3390: approval, and restricted execution.
 > L3391: - **FR-037:** Prevent runtime DDL on persistent production schemas.
 > L3392: - **FR-038:** Import raw data idempotently with quarantine and reconciliation.
 > L3393: - **FR-039:** Build derived analytics without write authority over canonical
-> L3394:   state.
+> L3394: state.
 > L3395: - **FR-040:** Evaluate complete cases and preserve versioned evidence.
 > L3396: - **FR-041:** Store learnings as governed proposals, never silent mutation.
-> L3397: 
+> L3397:
 > L3398: ### Security and compatibility
-> L3399: 
+> L3399:
 > L3400: - **FR-042:** Enforce forced RLS on every shared tenant table.
 > L3401: - **FR-043:** Derive request tenant/principal from trusted authentication.
 > L3402: - **FR-044:** Enforce case/object/capability policy in addition to RLS.
 > L3403: - **FR-045:** Keep queue, core, migration, and backup credentials separate.
 > L3404: - **FR-046:** Preserve compatible Cogit SDK serialization and legacy facade
-> L3405:   behavior.
+> L3405: behavior.
 > L3406: - **FR-047:** Support hosted, standalone, local, and dedicated deployment with
-> L3407:   one semantic contract.
+> L3407: one semantic contract.
 > L3408: - **FR-048:** Request, approve, issue, expire, and revoke temporary access
-> L3409:   without self-grant.
-> L3410: 
+> L3409: without self-grant.
+> L3410:
 
 ## Scope
 
@@ -114,7 +114,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Verify all 48 functional requirements with trace links to tasks and automated tests.
 - The focused validation needed to prove: FR-001 through FR-048 each have at least one passing implementation and test reference.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -208,7 +207,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-FR-046`](g-fr-046-trace-and-prove-fr-046-preserve-compatible-cogit-sdk-serialization-and-l.md)
 - [`G-FR-047`](g-fr-047-trace-and-prove-fr-047-support-hosted-standalone-local-and-dedicated-dep.md)
 - [`G-FR-048`](g-fr-048-trace-and-prove-fr-048-request-approve-issue-expire-and-revoke-temporary.md)
-
 
 ## Parallelization and file ownership
 

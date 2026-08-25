@@ -8,7 +8,7 @@
 **Dependencies:** [`A-058`](../phase-a/a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
 **Unlocks:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`B-DB-002`](b-db-002-implement-canonical-schema-object-cases-current-case-projection-and-stre.md)  
 **Canonical source:** `§9.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L648: ### 9.1 Case type
-> L649: 
+> L649:
 > L650: `case_types` defines a versioned, process-independent contract:
-> L651: 
+> L651:
 > L652: - `id`;
 > L653: - linked business `object_type_id`;
 > L654: - `namespace`, `name`, `version`;
@@ -35,11 +35,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L658: - default priority, classification, and retention;
 > L659: - optional tenant module;
 > L660: - status and timestamps.
-> L661: 
+> L661:
 > L662: Case state JSON is allowed because it is bounded by a versioned case-type schema
 > L663: and represents cross-domain operational state. Canonical customer, invoice,
 > L664: order, product, and other domain data remains in typed tables.
-> L665: 
+> L665:
 
 ## Scope
 
@@ -48,7 +48,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create versioned `case_types` with object type, state schema, state machine, completion policy, defaults, and module binding.
 - The focused validation needed to prove: Published definitions are immutable and case state validates against the exact schema version.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -98,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-001`](b-db-001-implement-canonical-schema-object-case-types-case-state-lifecycle-comple.md)
-
 
 ## Parallelization and file ownership
 

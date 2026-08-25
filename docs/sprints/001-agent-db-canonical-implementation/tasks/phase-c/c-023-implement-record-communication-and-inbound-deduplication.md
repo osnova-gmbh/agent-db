@@ -8,7 +8,7 @@
 **Dependencies:** [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md), [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md)  
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md), [`C-046`](c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-FR-026`](c-fr-026-trace-and-prove-fr-026-store-structured-communications-waits-signals-dec.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§23.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,16 +23,16 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 
 ## Scope
 
@@ -41,7 +41,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement `record_communication` and inbound deduplication.
 - The focused validation needed to prove: Repeated external message ID creates one communication and accepted event.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -103,7 +102,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`C-CMD-018`](c-cmd-018-implement-database-command-withdraw-proposal.md)
 - [`C-CMD-019`](c-cmd-019-implement-database-command-record-communication.md)
 - [`C-API-001`](c-api-001-implement-http-resource-v1-communications.md)
-
 
 ## Parallelization and file ownership
 

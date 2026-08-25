@@ -8,7 +8,7 @@
 **Dependencies:** [`A-099`](../phase-a/a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)–[`A-101`](../phase-a/a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Unlocks:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`E-013`](e-013-add-module-lint-rules-for-typed-columns-pks-natural-keys-fks-tenant-keys.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md), [`E-015`](e-015-add-historical-version-strategy-validation-for-every-context-addressable.md), [`E-046`](e-046-add-optional-knowledge-learning-module-capability-negotiation.md), [`E-API-005`](e-api-005-implement-http-resource-v1-knowledge-query.md), [`G-031`](../phase-g/g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md)  
 **Canonical source:** `§§18.2, 20.10`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,30 +23,30 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1928: ### 18.2 Reusable tenant modules
-> L1929: 
+> L1929:
 > L1930: A tenant module is a signed, immutable, versioned bundle containing:
-> L1931: 
+> L1931:
 > L1932: - SQL migrations and checksums;
 > L1933: - object, table, column, relationship, event, signal, state-machine, and policy
-> L1934:   catalog entries;
+> L1934: catalog entries;
 > L1935: - command/query functions and OpenAPI adapters;
 > L1936: - seed/reference data;
 > L1937: - validation and migration tests;
 > L1938: - compatibility and retention metadata;
 > L1939: - optional context and UI descriptors.
-> L1940: 
+> L1940:
 > L1941: The maintained starter library should include:
-> L1942: 
+> L1942:
 > L1943: - shared identity, organization, party, contact, and address foundations;
 > L1944: - optional product/catalog, order, invoicing/payment, project/deliverable, and
-> L1945:   shipment/fulfilment modules;
+> L1945: shipment/fulfilment modules;
 > L1946: - at least one complete case domain such as procurement or service operations.
-> L1947: 
+> L1947:
 > L1948: These are reusable installable modules, not one mandatory universal CRM schema.
 > L1949: No tenant receives a module it did not explicitly install.
-> L1950: 
+> L1950:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -60,7 +60,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -70,14 +70,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Bundle signature, SQL checksums, dependencies, compatibility, retention, commands, catalogs, seeds, and tests are represented.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -111,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

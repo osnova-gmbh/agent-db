@@ -8,7 +8,7 @@
 **Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`G-048`](../phase-g/g-048-align-object-store-versioning-retention-and-encryption-key-recovery-with.md)  
 **Canonical source:** `§29.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,33 +23,33 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3254: ### 29.2 Backup and disaster recovery
-> L3255: 
+> L3255:
 > L3256: Baseline:
-> L3257: 
+> L3257:
 > L3258: - PostgreSQL physical backup and point-in-time recovery;
 > L3259: - object-store versioning/retention aligned with artifact metadata;
 > L3260: - encryption-key recovery procedure;
 > L3261: - periodic isolated restore test;
 > L3262: - post-restore queue/domain and artifact/hash reconciliation;
 > L3263: - documented RPO/RTO profiles.
-> L3264: 
+> L3264:
 > L3265: A backup is not accepted until restore and reconciliation succeed.
-> L3266: 
+> L3266:
 > L3267: A restored installation starts in recovery/read-only mode with worker dispatch,
 > L3268: queue redrive, outbox publication, and external actions frozen. Before enabling
 > L3269: work it reconciles:
-> L3270: 
+> L3270:
 > L3271: - every action that may have been in flight at or after the recovery point,
-> L3272:   using stable provider operation/idempotency identities;
+> L3272: using stable provider operation/idempotency identities;
 > L3273: - queue jobs and semantic dispatches;
 > L3274: - inbox/outbox watermarks;
 > L3275: - object-store versions and hashes;
 > L3276: - event-stream heads and integrity anchors.
-> L3277: 
+> L3277:
 > L3278: Unresolved provider effects become `unknown`. No non-idempotent action or job is
 > L3279: blindly redriven. Runtime dispatch resumes only after an authorized recovery
 > L3280: decision records reconciliation completion and remaining exceptions.
-> L3281: 
+> L3281:
 
 ## Scope
 
@@ -59,14 +59,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Missing, changed, or extra bodies create findings/attention without altering canonical metadata.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -103,7 +101,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

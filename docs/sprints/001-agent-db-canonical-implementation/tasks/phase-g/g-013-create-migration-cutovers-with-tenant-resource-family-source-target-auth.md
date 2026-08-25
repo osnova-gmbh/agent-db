@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](../phase-a/a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md), [`G-024`](g-024-implement-ai-org-as-an-execution-provider-adapter-using-canonical-work-a.md), [`G-025`](g-025-map-legacy-schedules-fan-out-items-parents-children-cursors-leases-to-ca.md), [`G-026`](g-026-implement-stop-old-claimant-before-new-dispatch-cutover-ordering.md), [`G-027`](g-027-implement-tenant-resource-family-compare-and-set-writer-cutover.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-036`](g-036-migrate-any-legacy-factory-schema-as-a-source-compatibility-surface-with.md)  
 **Canonical source:** `§27.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,36 +23,36 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3076: ### 27.3 Hosted dispatch and fan-out migration
-> L3077: 
+> L3077:
 > L3078: If AI Org remains an execution provider, it is an adapter:
-> L3079: 
+> L3079:
 > L3080: - AgentDb work and attempt identity is canonical;
 > L3081: - dispatch intent is recorded before the AI Org request;
 > L3082: - AI Org request ID is the provider/transport reference;
 > L3083: - callback or polling result settles the same attempt idempotently;
 > L3084: - AI Org and `pg-boss` share the same attempt/action/idempotency identity.
-> L3085: 
+> L3085:
 > L3086: AI Org and `pg-boss` must never independently retry the same non-idempotent
 > L3087: business action. Transport retry cannot create a second action intent.
-> L3088: 
+> L3088:
 > L3089: Legacy scheduled fan-out maps as follows:
-> L3090: 
+> L3090:
 > L3091: - schedule trigger to a durable AgentDb schedule/wakeup policy;
 > L3092: - each fan-out item to a task/work item;
 > L3093: - parent execution to a coordinating execution or immutable batch artifact;
 > L3094: - child execution to a work attempt/execution;
 > L3095: - legacy cursor metadata to imported evidence, not future canonical state;
 > L3096: - `activeExecutionId`/`leaseExpiresAt` to migration evidence only, then retired.
-> L3097: 
+> L3097:
 > L3098: Cutover stops the legacy fan-out/retry claimant for a tenant before AgentDb
 > L3099: dispatch becomes authoritative.
-> L3100: 
+> L3100:
 > L3101: `migration_cutovers` persists, per tenant and resource family, the source and
 > L3102: target systems, current authoritative writer, source/target watermarks,
 > L3103: validation checksum, cutover event, rollback eligibility, and timestamps.
 > L3104: Routing changes compare-and-set this record. No process infers authority from
 > L3105: deployment order or a feature flag alone.
-> L3106: 
+> L3106:
 
 ## Scope
 
@@ -61,7 +61,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `migration_cutovers` with tenant/resource family, source/target, authoritative writer, watermarks, checksum, event, rollback eligibility, and version.
 - The focused validation needed to prove: Routing authority is explicit and compare-and-set, not inferred from flags/deploy order.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -111,7 +110,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`G-DB-003`](g-db-003-implement-canonical-schema-object-migration-cutovers-per-tenant-authorit.md)
-
 
 ## Parallelization and file ownership
 

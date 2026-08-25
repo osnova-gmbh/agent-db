@@ -9,7 +9,7 @@
 **Unlocks:** [`B-068`](b-068-test-case-object-identity-and-wrong-subtype-type-class-storage-rejection.md)  
 **Canonical source:** `§33.3`; canonical lines 3477–3478  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-068`](b-068-test-case-object-identity-and-wrong-subtype-type-class-storage-rejection.md)  
+**Parent verification/gate:** [`B-068`](b-068-test-case-object-identity-and-wrong-subtype-type-class-storage-rejection.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3477: - A case and typed domain object share stable object identity without storing
-> L3478:   domain state in the registry.
+> L3478: domain state in the registry.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: A case and typed domain object share stable object identity without storing domain state in the registry.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -75,7 +73,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

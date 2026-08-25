@@ -8,7 +8,7 @@
 **Dependencies:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
 **Unlocks:** [`B-024`](b-024-implement-cycle-detection-under-a-case-advisory-lock.md), [`B-025`](b-025-implement-explicit-policy-gated-cross-case-dependencies-with-deadlock-sa.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§11.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1044: ### 11.2 Dependencies
-> L1045: 
+> L1045:
 > L1046: `task_dependencies` records:
-> L1047: 
+> L1047:
 > L1048: - tenant;
 > L1049: - task and predecessor task;
 > L1050: - dependency type: `success`, `completion`, `artifact`, `approval`, `signal`, or
-> L1051:   versioned extension;
+> L1051: versioned extension;
 > L1052: - optional deterministic condition;
 > L1053: - creation event and timestamp.
-> L1054: 
+> L1054:
 > L1055: Self-dependencies and cross-case dependencies are rejected by default. Adding an
 > L1056: edge takes a case-scoped advisory lock and rejects cycles. Cross-case
 > L1057: dependencies require an explicit relationship type and deadlock-safe policy.
-> L1058: 
+> L1058:
 
 ## Scope
 
@@ -45,7 +45,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create typed `task_dependencies` with deterministic conditions and creation evidence.
 - The focused validation needed to prove: Self and default cross-case edges fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -93,7 +92,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-014`](b-db-014-implement-canonical-schema-object-task-dependencies-typed-dependency-gra.md)
-
 
 ## Parallelization and file ownership
 

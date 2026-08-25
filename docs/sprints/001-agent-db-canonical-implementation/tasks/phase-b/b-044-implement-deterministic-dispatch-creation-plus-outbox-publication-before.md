@@ -8,7 +8,7 @@
 **Dependencies:** [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`A-081`](../phase-a/a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md), [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md)  
 **Unlocks:** [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`B-064`](b-064-implement-policy-authorized-redrive-using-a-new-semantic-dispatch-and-st.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-015`](b-cmd-015-implement-database-command-dispatch-work.md), [`C-009`](../phase-c/c-009-implement-fenced-due-timer-claim-and-one-continuation-dispatch.md)  
 **Canonical source:** `§§11.4, 21.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1079: ### 11.4 Queue dispatch
-> L1080: 
+> L1080:
 > L1081: `queue_dispatches` maps semantic work to transport:
-> L1082: 
+> L1082:
 > L1083: - `id`, tenant, work item;
 > L1084: - provider, server-derived internal route, and routing-policy version;
 > L1085: - preassigned transport UUID and vendor job ID;
@@ -34,30 +34,30 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1088: - status and provider timestamps;
 > L1089: - request hash, reconciliation state, error;
 > L1090: - creation event and timestamps.
-> L1091: 
+> L1091:
 > L1092: `pg-boss` owns atomic delivery, transport retries, schedules, priority, and dead
 > L1093: letters. AgentDb owns semantic attempt limits, business status, fencing, evidence,
 > L1094: and reconciliation.
-> L1095: 
+> L1095:
 > L1096: `(provider, transport_job_id)` and `(tenant_id, work_item_id, dispatch_no)` are
 > L1097: unique. The deterministic transport UUID is persisted with the semantic
 > L1098: dispatch and outbox before send, then supplied as the vendor job ID. A duplicate
 > L1099: send therefore resolves to the same transport identity.
-> L1100: 
+> L1100:
 > L2485: ### 21.3 Command-event-outbox atomicity
-> L2486: 
+> L2486:
 > L2487: Every accepted state-changing command atomically records:
-> L2488: 
+> L2488:
 > L2489: 1. immutable input/decision evidence where required;
 > L2490: 2. new immutable version or attempt record;
 > L2491: 3. current projection update;
 > L2492: 4. event and stream position;
 > L2493: 5. policy/signal/decision result;
 > L2494: 6. outbox or timer records.
-> L2495: 
+> L2495:
 > L2496: The database must never commit a business state transition and then perform a
 > L2497: best-effort queue send outside a durable outbox/dispatch protocol.
-> L2498: 
+> L2498:
 
 ## Scope
 
@@ -67,14 +67,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Crash after commit publishes one stable vendor job; duplicate send resolves to the same ID.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -109,7 +107,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

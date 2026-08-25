@@ -8,7 +8,7 @@
 **Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
 **Unlocks:** [`A-071`](a-071-implement-versioned-rfc-8785-sha-256-canonical-event-encoding-with-agent.md), [`A-072`](a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md), [`A-074`](a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`A-075`](a-075-create-tenant-audit-stream-with-ordered-positions-and-hash-chain-fields.md), [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`A-API-001`](a-api-001-implement-http-resource-v1-tenants.md), [`A-API-002`](a-api-002-implement-http-resource-v1-organizations.md), [`A-API-003`](a-api-003-implement-http-resource-v1-workspaces.md), [`A-API-004`](a-api-004-implement-http-resource-v1-objects.md), [`A-API-005`](a-api-005-implement-http-resource-v1-events.md), [`A-API-006`](a-api-006-implement-http-resource-v1-agents.md), [`A-DB-026`](a-db-026-implement-canonical-schema-object-event-objects-immutable-multi-object-a.md), [`A-DB-027`](a-db-027-implement-canonical-schema-object-event-attribution-heads-effective-attr.md), [`A-DB-028`](a-db-028-implement-canonical-schema-object-event-relationships-non-causal-derived.md), [`A-DB-029`](a-db-029-implement-canonical-schema-object-tenant-audit-stream-tenant-security-go.md), [`A-DB-030`](a-db-030-implement-canonical-schema-object-audit-events-immutable-security-admini.md)  
 **Canonical source:** `§§10.1, 10.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,11 +23,11 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L815: ### 10.1 Event model
-> L816: 
+> L816:
 > L817: AgentDb uses one immutable event envelope with explicit stream membership.
-> L818: 
+> L818:
 > L819: `events` contains:
-> L820: 
+> L820:
 > L821: - `id uuid`;
 > L822: - `tenant_id`;
 > L823: - `event_type_id` and namespaced event name;
@@ -40,26 +40,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L830: - bounded payload or payload artifact reference;
 > L831: - canonical payload hash and record hash;
 > L832: - exact classification-profile and retention-profile versions.
-> L833: 
+> L833:
 > L834: `occurred_at` is informational ordering. Source clocks are not trusted to define
 > L835: case or execution order.
-> L836: 
+> L836:
 > L837: `event_types` records namespace, schema version, payload schema, owner, allowed
 > L838: categories, retention class, and lifecycle.
-> L839: 
+> L839:
 > L920: ### 10.4 Immutability
-> L921: 
+> L921:
 > L922: Events, stream positions, state versions, decisions, finalized evaluations,
 > L923: published artifacts, action evidence, event-object links, event-relationship
 > L924: assertions, and audit records:
-> L925: 
+> L925:
 > L926: - have no application `UPDATE` or general `DELETE` grant;
 > L927: - reject mutation through triggers owned by a non-runtime role;
 > L928: - are corrected only by superseding records and correction events;
 > L929: - include canonical hashes;
 > L930: - are anchored to externally signed or write-once storage at the cadence required
-> L931:   by the tenant integrity profile.
-> L932: 
+> L931: by the tenant integrity profile.
+> L932:
 > L933: Canonical event encoding is versioned. The baseline uses RFC 8785 JSON
 > L934: canonicalization and SHA-256 with an explicit AgentDb domain separator. The
 > L935: event `record_hash` commits the immutable envelope, canonical payload or payload
@@ -67,26 +67,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L937: that event. A stream
 > L938: hash commits its stream ID, sequence, event record hash, and previous stream
 > L939: hash. Algorithm and encoding version are stored with every hash and anchor.
-> L940: 
+> L940:
 > L941: A hash chain detects tampering only when a trusted anchor is retained outside the
 > L942: mutable database. AgentDb must not claim cryptographic tamper-proofing from an
 > L943: unanchored database hash alone.
-> L944: 
+> L944:
 > L945: Production profiles must anchor case, execution, and tenant-audit stream roots.
 > L946: Local/test profiles may disable external anchoring only when the capability and
 > L947: resulting assurance reduction are reported explicitly by health and verification
 > L948: commands.
-> L949: 
+> L949:
 > L950: `audit_events` is an immutable event extension containing effective and
 > L951: authenticated principal, service/database role, operation, target resources,
 > L952: outcome, request/correlation/client metadata, policy evaluation references,
 > L953: before/after commitments where permitted, and record hash.
-> L954: 
+> L954:
 > L955: `integrity_anchors` records stream/audit scope, inclusive sequence or time range,
 > L956: encoding/hash algorithm, Merkle or stream root, signer and key version,
 > L957: signature, write-once external locator, anchor time, and latest verification
 > L958: state. Anchor keys are external to the database.
-> L959: 
+> L959:
 > L960: Retention deletion is performed only by a separately owned, bounded, audited
 > L961: function after legal-hold and retention checks. Deletion itself emits an audit
 > L962: record and leaves the permitted tombstone or aggregate proof. A stream envelope
@@ -97,7 +97,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L967: retention overlay marks an artifact unavailable. If law requires envelope
 > L968: deletion, a signed retention manifest records the removed range so chain
 > L969: verification reports an authorized gap rather than silently appearing intact.
-> L970: 
+> L970:
 
 ## Scope
 
@@ -106,7 +106,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create immutable `events` with attribution, correlation, causation, payload commitment, classification, retention, and hash metadata.
 - The focused validation needed to prove: Runtime roles cannot mutate/delete and source clocks do not define stream order.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -156,7 +155,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`A-DB-025`](a-db-025-implement-canonical-schema-object-events-immutable-event-envelope.md)
 - [`A-CMD-022`](a-cmd-022-implement-database-command-emit-event.md)
-
 
 ## Parallelization and file ownership
 

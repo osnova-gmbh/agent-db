@@ -9,7 +9,7 @@
 **Unlocks:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§6.3, 18.5; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md)  
+**Parent verification/gate:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md)
 
 ## Objective
 
@@ -24,21 +24,21 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L312: ### 6.3 Support namespaces
-> L313: 
+> L313:
 > L314: - `pgboss` is vendor-managed transport state and is not a public contract.
 > L315: - `public` contains only approved extensions or temporary compatibility views.
 > L316: - scratch schemas are isolated, time-limited environments created by the schema
-> L317:   governance service.
+> L317: governance service.
 > L318: - derived analytical schemas contain rebuildable non-authoritative projections.
-> L319: 
+> L319:
 > L320: The old conceptual planes—control, runtime, context, governance, integration,
 > L321: workspace, scratch, and derived—remain design responsibilities. They are not
 > L322: required to be separate physical PostgreSQL schemas.
-> L323: 
+> L323:
 > L1993: ### 18.5 Mutability classes
-> L1994: 
+> L1994:
 > L1995: Every cataloged schema object has one mutability class:
-> L1996: 
+> L1996:
 > L1997: | Class | Meaning | Change authority |
 > L1998: | --- | --- | --- |
 > L1999: | `protected` | AgentDb identity, security, event, work, action, and audit structures | Signed platform migration only |
@@ -46,12 +46,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2001: | `governed` | Tenant-owned persistent extension | Approved schema-change workflow |
 > L2002: | `scratch` | Isolated, temporary experiment | Scoped agent capability with quota and TTL |
 > L2003: | `derived` | Rebuildable analytics/projection | Analytics builder under policy |
-> L2004: 
+> L2004:
 > L2005: Runtime agents cannot execute DDL against protected, module-managed, governed,
 > L2006: or derived production schemas.
-> L2007: 
+> L2007:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -65,7 +65,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `scratch_environments` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -117,7 +115,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

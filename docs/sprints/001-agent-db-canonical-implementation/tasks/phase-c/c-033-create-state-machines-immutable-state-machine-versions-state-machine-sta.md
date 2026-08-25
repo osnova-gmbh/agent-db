@@ -8,7 +8,7 @@
 **Dependencies:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md)  
 **Unlocks:** [`C-034`](c-034-implement-state-machine-publication-and-deterministic-validation.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§16.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1667: ### 16.2 Schema
-> L1668: 
+> L1668:
 > L1669: `state_machines` and immutable `state_machine_versions` define:
-> L1670: 
+> L1670:
 > L1671: - namespaced identity and version;
 > L1672: - subject object types;
 > L1673: - initial and terminal states;
@@ -36,14 +36,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1678: - timeout and escalation behavior;
 > L1679: - event type emitted for each accepted transition;
 > L1680: - checksum, status, and compatibility.
-> L1681: 
+> L1681:
 > L1682: `state_machine_bindings` associates a version with a case type, task kind, work
 > L1683: kind, action type, schema-change workflow, or tenant-domain object type.
-> L1684: 
+> L1684:
 > L1685: Typed rows retain their current state. `state_machine_instances` is used only
 > L1686: for module-defined objects that do not already have a dedicated projection
 > L1687: table.
-> L1688: 
+> L1688:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `state_machines`, immutable `state_machine_versions`, `state_machine_states`, `state_machine_transitions`, `state_machine_bindings`, and optional `state_machine_instances`.
 - The focused validation needed to prove: Versions capture subject types, terminals, guards, requirements, timeout/escalation, events, and compatibility.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -104,7 +103,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`C-DB-021`](c-db-021-implement-canonical-schema-object-state-machine-states-states-per-immuta.md)
 - [`C-DB-022`](c-db-022-implement-canonical-schema-object-state-machine-transitions-allowed-guar.md)
 - [`C-DB-023`](c-db-023-implement-canonical-schema-object-state-machine-bindings-subject-lifecyc.md)
-
 
 ## Optional leaf tickets
 

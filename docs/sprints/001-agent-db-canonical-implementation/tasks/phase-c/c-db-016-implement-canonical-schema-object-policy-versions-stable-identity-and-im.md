@@ -9,7 +9,7 @@
 **Unlocks:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§15.3; §20.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md)  
+**Parent verification/gate:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md)
 
 ## Objective
 
@@ -24,29 +24,29 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1606: ### 15.3 Policies and requirements
-> L1607: 
+> L1607:
 > L1608: `policy_versions` is immutable and contains:
-> L1609: 
+> L1609:
 > L1610: - namespaced policy ID and version;
 > L1611: - rule kind and enforcement point;
 > L1612: - deterministic expression or signed evaluator reference;
 > L1613: - input/output schema;
 > L1614: - effect: `allow`, `deny`, `require_approval`, `require_evidence`,
-> L1615:   `require_compensation`, or `signal`;
+> L1615: `require_compensation`, or `signal`;
 > L1616: - tests, checksum, publisher, validity, and status.
-> L1617: 
+> L1617:
 > L1618: `policy_bindings` scopes policy versions to tenants, organizations, workspaces,
 > L1619: object types, case types, tools, actions, queues, or state machines.
-> L1620: 
+> L1620:
 > L1621: `policy_evaluations` records input hashes, result, reasons/codes, evaluator
 > L1622: version, related objects/events, and time. Sensitive raw inputs remain artifact
 > L1623: references.
-> L1624: 
+> L1624:
 > L1625: Policies must use a bounded expression language or signed evaluator. Runtime
 > L1626: clients cannot submit arbitrary SQL for privileged execution.
-> L1627: 
+> L1627:
 > L2369: ### 20.8 Rule and lifecycle tables
-> L2370: 
+> L2370:
 > L2371: | Table | Purpose |
 > L2372: | --- | --- |
 > L2373: | `preferences` | Soft versioned guidance |
@@ -61,7 +61,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2382: | `state_machine_transitions` | Allowed guarded transitions |
 > L2383: | `state_machine_bindings` | Subject lifecycle selection |
 > L2384: | `state_machine_instances` | Module-defined current projections when needed |
-> L2385: 
+> L2385:
 
 ## Scope
 
@@ -71,14 +71,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `policy_versions` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -114,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

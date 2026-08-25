@@ -8,7 +8,7 @@
 **Dependencies:** [`D-010`](d-010-create-stable-context-policies-and-immutable-context-policy-versions.md)  
 **Unlocks:** [`D-012`](d-012-implement-primary-binding-resolution-in-the-canonical-thirteen-rank-orde.md), [`D-013`](d-013-implement-mandatory-overlay-composition.md), [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-API-001`](d-api-001-implement-http-resource-v1-context-items.md), [`D-DB-007`](d-db-007-implement-canonical-schema-object-context-manifests-immutable-authorized.md), [`D-DB-008`](d-db-008-implement-canonical-schema-object-context-manifest-items-ordered-exact-i.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md)  
 **Canonical source:** `§13.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1335: ### 13.3 Context policies
-> L1336: 
+> L1336:
 > L1337: `context_policies` provides stable identity and immutable
 > L1338: `context_policy_versions` define:
-> L1339: 
+> L1339:
 > L1340: - mandatory and excluded authority classes;
 > L1341: - selection, ranking, recency, and diversity rules;
 > L1342: - redaction and classification rules;
@@ -34,14 +34,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1344: - live-reference and historical-mode behavior;
 > L1345: - required unresolved signals, decisions, instructions, and evidence;
 > L1346: - compiler compatibility and tests.
-> L1347: 
+> L1347:
 > L1348: `context_policy_bindings` scopes an exact version to tenants, organizations,
 > L1349: workspaces, case/task/object types and instances, agents/agent versions, tools,
 > L1350: or execution triggers. A binding records priority, validity, mandatory/overlay
 > L1351: mode, and provenance.
-> L1352: 
+> L1352:
 > L1353: Primary binding scope order is explicit:
-> L1354: 
+> L1354:
 > L1355: 1. exact execution trigger;
 > L1356: 2. task instance;
 > L1357: 3. case instance;
@@ -55,20 +55,20 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1365: 11. organization;
 > L1366: 12. tenant;
 > L1367: 13. platform.
-> L1368: 
+> L1368:
 > L1369: The first rank containing a valid primary binding wins; highest explicit
 > L1370: priority applies only among bindings at that identical rank. Different primary
 > L1371: versions tied at the same rank and priority fail closed—binding ID never chooses
 > L1372: security-affecting behavior. Module-defined scope kinds must declare their rank
 > L1373: in the signed module.
-> L1374: 
+> L1374:
 > L1375: All applicable mandatory overlays compose: classification/redaction takes the
 > L1376: most restrictive result, budgets take the minimum, mandatory inclusions union,
 > L1377: and an exclusion cannot remove a mandatory authority item. An unresolved hard
 > L1378: conflict fails closed and creates attention. Published versions are immutable
 > L1379: and cataloged. Every manifest and compiled snapshot records the complete ordered
 > L1380: set of resolved context-policy/binding versions and the resolution hash.
-> L1381: 
+> L1381:
 
 ## Scope
 
@@ -77,7 +77,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `context_policy_bindings` with exact scope, rank, priority, validity, primary/overlay mode, and provenance.
 - The focused validation needed to prove: Module-defined scopes require a signed declared rank.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -126,7 +125,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-006`](d-db-006-implement-canonical-schema-object-context-policy-bindings-scoped-primary.md)
-
 
 ## Parallelization and file ownership
 

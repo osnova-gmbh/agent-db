@@ -8,7 +8,7 @@
 **Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§22.2, 33.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2568: ### 22.2 Database roles
-> L2569: 
+> L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
 > L2572: | `agentdb_owner` | No | Owns `agent_core` |
@@ -40,40 +40,40 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2583: | `agentdb_analytics_builder` | Service only | Rebuild derived structures |
 > L2584: | `agentdb_health` | Yes | Health/version checks |
 > L2585: | `agentdb_backup` | Operations only | Backup and restore |
-> L2586: 
+> L2586:
 > L2587: No runtime role owns an application table or holds `SUPERUSER`, `BYPASSRLS`,
 > L2588: `pg_read_all_data`, or membership in an owner role.
-> L2589: 
+> L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
 > L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
-> L2592: 
+> L2592:
 > L3448: ### 33.2 Tenant and authorization tests
-> L3449: 
+> L3449:
 > L3450: - A second tenant cannot discover, read, mutate, infer existence, or link any
-> L3451:   first tenant row.
+> L3451: first tenant row.
 > L3452: - Application roles are non-superuser, non-owner, and non-`BYPASSRLS`.
 > L3453: - Missing request context fails closed.
 > L3454: - A provisioning/suspended tenant cannot claim or execute work.
 > L3455: - Tenant lifecycle rejects stale source revisions and invalid transitions;
-> L3456:   restore requires a higher revision and successful reprovision checks.
+> L3456: restore requires a higher revision and successful reprovision checks.
 > L3457: - The active default workspace cannot be suspended/retired/deleted without an
-> L3458:   atomic same-tenant active replacement.
+> L3458: atomic same-tenant active replacement.
 > L3459: - Caller-supplied tenant IDs cannot change authenticated scope.
 > L3460: - Organization/workspace membership cannot bypass case/object permission.
 > L3461: - Revoked participant, capability, tool grant, or attempt immediately loses
-> L3462:   mutation authority.
+> L3462: mutation authority.
 > L3463: - Principal, agent, and agent-version mismatches are rejected by
-> L3464:   tenant-preserving constraints.
+> L3464: tenant-preserving constraints.
 > L3465: - Artifact classification and separation of duty are negatively tested.
 > L3466: - An access requester cannot approve or issue its own temporary grant, and an
-> L3467:   expired grant fails immediately.
+> L3467: expired grant fails immediately.
 > L3468: - `case.out_of_band_write` is denied unless explicitly case-scoped, approved,
-> L3469:   current, and audited.
+> L3469: current, and audited.
 > L3470: - Direct SQL sees only the same purpose/classification/object scope authorized
-> L3471:   for its accountable principal; tenant membership alone reveals nothing.
+> L3471: for its accountable principal; tenant membership alone reveals nothing.
 > L3472: - A multi-object event does not leak hidden objects or payload fields through a
-> L3473:   visible object link.
-> L3474: 
+> L3473: visible object link.
+> L3474:
 
 ## Scope
 
@@ -83,14 +83,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: The canonical runtime role matrix passes and an overprivileged fixture role fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -124,7 +122,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

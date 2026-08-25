@@ -8,7 +8,7 @@
 **Dependencies:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`A-051`](../phase-a/a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md)  
 **Unlocks:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-033`](b-033-create-ordered-execution-steps.md), [`B-034`](b-034-create-normalized-model-calls-with-immutable-lifecycle-evidence-and-safe.md), [`B-035`](b-035-create-normalized-tool-calls-with-exact-tool-version-grant-and-artifact.md), [`B-036`](b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md), [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-081`](b-081-create-the-foundational-checkpoints-schema-required-for-atomic-park-and.md), [`B-API-003`](b-api-003-implement-http-resource-v1-executions.md), [`B-CMD-029`](b-cmd-029-implement-database-command-start-execution.md), [`B-CMD-030`](b-cmd-030-implement-database-command-record-execution-step.md), [`B-CMD-031`](b-cmd-031-implement-database-command-finish-execution.md), [`B-CMD-032`](b-cmd-032-implement-database-command-record-model-call.md), [`B-CMD-033`](b-cmd-033-implement-database-command-record-tool-call.md), [`B-DB-008`](b-db-008-implement-canonical-schema-object-execution-event-stream-authoritative-p.md), [`B-DB-009`](b-db-009-implement-canonical-schema-object-execution-steps-queryable-ordered-exec.md), [`B-DB-010`](b-db-010-implement-canonical-schema-object-model-calls-normalized-model-call-proj.md), [`B-DB-011`](b-db-011-implement-canonical-schema-object-tool-calls-normalized-tool-call-projec.md), [`B-DB-019`](b-db-019-implement-canonical-schema-object-sessions-optional-conversational-conti.md), [`B-DB-020`](b-db-020-implement-canonical-schema-object-checkpoints-immutable-resumable-state.md), [`C-037`](../phase-c/c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`C-040`](../phase-c/c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md), [`D-054`](../phase-d/d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md), [`D-QA-009`](../phase-d/d-qa-009-verify-trace-retrieval-identifies-exact-agent-model-tool-policy-context.md), [`F-001`](../phase-f/f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`G-020`](../phase-g/g-020-import-legacy-execution-step-evidence-with-completeness-and-exact-known.md), [`G-025`](../phase-g/g-025-map-legacy-schedules-fan-out-items-parents-children-cursors-leases-to-ca.md)  
 **Canonical source:** `§12.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,28 +23,28 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1212: ### 12.1 Execution
-> L1213: 
+> L1213:
 > L1214: An execution is one agent-loop run, never the case itself. `executions` contains:
-> L1215: 
+> L1215:
 > L1216: - `id`, registered as a runtime object;
 > L1217: - tenant, case, optional task and work attempt;
 > L1218: - agent and immutable agent version;
 > L1219: - optional parent execution and session;
 > L1220: - mode: `execution` or `schema_planning`, plus the exact authorizing capability
-> L1221:   grant;
+> L1221: grant;
 > L1222: - trigger and SDK-compatible status;
 > L1223: - exact runtime/model/policy, module, semantic-catalog, and tenant-schema release
-> L1224:   digests;
+> L1224: digests;
 > L1225: - context manifest and compiled snapshot;
 > L1226: - `next_event_sequence` and `current_stream_hash`;
 > L1227: - input/output summaries;
 > L1228: - start, finish, usage, outcome, and error projection;
 > L1229: - mutable version and timestamps.
-> L1230: 
+> L1230:
 > L1231: An attempt may have multiple executions after a controlled resume, and an
 > L1232: execution may perform multiple model or tool calls. The linkage must remain
 > L1233: explicit.
-> L1234: 
+> L1234:
 
 ## Scope
 
@@ -53,7 +53,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `executions` with exact agent/runtime/model/policy/module/catalog/schema versions and stream head.
 - The focused validation needed to prove: Execution remains distinct from case/attempt/session and all identities are tenant-preserving.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -103,7 +102,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-018`](b-db-018-implement-canonical-schema-object-executions-agent-loop-run-projection.md)
-
 
 ## Parallelization and file ownership
 

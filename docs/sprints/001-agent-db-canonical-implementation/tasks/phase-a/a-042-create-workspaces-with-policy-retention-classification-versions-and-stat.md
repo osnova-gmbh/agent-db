@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md)  
 **Unlocks:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-044`](a-044-implement-atomic-replace-default-workspace.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md), [`A-098`](a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`A-CMD-005`](a-cmd-005-implement-database-command-replace-default-workspace.md), [`A-CMD-017`](a-cmd-017-implement-database-command-create-workspace.md), [`A-CMD-018`](a-cmd-018-implement-database-command-transition-workspace.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md), [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md)  
 **Canonical source:** `§7.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L398: ### 7.3 Workspace
-> L399: 
+> L399:
 > L400: A workspace is a collaboration, case, or domain scope inside one tenant. It may
 > L401: belong to an organization and may host many cases and business objects.
-> L402: 
+> L402:
 > L403: `workspaces` contains:
-> L404: 
+> L404:
 > L405: - `id uuid`, registered as a first-class control object;
 > L406: - `tenant_id`;
 > L407: - `key`, `name`;
 > L408: - `status`: `active`, `suspended`, `retired`, or `deleted`;
 > L409: - exact default policy, retention-profile, and classification-profile versions;
 > L410: - settings and audit timestamps.
-> L411: 
+> L411:
 > L412: A tenant may use one default workspace. Workspace boundaries are enforced by
 > L413: authorization and indexed keys, not by trusting a request filter.
 > L414: The workspace object's `objects.organization_id` is the sole physical owning
 > L415: organization value; workspace views expose it through a join.
-> L416: 
+> L416:
 > L417: Workspace transitions are `active → suspended | retired`,
 > L418: `suspended → active | retired`, and `retired → active | deleted`; restoration
 > L419: revalidates policy and module compatibility. A tenant's default workspace must
@@ -48,7 +48,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L421: deletion of the default unless `replace_default_workspace` atomically installs
 > L422: another active same-tenant workspace. Deletion additionally requires no live
 > L423: object/case references and no legal hold.
-> L424: 
+> L424:
 
 ## Scope
 
@@ -57,7 +57,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `workspaces` with policy, retention, classification versions, and status.
 - The focused validation needed to prove: Workspace key uniqueness, exact profile-version references, and same-tenant organization scope are enforced.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -107,7 +106,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-004`](a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md)
-
 
 ## Parallelization and file ownership
 

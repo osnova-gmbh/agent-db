@@ -8,7 +8,7 @@
 **Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)  
 **Unlocks:** [`G-056`](g-056-add-operational-alerts-and-slos-for-stale-work-long-waits-dead-letters-a.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§29.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,11 +23,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3292: ### 29.4 Observability
-> L3293: 
+> L3293:
 > L3294: Metrics and traces include:
-> L3295: 
+> L3295:
 > L3296: - correlation, tenant where policy permits, case, object, task, work, attempt,
-> L3297:   execution, event, and action IDs;
+> L3297: execution, event, and action IDs;
 > L3298: - API latency/errors and authorization denials;
 > L3299: - queue lag, claim, heartbeat, expiry, dead-letter, and redrive;
 > L3300: - outbox/inbox and dispatch reconciliation;
@@ -37,9 +37,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3304: - schema/catalog drift and migration state;
 > L3305: - RLS/security anomalies;
 > L3306: - backup/restore and integrity-anchor verification.
-> L3307: 
+> L3307:
 > L3308: OpenTelemetry/Phoenix is observability, not canonical business truth.
-> L3309: 
+> L3309:
 
 ## Scope
 
@@ -49,14 +49,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Every category in §29.4 has a dashboard/query and redaction policy.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -94,7 +92,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

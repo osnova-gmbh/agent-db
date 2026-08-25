@@ -8,7 +8,7 @@
 **Dependencies:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-060`](g-060-execute-a-canary-tenant-cutover-and-observe-the-configured-reconciliatio.md)  
 **Unlocks:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md), [`G-064`](g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§29.2, 34 Phase G`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,135 +23,135 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3254: ### 29.2 Backup and disaster recovery
-> L3255: 
+> L3255:
 > L3256: Baseline:
-> L3257: 
+> L3257:
 > L3258: - PostgreSQL physical backup and point-in-time recovery;
 > L3259: - object-store versioning/retention aligned with artifact metadata;
 > L3260: - encryption-key recovery procedure;
 > L3261: - periodic isolated restore test;
 > L3262: - post-restore queue/domain and artifact/hash reconciliation;
 > L3263: - documented RPO/RTO profiles.
-> L3264: 
+> L3264:
 > L3265: A backup is not accepted until restore and reconciliation succeed.
-> L3266: 
+> L3266:
 > L3267: A restored installation starts in recovery/read-only mode with worker dispatch,
 > L3268: queue redrive, outbox publication, and external actions frozen. Before enabling
 > L3269: work it reconciles:
-> L3270: 
+> L3270:
 > L3271: - every action that may have been in flight at or after the recovery point,
-> L3272:   using stable provider operation/idempotency identities;
+> L3272: using stable provider operation/idempotency identities;
 > L3273: - queue jobs and semantic dispatches;
 > L3274: - inbox/outbox watermarks;
 > L3275: - object-store versions and hashes;
 > L3276: - event-stream heads and integrity anchors.
-> L3277: 
+> L3277:
 > L3278: Unresolved provider effects become `unknown`. No non-idempotent action or job is
 > L3279: blindly redriven. Runtime dispatch resumes only after an authorized recovery
 > L3280: decision records reconciliation completion and remaining exceptions.
-> L3281: 
+> L3281:
 > L3610: ## 34. Delivery roadmap
-> L3611: 
+> L3611:
 > L3612: This is the scope-complete target draft. Delivery is phased to reduce risk, not
 > L3613: to create alternate architectures. A spike that changes a normative identity,
 > L3614: invariant, lifecycle, or boundary must update this document in place before
 > L3615: implementation.
-> L3616: 
+> L3616:
 > L3617: ### Phase A — executable foundation
-> L3618: 
+> L3618:
 > L3619: Deliver:
-> L3620: 
+> L3620:
 > L3621: - PostgreSQL image, roles, migrations, `agent_core`, forced RLS;
 > L3622: - API/coordinator skeleton and generated contract;
 > L3623: - tenants, principals, agents/versions, capabilities/tools;
 > L3624: - objects, object types, organizations, and workspaces;
 > L3625: - events, object attribution, audit, inbox/outbox/idempotency;
 > L3626: - standalone Compose and security baseline.
-> L3627: 
+> L3627:
 > L3628: Gate: two-tenant isolation, immutable events, identity mapping, migration
 > L3629: checksum, and restart tests pass.
-> L3630: 
+> L3630:
 > L3631: ### Phase B — cases and shared work
-> L3632: 
+> L3632:
 > L3633: Deliver:
-> L3634: 
+> L3634:
 > L3635: - case types, case objects, state versions, streams, participants, permissions;
 > L3636: - tasks, dependencies, work, dispatches, attempts;
 > L3637: - verified pinned `pg-boss` adapter;
 > L3638: - claim/heartbeat/park/settlement and runtime adapter;
 > L3639: - explicit completion/reopen.
-> L3640: 
+> L3640:
 > L3641: Gate: concurrent/crash suite and a complete case/work/execution path pass.
-> L3642: 
+> L3642:
 > L3643: ### Phase C — long-running coordination
-> L3644: 
+> L3644:
 > L3645: Deliver:
-> L3646: 
+> L3646:
 > L3647: - waits, signals, timers, schedules;
 > L3648: - attention, decisions, handoffs, communications;
 > L3649: - checkpoints and safe resume;
 > L3650: - state machines, requirements, policies, and preferences;
 > L3651: - six-month virtual-time scenario.
-> L3652: 
+> L3652:
 > L3653: Gate: no active resource during waits, stale-worker fencing on every command,
 > L3654: and reproducible timeline.
-> L3655: 
+> L3655:
 > L3656: ### Phase D — safe effects, context, and evidence
-> L3657: 
+> L3657:
 > L3658: Deliver:
-> L3659: 
+> L3659:
 > L3660: - action intent/attempt/reconciliation/compensation;
 > L3661: - artifacts and object storage;
 > L3662: - context items/links/manifests/compiled snapshots;
 > L3663: - evaluations and golden cases;
 > L3664: - integrity anchors.
-> L3665: 
+> L3665:
 > L3666: Gate: ambiguous-provider, compensation, context reproduction, and complete-case
 > L3667: evaluation scenarios pass.
-> L3668: 
+> L3668:
 > L3669: ### Phase E — domain platform
-> L3670: 
+> L3670:
 > L3671: Deliver:
-> L3672: 
+> L3672:
 > L3673: - semantic catalog;
 > L3674: - signed module installation;
 > L3675: - initial identity/contact and procurement/service module;
 > L3676: - ingestion/staging;
 > L3677: - derived analytics and process mining;
 > L3678: - learnings.
-> L3679: 
+> L3679:
 > L3680: Gate: typed object module, catalog consistency, raw-data reconciliation, and
 > L3681: derived-data isolation pass.
-> L3682: 
+> L3682:
 > L3683: ### Phase F — governed evolution
-> L3684: 
+> L3684:
 > L3685: Deliver:
-> L3686: 
+> L3686:
 > L3687: - scratch environments;
 > L3688: - schema requests/revisions/operations;
 > L3689: - database judge and policy engine;
 > L3690: - restricted migration executor;
 > L3691: - expand/backfill/contract orchestration.
-> L3692: 
+> L3692:
 > L3693: Gate: agent-proposed safe change reaches production only after deterministic
 > L3694: validation and approval; unsafe changes fail.
-> L3695: 
+> L3695:
 > L3696: ### Phase G — hosted migration and hardening
-> L3697: 
+> L3697:
 > L3698: Deliver:
-> L3699: 
+> L3699:
 > L3700: - Cogit lifecycle synchronization and legacy facade;
 > L3701: - backfill, shadow comparison, and tenant cutover;
 > L3702: - Factory module/API integration;
 > L3703: - production backup/restore, retention, performance, and compliance profiles.
-> L3704: 
+> L3704:
 > L3705: Gate: canary tenant, reconciliation window, security review, restore drill, and
 > L3706: operational SLOs pass.
-> L3707: 
+> L3707:
 > L3708: ### First vertical implementation
-> L3709: 
+> L3709:
 > L3710: The first executable slice must:
-> L3711: 
+> L3711:
 > L3712: 1. start the deployment;
 > L3713: 2. migrate and seed catalogs;
 > L3714: 3. authenticate one tenant agent;
@@ -164,7 +164,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3721: 10. evaluate completion and explicitly complete the case;
 > L3722: 11. restart every service and verify the immutable timeline;
 > L3723: 12. prove another tenant cannot observe or alter anything.
-> L3724: 
+> L3724:
 
 ## Scope
 
@@ -174,14 +174,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: RPO/RTO are met and dispatch resumes only after reconciliation decision.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -216,7 +214,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

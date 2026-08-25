@@ -8,7 +8,7 @@
 **Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)–[`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§5.3, 13.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L235: ### 5.3 API owns
-> L236: 
+> L236:
 > L237: - authentication and principal resolution;
 > L238: - request validation and versioned HTTP contracts;
 > L239: - external-to-canonical identity mapping;
@@ -34,25 +34,25 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L244: - bounded artifact upload and download;
 > L245: - normalized errors and idempotency headers;
 > L246: - generated OpenAPI.
-> L247: 
+> L247:
 > L248: The API must contain no agent loop, tenant-specific hidden workflow, long-running
 > L249: in-process job, duplicated retry scheduler, or post-response hidden write.
-> L250: 
+> L250:
 > L1444: ### 13.7 Artifacts
-> L1445: 
+> L1445:
 > L1446: `artifacts` is an evidence object containing:
-> L1447: 
+> L1447:
 > L1448: - ID and tenant;
 > L1449: - media/type, immutable version, size, URI;
 > L1450: - content hash and optional signature;
 > L1451: - creator, source event, exact classification/retention profile versions, legal
-> L1452:   hold;
+> L1452: hold;
 > L1453: - publication/finalization state and timestamps.
-> L1454: 
+> L1454:
 > L1455: Artifact bodies live in object storage. A new version receives a new immutable
 > L1456: artifact record. `artifact_links` associates versions with objects, cases,
 > L1457: tasks, executions, events, decisions, actions, evaluations, and context items.
-> L1458: 
+> L1458:
 
 ## Scope
 
@@ -61,7 +61,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Implement bounded artifact upload/finalize/download commands.
 - The focused validation needed to prove: Hash/size/classification are verified and downloads are reauthorized by purpose.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -110,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-API-002`](d-api-002-implement-http-resource-v1-artifacts.md)
-
 
 ## Parallelization and file ownership
 

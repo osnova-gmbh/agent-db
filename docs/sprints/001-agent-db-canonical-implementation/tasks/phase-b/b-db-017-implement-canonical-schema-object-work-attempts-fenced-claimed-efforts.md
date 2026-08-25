@@ -9,7 +9,7 @@
 **Unlocks:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§11.5; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md)  
+**Parent verification/gate:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md)
 
 ## Objective
 
@@ -24,32 +24,32 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1101: ### 11.5 Work attempt
-> L1102: 
+> L1102:
 > L1103: `work_attempts` records one claimed effort:
-> L1104: 
+> L1104:
 > L1105: - `id`, registered as a runtime object;
 > L1106: - tenant, work item, exact queue dispatch, routing-policy version, attempt number;
 > L1107: - claimant principal/agent and agent version;
 > L1108: - hashed attempt token and fencing generation;
 > L1109: - status: `claimed`, `running`, `parked`, `succeeded`, `failed`, `expired`,
-> L1110:   `cancelled`;
+> L1110: `cancelled`;
 > L1111: - claim, lease-expiry, heartbeat, start, and finish timestamps;
 > L1112: - checkpoint, result, and error references;
 > L1113: - settlement idempotency key.
-> L1114: 
+> L1114:
 > L1115: Unique: `(tenant_id, work_item_id, attempt_no)`.
-> L1116: 
+> L1116:
 > L1117: Claim returns the plaintext token once. AgentDb stores only a secure hash. Every
 > L1118: worker-originated mutation revalidates tenant, claimant, active status, current
 > L1119: attempt pointer, token, and fencing generation. This includes case/task changes,
 > L1120: evidence links, execution writes, waits, handoffs, attention requests, and
 > L1121: action preparation—not only heartbeat and settlement.
-> L1122: 
+> L1122:
 > L1123: An expired worker may continue running remotely, but it cannot commit through
 > L1124: AgentDb. Queue expiration is not remote process termination.
-> L1125: 
+> L1125:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -64,7 +64,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -74,14 +74,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `work_attempts` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -117,7 +115,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

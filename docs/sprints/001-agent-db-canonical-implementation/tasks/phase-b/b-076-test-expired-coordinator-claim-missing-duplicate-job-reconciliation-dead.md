@@ -8,7 +8,7 @@
 **Dependencies:** [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md)  
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§33.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,30 +23,30 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3514: ### 33.5 Queue and recovery tests
-> L3515: 
+> L3515:
 > L3516: - Concurrent claim returns one current attempt.
 > L3517: - Tenant A cannot fetch, infer, delay, dead-letter, or starve tenant B transport
-> L3518:   work.
+> L3518: work.
 > L3519: - Every deterministic post-fetch rejection reaches its specified complete,
-> L3520:   quarantine, reschedule, or dead disposition without creating an attempt.
+> L3520: quarantine, reschedule, or dead disposition without creating an attempt.
 > L3521: - Crash at every replacement-dispatch/old-job-completion boundary leaves either
-> L3522:   the old job or one committed deterministic replacement.
+> L3522: the old job or one committed deterministic replacement.
 > L3523: - An expired worker is fenced from every command, not only settlement.
 > L3524: - Heartbeat never revives a replaced attempt.
 > L3525: - Queue/core heartbeat and settlement interruption converges through the
-> L3526:   documented reconciliation protocol.
+> L3526: documented reconciliation protocol.
 > L3527: - Crash between semantic park and transport completion redelivers as
-> L3528:   `already_parked` without executing work.
+> L3528: `already_parked` without executing work.
 > L3529: - An expired coordinator claim cannot acknowledge a newer outbox, timer,
-> L3530:   retention, or reconciliation claim.
+> L3530: retention, or reconciliation claim.
 > L3531: - Crash at every dispatch/outbox/action boundary preserves durable recovery
-> L3532:   evidence and never blindly redispatches a non-idempotent effect. Where the
-> L3533:   provider offers neither idempotency nor status lookup, the action remains
-> L3534:   `unknown`/requires attention rather than claiming automatic convergence.
+> L3532: evidence and never blindly redispatches a non-idempotent effect. Where the
+> L3533: provider offers neither idempotency nor status lookup, the action remains
+> L3534: `unknown`/requires attention rather than claiming automatic convergence.
 > L3535: - Missing/duplicate vendor jobs reconcile to semantic dispatch state.
 > L3536: - Dead-letter creates attention and does not silently fail a case.
 > L3537: - Restart of every service reconstructs the complete timeline.
-> L3538: 
+> L3538:
 
 ## Scope
 
@@ -55,7 +55,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test expired coordinator claim, missing/duplicate job reconciliation, dead-letter attention, and restart recovery.
 - The focused validation needed to prove: No stale coordinator acknowledgement or silent work loss occurs.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -111,7 +110,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`B-QA-021`](b-qa-021-verify-missing-duplicate-vendor-jobs-reconcile-to-semantic-dispatch-stat.md)
 - [`B-QA-022`](b-qa-022-verify-dead-letter-creates-attention-and-does-not-silently-fail-a-case.md)
 - [`B-QA-023`](b-qa-023-verify-restart-of-every-service-reconstructs-the-complete-timeline.md)
-
 
 ## Parallelization and file ownership
 

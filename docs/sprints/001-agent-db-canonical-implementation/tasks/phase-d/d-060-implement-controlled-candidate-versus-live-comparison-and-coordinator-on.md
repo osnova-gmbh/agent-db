@@ -8,7 +8,7 @@
 **Dependencies:** [`D-059`](d-059-implement-a-versioned-deterministic-case-projection-reducer-that-writes.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`D-062`](d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md)  
 **Canonical source:** `§26`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,19 +23,19 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3005: ## 26. Replay, projection rebuild, and historical analysis
-> L3006: 
+> L3006:
 > L3007: There are four different operations:
-> L3008: 
+> L3008:
 > L3009: 1. **Historical query:** read events/evidence as of a sequence or time.
 > L3010: 2. **Projection rebuild:** deterministically recompute a current read model.
 > L3011: 3. **Decision replay:** reevaluate logic against recorded inputs without
-> L3012:    committing external effects.
+> L3012: committing external effects.
 > L3013: 4. **Execution resume:** create new work from a checkpoint and current truth.
-> L3014: 
+> L3014:
 > L3015: They must not be conflated.
-> L3016: 
+> L3016:
 > L3017: Case projection rebuild:
-> L3018: 
+> L3018:
 > L3019: - reads immutable case stream positions in sequence;
 > L3020: - applies a versioned deterministic reducer;
 > L3021: - verifies snapshot and stream hashes;
@@ -43,10 +43,10 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3023: - compares with the live projection;
 > L3024: - replaces only through a controlled coordinator command;
 > L3025: - never dispatches historical work or actions.
-> L3026: 
+> L3026:
 > L3027: Historical model experimentation writes a new experiment/evaluation record. It
 > L3028: does not rewrite historical events, decisions, or outcomes.
-> L3029: 
+> L3029:
 
 ## Scope
 
@@ -56,14 +56,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Replacement requires a successful comparison, fenced coordinator claim, authorization, and audit event.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -98,7 +96,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

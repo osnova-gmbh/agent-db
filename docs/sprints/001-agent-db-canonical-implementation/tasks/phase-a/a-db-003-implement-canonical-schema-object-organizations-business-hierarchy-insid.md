@@ -9,7 +9,7 @@
 **Unlocks:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§7.2; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md)  
+**Parent verification/gate:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md)
 
 ## Objective
 
@@ -24,27 +24,27 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L378: ### 7.2 Organization
-> L379: 
+> L379:
 > L380: An organization is a legal entity, business unit, department, program, or other
 > L381: durable organizational scope inside one tenant. It is not the security tenant
 > L382: itself, although a simple deployment may have one root organization per tenant.
-> L383: 
+> L383:
 > L384: `organizations` contains:
-> L385: 
+> L385:
 > L386: - `id uuid`, also registered as a first-class business object;
 > L387: - `tenant_id`;
 > L388: - optional `parent_organization_id`;
 > L389: - `kind`: `legal_entity`, `business_unit`, `department`, `program`, or approved
-> L390:   tenant extension;
+> L390: tenant extension;
 > L391: - `name`, `external_ref`, `status`;
 > L392: - effective dates and audit timestamps.
-> L393: 
+> L393:
 > L394: Organization hierarchy must remain inside one tenant and must be cycle-free.
 > L395: Organization membership can grant scoped authority but never bypass tenant
 > L396: isolation.
-> L397: 
+> L397:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -65,7 +65,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -75,14 +75,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `organizations` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -117,7 +115,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§10.6, 23.3; §§10.6, 14.2; §23.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md)  
+**Parent verification/gate:** [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md)
 
 ## Objective
 
@@ -24,46 +24,46 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1003: ### 10.6 Event ingestion
-> L1004: 
+> L1004:
 > L1005: At-least-once submission is deduplicated by
 > L1006: `(tenant_id, source_system, source_event_id)` or a scoped idempotency key.
 > L1007: External clients do not receive a general ability to append arbitrary case
 > L1008: facts. They invoke typed commands or `ingest_signal`; those operations validate
 > L1009: authority and emit attributed events.
-> L1010: 
+> L1010:
 > L1011: Email, upload, API, webhook, chat, schedule, provider callback, and human UI
 > L1012: entry points use the same versioned case-resolution rules and source/object
 > L1013: identity map. They update one existing canonical case when they concern the same
 > L1014: business lifecycle; they must not create channel-specific realities. Ambiguous
 > L1015: resolution is quarantined or sent to attention rather than silently creating a
 > L1016: second case.
-> L1017: 
+> L1017:
 > L1503: ### 14.2 Signals
-> L1504: 
+> L1504:
 > L1505: A signal is structured deterministic feedback or an inbound condition. `signals`
 > L1506: contains:
-> L1507: 
+> L1507:
 > L1508: - ID, tenant, source, immutable signal-type version, severity;
 > L1509: - recoverability: `automatic_retry`, `agent_replan`, `requires_user_input`,
-> L1510:   `requires_operator`, or `nonrecoverable`;
+> L1510: `requires_operator`, or `nonrecoverable`;
 > L1511: - related objects, case, task, attempt, execution, action, and event;
 > L1512: - normalized code and schema-validated details;
 > L1513: - source input hash, normalizer/version/configuration digest, and output hash;
 > L1514: - status and resolution event;
 > L1515: - optional superseded signal;
 > L1516: - timestamps.
-> L1517: 
+> L1517:
 > L1518: `signal_types` and immutable `signal_type_versions` define namespaced identity,
 > L1519: input/output schemas, default severity/recoverability, owning normalizer, and
 > L1520: compatibility. Re-normalizing old source evidence creates a new superseding
 > L1521: signal; it never reinterprets or mutates the historical signal.
-> L1522: 
+> L1522:
 > L1523: Signals do not replace events. The event records that a signal was observed;
 > L1524: the signal projection supports routing and resolution.
-> L1525: 
+> L1525:
 > L1526: Sources include constraints, permission failures, policy evaluations, provider
 > L1527: errors, validation results, deadlines, schema checks, and external webhooks.
-> L1528: 
+> L1528:
 > L1529: | Recoverability | Allowed controller response |
 > L1530: | --- | --- |
 > L1531: | `automatic_retry` | Retry under bounded attempt/backoff policy |
@@ -71,20 +71,20 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1533: | `requires_user_input` | Create input wait and attention request |
 > L1534: | `requires_operator` | Escalate to authorized operator/supervisor |
 > L1535: | `nonrecoverable` | Fail affected attempt/task or block case per policy |
-> L1536: 
+> L1536:
 > L1537: The controller uses this mapping; agents do not parse raw PostgreSQL/provider
 > L1538: error strings to invent recovery behavior.
-> L1539: 
+> L1539:
 > L2753: ### 23.3 Events and signals
-> L2754: 
+> L2754:
 > L2755: - `ingest_signal`;
 > L2756: - internal typed `emit_event`;
 > L2757: - `correct_event_attribution`;
 > L2758: - event/timeline queries;
 > L2759: - projection rebuild through coordinator-only functions.
-> L2760: 
+> L2760:
 > L2761: There is no public unattributed `append_case_event` command.
-> L2762: 
+> L2762:
 
 ## Scope
 
@@ -94,14 +94,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `ingest_signal` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -142,7 +140,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

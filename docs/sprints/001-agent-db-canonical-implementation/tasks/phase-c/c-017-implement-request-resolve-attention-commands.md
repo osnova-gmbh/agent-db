@@ -8,7 +8,7 @@
 **Dependencies:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md)  
 **Unlocks:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§23.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,16 +23,16 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 
 ## Scope
 
@@ -42,14 +42,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Resolution requires authority, records evidence/decision, and preserves the request.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -83,7 +81,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

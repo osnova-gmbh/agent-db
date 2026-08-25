@@ -8,7 +8,7 @@
 **Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)  
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§28.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3194: ### 28.2 Processes
-> L3195: 
+> L3195:
 > L3196: One service image exposes separate entry points:
-> L3197: 
+> L3197:
 > L3198: - `agentdb api`;
 > L3199: - `agentdb coordinator`;
 > L3200: - `agentdb migrate`;
 > L3201: - `agentdb verify`;
 > L3202: - schema judge and migration executor modes where enabled.
-> L3203: 
+> L3203:
 > L3204: API, coordinator, judge, and executor run as separate processes with separate
 > L3205: credentials and resource limits.
-> L3206: 
+> L3206:
 
 ## Scope
 
@@ -44,14 +44,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Both modes refuse to start without their dedicated credentials and enablement flag.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -85,7 +83,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

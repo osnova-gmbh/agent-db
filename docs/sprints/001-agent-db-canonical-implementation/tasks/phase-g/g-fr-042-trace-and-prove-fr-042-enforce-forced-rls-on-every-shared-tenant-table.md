@@ -9,7 +9,7 @@
 **Unlocks:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)  
 **Canonical source:** `§31 FR-042`; canonical lines 3400–3400  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)  
+**Parent verification/gate:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md)
 
 ## Objective
 
@@ -33,14 +33,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: FR-042 has direct implementation, automated test, and evidence links proving: Enforce forced RLS on every shared tenant table.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -75,7 +73,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

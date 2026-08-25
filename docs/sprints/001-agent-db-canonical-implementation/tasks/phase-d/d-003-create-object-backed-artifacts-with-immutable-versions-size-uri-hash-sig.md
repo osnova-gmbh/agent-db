@@ -8,7 +8,7 @@
 **Dependencies:** [`A-060`](../phase-a/a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)  
 **Unlocks:** [`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md), [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md), [`D-006`](d-006-implement-legal-hold-and-retention-overlays-without-rewriting-hashed-eve.md), [`D-007`](d-007-add-artifact-object-store-version-hash-reconciliation.md), [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`D-024`](d-024-create-immutable-one-per-action-action-intents.md), [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md), [`D-063`](d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md), [`D-API-002`](d-api-002-implement-http-resource-v1-artifacts.md), [`D-DB-002`](d-db-002-implement-canonical-schema-object-context-items-durable-versioned-contex.md), [`D-DB-009`](d-db-009-implement-canonical-schema-object-compiled-context-snapshots-exact-rende.md), [`D-DB-011`](d-db-011-implement-canonical-schema-object-artifact-links-evidence-relationships.md), [`D-DB-012`](d-db-012-implement-canonical-schema-object-evaluations-versioned-evidence-based-a.md), [`D-DB-014`](d-db-014-implement-canonical-schema-object-action-intents-immutable-provider-tool.md), [`E-005`](../phase-e/e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`E-026`](../phase-e/e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md), [`E-DB-006`](../phase-e/e-db-006-implement-canonical-schema-object-import-records-raw-to-canonical-reconc.md)  
 **Canonical source:** `§13.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1444: ### 13.7 Artifacts
-> L1445: 
+> L1445:
 > L1446: `artifacts` is an evidence object containing:
-> L1447: 
+> L1447:
 > L1448: - ID and tenant;
 > L1449: - media/type, immutable version, size, URI;
 > L1450: - content hash and optional signature;
 > L1451: - creator, source event, exact classification/retention profile versions, legal
-> L1452:   hold;
+> L1452: hold;
 > L1453: - publication/finalization state and timestamps.
-> L1454: 
+> L1454:
 > L1455: Artifact bodies live in object storage. A new version receives a new immutable
 > L1456: artifact record. `artifact_links` associates versions with objects, cases,
 > L1457: tasks, executions, events, decisions, actions, evaluations, and context items.
-> L1458: 
+> L1458:
 
 ## Scope
 
@@ -45,7 +45,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `artifacts` with immutable versions, size, URI, hash, signature, creator, source, classification, retention, legal hold, and publication state.
 - The focused validation needed to prove: New content creates a new row; published versions cannot mutate.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -94,7 +93,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-010`](d-db-010-implement-canonical-schema-object-artifacts-immutable-external-content-m.md)
-
 
 ## Parallelization and file ownership
 

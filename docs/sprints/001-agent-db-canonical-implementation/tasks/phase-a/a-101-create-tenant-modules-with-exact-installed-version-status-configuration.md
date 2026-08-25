@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md)  
 **Unlocks:** [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md), [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
 **Canonical source:** `§§18.2, 20.10`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,30 +23,30 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1928: ### 18.2 Reusable tenant modules
-> L1929: 
+> L1929:
 > L1930: A tenant module is a signed, immutable, versioned bundle containing:
-> L1931: 
+> L1931:
 > L1932: - SQL migrations and checksums;
 > L1933: - object, table, column, relationship, event, signal, state-machine, and policy
-> L1934:   catalog entries;
+> L1934: catalog entries;
 > L1935: - command/query functions and OpenAPI adapters;
 > L1936: - seed/reference data;
 > L1937: - validation and migration tests;
 > L1938: - compatibility and retention metadata;
 > L1939: - optional context and UI descriptors.
-> L1940: 
+> L1940:
 > L1941: The maintained starter library should include:
-> L1942: 
+> L1942:
 > L1943: - shared identity, organization, party, contact, and address foundations;
 > L1944: - optional product/catalog, order, invoicing/payment, project/deliverable, and
-> L1945:   shipment/fulfilment modules;
+> L1945: shipment/fulfilment modules;
 > L1946: - at least one complete case domain such as procurement or service operations.
-> L1947: 
+> L1947:
 > L1948: These are reusable installable modules, not one mandatory universal CRM schema.
 > L1949: No tenant receives a module it did not explicitly install.
-> L1950: 
+> L1950:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -60,7 +60,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 
 ## Scope
 
@@ -69,7 +69,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `tenant_modules` with exact installed version, status, configuration, and installation evidence.
 - The focused validation needed to prove: One tenant cannot reference another tenant's installation and incompatible versions fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -119,7 +118,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-041`](a-db-041-implement-canonical-schema-object-tenant-modules-installed-signed-module.md)
-
 
 ## Parallelization and file ownership
 

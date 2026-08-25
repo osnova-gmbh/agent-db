@@ -8,7 +8,7 @@
 **Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
 **Unlocks:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-API-001`](g-api-001-implement-http-resource-v1-access-requests.md), [`G-CMD-001`](g-cmd-001-implement-database-command-request-access.md), [`G-CMD-002`](g-cmd-002-implement-database-command-approve-access.md), [`G-CMD-003`](g-cmd-003-implement-database-command-issue-temporary-grant.md), [`G-CMD-004`](g-cmd-004-implement-database-command-revoke-temporary-grant.md)  
 **Canonical source:** `§22.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,24 +23,24 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2643: ### 22.5 Access requests and temporary grants
-> L2644: 
+> L2644:
 > L2645: When a principal lacks required access, it may create an `access_request`
 > L2646: identifying:
-> L2647: 
+> L2647:
 > L2648: - requested capability, object/case/artifact scope, and purpose;
 > L2649: - requested duration and least privilege;
 > L2650: - originating task, attempt, and execution;
 > L2651: - data classification and policy context;
 > L2652: - required approver and separation-of-duty rule.
-> L2653: 
+> L2653:
 > L2654: A dedicated grant broker may issue a `temporary_grant` only after approval. The
 > L2655: grant records exact scope, issuer, policy version, validity, use limits, and
 > L2656: revocation. It expires automatically, is checked at command time, and emits
 > L2657: audit events on issue, use, expiry, and revocation.
-> L2658: 
+> L2658:
 > L2659: The requester, approving principal, and grant broker are distinct capabilities.
 > L2660: An agent cannot approve or issue its own grant.
-> L2661: 
+> L2661:
 
 ## Scope
 
@@ -49,7 +49,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `access_requests` and object-backed `temporary_grants`.
 - The focused validation needed to prove: Scope, purpose, duration, classification, approver, policy, use limits, expiry, and revocation are represented.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -99,7 +98,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`G-DB-001`](g-db-001-implement-canonical-schema-object-access-requests-purpose-bound-requests.md)
 - [`G-DB-002`](g-db-002-implement-canonical-schema-object-temporary-grants-approved-expiring-lea.md)
-
 
 ## Parallelization and file ownership
 

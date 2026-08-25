@@ -8,7 +8,7 @@
 **Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-051`](../phase-d/d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md)  
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§29.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,15 +23,15 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3282: ### 29.3 Retention
-> L3283: 
+> L3283:
 > L3284: Retention policies cover events, artifacts, traces, raw ingestion, context,
 > L3285: communications, idempotency, queue transport, and derived data independently.
 > L3286: Legal hold and audit requirements are explicit. Vendor queue retention never
 > L3287: defines business evidence retention.
-> L3288: 
+> L3288:
 > L3289: Partition high-volume event and audit tables only after measured volume, using
 > L3290: time/tenant-aware designs that preserve per-case and per-execution retrieval.
-> L3291: 
+> L3291:
 
 ## Scope
 
@@ -41,14 +41,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Legal hold overrides all eligible deletion and vendor queue retention never deletes business evidence.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -85,7 +83,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

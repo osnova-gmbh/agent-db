@@ -8,7 +8,7 @@
 **Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-049`](../phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md)  
 **Unlocks:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-056`](g-056-add-operational-alerts-and-slos-for-stale-work-long-waits-dead-letters-a.md), [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-071`](g-071-benchmark-integrity-anchor-cadence-independently-from-event-partitioning.md)  
 **Canonical source:** `§§29.2, 29.3, 36.6–36.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,43 +23,43 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3254: ### 29.2 Backup and disaster recovery
-> L3255: 
+> L3255:
 > L3256: Baseline:
-> L3257: 
+> L3257:
 > L3258: - PostgreSQL physical backup and point-in-time recovery;
 > L3259: - object-store versioning/retention aligned with artifact metadata;
 > L3260: - encryption-key recovery procedure;
 > L3261: - periodic isolated restore test;
 > L3262: - post-restore queue/domain and artifact/hash reconciliation;
 > L3263: - documented RPO/RTO profiles.
-> L3264: 
+> L3264:
 > L3265: A backup is not accepted until restore and reconciliation succeed.
-> L3266: 
+> L3266:
 > L3267: A restored installation starts in recovery/read-only mode with worker dispatch,
 > L3268: queue redrive, outbox publication, and external actions frozen. Before enabling
 > L3269: work it reconciles:
-> L3270: 
+> L3270:
 > L3271: - every action that may have been in flight at or after the recovery point,
-> L3272:   using stable provider operation/idempotency identities;
+> L3272: using stable provider operation/idempotency identities;
 > L3273: - queue jobs and semantic dispatches;
 > L3274: - inbox/outbox watermarks;
 > L3275: - object-store versions and hashes;
 > L3276: - event-stream heads and integrity anchors.
-> L3277: 
+> L3277:
 > L3278: Unresolved provider effects become `unknown`. No non-idempotent action or job is
 > L3279: blindly redriven. Runtime dispatch resumes only after an authorized recovery
 > L3280: decision records reconciliation completion and remaining exceptions.
-> L3281: 
+> L3281:
 > L3282: ### 29.3 Retention
-> L3283: 
+> L3283:
 > L3284: Retention policies cover events, artifacts, traces, raw ingestion, context,
 > L3285: communications, idempotency, queue transport, and derived data independently.
 > L3286: Legal hold and audit requirements are explicit. Vendor queue retention never
 > L3287: defines business evidence retention.
-> L3288: 
+> L3288:
 > L3289: Partition high-volume event and audit tables only after measured volume, using
 > L3290: time/tenant-aware designs that preserve per-case and per-execution retrieval.
-> L3291: 
+> L3291:
 > L3767: 6. Define RPO/RTO and retention profiles.
 > L3768: 7. Benchmark event partitioning and integrity-anchor cadence.
 
@@ -71,14 +71,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Each deployment profile has approved measurable values and explicit assurance reductions.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -111,7 +109,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

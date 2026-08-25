@@ -9,7 +9,7 @@
 **Unlocks:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md)  
 **Canonical source:** `§§20, 23, 24`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md)  
+**Parent verification/gate:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md)
 
 ## Objective
 
@@ -24,61 +24,61 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2217: ## 20. Canonical logical schema
-> L2218: 
+> L2218:
 > L2219: This section is the authoritative table inventory. Detailed columns described in
 > L2220: earlier sections are part of this schema. Implementations may add internal
 > L2221: columns but may not remove an identity, invariant, or relationship defined here.
-> L2222: 
+> L2222:
 > L2223: ### 20.1 Common conventions
-> L2224: 
+> L2224:
 > L2225: - Canonical IDs are PostgreSQL-generated UUIDs.
 > L2226: - All timestamps are `timestamptz` in UTC.
 > L2227: - Mutable projections have `version bigint`, `created_at`, and `updated_at`.
 > L2228: - Tenant rows carry `tenant_id` directly.
 > L2229: - Cross-tenant accidents are prevented with composite foreign keys containing
-> L2230:   `tenant_id`.
+> L2230: `tenant_id`.
 > L2231: - State values use text plus check/catalog constraints for additive evolution.
 > L2232: - Natural keys are explicitly unique inside their tenant/source scope.
 > L2233: - JSONB is bounded and schema-validated.
 > L2234: - Large bodies are artifacts.
 > L2235: - Business closure uses state; evidence is not cascade-deleted.
-> L2236: 
+> L2236:
 > L2237: ### 20.2 Relationship spine
-> L2238: 
-> L2239: ```mermaid
-> L2240: erDiagram
-> L2241:     TENANTS ||--o{ ORGANIZATIONS : contains
-> L2242:     TENANTS ||--o{ WORKSPACES : contains
-> L2243:     TENANTS ||--o{ PRINCIPALS : contains
-> L2244:     ORGANIZATIONS ||--o{ ORGANIZATION_MEMBERSHIPS : has
-> L2245:     WORKSPACES ||--o{ WORKSPACE_MEMBERSHIPS : has
-> L2246:     TENANTS ||--o{ OBJECTS : owns
-> L2247:     OBJECT_TYPES ||--o{ OBJECTS : types
-> L2248:     OBJECTS ||--o{ OBJECT_RELATIONSHIPS : source
-> L2249:     OBJECTS ||--o{ OBJECT_RELATIONSHIPS : target
-> L2250:     OBJECTS ||--o{ EVENT_OBJECTS : attributed
-> L2251:     EVENTS ||--o{ EVENT_OBJECTS : concerns
-> L2252:     OBJECTS ||--o| CASES : extends
-> L2253:     CASE_TYPES ||--o{ CASES : types
-> L2254:     CASES ||--o{ CASE_STATE_VERSIONS : snapshots
-> L2255:     CASES ||--o{ CASE_EVENT_STREAM : orders
-> L2256:     EVENTS ||--o{ CASE_EVENT_STREAM : positions
-> L2257:     CASES ||--o{ TASKS : contains
-> L2258:     TASKS ||--o{ WORK_ITEMS : dispatches
-> L2259:     WORK_ITEMS ||--o{ WORK_ATTEMPTS : attempts
-> L2260:     WORK_ITEMS ||--o{ QUEUE_DISPATCHES : transports
-> L2261:     WORK_ATTEMPTS ||--o{ EXECUTIONS : runs
-> L2262:     EXECUTIONS ||--o{ EXECUTION_EVENT_STREAM : orders
-> L2263:     EVENTS ||--o{ EXECUTION_EVENT_STREAM : positions
-> L2264:     CASES ||--o{ ACTIONS : intends
-> L2265:     ACTIONS ||--o{ ACTION_ATTEMPTS : performs
-> L2266:     CASES ||--o{ WAIT_CONDITIONS : waits
-> L2267:     CASES ||--o{ ATTENTION_ITEMS : escalates
-> L2268:     ATTENTION_ITEMS ||--o{ DECISIONS : resolves
-> L2269: ```
-> L2270: 
+> L2238:
+> L2239: `mermaid
+L2240: erDiagram
+L2241:     TENANTS ||--o{ ORGANIZATIONS : contains
+L2242:     TENANTS ||--o{ WORKSPACES : contains
+L2243:     TENANTS ||--o{ PRINCIPALS : contains
+L2244:     ORGANIZATIONS ||--o{ ORGANIZATION_MEMBERSHIPS : has
+L2245:     WORKSPACES ||--o{ WORKSPACE_MEMBERSHIPS : has
+L2246:     TENANTS ||--o{ OBJECTS : owns
+L2247:     OBJECT_TYPES ||--o{ OBJECTS : types
+L2248:     OBJECTS ||--o{ OBJECT_RELATIONSHIPS : source
+L2249:     OBJECTS ||--o{ OBJECT_RELATIONSHIPS : target
+L2250:     OBJECTS ||--o{ EVENT_OBJECTS : attributed
+L2251:     EVENTS ||--o{ EVENT_OBJECTS : concerns
+L2252:     OBJECTS ||--o| CASES : extends
+L2253:     CASE_TYPES ||--o{ CASES : types
+L2254:     CASES ||--o{ CASE_STATE_VERSIONS : snapshots
+L2255:     CASES ||--o{ CASE_EVENT_STREAM : orders
+L2256:     EVENTS ||--o{ CASE_EVENT_STREAM : positions
+L2257:     CASES ||--o{ TASKS : contains
+L2258:     TASKS ||--o{ WORK_ITEMS : dispatches
+L2259:     WORK_ITEMS ||--o{ WORK_ATTEMPTS : attempts
+L2260:     WORK_ITEMS ||--o{ QUEUE_DISPATCHES : transports
+L2261:     WORK_ATTEMPTS ||--o{ EXECUTIONS : runs
+L2262:     EXECUTIONS ||--o{ EXECUTION_EVENT_STREAM : orders
+L2263:     EVENTS ||--o{ EXECUTION_EVENT_STREAM : positions
+L2264:     CASES ||--o{ ACTIONS : intends
+L2265:     ACTIONS ||--o{ ACTION_ATTEMPTS : performs
+L2266:     CASES ||--o{ WAIT_CONDITIONS : waits
+L2267:     CASES ||--o{ ATTENTION_ITEMS : escalates
+L2268:     ATTENTION_ITEMS ||--o{ DECISIONS : resolves
+L2269: `
+> L2270:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -99,9 +99,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 > L2294: ### 20.4 Object and case tables
-> L2295: 
+> L2295:
 > L2296: | Table | Purpose |
 > L2297: | --- | --- |
 > L2298: | `object_types` | Versioned first-class object semantics |
@@ -115,9 +115,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2306: | `case_access_grants` | Bounded case/field/evidence access |
 > L2307: | `object_access_grants` | Bounded non-case object access |
 > L2308: | `case_state_versions` | Immutable case snapshots |
-> L2309: 
+> L2309:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -133,9 +133,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -150,9 +150,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 > L2345: ### 20.7 Context, evidence, and collaboration tables
-> L2346: 
+> L2346:
 > L2347: | Table | Purpose |
 > L2348: | --- | --- |
 > L2349: | `context_items` | Durable versioned context units |
@@ -174,9 +174,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2365: | `proposals`, `proposal_versions`, `proposal_operations` | Version-bound multi-agent change proposals |
 > L2366: | `evaluations` | Versioned evidence-based assessment |
 > L2367: | `learnings` | Governed improvement proposals |
-> L2368: 
+> L2368:
 > L2369: ### 20.8 Rule and lifecycle tables
-> L2370: 
+> L2370:
 > L2371: | Table | Purpose |
 > L2372: | --- | --- |
 > L2373: | `preferences` | Soft versioned guidance |
@@ -191,9 +191,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2382: | `state_machine_transitions` | Allowed guarded transitions |
 > L2383: | `state_machine_bindings` | Subject lifecycle selection |
 > L2384: | `state_machine_instances` | Module-defined current projections when needed |
-> L2385: 
+> L2385:
 > L2386: ### 20.9 Action and integration tables
-> L2387: 
+> L2387:
 > L2388: | Table | Purpose |
 > L2389: | --- | --- |
 > L2390: | `actions` | External-effect identity and current lifecycle projection |
@@ -205,9 +205,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2396: | `idempotency_records` | API command retry results |
 > L2397: | `maintenance_claims` | Fenced bounded coordinator work |
 > L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
-> L2399: 
+> L2399:
 > L2400: ### 20.10 Catalog and schema-governance tables
-> L2401: 
+> L2401:
 > L2402: | Table | Purpose |
 > L2403: | --- | --- |
 > L2404: | `modules`, `module_versions`, `tenant_modules` | Installed signed modules |
@@ -221,9 +221,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2412: | `schema_validation_runs` | Judge/test results |
 > L2413: | `schema_migration_runs` | Restricted executor history |
 > L2414: | `scratch_environments` | Isolated temporary experiments |
-> L2415: 
+> L2415:
 > L2416: ### 20.11 Ingestion and derived-data tables
-> L2417: 
+> L2417:
 > L2418: | Table | Purpose |
 > L2419: | --- | --- |
 > L2420: | `ingestion_sources` | Authorized source contracts |
@@ -231,19 +231,19 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2422: | `import_records` | Raw-to-canonical reconciliation |
 > L2423: | `derived_datasets` | Versioned analytical definitions |
 > L2424: | `dataset_builds` | Watermark, lineage, and refresh status |
-> L2425: 
+> L2425:
 > L2712: ## 23. Database command boundary
-> L2713: 
+> L2713:
 > L2714: The API invokes versioned command/query functions. Runtime roles do not receive
 > L2715: general DML on protected tables.
-> L2716: 
+> L2716:
 > L2717: Required command families include:
-> L2718: 
+> L2718:
 > L2719: ### 23.1 Identity and objects
-> L2720: 
+> L2720:
 > L2721: - `provision_tenant`, `activate_tenant`, `suspend_tenant`,
-> L2722:   `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
-> L2723:   `complete_tenant_deletion`;
+> L2722: `restore_tenant`, `replace_default_workspace`, `begin_tenant_deletion`,
+> L2723: `complete_tenant_deletion`;
 > L2724: - `register_principal`, `transition_principal`;
 > L2725: - `register_agent`, `publish_agent_version`, `retire_agent_version`;
 > L2726: - `grant_capability`, `revoke_capability`;
@@ -251,7 +251,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2728: - `create_workspace`, `transition_workspace`;
 > L2729: - `register_object`, `relate_objects`, `end_object_relationship`;
 > L2730: - object and relationship queries filtered by effective access.
-> L2731: 
+> L2731:
 > L2732: Tenant commands are platform-administrator commands, never ordinary tenant
 > L2733: commands. Provisioning creates the tenant, opaque schema, baseline modules,
 > L2734: catalog, grants, and default workspace idempotently before activation.
@@ -260,31 +260,31 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2737: referenced, and a workspace containing live cases/objects must be migrated or
 > L2738: retained. Suspension and deletion stop new claims/dispatch before advancing
 > L2739: state; deletion remains subject to legal holds and retention policy.
-> L2740: 
+> L2740:
 > L2741: ### 23.2 Cases
-> L2742: 
+> L2742:
 > L2743: - `create_case`;
 > L2744: - `transition_case`;
 > L2745: - `reopen_case`;
 > L2746: - `evaluate_case_completion`;
 > L2747: - `add_case_participant`, `remove_case_participant`;
 > L2748: - `get_case`, search, and timeline.
-> L2749: 
+> L2749:
 > L2750: `create_case` registers the object, inserts case projection and initial state,
 > L2751: appends `case.created`, and writes required outbox records atomically.
-> L2752: 
+> L2752:
 > L2753: ### 23.3 Events and signals
-> L2754: 
+> L2754:
 > L2755: - `ingest_signal`;
 > L2756: - internal typed `emit_event`;
 > L2757: - `correct_event_attribution`;
 > L2758: - event/timeline queries;
 > L2759: - projection rebuild through coordinator-only functions.
-> L2760: 
+> L2760:
 > L2761: There is no public unattributed `append_case_event` command.
-> L2762: 
+> L2762:
 > L2763: ### 23.4 Tasks and work
-> L2764: 
+> L2764:
 > L2765: - `create_task`, `add_task_dependency`, `transition_task`;
 > L2766: - `assign_task`, `accept_task_assignment`, `release_task_assignment`;
 > L2767: - `create_work_item`, `dispatch_work`;
@@ -293,28 +293,28 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2770: - `inspect_dead_letters`, `authorize_redrive`;
 > L2771: - `create_schedule`, `revise_schedule`, `disable_schedule`;
 > L2772: - `create_timer`, `cancel_timer`.
-> L2773: 
+> L2773:
 > L2774: ### 23.5 Execution and context
-> L2775: 
+> L2775:
 > L2776: - `start_execution`, `record_execution_step`, `finish_execution`;
 > L2777: - `record_model_call`, `record_tool_call`;
 > L2778: - `create_checkpoint`;
 > L2779: - `create_context_manifest`, `record_compiled_context`;
 > L2780: - authorized artifact/context queries.
-> L2781: 
+> L2781:
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 > L2793: ### 23.7 Actions
-> L2794: 
+> L2794:
 > L2795: - `prepare_action`;
 > L2796: - `approve_action`, `reject_action`;
 > L2797: - `begin_action_attempt`;
@@ -324,49 +324,49 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2801: - `reconcile_action`;
 > L2802: - `cancel_action`;
 > L2803: - `prepare_compensation`.
-> L2804: 
+> L2804:
 > L2805: `begin_action_reconciliation` is allowed only from `unknown` or an existing
 > L2806: `reconciliation_required` state and returns its own action-attempt token.
 > L2807: `reconcile_action` records the provider lookup outcome; it does not perform the
 > L2808: lookup implicitly.
-> L2809: 
+> L2809:
 > L2810: ### 23.8 Governance
-> L2811: 
+> L2811:
 > L2812: - `submit_schema_change`, `submit_schema_revision`;
 > L2813: - `record_schema_validation`;
 > L2814: - `approve_schema_revision`;
 > L2815: - coordinator/executor-only migration and catalog-refresh commands;
 > L2816: - `record_evaluation`, `propose_learning`, `request_learning_review`,
-> L2817:   `accept_learning`, `reject_learning`, `supersede_learning`,
-> L2818:   `start_learning_experiment`, `complete_learning_experiment`,
-> L2819:   `start_learning_rollout`,
-> L2820:   `pause_learning_rollout`, `resume_learning_rollout`,
-> L2821:   `complete_learning_rollout`;
+> L2817: `accept_learning`, `reject_learning`, `supersede_learning`,
+> L2818: `start_learning_experiment`, `complete_learning_experiment`,
+> L2819: `start_learning_rollout`,
+> L2820: `pause_learning_rollout`, `resume_learning_rollout`,
+> L2821: `complete_learning_rollout`;
 > L2822: - `request_access`, `approve_access`, `issue_temporary_grant`,
-> L2823:   `revoke_temporary_grant`;
+> L2823: `revoke_temporary_grant`;
 > L2824: - `install_module`, `upgrade_module`, `disable_module`.
-> L2825: 
+> L2825:
 > L2826: Every lifecycle command requires expected version where applicable, idempotency,
 > L2827: authorization/policy evaluation, immutable event emission, and atomic
 > L2828: outbox/timer writes. Corresponding queries apply the same effective-access
 > L2829: policy as commands.
-> L2830: 
+> L2830:
 > L2831: ## 24. HTTP and SDK contract
-> L2832: 
+> L2832:
 > L2833: ### 24.1 Contract generation
-> L2834: 
+> L2834:
 > L2835: This document owns semantic meaning and invariants. SDK-exported JSON Schema and
 > L2836: generated, committed OpenAPI are the executable release contracts for exact
 > L2837: payload shapes, methods, headers, status codes, and errors; they are subordinate
 > L2838: to this specification and may not silently change its semantics. Every release
 > L2839: records their versions and checksums. Contract tests require all three to agree.
-> L2840: 
+> L2840:
 > L2841: HTTP JSON is camelCase. Database and Python internals may use snake_case.
 > L2842: Datetimes use RFC 3339 UTC. Unknown additive response fields are tolerated.
 > L2843: Breaking semantics require a versioned contract.
-> L2844: 
+> L2844:
 > L2845: ### 24.2 Required `/v1` resources
-> L2846: 
+> L2846:
 > L2847: - `/v1/tenants` for standalone administration;
 > L2848: - `/v1/organizations`;
 > L2849: - `/v1/workspaces`;
@@ -385,12 +385,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2862: - `/v1/agents`, tools, capabilities, policies, and state machines;
 > L2863: - `/v1/access-requests` and temporary grants;
 > L2864: - `/v1/knowledge/query` and `/v1/experiments` when installed.
-> L2865: 
+> L2865:
 > L2866: ### 24.3 Errors
-> L2867: 
+> L2867:
 > L2868: Errors include stable code, message, correlation ID, retryability, and structured
 > L2869: details. Required classes include:
-> L2870: 
+> L2870:
 > L2871: - `authentication_required`;
 > L2872: - `permission_denied`;
 > L2873: - `tenant_scope_violation`;
@@ -406,13 +406,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2883: - `capability_not_installed`;
 > L2884: - `validation_failed`;
 > L2885: - `rate_limited`.
-> L2886: 
+> L2886:
 > L2887: Authorization failures must not leak cross-tenant existence.
-> L2888: 
+> L2888:
 > L2889: ### 24.4 Existing Cogit SDK compatibility
-> L2890: 
+> L2890:
 > L2891: Existing routes and models remain supported:
-> L2892: 
+> L2892:
 > L2893: - `Context` remains immutable request metadata;
 > L2894: - `Case` projects from `cases` plus active participants;
 > L2895: - `QueueItem` projects from work plus current attempt/dispatch state;
@@ -420,9 +420,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2897: - `assignedAgentIds` projects active coordinator/worker agent participants;
 > L2898: - legacy retry fields are read-only projections from work attempts;
 > L2899: - current case and queue status vocabularies remain wire-compatible.
-> L2900: 
+> L2900:
 > L2901: The exact existing kernel routes retained are:
-> L2902: 
+> L2902:
 > L2903: - `/v1/executions`;
 > L2904: - `/v1/execution-steps`;
 > L2905: - `/v1/agents`;
@@ -434,13 +434,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2911: - `/v1/evals`;
 > L2912: - `/v1/learnings`;
 > L2913: - `/v1/experiments`.
-> L2914: 
+> L2914:
 > L2915: On the legacy claim route, `queue_name` is a logical SDK name. The server maps it
 > L2916: to an authorized internal tenant/capability route; it is never accepted as a
 > L2917: physical vendor queue name.
-> L2918: 
+> L2918:
 > L2919: Internal work status projects to existing `QueueItem.status` as follows:
-> L2920: 
+> L2920:
 > L2921: | Internal | Existing wire status |
 > L2922: | --- | --- |
 > L2923: | `pending`, `available` | `pending` |
@@ -449,34 +449,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2926: | `succeeded` | `processed` |
 > L2927: | `failed` | `failed` |
 > L2928: | `dead`, `cancelled` | `dead` |
-> L2929: 
+> L2929:
 > L2930: Until the SDK adds `cancelled`, cancellation projects as `dead` with a structured
 > L2931: cancellation error.
-> L2932: 
+> L2932:
 > L2933: Hosted compatibility facades may retain `/ai-org/executions`,
 > L2934: `/ai-org/execution-steps`, `/ai-org/agents`, and `/ai-org/cases`. They translate
 > L2935: authentication and shape, invoke canonical `/v1` commands, emit deprecation
 > L2936: telemetry, and perform no second write.
-> L2937: 
+> L2937:
 > L2938: Every compatibility route/field has a published support horizon and replacement.
 > L2939: Removal requires release-note notice, deprecation telemetry, migration fixtures,
 > L2940: and proof that supported clients no longer depend on it. Shadow comparison is
 > L2941: read-only and never constitutes a second canonical writer.
-> L2942: 
+> L2942:
 > L2943: Legacy case helpers are constrained:
-> L2944: 
+> L2944:
 > L2945: - `check_batch` is a read-only, tenant-authorized source-key
-> L2946:   existence/status lookup;
+> L2946: existence/status lookup;
 > L2947: - `find_or_create` is idempotent by source key;
 > L2948: - `claim`/`release` uses a compatibility task and is allowed only in documented
-> L2949:   legacy mode;
+> L2949: legacy mode;
 > L2950: - `complete` closes only a legacy single-task case whose completion policy
-> L2951:   passes;
+> L2951: passes;
 > L2952: - `set_status` invokes the transition matrix rather than arbitrary patching.
-> L2953: 
+> L2953:
 > L2954: Shared concurrent workers require the token-capable SDK. An old queue client
 > L2955: without fencing must not be advertised as safe for multi-worker coordination.
-> L2956: 
+> L2956:
 
 ## Scope
 
@@ -485,7 +485,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Audit the complete canonical schema, database-command, and HTTP-resource leaf inventory.
 - The focused validation needed to prove: All 123 canonical schema-object leaves, 110 database-command leaves, and 21 HTTP-resource leaves are inventoried; every required leaf is complete, every optional leaf is either complete when selected or explicitly not selected, and all completed leaves are mutually consistent without duplicate authority.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -783,7 +782,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`E-API-004`](../phase-e/e-api-004-implement-http-resource-v1-catalog-bundle.md)
 - [`A-API-006`](../phase-a/a-api-006-implement-http-resource-v1-agents.md)
 - [`G-API-001`](g-api-001-implement-http-resource-v1-access-requests.md)
-
 
 ## Optional leaf tickets
 

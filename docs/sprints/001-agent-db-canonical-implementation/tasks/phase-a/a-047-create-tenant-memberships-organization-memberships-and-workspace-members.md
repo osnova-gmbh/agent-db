@@ -8,7 +8,7 @@
 **Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
 **Unlocks:** [`A-068`](a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md), [`A-FR-002`](a-fr-002-trace-and-prove-fr-002-represent-organization-hierarchy-and-scoped-membe.md)  
 **Canonical source:** `§7.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L425: ### 7.4 Principals and memberships
-> L426: 
+> L426:
 > L427: `principals` represents authenticated or attributed users, agents, and services:
-> L428: 
+> L428:
 > L429: - `id`, `tenant_id`;
 > L430: - `kind`: `user`, `agent`, `service`;
 > L431: - `external_ref`, `display_name`, `status`;
 > L432: - lifecycle revision and tombstone;
 > L433: - bounded attributes.
-> L434: 
+> L434:
 > L435: Membership tables are explicit:
-> L436: 
+> L436:
 > L437: - `tenant_memberships`;
 > L438: - `organization_memberships`;
 > L439: - `workspace_memberships`;
 > L440: - `teams`;
 > L441: - `team_memberships`.
-> L442: 
+> L442:
 > L443: Each membership records role, validity interval, grantor, policy version, and
 > L444: revocation. A principal's statement that it belongs to an organization or case
 > L445: is not authorization.
-> L446: 
+> L446:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `tenant_memberships`, `organization_memberships`, and `workspace_memberships` with role, validity, grantor, policy version, and revocation.
 - The focused validation needed to prove: Invalid validity intervals and cross-tenant references fail; overlapping valid memberships remain representable unless a separate policy forbids them.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -103,7 +102,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md)
 - [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md)
 - [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md)
-
 
 ## Parallelization and file ownership
 

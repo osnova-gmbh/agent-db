@@ -23,6 +23,7 @@ Ensure that auto-generated PRs from the worker workflow cannot merge without CI 
    - Require linear history (squash-merge only).
 
 2. **CODEOWNERS** file at repo root:
+
    ```
    # Critical paths requiring human review
    migrations/              @{owner}

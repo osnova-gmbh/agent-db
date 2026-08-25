@@ -8,7 +8,7 @@
 **Dependencies:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`A-048`](../phase-a/a-048-create-teams-and-team-memberships-with-tenant-preserving-constraints.md), [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
 **Unlocks:** [`B-021`](b-021-enforce-singular-accountable-assignment-unless-the-task-kind-contract-en.md), [`B-022`](b-022-implement-assign-accept-release-and-atomic-accountable-transfer-commands.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-FR-016`](b-fr-016-trace-and-prove-fr-016-create-tasks-and-cycle-free-dependencies.md), [`G-018`](../phase-g/g-018-map-justified-processed-agents-to-participants-task-assignments.md)  
 **Canonical source:** `§11.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1020: ### 11.1 Task
-> L1021: 
+> L1021:
 > L1022: A task is a durable objective or obligation inside a case. `tasks` contains:
-> L1023: 
+> L1023:
 > L1024: - `id`, registered as a control object;
 > L1025: - `tenant_id`, `case_id`;
 > L1026: - optional parent task;
 > L1027: - `kind`, `title`, `description`;
 > L1028: - status: `planned`, `blocked`, `ready`, `in_progress`, `waiting`, `succeeded`,
-> L1029:   `failed`, `cancelled`;
+> L1029: `failed`, `cancelled`;
 > L1030: - priority and due time;
 > L1031: - input/output contract references;
 > L1032: - state-machine version;
 > L1033: - mutable-row version and timestamps.
-> L1034: 
+> L1034:
 > L1035: `task_assignments` records one or more accountable, responsible, reviewer, or
 > L1036: observer assignments to principals, agents, teams, or capability selectors,
 > L1037: with validity, assignment event, acceptance, and release. A task may retain a
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1040: authoritative. Exactly one non-overlapping active `accountable` assignment is
 > L1041: allowed unless the task-kind contract explicitly declares plural
 > L1042: accountability; transfer occurs atomically under the case lock.
-> L1043: 
+> L1043:
 
 ## Scope
 
@@ -54,7 +54,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create temporal `task_assignments` for principal, agent, team, and capability selectors.
 - The focused validation needed to prove: Assignment type, validity, acceptance, release, and attribution are preserved.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -101,7 +100,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-013`](b-db-013-implement-canonical-schema-object-task-assignments-normalized-multi-acto.md)
-
 
 ## Parallelization and file ownership
 

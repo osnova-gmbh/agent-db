@@ -8,7 +8,7 @@
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-048`](a-048-create-teams-and-team-memberships-with-tenant-preserving-constraints.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-050`](a-050-create-agents-with-one-immutable-same-tenant-agent-principal-binding.md), [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-CMD-008`](a-cmd-008-implement-database-command-register-principal.md), [`A-CMD-009`](a-cmd-009-implement-database-command-transition-principal.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md), [`A-DB-009`](a-db-009-implement-canonical-schema-object-teams-group-assignment.md), [`A-DB-010`](a-db-010-implement-canonical-schema-object-team-memberships-group-assignment.md), [`A-DB-011`](a-db-011-implement-canonical-schema-object-agents-stable-logical-agents.md), [`A-DB-014`](a-db-014-implement-canonical-schema-object-capabilities-namespaced-operation-capa.md), [`A-DB-015`](a-db-015-implement-canonical-schema-object-capability-grants-scoped-principal-age.md), [`B-012`](../phase-b/b-012-create-temporal-case-participants-with-canonical-roles-constraints-and-a.md), [`B-DB-003`](../phase-b/b-db-003-implement-canonical-schema-object-case-participants-normalized-actors-an.md)  
 **Canonical source:** `§7.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L425: ### 7.4 Principals and memberships
-> L426: 
+> L426:
 > L427: `principals` represents authenticated or attributed users, agents, and services:
-> L428: 
+> L428:
 > L429: - `id`, `tenant_id`;
 > L430: - `kind`: `user`, `agent`, `service`;
 > L431: - `external_ref`, `display_name`, `status`;
 > L432: - lifecycle revision and tombstone;
 > L433: - bounded attributes.
-> L434: 
+> L434:
 > L435: Membership tables are explicit:
-> L436: 
+> L436:
 > L437: - `tenant_memberships`;
 > L438: - `organization_memberships`;
 > L439: - `workspace_memberships`;
 > L440: - `teams`;
 > L441: - `team_memberships`.
-> L442: 
+> L442:
 > L443: Each membership records role, validity interval, grantor, policy version, and
 > L444: revocation. A principal's statement that it belongs to an organization or case
 > L445: is not authorization.
-> L446: 
+> L446:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `principals` with kinds, lifecycle source revision, status, tombstone, and bounded attributes.
 - The focused validation needed to prove: Principal kind is constrained and stale lifecycle revisions fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -100,7 +99,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-005`](a-db-005-implement-canonical-schema-object-principals-users-agents-and-services.md)
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md)–[`G-005`](g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md)  
 **Unlocks:** [`G-007`](g-007-map-legacy-logical-queue-name-to-authorized-internal-routing.md), [`G-008`](g-008-implement-hosted-ai-org-compatibility-facades-for-auth-shape-translation.md), [`G-009`](g-009-implement-constrained-legacy-check-batch-find-or-create-claim-release-co.md), [`G-010`](g-010-publish-support-horizons-replacements-release-notes-and-deprecation-tele.md), [`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md), [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  
 **Canonical source:** `§24.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2889: ### 24.4 Existing Cogit SDK compatibility
-> L2890: 
+> L2890:
 > L2891: Existing routes and models remain supported:
-> L2892: 
+> L2892:
 > L2893: - `Context` remains immutable request metadata;
 > L2894: - `Case` projects from `cases` plus active participants;
 > L2895: - `QueueItem` projects from work plus current attempt/dispatch state;
@@ -33,9 +33,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2897: - `assignedAgentIds` projects active coordinator/worker agent participants;
 > L2898: - legacy retry fields are read-only projections from work attempts;
 > L2899: - current case and queue status vocabularies remain wire-compatible.
-> L2900: 
+> L2900:
 > L2901: The exact existing kernel routes retained are:
-> L2902: 
+> L2902:
 > L2903: - `/v1/executions`;
 > L2904: - `/v1/execution-steps`;
 > L2905: - `/v1/agents`;
@@ -47,13 +47,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2911: - `/v1/evals`;
 > L2912: - `/v1/learnings`;
 > L2913: - `/v1/experiments`.
-> L2914: 
+> L2914:
 > L2915: On the legacy claim route, `queue_name` is a logical SDK name. The server maps it
 > L2916: to an authorized internal tenant/capability route; it is never accepted as a
 > L2917: physical vendor queue name.
-> L2918: 
+> L2918:
 > L2919: Internal work status projects to existing `QueueItem.status` as follows:
-> L2920: 
+> L2920:
 > L2921: | Internal | Existing wire status |
 > L2922: | --- | --- |
 > L2923: | `pending`, `available` | `pending` |
@@ -62,34 +62,34 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2926: | `succeeded` | `processed` |
 > L2927: | `failed` | `failed` |
 > L2928: | `dead`, `cancelled` | `dead` |
-> L2929: 
+> L2929:
 > L2930: Until the SDK adds `cancelled`, cancellation projects as `dead` with a structured
 > L2931: cancellation error.
-> L2932: 
+> L2932:
 > L2933: Hosted compatibility facades may retain `/ai-org/executions`,
 > L2934: `/ai-org/execution-steps`, `/ai-org/agents`, and `/ai-org/cases`. They translate
 > L2935: authentication and shape, invoke canonical `/v1` commands, emit deprecation
 > L2936: telemetry, and perform no second write.
-> L2937: 
+> L2937:
 > L2938: Every compatibility route/field has a published support horizon and replacement.
 > L2939: Removal requires release-note notice, deprecation telemetry, migration fixtures,
 > L2940: and proof that supported clients no longer depend on it. Shadow comparison is
 > L2941: read-only and never constitutes a second canonical writer.
-> L2942: 
+> L2942:
 > L2943: Legacy case helpers are constrained:
-> L2944: 
+> L2944:
 > L2945: - `check_batch` is a read-only, tenant-authorized source-key
-> L2946:   existence/status lookup;
+> L2946: existence/status lookup;
 > L2947: - `find_or_create` is idempotent by source key;
 > L2948: - `claim`/`release` uses a compatibility task and is allowed only in documented
-> L2949:   legacy mode;
+> L2949: legacy mode;
 > L2950: - `complete` closes only a legacy single-task case whose completion policy
-> L2951:   passes;
+> L2951: passes;
 > L2952: - `set_status` invokes the transition matrix rather than arbitrary patching.
-> L2953: 
+> L2953:
 > L2954: Shared concurrent workers require the token-capable SDK. An old queue client
 > L2955: without fencing must not be advertised as safe for multi-worker coordination.
-> L2956: 
+> L2956:
 
 ## Scope
 
@@ -99,14 +99,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Existing client fixtures pass and no route performs a second write.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -140,7 +138,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

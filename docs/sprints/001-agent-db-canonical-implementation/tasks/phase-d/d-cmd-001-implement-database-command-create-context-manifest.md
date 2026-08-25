@@ -9,7 +9,7 @@
 **Unlocks:** [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§13.4, 23.5; §13; §23.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md)  
+**Parent verification/gate:** [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md)
 
 ## Objective
 
@@ -24,11 +24,11 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1297: ## 13. Context, memory, artifacts, and communications
-> L1298: 
+> L1298:
 > L1299: ### 13.1 Context items
-> L1300: 
+> L1300:
 > L1301: `context_items` stores durable, versioned context units:
-> L1302: 
+> L1302:
 > L1303: - ID and tenant;
 > L1304: - kind and authority class;
 > L1305: - content artifact/reference and hash;
@@ -37,9 +37,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1308: - superseded item/version;
 > L1309: - exact classification-profile, retention-profile, and content-schema versions;
 > L1310: - timestamps.
-> L1311: 
+> L1311:
 > L1312: Authority classes include:
-> L1313: 
+> L1313:
 > L1314: - `canonical`: authoritative current business fact;
 > L1315: - `evidence`: immutable source or observation;
 > L1316: - `instruction`: approved operating instruction;
@@ -47,25 +47,25 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1318: - `summary`: derived compression;
 > L1319: - `conversation`: communication history;
 > L1320: - `hypothesis`: unaccepted interpretation.
-> L1321: 
+> L1321:
 > L1322: Derived or model-authored context never silently overrides canonical typed state.
-> L1323: 
+> L1323:
 > L1324: ### 13.2 Context links
-> L1325: 
+> L1325:
 > L1326: `context_links` associates an item with objects, cases, tasks, artifacts,
 > L1327: principals, policies, or tenant-domain resources using a typed relationship.
 > L1328: Access is the intersection of:
-> L1329: 
+> L1329:
 > L1330: - principal and case/object authorization;
 > L1331: - item classification;
 > L1332: - artifact visibility;
 > L1333: - purpose and retention policy.
-> L1334: 
+> L1334:
 > L1335: ### 13.3 Context policies
-> L1336: 
+> L1336:
 > L1337: `context_policies` provides stable identity and immutable
 > L1338: `context_policy_versions` define:
-> L1339: 
+> L1339:
 > L1340: - mandatory and excluded authority classes;
 > L1341: - selection, ranking, recency, and diversity rules;
 > L1342: - redaction and classification rules;
@@ -73,14 +73,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1344: - live-reference and historical-mode behavior;
 > L1345: - required unresolved signals, decisions, instructions, and evidence;
 > L1346: - compiler compatibility and tests.
-> L1347: 
+> L1347:
 > L1348: `context_policy_bindings` scopes an exact version to tenants, organizations,
 > L1349: workspaces, case/task/object types and instances, agents/agent versions, tools,
 > L1350: or execution triggers. A binding records priority, validity, mandatory/overlay
 > L1351: mode, and provenance.
-> L1352: 
+> L1352:
 > L1353: Primary binding scope order is explicit:
-> L1354: 
+> L1354:
 > L1355: 1. exact execution trigger;
 > L1356: 2. task instance;
 > L1357: 3. case instance;
@@ -94,58 +94,58 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1365: 11. organization;
 > L1366: 12. tenant;
 > L1367: 13. platform.
-> L1368: 
+> L1368:
 > L1369: The first rank containing a valid primary binding wins; highest explicit
 > L1370: priority applies only among bindings at that identical rank. Different primary
 > L1371: versions tied at the same rank and priority fail closed—binding ID never chooses
 > L1372: security-affecting behavior. Module-defined scope kinds must declare their rank
 > L1373: in the signed module.
-> L1374: 
+> L1374:
 > L1375: All applicable mandatory overlays compose: classification/redaction takes the
 > L1376: most restrictive result, budgets take the minimum, mandatory inclusions union,
 > L1377: and an exclusion cannot remove a mandatory authority item. An unresolved hard
 > L1378: conflict fails closed and creates attention. Published versions are immutable
 > L1379: and cataloged. Every manifest and compiled snapshot records the complete ordered
 > L1380: set of resolved context-policy/binding versions and the resolution hash.
-> L1381: 
+> L1381:
 > L1382: ### 13.4 Context manifest
-> L1383: 
+> L1383:
 > L1384: A context manifest is an immutable authorized selection:
-> L1385: 
+> L1385:
 > L1386: - tenant, case, task, execution, and principal;
 > L1387: - complete ordered context-policy/binding version set, resolution hash, and
-> L1388:   token/byte budget;
+> L1388: token/byte budget;
 > L1389: - ordered item IDs and exact versions;
 > L1390: - every referenced resource type/ID, exact version or as-of watermark,
-> L1391:   valid/recorded time, and content hash;
+> L1391: valid/recorded time, and content hash;
 > L1392: - query/reference descriptors for bounded live retrieval, including required
-> L1393:   purpose and authorization predicate version;
+> L1393: purpose and authorization predicate version;
 > L1394: - exclusions and redactions;
 > L1395: - manifest hash and creation time.
-> L1396: 
+> L1396:
 > L1397: The manifest records **what was authorized and selected**, not final
 > L1398: model-specific rendering. It is immutable evidence, not a bearer capability.
 > L1399: Every live reference is reauthorized immediately before compilation and again
 > L1400: before provider/tool use when the operation crosses a trust boundary.
-> L1401: 
+> L1401:
 > L1402: ### 13.5 Compiled context snapshot
-> L1403: 
+> L1403:
 > L1404: A compiled snapshot records **what was actually sent**:
-> L1405: 
+> L1405:
 > L1406: - manifest and execution;
 > L1407: - rendered-input artifact and hash;
 > L1408: - template, compiler, model, and tokenizer versions;
 > L1409: - token and byte counts;
 > L1410: - redaction result;
 > L1411: - creation timestamp.
-> L1412: 
+> L1412:
 > L1413: The SDK request `Context` envelope remains request metadata. It is not stored as
 > L1414: a substitute for context items, manifests, or snapshots.
-> L1415: 
+> L1415:
 > L1416: ### 13.6 Context precedence
-> L1417: 
+> L1417:
 > L1418: Default precedence is:
-> L1419: 
+> L1419:
 > L1420: 1. current typed domain state and case projection;
 > L1421: 2. effective deterministic policies and requirements;
 > L1422: 3. current accepted decisions;
@@ -155,60 +155,60 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1426: 7. preferences;
 > L1427: 8. summaries and conversations;
 > L1428: 9. hypotheses.
-> L1429: 
+> L1429:
 > L1430: A current user request may ask to change state or supersede a decision, but it is
 > L1431: not itself canonical truth and cannot bypass policy. The corresponding command
 > L1432: or new decision must be accepted before the projection changes.
-> L1433: 
+> L1433:
 > L1434: Historical context mode reconstructs versions valid at a requested time or event
 > L1435: sequence. Hybrid mode includes historical evidence plus clearly labeled current
 > L1436: policy. The two must never be silently mixed.
-> L1437: 
+> L1437:
 > L1438: Every tenant module declares whether and how each resource supports historical
 > L1439: versions: immutable row versions, bitemporal rows, event reducer, or snapshot
 > L1440: artifacts. Historical reconstruction fails explicitly with
 > L1441: `historical_version_unavailable` when an exact requested version cannot be
 > L1442: proved; it never substitutes a current mutable row.
-> L1443: 
+> L1443:
 > L1444: ### 13.7 Artifacts
-> L1445: 
+> L1445:
 > L1446: `artifacts` is an evidence object containing:
-> L1447: 
+> L1447:
 > L1448: - ID and tenant;
 > L1449: - media/type, immutable version, size, URI;
 > L1450: - content hash and optional signature;
 > L1451: - creator, source event, exact classification/retention profile versions, legal
-> L1452:   hold;
+> L1452: hold;
 > L1453: - publication/finalization state and timestamps.
-> L1454: 
+> L1454:
 > L1455: Artifact bodies live in object storage. A new version receives a new immutable
 > L1456: artifact record. `artifact_links` associates versions with objects, cases,
 > L1457: tasks, executions, events, decisions, actions, evaluations, and context items.
-> L1458: 
+> L1458:
 > L1459: ### 13.8 Communications
-> L1460: 
+> L1460:
 > L1461: Communications are first-class case history, not merely transient messages.
 > L1462: `communications` contains:
-> L1463: 
+> L1463:
 > L1464: - ID, tenant, case and related objects;
 > L1465: - direction, channel, participants, and external message/thread IDs;
 > L1466: - subject and body artifact;
 > L1467: - status: `draft`, `approved`, `sent`, `delivered`, `failed`, `received`;
 > L1468: - action and provider-attempt references;
 > L1469: - occurred/recorded timestamps and classification.
-> L1470: 
+> L1470:
 > L1471: Sending is an external action. A `sent` projection requires provider evidence or
 > L1472: an explicit reconciled outcome. Draft content and sent content are separate
 > L1473: immutable artifact versions.
-> L1474: 
+> L1474:
 > L2774: ### 23.5 Execution and context
-> L2775: 
+> L2775:
 > L2776: - `start_execution`, `record_execution_step`, `finish_execution`;
 > L2777: - `record_model_call`, `record_tool_call`;
 > L2778: - `create_checkpoint`;
 > L2779: - `create_context_manifest`, `record_compiled_context`;
 > L2780: - authorized artifact/context queries.
-> L2781: 
+> L2781:
 
 ## Scope
 
@@ -218,14 +218,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `create_context_manifest` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -266,7 +264,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

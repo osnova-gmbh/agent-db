@@ -18,6 +18,7 @@ Build the workflow that executes a single task ticket dispatched by the schedule
 Create `.github/workflows/sprint-task-worker.yml`:
 
 **Trigger:** `workflow_dispatch` with inputs:
+
 - `task_id` (string, required): e.g. `A-018`
 - `task_file` (string, required): relative path to the ticket Markdown
 - `dry_run` (boolean, optional): validate without creating PR
@@ -53,6 +54,7 @@ Create `.github/workflows/sprint-task-worker.yml`:
    - On failure: mark `failed`, include run URL in state.
 
 **Integration with existing factory:**
+
 - Reuse the `codex-factory.yml` prompt template logic if possible (context + spec + generate pattern).
 - If the existing factory's context job is compatible, call it as a reusable workflow step.
 - Otherwise, inline a simplified version (read ticket + referenced files).

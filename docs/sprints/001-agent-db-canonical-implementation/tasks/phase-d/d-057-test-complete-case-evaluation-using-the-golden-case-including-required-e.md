@@ -8,7 +8,7 @@
 **Dependencies:** [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)–[`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)  
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§§9.6, 19.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,13 +23,13 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L796: ### 9.6 Tasks and completion
-> L797: 
+> L797:
 > L798: A case contains zero or more tasks and may span many agents and systems. Task
 > L799: completion contributes evidence to the case completion policy but never closes
 > L800: the case automatically.
-> L801: 
+> L801:
 > L802: Completion policy may require:
-> L803: 
+> L803:
 > L804: - required tasks and dependency outcomes;
 > L805: - approvals and separation-of-duty checks;
 > L806: - required artifacts and validations;
@@ -38,11 +38,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L809: - every external action terminal or explicitly reconciled;
 > L810: - mandatory communications completed;
 > L811: - typed domain invariants satisfied.
-> L812: 
+> L812:
 > L2140: ### 19.3 Evaluations
-> L2141: 
+> L2141:
 > L2142: `evaluations` is an evidence object containing:
-> L2143: 
+> L2143:
 > L2144: - target object/case/task/execution/action/artifact and exact version;
 > L2145: - evaluation type and versioned evaluator;
 > L2146: - deterministic and/or model-based method;
@@ -50,14 +50,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2148: - evidence artifact links;
 > L2149: - evaluator agent/model/policy versions;
 > L2150: - status, finalization, supersession, and timestamps.
-> L2151: 
+> L2151:
 > L2152: Evaluation levels include component, task, workflow, and complete case. Case
 > L2153: evaluation is the production outcome measure; a correct model response does not
 > L2154: prove that the complete case succeeded.
-> L2155: 
+> L2155:
 > L2156: Finalized evaluations are immutable. A reevaluation creates a new record and
 > L2157: links the prior version.
-> L2158: 
+> L2158:
 
 ## Scope
 
@@ -67,14 +67,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Completion and evaluation agree on the full case outcome.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -109,7 +107,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`A-057`](a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§7.6; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-057`](a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md)  
+**Parent verification/gate:** [`A-057`](a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md)
 
 ## Objective
 
@@ -24,24 +24,24 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L479: ### 7.6 External resource references
-> L480: 
+> L480:
 > L481: `resource_refs` maps stable external identities to canonical IDs:
-> L482: 
+> L482:
 > L483: - tenant;
 > L484: - source system;
 > L485: - resource type;
 > L486: - external ID and optional source revision;
 > L487: - canonical `object_id`;
 > L488: - timestamps.
-> L489: 
+> L489:
 > L490: The unique key is `(tenant_id, system, resource_type, external_id)`. Existing
 > L491: Cogit IDs remain aliases; `object_id` has a tenant-preserving foreign key to
 > L492: `objects`. Non-object identities such as principals or agent versions keep
 > L493: external references in their own typed tables; arbitrary polymorphic target IDs
 > L494: are prohibited.
-> L495: 
+> L495:
 > L2271: ### 20.3 Platform and identity tables
-> L2272: 
+> L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
 > L2275: | `schema_versions` | Applied component migrations and checksums |
@@ -62,7 +62,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2290: | `agent_tool_grants` | Scoped, versioned tool authority |
 > L2291: | `access_requests` | Purpose-bound requests for additional authority |
 > L2292: | `temporary_grants` | Approved expiring least-privilege grants |
-> L2293: 
+> L2293:
 
 ## Scope
 
@@ -72,14 +72,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `resource_refs` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -114,7 +112,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`B-003`](b-003-add-protected-case-subtype-constraints-and-one-transaction-object-case-r.md)  
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§33.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,27 +23,27 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3475: ### 33.3 Object and case tests
-> L3476: 
+> L3476:
 > L3477: - A case and typed domain object share stable object identity without storing
-> L3478:   domain state in the registry.
+> L3478: domain state in the registry.
 > L3479: - A subtype row with the wrong object type/class/storage target is rejected.
 > L3480: - One case links to multiple customers/orders/invoices and one object may relate
-> L3481:   to multiple cases according to policy.
+> L3481: to multiple cases according to policy.
 > L3482: - Scope/owner/assignment reads have one normalized authoritative source.
 > L3483: - Concurrent case commands produce one winner and a structured conflict.
 > L3484: - Event order and state version remain atomic with projection updates.
 > L3485: - Task or execution success does not close a case.
 > L3486: - Owner/accountable overlap is rejected when the active case/task contract is
-> L3487:   singular. When plural responsibility is explicitly enabled, overlap is
-> L3488:   bounded by policy and the singular projection is unavailable rather than
-> L3489:   choosing arbitrarily.
+> L3487: singular. When plural responsibility is explicitly enabled, overlap is
+> L3488: bounded by policy and the singular projection is unavailable rather than
+> L3489: choosing arbitrarily.
 > L3490: - Completion fails until every deterministic requirement passes.
 > L3491: - Reopen preserves and supersedes prior outcome.
 > L3492: - A six-month virtual-time case waits without active process or lease and resumes
-> L3493:   with a reproducible timeline.
+> L3493: with a reproducible timeline.
 > L3494: - Email, webhook, upload, API, and schedule ingress for one source/object
-> L3495:   lifecycle converge on one case; ambiguous matching creates attention.
-> L3496: 
+> L3495: lifecycle converge on one case; ambiguous matching creates attention.
+> L3496:
 
 ## Scope
 
@@ -52,7 +52,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Test case/object identity and wrong subtype/type/class/storage rejection.
 - The focused validation needed to prove: Both positive and all negative fixtures pass.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -100,7 +99,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 
 - [`B-QA-001`](b-qa-001-verify-a-case-and-typed-domain-object-share-stable-object-identity-witho.md)
 - [`B-QA-002`](b-qa-002-verify-a-subtype-row-with-the-wrong-object-type-class-storage-target-is.md)
-
 
 ## Parallelization and file ownership
 

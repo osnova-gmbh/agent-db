@@ -9,7 +9,7 @@
 **Unlocks:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§11.1; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
+**Parent verification/gate:** [`B-019`](b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)
 
 ## Objective
 
@@ -24,20 +24,20 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1020: ### 11.1 Task
-> L1021: 
+> L1021:
 > L1022: A task is a durable objective or obligation inside a case. `tasks` contains:
-> L1023: 
+> L1023:
 > L1024: - `id`, registered as a control object;
 > L1025: - `tenant_id`, `case_id`;
 > L1026: - optional parent task;
 > L1027: - `kind`, `title`, `description`;
 > L1028: - status: `planned`, `blocked`, `ready`, `in_progress`, `waiting`, `succeeded`,
-> L1029:   `failed`, `cancelled`;
+> L1029: `failed`, `cancelled`;
 > L1030: - priority and due time;
 > L1031: - input/output contract references;
 > L1032: - state-machine version;
 > L1033: - mutable-row version and timestamps.
-> L1034: 
+> L1034:
 > L1035: `task_assignments` records one or more accountable, responsible, reviewer, or
 > L1036: observer assignments to principals, agents, teams, or capability selectors,
 > L1037: with validity, assignment event, acceptance, and release. A task may retain a
@@ -46,9 +46,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1040: authoritative. Exactly one non-overlapping active `accountable` assignment is
 > L1041: allowed unless the task-kind contract explicitly declares plural
 > L1042: accountability; transfer occurs atomically under the case lock.
-> L1043: 
+> L1043:
 > L2328: ### 20.6 Work and execution tables
-> L2329: 
+> L2329:
 > L2330: | Table | Purpose |
 > L2331: | --- | --- |
 > L2332: | `tasks` | Durable case objectives |
@@ -63,7 +63,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2341: | `schedules` | Versioned recurrence definitions |
 > L2342: | `timers` | Durable one-time wakeups |
 > L2343: | `queue_watermarks` | Tenant-scoped optimistic cursors |
-> L2344: 
+> L2344:
 
 ## Scope
 
@@ -73,14 +73,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `tasks` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -115,7 +113,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

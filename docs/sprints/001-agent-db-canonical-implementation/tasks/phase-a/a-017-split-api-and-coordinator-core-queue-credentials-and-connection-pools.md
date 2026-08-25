@@ -8,7 +8,7 @@
 **Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
 **Unlocks:** [`A-089`](a-089-implement-coordinator-health-readiness-for-core-queue-pool-and-maintenan.md), [`B-038`](../phase-b/b-038-run-the-pg-boss-public-api-spike-for-deterministic-ids-fetch-touch-compl.md), [`G-FR-045`](../phase-g/g-fr-045-trace-and-prove-fr-045-keep-queue-core-migration-and-backup-credentials.md)  
 **Canonical source:** `§22.2`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,7 +23,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2568: ### 22.2 Database roles
-> L2569: 
+> L2569:
 > L2570: | Role | Login | Purpose |
 > L2571: | --- | --- | --- |
 > L2572: | `agentdb_owner` | No | Owns `agent_core` |
@@ -40,13 +40,13 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2583: | `agentdb_analytics_builder` | Service only | Rebuild derived structures |
 > L2584: | `agentdb_health` | Yes | Health/version checks |
 > L2585: | `agentdb_backup` | Operations only | Backup and restore |
-> L2586: 
+> L2586:
 > L2587: No runtime role owns an application table or holds `SUPERUSER`, `BYPASSRLS`,
 > L2588: `pg_read_all_data`, or membership in an owner role.
-> L2589: 
+> L2589:
 > L2590: API and coordinator each use separate core and queue pools. A queue-library
 > L2591: credential cannot read `agent_core`; a core credential cannot access `pgboss`.
-> L2592: 
+> L2592:
 
 ## Scope
 
@@ -56,14 +56,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Core credentials cannot access `pgboss`; queue credentials cannot read `agent_core`.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -100,7 +98,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

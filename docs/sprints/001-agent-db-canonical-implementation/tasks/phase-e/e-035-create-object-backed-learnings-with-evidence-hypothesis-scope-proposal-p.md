@@ -8,7 +8,7 @@
 **Dependencies:** [`D-044`](../phase-d/d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`D-047`](../phase-d/d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)  
 **Unlocks:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-CMD-001`](e-cmd-001-implement-database-command-propose-learning.md), [`E-CMD-002`](e-cmd-002-implement-database-command-request-learning-review.md), [`E-CMD-003`](e-cmd-003-implement-database-command-accept-learning.md), [`E-CMD-004`](e-cmd-004-implement-database-command-reject-learning.md), [`E-CMD-005`](e-cmd-005-implement-database-command-supersede-learning.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§19.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,22 +23,22 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2159: ### 19.4 Learnings
-> L2160: 
+> L2160:
 > L2161: `learnings` stores reviewable improvement proposals derived from repeated
 > L2162: evidence:
-> L2163: 
+> L2163:
 > L2164: - scope and affected object/case/task/tool/agent/policy/module types;
 > L2165: - hypothesis and supporting evaluations/events;
 > L2166: - confidence, expected benefit, and risk;
 > L2167: - proposed preference, policy, tool, prompt, schema, or process change;
 > L2168: - validation plan and golden-case set;
 > L2169: - status: `proposed`, `review_required`, `accepted`, `rejected`, `superseded`,
-> L2170:   `experimenting`, `experiment_failed`, `rollout_pending`, `rolling_out`,
-> L2171:   `rollout_paused`, `rollout_failed`, or `rolled_out`.
-> L2172: 
+> L2170: `experimenting`, `experiment_failed`, `rollout_pending`, `rolling_out`,
+> L2171: `rollout_paused`, `rollout_failed`, or `rolled_out`.
+> L2172:
 > L2173: Review moves a proposal to `review_required`; an authorized decision accepts,
 > L2174: rejects, or supersedes it. Allowed post-acceptance transitions are:
-> L2175: 
+> L2175:
 > L2176: - `accepted → experimenting | rollout_pending`;
 > L2177: - `experimenting → rollout_pending | experiment_failed`;
 > L2178: - `experiment_failed → review_required | rejected | superseded`;
@@ -46,33 +46,33 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2180: - `rolling_out → rollout_paused | rollout_failed | rolled_out`;
 > L2181: - `rollout_paused → rolling_out | rollout_failed`;
 > L2182: - `rollout_failed → review_required | superseded`.
-> L2183: 
+> L2183:
 > L2184: Only a successful governed experiment/validation may reach `rollout_pending`
 > L2185: where policy requires one. Every failed experiment/rollout records an evaluation
 > L2186: and signal; it cannot silently mark success.
-> L2187: 
+> L2187:
 > L2188: A learning never silently changes production behavior. Accepted learnings create
 > L2189: separate versioned changes through the appropriate policy, agent-version,
 > L2190: module, or schema-governance workflow.
-> L2191: 
+> L2191:
 > L2192: Learning lifecycle changes emit namespaced signals/events:
-> L2193: 
+> L2193:
 > L2194: - `learning.proposed`, `learning.review_required`, and
-> L2195:   `learning.experiment_requested`;
+> L2195: `learning.experiment_requested`;
 > L2196: - `learning.accepted`, `learning.rejected`, and `learning.superseded`;
 > L2197: - `learning.experiment_started`, `learning.experiment_completed`, and
-> L2198:   `learning.experiment_failed`;
+> L2198: `learning.experiment_failed`;
 > L2199: - `learning.rollout_ready`, `learning.rollout_started`,
-> L2200:   `learning.rollout_paused`, `learning.rollout_resumed`,
-> L2201:   `learning.rollout_failed`, and `learning.rollout_completed`.
-> L2202: 
+> L2200: `learning.rollout_paused`, `learning.rollout_resumed`,
+> L2201: `learning.rollout_failed`, and `learning.rollout_completed`.
+> L2202:
 > L2203: Each carries the learning ID, source evaluation set, affected versioned
 > L2204: resources, and correlation/causation IDs. A resulting
 > L2205: proposal/experiment/rollout ID is required only for a transition that creates or
 > L2206: targets one. Duplicate delivery is idempotent. These signals route governed
 > L2207: follow-up; they do not directly mutate prompts, tools, policies, schemas, or
 > L2208: modules.
-> L2209: 
+> L2209:
 
 ## Scope
 
@@ -81,7 +81,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `learnings` with evidence, hypothesis, scope, proposal, plan, golden set, risk, and full lifecycle.
 - The focused validation needed to prove: A learning cannot directly mutate production behavior.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -130,7 +129,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`E-DB-001`](e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md)
-
 
 ## Parallelization and file ownership
 

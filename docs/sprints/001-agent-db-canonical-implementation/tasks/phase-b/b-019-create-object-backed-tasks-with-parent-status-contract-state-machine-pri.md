@@ -8,7 +8,7 @@
 **Dependencies:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`A-060`](../phase-a/a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)  
 **Unlocks:** [`B-020`](b-020-create-temporal-task-assignments-for-principal-agent-team-and-capability.md), [`B-023`](b-023-create-typed-task-dependencies-with-deterministic-conditions-and-creatio.md), [`B-026`](b-026-implement-create-task-add-task-dependency-and-transition-task.md), [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-CMD-008`](b-cmd-008-implement-database-command-create-task.md), [`B-CMD-009`](b-cmd-009-implement-database-command-add-task-dependency.md), [`B-CMD-010`](b-cmd-010-implement-database-command-transition-task.md), [`B-DB-013`](b-db-013-implement-canonical-schema-object-task-assignments-normalized-multi-acto.md), [`B-DB-014`](b-db-014-implement-canonical-schema-object-task-dependencies-typed-dependency-gra.md), [`B-DB-015`](b-db-015-implement-canonical-schema-object-work-items-semantic-dispatchable-work.md), [`C-020`](../phase-c/c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md), [`C-DB-009`](../phase-c/c-db-009-implement-canonical-schema-object-handoffs-responsibility-transfer.md), [`D-023`](../phase-d/d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`D-DB-013`](../phase-d/d-db-013-implement-canonical-schema-object-actions-external-effect-identity-and-c.md)  
 **Canonical source:** `§11.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,20 +23,20 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1020: ### 11.1 Task
-> L1021: 
+> L1021:
 > L1022: A task is a durable objective or obligation inside a case. `tasks` contains:
-> L1023: 
+> L1023:
 > L1024: - `id`, registered as a control object;
 > L1025: - `tenant_id`, `case_id`;
 > L1026: - optional parent task;
 > L1027: - `kind`, `title`, `description`;
 > L1028: - status: `planned`, `blocked`, `ready`, `in_progress`, `waiting`, `succeeded`,
-> L1029:   `failed`, `cancelled`;
+> L1029: `failed`, `cancelled`;
 > L1030: - priority and due time;
 > L1031: - input/output contract references;
 > L1032: - state-machine version;
 > L1033: - mutable-row version and timestamps.
-> L1034: 
+> L1034:
 > L1035: `task_assignments` records one or more accountable, responsible, reviewer, or
 > L1036: observer assignments to principals, agents, teams, or capability selectors,
 > L1037: with validity, assignment event, acceptance, and release. A task may retain a
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1040: authoritative. Exactly one non-overlapping active `accountable` assignment is
 > L1041: allowed unless the task-kind contract explicitly declares plural
 > L1042: accountability; transfer occurs atomically under the case lock.
-> L1043: 
+> L1043:
 
 ## Scope
 
@@ -54,7 +54,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `tasks` with parent, status, contract, state-machine, priority, due time, and version.
 - The focused validation needed to prove: Task identity is separate from work/attempt/execution and cross-case parents fail.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -104,7 +103,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`B-DB-012`](b-db-012-implement-canonical-schema-object-tasks-durable-case-objectives.md)
-
 
 ## Parallelization and file ownership
 

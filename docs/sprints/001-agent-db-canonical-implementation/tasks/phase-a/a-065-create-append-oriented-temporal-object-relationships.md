@@ -8,7 +8,7 @@
 **Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md)  
 **Unlocks:** [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-CMD-020`](a-cmd-020-implement-database-command-relate-objects.md), [`A-CMD-021`](a-cmd-021-implement-database-command-end-object-relationship.md), [`E-043`](../phase-e/e-043-add-optional-graph-projection-for-relationship-exploration-process-minin.md)  
 **Canonical source:** `§8.4`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,35 +23,35 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L600: ### 8.4 Object relationships
-> L601: 
+> L601:
 > L602: `object_relationship_types` defines namespaced, directed semantics, inverse
 > L603: labels, allowed source/target types, cardinality, temporal behavior, and whether
 > L604: the relation is structural, observed, inferred, or proposed.
-> L605: 
+> L605:
 > L606: `object_relationships` contains:
-> L607: 
+> L607:
 > L608: - `id`, `tenant_id`;
 > L609: - `source_object_id`, `relationship_type_id`, `target_object_id`;
 > L610: - `role`, confidence, and provenance event;
 > L611: - `valid_from`, `valid_to`;
 > L612: - creation and supersession metadata.
-> L613: 
+> L613:
 > L614: Relationships never replace important domain foreign keys. If a relationship is
 > L615: structurally required for correctness, the typed domain table must also enforce
 > L616: it with a foreign key or command invariant.
-> L617: 
+> L617:
 > L618: Relationship commands and protected constraint triggers enforce same-tenant
 > L619: endpoints, allowed source/target object types, temporal overlap, direction, and
 > L620: declared cardinality. Proposed or inferred relationships are evidence only and
 > L621: can never confer authority.
-> L622: 
+> L622:
 > L623: `object_access_grants` adds explicit, time-bounded read or operation permissions
 > L624: for non-case objects. Effective object access combines tenant membership,
 > L625: organization/workspace role, object-type policy, relationship-derived authority,
 > L626: classification, and explicit grants. Relationship-derived authority must be
 > L627: declared by the relationship type; arbitrary graph reachability never grants
 > L628: access.
-> L629: 
+> L629:
 
 ## Scope
 
@@ -60,7 +60,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create append-oriented temporal `object_relationships`.
 - The focused validation needed to prove: Same-tenant, type, temporal, direction, and cardinality constraints are enforced.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -108,7 +107,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-022`](a-db-022-implement-canonical-schema-object-object-relationships-temporal-object-g.md)
-
 
 ## Parallelization and file ownership
 

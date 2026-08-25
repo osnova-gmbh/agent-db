@@ -9,7 +9,7 @@
 **Unlocks:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.1; §20.11`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md)  
+**Parent verification/gate:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md)
 
 ## Objective
 
@@ -24,12 +24,12 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2088: ### 19.1 Ingestion
-> L2089: 
+> L2089:
 > L2090: Raw external data must be accepted without pretending it already satisfies the
 > L2091: canonical business schema.
-> L2092: 
+> L2092:
 > L2093: `ingestion_sources`, `import_batches`, and `import_records` record:
-> L2094: 
+> L2094:
 > L2095: - source identity, schema/version, and authorization;
 > L2096: - batch ID, checksum, time range, status, and idempotency key;
 > L2097: - immutable raw-record artifact or bounded payload;
@@ -38,9 +38,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2100: - canonical object/event mappings;
 > L2101: - rejection/quarantine reason and signals;
 > L2102: - counts and reconciliation totals.
-> L2103: 
+> L2103:
 > L2104: Workflow:
-> L2105: 
+> L2105:
 > L2106: 1. record batch intent;
 > L2107: 2. persist raw evidence;
 > L2108: 3. validate and normalize;
@@ -49,12 +49,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2111: 6. append events and provenance;
 > L2112: 7. reconcile source, accepted, rejected, and duplicate counts;
 > L2113: 8. retain or expire raw material by policy.
-> L2114: 
+> L2114:
 > L2115: Malformed data is quarantined, not silently coerced. Large files remain in
 > L2116: object storage. Ingestion is idempotent.
-> L2117: 
+> L2117:
 > L2416: ### 20.11 Ingestion and derived-data tables
-> L2417: 
+> L2417:
 > L2418: | Table | Purpose |
 > L2419: | --- | --- |
 > L2420: | `ingestion_sources` | Authorized source contracts |
@@ -62,7 +62,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2422: | `import_records` | Raw-to-canonical reconciliation |
 > L2423: | `derived_datasets` | Versioned analytical definitions |
 > L2424: | `dataset_builds` | Watermark, lineage, and refresh status |
-> L2425: 
+> L2425:
 
 ## Scope
 
@@ -72,14 +72,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `import_batches` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -115,7 +113,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -8,7 +8,7 @@
 **Dependencies:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md)  
 **Unlocks:** [`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-037`](d-037-implement-signed-provider-callback-ingestion-through-inbox-and-unique-pr.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md), [`D-DB-016`](d-db-016-implement-canonical-schema-object-action-attempts-provider-dispatch-reco.md)  
 **Canonical source:** `§17.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,10 +23,10 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1707: ### 17.1 Action identity
-> L1708: 
+> L1708:
 > L1709: An action is a first-class control object representing one intended external
 > L1710: effect. `actions` is the mutable lifecycle projection and contains:
-> L1711: 
+> L1711:
 > L1712: - ID, tenant, case, task, and subject objects;
 > L1713: - namespaced action type and risk class;
 > L1714: - immutable intent ID;
@@ -35,45 +35,45 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1717: - optional `compensates_action_id` linking a separately authorized new action;
 > L1718: - prepared-by principal/attempt/execution;
 > L1719: - version and timestamps.
-> L1720: 
+> L1720:
 > L1721: `action_intents` is one immutable record per action and contains:
-> L1722: 
+> L1722:
 > L1723: - exact tool version, provider operation, credential/account binding, and action
-> L1724:   type;
+> L1724: type;
 > L1725: - schema-validated intent artifact and canonical hash;
 > L1726: - preallocated provider/client request key and idempotency key;
 > L1727: - required capability, policy, approval, and separation-of-duty references;
 > L1728: - reconciliation, timeout, and compensation policy;
 > L1729: - preparer attribution and creation event.
-> L1730: 
+> L1730:
 > L1731: Runtime roles cannot update action intent fields. Changing intent creates a new
 > L1732: action.
-> L1733: 
+> L1733:
 > L1734: `(tenant_id, provider, credential_account_id, provider_operation,
-> L1735: idempotency_key)` is unique. This scope deduplicates the external effect across
+L1735: idempotency_key)` is unique. This scope deduplicates the external effect across
 > L1736: different principals and executions, not merely across API retries by one
 > L1737: principal.
-> L1738: 
+> L1738:
 > L1739: `action_provider_operations` binds the external effect identity to the action,
 > L1740: not to one transient attempt:
-> L1741: 
+> L1741:
 > L1742: - ID, tenant, action and immutable intent;
 > L1743: - provider, credential/account binding, operation, and preallocated
-> L1744:   request/idempotency key;
+> L1744: request/idempotency key;
 > L1745: - nullable provider-issued operation ID, set at most once;
 > L1746: - current observed provider state, version, and reconciliation timestamps.
-> L1747: 
+> L1747:
 > L1748: Exactly one provider operation exists per action; retries and reconciliation
 > L1749: reuse it, while compensation is a new action. A tenant/action/intent-preserving
 > L1750: composite foreign key requires the operation to reference that action's
 > L1751: immutable intent. Provider, account, operation, request key, and idempotency key
 > L1752: are covered by the same composite key, so duplicated columns cannot disagree
 > L1753: with the intent.
-> L1754: 
+> L1754:
 > L1755: The preallocated identity tuple and every non-null provider-issued identity are
 > L1756: unique in their provider/account scope. Dispatch, callback, and reconciliation
 > L1757: attempts reference this operation many-to-one.
-> L1758: 
+> L1758:
 
 ## Scope
 
@@ -82,7 +82,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create one `action_provider_operations` row per action with stable preallocated and provider-issued identity.
 - The focused validation needed to prove: Composite keys prevent duplicated provider/account/operation fields from disagreeing with intent.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -130,7 +129,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-015`](d-db-015-implement-canonical-schema-object-action-provider-operations-stable-exte.md)
-
 
 ## Parallelization and file ownership
 

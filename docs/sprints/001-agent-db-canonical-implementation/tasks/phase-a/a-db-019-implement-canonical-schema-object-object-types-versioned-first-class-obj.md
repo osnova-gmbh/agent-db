@@ -9,7 +9,7 @@
 **Unlocks:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§8.2; §20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
+**Parent verification/gate:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)
 
 ## Objective
 
@@ -24,9 +24,9 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L526: ### 8.2 `object_types`
-> L527: 
+> L527:
 > L528: `object_types` defines versioned semantic types:
-> L529: 
+> L529:
 > L530: - `id uuid`;
 > L531: - `tenant_id uuid null` for platform-global types;
 > L532: - `namespace`, `name`, `version`;
@@ -37,12 +37,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L537: - optional JSON Schema for bounded extension envelopes;
 > L538: - semantic description and examples;
 > L539: - `status`, timestamps, checksum.
-> L540: 
+> L540:
 > L541: Unique: `(tenant_id, namespace, name, version)` with a corresponding uniqueness
 > L542: rule for global types.
-> L543: 
+> L543:
 > L2294: ### 20.4 Object and case tables
-> L2295: 
+> L2295:
 > L2296: | Table | Purpose |
 > L2297: | --- | --- |
 > L2298: | `object_types` | Versioned first-class object semantics |
@@ -56,7 +56,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2306: | `case_access_grants` | Bounded case/field/evidence access |
 > L2307: | `object_access_grants` | Bounded non-case object access |
 > L2308: | `case_state_versions` | Immutable case snapshots |
-> L2309: 
+> L2309:
 
 ## Scope
 
@@ -66,14 +66,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `object_types` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -108,7 +106,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

@@ -9,7 +9,7 @@
 **Unlocks:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.6; §13.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md)  
+**Parent verification/gate:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md)
 
 ## Objective
 
@@ -24,32 +24,32 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L1459: ### 13.8 Communications
-> L1460: 
+> L1460:
 > L1461: Communications are first-class case history, not merely transient messages.
 > L1462: `communications` contains:
-> L1463: 
+> L1463:
 > L1464: - ID, tenant, case and related objects;
 > L1465: - direction, channel, participants, and external message/thread IDs;
 > L1466: - subject and body artifact;
 > L1467: - status: `draft`, `approved`, `sent`, `delivered`, `failed`, `received`;
 > L1468: - action and provider-attempt references;
 > L1469: - occurred/recorded timestamps and classification.
-> L1470: 
+> L1470:
 > L1471: Sending is an external action. A `sent` projection requires provider evidence or
 > L1472: an explicit reconciled outcome. Draft content and sent content are separate
 > L1473: immutable artifact versions.
-> L1474: 
+> L1474:
 > L2782: ### 23.6 Waits and collaboration
-> L2783: 
+> L2783:
 > L2784: - `create_wait`, `satisfy_wait`, `cancel_wait`;
 > L2785: - `request_attention`, `resolve_attention`;
 > L2786: - `record_decision`;
 > L2787: - `create_handoff`, `accept_handoff`, `reject_handoff`;
 > L2788: - `create_proposal`, `revise_proposal`, `submit_proposal`,
-> L2789:   `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
-> L2790:   `withdraw_proposal`;
+> L2789: `request_proposal_revision`, `accept_proposal`, `reject_proposal`,
+> L2790: `withdraw_proposal`;
 > L2791: - `record_communication`.
-> L2792: 
+> L2792:
 
 ## Scope
 
@@ -59,14 +59,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: `record_communication` has a versioned typed signature; establishes the canonical trusted platform-administrator or tenant/principal request context required for that command; enforces authorization, expected version, idempotency, fencing, policy, and invariants where applicable; atomically commits every projection, immutable evidence/event, and required outbox/timer record assigned by the source; and returns stable errors.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -107,7 +105,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

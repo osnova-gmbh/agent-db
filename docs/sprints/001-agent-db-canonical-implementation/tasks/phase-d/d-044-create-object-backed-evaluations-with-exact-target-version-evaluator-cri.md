@@ -8,7 +8,7 @@
 **Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`A-051`](../phase-a/a-051-create-immutable-agent-versions-with-semantic-version-digests-contract-m.md)  
 **Unlocks:** [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md), [`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`D-CMD-013`](d-cmd-013-implement-database-command-record-evaluation.md), [`E-035`](../phase-e/e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-045`](../phase-e/e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md), [`E-API-006`](../phase-e/e-api-006-implement-http-resource-v1-experiments.md), [`E-DB-001`](../phase-e/e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md)  
 **Canonical source:** `§19.3`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,9 +23,9 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2140: ### 19.3 Evaluations
-> L2141: 
+> L2141:
 > L2142: `evaluations` is an evidence object containing:
-> L2143: 
+> L2143:
 > L2144: - target object/case/task/execution/action/artifact and exact version;
 > L2145: - evaluation type and versioned evaluator;
 > L2146: - deterministic and/or model-based method;
@@ -33,14 +33,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2148: - evidence artifact links;
 > L2149: - evaluator agent/model/policy versions;
 > L2150: - status, finalization, supersession, and timestamps.
-> L2151: 
+> L2151:
 > L2152: Evaluation levels include component, task, workflow, and complete case. Case
 > L2153: evaluation is the production outcome measure; a correct model response does not
 > L2154: prove that the complete case succeeded.
-> L2155: 
+> L2155:
 > L2156: Finalized evaluations are immutable. A reevaluation creates a new record and
 > L2157: links the prior version.
-> L2158: 
+> L2158:
 
 ## Scope
 
@@ -49,7 +49,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create object-backed `evaluations` with exact target/version, evaluator, criteria, scores, verdict, confidence, evidence, lifecycle, and supersession.
 - The focused validation needed to prove: Finalized evaluation is immutable and reevaluation creates a linked new record.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -98,7 +97,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`D-DB-012`](d-db-012-implement-canonical-schema-object-evaluations-versioned-evidence-based-a.md)
-
 
 ## Parallelization and file ownership
 

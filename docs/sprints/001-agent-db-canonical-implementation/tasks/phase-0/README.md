@@ -33,23 +33,23 @@ Parallel roots (no deps):
 
 ## Ticket registry
 
-| ID | Title | Kind | Deps | Status |
-|---|---|---|---|---|
-| 001A | Bulk-rename `agent_core` to `core` | implementation | — | ready |
-| 001B | Fix normative source link and broken links | implementation | — | ready |
-| 001C | Replace `schema_versions` references | implementation | — | ready |
-| 001D | Fix B-FR-019 inversion + gate membership | implementation | — | ready |
-| 001E | Add YAML frontmatter to all 908 files | implementation | 001A, 001C, 001D | ready |
-| 001F | Expand Unicode range dependencies | implementation | 001E | ready |
-| 001G | Add resource lock declarations | implementation | 001E | ready |
-| 001H | Reconcile Sprint 013 README | implementation | — | ready |
-| 001I | Commit Sprint 001 tree | implementation | 001A, 001B, 001C, 001H | ready |
-| 001J | Implement task manifest compiler | implementation | 001E, 001F, 001G, 001I | ready |
-| 001K | Implement DAG graph validator | implementation | 001J | ready |
-| 001L | Implement scheduler workflow | implementation | 001J, 001K, 001I | ready |
-| 001M | Implement worker workflow | implementation | 001L | ready |
-| 001N | Add branch protection + CODEOWNERS | implementation | 001I | ready |
-| 001O | Dry-run scheduler + validate frontier | implementation | 001L, 001M | ready |
+| ID   | Title                                      | Kind           | Deps                   | Status |
+| ---- | ------------------------------------------ | -------------- | ---------------------- | ------ |
+| 001A | Bulk-rename `agent_core` to `core`         | implementation | —                      | ready  |
+| 001B | Fix normative source link and broken links | implementation | —                      | ready  |
+| 001C | Replace `schema_versions` references       | implementation | —                      | ready  |
+| 001D | Fix B-FR-019 inversion + gate membership   | implementation | —                      | ready  |
+| 001E | Add YAML frontmatter to all 908 files      | implementation | 001A, 001C, 001D       | ready  |
+| 001F | Expand Unicode range dependencies          | implementation | 001E                   | ready  |
+| 001G | Add resource lock declarations             | implementation | 001E                   | ready  |
+| 001H | Reconcile Sprint 013 README                | implementation | —                      | ready  |
+| 001I | Commit Sprint 001 tree                     | implementation | 001A, 001B, 001C, 001H | ready  |
+| 001J | Implement task manifest compiler           | implementation | 001E, 001F, 001G, 001I | ready  |
+| 001K | Implement DAG graph validator              | implementation | 001J                   | ready  |
+| 001L | Implement scheduler workflow               | implementation | 001J, 001K, 001I       | ready  |
+| 001M | Implement worker workflow                  | implementation | 001L                   | ready  |
+| 001N | Add branch protection + CODEOWNERS         | implementation | 001I                   | ready  |
+| 001O | Dry-run scheduler + validate frontier      | implementation | 001L, 001M             | ready  |
 
 ## Execution strategy
 

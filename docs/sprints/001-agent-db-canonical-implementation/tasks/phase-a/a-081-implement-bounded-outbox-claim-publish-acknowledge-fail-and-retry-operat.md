@@ -8,7 +8,7 @@
 **Dependencies:** [`A-078`](a-078-create-outbox-messages-with-stable-message-id-destination-payload-artifa.md), [`A-080`](a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`B-006`](../phase-b/b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`B-044`](../phase-b/b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-CMD-001`](../phase-b/b-cmd-001-implement-database-command-create-case.md)  
 **Canonical source:** `§21.6`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,31 +23,31 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L2527: ### 21.6 Coordinator claim fencing
-> L2528: 
+> L2528:
 > L2529: Outbox messages, due timers/waits, stale-action reconciliation, retention work,
 > L2530: catalog refresh, and other coordinator batches use the same fenced claim
 > L2531: protocol.
-> L2532: 
+> L2532:
 > L2533: Claimable rows contain:
-> L2534: 
+> L2534:
 > L2535: - claimant service instance;
 > L2536: - hashed claim token;
 > L2537: - monotonically increasing fencing generation;
 > L2538: - claim and lease-expiry timestamps;
 > L2539: - attempt count, next retry time, and last error;
 > L2540: - current status and mutable version.
-> L2541: 
+> L2541:
 > L2542: Bounded claim functions select with `FOR UPDATE SKIP LOCKED`, increment the
 > L2543: generation, store the token hash, and return the plaintext token once.
 > L2544: `acknowledge`, `fail`, `extend`, and reconciliation commands require the current
 > L2545: unexpired token and generation. A delayed coordinator cannot acknowledge,
 > L2546: delete, or overwrite work claimed by its replacement.
-> L2547: 
+> L2547:
 > L2548: Outbox publication uses a stable message ID/idempotency key. Publication success
 > L2549: is acknowledged only after the destination confirms that identity. This protocol
 > L2550: also governs timer release, retention deletion, action reconciliation, and
 > L2551: projection rebuild batches.
-> L2552: 
+> L2552:
 
 ## Scope
 
@@ -57,14 +57,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Publication is acknowledged only after destination confirmation of the stable identity.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -100,7 +98,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

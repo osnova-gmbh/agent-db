@@ -9,7 +9,7 @@
 **Unlocks:** [`D-054`](d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md)  
 **Canonical source:** `§33.4`; canonical lines 3511–3512  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`D-054`](d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md)  
+**Parent verification/gate:** [`D-054`](d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md)
 
 ## Objective
 
@@ -24,7 +24,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3511: - Trace retrieval identifies exact agent/model/tool/policy/context/evidence
-> L3512:   versions and excludes secrets.
+> L3512: versions and excludes secrets.
 
 ## Scope
 
@@ -34,14 +34,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Trace retrieval identifies exact agent/model/tool/policy/context/evidence versions and excludes secrets.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -77,7 +75,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

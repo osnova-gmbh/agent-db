@@ -8,7 +8,7 @@
 **Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)  
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-FR-046`](g-fr-046-trace-and-prove-fr-046-preserve-compatible-cogit-sdk-serialization-and-l.md)  
 **Canonical source:** `§33.1`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,14 +23,14 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L3439: ### 33.1 Contract tests
-> L3440: 
+> L3440:
 > L3441: - SDK camelCase payloads round-trip against generated OpenAPI.
 > L3442: - Datetimes, additive fields, status values, errors, and idempotency are fixed
-> L3443:   by fixtures.
+> L3443: by fixtures.
 > L3444: - Legacy Cogit clients retain documented basic case/execution behavior.
 > L3445: - Legacy `cases.check_batch` remains read-only and tenant-scoped.
 > L3446: - Token-capable clients demonstrate park, heartbeat, and stale-attempt errors.
-> L3447: 
+> L3447:
 
 ## Scope
 
@@ -39,7 +39,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Run legacy contract tests for camelCase, cases, executions, read-only batch check, park, heartbeat, and stale attempt.
 - The focused validation needed to prove: Every §33.1 contract test passes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -92,7 +91,6 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md)
 - [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md)
 - [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)
-
 
 ## Parallelization and file ownership
 

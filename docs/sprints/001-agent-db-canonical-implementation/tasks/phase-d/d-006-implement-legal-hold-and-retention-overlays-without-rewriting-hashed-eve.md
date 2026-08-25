@@ -8,7 +8,7 @@
 **Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
 **Unlocks:** [`D-051`](d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md), [`D-FR-033`](d-fr-033-trace-and-prove-fr-033-keep-secrets-outside-ordinary-database-strings-an.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§10.4, 22.8`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L920: ### 10.4 Immutability
-> L921: 
+> L921:
 > L922: Events, stream positions, state versions, decisions, finalized evaluations,
 > L923: published artifacts, action evidence, event-object links, event-relationship
 > L924: assertions, and audit records:
-> L925: 
+> L925:
 > L926: - have no application `UPDATE` or general `DELETE` grant;
 > L927: - reject mutation through triggers owned by a non-runtime role;
 > L928: - are corrected only by superseding records and correction events;
 > L929: - include canonical hashes;
 > L930: - are anchored to externally signed or write-once storage at the cadence required
-> L931:   by the tenant integrity profile.
-> L932: 
+> L931: by the tenant integrity profile.
+> L932:
 > L933: Canonical event encoding is versioned. The baseline uses RFC 8785 JSON
 > L934: canonicalization and SHA-256 with an explicit AgentDb domain separator. The
 > L935: event `record_hash` commits the immutable envelope, canonical payload or payload
@@ -42,26 +42,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L937: that event. A stream
 > L938: hash commits its stream ID, sequence, event record hash, and previous stream
 > L939: hash. Algorithm and encoding version are stored with every hash and anchor.
-> L940: 
+> L940:
 > L941: A hash chain detects tampering only when a trusted anchor is retained outside the
 > L942: mutable database. AgentDb must not claim cryptographic tamper-proofing from an
 > L943: unanchored database hash alone.
-> L944: 
+> L944:
 > L945: Production profiles must anchor case, execution, and tenant-audit stream roots.
 > L946: Local/test profiles may disable external anchoring only when the capability and
 > L947: resulting assurance reduction are reported explicitly by health and verification
 > L948: commands.
-> L949: 
+> L949:
 > L950: `audit_events` is an immutable event extension containing effective and
 > L951: authenticated principal, service/database role, operation, target resources,
 > L952: outcome, request/correlation/client metadata, policy evaluation references,
 > L953: before/after commitments where permitted, and record hash.
-> L954: 
+> L954:
 > L955: `integrity_anchors` records stream/audit scope, inclusive sequence or time range,
 > L956: encoding/hash algorithm, Merkle or stream root, signer and key version,
 > L957: signature, write-once external locator, anchor time, and latest verification
 > L958: state. Anchor keys are external to the database.
-> L959: 
+> L959:
 > L960: Retention deletion is performed only by a separately owned, bounded, audited
 > L961: function after legal-hold and retention checks. Deletion itself emits an audit
 > L962: record and leaves the permitted tombstone or aggregate proof. A stream envelope
@@ -72,9 +72,9 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L967: retention overlay marks an artifact unavailable. If law requires envelope
 > L968: deletion, a signed retention manifest records the removed range so chain
 > L969: verification reports an authorized gap rather than silently appearing intact.
-> L970: 
+> L970:
 > L2694: ### 22.8 Data protection
-> L2695: 
+> L2695:
 > L2696: - Secrets are external handles.
 > L2697: - Sensitive fields and artifacts carry classifications.
 > L2698: - Logs and traces redact credentials, tokens, personal data, and artifact bodies.
@@ -83,14 +83,14 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2701: - Legal holds override retention deletion.
 > L2702: - Backup access is separately authorized and audited.
 > L2703: - Exports preserve classification and provenance.
-> L2704: 
+> L2704:
 > L2705: `classification_profiles` and immutable `classification_profile_versions`
 > L2706: define sensitivity, handling, residency, purpose, export, and redaction rules.
 > L2707: `retention_profiles` and immutable `retention_profile_versions` define minimum
 > L2708: and maximum retention, legal-hold behavior, payload erasure, envelope retention,
 > L2709: and archival. Every classification or retention reference targets an exact
 > L2710: version; mutable labels are never relied upon for historical enforcement.
-> L2711: 
+> L2711:
 
 ## Scope
 
@@ -100,14 +100,12 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - The focused validation needed to prove: Payload erasure preserves commitments and unauthorized deletion fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
-
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-
 
 ## Expected artifacts
 
@@ -142,7 +140,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
 
 ## Parallelization and file ownership
 

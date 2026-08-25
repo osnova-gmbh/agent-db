@@ -8,7 +8,7 @@
 **Dependencies:** [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-071`](a-071-implement-versioned-rfc-8785-sha-256-canonical-event-encoding-with-agent.md)  
 **Unlocks:** [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md), [`A-DB-030`](a-db-030-implement-canonical-schema-object-audit-events-immutable-security-admini.md), [`D-048`](../phase-d/d-048-create-integrity-anchors-with-scope-range-encoding-root-signer-key-signa.md), [`D-049`](../phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md), [`D-DB-001`](../phase-d/d-db-001-implement-canonical-schema-object-integrity-anchors-external-hash-chain.md)  
 **Canonical source:** `§§10.3, 20.5`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
@@ -23,18 +23,18 @@ This is an integration/coordination ticket, not a leaf implementation ticket. It
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
 > L882: ### 10.3 Ordered streams
-> L883: 
+> L883:
 > L884: `case_event_stream` contains:
-> L885: 
+> L885:
 > L886: - `tenant_id`, `case_id`, `sequence`, `event_id`;
 > L887: - previous stream hash and resulting stream hash;
 > L888: - recorded timestamp.
-> L889: 
+> L889:
 > L890: The sequence is strictly increasing and authoritative within a case. Gaps caused
 > L891: by rolled-back allocations are valid. Sequence numbers are never reused.
 > L892: `(tenant_id, case_id, event_id)` is also unique, so retrying acceptance cannot
 > L893: position the same fact twice in one case stream.
-> L894: 
+> L894:
 > L895: `execution_event_stream` similarly provides authoritative order within an
 > L896: execution. `executions.next_event_sequence` and
 > L897: `executions.current_stream_hash` are the stream head. Appending takes an
@@ -42,26 +42,26 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L899: inserts one unique `(tenant_id, execution_id, sequence)` position, updates the
 > L900: head, and retries only the allocation transaction on conflict.
 > L901: `(tenant_id, execution_id, event_id)` is unique as well.
-> L902: 
+> L902:
 > L903: Business facts belong in case streams. Runtime observations belong in execution
 > L904: streams. A runtime observation that causes an accepted business fact normally
 > L905: produces two events connected by causation; the same fact is not independently
 > L906: authored twice.
-> L907: 
+> L907:
 > L908: An event may be positioned in multiple case streams when one accepted fact
 > L909: legitimately affects multiple cases. Each case assigns its own sequence.
-> L910: 
+> L910:
 > L911: Specialized audit, call, and trace tables are extensions or projections of the
 > L912: base event: their primary key references `events.id`, or their lifecycle is
 > L913: fully represented by linked events. They do not author a second unrelated fact
 > L914: for the same occurrence.
-> L915: 
+> L915:
 > L916: `tenant_audit_stream` provides per-tenant ordered hash-chain positions for
 > L917: security/governance events and correction events that require an integrity
 > L918: anchor independently of a case or execution.
-> L919: 
+> L919:
 > L2310: ### 20.5 Event, trace, and audit tables
-> L2311: 
+> L2311:
 > L2312: | Table | Purpose |
 > L2313: | --- | --- |
 > L2314: | `event_types` | Namespaced event schemas |
@@ -77,7 +77,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2324: | `tool_calls` | Normalized tool-call projection |
 > L2325: | `audit_events` | Immutable security/administration ledger |
 > L2326: | `integrity_anchors` | External hash-chain anchors and verification |
-> L2327: 
+> L2327:
 
 ## Scope
 
@@ -86,7 +86,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Coordinate and verify: Create `tenant_audit_stream` with ordered positions and hash-chain fields.
 - The focused validation needed to prove: Concurrent append allocates unique authoritative positions and verifies the chain.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
-
 
 ### Out of scope
 
@@ -135,7 +134,6 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
 - [`A-DB-029`](a-db-029-implement-canonical-schema-object-tenant-audit-stream-tenant-security-go.md)
-
 
 ## Parallelization and file ownership
 
