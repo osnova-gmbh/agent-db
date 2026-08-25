@@ -36,6 +36,27 @@ test('factory keeps the complete issue-to-scenario lifecycle', () => {
   );
 });
 
+test('factory keeps event-specific branch and trusted-actor intake guards', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const contextStart = workflow.indexOf('  context:');
+  const contextEnd = workflow.indexOf('    runs-on:', contextStart);
+  const guard = workflow.slice(contextStart, contextEnd);
+
+  assert.match(guard, /github\.event_name == 'workflow_dispatch'[\s\S]+?github\.ref == format\(/);
+  assert.match(guard, /github\.event_name == 'issues'[\s\S]+?github\.workflow_ref == format\(/);
+  assert.match(guard, /github\.event\.action == 'opened'/);
+  assert.match(guard, /github\.event\.issue\.author_association == 'MEMBER'/);
+  assert.match(
+    guard,
+    /github\.event_name == 'issue_comment'[\s\S]+?github\.event\.comment\.author_association == 'MEMBER'/,
+  );
+  assert.match(guard, /github\.event\.comment\.user\.login != 'github-actions\[bot\]'/);
+  assert.match(guard, /factory:needs-info/);
+  assert.match(guard, /factory:approve/);
+  assert.match(workflow, /Verify triggering actor has write access/);
+  assert.match(workflow, /admin\|maintain\|write/);
+});
+
 test('a bounded specification stage sits between triage and implementation', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/spec.md');
