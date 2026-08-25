@@ -1,0 +1,194 @@
+# D-DB-016: Implement canonical schema object `action_attempts`: Provider dispatch/reconciliation attempts
+
+**Phase:** D — Safe effects, context, and evidence  
+**Track:** Canonical logical schema: §20.9  
+**Kind:** `schema-leaf`  
+**Optional:** `no`  
+**Status:** `ready` when dependencies are complete  
+**Dependencies:** [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md)  
+**Unlocks:** [`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
+**Canonical source:** `§17.3; §20.9`  
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Parent verification/gate:** [`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md)  
+
+## Objective
+
+Implement canonical schema object `action_attempts`: Provider dispatch/reconciliation attempts. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+
+## Why this ticket exists
+
+This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+
+## Canonical detail
+
+This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+
+> L1788: ### 17.3 Intent-before-effect protocol
+> L1789: 
+> L1790: 1. Validate capability, risk, policy, state, and input.
+> L1791: 2. Persist immutable action intent and idempotency key.
+> L1792: 3. Obtain required approval.
+> L1793: 4. Revalidate current capability, tool grant, credential/account binding,
+> L1794:    policy, approval, and subject state.
+> L1795: 5. Create a fenced `action_attempt`, set the current-attempt pointer, and mark
+> L1796:    `dispatching`.
+> L1797: 6. Commit before the provider call.
+> L1798: 7. Perform the external call.
+> L1799: 8. Record provider request/response evidence and result.
+> L1800: 9. On timeout after possible dispatch, mark `unknown`.
+> L1801: 10. Begin a separately fenced reconciliation attempt, transition to
+> L1802:     `reconciliation_required`, and inspect provider state.
+> L1803: 11. Reconcile provider state before retrying a non-idempotent effect. Only a
+> L1804:     `not_applied` result plus current retry authorization returns the same action
+> L1805:     to `approved`; the next dispatch creates a new fenced attempt and reuses the
+> L1806:     same provider-operation/idempotency identity.
+> L1807: 12. Compensate only through a separately authorized action.
+> L1808: 
+> L1809: `action_attempts` records:
+> L1810: 
+> L1811: - tenant, action, unique attempt number, kind (`dispatch` or `reconcile`);
+> L1812: - claimant, origin work attempt/execution, hashed one-time action token, and
+> L1813:   fencing generation;
+> L1814: - dispatch deadline and lease expiry;
+> L1815: - `action_provider_operation_id`;
+> L1816: - request/response artifact hashes, dispatch/response times, status, error, and
+> L1817:   reconciliation evidence;
+> L1818: - for reconcile attempts, outcome: `applied_succeeded`, `applied_failed`,
+> L1819:   `not_applied`, or `still_ambiguous`.
+> L1820: 
+> L1821: Unique: `(tenant_id, action_id, attempt_no)`.
+> L1822: A composite foreign key on
+> L1823: `(tenant_id, action_id, action_provider_operation_id)` requires every attempt's
+> L1824: provider operation to belong to the same action.
+> L1825: 
+> L1826: Every result, failure, `unknown`, and reconciliation command requires the current
+> L1827: action-attempt token and rechecks the action's current-attempt pointer when the
+> L1828: caller is a worker or reconciler.
+> L1829: 
+> L1830: A signed provider callback enters through the inbox service and resolves exactly
+> L1831: one `action_provider_operations` row. The handler deduplicates the callback,
+> L1832: locks the provider operation and action, appends immutable evidence, and applies
+> L1833: deterministic result precedence against whatever attempt is currently active.
+> L1834: A delayed callback from the dispatch may settle an action while a reconciliation
+> L1835: attempt is current; that attempt is atomically marked superseded/completed by
+> L1836: external evidence. Matching callbacks after terminal settlement are recorded as
+> L1837: duplicates; conflicting callbacks create attention and cannot silently rewrite
+> L1838: the result. The callback uses its own service authority and does not fabricate
+> L1839: an attempt token.
+> L1840: 
+> L1841: `cancel_action` may cancel or expire only an action that has not begun provider
+> L1842: dispatch. Case cancellation atomically cancels such actions. A `dispatching`
+> L1843: action that receives cancellation cannot be declared cancelled: it becomes
+> L1844: `unknown` unless provider evidence proves a terminal result, then follows
+> L1845: reconciliation or an independently authorized provider-cancellation/
+> L1846: compensation action.
+> L1847: 
+> L1848: Compensation never mutates the original intent or reuses its provider operation.
+> L1849: Only one nonterminal compensation action may target an original action; this is
+> L1850: enforced by a partial unique constraint on `(tenant_id,
+> L1851: compensates_action_id)`. A terminal pre-dispatch compensation may be superseded
+> L1852: by a new authorized compensation action with an explicit supersession link.
+> L1853: 
+> L1854: Preparing or rejecting a compensation leaves the original `succeeded`.
+> L1855: Beginning the linked compensation's provider dispatch atomically advances the
+> L1856: original to `compensating`. Linked success advances it to `compensated`; a
+> L1857: proved terminal dispatch failure advances it to `compensation_failed`; an
+> L1858: ambiguous linked effect keeps it `compensating` and requires reconciliation.
+> L1859: Cancellation/expiry before dispatch requires an explicit waiver decision or a
+> L1860: superseding compensation and creates attention while the original remains
+> L1861: `succeeded`. These projections advance only from accepted events about the
+> L1862: linked compensation action.
+> L1863: 
+> L1864: Neither PostgreSQL nor `pg-boss` makes arbitrary external effects exactly once.
+> L1865: AgentDb provides durable intent, idempotency, ambiguity, reconciliation, and
+> L1866: compensation.
+> L1867: 
+> L2386: ### 20.9 Action and integration tables
+> L2387: 
+> L2388: | Table | Purpose |
+> L2389: | --- | --- |
+> L2390: | `actions` | External-effect identity and current lifecycle projection |
+> L2391: | `action_intents` | Immutable provider/tool intent and safety contract |
+> L2392: | `action_provider_operations` | Stable external-effect/provider identity |
+> L2393: | `action_attempts` | Provider dispatch/reconciliation attempts |
+> L2394: | `inbox_messages` | Inbound deduplication |
+> L2395: | `outbox_messages` | Transactional publication |
+> L2396: | `idempotency_records` | API command retry results |
+> L2397: | `maintenance_claims` | Fenced bounded coordinator work |
+> L2398: | `migration_cutovers` | Per-tenant authoritative-writer and rollback boundary |
+> L2399: 
+
+## Scope
+
+### In scope
+
+- Implement canonical schema object `action_attempts`: Provider dispatch/reconciliation attempts.
+- The focused validation needed to prove: `action_attempts` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
+- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+
+
+### Out of scope
+
+- Adjacent backlog tickets, even when they touch the same subsystem.
+- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
+- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
+- Hand-written duplication of generated contracts or vendor-managed transport state.
+
+
+## Expected artifacts
+
+Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
+
+- One forward-only, checksummed migration in the owning database component.
+- Focused schema/constraint/RLS/grant tests for the created or changed objects.
+- Catalog or schema-inventory updates only when the task explicitly requires them.
+
+## Implementation steps
+
+1. Read `§17.3; §20.9` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
+3. Add only the schema objects named by this ticket: Implement canonical schema object `action_attempts`: Provider dispatch/reconciliation attempts.
+4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
+5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
+6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.
+7. Add migration introspection tests that fail when a required column, key, policy, index, owner, or grant is missing.
+8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
+9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
+
+## Required test cases
+
+- [ ] Happy path using the smallest valid canonical fixture.
+- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
+- [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
+- [ ] No provider effect before committed intent; ambiguous result never becomes false success/failure.
+- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+
+## Acceptance criteria
+
+- [ ] `action_attempts` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
+- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
+- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
+- [ ] The owning package's lint and type-check pass.
+- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
+
+
+## Parallelization and file ownership
+
+- This ticket may run in parallel once its dependencies are complete.
+- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
+- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
+- Prefer adding a new focused migration/test file over editing a broad shared file.
+
+## Validation and handoff
+
+The implementing agent must leave:
+
+1. exact files changed;
+2. migration or contract identifiers added;
+3. focused test commands and results;
+4. lint/type-check commands and results;
+5. generated-artifact drift result when applicable;
+6. security/concurrency/idempotency cases exercised;
+7. any remaining risk or explicitly blocked dependent ticket.
+
+A handoff without executable evidence is incomplete.
