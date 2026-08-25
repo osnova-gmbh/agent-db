@@ -1,4 +1,4 @@
-# A-012: Create `schema_versions` with component, version, migration checksum, applied time, and release identity
+# A-012: Create the `schema_migrations` ledger and `component_versions` release tracking
 
 **Phase:** A — Executable foundation  
 **Track:** A.1 Repository, toolchain, images, and migration foundation  
@@ -12,7 +12,7 @@
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create `schema_versions` with component, version, migration checksum, applied time, and release identity. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Coordinate and verify the required leaf artifacts for the `schema_migrations` runner ledger and `component_versions` release tracking. `schema_migrations` owns idempotent migration replay, immutable checksum verification, and applied time; `component_versions` owns component, version, and release identity. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
 
 ## Why this ticket exists
 
@@ -26,7 +26,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272: 
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
+> L2275a: | `schema_migrations` | Applied migrations and immutable checksums |
+> L2275b: | `component_versions` | Component versions and release identity |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -69,8 +70,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify: Create `schema_versions` with component, version, migration checksum, applied time, and release identity.
-- The focused validation needed to prove: Reapplying the same checksum is idempotent; changing an applied checksum fails.
+- Coordinate and verify the `schema_migrations` runner ledger and `component_versions` release tracking.
+- The focused validation needed to prove: in `schema_migrations`, reapplying the same migration checksum is idempotent, changing an applied checksum fails, and applied time is recorded; in `component_versions`, component, version, and release identity are recorded independently.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 
@@ -111,7 +112,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Reapplying the same checksum is idempotent; changing an applied checksum fails.
+- [ ] `schema_migrations` provides idempotent replay, rejects a changed checksum for an applied migration, and records its applied time.
+- [ ] `component_versions` records component, version, and release identity independently from the migration ledger.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

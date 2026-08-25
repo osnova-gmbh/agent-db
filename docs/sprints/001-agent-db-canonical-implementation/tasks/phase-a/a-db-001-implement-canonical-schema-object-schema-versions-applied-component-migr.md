@@ -1,4 +1,4 @@
-# A-DB-001: Implement canonical schema object `schema_versions`: Applied component migrations and checksums
+# A-DB-001: Implement canonical schema objects `schema_migrations` and `component_versions`
 
 **Phase:** A — Executable foundation  
 **Track:** Canonical logical schema: §20.3  
@@ -13,7 +13,7 @@
 
 ## Objective
 
-Implement canonical schema object `schema_versions`: Applied component migrations and checksums. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement the canonical `schema_migrations` migration ledger and `component_versions` release-tracking table. The ledger records applied migrations, immutable checksums, and applied time; release tracking records component, version, and release identity. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
 
 ## Why this ticket exists
 
@@ -27,7 +27,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272: 
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
+> L2275a: | `schema_migrations` | Applied migrations and immutable checksums |
+> L2275b: | `component_versions` | Component versions and release identity |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -70,8 +71,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Implement canonical schema object `schema_versions`: Applied component migrations and checksums.
-- The focused validation needed to prove: `schema_versions` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
+- Implement canonical schema objects `schema_migrations` and `component_versions` with their distinct normative responsibilities.
+- The focused validation needed to prove: `schema_migrations` provides idempotent replay, immutable checksum verification, and applied time, while `component_versions` records component, version, and release identity; both exist through a forward-only migration, implement the fields, keys, lifecycle, grants, and indexes assigned by the canonical specification, and have focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 
@@ -95,7 +96,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§§20.3, 28.3; §20.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Add only the schema objects named by this ticket: Implement canonical schema object `schema_versions`: Applied component migrations and checksums.
+3. Add only the schema objects named by this ticket: `schema_migrations` for the migration runner ledger and `component_versions` for component release tracking.
 4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
 5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
 6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.
@@ -111,7 +112,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] `schema_versions` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
+- [ ] `schema_migrations` exists through a forward-only migration, supports idempotent replay, verifies immutable migration checksums, records applied time, and has focused schema tests.
+- [ ] `component_versions` exists through a forward-only migration, records component, version, and release identity independently from the migration ledger, and has focused schema tests.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

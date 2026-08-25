@@ -58,7 +58,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272: 
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
+> L2275a: | `schema_migrations` | Applied migrations and immutable checksums |
+> L2275b: | `component_versions` | Component versions and release identity |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
