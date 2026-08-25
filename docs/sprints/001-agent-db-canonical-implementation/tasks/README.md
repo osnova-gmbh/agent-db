@@ -3,7 +3,7 @@
 **Total task files:** 908
 **Optional task files:** 20
 
-This registry is the executable expansion of [`../../001-agent-db-canonical-implementation.md`](../../001-agent-db-canonical-implementation.md). The overview keeps roadmap ordering; the linked files contain the context, implementation steps, tests, acceptance criteria, non-goals, parallelization rules, and handoff required for a basic coding agent.
+This registry is the executable expansion of [`../001-agent-db-canonical-implementation.md`](../001-agent-db-canonical-implementation.md). The overview keeps roadmap ordering; the linked files contain the context, implementation steps, tests, acceptance criteria, non-goals, parallelization rules, and handoff required for a basic coding agent.
 
 **Mandatory before every ticket:** read the [AgentDb package architecture contract](../architecture-boundaries.md). Every implementation must stay within the named owning boundary, use only declared public contracts/ports, and preserve the allowed dependency direction.
 
