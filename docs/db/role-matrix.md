@@ -2,10 +2,9 @@
 
 Machine-readable source: `role-matrix.json`.
 
-Exact ten names from `init-slice-a.md` § Normative role names, drawn from
-`04-database-contracts-and-security.md` §2. Privilege text is only what those
-sources state. No GRANT statements are invented here, including for
-`agentdb_health`.
+Exact Stage 0 subset from `init-slice-a.md` § Normative role names and the
+canonical specification §22.2. Privilege text is only what those sources state.
+No GRANT statements are invented here, including for `agentdb_health`.
 
 Forbidden planner aliases: `agentdb_deploy`, merged `agentdb_queue`.
 
@@ -23,5 +22,5 @@ Forbidden planner aliases: `agentdb_deploy`, merged `agentdb_queue`.
 | `agentdb_queue_coordinator` | runtime    | login      | —                   | coordinator transport pool | pg-boss send/schedule/maintenance                      |
 
 Core roles cannot read or write `pgboss`. Queue roles cannot read or write
-`core`. Proposal §2 also names `agentdb_module_migrator`, `agentdb_backup`,
-and optional tenant readers; those are outside the Slice A exact-ten contract.
+`core`. Canonical §22.2 also names later-stage service and worker roles; those
+are outside the Stage 0 exact-ten contract.

@@ -1,7 +1,17 @@
-# Normative index (Slice A)
+# Normative index
 
-In-repo copies under `docs/normative/` are the same bytes as the cogit-core
-paths listed in the README. The cogit-core originals remain authoritative.
+The sole semantic authority in this repository is the byte-pinned consolidated
+specification:
+
+- [`docs/normative/agent.db -- full spec.md`](normative/agent.db%20--%20full%20spec.md),
+  version 1.1, consolidated 2026-08-25;
+- origin:
+  `cogit-core/docs/proposals/012-agent-db/agent.db -- full spec.md`;
+- provenance and checksum: [`docs/normative-manifest.json`](normative-manifest.json).
+
+The older Proposal 012 root and split documents are historical implementation
+inputs. Their sections remain useful for tracing the already-built Slice A
+bootstrap, but they do not define current semantics.
 
 Old Factory sprint plans that invent `agentdb_deploy` or a merged
 `agentdb_queue` are superseded. Use `docs/db/role-matrix.json` and
@@ -9,20 +19,21 @@ Old Factory sprint plans that invent `agentdb_deploy` or a merged
 
 ## Source files
 
-| In-repo copy                                                            | External path                                                           | What it is                      |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------- |
-| `docs/normative/012-agent-db.md`                                        | `docs/proposals/012-agent-db.md`                                        | Proposal root                   |
-| `docs/normative/012-agent-db/01-research-and-current-state.md`          | `docs/proposals/012-agent-db/01-research-and-current-state.md`          | Research                        |
-| `docs/normative/012-agent-db/02-architecture.md`                        | `docs/proposals/012-agent-db/02-architecture.md`                        | Architecture                    |
-| `docs/normative/012-agent-db/03-schema.md`                              | `docs/proposals/012-agent-db/03-schema.md`                              | Schema                          |
-| `docs/normative/012-agent-db/04-database-contracts-and-security.md`     | `docs/proposals/012-agent-db/04-database-contracts-and-security.md`     | Roles, RLS, functions           |
-| `docs/normative/012-agent-db/05-coordination-and-long-running-cases.md` | `docs/proposals/012-agent-db/05-coordination-and-long-running-cases.md` | Coordination                    |
-| `docs/normative/012-agent-db/06-compatibility-and-migration.md`         | `docs/proposals/012-agent-db/06-compatibility-and-migration.md`         | Compatibility                   |
-| `docs/normative/012-agent-db/07-packaging-and-roadmap.md`               | `docs/proposals/012-agent-db/07-packaging-and-roadmap.md`               | Packaging and slices            |
-| `docs/normative/agent-db-factory-slice-a.md`                            | Factory runbook (copied)                                                | Slice A execution + eight gates |
-| `init-slice-a.md`                                                       | repository root                                                         | Locked Slice A contract         |
+| In-repo path                                 | Origin                                                                          | Authority                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------- |
+| `docs/normative/agent.db -- full spec.md`    | `cogit-core/docs/proposals/012-agent-db/agent.db -- full spec.md` at `22f2d479` | Sole semantic authority                 |
+| `docs/normative-manifest.json`               | AgentDb synchronization record                                                  | Version, origin, and SHA-256            |
+| `docs/normative/012-agent-db.md`             | Superseded Proposal 012 root                                                    | Historical input                        |
+| `docs/normative/012-agent-db/01-07*.md`      | Superseded split specification                                                  | Historical implementation input         |
+| `docs/normative/agent-db-factory-slice-a.md` | Factory handoff                                                                 | Historical Slice A execution provenance |
+| `init-slice-a.md`                            | Repository root                                                                 | Locked Stage 0 implementation subset    |
 
 ## Slice A capabilities → sections
+
+The citations below preserve the section map used while Slice A was built.
+When a historical citation conflicts with the consolidated specification, the
+consolidated specification wins and release is blocked until the implementation
+contract is reconciled.
 
 | Capability                                                   | Cite                                                                                       |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |

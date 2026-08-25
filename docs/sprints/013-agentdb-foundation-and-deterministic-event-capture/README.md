@@ -23,7 +23,7 @@ Read these in order:
 1. `init-slice-a.md` (locked scope and gates);
 2. this index;
 3. the assigned ticket;
-4. normative Proposal 012 documents under `docs/normative/`.
+4. `docs/normative/agent.db -- full spec.md` (canonical specification 1.1).
 
 ## Current facts
 

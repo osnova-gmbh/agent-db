@@ -3,21 +3,27 @@
 **Phase:** 0 — Pre-dispatch reconciliation  
 **Kind:** `implementation`  
 **Optional:** `no`  
-**Status:** `ready`  
-**Dependencies:** —  
+**Status:** `blocked` until `001P` synchronizes specification 1.1
+
+**Dependencies:** [`001P`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)
+
 **Unlocks:** [`001I`](001i-commit-sprint-001-tree-to-repository.md)
 
 ## Objective
 
-Fix the four broken links identified in the Sprint 001 documentation tree. The overview file cites a nonexistent normative source and uses incorrect relative paths.
+Point Sprint 001 at the pinned consolidated specification 1.1 and fix the
+broken relative links identified in the documentation tree.
 
 ## Scope
 
 ### In scope
 
-Fix these four links:
+Verify or fix these four links:
 
-1. **`001-agent-db-canonical-implementation.md` line 4** — normative source link `../agent-db/agent.db -- full spec.md` points to a nonexistent file. Replace with: `docs/normative/012-agent-db.md` (the authoritative in-repo copy). Add a note that section/line numbers in ticket excerpts refer to the consolidated specification and may need reverification.
+1. **`001-agent-db-canonical-implementation.md` normative source** — point to
+   `docs/normative/agent.db -- full spec.md`, version `1.1`, consolidated
+   2026-08-25. State that embedded A–G excerpts are non-authoritative until
+   `001V` completes.
 
 2. **`001-agent-db-canonical-implementation.md` line 8** — task registry link uses `001-agent-db-canonical-implementation/tasks/README.md` (repeats sprint directory). Change to `tasks/README.md`.
 
@@ -27,11 +33,14 @@ Fix these four links:
 
 ### Out of scope
 
-- Reverifying all 908 ticket excerpt line numbers against `docs/normative/`.
+- Reverifying A–G ticket excerpts against specification 1.1; `001V` owns that
+  semantic pass.
 - Changing any task file content beyond these four links.
 
 ## Acceptance criteria
 
 - [ ] All four links resolve to existing files when followed from their containing file.
-- [ ] `normative source` line in the overview points to `docs/normative/012-agent-db.md`.
+- [ ] The overview points to `docs/normative/agent.db -- full spec.md` and
+      declares version 1.1 dated 2026-08-25.
+- [ ] The overview states that old excerpts are non-authoritative until `001V`.
 - [ ] No new broken relative links introduced.

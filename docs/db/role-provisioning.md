@@ -14,8 +14,8 @@ appear in the product tree.
 
 Added a typed, compile-time-allowlisted role plan under `@agentdb/db-core`
 (`packages/db-core/src/roles/`), separate from the runtime packages. The plan
-is derived from `docs/db/role-matrix.json` and
-`04-database-contracts-and-security.md` §2.
+is derived from `docs/db/role-matrix.json`, `init-slice-a.md`, and canonical
+specification §22.2.
 
 - `plan.ts` — the exact ten-role `rolePlan()` with explicit `LOGIN`/`NOLOGIN`,
   `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`,

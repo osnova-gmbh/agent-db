@@ -1,9 +1,13 @@
 # Sprint 001: AgentDb canonical implementation
 
-**Status:** Ready for execution planning  
-**Normative source:** [`docs/normative/012-agent-db.md`](../../normative/012-agent-db.md), version `1.0-draft`, consolidated 2026-08-23  
-**Excerpt references:** Section and line numbers in ticket excerpts refer to the consolidated specification and may need reverification.  
-**Goal:** Deliver the complete AgentDb canonical specification through small, dependency-ordered tasks without changing its identities, invariants, lifecycles, boundaries, or seven-phase roadmap.  
+**Status:** Blocked pending Phase 0 semantic reconciliation
+
+**Normative source:** [`docs/normative/agent.db -- full spec.md`](../../normative/agent.db%20--%20full%20spec.md), version `1.1`, consolidated 2026-08-25
+
+**Excerpt status:** Section and line references embedded in A–G tickets were generated from version 1.0-draft and are non-authoritative until [`001V`](tasks/phase-0/001v-regenerate-or-diff-implementation-tickets-against-spec-v1-1.md) completes.
+
+**Goal:** Deliver the complete AgentDb canonical specification through small, dependency-ordered tasks without changing its identities, invariants, lifecycles, boundaries, or canonical Stage 0–7 roadmap.
+
 **Duration:** Multi-release master sprint. This scope is intentionally not presented as one two-week commitment. Each phase must be capacity-planned into one or more time-boxed execution sprints with 20% contingency.  
 **Owner:** Unassigned  
 **Executable tickets:** [908 detailed per-task files, grouped by phases A–G](tasks/README.md)  

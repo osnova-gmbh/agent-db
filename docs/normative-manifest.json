@@ -1,0 +1,22 @@
+{
+  "canonicalSpecification": {
+    "path": "docs/normative/agent.db -- full spec.md",
+    "version": "1.1",
+    "lastConsolidated": "2026-08-25",
+    "sha256": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+    "sourceRepository": "osnova-gmbh/cogit-core",
+    "sourcePath": "docs/proposals/012-agent-db/agent.db -- full spec.md",
+    "sourceCommit": "22f2d479",
+    "synchronizedAt": "2026-08-25T18:30:00Z"
+  },
+  "historicalInputs": [
+    "docs/normative/012-agent-db.md",
+    "docs/normative/012-agent-db/01-research-and-current-state.md",
+    "docs/normative/012-agent-db/02-architecture.md",
+    "docs/normative/012-agent-db/03-schema.md",
+    "docs/normative/012-agent-db/04-database-contracts-and-security.md",
+    "docs/normative/012-agent-db/05-coordination-and-long-running-cases.md",
+    "docs/normative/012-agent-db/06-compatibility-and-migration.md",
+    "docs/normative/012-agent-db/07-packaging-and-roadmap.md"
+  ]
+}

@@ -36,6 +36,7 @@ describe('pristine gate contract', () => {
       'clean',
       'format:check',
       'lint',
+      'check:normative',
       'check:roles',
       'check:scope',
       'check:antisuppression',

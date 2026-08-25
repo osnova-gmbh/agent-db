@@ -16,6 +16,7 @@
     "test:unit": "vitest run",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
+    "check:normative": "node scripts/check-normative-spec.mjs",
     "check:roles": "node scripts/check-role-contract.mjs",
     "check:scope": "node scripts/check-scope.mjs",
     "check:antisuppression": "node scripts/check-antisuppression.mjs",

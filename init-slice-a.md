@@ -2,11 +2,11 @@
 
 ## Normative authority
 
-Read every file listed in:
-C:\cogit\cogit-core\docs\runbooks\agent-db-factory-slice-a.md
-section "Normative specification".
+Read `docs/normative/agent.db -- full spec.md`, version 1.1, and verify it with
+`pnpm check:normative`.
 
-Do not replace the specification with a summary.
+That consolidated file is the sole semantic authority. This contract narrows
+its Stage 0 bootstrap scope; it does not replace or weaken the specification.
 
 ## Locked decisions
 
@@ -20,8 +20,7 @@ Do not replace the specification with a summary.
 
 ## Scope: Slice A only
 
-Implement Slice A from
-07-packaging-and-roadmap.md section "A — Repository and contract":
+Implement the canonical Stage 0 bootstrap from §34, narrowed to:
 
 - repository layout;
 - PostgreSQL 17 image/profile;
@@ -65,7 +64,8 @@ The cycle is incomplete unless all are executable and passing:
 
 ## Normative role names
 
-Use the names from 04-database-contracts-and-security.md section 2 exactly.
+Use the Stage 0 subset pinned by `docs/db/role-matrix.json`. The complete
+platform role catalog is in the canonical specification §22.2.
 Do not invent aliases such as `agentdb_deploy` or a single `agentdb_queue`.
 
 Ownership and deployment:

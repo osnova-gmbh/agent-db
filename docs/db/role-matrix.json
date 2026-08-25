@@ -1,5 +1,6 @@
 {
   "id": "agentdb-slice-a-role-matrix",
+  "profile": "canonical-stage-0-subset",
   "exactRoleCount": 10,
   "sources": [
     {
@@ -7,8 +8,8 @@
       "section": "Normative role names"
     },
     {
-      "path": "docs/normative/012-agent-db/04-database-contracts-and-security.md",
-      "section": "2"
+      "path": "docs/normative/agent.db -- full spec.md",
+      "section": "22.2"
     }
   ],
   "forbiddenAliases": ["agentdb_deploy", "agentdb_queue"],
@@ -26,7 +27,7 @@
       "processExposure": "none — owner credentials absent from API and coordinator",
       "schemaExposure": "owns core",
       "statedPrivileges": ["NOLOGIN", "owns core"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_migrator",
@@ -36,7 +37,7 @@
       "processExposure": "none — deployment login only, absent from API and coordinator",
       "schemaExposure": "may SET ROLE agentdb_owner",
       "statedPrivileges": ["deployment-only login", "may SET ROLE agentdb_owner"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_extension_owner",
@@ -46,7 +47,7 @@
       "processExposure": "none",
       "schemaExposure": "owns approved extensions",
       "statedPrivileges": ["NOLOGIN", "owns approved extensions"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_queue_owner",
@@ -56,7 +57,7 @@
       "processExposure": "none — owner credentials absent from API and coordinator",
       "schemaExposure": "owns pgboss",
       "statedPrivileges": ["NOLOGIN", "owns pgboss"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_queue_migrator",
@@ -66,7 +67,7 @@
       "processExposure": "none — deployment-only pg-boss migrator",
       "schemaExposure": "pg-boss migrations only",
       "statedPrivileges": ["deployment-only pg-boss migrator"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.1; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_health",
@@ -77,7 +78,7 @@
       "schemaExposure": "not stated beyond probe purpose",
       "statedPrivileges": [],
       "purpose": "version and readiness probes",
-      "privilegeSource": "04-database-contracts-and-security.md §2.2 names the role; Slice A contract does not add GRANT statements"
+      "privilegeSource": "agent.db -- full spec.md §22.2 names the role; Stage 0 contract does not add GRANT statements"
     },
     {
       "name": "agentdb_api",
@@ -87,7 +88,7 @@
       "processExposure": "API core / domain pool",
       "schemaExposure": "core command/query functions; cannot read or write pgboss",
       "statedPrivileges": ["execute public core/module command and query functions"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_queue_api",
@@ -97,7 +98,7 @@
       "processExposure": "API transport pool",
       "schemaExposure": "pgboss fetch/touch/complete/fail; cannot read or write core",
       "statedPrivileges": ["pg-boss fetch/touch/complete/fail operations used by API"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_coordinator",
@@ -107,7 +108,7 @@
       "processExposure": "coordinator core / domain pool",
       "schemaExposure": "bounded maintenance functions; cannot read or write pgboss",
       "statedPrivileges": ["execute bounded maintenance functions"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     },
     {
       "name": "agentdb_queue_coordinator",
@@ -117,7 +118,7 @@
       "processExposure": "coordinator transport pool",
       "schemaExposure": "pgboss send/schedule/maintenance; cannot read or write core",
       "statedPrivileges": ["pg-boss send/schedule/maintenance operations"],
-      "privilegeSource": "04-database-contracts-and-security.md §2.2–2.3; init-slice-a.md"
+      "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
     }
   ]
 }

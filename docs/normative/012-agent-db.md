@@ -1,6 +1,13 @@
 # Proposal 012: agent.db
 
-**Status:** Draft  
+> [!IMPORTANT]
+> **Historical implementation/provenance input — superseded.**
+> The [AgentDb Canonical Specification](./agent.db%20--%20full%20spec.md) is
+> the sole normative semantic authority. This document is retained to explain
+> earlier implementation decisions and must not override specification 1.1.
+
+**Status:** Historical input — superseded
+
 **Author:** Engineering  
 **Date:** 2026-08-20  
 **Scope:** Portable platform persistence, agent coordination, tenant modules, local/hosted parity, and migration from current Cogit persistence

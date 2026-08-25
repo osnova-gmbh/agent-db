@@ -5,6 +5,11 @@
     { "id": "clean", "class": "pristine", "script": "scripts/clean.mjs" },
     { "id": "format:check", "class": "format", "bin": "prettier", "args": ["--check", "."] },
     { "id": "lint", "class": "lint", "bin": "eslint", "args": ["."] },
+    {
+      "id": "check:normative",
+      "class": "contract",
+      "script": "scripts/check-normative-spec.mjs"
+    },
     { "id": "check:roles", "class": "roles", "script": "scripts/check-role-contract.mjs" },
     { "id": "check:scope", "class": "scope", "script": "scripts/check-scope.mjs" },
     {

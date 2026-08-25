@@ -44,16 +44,18 @@ why before writing. Do not reset or discard work.
 
 ## 2. Normative specification
 
-Factory and all coding agents must read the complete set:
+Factory and all coding agents must read:
 
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\01-research-and-current-state.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\02-architecture.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\03-schema.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\04-database-contracts-and-security.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\05-coordination-and-long-running-cases.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\06-compatibility-and-migration.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\07-packaging-and-roadmap.md`
+- [`agent.db -- full spec.md`](./agent.db%20--%20full%20spec.md), version 1.1,
+  the sole semantic authority;
+- [`../normative-manifest.json`](../normative-manifest.json), which pins its
+  cogit-core origin and checksum;
+- `init-slice-a.md`, which narrows canonical Stage 0 to the already approved
+  bootstrap write set and gate.
+
+The split Proposal 012 documents retained beside this handoff are historical
+inputs. References to their section numbers below preserve Slice A provenance;
+they do not override the consolidated specification.
 
 Locked decisions must not be reopened:
 

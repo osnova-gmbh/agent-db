@@ -15,27 +15,27 @@ Slice A passes and a remote exists, it can be pinned in `cogit-core` as the
 
 ## Normative specification
 
-Factory and coding agents must read the complete set. Do not replace these
-files with a summary:
+The sole semantic authority is the pinned in-repository copy:
 
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\01-research-and-current-state.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\02-architecture.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\03-schema.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\04-database-contracts-and-security.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\05-coordination-and-long-running-cases.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\06-compatibility-and-migration.md`
-- `C:\cogit\cogit-core\docs\proposals\012-agent-db\07-packaging-and-roadmap.md`
+- [`docs/normative/agent.db -- full spec.md`](docs/normative/agent.db%20--%20full%20spec.md),
+  version 1.1, consolidated 2026-08-25.
+
+Its origin is
+`C:\cogit\cogit-core\docs\proposals\012-agent-db\agent.db -- full spec.md`
+at documentation commit `22f2d479`. `docs/normative-manifest.json` records the
+origin and SHA-256 checksum, and `pnpm check:normative` verifies the local copy.
 
 Slice A execution constraints live in `init-slice-a.md`.
 
-Readable in-repo copies (same bytes as the paths above) live under
-`docs/normative/`. Use them when the cogit-core tree is outside the
-sandbox. They do not replace the normative originals.
+The older `docs/normative/012-agent-db.md` and
+`docs/normative/012-agent-db/01-07*.md` files remain only as historical
+implementation and provenance inputs. They do not override the consolidated
+specification.
 
-Slice A traceability lives in `docs/normative-index.md`. The exact ten-role
-contract is `docs/db/role-matrix.json`. Factory plans that used
-`agentdb_deploy` or a merged `agentdb_queue` are superseded.
+Authority and Slice A traceability live in `docs/normative-index.md`. The exact
+Stage 0 ten-role subset is pinned by `init-slice-a.md` and
+`docs/db/role-matrix.json`. Factory plans that used `agentdb_deploy` or a merged
+`agentdb_queue` are superseded.
 
 ## First run
 

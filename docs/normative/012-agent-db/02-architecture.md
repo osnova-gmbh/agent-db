@@ -1,6 +1,11 @@
 # AgentDb Architecture
 
-**Status:** Normative target architecture for [Proposal 012](../012-agent-db.md)
+> [!IMPORTANT]
+> **Historical implementation/provenance input — superseded.**
+> The [AgentDb Canonical Specification](../agent.db%20--%20full%20spec.md) is
+> the sole normative semantic authority.
+
+**Status:** Historical architecture input
 
 ---
 
