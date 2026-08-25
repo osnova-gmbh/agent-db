@@ -470,7 +470,13 @@ jobs:
   generate:
     name: Build implementation with Codex
     needs: [context, spec]
-    if: needs.spec.outputs.proceed == 'true'
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.spec.result == 'success' &&
+        needs.spec.outputs.proceed == 'true'
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -566,6 +572,12 @@ jobs:
   validate:
     name: Validate candidate without write credentials
     needs: [generate, evaluate]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.generate.result == 'success' &&
+        needs.evaluate.result == 'success'
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -630,6 +642,13 @@ jobs:
   evaluate:
     name: Evaluate candidate with Codex
     needs: [context, spec, generate]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.spec.result == 'success' &&
+        needs.generate.result == 'success'
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -686,6 +705,15 @@ jobs:
   scenario:
     name: Prepare behavioral acceptance scenario
     needs: [context, spec, generate, validate, evaluate]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.spec.result == 'success' &&
+        needs.generate.result == 'success' &&
+        needs.validate.result == 'success' &&
+        needs.evaluate.result == 'success'
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -765,7 +793,13 @@ jobs:
   scenario_test:
     name: Run behavioral scenario against built application
     needs: [generate, scenario]
-    if: needs.scenario.outputs.mode == 'browser'
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.generate.result == 'success' &&
+        needs.scenario.result == 'success' &&
+        needs.scenario.outputs.mode == 'browser'
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

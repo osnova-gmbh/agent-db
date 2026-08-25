@@ -51,7 +51,10 @@ test('a bounded specification stage sits between triage and implementation', () 
     workflow,
     /generate:\s+name: Build implementation with Codex\s+needs: \[context, spec\]/,
   );
-  assert.match(workflow, /if: needs\.spec\.outputs\.proceed == 'true'/);
+  assert.match(
+    workflow,
+    /generate:[\s\S]+?needs\.spec\.outputs\.proceed == 'true'[\s\S]+?runs-on:/,
+  );
 
   // The spec is read-only, grounded, and downstream stages consume it.
   assert.match(workflow, /Specify with Codex[\s\S]+?permission-profile: ['"]:read-only['"]/);
@@ -76,6 +79,12 @@ test('the approval gate holds at spec and the conversation re-specs', () => {
   assert.match(workflow, /"\/approve"\|"\/approve "\*\)/);
   assert.match(workflow, /needs\.context\.outputs\.approve_requested == 'true'/);
   assert.match(workflow, /remove-label "factory:approve"/);
+  for (const stage of ['generate', 'evaluate', 'validate', 'scenario', 'scenario_test']) {
+    assert.match(
+      workflow,
+      new RegExp(`${stage}:\\s+[\\s\\S]+?if: >-\\s+\\$\\{\\{\\s+!cancelled\\(\\)`),
+    );
+  }
   // A spec with unresolved questions parks the issue instead of building.
   assert.match(workflow, /add-label "factory:needs-info"/);
 });
