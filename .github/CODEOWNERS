@@ -1,0 +1,19 @@
+# Canonical authority and scheduler control plane
+/docs/normative/                                                          @dhosno
+/docs/normative-manifest.json                                             @dhosno
+/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json  @dhosno
+/docs/sprints/001-agent-db-canonical-implementation/state.json            @dhosno
+/.github/workflows/                                                       @dhosno
+
+# Migrations, contracts, schemas, and canonical fixtures
+/migrations/                                                              @dhosno
+/contracts/                                                               @dhosno
+/packages/*/contracts/                                                    @dhosno
+/packages/*/src/generated/                                                @dhosno
+/packages/*/openapi/                                                      @dhosno
+/packages/*/schemas/                                                      @dhosno
+/.github/codex/schemas/                                                   @dhosno
+/fixtures/                                                                @dhosno
+/packages/*/fixtures/                                                     @dhosno
+/scripts/factory/fixtures/                                                @dhosno
+/scripts/sprint-dag/fixtures/                                             @dhosno
