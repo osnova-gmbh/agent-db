@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
+**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-060`](g-060-execute-a-canary-tenant-cutover-and-observe-the-configured-reconciliatio.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§33.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

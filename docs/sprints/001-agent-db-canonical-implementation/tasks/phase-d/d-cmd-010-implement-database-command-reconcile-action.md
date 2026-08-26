@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-034`](d-034-implement-begin-action-reconciliation-with-its-own-fenced-attempt.md)  
+**Dependencies:** [`D-034`](d-034-implement-begin-action-reconciliation-with-its-own-fenced-attempt.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-035`](d-035-implement-reconcile-action-for-applied-success-applied-failure-not-appli.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§17.3, 23.7; §17; §23.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

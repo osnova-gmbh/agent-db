@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`B-084`](../phase-b/b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-API-005`](../phase-b/b-api-005-implement-publication-resources.md), [`B-API-006`](../phase-b/b-api-006-implement-installation-deployment-pool-and-worker-resources.md), [`B-CMD-034`](../phase-b/b-cmd-034-implement-publication-lifecycle-commands.md), [`B-CMD-035`](../phase-b/b-cmd-035-implement-installation-deployment-pool-and-worker-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.4-7.6, 21.1-21.3, 23.2, and 24.2-24.5
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

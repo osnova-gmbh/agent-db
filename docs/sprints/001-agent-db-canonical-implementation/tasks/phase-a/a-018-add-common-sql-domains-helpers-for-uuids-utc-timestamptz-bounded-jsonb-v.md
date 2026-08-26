@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md)  
+**Dependencies:** [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-028`](a-028-implement-reusable-audit-timestamp-handling-without-hidden-business-writ.md), [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-094`](a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md), [`A-DB-002`](a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md), [`A-DB-031`](a-db-031-implement-canonical-schema-object-classification-profiles-versioned-data.md), [`A-DB-033`](a-db-033-implement-canonical-schema-object-retention-profiles-versioned-retention.md), [`A-DB-039`](a-db-039-implement-canonical-schema-object-modules-installed-signed-modules.md), [`A-DB-042`](a-db-042-implement-canonical-schema-object-schema-catalog-agent-facing-schema-sem.md)  
 **Canonical source:** `§§20.1, 32`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

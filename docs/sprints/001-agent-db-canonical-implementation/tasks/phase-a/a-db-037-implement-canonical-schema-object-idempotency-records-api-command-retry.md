@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-079`](a-079-create-idempotency-records-keyed-by-tenant-principal-operation-and-key.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§21.4; §20.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

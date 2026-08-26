@@ -5,7 +5,9 @@
 **Kind:** `api-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-019`](c-019-implement-record-decision-and-supersession.md)  
+**Dependencies:** [`C-019`](c-019-implement-record-decision-and-supersession.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Canonical source:** [AgentDb Canonical Specification 1.1](../../../../normative/agent.db%20--%20full%20spec.md), especially §§10, 14–16, 23.4–23.8, and 34 Stage 4
 
 ## Objective

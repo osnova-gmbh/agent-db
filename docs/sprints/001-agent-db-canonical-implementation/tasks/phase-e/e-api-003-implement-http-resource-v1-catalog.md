@@ -5,7 +5,9 @@
 **Kind:** `api-resource`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
+**Dependencies:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

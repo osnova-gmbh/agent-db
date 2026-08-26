@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`B-048`](../phase-b/b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`D-025`](../phase-d/d-025-enforce-provider-account-operation-idempotency-effect-uniqueness-across.md), [`B-DB-025`](../phase-b/b-db-025-implement-accepted-entitlement-and-quota-policy-snapshots.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  
 **Canonical source:** `§27.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

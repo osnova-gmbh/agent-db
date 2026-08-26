@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md), [`A-011`](a-011-add-strict-configuration-loading-and-startup-secret-validation-for-every.md)  
+**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md), [`A-011`](a-011-add-strict-configuration-loading-and-startup-secret-validation-for-every.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`G-014`](../phase-g/g-014-implement-hosted-signed-short-lived-identity-assertion-verification-and.md)  
 **Canonical source:** `§§5.3, 22.1, FR-043`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

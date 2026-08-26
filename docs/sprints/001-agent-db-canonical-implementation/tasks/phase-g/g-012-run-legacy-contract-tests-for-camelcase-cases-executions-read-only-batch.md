@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)  
+**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-FR-046`](g-fr-046-trace-and-prove-fr-046-preserve-compatible-cogit-sdk-serialization-and-l.md)  
 **Canonical source:** `§33.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

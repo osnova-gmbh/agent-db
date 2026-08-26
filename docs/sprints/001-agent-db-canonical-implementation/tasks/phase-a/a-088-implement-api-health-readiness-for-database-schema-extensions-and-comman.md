@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md), [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-090`](a-090-add-standalone-restart-smoke-tests-for-database-api-coordinator-and-gene.md)  
 **Canonical source:** `§29.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

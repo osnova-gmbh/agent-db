@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)  
+**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-021`](a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)  
 **Canonical source:** `§§22.2, 22.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

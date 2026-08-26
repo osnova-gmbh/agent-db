@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)  
+**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-018`](d-018-implement-record-compiled-context.md), [`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-054`](d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md), [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-API-001`](d-api-001-implement-http-resource-v1-context-items.md), [`D-CMD-002`](d-cmd-002-implement-database-command-record-compiled-context.md), [`D-QA-009`](d-qa-009-verify-trace-retrieval-identifies-exact-agent-model-tool-policy-context.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md), [`G-003`](../phase-g/g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md)  
 **Canonical source:** `§13.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

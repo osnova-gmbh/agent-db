@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md)–[`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)  
+**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md)–[`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-075`](b-075-test-replacement-heartbeat-park-and-settlement-crash-boundaries.md)  
 **Canonical source:** `§33.5`; canonical lines 3525–3526  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

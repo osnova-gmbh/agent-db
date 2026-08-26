@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md)  
+**Dependencies:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§7.1, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

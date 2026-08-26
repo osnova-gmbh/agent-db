@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md)–[`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)  
+**Dependencies:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md)–[`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
 **Canonical source:** `§§33.3, 34 Phase C`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

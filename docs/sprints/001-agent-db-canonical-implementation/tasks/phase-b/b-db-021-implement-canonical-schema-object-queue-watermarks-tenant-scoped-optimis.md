@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`A-024`](../phase-a/a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`A-024`](../phase-a/a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-078`](b-078-create-queue-watermarks-as-tenant-scoped-optimistic-cursors-with-stable.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§20.6; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

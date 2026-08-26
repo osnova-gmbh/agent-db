@@ -5,7 +5,9 @@
 **Kind:** `contract`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)  
+**Dependencies:** [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`B-067`](../phase-b/b-067-implement-the-python-runtime-adapter-for-claim-execution-recording-heart.md)  
 **Canonical source:** `§§5.5, 24`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

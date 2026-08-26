@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
+**Dependencies:** [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-018`](c-018-create-append-only-object-backed-decisions-with-authority-policy-evidenc.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.3; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

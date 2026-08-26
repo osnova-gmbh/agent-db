@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-031`](g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md), [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)  
+**Dependencies:** [`G-031`](g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md), [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-034`](g-034-verify-both-supported-factory-integration-profiles-against-the-same-cano.md)  
 **Canonical source:** `§27.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

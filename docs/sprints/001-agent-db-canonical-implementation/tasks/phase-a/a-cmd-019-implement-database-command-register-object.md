@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)  
+**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-061`](a-061-implement-protected-register-object-with-atomic-typed-row-creation.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§8.3, 23.1; §8; §23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

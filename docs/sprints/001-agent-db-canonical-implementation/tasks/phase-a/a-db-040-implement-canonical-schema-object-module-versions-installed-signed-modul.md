@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)  
+**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§18.2, 20.10; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

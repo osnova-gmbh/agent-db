@@ -11,6 +11,8 @@
 **Kind:** `module`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§§18.2, 34 Phase E`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

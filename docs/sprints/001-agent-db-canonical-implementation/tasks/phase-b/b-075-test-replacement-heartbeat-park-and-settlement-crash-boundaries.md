@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md)–[`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)  
+**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md)–[`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§33.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

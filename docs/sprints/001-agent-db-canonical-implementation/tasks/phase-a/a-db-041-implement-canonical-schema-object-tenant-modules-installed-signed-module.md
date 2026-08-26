@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-101`](a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§18.2, 20.10; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
+**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)  
 **Canonical source:** `§33.9`; canonical lines 3607–3608  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

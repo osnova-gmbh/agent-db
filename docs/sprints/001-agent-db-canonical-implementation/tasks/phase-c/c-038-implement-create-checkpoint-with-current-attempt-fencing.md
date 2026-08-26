@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
+**Dependencies:** [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`C-040`](c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md), [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§23.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

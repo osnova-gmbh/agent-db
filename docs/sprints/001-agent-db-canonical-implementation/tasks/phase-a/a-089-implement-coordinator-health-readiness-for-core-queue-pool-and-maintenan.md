@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-017`](a-017-split-api-and-coordinator-core-queue-credentials-and-connection-pools.md), [`A-080`](a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
+**Dependencies:** [`A-017`](a-017-split-api-and-coordinator-core-queue-credentials-and-connection-pools.md), [`A-080`](a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-090`](a-090-add-standalone-restart-smoke-tests-for-database-api-coordinator-and-gene.md)  
 **Canonical source:** `§29.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

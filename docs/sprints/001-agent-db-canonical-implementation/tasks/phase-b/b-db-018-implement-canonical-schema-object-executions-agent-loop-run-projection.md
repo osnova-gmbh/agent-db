@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`B-029`](b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`B-DB-023`](b-db-023-implement-publishers-definitions-and-immutable-agent-versions.md), [`B-DB-024`](b-db-024-implement-installations-deployments-pools-and-worker-identities.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§12.1; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

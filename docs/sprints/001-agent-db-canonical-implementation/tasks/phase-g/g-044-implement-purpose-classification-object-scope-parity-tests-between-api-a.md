@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `yes`  
 **Status:** `ready when selected` and dependencies are complete  
-**Dependencies:** [`G-043`](g-043-implement-optional-direct-sql-principal-mapping-to-security-barrier-view.md)  
+**Dependencies:** [`G-043`](g-043-implement-optional-direct-sql-principal-mapping-to-security-barrier-view.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§22.6, 33.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-028`](b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md), [`A-081`](../phase-a/a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md), [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.4, 21.3-21.4, 21.8, 25.3, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

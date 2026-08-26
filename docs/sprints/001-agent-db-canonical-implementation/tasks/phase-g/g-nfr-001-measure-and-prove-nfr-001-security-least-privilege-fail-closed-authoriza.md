@@ -8,7 +8,9 @@
 **Canonical stage:** `1`
 **Profile:** `baseline`
 **Gate:** `A-106`
-**Dependencies:** [`A-021`](../phase-a/a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md), [`A-106`](../phase-a/a-106-run-and-record-the-phase-a-gate.md)
+**Dependencies:** [`A-021`](../phase-a/a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Canonical source:** AgentDb specification `1.1`, `§32`, `NFR-001`
 
 ## Canonical obligation

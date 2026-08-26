@@ -12,6 +12,8 @@
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-004`](f-004-create-immutable-schema-change-revisions-with-base-versions-checksums-de.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-DB-002`](f-db-002-implement-canonical-schema-object-schema-change-revisions-immutable-prop.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

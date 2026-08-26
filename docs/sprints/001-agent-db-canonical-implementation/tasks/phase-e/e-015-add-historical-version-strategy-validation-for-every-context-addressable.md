@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`D-021`](../phase-d/d-021-add-module-historical-strategy-registration-and-historical-version-unava.md)  
+**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`D-021`](../phase-d/d-021-add-module-historical-strategy-registration-and-historical-version-unava.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§§13.6, 18.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)  
+**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-API-001`](c-api-001-implement-http-resource-v1-communications.md), [`C-CMD-006`](c-cmd-006-implement-database-command-request-attention.md), [`C-CMD-007`](c-cmd-007-implement-database-command-resolve-attention.md), [`C-CMD-009`](c-cmd-009-implement-database-command-create-handoff.md), [`C-CMD-010`](c-cmd-010-implement-database-command-accept-handoff.md), [`C-CMD-011`](c-cmd-011-implement-database-command-reject-handoff.md), [`C-CMD-012`](c-cmd-012-implement-database-command-create-proposal.md), [`C-CMD-013`](c-cmd-013-implement-database-command-revise-proposal.md), [`C-CMD-014`](c-cmd-014-implement-database-command-submit-proposal.md), [`C-CMD-015`](c-cmd-015-implement-database-command-request-proposal-revision.md), [`C-CMD-016`](c-cmd-016-implement-database-command-accept-proposal.md), [`C-CMD-017`](c-cmd-017-implement-database-command-reject-proposal.md), [`C-CMD-018`](c-cmd-018-implement-database-command-withdraw-proposal.md), [`C-CMD-019`](c-cmd-019-implement-database-command-record-communication.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§13.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

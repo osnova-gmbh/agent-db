@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `yes`  
 **Status:** `ready when selected` and dependencies are complete  
-**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`A-068`](../phase-a/a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md)  
+**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`A-068`](../phase-a/a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-044`](g-044-implement-purpose-classification-object-scope-parity-tests-between-api-a.md)  
 **Canonical source:** `§22.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

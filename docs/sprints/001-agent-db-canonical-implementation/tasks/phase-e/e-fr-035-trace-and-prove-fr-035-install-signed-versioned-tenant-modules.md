@@ -9,7 +9,9 @@
 **Phase:** Canonical Stage 6 trace
 **Kind:** `executable-trace`
 **Status:** `ready when dependencies are complete`
-**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`F-034`](../phase-f/f-034-run-and-record-the-phase-f-gate.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-035`
 
 ## Canonical obligation

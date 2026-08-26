@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-005`](../phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`B-036`](../phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)  
+**Dependencies:** [`B-005`](../phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`B-036`](../phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-053`](d-053-test-concurrent-case-execution-ordering-canonical-encoding-multi-stream.md)  
 **Canonical source:** `§33.4`; canonical lines 3506–3507  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -10,6 +10,8 @@
 **Kind:** `verification`
 **Status:** `ready` when the Stage 5 gate is complete
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-034`](../phase-f/f-034-run-and-record-the-phase-f-gate.md)
 **Canonical source:** `§§18.8, 20.10–20.11, 30, 34 Stage 6`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

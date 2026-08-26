@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-058`](../phase-a/a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
+**Dependencies:** [`A-058`](../phase-a/a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-028`](c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§15.2; §20.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

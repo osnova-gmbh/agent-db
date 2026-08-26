@@ -12,6 +12,8 @@
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`F-029`](f-029-add-schema-change-request-revision-validation-approval-routes.md), [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md), [`F-CMD-004`](f-cmd-004-implement-database-command-approve-schema-revision.md), [`F-QA-005`](f-qa-005-verify-approved-immutable-revisions-alone-can-be-executed.md), [`F-QA-006`](f-qa-006-verify-base-schema-catalog-drift-invalidates-validation-and-approval-bef.md), [`F-QA-007`](f-qa-007-verify-concurrent-revisions-serialize-safely.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§23.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

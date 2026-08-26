@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
+**Dependencies:** [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.5; §12`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

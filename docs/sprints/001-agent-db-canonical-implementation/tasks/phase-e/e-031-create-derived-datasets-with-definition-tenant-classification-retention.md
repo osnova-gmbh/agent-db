@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md), [`E-040`](e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md), [`E-044`](e-044-add-optional-analytics-only-automated-derived-dataset-design.md), [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-DB-008`](e-db-008-implement-canonical-schema-object-dataset-builds-watermark-lineage-and-r.md)  
 **Canonical source:** `§19.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-091`](a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-FR-042`](../phase-g/g-fr-042-trace-and-prove-fr-042-enforce-forced-rls-on-every-shared-tenant-table.md)  
 **Canonical source:** `§§22, 33.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

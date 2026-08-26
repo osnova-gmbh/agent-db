@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-029`](d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md)  
+**Dependencies:** [`D-029`](d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-030`](d-030-implement-begin-action-attempt-with-full-revalidation-fenced-token-curre.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§17.3, 23.7; §17; §23.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

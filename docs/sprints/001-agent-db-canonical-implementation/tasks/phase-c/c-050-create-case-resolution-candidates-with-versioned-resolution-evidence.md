@@ -5,7 +5,9 @@
 **Kind:** `schema`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-049`](c-049-create-case-intakes-with-immutable-receipt-and-processing-identity.md)  
+**Dependencies:** [`C-049`](c-049-create-case-intakes-with-immutable-receipt-and-processing-identity.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Canonical source:** [AgentDb Canonical Specification 1.1](../../../../normative/agent.db%20--%20full%20spec.md), especially §§10, 14–16, 23.4–23.8, and 34 Stage 4
 
 ## Objective

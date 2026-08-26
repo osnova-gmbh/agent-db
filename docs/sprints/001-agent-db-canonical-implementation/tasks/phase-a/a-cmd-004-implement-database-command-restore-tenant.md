@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)  
+**Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-038`](a-038-implement-restore-tenant-with-higher-source-revision-retained-data-proof.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§7.1; §23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

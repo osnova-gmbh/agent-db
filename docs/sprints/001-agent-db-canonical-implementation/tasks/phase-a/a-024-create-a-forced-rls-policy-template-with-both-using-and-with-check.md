@@ -5,7 +5,9 @@
 **Kind:** `schema`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-023`](a-023-create-leak-safe-request-context-helper-functions-for-rls-policies.md)  
+**Dependencies:** [`A-023`](a-023-create-leak-safe-request-context-helper-functions-for-rls-policies.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-025`](a-025-add-a-migration-assertion-that-every-shared-tenant-table-has-direct-tena.md), [`A-029`](a-029-add-a-tenant-negative-database-test-harness-that-runs-every-query-and-co.md), [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-077`](a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`A-078`](a-078-create-outbox-messages-with-stable-message-id-destination-payload-artifa.md), [`A-079`](a-079-create-idempotency-records-keyed-by-tenant-principal-operation-and-key.md), [`A-092`](a-092-implement-explicit-read-policies-for-platform-global-catalog-rows-and-te.md), [`A-DB-002`](a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md), [`A-DB-035`](a-db-035-implement-canonical-schema-object-inbox-messages-inbound-deduplication.md), [`A-DB-036`](a-db-036-implement-canonical-schema-object-outbox-messages-transactional-publicat.md), [`A-DB-037`](a-db-037-implement-canonical-schema-object-idempotency-records-api-command-retry.md), [`B-078`](../phase-b/b-078-create-queue-watermarks-as-tenant-scoped-optimistic-cursors-with-stable.md), [`B-DB-021`](../phase-b/b-db-021-implement-canonical-schema-object-queue-watermarks-tenant-scoped-optimis.md)  
 **Canonical source:** `§22.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

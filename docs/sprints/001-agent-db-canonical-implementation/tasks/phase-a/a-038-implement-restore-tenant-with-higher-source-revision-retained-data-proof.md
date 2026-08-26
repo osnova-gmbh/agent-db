@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)  
+**Dependencies:** [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-FR-001`](a-fr-001-trace-and-prove-fr-001-register-suspend-restore-and-tombstone-tenants-id.md), [`G-016`](../phase-g/g-016-implement-explicit-higher-revision-hosted-identity-restore.md)  
 **Canonical source:** `§7.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

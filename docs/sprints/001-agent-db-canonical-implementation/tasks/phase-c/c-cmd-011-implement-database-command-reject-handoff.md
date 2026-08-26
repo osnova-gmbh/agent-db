@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.6; §14`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

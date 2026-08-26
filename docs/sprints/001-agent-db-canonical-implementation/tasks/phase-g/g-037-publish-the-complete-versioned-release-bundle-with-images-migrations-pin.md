@@ -5,7 +5,9 @@
 **Kind:** `operations`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
+**Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-038`](g-038-add-standalone-hosted-shared-local-single-tenant-and-regulated-dedicated.md), [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-055`](g-055-implement-metrics-traces-for-api-auth-denial-queue-attempts-outbox-inbox.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§28.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

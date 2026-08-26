@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-054`](a-054-implement-grant-capability-and-revoke-capability.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 21.1-21.3, 22.4, 23.1, and 24.4
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-044`](a-044-implement-atomic-replace-default-workspace.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md), [`A-098`](a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`A-CMD-005`](a-cmd-005-implement-database-command-replace-default-workspace.md), [`A-CMD-017`](a-cmd-017-implement-database-command-create-workspace.md), [`A-CMD-018`](a-cmd-018-implement-database-command-transition-workspace.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md), [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md)  
 **Canonical source:** `§7.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

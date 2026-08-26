@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-011`](c-011-create-signal-types-and-immutable-signal-type-versions.md)  
+**Dependencies:** [`C-011`](c-011-create-signal-types-and-immutable-signal-type-versions.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.2; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

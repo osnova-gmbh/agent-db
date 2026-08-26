@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

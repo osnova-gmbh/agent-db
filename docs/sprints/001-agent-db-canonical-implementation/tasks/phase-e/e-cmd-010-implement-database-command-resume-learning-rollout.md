@@ -11,6 +11,8 @@
 **Kind:** `command-leaf`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.4; §19; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

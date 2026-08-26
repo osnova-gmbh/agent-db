@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-050`](g-050-reconcile-in-flight-actions-queue-dispatch-inbox-outbox-object-store-has.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
+**Dependencies:** [`G-050`](g-050-reconcile-in-flight-actions-queue-dispatch-inbox-outbox-object-store-has.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-QA-026`](g-qa-026-verify-backup-restore-reconstructs-db-object-store-references-and-queue.md), [`G-QA-027`](g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md), [`G-QA-028`](g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md), [`G-QA-029`](g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)  
 **Canonical source:** `§29.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

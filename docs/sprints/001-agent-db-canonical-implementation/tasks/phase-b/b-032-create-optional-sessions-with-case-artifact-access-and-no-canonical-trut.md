@@ -6,6 +6,8 @@
 **Optional:** `yes`
 **Status:** `blocked until every required leaf is complete`
 **Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-087`](b-087-integrate-object-backed-runs-and-exclusive-run-access-grants.md), [`B-DB-019`](b-db-019-implement-canonical-schema-object-sessions-optional-conversational-conti.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** -
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 12.2, 22.4, 24.5, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

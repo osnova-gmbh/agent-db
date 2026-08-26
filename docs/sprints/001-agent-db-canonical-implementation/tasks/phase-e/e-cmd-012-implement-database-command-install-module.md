@@ -11,6 +11,8 @@
 **Kind:** `command-leaf`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`A-019`](../phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-010`](e-010-implement-idempotent-install-module.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§18.2, 23.8; §18.2; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

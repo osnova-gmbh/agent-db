@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)–[`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)  
+**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)–[`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-044`](c-044-test-proposal-immutability-revision-competing-version-closure-and-superv.md)  
 **Canonical source:** `§33.8`; canonical lines 3585–3586  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

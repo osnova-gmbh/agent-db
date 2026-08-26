@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-007`](a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
+**Dependencies:** [`A-007`](a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
 **Canonical source:** `§§28.1, 28.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

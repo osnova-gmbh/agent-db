@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-001`](../phase-d/d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md), [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
+**Dependencies:** [`D-001`](../phase-d/d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md), [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-061`](g-061-complete-an-independent-least-privilege-rls-security-definer-secret-clas.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§22.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

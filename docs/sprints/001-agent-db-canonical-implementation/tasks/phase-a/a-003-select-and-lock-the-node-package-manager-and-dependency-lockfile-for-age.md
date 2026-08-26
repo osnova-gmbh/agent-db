@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-001`](a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)  
+**Dependencies:** [`A-001`](a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md), [`A-084`](a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
 **Canonical source:** `§§28.1, 32 NFR-010`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

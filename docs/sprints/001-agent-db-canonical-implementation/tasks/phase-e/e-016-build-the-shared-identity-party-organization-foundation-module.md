@@ -11,6 +11,8 @@
 **Kind:** `module`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-013`](e-013-add-module-lint-rules-for-typed-columns-pks-natural-keys-fks-tenant-keys.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-017`](e-017-build-the-contact-and-address-module-on-the-shared-foundation.md), [`E-018`](e-018-build-the-optional-product-catalog-module.md), [`E-020`](e-020-build-the-optional-invoicing-payment-module.md), [`E-021`](e-021-build-the-optional-project-deliverable-module.md), [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§18.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

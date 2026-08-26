@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`C-046`](../phase-c/c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md), [`E-028`](../phase-e/e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md), [`G-033`](../phase-g/g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
 **Canonical source:** `§7.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

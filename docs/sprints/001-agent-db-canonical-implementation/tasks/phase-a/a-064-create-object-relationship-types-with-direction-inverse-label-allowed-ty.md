@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
+**Dependencies:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md), [`A-068`](a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md), [`A-DB-022`](a-db-022-implement-canonical-schema-object-object-relationships-temporal-object-g.md), [`E-003`](../phase-e/e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md)  
 **Canonical source:** `§8.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

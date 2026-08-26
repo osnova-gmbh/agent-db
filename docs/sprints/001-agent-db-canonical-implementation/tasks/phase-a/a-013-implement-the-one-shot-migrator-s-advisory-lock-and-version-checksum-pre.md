@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md), [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md), [`A-019`](a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md)  
 **Canonical source:** `§§21.2, 28.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

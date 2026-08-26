@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`A-064`](../phase-a/a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`C-011`](../phase-c/c-011-create-signal-types-and-immutable-signal-type-versions.md), [`C-029`](../phase-c/c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md)  
+**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`A-064`](../phase-a/a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`C-011`](../phase-c/c-011-create-signal-types-and-immutable-signal-type-versions.md), [`C-029`](../phase-c/c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md)  
 **Canonical source:** `§18.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

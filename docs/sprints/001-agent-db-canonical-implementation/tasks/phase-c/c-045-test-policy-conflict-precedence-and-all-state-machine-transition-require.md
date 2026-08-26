@@ -5,7 +5,9 @@
 **Kind:** `test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)–[`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)  
+**Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)–[`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
 **Canonical source:** `§§15, 16`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-046`](c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md)  
+**Dependencies:** [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-046`](c-046-implement-one-shared-tenant-bound-ingress-resolver-for-email-upload-api.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md)  
 **Canonical source:** `§33.3`; canonical lines 3494–3495  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

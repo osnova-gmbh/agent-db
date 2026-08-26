@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-027`](../phase-b/b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)–[`B-029`](../phase-b/b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md)  
+**Dependencies:** [`B-027`](../phase-b/b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)–[`B-029`](../phase-b/b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-006`](g-006-retain-exact-legacy-kernel-routes-through-canonical-commands-queries.md), [`G-009`](g-009-implement-constrained-legacy-check-batch-find-or-create-claim-release-co.md), [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  
 **Canonical source:** `§24.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

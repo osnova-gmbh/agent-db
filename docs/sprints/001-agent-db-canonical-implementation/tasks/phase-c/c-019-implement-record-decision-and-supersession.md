@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-018`](c-018-create-append-only-object-backed-decisions-with-authority-policy-evidenc.md)  
+**Dependencies:** [`C-018`](c-018-create-append-only-object-backed-decisions-with-authority-policy-evidenc.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-026`](c-026-implement-request-revision-accept-and-reject-proposal-commands.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-029`](../phase-d/d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md), [`E-036`](../phase-e/e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-CMD-001`](../phase-e/e-cmd-001-implement-database-command-propose-learning.md), [`E-CMD-002`](../phase-e/e-cmd-002-implement-database-command-request-learning-review.md), [`E-CMD-003`](../phase-e/e-cmd-003-implement-database-command-accept-learning.md), [`E-CMD-004`](../phase-e/e-cmd-004-implement-database-command-reject-learning.md), [`E-CMD-005`](../phase-e/e-cmd-005-implement-database-command-supersede-learning.md), [`F-019`](../phase-f/f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`F-CMD-004`](../phase-f/f-cmd-004-implement-database-command-approve-schema-revision.md), [`G-041`](../phase-g/g-041-create-access-requests-and-object-backed-temporary-grants.md), [`G-051`](../phase-g/g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`G-DB-001`](../phase-g/g-db-001-implement-canonical-schema-object-access-requests-purpose-bound-requests.md), [`G-DB-002`](../phase-g/g-db-002-implement-canonical-schema-object-temporary-grants-approved-expiring-lea.md)  
 **Canonical source:** `§23.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

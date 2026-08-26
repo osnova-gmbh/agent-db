@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-006`](c-006-create-durable-one-occurrence-timers.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md), [`B-044`](../phase-b/b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md)  
+**Dependencies:** [`C-006`](c-006-create-durable-one-occurrence-timers.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md), [`B-044`](../phase-b/b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§§14.1, 21.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

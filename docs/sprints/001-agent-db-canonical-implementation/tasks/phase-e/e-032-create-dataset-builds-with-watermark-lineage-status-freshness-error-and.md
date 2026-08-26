@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-033`](e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md), [`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-045`](e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md), [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-API-006`](e-api-006-implement-http-resource-v1-experiments.md)  
 **Canonical source:** `§19.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-001`](c-001-implement-wait-condition-lifecycle-behavior-over-the-foundational-wait-c.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
+**Dependencies:** [`C-001`](c-001-implement-wait-condition-lifecycle-behavior-over-the-foundational-wait-c.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md), [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)  
 **Canonical source:** `§23.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

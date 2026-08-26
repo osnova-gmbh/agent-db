@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-094`](a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md)  
+**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-094`](a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-098`](a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md), [`A-DB-004`](a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md), [`A-DB-043`](a-db-043-implement-canonical-schema-object-column-catalog-agent-facing-field-sema.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§20.8, 22.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

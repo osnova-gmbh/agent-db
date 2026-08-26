@@ -8,7 +8,9 @@
 **Canonical stage:** `2`
 **Profile:** `baseline`
 **Gate:** `B-083`
-**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`B-083`](b-083-run-and-record-the-phase-b-gate.md)
+**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-021`
 
 ## Canonical obligation

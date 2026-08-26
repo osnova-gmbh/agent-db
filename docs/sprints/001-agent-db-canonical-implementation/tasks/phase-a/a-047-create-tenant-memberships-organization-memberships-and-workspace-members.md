@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
+**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-068`](a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md), [`A-FR-002`](a-fr-002-trace-and-prove-fr-002-represent-organization-hierarchy-and-scoped-membe.md)  
 **Canonical source:** `§7.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

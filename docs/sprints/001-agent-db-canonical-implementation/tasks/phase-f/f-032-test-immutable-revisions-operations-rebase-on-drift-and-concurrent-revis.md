@@ -12,6 +12,8 @@
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

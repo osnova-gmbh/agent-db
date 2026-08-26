@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)  
+**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md), [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-CMD-015`](a-cmd-015-implement-database-command-create-organization.md), [`A-CMD-016`](a-cmd-016-implement-database-command-transition-organization.md), [`A-CMD-017`](a-cmd-017-implement-database-command-create-workspace.md), [`A-CMD-018`](a-cmd-018-implement-database-command-transition-workspace.md)  
 **Canonical source:** `§8.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

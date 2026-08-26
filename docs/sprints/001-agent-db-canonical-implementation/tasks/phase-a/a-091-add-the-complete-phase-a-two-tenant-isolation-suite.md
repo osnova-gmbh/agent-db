@@ -8,6 +8,8 @@ Canonical stage: 0
 **Optional:** `no`
 **Status:** `ready` only after 001D materializes final membership and all effective prerequisites complete
 **Dependencies:** None; Stage 0 has no earlier gate
+**requiredLeaves:** ["A-001","A-002","A-003","A-004","A-005","A-006","A-007","A-008","A-009","A-010","A-011","A-012","A-013","A-014","A-015","A-016","A-017","A-018","A-019","A-020","A-084","A-085","A-088","A-089","A-090","A-NFR-010"]
+**gateMemberships:** []
 **Unlocks:** [`A-106`](a-106-run-and-record-the-phase-a-gate.md)
 **Canonical source:** `§34 Stage 0`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

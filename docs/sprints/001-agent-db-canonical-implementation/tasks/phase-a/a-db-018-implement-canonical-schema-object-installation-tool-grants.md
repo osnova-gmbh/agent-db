@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-DB-017`](a-db-017-implement-canonical-schema-object-tool-versions-tool-identity-and-immuta.md), [`B-DB-024`](../phase-b/b-db-024-implement-installations-deployments-pools-and-worker-identities.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-056`](a-056-create-installation-tool-grants-with-exact-version-scope-validity-quota-policy-and-revocation.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 17.4, 20.3, 21.3, 22.4, and 23
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

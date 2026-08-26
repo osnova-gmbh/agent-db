@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-021`](a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)  
+**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-021`](a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-023`](a-023-create-leak-safe-request-context-helper-functions-for-rls-policies.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`A-CMD-008`](a-cmd-008-implement-database-command-register-principal.md), [`A-CMD-009`](a-cmd-009-implement-database-command-transition-principal.md), [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md)  
 **Canonical source:** `§21.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

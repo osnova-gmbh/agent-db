@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-030`](c-030-spike-and-select-the-bounded-deterministic-policy-guard-expression-engin.md)  
+**Dependencies:** [`C-030`](c-030-spike-and-select-the-bounded-deterministic-policy-guard-expression-engin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md), [`C-034`](c-034-implement-state-machine-publication-and-deterministic-validation.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§15.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

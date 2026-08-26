@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked` until every required leaf is complete
 **Dependencies:** `A-069`, `A-DB-025`, `A-DB-048`, `A-DB-049`, `A-DB-050`, `A-DB-051`, `A-DB-052`
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** `A-071`, `A-072`, `A-074`, `A-076`, `A-API-005`, `A-CMD-022`, `A-CMD-024`, `A-API-001`, `A-API-002`, `A-API-003`, `A-API-004`, `A-API-006`, `A-DB-030`, `A-086`, `B-036`, `B-077`, `B-089`, `B-092`, `B-105`, `B-107`, `B-110`, `B-API-008`, `B-CMD-039`, `B-CMD-042`, `B-DB-028`, `B-DB-031`, `D-051`, `D-052`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§10.1–10.5, 20.5, 21.3, and 34 Stage 1
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

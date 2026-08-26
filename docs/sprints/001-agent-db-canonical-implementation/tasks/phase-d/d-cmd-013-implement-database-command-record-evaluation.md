@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)  
+**Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§19.3, 23.8; §19; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

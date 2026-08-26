@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)  
+**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md)  
 **Canonical source:** `§33.1`; canonical lines 3445–3445  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

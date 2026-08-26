@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-API-001`](e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](e-api-002-implement-http-resource-v1-learnings.md), [`E-FR-041`](e-fr-041-trace-and-prove-fr-041-store-learnings-as-governed-proposals-never-silen.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§19.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

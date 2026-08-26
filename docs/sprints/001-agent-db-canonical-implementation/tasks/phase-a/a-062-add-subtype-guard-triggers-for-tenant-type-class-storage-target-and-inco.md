@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-061`](a-061-implement-protected-register-object-with-atomic-typed-row-creation.md)  
+**Dependencies:** [`A-061`](a-061-implement-protected-register-object-with-atomic-typed-row-creation.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`B-003`](../phase-b/b-003-add-protected-case-subtype-constraints-and-one-transaction-object-case-r.md)  
 **Canonical source:** `§8.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

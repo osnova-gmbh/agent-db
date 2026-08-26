@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)–[`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)  
+**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)–[`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
 **Canonical source:** `§§21.2, 33.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

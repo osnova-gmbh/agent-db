@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
+**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-093`](a-093-add-immutable-event-attribution-correction-audit-and-migration-checksum.md)  
 **Canonical source:** `§22.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

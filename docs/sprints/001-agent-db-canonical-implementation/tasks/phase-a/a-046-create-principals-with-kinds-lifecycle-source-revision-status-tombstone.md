@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-048`](a-048-create-teams-and-team-memberships-with-tenant-preserving-constraints.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-CMD-008`](a-cmd-008-implement-database-command-register-principal.md), [`A-CMD-009`](a-cmd-009-implement-database-command-transition-principal.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md), [`A-DB-009`](a-db-009-implement-canonical-schema-object-teams-group-assignment.md), [`A-DB-010`](a-db-010-implement-canonical-schema-object-team-memberships-group-assignment.md), [`A-DB-014`](a-db-014-implement-canonical-schema-object-capabilities-namespaced-operation-capa.md), [`A-DB-015`](a-db-015-implement-canonical-schema-object-capability-grants-scoped-principal-age.md), [`B-012`](../phase-b/b-012-create-temporal-case-participants-with-canonical-roles-constraints-and-a.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-DB-003`](../phase-b/b-db-003-implement-canonical-schema-object-case-participants-normalized-actors-an.md)
 **Canonical source:** `§7.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

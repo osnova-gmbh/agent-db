@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md)  
+**Dependencies:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-037`](d-037-implement-signed-provider-callback-ingestion-through-inbox-and-unique-pr.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md), [`D-DB-016`](d-db-016-implement-canonical-schema-object-action-attempts-provider-dispatch-reco.md)  
 **Canonical source:** `§17.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

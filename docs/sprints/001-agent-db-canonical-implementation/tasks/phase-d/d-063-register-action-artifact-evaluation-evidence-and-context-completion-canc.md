@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-008`](../phase-b/b-008-implement-case-cancellation-core-semantics-for-dispatch-and-active-work.md), [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`D-024`](d-024-create-immutable-one-per-action-action-intents.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)  
+**Dependencies:** [`B-008`](../phase-b/b-008-implement-case-cancellation-core-semantics-for-dispatch-and-active-work.md), [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`D-024`](d-024-create-immutable-one-per-action-action-intents.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§§9.3, 9.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -8,7 +8,9 @@
 **Owning Stage gate:** `F-034`  
 **Kind:** `implementation`  
 **Status:** `ready` when Stage 5 is complete  
-**Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md)  
+**Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb Canonical Specification 1.1 §§18.8, 20.10–20.11, 30, 33.7, 34 Stage 6
 
 ## Objective

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§21.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`G-014`](g-014-implement-hosted-signed-short-lived-identity-assertion-verification-and.md)  
+**Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`G-014`](g-014-implement-hosted-signed-short-lived-identity-assertion-verification-and.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-016`](g-016-implement-explicit-higher-revision-hosted-identity-restore.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
 **Canonical source:** `§27.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

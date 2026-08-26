@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`D-058`](d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-062`](d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md), and is a required member of [`D-064`](d-064-run-and-record-the-phase-d-gate.md).
 **Canonical source:** `§26`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked until every required leaf is complete`
 **Dependencies:** [`B-044`](b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-045`](b-045-implement-the-queue-adapter-s-supported-send-operation.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.3-11.4, 21.3-21.4, 23.6, 25.3, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

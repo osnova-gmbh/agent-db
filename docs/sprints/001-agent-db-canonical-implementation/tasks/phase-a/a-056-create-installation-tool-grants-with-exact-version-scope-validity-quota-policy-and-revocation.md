@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked until every required leaf is complete`
 **Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`A-DB-018`](a-db-018-implement-canonical-schema-object-installation-tool-grants.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-DB-011`](../phase-b/b-db-011-implement-canonical-schema-object-tool-calls-normalized-tool-call-projec.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.4-7.6, 17.4, 20.3, 21.3, 22.4, and 23
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

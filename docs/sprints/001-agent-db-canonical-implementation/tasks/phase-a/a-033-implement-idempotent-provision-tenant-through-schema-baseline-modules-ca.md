@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-032`](a-032-implement-opaque-immutable-tenant-schema-name-generation.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-032`](a-032-implement-opaque-immutable-tenant-schema-name-generation.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md), [`A-CMD-002`](a-cmd-002-implement-database-command-activate-tenant.md)  
 **Canonical source:** `§§7.1, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

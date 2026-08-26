@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
+**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-055`](a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§17.4, 20.3; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

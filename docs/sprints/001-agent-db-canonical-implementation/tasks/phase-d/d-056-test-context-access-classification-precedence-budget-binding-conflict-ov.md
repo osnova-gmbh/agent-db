@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md)  
+**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§33.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

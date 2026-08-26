@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-028`](e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md), [`E-010`](e-010-implement-idempotent-install-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-030`](e-030-implement-batch-source-accepted-rejected-duplicate-reconciliation-and-ra.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md)  
 **Canonical source:** `§19.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

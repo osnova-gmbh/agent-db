@@ -5,7 +5,9 @@
 **Kind:** `verification`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-032`](g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`G-033`](g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
+**Dependencies:** [`G-032`](g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`G-033`](g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-035`](g-035-add-optional-derived-factory-repository-retrieval-and-process-mining-pro.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§27.5, 34 Phase G`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

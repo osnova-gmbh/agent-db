@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-CMD-036`](b-cmd-036-implement-entitlement-and-quota-snapshot-acceptance.md), [`B-095`](b-095-implement-external-control-plane-snapshot-adapter.md), [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-086`](b-086-integrate-entitlement-and-quota-policy-snapshots.md), [`B-104`](b-104-test-snapshot-revision-tombstone-and-offline-dispatch.md), [`B-API-013`](b-api-013-compose-the-stage-2-http-contract.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 5.3, 7.7, 8.7, 20.1, 20.3, 21.2, 21.5, 23.1, 23.3, 24.3-24.4, 27.5, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

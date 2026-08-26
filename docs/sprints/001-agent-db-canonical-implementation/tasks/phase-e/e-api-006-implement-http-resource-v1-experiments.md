@@ -11,6 +11,8 @@
 **Kind:** `api-resource`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`D-044`](../phase-d/d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-045`](e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md)  
 **Canonical source:** `§30; §24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

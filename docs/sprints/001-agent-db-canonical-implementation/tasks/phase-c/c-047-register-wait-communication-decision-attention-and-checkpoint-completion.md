@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-008`](../phase-b/b-008-implement-case-cancellation-core-semantics-for-dispatch-and-active-work.md), [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`B-080`](../phase-b/b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md), [`B-081`](../phase-b/b-081-create-the-foundational-checkpoints-schema-required-for-atomic-park-and.md), [`C-001`](c-001-implement-wait-condition-lifecycle-behavior-over-the-foundational-wait-c.md), [`C-013`](c-013-implement-bounded-normalizers-for-constraint-permission-policy-provider.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md)  
+**Dependencies:** [`B-008`](../phase-b/b-008-implement-case-cancellation-core-semantics-for-dispatch-and-active-work.md), [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`B-080`](../phase-b/b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md), [`B-081`](../phase-b/b-081-create-the-foundational-checkpoints-schema-required-for-atomic-park-and.md), [`C-001`](c-001-implement-wait-condition-lifecycle-behavior-over-the-foundational-wait-c.md), [`C-013`](c-013-implement-bounded-normalizers-for-constraint-permission-policy-provider.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md), [`D-063`](../phase-d/d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md)  
 **Canonical source:** `§§9.3, 9.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

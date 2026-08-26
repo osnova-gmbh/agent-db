@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-078`](a-078-create-outbox-messages-with-stable-message-id-destination-payload-artifa.md), [`A-080`](a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
+**Dependencies:** [`A-078`](a-078-create-outbox-messages-with-stable-message-id-destination-payload-artifa.md), [`A-080`](a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`B-006`](../phase-b/b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`B-044`](../phase-b/b-044-implement-deterministic-dispatch-creation-plus-outbox-publication-before.md), [`B-CMD-001`](../phase-b/b-cmd-001-implement-database-command-create-case.md)  
 **Canonical source:** `§21.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

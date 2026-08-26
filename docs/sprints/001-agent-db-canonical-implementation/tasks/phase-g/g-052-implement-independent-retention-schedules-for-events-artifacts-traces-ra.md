@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-051`](../phase-d/d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md)  
+**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-051`](../phase-d/d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§29.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

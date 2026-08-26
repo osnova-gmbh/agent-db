@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)  
+**Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§21.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

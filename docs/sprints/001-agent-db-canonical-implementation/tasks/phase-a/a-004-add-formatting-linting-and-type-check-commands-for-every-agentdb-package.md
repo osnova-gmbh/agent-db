@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-001`](a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)  
+**Dependencies:** [`A-001`](a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-005`](a-005-add-unit-database-integration-contract-and-end-to-end-ci-jobs.md)  
 **Canonical source:** `§32 NFR-010`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

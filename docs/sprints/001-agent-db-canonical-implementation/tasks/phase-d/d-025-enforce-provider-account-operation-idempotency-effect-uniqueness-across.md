@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md)  
+**Dependencies:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md), [`G-024`](../phase-g/g-024-implement-ai-org-as-an-execution-provider-adapter-using-canonical-work-a.md)  
 **Canonical source:** `§17.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

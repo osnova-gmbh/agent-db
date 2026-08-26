@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-101`](a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`A-104`](a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md)  
+**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-101`](a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`A-104`](a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md), [`A-106`](a-106-run-and-record-the-phase-a-gate.md), [`A-CMD-001`](a-cmd-001-implement-database-command-provision-tenant.md)  
 **Canonical source:** `§§7.1, 18.2, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

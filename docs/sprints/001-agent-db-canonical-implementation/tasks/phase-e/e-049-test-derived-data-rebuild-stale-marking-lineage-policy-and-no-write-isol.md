@@ -11,6 +11,8 @@
 **Kind:** `test`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)–[`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  
 **Canonical source:** `§§19.2, 34 Phase E`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

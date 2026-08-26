@@ -9,6 +9,8 @@
 **Profile:** `hosted`
 **Gate:** `G-072`
 **Dependencies:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-072`](../phase-g/g-072-run-and-record-the-phase-g-and-final-release-gate.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Canonical source:** AgentDb specification `1.1`, `§32`, `NFR-010`
 
 ## Canonical obligation

@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`C-049`](c-049-create-case-intakes-with-immutable-receipt-and-processing-identity.md), [`C-050`](c-050-create-case-resolution-candidates-with-versioned-resolution-evidence.md), [`C-052`](c-052-implement-explicit-case-intake-resolution-lifecycle.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md), [`C-048`](c-048-run-and-record-the-phase-c-gate.md), [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md)  
 **Canonical source:** `§10.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

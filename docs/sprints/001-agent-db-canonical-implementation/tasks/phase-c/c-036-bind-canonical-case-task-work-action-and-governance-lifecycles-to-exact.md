@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`B-007`](../phase-b/b-007-implement-the-canonical-case-status-transition-matrix-with-expected-vers.md), [`B-026`](../phase-b/b-026-implement-create-task-add-task-dependency-and-transition-task.md)  
+**Dependencies:** [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`B-007`](../phase-b/b-007-implement-the-canonical-case-status-transition-matrix-with-expected-vers.md), [`B-026`](../phase-b/b-026-implement-create-task-add-task-dependency-and-transition-task.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-FR-029`](c-fr-029-trace-and-prove-fr-029-enforce-versioned-state-machine-transitions.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-023`](../phase-d/d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`D-DB-013`](../phase-d/d-db-013-implement-canonical-schema-object-actions-external-effect-identity-and-c.md)  
 **Canonical source:** `§§15.4, 16`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

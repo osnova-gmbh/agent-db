@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** `D-052`, `D-065`, the 001S unified append implementation, `event_stream_heads`, and `run_event_stream`
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** `D-064`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§13.7, 17, 21, 23.7, 33.6–33.7, and 34 Stage 5
 

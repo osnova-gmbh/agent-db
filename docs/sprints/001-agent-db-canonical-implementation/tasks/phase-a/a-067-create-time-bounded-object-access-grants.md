@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
+**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-068`](a-068-implement-effective-object-access-queries-without-arbitrary-graph-reacha.md)  
 **Canonical source:** `§§8.4, 20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

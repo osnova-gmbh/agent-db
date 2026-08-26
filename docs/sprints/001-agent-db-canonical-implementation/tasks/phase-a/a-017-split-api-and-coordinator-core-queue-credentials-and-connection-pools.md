@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
+**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-089`](a-089-implement-coordinator-health-readiness-for-core-queue-pool-and-maintenan.md), [`B-038`](../phase-b/b-038-run-the-pg-boss-public-api-spike-for-deterministic-ids-fetch-touch-compl.md), [`G-FR-045`](../phase-g/g-fr-045-trace-and-prove-fr-045-keep-queue-core-migration-and-backup-credentials.md)  
 **Canonical source:** `§22.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

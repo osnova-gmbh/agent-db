@@ -5,7 +5,9 @@
 **Kind:** `verification`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
+**Dependencies:** [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§38`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

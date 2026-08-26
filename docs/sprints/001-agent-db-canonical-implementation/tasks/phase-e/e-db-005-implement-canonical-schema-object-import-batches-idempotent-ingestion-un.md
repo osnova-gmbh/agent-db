@@ -11,6 +11,8 @@
 **Kind:** `schema-leaf`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.1; §20.11`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

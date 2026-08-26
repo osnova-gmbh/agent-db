@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`E-026`](e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md)  
 **Canonical source:** `§19.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

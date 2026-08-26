@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked until every required leaf is complete`
 **Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-DB-016`](a-db-016-implement-canonical-schema-object-tools-tool-identity-and-immutable-mani.md), [`A-DB-017`](a-db-017-implement-canonical-schema-object-tool-versions-tool-identity-and-immuta.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-056`](a-056-create-installation-tool-grants-with-exact-version-scope-validity-quota-policy-and-revocation.md), [`D-024`](../phase-d/d-024-create-immutable-one-per-action-action-intents.md), [`D-043`](../phase-d/d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md), [`D-DB-014`](../phase-d/d-db-014-implement-canonical-schema-object-action-intents-immutable-provider-tool.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 17.4, 20.3, 21.3, and 22.4
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

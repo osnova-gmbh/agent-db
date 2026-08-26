@@ -9,6 +9,8 @@
 **Optional:** `no`<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)<br>
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** Phase 0 `001D` gate-membership materialization  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§§18.6, 18.8, 23.10, 33.8, 34 Stage 6` and resolved decisions 26–27<br>
 **Profile handoff:** `001W` supplies the profile-acceptance ticket and final absence semantics; `001D` places this mandatory negative in the effective gate membership.

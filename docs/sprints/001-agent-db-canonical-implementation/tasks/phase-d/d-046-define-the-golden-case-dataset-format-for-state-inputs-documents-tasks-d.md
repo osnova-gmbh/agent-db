@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)  
+**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md), [`D-057`](d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md)  
 **Canonical source:** `§19.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

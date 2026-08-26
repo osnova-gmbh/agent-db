@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-044`](a-044-implement-atomic-replace-default-workspace.md)  
+**Dependencies:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-044`](a-044-implement-atomic-replace-default-workspace.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-FR-003`](a-fr-003-trace-and-prove-fr-003-create-workspaces-and-enforce-workspace-scoped-au.md)  
 **Canonical source:** `§7.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

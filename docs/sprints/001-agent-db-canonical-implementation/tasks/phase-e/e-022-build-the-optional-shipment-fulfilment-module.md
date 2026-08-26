@@ -11,6 +11,8 @@
 **Kind:** `module`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-018`](e-018-build-the-optional-product-catalog-module.md), [`E-019`](e-019-build-the-optional-order-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§18.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

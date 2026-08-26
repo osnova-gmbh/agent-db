@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-API-001`](e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](e-api-002-implement-http-resource-v1-learnings.md), [`E-CMD-006`](e-cmd-006-implement-database-command-start-learning-experiment.md), [`E-CMD-007`](e-cmd-007-implement-database-command-complete-learning-experiment.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§§19.4, 23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

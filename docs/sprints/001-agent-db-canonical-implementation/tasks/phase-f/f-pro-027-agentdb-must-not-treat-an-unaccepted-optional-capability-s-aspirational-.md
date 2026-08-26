@@ -8,7 +8,9 @@
 **Canonical stage:** `6`
 **Profile:** `baseline`
 **Gate:** `F-034`
-**Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`F-034`](f-034-run-and-record-the-phase-f-gate.md)
+**Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-027`
 
 ## Canonical obligation

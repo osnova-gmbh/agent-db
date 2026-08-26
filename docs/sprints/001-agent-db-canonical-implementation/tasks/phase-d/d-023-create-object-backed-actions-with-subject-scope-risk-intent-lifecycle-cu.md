@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`C-036`](../phase-c/c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)  
+**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md), [`C-036`](../phase-c/c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md), [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md), [`D-DB-014`](d-db-014-implement-canonical-schema-object-action-intents-immutable-provider-tool.md)  
 **Canonical source:** `§17.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-005`](c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md)  
+**Dependencies:** [`C-005`](c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-006`](c-006-create-durable-one-occurrence-timers.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§14.1, 20.6; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

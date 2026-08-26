@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** [`D-029`](d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md), [`D-067`](d-067-fence-action-mutations-through-command-attempt-and-reconciliation-parents.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-042`](d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)
 **Canonical source:** `§24.2; §17; §23.7`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

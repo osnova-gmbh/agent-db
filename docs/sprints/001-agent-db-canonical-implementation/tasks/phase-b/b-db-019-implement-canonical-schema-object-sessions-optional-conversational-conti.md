@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `yes`  
 **Status:** `ready when selected` and dependencies are complete  
-**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
+**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md)  
 **Canonical source:** `§12.2; §20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

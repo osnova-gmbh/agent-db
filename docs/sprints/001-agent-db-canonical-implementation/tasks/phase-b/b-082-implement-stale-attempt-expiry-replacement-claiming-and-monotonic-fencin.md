@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md)  
+**Dependencies:** [`B-030`](b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-075`](b-075-test-replacement-heartbeat-park-and-settlement-crash-boundaries.md), [`B-083`](b-083-run-and-record-the-phase-b-gate.md), [`B-QA-016`](b-qa-016-verify-heartbeat-never-revives-a-replaced-attempt.md), [`B-QA-017`](b-qa-017-verify-queue-core-heartbeat-and-settlement-interruption-converges-throug.md), [`B-QA-018`](b-qa-018-verify-crash-between-semantic-park-and-transport-completion-redelivers-a.md)  
 **Canonical source:** `§§5.4, 11.5, 25.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

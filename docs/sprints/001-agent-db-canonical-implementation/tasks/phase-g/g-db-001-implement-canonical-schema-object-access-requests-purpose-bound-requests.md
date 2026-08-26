@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
+**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md), [`G-INV-001`](g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§22.5; §20.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** [`D-059`](d-059-implement-a-versioned-deterministic-case-projection-reducer-that-writes.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-062`](d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md), and is a required member of [`D-064`](d-064-run-and-record-the-phase-d-gate.md).
 **Canonical source:** `§26`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

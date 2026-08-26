@@ -5,7 +5,9 @@
 **Kind:** `spike`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md), [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md)  
+**Dependencies:** [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md), [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§§29.3, 36.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

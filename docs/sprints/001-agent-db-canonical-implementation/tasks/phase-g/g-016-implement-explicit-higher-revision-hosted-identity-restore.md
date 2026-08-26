@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-015`](g-015-implement-atomic-source-outbox-lifecycle-synchronization-with-stable-ids.md), [`A-038`](../phase-a/a-038-implement-restore-tenant-with-higher-source-revision-retained-data-proof.md)  
+**Dependencies:** [`G-015`](g-015-implement-atomic-source-outbox-lifecycle-synchronization-with-stable-ids.md), [`A-038`](../phase-a/a-038-implement-restore-tenant-with-higher-source-revision-retained-data-proof.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
 **Canonical source:** `§27.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

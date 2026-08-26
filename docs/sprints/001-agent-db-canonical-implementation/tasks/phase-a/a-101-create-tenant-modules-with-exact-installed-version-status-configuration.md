@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md), [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md), [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
 **Canonical source:** `§§18.2, 20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

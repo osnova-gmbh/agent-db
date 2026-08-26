@@ -5,7 +5,9 @@
 **Kind:** `spike`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-010`](../phase-a/a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md)  
+**Dependencies:** [`A-010`](../phase-a/a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`G-045`](../phase-g/g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Canonical source:** `§§13.7, 22.8, 36.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

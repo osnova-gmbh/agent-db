@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-059`](a-059-seed-the-canonical-always-object-backed-platform-object-types.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md), [`A-DB-021`](a-db-021-implement-canonical-schema-object-object-relationship-types-allowed-rela.md), [`A-DB-024`](a-db-024-implement-canonical-schema-object-event-types-namespaced-event-schemas.md), [`B-001`](../phase-b/b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md), [`B-DB-001`](../phase-b/b-db-001-implement-canonical-schema-object-case-types-case-state-lifecycle-comple.md), [`C-028`](../phase-c/c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`C-DB-013`](../phase-c/c-db-013-implement-canonical-schema-object-preferences-soft-versioned-guidance.md), [`C-DB-014`](../phase-c/c-db-014-implement-canonical-schema-object-preference-bindings-preference-scope.md)  
 **Canonical source:** `§§8.2, 20.4`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

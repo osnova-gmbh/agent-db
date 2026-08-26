@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)  
+**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-026`](c-026-implement-request-revision-accept-and-reject-proposal-commands.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-044`](c-044-test-proposal-immutability-revision-competing-version-closure-and-superv.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`C-QA-003`](c-qa-003-verify-submitted-proposal-versions-and-operations-are-immutable-revision.md)  
 **Canonical source:** `§§21.2, 23.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
