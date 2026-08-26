@@ -21,14 +21,17 @@ async function main() {
     await writeFile(statePath, canonicalJson(createInitialState(manifest, commit)));
     return;
   }
-  execFileSync(process.execPath, ['scripts/sprint-dag/parse-tasks.mjs', '--check'], {
-    cwd: root,
-    stdio: 'inherit',
-  });
-  execFileSync(process.execPath, ['scripts/sprint-dag/validate-graph.mjs'], {
-    cwd: root,
-    stdio: 'inherit',
-  });
+  for (const args of [
+    ['scripts/sprint-dag/parse-tasks.mjs', '--check'],
+    ['scripts/sprint-dag/validate-graph.mjs'],
+  ]) {
+    const output = execFileSync(process.execPath, args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    if (output) process.stderr.write(output);
+  }
   const bytes = await readFile(statePath, 'utf8'),
     state = JSON.parse(bytes);
   validateState(state, manifest);
