@@ -5,7 +5,7 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
+**Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
 **Unlocks:** [`B-040`](../phase-b/b-040-apply-the-pinned-queue-migration-with-agentdb-queue-migrator-only.md), [`E-010`](../phase-e/e-010-implement-idempotent-install-module.md), [`E-CMD-012`](../phase-e/e-cmd-012-implement-database-command-install-module.md)  
 **Canonical source:** `§28.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -47,7 +47,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 ### In scope
 
 - Implement forward-only migration ordering for core, queue, catalog seed, validation, and contract steps.
-- The focused validation needed to prove: Empty-database and previous-release upgrade tests produce the same recorded component versions.
+- The focused validation needed to prove: Empty-database and previous-release upgrades produce the same ordered migration history and compatible component versions through separate writes.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -81,12 +81,13 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 - [ ] Happy path using the smallest valid canonical fixture.
 - [ ] Interruption at every named commit/provider/transport boundary followed by convergence.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Each applied migration is recorded in `core.schema_migrations` before the final compatible release surfaces are recorded in `core.component_versions`.
+- [ ] Migration checksum drift and component compatibility drift fail independently.
 - [ ] Generated contract round-trip and drift check.
 
 ## Acceptance criteria
 
-- [ ] Empty-database and previous-release upgrade tests produce the same recorded component versions.
+- [ ] Empty-database and previous-release upgrade tests produce the same ordered migration history and component versions without combining their ledger writes.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

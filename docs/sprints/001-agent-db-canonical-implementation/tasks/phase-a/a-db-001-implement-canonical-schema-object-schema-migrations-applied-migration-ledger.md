@@ -1,22 +1,23 @@
-# A-012: Create separate `schema_migrations` and `component_versions` ledgers
+# A-DB-001: Implement canonical schema object `schema_migrations`
 
 **Phase:** A — Executable foundation  
-**Track:** A.1 Repository, toolchain, images, and migration foundation  
-**Kind:** `integration`  
+**Track:** Canonical logical schema: §20.3  
+**Kind:** `schema-leaf`  
 **Optional:** `no`  
-**Status:** `blocked` until every required leaf ticket is complete  
+**Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
-**Unlocks:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
-**Canonical source:** `§§6.4, 20.3, 28.3`
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+**Unlocks:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
+**Canonical source:** `§§6.3, 18.8, 20.3, 28.3`
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Parent verification/gate:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md)
 
 ## Objective
 
-Coordinate and verify separate migration and compatibility authorities. `core.schema_migrations` is the immutable applied-migration/checksum ledger; `core.component_versions` separately records compatible product, schema, API, queue, OpenAPI, SDK, and release surfaces. Neither table is an alias or projection of the other.
+Implement only `core.schema_migrations`, the immutable authority for applied migration identity, ordering, application time, and checksum. The ticket is complete when same-checksum replay is idempotent and a changed checksum for an applied identity is rejected without consulting or mutating compatibility state.
 
 ## Why this ticket exists
 
-This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
+This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
 
 ## Canonical detail
 
@@ -26,7 +27,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_migrations` and `component_versions` | Applied component migrations and checksums |
+> L2275: | `schema_migrations` | Immutable applied migration identities, ordering, application times, and checksums |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -69,8 +70,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify both `schema_migrations` and `component_versions` through the required leaf ticket.
-- Prove that reapplying the same migration checksum is idempotent, changing an applied checksum fails, and compatibility readiness is evaluated independently from migration history.
+- Implement only the `schema_migrations` schema object; `A-DB-053` owns `component_versions`.
+- Prove ordered immutable migration/checksum history, recorded application time, idempotent same-checksum replay, and checksum-tamper rejection.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -79,52 +80,45 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
-- Work assigned to a required child ticket listed below.
 
 ## Expected artifacts
 
 Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
 
-- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
-- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
-- No duplicate migration, command, route, focused verification, or canonical state.
+- One forward-only, checksummed migration in the owning database component.
+- Focused schema/constraint/RLS/grant tests for the created or changed objects.
+- Catalog or schema-inventory updates only when the task explicitly requires them.
 
 ## Implementation steps
 
-1. Read `§§20.3, 28.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+1. Read `§§20.3, 28.3; §20.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
-4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
-5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
-6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
-7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
+3. Add only `core.schema_migrations` with migration identity, ordering, immutable checksum, and application time; do not add compatibility fields or write `core.component_versions`.
+4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
+5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
+6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.
+7. Add migration introspection tests that fail when a required column, key, policy, index, owner, or grant is missing.
 8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
 9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Same-key replay and different-payload conflict.
-- [ ] Concurrent writer or stale expected-version conflict.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Apply migrations in canonical order and record each identity, checksum, and application time.
+- [ ] Replay an applied identity with the same checksum without a duplicate row or changed application time.
+- [ ] Reject an applied identity with a changed checksum as tampering.
+- [ ] Prove migration writes do not create or overwrite `component_versions` rows.
 
 ## Acceptance criteria
 
-- [ ] `schema_migrations` and `component_versions` exist as separate authorities; migration checksum replay is idempotent, checksum drift fails, and compatibility drift fails readiness without rewriting migration history.
+- [ ] `core.schema_migrations` is the sole immutable applied-migration authority with focused ordering, application-time, replay, privilege, and tamper-rejection tests.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
 
-## Required leaf tickets
-
-This coordination ticket is not complete until every leaf ticket below is complete:
-
-- [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-versions-applied-component-migr.md)
-
 ## Parallelization and file ownership
 
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
+- This ticket may run in parallel once its dependencies are complete.
 - Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
 - Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
 - Prefer adding a new focused migration/test file over editing a broad shared file.

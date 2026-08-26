@@ -1,0 +1,344 @@
+{
+  "ticketId": "001C",
+  "schema": {
+    "operationFields": ["ticketId", "operation", "path", "stageAssignment"],
+    "stageAssignmentFields": ["policyVersion", "stage", "profile", "gateId", "rationale"],
+    "allowedOperations": ["add", "edit", "move", "split", "rename", "delete"]
+  },
+  "consumedEvidence": [
+    {
+      "ticketId": "001T",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001t-stage-policy-seed.json",
+      "sha256": "8bebc6e24926186da3076f72e5924fbe250738cd3145e4798d3efb8d8a1c2a8c"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-a-phase-a-reconciliation.md",
+      "sha256": "22575edcec571d61576cef2d7a6dcf83e0b8dc73f47e189c80f3499924751b39"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-e-phase-e-reconciliation.md",
+      "sha256": "98d58738a0053e169caccc05973b03adef835396b6d98157b4dd39d583d396d3"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-implementation-ticket-reconciliation.md",
+      "sha256": "6d0e1b112399bd0d784a017b5413424580d077866e079dafdd7dd209ec404fa4"
+    },
+    {
+      "ticketId": "001W",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001w-capability-profile-operations.json",
+      "sha256": "1dc32e24452cf35f560a103e8316f01179489232fed7007ec00ded546a50eed6"
+    },
+    {
+      "ticketId": "001A",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001a-protected-schema-normalization.json",
+      "sha256": "5a0a48c4d62b284a1fb1f4f0a92f86686c190e5490d12e0001f24f9672d5f094"
+    }
+  ],
+  "operations": [
+    {
+      "ticketId": "A-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Bootstrap image unlocks both independent ledger leaves."
+      }
+    },
+    {
+      "ticketId": "A-012",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-012-create-schema-migrations-and-component-versions-ledgers.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Stage 0 aggregate verifies migration and compatibility authorities independently."
+      },
+      "previousPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-012-create-schema-versions-with-component-version-migration-checksum-applied.md"
+    },
+    {
+      "ticketId": "A-013",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Stage 0 migrator records the ledgers as distinct ordered lifecycle steps."
+      }
+    },
+    {
+      "ticketId": "A-019",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Stage 0 migration ordering distinguishes applied history from final compatibility publication."
+      }
+    },
+    {
+      "ticketId": "A-020",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Stage 0 startup fails independently for incomplete migrations and incompatible surfaces."
+      }
+    },
+    {
+      "ticketId": "A-088",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Stage 0 readiness exposes independent ledger failures."
+      }
+    },
+    {
+      "ticketId": "A-NFR-010",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-nfr-010-measure-and-prove-nfr-010-maintainability-forward-only-checksummed-migra.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Maintainability evidence audits migration and generated compatibility drift separately."
+      }
+    },
+    {
+      "ticketId": "A-DB-001",
+      "operation": "rename",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md",
+      "previousPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-001-implement-canonical-schema-object-schema-versions-applied-component-migr.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Stage 1 leaf owns only immutable applied-migration truth."
+      }
+    },
+    {
+      "ticketId": "A-DB-053",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Next unallocated schema-leaf ID after A-DB-052 owns only release-surface compatibility truth without renumbering reserved A-DB-011/A-DB-012 identities."
+      }
+    },
+    {
+      "ticketId": "A-DB-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-003-implement-canonical-schema-object-organizations-business-hierarchy-insid.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-005-implement-canonical-schema-object-principals-users-agents-and-services.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-007-implement-canonical-schema-object-organization-memberships-organization.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-009",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-009-implement-canonical-schema-object-teams-group-assignment.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-010",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-010-implement-canonical-schema-object-team-memberships-group-assignment.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "A-DB-013",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-013-implement-canonical-schema-object-resource-refs-external-to-canonical-id.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 1,
+        "profile": "baseline",
+        "gateId": "A-106",
+        "rationale": "Regenerated canonical excerpt names both separate authorities."
+      }
+    },
+    {
+      "ticketId": "G-059",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "Hosted release audit consumes the completed two-ledger aggregate."
+      }
+    },
+    {
+      "ticketId": "G-INV-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "Hosted inventory audits both independent schema leaves."
+      }
+    },
+    {
+      "ticketId": "G-QA-028",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "Hosted verification exercises independent migration, compatibility, and extension failures."
+      }
+    }
+  ],
+  "derivedSurfacesDeferredTo001X": [
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/README.md",
+      "impacts": [
+        "rename A-DB-001 path/title",
+        "add A-DB-053 component_versions leaf while preserving reserved A-DB-011 agents identity",
+        "reconcile leaf count and links"
+      ]
+    },
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/001-agent-db-canonical-implementation.md",
+      "impacts": ["reconcile overview counts and schema-leaf inventory"]
+    },
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001t-stage-policy-seed.json",
+      "impacts": [
+        "derived final map must replace obsolete A-DB-001 rationale/path and add A-DB-053 assignment"
+      ]
+    },
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001w-capability-profile-operations.json",
+      "impacts": ["derived operation inventory must consume this split"]
+    },
+    {
+      "path": "README.md",
+      "impacts": [
+        "final registry/count reconciliation only if 001X discovery finds affected aggregate totals"
+      ]
+    }
+  ],
+  "verification": {
+    "obsoleteCanonicalSchemaVersionsExecutableMatches": 0,
+    "ledgerLeaves": ["A-DB-001", "A-DB-053"],
+    "aggregate": "A-012",
+    "derivedSurfacesEdited": 0
+  }
+}
