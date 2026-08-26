@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `test`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)–[`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md)  
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  
 **Canonical source:** `§§19.2, 34 Phase E`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `ingestion-analytics` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

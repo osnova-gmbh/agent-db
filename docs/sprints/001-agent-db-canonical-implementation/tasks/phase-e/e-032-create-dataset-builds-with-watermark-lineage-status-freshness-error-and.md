@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)  
 **Unlocks:** [`E-033`](e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md), [`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-045`](e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md), [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-API-006`](e-api-006-implement-http-resource-v1-experiments.md)  
 **Canonical source:** `§19.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `ingestion-analytics` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

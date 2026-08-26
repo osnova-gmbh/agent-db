@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Unlocks:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md), [`E-DB-005`](e-db-005-implement-canonical-schema-object-import-batches-idempotent-ingestion-un.md)  
 **Canonical source:** `§19.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `ingestion-analytics` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

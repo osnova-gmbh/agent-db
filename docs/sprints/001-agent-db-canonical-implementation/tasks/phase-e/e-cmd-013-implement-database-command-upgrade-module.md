@@ -3,13 +3,17 @@
 **Phase:** E — Domain platform  
 **Track:** Database command boundary: §23.8  
 **Kind:** `command-leaf`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md)  
 **Unlocks:** [`E-011`](e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§21.2, 23.8; §18.2; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`E-011`](e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md)
+
+## Capability-profile boundary
+
+This is optional `module-installation` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

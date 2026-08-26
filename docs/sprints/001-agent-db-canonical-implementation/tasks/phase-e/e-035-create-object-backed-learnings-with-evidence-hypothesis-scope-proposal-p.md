@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`D-044`](../phase-d/d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`D-047`](../phase-d/d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)  
 **Unlocks:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-CMD-001`](e-cmd-001-implement-database-command-propose-learning.md), [`E-CMD-002`](e-cmd-002-implement-database-command-request-learning-review.md), [`E-CMD-003`](e-cmd-003-implement-database-command-accept-learning.md), [`E-CMD-004`](e-cmd-004-implement-database-command-reject-learning.md), [`E-CMD-005`](e-cmd-005-implement-database-command-supersede-learning.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§19.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `learning` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 
