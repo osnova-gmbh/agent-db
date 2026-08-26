@@ -1,7 +1,8 @@
 # AgentDb Sprint 001 executable ticket registry
 
-**Total task files:** 908
-**Optional task files:** 20
+**Total task files:** 1055
+**Mandatory task files:** 927
+**Optional task files:** 128
 
 This registry is the executable expansion of [`../001-agent-db-canonical-implementation.md`](../001-agent-db-canonical-implementation.md). The overview keeps roadmap ordering; the linked files contain the context, implementation steps, tests, acceptance criteria, non-goals, parallelization rules, and handoff required for a basic coding agent.
 
@@ -11,39 +12,40 @@ This registry is the executable expansion of [`../001-agent-db-canonical-impleme
 
 | Phase | Name                                | Tickets | Index                           |
 | ----- | ----------------------------------- | ------: | ------------------------------- |
-| A     | Executable foundation               |     200 | [Open phase](phase-a/README.md) |
+| A     | Executable foundation               |     204 | [Open phase](phase-a/README.md) |
 | B     | Cases and shared work               |     183 | [Open phase](phase-b/README.md) |
-| C     | Long-running coordination           |     103 | [Open phase](phase-c/README.md) |
-| D     | Safe effects, context, and evidence |     147 | [Open phase](phase-d/README.md) |
-| E     | Domain platform                     |      91 | [Open phase](phase-e/README.md) |
-| F     | Governed evolution                  |      57 | [Open phase](phase-f/README.md) |
-| G     | Hosted migration and hardening      |     127 | [Open phase](phase-g/README.md) |
+| C     | Long-running coordination           |     199 | [Open phase](phase-c/README.md) |
+| D     | Safe effects, context, and evidence |     154 | [Open phase](phase-d/README.md) |
+| E     | Domain platform                     |      92 | [Open phase](phase-e/README.md) |
+| F     | Governed evolution                  |      63 | [Open phase](phase-f/README.md) |
+| G     | Hosted migration and hardening      |     160 | [Open phase](phase-g/README.md) |
 
 ## Ticket-kind counts
 
-| Kind                         | Count |
-| ---------------------------- | ----: |
-| `acceptance-test`            |    95 |
-| `adapter`                    |     6 |
-| `api-resource`               |    21 |
-| `architecture-test`          |    19 |
-| `architecture-verification`  |    21 |
-| `command-leaf`               |   110 |
-| `contract`                   |     6 |
-| `coordination`               |    32 |
-| `decision`                   |     1 |
-| `gate`                       |     9 |
-| `implementation`             |   204 |
-| `integration`                |   163 |
-| `module`                     |     9 |
-| `nonfunctional-verification` |    12 |
-| `operations`                 |     6 |
-| `requirement-verification`   |    48 |
-| `schema`                     |     4 |
-| `schema-leaf`                |   123 |
-| `spike`                      |     8 |
-| `test`                       |     8 |
-| `verification`               |     3 |
+| Kind                     | Count |
+| ------------------------ | ----: |
+| `acceptance-test`        |    81 |
+| `adapter`                |    15 |
+| `api-leaf`               |    17 |
+| `api-resource`           |    19 |
+| `command-leaf`           |   105 |
+| `contract`               |     6 |
+| `coordination`           |    21 |
+| `decision`               |     1 |
+| `executable-trace`       |   165 |
+| `gate`                   |    10 |
+| `implementation`         |   270 |
+| `implementation-test`    |    11 |
+| `integration`            |   154 |
+| `module`                 |     9 |
+| `operations`             |     6 |
+| `schema`                 |     7 |
+| `schema-leaf`            |   129 |
+| `spike`                  |     8 |
+| `test`                   |     9 |
+| `traceability`           |     1 |
+| `verification`           |     5 |
+| `verification-aggregate` |     6 |
 
 ## Execution rules
 

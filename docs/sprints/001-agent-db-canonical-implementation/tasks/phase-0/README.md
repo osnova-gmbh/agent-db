@@ -4,33 +4,33 @@
 specification 1.1, materialize deterministic task metadata, and prove the DAG
 scheduler before dispatching any implementation ticket.
 
-**Total tickets:** 31
+**Total tickets:** 34
 
-**Mandatory:** 31
+**Mandatory:** 34
 
 **Optional:** 0
 
-This file is the authoritative Phase 0 registry and dependency order. Only
-`001P` and `001B` are complete now. `001H` is independent and ready, and `001Q`
-is ready after `001P`. `001S` is blocked until `001Q` completes; every other
-incomplete ticket is also blocked by at least one declared dependency.
+This file is the authoritative Phase 0 registry and dependency order. The
+settled semantic and cleanup sequence through `001X` is complete. `001E` is
+the sole ready ticket; `001F` and `001G` are blocked on it, and `001I`–`001O`
+remain blocked by their declared dependency chains.
 
-Commit `9e20928` performed an early legacy-schema-to-`core` pass. `001A`
-remains blocked—not complete—because the authoritative normalization must rerun
-after `001W` on the semantically settled tree.
+Commit `9e20928` performed an early legacy-schema-to-`core` pass; `001A` later
+completed the authoritative normalization on the semantically settled tree.
 
 ## Ticket registry
 
 | ID     | Exact file                                                                                                                                             | Optional | Dependencies                                                           | Current status |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------------- | -------------- |
-| 001A   | [`001a-bulk-rename-agent-core-to-core-in-all-sprint-001-task-files.md`](001a-bulk-rename-agent-core-to-core-in-all-sprint-001-task-files.md)           | no       | 001W                                                                   | blocked        |
+| 001A   | [`001a-bulk-rename-agent-core-to-core-in-all-sprint-001-task-files.md`](001a-bulk-rename-agent-core-to-core-in-all-sprint-001-task-files.md)           | no       | 001W                                                                   | completed      |
+| 001AA  | [`001aa-finalize-001c-ledger-split.md`](001aa-finalize-001c-ledger-split.md)                                                                           | no       | 001Y                                                                   | completed      |
 | 001B   | [`001b-fix-normative-source-link-and-broken-markdown-links.md`](001b-fix-normative-source-link-and-broken-markdown-links.md)                           | no       | 001P                                                                   | completed      |
-| 001C   | [`001c-replace-schema-versions-references-with-normative-table-names.md`](001c-replace-schema-versions-references-with-normative-table-names.md)       | no       | 001A, 001W                                                             | blocked        |
-| 001D   | [`001d-fix-phase-inversion-and-materialize-gate-membership.md`](001d-fix-phase-inversion-and-materialize-gate-membership.md)                           | no       | 001C, 001T, 001W                                                       | blocked        |
-| 001E   | [`001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md`](001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md)                   | no       | 001X                                                                   | blocked        |
+| 001C   | [`001c-replace-schema-versions-references-with-normative-table-names.md`](001c-replace-schema-versions-references-with-normative-table-names.md)       | no       | 001A, 001W                                                             | completed      |
+| 001D   | [`001d-fix-phase-inversion-and-materialize-gate-membership.md`](001d-fix-phase-inversion-and-materialize-gate-membership.md)                           | no       | 001C, 001T, 001W                                                       | completed      |
+| 001E   | [`001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md`](001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md)                   | no       | 001X                                                                   | ready          |
 | 001F   | [`001f-expand-unicode-range-dependencies-into-explicit-arrays.md`](001f-expand-unicode-range-dependencies-into-explicit-arrays.md)                     | no       | 001E                                                                   | blocked        |
 | 001G   | [`001g-add-resource-lock-declarations-to-task-frontmatter.md`](001g-add-resource-lock-declarations-to-task-frontmatter.md)                             | no       | 001E, 001X                                                             | blocked        |
-| 001H   | [`001h-reconcile-sprint-013-readme-with-current-repo-state.md`](001h-reconcile-sprint-013-readme-with-current-repo-state.md)                           | no       | —                                                                      | ready          |
+| 001H   | [`001h-reconcile-sprint-013-readme-with-current-repo-state.md`](001h-reconcile-sprint-013-readme-with-current-repo-state.md)                           | no       | —                                                                      | completed      |
 | 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001B, 001E, 001F, 001G, 001H, 001X                                     | blocked        |
 | 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | blocked        |
 | 001K   | [`001k-implement-dag-graph-validator.md`](001k-implement-dag-graph-validator.md)                                                                       | no       | 001J                                                                   | blocked        |
@@ -39,21 +39,23 @@ after `001W` on the semantically settled tree.
 | 001N   | [`001n-add-branch-protection-and-codeowners.md`](001n-add-branch-protection-and-codeowners.md)                                                         | no       | 001M                                                                   | blocked        |
 | 001O   | [`001o-dry-run-scheduler-and-validate-ready-frontier.md`](001o-dry-run-scheduler-and-validate-ready-frontier.md)                                       | no       | 001L, 001M, 001N, 001P, 001Q, 001R, 001S, 001T, 001U, 001V, 001W, 001X | blocked        |
 | 001P   | [`001p-synchronize-consolidated-agentdb-specification-v1-1.md`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)                           | no       | —                                                                      | completed      |
-| 001Q   | [`001q-regenerate-publication-model-tickets.md`](001q-regenerate-publication-model-tickets.md)                                                         | no       | 001P                                                                   | ready          |
-| 001R   | [`001r-remove-tenant-agents-model-and-add-compatibility-projection.md`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md)           | no       | 001Q                                                                   | blocked        |
-| 001S   | [`001s-regenerate-event-model-tickets.md`](001s-regenerate-event-model-tickets.md)                                                                     | no       | 001Q                                                                   | blocked        |
-| 001T   | [`001t-map-sprint-phases-to-canonical-stages-0-7.md`](001t-map-sprint-phases-to-canonical-stages-0-7.md)                                               | no       | 001R, 001S                                                             | blocked        |
-| 001U   | [`001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md`](001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md) | no       | 001T                                                                   | blocked        |
-| 001V   | [`001v-regenerate-or-diff-implementation-tickets-against-spec-v1-1.md`](001v-regenerate-or-diff-implementation-tickets-against-spec-v1-1.md)           | no       | 001V-A, 001V-B, 001V-C, 001V-D, 001V-E, 001V-F, 001V-G                 | blocked        |
-| 001V-A | [`001v-a-reconcile-phase-a-tickets.md`](001v-a-reconcile-phase-a-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-B | [`001v-b-reconcile-phase-b-tickets.md`](001v-b-reconcile-phase-b-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-C | [`001v-c-reconcile-phase-c-tickets.md`](001v-c-reconcile-phase-c-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-D | [`001v-d-reconcile-phase-d-tickets.md`](001v-d-reconcile-phase-d-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-E | [`001v-e-reconcile-phase-e-tickets.md`](001v-e-reconcile-phase-e-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-F | [`001v-f-reconcile-phase-f-tickets.md`](001v-f-reconcile-phase-f-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001V-G | [`001v-g-reconcile-phase-g-tickets.md`](001v-g-reconcile-phase-g-tickets.md)                                                                           | no       | 001U                                                                   | blocked        |
-| 001W   | [`001w-add-capability-profile-gating-tickets.md`](001w-add-capability-profile-gating-tickets.md)                                                       | no       | 001V                                                                   | blocked        |
-| 001X   | [`001x-reconcile-ticket-counts-readmes-registries-gate-lists.md`](001x-reconcile-ticket-counts-readmes-registries-gate-lists.md)                       | no       | 001W, 001A, 001C, 001D                                                 | blocked        |
+| 001Q   | [`001q-regenerate-publication-model-tickets.md`](001q-regenerate-publication-model-tickets.md)                                                         | no       | 001P                                                                   | completed      |
+| 001R   | [`001r-remove-tenant-agents-model-and-add-compatibility-projection.md`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md)           | no       | 001Q                                                                   | completed      |
+| 001S   | [`001s-regenerate-event-model-tickets.md`](001s-regenerate-event-model-tickets.md)                                                                     | no       | 001Q                                                                   | completed      |
+| 001T   | [`001t-map-sprint-phases-to-canonical-stages-0-7.md`](001t-map-sprint-phases-to-canonical-stages-0-7.md)                                               | no       | 001R, 001S                                                             | completed      |
+| 001U   | [`001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md`](001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md) | no       | 001T                                                                   | completed      |
+| 001V   | [`001v-regenerate-or-diff-implementation-tickets-against-spec-v1-1.md`](001v-regenerate-or-diff-implementation-tickets-against-spec-v1-1.md)           | no       | 001V-A, 001V-B, 001V-C, 001V-D, 001V-E, 001V-F, 001V-G                 | completed      |
+| 001V-A | [`001v-a-reconcile-phase-a-tickets.md`](001v-a-reconcile-phase-a-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-B | [`001v-b-reconcile-phase-b-tickets.md`](001v-b-reconcile-phase-b-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-C | [`001v-c-reconcile-phase-c-tickets.md`](001v-c-reconcile-phase-c-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-D | [`001v-d-reconcile-phase-d-tickets.md`](001v-d-reconcile-phase-d-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-E | [`001v-e-reconcile-phase-e-tickets.md`](001v-e-reconcile-phase-e-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-F | [`001v-f-reconcile-phase-f-tickets.md`](001v-f-reconcile-phase-f-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001V-G | [`001v-g-reconcile-phase-g-tickets.md`](001v-g-reconcile-phase-g-tickets.md)                                                                           | no       | 001U                                                                   | completed      |
+| 001W   | [`001w-add-capability-profile-gating-tickets.md`](001w-add-capability-profile-gating-tickets.md)                                                       | no       | 001V                                                                   | completed      |
+| 001X   | [`001x-reconcile-ticket-counts-readmes-registries-gate-lists.md`](001x-reconcile-ticket-counts-readmes-registries-gate-lists.md)                       | no       | 001W, 001A, 001C, 001D                                                 | completed      |
+| 001Y   | [`001y-fix-duplicate-fr-065-leaf-identity.md`](001y-fix-duplicate-fr-065-leaf-identity.md)                                                             | no       | —                                                                      | completed      |
+| 001Z   | [`001z-replace-placeholder-validation-commands.md`](001z-replace-placeholder-validation-commands.md)                                                   | no       | 001Y                                                                   | completed      |
 
 `001P–001X closure` means the exact semantic set `001P`, `001Q`, `001R`,
 `001S`, `001T`, `001U`, `001V-A`–`001V-G`, aggregate `001V`, `001W`, and
