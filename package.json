@@ -18,6 +18,7 @@
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
     "check:normative": "node scripts/check-normative-spec.mjs",
     "check:roles": "node scripts/check-role-contract.mjs",
+    "check:sprint-dag": "node scripts/sprint-dag/parse-tasks.mjs --check && node scripts/sprint-dag/validate-graph.mjs",
     "check:scope": "node scripts/check-scope.mjs",
     "check:antisuppression": "node scripts/check-antisuppression.mjs",
     "lint": "eslint .",
