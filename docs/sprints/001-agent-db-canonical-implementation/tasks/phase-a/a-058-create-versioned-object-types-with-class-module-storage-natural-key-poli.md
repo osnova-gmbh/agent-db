@@ -1,4 +1,4 @@
-# A-058: Create versioned `object_types` with class, module, storage, natural-key, policy, schema, status, and checksum fields
+# A-058: Create stable `object_types` and immutable `object_type_versions`
 
 **Phase:** A — Executable foundation  
 **Track:** A.4 Selective object registry and relationships  
@@ -7,12 +7,12 @@
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`A-059`](a-059-seed-the-canonical-always-object-backed-platform-object-types.md), [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-069`](a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md), [`A-DB-020`](a-db-020-implement-canonical-schema-object-objects-common-identity-and-governance.md), [`A-DB-021`](a-db-021-implement-canonical-schema-object-object-relationship-types-allowed-rela.md), [`A-DB-024`](a-db-024-implement-canonical-schema-object-event-types-namespaced-event-schemas.md), [`B-001`](../phase-b/b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md), [`B-DB-001`](../phase-b/b-db-001-implement-canonical-schema-object-case-types-case-state-lifecycle-comple.md), [`C-028`](../phase-c/c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`C-DB-013`](../phase-c/c-db-013-implement-canonical-schema-object-preferences-soft-versioned-guidance.md), [`C-DB-014`](../phase-c/c-db-014-implement-canonical-schema-object-preference-bindings-preference-scope.md)  
-**Canonical source:** `§8.2`  
+**Canonical source:** `§§8.2, 20.4`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create versioned `object_types` with class, module, storage, natural-key, policy, schema, status, and checksum fields. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Coordinate and verify stable `object_types` identities and immutable published `object_type_versions`. Versioned class, module, storage, natural-key, policy, schema, semantic-description, example, and checksum fields belong to the immutable version row. Every operational `objects` row pins an `object_type_version_id`; it must not resolve through a mutable current-version pointer.
 
 ## Why this ticket exists
 
@@ -45,7 +45,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify: Create versioned `object_types` with class, module, storage, natural-key, policy, schema, status, and checksum fields.
+- Coordinate and verify stable `object_types`, immutable `object_type_versions`, and version-pinned operational objects.
 - The focused validation needed to prove: Tenant/global uniqueness rules and allowed object classes are enforced.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
@@ -85,7 +85,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Tenant/global uniqueness rules and allowed object classes are enforced.
+- [ ] Stable tenant/global type identity uniqueness, immutable version uniqueness/checksums, allowed object classes, and operational object version pinning are enforced.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

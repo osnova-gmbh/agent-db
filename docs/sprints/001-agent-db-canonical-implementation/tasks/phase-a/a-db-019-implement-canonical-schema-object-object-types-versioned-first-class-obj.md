@@ -1,4 +1,4 @@
-# A-DB-019: Implement canonical schema object `object_types`: Versioned first-class object semantics
+# A-DB-019: Implement stable `object_types` and immutable `object_type_versions`
 
 **Phase:** A — Executable foundation  
 **Track:** Canonical logical schema: §20.4  
@@ -7,13 +7,13 @@
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
 **Unlocks:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§8.2; §20.4`  
+**Canonical source:** `§§8.2, 20.4`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)
 
 ## Objective
 
-Implement canonical schema object `object_types`: Versioned first-class object semantics. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement stable `object_types` identities separately from immutable published `object_type_versions`. Operational `objects` must pin an immutable `object_type_version_id`; mutable current-version resolution is prohibited.
 
 ## Why this ticket exists
 
@@ -62,7 +62,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Implement canonical schema object `object_types`: Versioned first-class object semantics.
+- Implement stable `object_types`, immutable `object_type_versions`, and the version-pinning foreign key used by operational `objects`.
 - The focused validation needed to prove: `object_types` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
@@ -101,7 +101,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] `object_types` exists through a forward-only migration, implements every field, key, relationship, lifecycle, mutability, RLS, grant, and index assigned by the canonical specification, and has focused schema tests.
+- [ ] Stable type identities and immutable type versions exist through forward-only migrations, implement their separate keys and mutation rules, and every operational object pins an immutable version with focused schema tests.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

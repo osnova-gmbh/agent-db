@@ -1,4 +1,4 @@
-# G-NFR-010: Measure and prove NFR-010 — forward-only checksummed migrations and generated contracts prevent schema/API drift
+# A-NFR-010: Measure and prove NFR-010 — forward-only checksummed migrations and generated contracts prevent schema/API drift
 
 **Phase:** Canonical Stage 7 trace
 **Kind:** `executable-trace`
@@ -39,3 +39,7 @@ Then run the focused test named in the handoff and the `G-072` gate. The trace f
 ## Handoff
 
 Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 NFR-010 is principally delivered in Stage 7; the phase directory is only storage.
+
+## Specification 1.1 reconciliation
+
+Treat `core.schema_migrations` as the immutable applied-migration and checksum authority and `core.component_versions` as the separate product, schema, API, queue, OpenAPI, SDK, and release compatibility authority. Migration ordering, tamper detection, startup/readiness checks, and maintainability evidence must test the appropriate ledger independently; neither ledger may stand in for or rewrite the other. This contract is directly supported by specification 1.1 §§6.4, 20.3, 28.3, and 29.1.
