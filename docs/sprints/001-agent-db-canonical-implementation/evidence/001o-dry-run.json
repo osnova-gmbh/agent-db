@@ -3,7 +3,7 @@
   "evidencePath": "docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json",
   "dispatchLog": {
     "path": "docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md",
-    "sha256": "abbad894affa7a198e1d09bd6f00a4e8143e87564fecb4bba844239dfd2ba0fb"
+    "sha256": "03381a4559a83971faa9680df10712cb80f2b8c3b02fd89fe2d2baf76d48f675"
   },
   "capture": {
     "testedDefaultBranchCommit": "e93a232a9c68ea1856bd106eed344cd0007f48ce",
@@ -47,17 +47,10 @@
     "profiles": 19,
     "gates": 8
   },
-  "frontier": [
-    "A-001"
-  ],
-  "selectedBatch": [
-    "A-001"
-  ],
+  "frontier": ["A-001"],
+  "selectedBatch": ["A-001"],
   "blockedTaskCount": 863,
-  "blockedReasonKinds": [
-    "dependency",
-    "profile"
-  ],
+  "blockedReasonKinds": ["dependency", "profile"],
   "semanticClosure": {
     "status": "passed",
     "unresolvedActiveLegacyContractCount": 0,
