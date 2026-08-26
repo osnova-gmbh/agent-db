@@ -17,7 +17,9 @@
 
 ## Executable evidence
 
-The owning package must expose a focused automated test through the public command, query, migration, or contract boundary established by `G-001`. Record the test path, fixture IDs, durable rows/events, returned result or error, and the completed `G-072` result. A prose assertion, skipped test, missing artifact, or evidence that contradicts specification 1.1 fails this trace.
+The owning package must expose a focused automated test through the public command, HTTP, migration, and generated-contract boundaries. The mandatory baseline fixture verifies the E-052 manifest signature, version, selected baseline capabilities, and checksums; introspects the database to prove that ingestion/analytics, learning, optional-module, advanced-capability, and all six governed-evolution table families are physically absent; proves runtime DDL denial; and asserts the exact stable code `capability_not_installed` from every affected command and HTTP route. Empty optional tables and no-op handlers fail this trace.
+
+When, and only when, a signed optional profile is selected, conditional positive evidence must show that E-053 recorded acceptance before migration, only the declared family was installed, every unselected family stayed physically absent, and migrations, catalog, schema snapshots, OpenAPI, SDK artifacts, and tests agree with the accepted checksums. Optional positive evidence is not a mandatory baseline release dependency.
 
 ## Required cases
 
@@ -25,6 +27,7 @@ The owning package must expose a focused automated test through the public comma
 - Prove the unauthorized or invalid-state path fails closed without forbidden rows, events, disclosure, or external effects.
 - Exercise retry/idempotency and, where the clause admits races, a deterministic concurrent or stale-writer case.
 - Exercise recovery after rollback/restart where the obligation changes durable state.
+- Run the baseline-negative fixture unconditionally and the selected-profile positive matrix conditionally for each selected profile.
 
 ## Validation
 

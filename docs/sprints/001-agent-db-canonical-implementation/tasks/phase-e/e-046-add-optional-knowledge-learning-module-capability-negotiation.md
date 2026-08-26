@@ -1,11 +1,16 @@
 # E-046: Add optional knowledge/learning module capability negotiation
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `learning`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `integration`  
-**Optional:** `yes`  
 **Status:** `not selected` or `blocked` until every selected/required leaf ticket is complete  
-**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md)  
+**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -116,3 +121,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `learning` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `learning` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

@@ -1,13 +1,14 @@
 # F-FR-037: Trace and prove FR-037 — Prevent runtime DDL on persistent production schemas
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Optional:** `no`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** Canonical Stage 6 trace
 **Kind:** `executable-trace`
-**Optional:** `no`
 **Status:** `ready when dependencies are complete`
-**Stage policy:** `agentdb-stage-policy/1.0.0`
-**Canonical stage:** `6`
-**Profile:** `baseline`
-**Gate:** `F-034`
 **Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`F-034`](f-034-run-and-record-the-phase-f-gate.md)
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-037`
 
@@ -39,3 +40,7 @@ Then run the focused test named in the handoff and the `F-034` gate. The trace f
 ## Handoff
 
 Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 FR-037 is principally delivered in Stage 6; the phase directory is only storage.
+
+## Capability-profile contract
+
+This is mandatory baseline evidence and does not activate optional physical contracts. Baseline migrations and schema snapshots omit ingestion/analytics, learning, reference and domain modules, advanced capabilities, and all six governed-evolution table families: `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`. Tests use database introspection to prove physical absence, prove runtime DDL denial, and assert exactly `capability_not_installed` from every affected command and HTTP route before signed profile acceptance.

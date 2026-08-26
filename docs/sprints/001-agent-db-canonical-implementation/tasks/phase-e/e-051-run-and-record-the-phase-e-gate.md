@@ -1,11 +1,13 @@
 # E-051: Verify Stage 6 baseline optional-capability absence
 
-**Phase:** E — storage grouping only
-Canonical stage: 6
-**Track/profile:** baseline
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Optional:** `no`  
 **Owning Stage gate:** `F-034`
+
+**Phase:** E — storage grouping only
 **Kind:** `verification`
-**Optional:** `no`
 **Status:** `ready` when the Stage 5 gate is complete
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md)
 **Unlocks:** [`F-034`](../phase-f/f-034-run-and-record-the-phase-f-gate.md)
@@ -34,3 +36,7 @@ Provide the mandatory baseline-negative check consumed by the canonical Stage 6 
 ## Membership authority
 
 001D alone materializes final membership and required leaves. 001X replays the final operation ledgers and rebuilds the stage map and READMEs. No current Phase E/F list is frozen here.
+
+## Capability-profile contract
+
+This is mandatory baseline evidence and does not activate optional physical contracts. Baseline migrations and schema snapshots omit ingestion/analytics, learning, reference and domain modules, advanced capabilities, and all six governed-evolution table families: `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`. Tests use database introspection to prove physical absence, prove runtime DDL denial, and assert exactly `capability_not_installed` from every affected command and HTTP route before signed profile acceptance.

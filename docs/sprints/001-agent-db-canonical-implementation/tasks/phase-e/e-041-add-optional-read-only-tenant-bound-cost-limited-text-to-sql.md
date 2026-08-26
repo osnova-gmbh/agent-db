@@ -1,11 +1,16 @@
 # E-041: Add optional read-only tenant-bound cost-limited text-to-SQL
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `text-to-sql`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `implementation`  
-**Optional:** `yes`  
 **Status:** `ready when selected` and dependencies are complete  
-**Dependencies:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md)  
+**Dependencies:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -109,3 +114,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `text-to-sql` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `text-to-sql` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

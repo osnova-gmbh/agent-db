@@ -1,11 +1,16 @@
 # E-037: Implement experiment start/completion/failure transitions
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `learning`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)  
+**Dependencies:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-API-001`](e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](e-api-002-implement-http-resource-v1-learnings.md), [`E-CMD-008`](e-cmd-008-implement-database-command-start-learning-rollout.md), [`E-CMD-009`](e-cmd-009-implement-database-command-pause-learning-rollout.md), [`E-CMD-010`](e-cmd-010-implement-database-command-resume-learning-rollout.md), [`E-CMD-011`](e-cmd-011-implement-database-command-complete-learning-rollout.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§19.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -153,3 +158,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `learning` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `learning` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

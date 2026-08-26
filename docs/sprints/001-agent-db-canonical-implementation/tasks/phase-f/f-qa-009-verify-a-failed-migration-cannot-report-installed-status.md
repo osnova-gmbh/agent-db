@@ -1,12 +1,17 @@
 # F-QA-009: Verify: A failed migration cannot report installed status
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `governance`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** F — Governed evolution  
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
-**Optional:** `yes`<br>
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md)  
+**Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`F-033`](f-033-test-physical-catalog-agreement-and-failed-migration-non-installation.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`; canonical lines 3592–3592<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
@@ -95,3 +100,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `governance` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the six governed-evolution table families (`schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`); before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

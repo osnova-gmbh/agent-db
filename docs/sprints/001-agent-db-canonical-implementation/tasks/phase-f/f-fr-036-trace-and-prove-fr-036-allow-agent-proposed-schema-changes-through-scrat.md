@@ -1,14 +1,15 @@
 # F-FR-036: Trace and prove FR-036 — Allow agent-proposed schema changes through scratch, judge, approval, and restricted execution
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `governance`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** Canonical Stage 6 trace
 **Kind:** `executable-trace`
-**Optional:** `no`
 **Status:** `ready when dependencies are complete`
-**Stage policy:** `agentdb-stage-policy/1.0.0`
-**Canonical stage:** `6`
-**Profile:** `baseline`
-**Gate:** `F-034`
-**Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`F-034`](f-034-run-and-record-the-phase-f-gate.md)
+**Dependencies:** [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`F-034`](f-034-run-and-record-the-phase-f-gate.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-036`
 
 ## Canonical obligation
@@ -39,3 +40,7 @@ Then run the focused test named in the handoff and the `F-034` gate. The trace f
 ## Handoff
 
 Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 FR-036 is principally delivered in Stage 6; the phase directory is only storage.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `governance` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the six governed-evolution table families (`schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`); before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

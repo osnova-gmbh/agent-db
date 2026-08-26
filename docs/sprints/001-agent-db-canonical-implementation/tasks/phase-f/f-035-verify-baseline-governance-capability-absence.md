@@ -1,10 +1,12 @@
 # F-035: Verify baseline governance capability absence
 
 **Phase:** F — Governed evolution  
-**Track:** Mandatory baseline negative  
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Owning Stage gate:** `F-034`  
 **Kind:** `acceptance-test`  
 **Optional:** `no`<br>
-**Profile:** `baseline`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)<br>
 **Unlocks:** Phase 0 `001D` gate-membership materialization  
@@ -25,9 +27,11 @@ Prove the mandatory baseline remains safe when governed schema evolution is not 
 ## Acceptance criteria
 
 - [ ] The fixture contains the accepted baseline catalog and no governance tables.
+- [ ] Database introspection proves physical absence of `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`; empty tables are not absence.
 - [ ] Runtime DDL denial is asserted with no forbidden side effect.
 - [ ] Submit-change, submit-revision, record-validation, and approve-revision commands return `capability_not_installed`.
 - [ ] All governed schema-change routes return the same non-leaking capability result.
+- [ ] Every command and route fixture asserts the exact stable code `capability_not_installed`, not a no-op, relation error, or generic unavailable response.
 - [ ] The focused suite runs before any governance profile acceptance and has no optional-to-baseline dependency.
 - [ ] Evidence records the Stage 5 gate, baseline catalog checksum, absent governance relations, commands/routes exercised, and unchanged catalog checksum.
 

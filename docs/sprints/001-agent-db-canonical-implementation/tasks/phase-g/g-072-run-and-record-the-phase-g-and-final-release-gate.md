@@ -1,6 +1,7 @@
 # G-072: Release Stage 7 — hosted migration and public product
 
 **Phase:** G — storage grouping only
+**Stage policy:** `agentdb-stage-policy/1.0.0`
 Canonical stage: 7
 **Gate ID:** G-072
 **Track/profile:** hosted
@@ -33,6 +34,8 @@ Revision/tombstone races, one-writer cutover, canary reconciliation, independent
 ## Profile preconditions and baseline-negative behavior
 
 - Use the signed hosted release profile plus the baseline manifest and every selected Stage 6 profile manifest.
+- Always consume executable E-051, F-035, and G-FR-065 baseline-negative reports proving optional-table physical absence by database introspection, runtime-DDL denial, and exact command/HTTP `capability_not_installed` fixtures.
+- Verify the baseline manifest signature, version, selected capabilities, and artifact checksums. For each selected optional profile, require the recorded E-053 acceptance and the conditional F-034 positive report proving that only declared families installed and migrations, catalog, schema snapshots, OpenAPI, SDK artifacts, and tests agree.
 - No unselected optional physical family becomes a release prerequisite or compatibility promise.
 - Public gateway/UI, product authentication, marketplace rendering, and billing transactions remain outside AgentDb and create no duplicate operational ledgers.
 
@@ -42,8 +45,10 @@ Run from the repository root and fail closed on any nonzero exit:
 
 1. `node scripts/check-normative-spec.mjs`
 2. `pnpm run gate:stage-7`
-3. `pnpm run lint`
-4. `pnpm run typecheck`
+3. `pnpm run gate:stage-6:baseline-negative`
+4. For each selected profile only: `pnpm run gate:stage-6 -- --profile <signed-profile-manifest>`
+5. `pnpm run lint`
+6. `pnpm run typecheck`
 
 The stage runner is a required implementation artifact. A missing runner, skipped suite, stale profile manifest, or unchecksummed report fails the gate.
 
