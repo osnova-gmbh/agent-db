@@ -120,7 +120,9 @@ test('isolated fixtures reject a dispatchable gate and a non-null Phase 0 stage'
   const dispatchableGate = isolated();
   dispatchableGate.tasks['A-002'].dispatchable = true;
   dispatchableGate.gates['A-002'].dispatchable = true;
-  assert.ok(codes(validateManifest(dispatchableGate, isolatedAuthority)).has('DERIVED_NODE_DISPATCHABLE'));
+  assert.ok(
+    codes(validateManifest(dispatchableGate, isolatedAuthority)).has('DERIVED_NODE_DISPATCHABLE'),
+  );
 
   const phaseZero = isolated();
   phaseZero.tasks['001A'] = {
