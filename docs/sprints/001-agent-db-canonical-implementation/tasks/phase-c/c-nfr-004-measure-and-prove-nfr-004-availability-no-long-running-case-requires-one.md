@@ -1,97 +1,41 @@
-# C-NFR-004: Measure and prove NFR-004 Availability: no long-running case requires one long-lived process or lease
+# B-NFR-004: Measure and prove NFR-004 — no long-running case requires one long-lived process or lease
 
-**Phase:** C — Long-running coordination  
-**Track:** Nonfunctional requirements  
-**Kind:** `nonfunctional-verification`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)  
-**Unlocks:** [`G-064`](../phase-g/g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md)  
-**Canonical source:** `§32 NFR-004`; canonical lines 3419–3420  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-064`](../phase-g/g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md)
+**Phase:** Canonical Stage 3 trace
+**Kind:** `executable-trace`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Stage policy:** `agentdb-stage-policy/1.0.0`
+**Canonical stage:** `3`
+**Profile:** `baseline`
+**Gate:** `B-111`
+**Dependencies:** [`B-032`](../phase-b/b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-111`](../phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md)
+**Canonical source:** AgentDb specification `1.1`, `§32`, `NFR-004`
 
-## Objective
+## Canonical obligation
 
-Measure and prove NFR-004 Availability: no long-running case requires one long-lived process or lease. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+> no long-running case requires one long-lived process or lease
 
-## Why this ticket exists
+## Executable evidence
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+The owning package must expose a focused automated test through the public command, query, migration, or contract boundary established by `B-032`. Record the test path, fixture IDs, durable rows/events, returned result or error, and the completed `B-111` result. A prose assertion, skipped test, missing artifact, or evidence that contradicts specification 1.1 fails this trace.
 
-## Canonical detail
+## Required cases
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- Prove the smallest authorized happy path and its durable evidence.
+- Prove the unauthorized or invalid-state path fails closed without forbidden rows, events, disclosure, or external effects.
+- Exercise retry/idempotency and, where the clause admits races, a deterministic concurrent or stale-writer case.
+- Exercise recovery after rollback/restart where the obligation changes durable state.
 
-> L3419: - **NFR-004 Availability:** no long-running case requires one long-lived process
-> L3420: or lease.
+## Validation
 
-## Scope
+Run from the repository root (PowerShell or any shell with Node.js):
 
-### In scope
+```powershell
+node -e "const fs=require('node:fs');const s=fs.readFileSync('docs/normative/agent.db -- full spec.md','utf8');if(!s.includes('NFR-004'))process.exit(1);if(!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md'))process.exit(1)"
+```
 
-- Measure and prove NFR-004 Availability: no long-running case requires one long-lived process or lease.
-- The focused validation needed to prove: NFR-004 has a measurable target, automated or repeatable verification, and recorded evidence proving: no long-running case requires one long-lived process or lease.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+Then run the focused test named in the handoff and the `B-111` gate. The trace fails if either command is absent, nonzero, skipped, or does not assert the canonical obligation.
 
-### Out of scope
+## Handoff
 
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- A traceable evidence record linking implementation, automated tests, and command output.
-- A clear pass/fail result with unresolved gaps blocking completion.
-- No implementation change unless a discovered gap is moved to a separate implementation ticket.
-
-## Implementation steps
-
-1. Read `§32 NFR-004` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Turn the acceptance statement into a binary checklist: NFR-004 has a measurable target, automated or repeatable verification, and recorded evidence proving: no long-running case requires one long-lived process or lease.
-4. Locate the exact implementation task(s), migration(s), contract fixture(s), and automated test(s) that provide evidence.
-5. Run the narrowest authoritative verification commands; do not accept screenshots, prose, or code inspection when an executable check is possible.
-6. Record links and command output for every clause. Mark the ticket failed if any clause lacks direct evidence.
-7. If a gap exists, create or reopen a narrowly scoped implementation ticket; do not hide implementation inside this verification ticket.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
-
-## Required test cases
-
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Mutation/deletion or supersession test proving historical records are not rewritten.
-- [ ] Stale-token/generation and replacement-worker race.
-
-## Acceptance criteria
-
-- [ ] NFR-004 has a measurable target, automated or repeatable verification, and recorded evidence proving: no long-running case requires one long-lived process or lease.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
-## Parallelization and file ownership
-
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
-
-## Validation and handoff
-
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 NFR-004 is principally delivered in Stage 3; the phase directory is only storage.
