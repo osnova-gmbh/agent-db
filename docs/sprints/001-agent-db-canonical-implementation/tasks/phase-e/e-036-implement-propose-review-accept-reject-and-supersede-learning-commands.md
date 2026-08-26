@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
 **Unlocks:** [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md), [`E-API-001`](e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](e-api-002-implement-http-resource-v1-learnings.md), [`E-CMD-006`](e-cmd-006-implement-database-command-start-learning-experiment.md), [`E-CMD-007`](e-cmd-007-implement-database-command-complete-learning-experiment.md), [`E-QA-001`](e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md)  
 **Canonical source:** `§§19.4, 23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `learning` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

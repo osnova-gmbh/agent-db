@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.1 Semantic catalog, reference data, and signed modules  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md)  
 **Unlocks:** [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md), [`E-FR-035`](e-fr-035-trace-and-prove-fr-035-install-signed-versioned-tenant-modules.md)  
 **Canonical source:** `§23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `module-installation` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

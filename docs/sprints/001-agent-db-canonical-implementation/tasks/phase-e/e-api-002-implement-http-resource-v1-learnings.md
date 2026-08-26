@@ -3,13 +3,17 @@
 **Phase:** E — Domain platform  
 **Track:** Required HTTP /v1 resources  
 **Kind:** `api-resource`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`D-045`](../phase-d/d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
 **Unlocks:** [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md)
+
+## Capability-profile boundary
+
+This is optional `learning` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

@@ -3,13 +3,17 @@
 **Phase:** E — Domain platform  
 **Track:** Canonical logical schema: §20.11  
 **Kind:** `schema-leaf`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`D-003`](../phase-d/d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
 **Unlocks:** [`E-026`](e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.1; §20.11`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`E-026`](e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md)
+
+## Capability-profile boundary
+
+This is optional `ingestion-analytics` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Unlocks:** [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md), [`E-040`](e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md), [`E-044`](e-044-add-optional-analytics-only-automated-derived-dataset-design.md), [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-DB-008`](e-db-008-implement-canonical-schema-object-dataset-builds-watermark-lineage-and-r.md)  
 **Canonical source:** `§19.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `ingestion-analytics` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

@@ -3,12 +3,16 @@
 **Phase:** E — Domain platform  
 **Track:** E.2 Starter domain modules  
 **Kind:** `module`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md)  
 **Unlocks:** [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§§18.2, 34 Phase E`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
+
+## Capability-profile boundary
+
+This is optional `reference-modules` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 

@@ -3,13 +3,17 @@
 **Phase:** E — Domain platform  
 **Track:** Database command boundary: §23.8  
 **Kind:** `command-leaf`  
-**Optional:** `no`  
+**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
 **Unlocks:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§19.4, 23.8; §19; §23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)
+
+## Capability-profile boundary
+
+This is optional `learning` profile work. It MUST add no baseline DDL, command, route, OpenAPI, or SDK surface. Positive installation and execution begin only after acceptance of a signed, checksummed capability-profile manifest; before acceptance the capability is absent and commands/routes return `capability_not_installed`. 001W owns the final profile flags, acceptance workflow, and absence semantics.
 
 ## Objective
 
