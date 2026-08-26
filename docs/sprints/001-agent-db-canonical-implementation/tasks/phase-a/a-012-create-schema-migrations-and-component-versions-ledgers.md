@@ -1,23 +1,22 @@
-# A-DB-001: Implement canonical schema objects `schema_migrations` and `component_versions`
+# A-012: Create separate `schema_migrations` and `component_versions` ledgers
 
 **Phase:** A — Executable foundation  
-**Track:** Canonical logical schema: §20.3  
-**Kind:** `schema-leaf`  
+**Track:** A.1 Repository, toolchain, images, and migration foundation  
+**Kind:** `integration`  
 **Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
+**Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
-**Unlocks:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§§6.4, 20.3, 28.3`
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md)
+**Unlocks:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
+**Canonical source:** `§§6.3, 18.8, 20.3, 28.3, 29.1`
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement `core.schema_migrations` as the immutable applied-migration/checksum ledger and `core.component_versions` as the separate compatibility ledger for product, schema, API, queue, OpenAPI, SDK, and release surfaces. The ticket is complete only when both authorities and their distinct mutation rules are executable and evidenced.
+Coordinate and verify separate migration and compatibility authorities. `core.schema_migrations` is the immutable applied-migration/checksum ledger; `core.component_versions` separately records compatible product, schema, API, queue, OpenAPI, SDK, and release surfaces. Neither table is an alias or projection of the other.
 
 ## Why this ticket exists
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+This is an integration/coordination ticket, not a leaf implementation ticket. Its child files own the individual implementation or verification work. The canonical specification remains authoritative if this ticket is ambiguous.
 
 ## Canonical detail
 
@@ -70,8 +69,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Implement the distinct `schema_migrations` and `component_versions` schema objects; do not combine them into a single ledger.
-- Prove immutable migration/checksum history, idempotent same-checksum replay, checksum-tamper rejection, and independent compatibility-version readiness checks.
+- Coordinate and verify `schema_migrations` and `component_versions` through two independently executable required leaf tickets.
+- Prove that reapplying the same migration checksum is idempotent, changing an applied checksum fails, and compatibility readiness is evaluated independently from migration history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -80,44 +79,53 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
+- Work assigned to a required child ticket listed below.
 
 ## Expected artifacts
 
 Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
 
-- One forward-only, checksummed migration in the owning database component.
-- Focused schema/constraint/RLS/grant tests for the created or changed objects.
-- Catalog or schema-inventory updates only when the task explicitly requires them.
+- Only the integration/orchestration code and aggregate tests not owned by the required leaf tickets.
+- A completed leaf-ticket checklist with links to each child artifact and its test evidence.
+- No duplicate migration, command, route, focused verification, or canonical state.
 
 ## Implementation steps
 
-1. Read `§§20.3, 28.3; §20.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
+1. Read `§§20.3, 28.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Add only the schema objects named by this ticket: Implement canonical schema object `schema_migrations` and `component_versions`: Applied component migrations and checksums.
-4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
-5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
-6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.
-7. Add migration introspection tests that fail when a required column, key, policy, index, owner, or grant is missing.
+3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
+4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
+5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
+6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
+7. If no residual code exists, make this an evidence-only coordination closeout; do not create a redundant implementation change.
 8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
 9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Reapplying the same migration identity and checksum is idempotent; applying the identity with a changed checksum is rejected.
+- [ ] Incompatible product, schema, API, queue, OpenAPI, or SDK versions fail compatibility without changing migration history.
+- [ ] Writing either ledger cannot create, substitute for, or overwrite a row in the other ledger.
+- [ ] Readiness fails independently when migrations are incomplete and when component versions are incompatible.
 
 ## Acceptance criteria
 
-- [ ] `schema_migrations` and `component_versions` exist as separate canonical objects with focused schema, privilege, immutability, replay, tamper, and compatibility-readiness tests.
+- [ ] `schema_migrations` and `component_versions` exist as separate authorities; migration checksum replay is idempotent, checksum drift fails, and compatibility drift fails readiness without rewriting migration history.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
 
+## Required leaf tickets
+
+This coordination ticket is not complete until every leaf ticket below is complete:
+
+- [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md)
+- [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
+
 ## Parallelization and file ownership
 
-- This ticket may run in parallel once its dependencies are complete.
+- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
 - Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
 - Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
 - Prefer adding a new focused migration/test file over editing a broad shared file.

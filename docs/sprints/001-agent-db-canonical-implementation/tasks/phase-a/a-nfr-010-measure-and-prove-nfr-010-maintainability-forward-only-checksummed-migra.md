@@ -8,7 +8,7 @@
 **Canonical stage:** `7`
 **Profile:** `hosted`
 **Gate:** `G-072`
-**Dependencies:** [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-072`](../phase-g/g-072-run-and-record-the-phase-g-and-final-release-gate.md)
+**Dependencies:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-072`](../phase-g/g-072-run-and-record-the-phase-g-and-final-release-gate.md)
 **Canonical source:** AgentDb specification `1.1`, `§32`, `NFR-010`
 
 ## Canonical obligation
@@ -43,3 +43,5 @@ Record exact implementation and test paths, commands and exit codes, positive/ne
 ## Specification 1.1 reconciliation
 
 Treat `core.schema_migrations` as the immutable applied-migration and checksum authority and `core.component_versions` as the separate product, schema, API, queue, OpenAPI, SDK, and release compatibility authority. Migration ordering, tamper detection, startup/readiness checks, and maintainability evidence must test the appropriate ledger independently; neither ledger may stand in for or rewrite the other. This contract is directly supported by specification 1.1 §§6.4, 20.3, 28.3, and 29.1.
+
+Evidence must include independent drift cases: an altered applied-migration checksum fails against `core.schema_migrations`, while each incompatible product, schema, API, queue, OpenAPI, SDK, or release surface fails against `core.component_versions` without changing migration history.

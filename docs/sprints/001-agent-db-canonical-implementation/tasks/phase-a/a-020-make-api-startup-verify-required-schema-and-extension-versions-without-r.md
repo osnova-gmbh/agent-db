@@ -5,7 +5,7 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md)  
+**Dependencies:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md), [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md)
 **Unlocks:** [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`G-059`](../phase-g/g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-QA-026`](../phase-g/g-qa-026-verify-backup-restore-reconstructs-db-object-store-references-and-queue.md), [`G-QA-027`](../phase-g/g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md), [`G-QA-028`](../phase-g/g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md), [`G-QA-029`](../phase-g/g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)  
 **Canonical source:** `§§28.3, 29.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -54,7 +54,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 ### In scope
 
 - Make API startup verify required schema and extension versions without running DDL.
-- The focused validation needed to prove: Missing migration or extension makes readiness fail and performs no privileged write.
+- The focused validation needed to prove: incomplete migrations, incompatible component versions, or a missing extension each make readiness fail independently and perform no privileged write.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -87,12 +87,14 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Required test cases
 
 - [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Incomplete `core.schema_migrations` fails readiness even when component versions are compatible.
+- [ ] Incompatible `core.component_versions` fails readiness even when all migrations are complete.
+- [ ] Neither failure path performs DDL or mutates either ledger.
 - [ ] Generated contract round-trip and drift check.
 
 ## Acceptance criteria
 
-- [ ] Missing migration or extension makes readiness fail and performs no privileged write.
+- [ ] Incomplete migrations, incompatible component versions, and missing extensions are separately reported readiness failures and perform no privileged write.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

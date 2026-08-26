@@ -5,7 +5,7 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
+**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-012`](../phase-a/a-012-create-schema-migrations-and-component-versions-ledgers.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)
 **Unlocks:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)  
 **Canonical source:** `§33.9`; canonical lines 3606–3606  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
@@ -64,11 +64,13 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 - [ ] Exact canonical assertion: Readiness fails on incompatible migration or extension versions.
 - [ ] A control fixture proving the test harness can observe the relevant state, error, event, or side effect.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Incomplete migrations fail readiness while component versions are compatible.
+- [ ] Incompatible component versions fail readiness while migrations are complete.
+- [ ] Extension incompatibility remains a third independent failure, and no case mutates either ledger.
 
 ## Acceptance criteria
 
-- [ ] Readiness fails on incompatible migration or extension versions.
+- [ ] Readiness independently reports incomplete migrations, incompatible component versions, and incompatible extensions.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
