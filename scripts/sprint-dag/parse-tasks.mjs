@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { format } from 'prettier';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const TASKS = 'docs/sprints/001-agent-db-canonical-implementation/tasks';
@@ -458,11 +457,6 @@ function argumentsFrom(argv) {
 export async function run(argv = process.argv.slice(2)) {
   const options = argumentsFrom(argv);
   const manifest = await compileManifest(options);
-  const bytes = await format(JSON.stringify(manifest), {
-    parser: 'json',
-    printWidth: 100,
-    endOfLine: 'lf',
-  });
   const output = resolve(options.root, options.output);
   if (options.check) {
     let current;
@@ -471,9 +465,16 @@ export async function run(argv = process.argv.slice(2)) {
     } catch {
       throw new Error(`${output}: output is missing`);
     }
-    if (current !== bytes) throw new Error(`${output}: output is stale; run the compiler`);
+    if (JSON.stringify(JSON.parse(current)) !== JSON.stringify(manifest))
+      throw new Error(`${output}: output is stale; run the compiler`);
     return;
   }
+  const { format } = await import('prettier');
+  const bytes = await format(JSON.stringify(manifest), {
+    parser: 'json',
+    printWidth: 100,
+    endOfLine: 'lf',
+  });
   await mkdir(dirname(output), { recursive: true });
   const temporary = `${output}.tmp-${process.pid}-${Date.now()}`;
   try {
