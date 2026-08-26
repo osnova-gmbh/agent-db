@@ -5,7 +5,7 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-002`](b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md), [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)  
+**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)
 **Unlocks:** [`B-080`](b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§11.6, 14.1; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

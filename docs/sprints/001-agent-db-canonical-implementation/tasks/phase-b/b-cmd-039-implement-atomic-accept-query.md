@@ -5,7 +5,7 @@
 **Kind:** `command-leaf`
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
-**Dependencies:** `A-070`, `A-071`, `A-107`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `B-003`, `B-006`, `B-030`, `B-077`, `B-087`, `B-DB-028`, `B-DB-032`
+**Dependencies:** `A-070`, `A-071`, `A-107`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `B-030`, `B-077`, `B-087`, `B-DB-028`, `B-DB-032`
 **Unlocks:** `B-089`, `B-092`, `B-107`, `B-API-008`, `B-DB-031`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§7.5–7.7, 10.3–10.5, 21.2, 21.4, 21.6, 23.5, 24.3, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
