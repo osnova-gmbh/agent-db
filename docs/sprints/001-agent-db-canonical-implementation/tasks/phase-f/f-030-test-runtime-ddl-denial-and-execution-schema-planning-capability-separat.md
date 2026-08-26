@@ -3,16 +3,16 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `coordination`  
-**Optional:** `no`  
-**Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-021`](f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md)  
-**Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md), [`F-FR-037`](f-fr-037-trace-and-prove-fr-037-prevent-runtime-ddl-on-persistent-production-sche.md)  
-**Canonical source:** `§33.8`  
+**Optional:** `no`<br>
+**Status:** `ready` when the baseline dependency is complete<br>
+**Dependencies:** [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)<br>
+**Unlocks:** [`F-FR-037`](f-fr-037-trace-and-prove-fr-037-prevent-runtime-ddl-on-persistent-production-sche.md)<br>
+**Canonical source:** AgentDb Canonical Specification 1.1, `§§18.6, 33.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Test runtime DDL denial and execution/schema-planning capability separation. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Coordinate the baseline runtime-DDL denial proof and the governance-profile execution/schema-planning separation proof. Do not duplicate the Phase E learning-command verification or child-owned checks.
 
 ## Why this ticket exists
 
@@ -33,8 +33,6 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L3584: - Approved immutable revisions alone can be executed.
 > L3585: - Submitted proposal versions and operations are immutable; revision creates a
 > L3586: superseding version, and acceptance revalidates its exact base versions.
-> L3587: - Every learning command follows the specified state/event matrix, including
-> L3588: failed experiment, rollout pause/resume, and failed rollout paths.
 > L3589: - Base schema/catalog drift invalidates validation and approval before execute.
 > L3590: - Concurrent revisions serialize safely.
 > L3591: - Physical schema and semantic catalog agree before activation.
@@ -45,7 +43,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify: Test runtime DDL denial and execution/schema-planning capability separation.
+- Coordinate runtime-DDL denial and execution/schema-planning capability separation without installing or testing learning capability contracts.
 - The focused validation needed to prove: Every incompatible mode/grant combination in §33.8 fails.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
@@ -56,6 +54,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
 - Work assigned to a required child ticket listed below.
+- Learning-command state/event verification, which is owned by Phase E.
 
 ## Expected artifacts
 
@@ -69,7 +68,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§33.8` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Treat every required leaf ticket listed below as a hard dependency. Do not reimplement or edit a child-owned schema object, command, HTTP resource, focused test, or evidence record in this ticket.
+3. Treat the baseline leaf below as a hard dependency and the optional profile leaf as nonblocking evidence after acceptance. Do not reimplement child-owned behavior.
 4. Compare the completed child artifacts with this parent acceptance statement and identify only residual integration/orchestration behavior not already owned by a child.
 5. Implement that residual wiring through the established public boundaries without creating duplicate state, direct DML, hand-written contract shapes, or a second scheduler/writer.
 6. Add one aggregate test that composes the child artifacts and proves the parent acceptance behavior end to end.
@@ -91,16 +90,19 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 - [ ] The owning package's lint and type-check pass.
 - [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
 
-## Required leaf tickets
+## Evidence inputs
 
-This coordination ticket is not complete until every leaf ticket below is complete:
+The mandatory baseline closeout requires only:
 
 - [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)
+
+After governance profile acceptance, consume this optional positive proof without making baseline closure depend on it:
+
 - [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)
 
 ## Parallelization and file ownership
 
-- Do not start residual integration edits until all required leaf tickets are complete; the leaf tickets themselves may run in parallel according to their dependencies.
+- Do not start baseline closeout until `F-QA-001` is complete. `F-QA-002` runs only after profile acceptance and is not a baseline blocker.
 - Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
 - Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
 - Prefer adding a new focused migration/test file over editing a broad shared file.

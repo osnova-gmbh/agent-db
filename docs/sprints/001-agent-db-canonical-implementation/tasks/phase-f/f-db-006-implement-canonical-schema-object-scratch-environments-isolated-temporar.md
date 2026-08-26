@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** Canonical logical schema: §20.10  
 **Kind:** `schema-leaf`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md)  
 **Unlocks:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§§6.3, 18.5; §20.10`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§§6.3, 18.5; §20.10`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md)
 

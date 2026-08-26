@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`C-039`](../phase-c/c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md)  
-**Unlocks:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)  
-**Canonical source:** `§18.6`  
+**Unlocks:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)<br>
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md)  
 **Unlocks:** [`F-033`](f-033-test-physical-catalog-agreement-and-failed-migration-non-installation.md)  
-**Canonical source:** `§33.8`; canonical lines 3592–3592  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`; canonical lines 3592–3592<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`F-033`](f-033-test-physical-catalog-agreement-and-failed-migration-non-installation.md)
 

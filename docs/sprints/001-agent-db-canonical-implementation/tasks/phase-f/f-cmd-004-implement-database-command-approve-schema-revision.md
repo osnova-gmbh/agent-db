@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** Database command boundary: §23.8  
 **Kind:** `command-leaf`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-018`](f-018-implement-record-schema-validation-for-judge-only-authority.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
 **Unlocks:** [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§§18.7, 23.8; §18.6; §23.8`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§§18.7, 23.8; §18.6; §23.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md)
 

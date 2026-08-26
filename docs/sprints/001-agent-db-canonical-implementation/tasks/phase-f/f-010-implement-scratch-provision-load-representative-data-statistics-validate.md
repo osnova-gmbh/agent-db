@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md), [`F-009`](f-009-spike-and-select-tenant-module-migration-runner-and-scratch-isolation-me.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`F-031`](f-031-test-scratch-isolation-and-unsafe-protected-rls-destructive-judge-reject.md), [`F-QA-003`](f-qa-003-verify-scratch-changes-cannot-reach-production-directly.md), [`F-QA-004`](f-qa-004-verify-unsafe-protected-rls-destructive-operations-are-rejected-by-the-j.md)  
-**Canonical source:** `§18.6`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

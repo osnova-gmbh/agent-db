@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `coordination`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md)  
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  
-**Canonical source:** `§33.8`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
