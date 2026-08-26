@@ -27,7 +27,9 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
+resources:
+  - contract:json-schema
+  - contract:openapi
 migrationSlot: null
 ---
 

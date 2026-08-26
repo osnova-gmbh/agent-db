@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000099
+migrationSlot: core/000099
 ---
 
 # F-DB-002: Implement canonical schema object `schema_change_revisions`: Immutable proposed designs

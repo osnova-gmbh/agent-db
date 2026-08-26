@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000088
+migrationSlot: core/000088
 ---
 
 # D-DB-015: Implement canonical schema object `action_provider_operations`: Stable external-effect/provider identity

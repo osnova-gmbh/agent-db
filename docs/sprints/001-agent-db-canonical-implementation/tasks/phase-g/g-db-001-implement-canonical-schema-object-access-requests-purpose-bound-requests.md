@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - G-072
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000104
+migrationSlot: core/000104
 ---
 
 # G-DB-001: Implement canonical schema object `access_requests`: Purpose-bound requests for additional authority

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000103
+migrationSlot: core/000103
 ---
 
 # F-DB-006: Implement canonical schema object `scratch_environments`: Isolated temporary experiments

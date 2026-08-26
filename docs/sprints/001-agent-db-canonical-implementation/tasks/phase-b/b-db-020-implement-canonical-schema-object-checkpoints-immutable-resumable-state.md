@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000048
+migrationSlot: core/000048
 ---
 
 # B-DB-020: Implement canonical schema object `checkpoints`: Immutable resumable-state records

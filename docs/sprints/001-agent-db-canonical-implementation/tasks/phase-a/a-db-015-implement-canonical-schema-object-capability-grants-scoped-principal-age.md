@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000017
+migrationSlot: core/000017
 ---
 
 # A-DB-015: Implement canonical schema object `capability_grants`: Scoped principal/installation authority

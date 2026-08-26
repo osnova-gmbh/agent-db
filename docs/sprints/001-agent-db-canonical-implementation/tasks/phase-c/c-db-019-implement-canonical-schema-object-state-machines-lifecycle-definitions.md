@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000069
+migrationSlot: core/000069
 ---
 
 # C-DB-019: Implement canonical schema object `state_machines`: Lifecycle definitions

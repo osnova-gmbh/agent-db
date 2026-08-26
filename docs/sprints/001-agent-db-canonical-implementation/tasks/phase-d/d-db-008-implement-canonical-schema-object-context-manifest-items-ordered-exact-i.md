@@ -26,8 +26,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000081
+migrationSlot: core/000081
 ---
 
 # D-DB-008: Implement canonical schema object `context_manifest_items`: Ordered exact item versions

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000016
+migrationSlot: core/000016
 ---
 
 # A-DB-014: Implement canonical schema object `capabilities`: Namespaced operation capabilities

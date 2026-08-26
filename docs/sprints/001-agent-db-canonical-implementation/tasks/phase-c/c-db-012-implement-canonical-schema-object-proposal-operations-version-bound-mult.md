@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000062
+migrationSlot: core/000062
 ---
 
 # C-DB-012: Implement canonical schema object `proposal_operations`: Version-bound multi-agent change proposals

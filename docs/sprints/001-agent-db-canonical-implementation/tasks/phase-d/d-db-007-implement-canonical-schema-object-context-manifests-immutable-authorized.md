@@ -26,8 +26,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000080
+migrationSlot: core/000080
 ---
 
 # D-DB-007: Implement canonical schema object `context_manifests`: Immutable authorized selections

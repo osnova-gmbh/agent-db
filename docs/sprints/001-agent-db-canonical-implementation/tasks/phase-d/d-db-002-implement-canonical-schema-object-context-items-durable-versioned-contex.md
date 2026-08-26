@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000075
+migrationSlot: core/000075
 ---
 
 # D-DB-002: Implement canonical schema object `context_items`: Durable versioned context units

@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000095
+migrationSlot: core/000095
 ---
 
 # E-DB-006: Implement canonical schema object `import_records`: Raw-to-canonical reconciliation

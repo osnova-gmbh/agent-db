@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000077
+migrationSlot: core/000077
 ---
 
 # D-DB-004: Implement canonical schema object `context_policies`: Versioned selection/ranking/redaction/budget contracts

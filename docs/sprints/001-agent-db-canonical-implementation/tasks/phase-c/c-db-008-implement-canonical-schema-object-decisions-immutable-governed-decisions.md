@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000058
+migrationSlot: core/000058
 ---
 
 # C-DB-008: Implement canonical schema object `decisions`: Immutable governed decisions

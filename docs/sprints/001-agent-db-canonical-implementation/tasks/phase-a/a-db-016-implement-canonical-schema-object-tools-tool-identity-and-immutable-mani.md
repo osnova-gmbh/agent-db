@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000018
+migrationSlot: core/000018
 ---
 
 # A-DB-016: Implement canonical schema object `tools`: Tool identity and immutable manifests

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000023
+migrationSlot: core/000023
 ---
 
 # A-DB-022: Implement canonical schema object `object_relationships`: Temporal object graph

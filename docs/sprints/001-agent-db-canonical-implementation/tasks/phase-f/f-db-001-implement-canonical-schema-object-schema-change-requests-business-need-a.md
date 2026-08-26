@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000098
+migrationSlot: core/000098
 ---
 
 # F-DB-001: Implement canonical schema object `schema_change_requests`: Business need and lifecycle

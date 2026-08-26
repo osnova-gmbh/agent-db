@@ -29,8 +29,10 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-091
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000002
+migrationSlot: core/000002
 ---
 
 # A-016: Create all canonical database roles as login or no-login roles exactly as specified

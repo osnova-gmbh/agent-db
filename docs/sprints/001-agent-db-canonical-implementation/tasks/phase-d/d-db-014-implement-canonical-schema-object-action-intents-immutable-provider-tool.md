@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000087
+migrationSlot: core/000087
 ---
 
 # D-DB-014: Implement canonical schema object `action_intents`: Immutable provider/tool intent and safety contract

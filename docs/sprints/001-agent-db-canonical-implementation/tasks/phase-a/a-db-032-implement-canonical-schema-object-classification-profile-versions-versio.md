@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000027
+migrationSlot: core/000027
 ---
 
 # A-DB-032: Implement canonical schema object `classification_profile_versions`: Versioned data-handling rules

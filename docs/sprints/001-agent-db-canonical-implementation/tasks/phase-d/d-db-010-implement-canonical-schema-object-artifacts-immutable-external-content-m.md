@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000083
+migrationSlot: core/000083
 ---
 
 # D-DB-010: Implement canonical schema object `artifacts`: Immutable external content metadata

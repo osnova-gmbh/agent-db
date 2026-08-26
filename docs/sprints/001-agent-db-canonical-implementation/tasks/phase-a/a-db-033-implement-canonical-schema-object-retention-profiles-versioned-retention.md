@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000028
+migrationSlot: core/000028
 ---
 
 # A-DB-033: Implement canonical schema object `retention_profiles`: Versioned retention/legal-hold rules

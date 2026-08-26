@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000045
+migrationSlot: core/000045
 ---
 
 # B-DB-017: Implement canonical schema object `work_attempts`: Fenced claimed efforts

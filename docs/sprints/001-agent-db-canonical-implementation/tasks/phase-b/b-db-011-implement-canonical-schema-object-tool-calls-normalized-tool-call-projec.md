@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000042
+migrationSlot: core/000042
 ---
 
 # B-DB-011: Implement canonical schema object `tool_calls`: Normalized tool-call projection

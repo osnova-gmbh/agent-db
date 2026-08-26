@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000040
+migrationSlot: core/000040
 ---
 
 # B-DB-009: Implement canonical schema object `execution_steps`: Queryable ordered execution projection

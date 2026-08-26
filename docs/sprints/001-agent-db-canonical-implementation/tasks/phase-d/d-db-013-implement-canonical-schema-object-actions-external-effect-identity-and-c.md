@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000086
+migrationSlot: core/000086
 ---
 
 # D-DB-013: Implement canonical schema object `actions`: External-effect identity and current lifecycle projection

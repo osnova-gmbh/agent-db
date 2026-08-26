@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000097
+migrationSlot: core/000097
 ---
 
 # E-DB-008: Implement canonical schema object `dataset_builds`: Watermark, lineage, and refresh status

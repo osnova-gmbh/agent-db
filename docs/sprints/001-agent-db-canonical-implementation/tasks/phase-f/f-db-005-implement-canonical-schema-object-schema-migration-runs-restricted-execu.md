@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000102
+migrationSlot: core/000102
 ---
 
 # F-DB-005: Implement canonical schema object `schema_migration_runs`: Restricted executor history

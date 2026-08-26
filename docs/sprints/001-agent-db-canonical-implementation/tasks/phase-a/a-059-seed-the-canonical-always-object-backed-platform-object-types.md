@@ -21,7 +21,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
+resources:
+  - seed:platform-object-types
 migrationSlot: null
 ---
 

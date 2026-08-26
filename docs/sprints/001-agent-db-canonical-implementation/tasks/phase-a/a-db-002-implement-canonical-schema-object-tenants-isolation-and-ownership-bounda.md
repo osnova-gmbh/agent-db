@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000006
+migrationSlot: core/000006
 ---
 
 # A-DB-002: Implement canonical schema object `tenants`: Isolation and ownership boundary

@@ -26,7 +26,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
+resources:
+  - seed:golden-case
 migrationSlot: null
 ---
 

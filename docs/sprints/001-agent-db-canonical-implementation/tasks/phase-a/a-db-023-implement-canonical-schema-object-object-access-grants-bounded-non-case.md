@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000024
+migrationSlot: core/000024
 ---
 
 # A-DB-023: Implement canonical schema object `object_access_grants`: Bounded non-case object access

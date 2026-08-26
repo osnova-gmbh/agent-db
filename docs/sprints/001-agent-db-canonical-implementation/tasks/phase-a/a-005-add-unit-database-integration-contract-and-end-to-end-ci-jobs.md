@@ -21,7 +21,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-091
-resources: []
+resources:
+  - workflow:continuous-integration
 migrationSlot: null
 ---
 

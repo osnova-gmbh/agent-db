@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000046
+migrationSlot: core/000046
 ---
 
 # B-DB-018: Implement canonical schema object `executions`: Agent-loop run projection

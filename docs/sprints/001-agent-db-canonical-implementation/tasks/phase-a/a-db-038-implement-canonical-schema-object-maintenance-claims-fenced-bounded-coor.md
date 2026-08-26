@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000033
+migrationSlot: core/000033
 ---
 
 # A-DB-038: Implement canonical schema object `maintenance_claims`: Fenced bounded coordinator work

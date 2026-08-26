@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000079
+migrationSlot: core/000079
 ---
 
 # D-DB-006: Implement canonical schema object `context_policy_bindings`: Scoped primary/mandatory context-policy selection

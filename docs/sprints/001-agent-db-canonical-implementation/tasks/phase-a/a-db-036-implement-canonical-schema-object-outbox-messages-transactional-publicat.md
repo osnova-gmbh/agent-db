@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000031
+migrationSlot: core/000031
 ---
 
 # A-DB-036: Implement canonical schema object `outbox_messages`: Transactional publication

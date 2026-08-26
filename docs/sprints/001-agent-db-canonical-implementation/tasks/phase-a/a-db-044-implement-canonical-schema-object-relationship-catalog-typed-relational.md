@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000039
+migrationSlot: core/000039
 ---
 
 # A-DB-044: Implement canonical schema object `relationship_catalog`: Typed relational semantics

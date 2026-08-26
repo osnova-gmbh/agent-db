@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000054
+migrationSlot: core/000054
 ---
 
 # C-DB-004: Implement canonical schema object `signal_types`: Versioned normalization contracts

@@ -23,7 +23,10 @@ parent: null
 parentScheduling: none
 requiredLeaves: []
 gateMemberships: []
-resources: []
+resources:
+  - state:scheduler
+  - workflow:pr-validation
+  - workflow:sprint-scheduler
 migrationSlot: null
 ---
 

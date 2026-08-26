@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000089
+migrationSlot: core/000089
 ---
 
 # D-DB-016: Implement canonical schema object `action_attempts`: Provider dispatch/reconciliation attempts

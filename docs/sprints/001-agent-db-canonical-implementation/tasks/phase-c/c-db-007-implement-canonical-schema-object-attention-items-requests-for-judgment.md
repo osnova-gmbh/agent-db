@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000057
+migrationSlot: core/000057
 ---
 
 # C-DB-007: Implement canonical schema object `attention_items`: Requests for judgment

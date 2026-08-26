@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000032
+migrationSlot: core/000032
 ---
 
 # A-DB-037: Implement canonical schema object `idempotency_records`: API command retry results

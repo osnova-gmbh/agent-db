@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000090
+migrationSlot: core/000090
 ---
 
 # E-DB-001: Implement canonical schema object `learnings`: Governed improvement proposals

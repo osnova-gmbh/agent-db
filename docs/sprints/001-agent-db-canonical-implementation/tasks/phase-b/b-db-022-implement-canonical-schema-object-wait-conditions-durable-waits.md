@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000050
+migrationSlot: core/000050
 ---
 
 # B-DB-022: Implement canonical schema object `wait_conditions`: Durable waits

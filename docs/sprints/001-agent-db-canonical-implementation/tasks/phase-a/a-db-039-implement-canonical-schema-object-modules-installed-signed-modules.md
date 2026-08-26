@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000034
+migrationSlot: core/000034
 ---
 
 # A-DB-039: Implement canonical schema object `modules`: Installed signed modules

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000049
+migrationSlot: core/000049
 ---
 
 # B-DB-021: Implement canonical schema object `queue_watermarks`: Tenant-scoped optimistic cursors

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000093
+migrationSlot: core/000093
 ---
 
 # E-DB-004: Implement canonical schema object `ingestion_sources`: Authorized source contracts
