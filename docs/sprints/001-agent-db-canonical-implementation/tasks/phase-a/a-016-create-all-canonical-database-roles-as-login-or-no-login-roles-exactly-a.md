@@ -5,7 +5,9 @@
 **Kind:** `schema`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md)  
+**Dependencies:** [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-017`](a-017-split-api-and-coordinator-core-queue-credentials-and-connection-pools.md), [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md), [`A-026`](a-026-implement-the-security-definer-function-baseline-generator-checker.md), [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-030`](a-030-add-a-role-grant-audit-test-that-rejects-owner-superuser-bypassrls-all-d.md), [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md), [`F-002`](../phase-f/f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-021`](../phase-f/f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md)  
 **Canonical source:** `§22.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

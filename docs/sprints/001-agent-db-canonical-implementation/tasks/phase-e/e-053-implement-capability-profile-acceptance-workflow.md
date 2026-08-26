@@ -8,7 +8,9 @@
 **Owning Stage gate:** `F-034`  
 **Kind:** `implementation`  
 **Status:** `ready` when E-052 is complete  
-**Dependencies:** [`E-052`](e-052-define-the-signed-capability-profile-manifest.md)  
+**Dependencies:** [`E-052`](e-052-define-the-signed-capability-profile-manifest.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb Canonical Specification 1.1 §§18.8, 20.10–20.11, 30, 33.7, 34 Stage 6
 
 ## Objective

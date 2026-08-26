@@ -5,7 +5,9 @@
 **Kind:** `api-resource`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)–[`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
+**Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)–[`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§5.3, 13.7; §24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

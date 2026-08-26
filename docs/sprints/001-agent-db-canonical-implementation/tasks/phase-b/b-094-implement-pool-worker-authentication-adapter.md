@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-DB-024`](b-db-024-implement-installations-deployments-pools-and-worker-identities.md), [`B-084`](b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-103`](b-103-test-installation-deployment-pool-and-worker-compatibility.md), [`B-API-006`](b-api-006-implement-installation-deployment-pool-and-worker-resources.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 5.3, 7.6, 20.1, 20.3, 21.1-21.2, 23.2, 24.2-24.4, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

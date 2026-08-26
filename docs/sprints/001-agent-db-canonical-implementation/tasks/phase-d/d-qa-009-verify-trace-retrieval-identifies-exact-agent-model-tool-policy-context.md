@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-033`](../phase-b/b-033-create-ordered-execution-steps.md)–[`B-037`](../phase-b/b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)  
+**Dependencies:** [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-033`](../phase-b/b-033-create-ordered-execution-steps.md)–[`B-037`](../phase-b/b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-054`](d-054-test-trace-retrieval-for-exact-agent-model-tool-policy-context-evidence.md)  
 **Canonical source:** `§33.4`; canonical lines 3511–3512  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

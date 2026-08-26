@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md)  
+**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§8.4; §20.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

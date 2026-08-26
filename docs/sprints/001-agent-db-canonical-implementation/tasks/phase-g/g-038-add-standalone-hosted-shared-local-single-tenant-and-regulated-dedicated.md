@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)  
+**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-039`](g-039-document-and-enforce-that-sqlite-is-only-a-disposable-cache-test-export.md), [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  
 **Canonical source:** `§28.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

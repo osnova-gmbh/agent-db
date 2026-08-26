@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`G-032`](g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`B-DB-025`](../phase-b/b-db-025-implement-accepted-entitlement-and-quota-policy-snapshots.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§27.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

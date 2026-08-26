@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md)  
+**Dependencies:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`A-API-001`](a-api-001-implement-http-resource-v1-tenants.md), [`A-API-002`](a-api-002-implement-http-resource-v1-organizations.md), [`A-API-003`](a-api-003-implement-http-resource-v1-workspaces.md), [`A-API-004`](a-api-004-implement-http-resource-v1-objects.md), [`A-API-005`](a-api-005-implement-http-resource-v1-events.md), [`A-API-006`](a-api-006-implement-http-resource-v1-agents.md), [`B-069`](../phase-b/b-069-test-multi-object-case-relationships-and-normalized-authoritative-scope.md), [`B-FR-007`](../phase-b/b-fr-007-trace-and-prove-fr-007-relate-a-case-to-multiple-typed-business-objects.md), [`B-QA-003`](../phase-b/b-qa-003-verify-one-case-links-to-multiple-customers-orders-invoices-and-one-obje.md), [`B-QA-004`](../phase-b/b-qa-004-verify-scope-owner-assignment-reads-have-one-normalized-authoritative-so.md)  
 **Canonical source:** `§23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

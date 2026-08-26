@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-041`](a-041-add-cycle-safe-organization-hierarchy-mutation-under-an-appropriate-lock.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md), [`A-CMD-015`](a-cmd-015-implement-database-command-create-organization.md), [`A-CMD-016`](a-cmd-016-implement-database-command-transition-organization.md), [`A-DB-006`](a-db-006-implement-canonical-schema-object-tenant-memberships-tenant-role-and-lif.md), [`A-DB-007`](a-db-007-implement-canonical-schema-object-organization-memberships-organization.md), [`A-DB-008`](a-db-008-implement-canonical-schema-object-workspace-memberships-workspace-scoped.md)  
 **Canonical source:** `§7.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

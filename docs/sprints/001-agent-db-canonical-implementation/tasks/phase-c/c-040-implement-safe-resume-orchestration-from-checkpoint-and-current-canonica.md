@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`B-049`](../phase-b/b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
+**Dependencies:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`B-049`](../phase-b/b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-FR-022`](c-fr-022-trace-and-prove-fr-022-resume-from-checkpoints-and-current-canonical-sta.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-062`](../phase-d/d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md)  
 **Canonical source:** `§12.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

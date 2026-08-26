@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
+**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§18.4; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`B-084`](../phase-b/b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md), [`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`D-CMD-013`](d-cmd-013-implement-database-command-record-evaluation.md), [`E-035`](../phase-e/e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-045`](../phase-e/e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md), [`E-API-006`](../phase-e/e-api-006-implement-http-resource-v1-experiments.md), [`E-DB-001`](../phase-e/e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md)  
 **Canonical source:** `§19.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

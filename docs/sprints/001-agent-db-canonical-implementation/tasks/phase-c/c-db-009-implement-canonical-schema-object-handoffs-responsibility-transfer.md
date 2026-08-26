@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
+**Dependencies:** [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.4; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

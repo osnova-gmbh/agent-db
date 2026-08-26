@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
+**Dependencies:** [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-006`](c-006-create-durable-one-occurrence-timers.md), [`C-007`](c-007-implement-create-revise-disable-schedule-commands.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-DB-002`](c-db-002-implement-canonical-schema-object-timers-durable-one-time-wakeups.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`G-025`](../phase-g/g-025-map-legacy-schedules-fan-out-items-parents-children-cursors-leases-to-ca.md)  
 **Canonical source:** `§14.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

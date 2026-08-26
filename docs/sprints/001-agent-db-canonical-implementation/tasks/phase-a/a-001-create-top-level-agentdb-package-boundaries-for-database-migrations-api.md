@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** —  
+**Dependencies:** —
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md), [`A-003`](a-003-select-and-lock-the-node-package-manager-and-dependency-lockfile-for-age.md), [`A-004`](a-004-add-formatting-linting-and-type-check-commands-for-every-agentdb-package.md), [`A-005`](a-005-add-unit-database-integration-contract-and-end-to-end-ci-jobs.md)  
 **Canonical source:** `§§5, 21.1, 22.2, 28`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

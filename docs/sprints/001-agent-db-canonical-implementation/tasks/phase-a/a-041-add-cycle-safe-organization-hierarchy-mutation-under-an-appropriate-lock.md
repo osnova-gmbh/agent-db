@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md)  
+**Dependencies:** [`A-039`](a-039-create-organizations-with-same-tenant-parent-hierarchy-effective-dates-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-FR-002`](a-fr-002-trace-and-prove-fr-002-represent-organization-hierarchy-and-scoped-membe.md)  
 **Canonical source:** `§§7.2, 21.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

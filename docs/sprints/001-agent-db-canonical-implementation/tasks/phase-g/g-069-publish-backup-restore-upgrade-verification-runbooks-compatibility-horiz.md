@@ -5,7 +5,9 @@
 **Kind:** `operations`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)–[`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)–[`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md)  
+**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)–[`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)–[`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§28–29, 38`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

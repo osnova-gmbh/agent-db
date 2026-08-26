@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)  
+**Dependencies:** [`A-031`](a-031-create-the-tenants-table-statuses-isolation-profiles-lifecycle-version-s.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md), [`A-CMD-001`](a-cmd-001-implement-database-command-provision-tenant.md)  
 **Canonical source:** `§§6.2, 7.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

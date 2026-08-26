@@ -12,6 +12,8 @@
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-005`](f-005-create-ordered-typed-schema-change-operations.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-014`](f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md), [`F-031`](f-031-test-scratch-isolation-and-unsafe-protected-rls-destructive-judge-reject.md), [`F-QA-003`](f-qa-003-verify-scratch-changes-cannot-reach-production-directly.md), [`F-QA-004`](f-qa-004-verify-unsafe-protected-rls-destructive-operations-are-rejected-by-the-j.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§18.7`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

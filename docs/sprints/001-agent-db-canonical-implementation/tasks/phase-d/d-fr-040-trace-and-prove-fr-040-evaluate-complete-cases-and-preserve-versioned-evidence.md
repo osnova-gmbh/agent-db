@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** `C-047`, `D-044`, `D-045`, `D-057`, `D-063`
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** `D-064`
 **Canonical source:** AgentDb Canonical Specification 1.1, FR-040, §§9.6, 19.3, 21, and 34 Stage 5
 

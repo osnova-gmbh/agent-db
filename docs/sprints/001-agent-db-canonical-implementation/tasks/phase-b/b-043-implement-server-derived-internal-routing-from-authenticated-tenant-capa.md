@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-042`](b-042-benchmark-tenant-capability-risk-priority-queue-topologies-at-expected-s.md), [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-046`](b-046-implement-the-queue-adapter-s-authorized-atomic-fetch-operation.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 11.3-11.6, 24.3, 25.2, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

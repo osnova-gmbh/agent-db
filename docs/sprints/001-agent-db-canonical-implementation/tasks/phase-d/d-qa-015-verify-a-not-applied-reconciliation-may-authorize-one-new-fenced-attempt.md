@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)  
+**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-055`](d-055-test-every-action-safety-scenario-intent-first-duplicate-effect-approval.md)  
 **Canonical source:** `§33.6`; canonical lines 3547–3548  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md)  
+**Dependencies:** [`A-060`](a-060-create-objects-as-identity-governance-metadata-with-composite-tenant-typ.md), [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-CMD-020`](a-cmd-020-implement-database-command-relate-objects.md), [`A-CMD-021`](a-cmd-021-implement-database-command-end-object-relationship.md), [`E-043`](../phase-e/e-043-add-optional-graph-projection-for-relationship-exploration-process-minin.md)  
 **Canonical source:** `§8.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

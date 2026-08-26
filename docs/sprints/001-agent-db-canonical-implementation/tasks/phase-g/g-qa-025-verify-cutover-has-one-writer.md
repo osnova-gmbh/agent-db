@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
+**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md)  
 **Canonical source:** `§33.9`; canonical lines 3602–3602  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

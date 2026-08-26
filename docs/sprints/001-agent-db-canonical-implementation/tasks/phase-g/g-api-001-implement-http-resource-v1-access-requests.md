@@ -5,7 +5,9 @@
 **Kind:** `api-resource`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)  
+**Dependencies:** [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-INV-001`](g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§22.5, 23.8; §24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

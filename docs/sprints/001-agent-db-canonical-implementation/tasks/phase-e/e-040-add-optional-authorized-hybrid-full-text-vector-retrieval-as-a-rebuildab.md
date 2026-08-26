@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`D-009`](../phase-d/d-009-create-typed-context-links-to-objects-cases-tasks-artifacts-principals-p.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`G-035`](../phase-g/g-035-add-optional-derived-factory-repository-retrieval-and-process-mining-pro.md)  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

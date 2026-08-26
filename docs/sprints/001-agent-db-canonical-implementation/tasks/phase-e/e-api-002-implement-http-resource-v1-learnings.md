@@ -11,6 +11,8 @@
 **Kind:** `api-resource`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`D-045`](../phase-d/d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-CMD-039`](b-cmd-039-implement-atomic-accept-query.md), [`B-098`](b-098-implement-deterministic-publication-route-resolver-adapter.md), [`B-084`](b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-086`](b-086-integrate-entitlement-and-quota-policy-snapshots.md), [`B-087`](b-087-integrate-object-backed-runs-and-exclusive-run-access-grants.md), [`B-088`](b-088-integrate-independent-run-and-model-call-reservations.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md), [`B-107`](b-107-test-accept-query-routing-replay-and-no-execution.md), [`B-API-013`](b-api-013-compose-the-stage-2-http-contract.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.5-7.7, 21.2, 21.4, 21.6, 23.3, 24.3-24.4, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

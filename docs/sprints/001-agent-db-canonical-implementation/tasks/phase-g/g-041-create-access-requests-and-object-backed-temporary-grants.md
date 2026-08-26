@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)  
+**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`C-019`](../phase-c/c-019-implement-record-decision-and-supersession.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-API-001`](g-api-001-implement-http-resource-v1-access-requests.md), [`G-CMD-001`](g-cmd-001-implement-database-command-request-access.md), [`G-CMD-002`](g-cmd-002-implement-database-command-approve-access.md), [`G-CMD-003`](g-cmd-003-implement-database-command-issue-temporary-grant.md), [`G-CMD-004`](g-cmd-004-implement-database-command-revoke-temporary-grant.md)  
 **Canonical source:** `§22.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

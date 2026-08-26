@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-003`](e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md), [`E-004`](e-004-implement-schema-introspection-plus-reviewed-semantic-annotation-refresh.md), [`D-003`](../phase-d/d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
+**Dependencies:** [`E-003`](e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md), [`E-004`](e-004-implement-schema-introspection-plus-reviewed-semantic-annotation-refresh.md), [`D-003`](../phase-d/d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-006`](e-006-add-v1-catalog-and-v1-catalog-bundle-routes-with-bounded-authorization.md), [`E-042`](e-042-add-optional-dynamic-interface-descriptors-generated-from-catalog-and-po.md), [`E-API-003`](e-api-003-implement-http-resource-v1-catalog.md), [`E-API-004`](e-api-004-implement-http-resource-v1-catalog-bundle.md)  
 **Canonical source:** `§18.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

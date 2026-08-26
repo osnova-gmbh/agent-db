@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-005`](c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md)  
+**Dependencies:** [`C-005`](c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-008`](c-008-implement-create-cancel-timer-commands.md), [`C-009`](c-009-implement-fenced-due-timer-claim-and-one-continuation-dispatch.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§§14.1, 20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

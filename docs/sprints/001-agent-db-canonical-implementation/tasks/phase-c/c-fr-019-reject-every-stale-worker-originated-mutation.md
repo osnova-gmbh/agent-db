@@ -8,7 +8,9 @@
 **Canonical stage:** `3`
 **Profile:** `baseline`
 **Gate:** `B-111`
-**Dependencies:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`B-111`](../phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md)
+**Dependencies:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-019`
 
 ## Canonical obligation

@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-049`](e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md), [`E-FR-039`](e-fr-039-trace-and-prove-fr-039-build-derived-analytics-without-write-authority-o.md)  
 **Canonical source:** `§19.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

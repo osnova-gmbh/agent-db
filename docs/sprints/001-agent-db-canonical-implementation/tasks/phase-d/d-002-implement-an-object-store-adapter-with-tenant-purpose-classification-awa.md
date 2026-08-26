@@ -5,7 +5,9 @@
 **Kind:** `adapter`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-001`](d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md)  
+**Dependencies:** [`D-001`](d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md), [`D-007`](d-007-add-artifact-object-store-version-hash-reconciliation.md), [`D-048`](d-048-create-integrity-anchors-with-scope-range-encoding-root-signer-key-signa.md), [`D-API-002`](d-api-002-implement-http-resource-v1-artifacts.md), [`D-DB-001`](d-db-001-implement-canonical-schema-object-integrity-anchors-external-hash-chain.md), [`D-DB-010`](d-db-010-implement-canonical-schema-object-artifacts-immutable-external-content-m.md), [`D-FR-033`](d-fr-033-trace-and-prove-fr-033-keep-secrets-outside-ordinary-database-strings-an.md)  
 **Canonical source:** `§§5.3, 13.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

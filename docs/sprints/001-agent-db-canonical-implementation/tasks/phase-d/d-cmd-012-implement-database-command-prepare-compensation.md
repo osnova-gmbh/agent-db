@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-039`](d-039-implement-cancel-action-for-pre-dispatch-states-only.md)  
+**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-039`](d-039-implement-cancel-action-for-pre-dispatch-states-only.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-040`](d-040-implement-prepare-compensation-as-a-separately-authorized-new-action.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§17.3; §17; §23.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

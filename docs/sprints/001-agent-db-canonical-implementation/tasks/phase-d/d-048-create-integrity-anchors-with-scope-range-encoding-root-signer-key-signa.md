@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked` until every required leaf is complete
 **Dependencies:** `A-071`, `A-075`, `A-107`, `A-DB-046`, `D-002`, `D-DB-001`
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** `D-049`, `D-050`, `D-051`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§10.4, 20.5, 33.4, and 34
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

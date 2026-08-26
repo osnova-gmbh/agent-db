@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-017`](../phase-a/a-017-split-api-and-coordinator-core-queue-credentials-and-connection-pools.md), [`B-085`](b-085-integrate-tenant-installations-deployments-pools-and-workers.md), [`B-089`](b-089-integrate-deterministic-routing-and-atomic-accept-query.md), [`B-CMD-040`](b-cmd-040-implement-dispatch-claim-and-attempt-context-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-039`](b-039-pin-the-exact-passing-pg-boss-release-and-lock-its-dependency.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md), [`B-099`](b-099-implement-shared-pool-queue-and-runtime-adapter.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 11.4-11.6, 25.1, 33.10, 36.1, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`B-DB-023`](../phase-b/b-db-023-implement-publishers-definitions-and-immutable-agent-versions.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.3; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

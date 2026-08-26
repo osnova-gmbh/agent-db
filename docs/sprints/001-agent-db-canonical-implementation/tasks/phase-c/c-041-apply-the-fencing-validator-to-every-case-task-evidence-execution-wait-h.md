@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** [`B-030`](../phase-b/b-030-implement-a-reusable-current-attempt-fencing-validator-for-every-worker.md), [`C-002`](c-002-implement-create-wait-satisfy-wait-and-cancel-wait.md), [`C-017`](c-017-implement-request-resolve-attention-commands.md), [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md), [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`C-FR-019`](c-fr-019-reject-every-stale-worker-originated-mutation.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-048`](c-048-run-and-record-the-phase-c-gate.md), [`C-DEC-015`](c-dec-015-guard-resolved-decision-15-state-machines-define-control-envelopes-not-a.md), [`C-NFR-004`](c-nfr-004-measure-and-prove-nfr-004-availability-no-long-running-case-requires-one.md), [`C-PRO-012`](c-pro-012-enforce-prohibition-12-agentdb-must-not-use-prompts-as-security-or-polic.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)
 **Canonical source:** `§§11.5, 33.5`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

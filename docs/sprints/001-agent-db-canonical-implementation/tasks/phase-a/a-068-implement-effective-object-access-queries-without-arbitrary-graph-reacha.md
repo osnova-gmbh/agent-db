@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-067`](a-067-create-time-bounded-object-access-grants.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md)  
+**Dependencies:** [`A-064`](a-064-create-object-relationship-types-with-direction-inverse-label-allowed-ty.md), [`A-067`](a-067-create-time-bounded-object-access-grants.md), [`A-047`](a-047-create-tenant-memberships-organization-memberships-and-workspace-members.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-FR-005`](a-fr-005-trace-and-prove-fr-005-register-selected-first-class-objects-while-prese.md), [`G-043`](../phase-g/g-043-implement-optional-direct-sql-principal-mapping-to-security-barrier-view.md), [`G-FR-044`](../phase-g/g-fr-044-trace-and-prove-fr-044-enforce-case-object-capability-policy-in-addition.md)  
 **Canonical source:** `§§8.4, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

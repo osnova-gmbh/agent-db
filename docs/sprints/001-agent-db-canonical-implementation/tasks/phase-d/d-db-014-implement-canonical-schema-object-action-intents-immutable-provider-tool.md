@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`A-055`](../phase-a/a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
+**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`A-055`](../phase-a/a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-024`](d-024-create-immutable-one-per-action-action-intents.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§17.1; §20.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

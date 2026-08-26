@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md), [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)  
+**Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md), [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-090`](a-090-add-standalone-restart-smoke-tests-for-database-api-coordinator-and-gene.md), [`D-001`](../phase-d/d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md)  
 **Canonical source:** `§§28.1, 28.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

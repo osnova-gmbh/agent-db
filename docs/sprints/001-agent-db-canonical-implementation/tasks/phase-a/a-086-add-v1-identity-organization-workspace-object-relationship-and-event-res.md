@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`A-040`](a-040-implement-create-organization-and-transition-organization-with-atomic-ob.md), [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`B-084`](../phase-b/b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-085`](../phase-b/b-085-integrate-tenant-installations-deployments-pools-and-workers.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-087`](a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`A-091`](a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§§23.1, 24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

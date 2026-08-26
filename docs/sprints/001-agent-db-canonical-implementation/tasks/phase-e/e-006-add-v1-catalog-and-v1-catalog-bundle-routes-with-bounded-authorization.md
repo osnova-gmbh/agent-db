@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
+**Dependencies:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-041`](e-041-add-optional-read-only-tenant-bound-cost-limited-text-to-sql.md), [`E-FR-034`](e-fr-034-trace-and-prove-fr-034-maintain-an-agent-readable-semantic-schema-column.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

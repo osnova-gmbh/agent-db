@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-091`](../phase-a/a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md)  
+**Dependencies:** [`A-091`](../phase-a/a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md), [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md)  
 **Canonical source:** `§33.2`; canonical lines 3459–3459  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

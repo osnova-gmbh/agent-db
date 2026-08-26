@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-046`](b-046-implement-the-queue-adapter-s-authorized-atomic-fetch-operation.md)  
+**Dependencies:** [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-046`](b-046-implement-the-queue-adapter-s-authorized-atomic-fetch-operation.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§33.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

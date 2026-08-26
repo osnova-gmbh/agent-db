@@ -10,6 +10,8 @@
 **Kind:** `executable-trace`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-032`](../phase-b/b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-111`](../phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-018`
 
 ## Canonical obligation

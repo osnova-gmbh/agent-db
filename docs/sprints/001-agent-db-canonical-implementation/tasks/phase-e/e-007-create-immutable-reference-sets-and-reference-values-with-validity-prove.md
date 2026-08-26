@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
+**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§18.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

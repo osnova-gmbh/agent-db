@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-078`](b-078-create-queue-watermarks-as-tenant-scoped-optimistic-cursors-with-stable.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
+**Dependencies:** [`B-078`](b-078-create-queue-watermarks-as-tenant-scoped-optimistic-cursors-with-stable.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-083`](b-083-run-and-record-the-phase-b-gate.md)  
 **Canonical source:** `§§24.2, 24.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

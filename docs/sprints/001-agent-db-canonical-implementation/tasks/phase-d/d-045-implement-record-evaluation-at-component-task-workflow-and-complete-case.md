@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)  
+**Dependencies:** [`D-044`](d-044-create-object-backed-evaluations-with-exact-target-version-evaluator-cri.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-057`](d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md), [`D-063`](d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md), [`E-039`](../phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-API-001`](../phase-e/e-api-001-implement-http-resource-v1-evals.md), [`E-API-002`](../phase-e/e-api-002-implement-http-resource-v1-learnings.md)  
 **Canonical source:** `§§19.3, 23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

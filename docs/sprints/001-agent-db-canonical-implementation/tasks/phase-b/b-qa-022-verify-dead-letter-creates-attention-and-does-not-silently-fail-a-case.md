@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md)  
+**Dependencies:** [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-076`](b-076-test-expired-coordinator-claim-missing-duplicate-job-reconciliation-dead.md)  
 **Canonical source:** `§33.5`; canonical lines 3536–3536  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

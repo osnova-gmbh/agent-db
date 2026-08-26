@@ -11,6 +11,8 @@
 **Kind:** `coordination`  
 **Status:** `ready` when the baseline dependency is complete<br>
 **Dependencies:** [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)<br>
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-FR-037`](f-fr-037-trace-and-prove-fr-037-prevent-runtime-ddl-on-persistent-production-sche.md)<br>
 **Canonical source:** AgentDb Canonical Specification 1.1, `§§18.6, 33.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

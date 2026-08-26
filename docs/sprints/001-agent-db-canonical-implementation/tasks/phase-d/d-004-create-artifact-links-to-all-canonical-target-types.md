@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
+**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-005`](d-005-implement-bounded-artifact-upload-finalize-download-commands.md), [`D-API-002`](d-api-002-implement-http-resource-v1-artifacts.md)  
 **Canonical source:** `§13.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

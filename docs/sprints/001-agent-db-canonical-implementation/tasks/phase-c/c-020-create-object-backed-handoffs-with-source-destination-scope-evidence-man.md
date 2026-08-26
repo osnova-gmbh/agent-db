@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)  
+**Dependencies:** [`B-019`](../phase-b/b-019-create-object-backed-tasks-with-parent-status-contract-state-machine-pri.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

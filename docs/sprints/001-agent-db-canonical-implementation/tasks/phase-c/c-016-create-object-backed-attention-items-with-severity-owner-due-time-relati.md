@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)  
+**Dependencies:** [`B-002`](../phase-b/b-002-create-cases-as-an-object-backed-current-projection-with-source-uniquene.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-017`](c-017-implement-request-resolve-attention-commands.md), [`C-018`](c-018-create-append-only-object-backed-decisions-with-authority-policy-evidenc.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-DB-008`](c-db-008-implement-canonical-schema-object-decisions-immutable-governed-decisions.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

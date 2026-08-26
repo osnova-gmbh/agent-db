@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-001`](../phase-a/a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-084`](b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-093`](b-093-implement-signed-publication-bundle-verification-adapter.md), [`B-102`](b-102-test-publication-identity-signing-and-immutability.md), [`B-CMD-034`](b-cmd-034-implement-publication-lifecycle-commands.md), [`B-DB-031`](b-db-031-implement-stage-2-security-barrier-http-read-projections.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.5, 20.1, 20.3, 21.2, 23.2, 24.2-24.4, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

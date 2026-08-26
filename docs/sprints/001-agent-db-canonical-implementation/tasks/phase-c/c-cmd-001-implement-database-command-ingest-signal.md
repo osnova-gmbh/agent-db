@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md)  
+**Dependencies:** [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§10.6, 23.3; §§10.6, 14.2; §23.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

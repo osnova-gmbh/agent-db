@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`A-024`](../phase-a/a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`A-024`](../phase-a/a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-079`](b-079-implement-authorized-queue-watermark-read-update-queries-and-v1-queue-wa.md)  
 **Canonical source:** `§20.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`C-031`](c-031-implement-policy-publication-checksum-test-vector-validation-and-signed.md)  
+**Dependencies:** [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`C-031`](c-031-implement-policy-publication-checksum-test-vector-validation-and-signed.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-045`](c-045-test-policy-conflict-precedence-and-all-state-machine-transition-require.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-028`](../phase-d/d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-CMD-003`](../phase-d/d-cmd-003-implement-database-command-prepare-action.md)  
 **Canonical source:** `§15.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

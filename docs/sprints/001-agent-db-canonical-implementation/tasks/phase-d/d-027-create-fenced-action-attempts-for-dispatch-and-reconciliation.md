@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md)  
+**Dependencies:** [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md)  
 **Canonical source:** `§17.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

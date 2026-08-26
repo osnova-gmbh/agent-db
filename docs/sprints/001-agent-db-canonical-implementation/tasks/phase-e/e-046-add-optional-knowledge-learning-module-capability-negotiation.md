@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `not selected` or `blocked` until every selected/required leaf ticket is complete  
 **Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

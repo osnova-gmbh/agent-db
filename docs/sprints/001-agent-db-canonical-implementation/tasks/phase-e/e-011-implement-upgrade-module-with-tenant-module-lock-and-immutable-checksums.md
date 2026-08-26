@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md)  
 **Canonical source:** `§§21.2, 23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

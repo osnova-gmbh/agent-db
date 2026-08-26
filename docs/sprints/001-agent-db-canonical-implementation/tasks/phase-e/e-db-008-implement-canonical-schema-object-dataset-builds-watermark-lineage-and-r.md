@@ -11,6 +11,8 @@
 **Kind:** `schema-leaf`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§19.2; §20.11`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

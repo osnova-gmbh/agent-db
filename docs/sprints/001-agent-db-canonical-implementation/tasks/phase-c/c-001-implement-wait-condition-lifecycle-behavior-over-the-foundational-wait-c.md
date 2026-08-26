@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-080`](../phase-b/b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md)  
+**Dependencies:** [`B-080`](../phase-b/b-080-create-the-foundational-wait-conditions-schema-required-for-atomic-park.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-002`](c-002-implement-create-wait-satisfy-wait-and-cancel-wait.md), [`C-010`](c-010-prove-parked-waiting-work-retains-no-active-queue-lease-process-model-ca.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-CMD-003`](c-cmd-003-implement-database-command-create-wait.md), [`C-CMD-004`](c-cmd-004-implement-database-command-satisfy-wait.md), [`C-CMD-005`](c-cmd-005-implement-database-command-cancel-wait.md)  
 **Canonical source:** `§14.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
+**Dependencies:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-081`](a-081-implement-bounded-outbox-claim-publish-acknowledge-fail-and-retry-operat.md)  
 **Canonical source:** `§§20.9, 21.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md)  
+**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-022`](d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md)  
 **Canonical source:** `§33.7`; canonical lines 3569–3569  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

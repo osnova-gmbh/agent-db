@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)  
+**Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`B-020`](../phase-b/b-020-create-temporal-task-assignments-for-principal-agent-team-and-capability.md), [`B-DB-013`](../phase-b/b-db-013-implement-canonical-schema-object-task-assignments-normalized-multi-acto.md)  
 **Canonical source:** `§7.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

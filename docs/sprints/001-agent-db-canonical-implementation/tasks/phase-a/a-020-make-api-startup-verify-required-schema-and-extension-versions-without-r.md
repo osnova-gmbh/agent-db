@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md), [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-088`](a-088-implement-api-health-readiness-for-database-schema-extensions-and-comman.md), [`G-059`](../phase-g/g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-QA-026`](../phase-g/g-qa-026-verify-backup-restore-reconstructs-db-object-store-references-and-queue.md), [`G-QA-027`](../phase-g/g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md), [`G-QA-028`](../phase-g/g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md), [`G-QA-029`](../phase-g/g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)  
 **Canonical source:** `§§28.3, 29.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

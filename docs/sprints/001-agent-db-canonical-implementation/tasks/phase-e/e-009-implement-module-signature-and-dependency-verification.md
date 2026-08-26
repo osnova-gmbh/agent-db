@@ -5,7 +5,9 @@
 **Kind:** `module`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
+**Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-CMD-012`](e-cmd-012-implement-database-command-install-module.md)  
 **Canonical source:** `§18.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

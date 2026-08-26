@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md), [`E-DB-005`](e-db-005-implement-canonical-schema-object-import-batches-idempotent-ingestion-un.md)  
 **Canonical source:** `§19.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

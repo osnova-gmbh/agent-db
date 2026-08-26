@@ -5,7 +5,9 @@
 **Kind:** `operations`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-049`](../phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md)  
+**Dependencies:** [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`D-049`](../phase-d/d-049-implement-periodic-case-execution-and-tenant-audit-stream-anchoring.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-056`](g-056-add-operational-alerts-and-slos-for-stale-work-long-waits-dead-letters-a.md), [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-071`](g-071-benchmark-integrity-anchor-cadence-independently-from-event-partitioning.md)  
 **Canonical source:** `§§29.2, 29.3, 36.6–36.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

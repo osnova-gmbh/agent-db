@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md)  
+**Dependencies:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-037`](a-037-implement-bounded-complete-tenant-deletion.md), [`A-038`](a-038-implement-restore-tenant-with-higher-source-revision-retained-data-proof.md), [`A-CMD-004`](a-cmd-004-implement-database-command-restore-tenant.md), [`A-CMD-007`](a-cmd-007-implement-database-command-complete-tenant-deletion.md)  
 **Canonical source:** `§§7.1, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
+**Dependencies:** [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-032`](g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md), [`G-033`](g-033-implement-the-separate-factory-deployment-through-apis-and-resource-refs.md)  
 **Canonical source:** `§27.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

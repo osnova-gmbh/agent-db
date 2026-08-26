@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)  
+**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-099`](a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-101`](a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`A-DB-041`](a-db-041-implement-canonical-schema-object-tenant-modules-installed-signed-module.md), [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
 **Canonical source:** `§§18.2, 20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

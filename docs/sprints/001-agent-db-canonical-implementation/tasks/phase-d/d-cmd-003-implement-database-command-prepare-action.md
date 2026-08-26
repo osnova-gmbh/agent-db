@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md)–[`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`C-032`](../phase-c/c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)  
+**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md)–[`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`C-032`](../phase-c/c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§17.3, 23.7; §17; §23.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

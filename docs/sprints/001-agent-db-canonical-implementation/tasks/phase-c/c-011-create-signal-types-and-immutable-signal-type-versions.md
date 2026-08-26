@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
+**Dependencies:** [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md), [`C-013`](c-013-implement-bounded-normalizers-for-constraint-permission-policy-provider.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-DB-006`](c-db-006-implement-canonical-schema-object-signals-structured-deterministic-feedb.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`E-003`](../phase-e/e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md)  
 **Canonical source:** `§14.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

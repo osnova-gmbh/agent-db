@@ -8,7 +8,9 @@
 **Canonical stage:** `3`
 **Profile:** `baseline`
 **Gate:** `B-111`
-**Dependencies:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-111`](b-111-run-and-record-the-stage-3-coordination-hardening-gate.md)
+**Dependencies:** [`B-032`](b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-023`
 
 ## Canonical obligation

@@ -8,7 +8,9 @@
 **Canonical stage:** `7`
 **Profile:** `hosted`
 **Gate:** `G-072`
-**Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)
+**Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Canonical source:** AgentDb specification `1.1`, `§32`, `NFR-015`
 
 ## Canonical obligation

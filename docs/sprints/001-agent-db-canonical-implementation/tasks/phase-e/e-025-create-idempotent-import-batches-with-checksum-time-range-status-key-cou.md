@@ -11,6 +11,8 @@
 **Kind:** `integration`  
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-026`](e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md), [`E-027`](e-027-implement-record-intent-and-raw-evidence-ingestion-steps.md), [`E-048`](e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md), [`E-DB-006`](e-db-006-implement-canonical-schema-object-import-records-raw-to-canonical-reconc.md)  
 **Canonical source:** `§19.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

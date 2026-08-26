@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md)  
+**Dependencies:** [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-105`](a-105-seed-and-verify-the-minimal-signed-baseline-module-and-catalog-required.md), [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
 **Canonical source:** `§§18.1, 20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

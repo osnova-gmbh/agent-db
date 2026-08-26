@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)  
+**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** `§33.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

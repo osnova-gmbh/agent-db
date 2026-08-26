@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)  
+**Dependencies:** [`A-069`](../phase-a/a-069-create-event-types-with-namespace-schema-version-payload-schema-owner-ca.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-011`](c-011-create-signal-types-and-immutable-signal-type-versions.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§14.2; §20.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

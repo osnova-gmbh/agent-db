@@ -10,6 +10,8 @@
 **Kind:** `executable-trace`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`B-083`](../phase-b/b-083-run-and-record-the-phase-b-gate.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-011`
 
 ## Canonical obligation

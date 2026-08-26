@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md)  
+**Dependencies:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md), [`A-063`](a-063-enforce-authoritative-workspace-organization-scope-on-objects.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-043`](a-043-implement-create-workspace-and-transition-workspace-with-atomic-object-r.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§7.3, 8.3, 23.1; §7.3; §23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

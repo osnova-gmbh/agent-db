@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-002`](c-002-implement-create-wait-satisfy-wait-and-cancel-wait.md)  
+**Dependencies:** [`C-002`](c-002-implement-create-wait-satisfy-wait-and-cancel-wait.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§14.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

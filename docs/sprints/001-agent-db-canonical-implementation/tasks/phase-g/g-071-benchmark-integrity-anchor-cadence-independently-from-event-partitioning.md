@@ -5,7 +5,9 @@
 **Kind:** `spike`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md), [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md)  
+**Dependencies:** [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md), [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§36.7`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

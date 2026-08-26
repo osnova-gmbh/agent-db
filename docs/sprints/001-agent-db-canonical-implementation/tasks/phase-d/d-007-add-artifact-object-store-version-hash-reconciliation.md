@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
+**Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`G-048`](../phase-g/g-048-align-object-store-versioning-retention-and-encryption-key-recovery-with.md)  
 **Canonical source:** `§29.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

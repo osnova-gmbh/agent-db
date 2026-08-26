@@ -11,6 +11,8 @@
 **Kind:** `acceptance-test`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md)  
 **Canonical source:** `§33.8`; canonical lines 3587–3588  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)  
+**Dependencies:** [`A-008`](a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§28.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

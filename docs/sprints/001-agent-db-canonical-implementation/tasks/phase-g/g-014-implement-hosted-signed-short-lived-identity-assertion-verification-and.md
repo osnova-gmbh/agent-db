@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-021`](../phase-a/a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md), [`A-049`](../phase-a/a-049-implement-register-principal-and-transition-principal.md)  
+**Dependencies:** [`A-021`](../phase-a/a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md), [`A-049`](../phase-a/a-049-implement-register-principal-and-transition-principal.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-015`](g-015-implement-atomic-source-outbox-lifecycle-synchronization-with-stable-ids.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)  
 **Canonical source:** `§§27.4, 28.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

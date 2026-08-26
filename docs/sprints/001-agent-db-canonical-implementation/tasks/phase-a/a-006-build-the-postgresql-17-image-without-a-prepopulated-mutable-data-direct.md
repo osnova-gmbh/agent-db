@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md)  
+**Dependencies:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-007`](a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-010`](a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md), [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
 **Canonical source:** `§28.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -10,7 +10,9 @@
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-021`](f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md)  
+**Dependencies:** [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md), [`F-021`](f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md)  
 **Canonical source:** `§33.8`; canonical lines 3578–3578  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

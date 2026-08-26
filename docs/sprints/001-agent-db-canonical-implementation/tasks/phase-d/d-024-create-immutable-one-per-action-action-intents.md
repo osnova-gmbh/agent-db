@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`A-055`](../phase-a/a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
+**Dependencies:** [`D-023`](d-023-create-object-backed-actions-with-subject-scope-risk-intent-lifecycle-cu.md), [`A-055`](../phase-a/a-055-create-tools-and-immutable-tool-versions-with-operation-schemas-risk-eff.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-025`](d-025-enforce-provider-account-operation-idempotency-effect-uniqueness-across.md), [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md), [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-063`](d-063-register-action-artifact-evaluation-evidence-and-context-completion-canc.md), [`D-CMD-003`](d-cmd-003-implement-database-command-prepare-action.md), [`D-DB-015`](d-db-015-implement-canonical-schema-object-action-provider-operations-stable-exte.md)  
 **Canonical source:** `§17.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

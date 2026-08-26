@@ -11,6 +11,8 @@
 **Kind:** `module`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§18.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -8,6 +8,8 @@
 **Owning Stage gate:** `G-072`
 **Canonical source:** AgentDb specification `1.1`
 **Dependencies:** every leaf and gate listed below
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 
 ## Objective
 

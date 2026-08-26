@@ -5,7 +5,9 @@
 **Kind:** `api-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-052`](c-052-implement-explicit-case-intake-resolution-lifecycle.md)  
+**Dependencies:** [`C-052`](c-052-implement-explicit-case-intake-resolution-lifecycle.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Canonical source:** [AgentDb Canonical Specification 1.1](../../../../normative/agent.db%20--%20full%20spec.md), especially §§10, 14–16, 23.4–23.8, and 34 Stage 4
 
 ## Objective

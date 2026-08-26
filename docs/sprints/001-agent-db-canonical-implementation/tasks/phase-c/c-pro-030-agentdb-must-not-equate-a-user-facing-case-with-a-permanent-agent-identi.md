@@ -8,7 +8,9 @@
 **Canonical stage:** `4`
 **Profile:** `baseline`
 **Gate:** `C-048`
-**Dependencies:** [`B-001`](../phase-b/b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md), [`C-048`](c-048-run-and-record-the-phase-c-gate.md)
+**Dependencies:** [`B-001`](../phase-b/b-001-create-versioned-case-types-with-object-type-state-schema-state-machine.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-030`
 
 ## Canonical obligation

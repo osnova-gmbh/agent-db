@@ -8,7 +8,9 @@
 **Canonical stage:** `5`
 **Profile:** `baseline`
 **Gate:** `D-064`
-**Dependencies:** [`D-001`](d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md), [`D-064`](d-064-run-and-record-the-phase-d-gate.md)
+**Dependencies:** [`D-001`](d-001-spike-and-select-standalone-object-storage-plus-envelope-encryption-impl.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Canonical source:** AgentDb specification `1.1`, `§31`, `FR-032`
 
 ## Canonical obligation

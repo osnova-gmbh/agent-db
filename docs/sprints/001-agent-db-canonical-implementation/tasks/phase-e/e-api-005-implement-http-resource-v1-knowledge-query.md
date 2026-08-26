@@ -11,6 +11,8 @@
 **Kind:** `api-resource`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-039`](e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md); [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-046`](e-046-add-optional-knowledge-learning-module-capability-negotiation.md)  
 **Canonical source:** `§30; §24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

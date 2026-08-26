@@ -11,6 +11,8 @@
 **Kind:** `test`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md)–[`E-017`](e-017-build-the-contact-and-address-module-on-the-shared-foundation.md), [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  
 **Canonical source:** `§§33.8, 34 Phase E`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

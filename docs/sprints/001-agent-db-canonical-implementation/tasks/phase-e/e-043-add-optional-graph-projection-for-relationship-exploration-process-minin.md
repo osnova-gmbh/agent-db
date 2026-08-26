@@ -11,6 +11,8 @@
 **Kind:** `implementation`  
 **Status:** `ready when selected` and dependencies are complete  
 **Dependencies:** [`E-033`](e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md), [`A-065`](../phase-a/a-065-create-append-oriented-temporal-object-relationships.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`G-035`](../phase-g/g-035-add-optional-derived-factory-repository-retrieval-and-process-mining-pro.md)  
 **Canonical source:** `§30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

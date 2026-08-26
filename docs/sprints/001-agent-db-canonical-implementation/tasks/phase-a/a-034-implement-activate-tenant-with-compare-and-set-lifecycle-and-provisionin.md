@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md)  
+**Dependencies:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-035`](a-035-implement-suspend-tenant-and-stop-new-claim-dispatch-ordering.md), [`A-036`](a-036-implement-begin-tenant-deletion-with-tombstone-legal-hold-and-retention.md), [`A-CMD-003`](a-cmd-003-implement-database-command-suspend-tenant.md), [`A-CMD-006`](a-cmd-006-implement-database-command-begin-tenant-deletion.md)  
 **Canonical source:** `§7.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

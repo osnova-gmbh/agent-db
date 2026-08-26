@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md)  
+**Dependencies:** [`A-103`](a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-104`](a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§18.1, 20.10; §20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

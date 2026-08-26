@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready when dependencies are complete`
 **Dependencies:** [`B-CMD-034`](b-cmd-034-implement-publication-lifecycle-commands.md), [`B-093`](b-093-implement-signed-publication-bundle-verification-adapter.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-084`](b-084-integrate-governed-publishers-definitions-and-immutable-agent-versions.md), [`B-102`](b-102-test-publication-identity-signing-and-immutability.md), [`B-API-013`](b-api-013-compose-the-stage-2-http-contract.md)
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 5.3, 7.5, 20.1, 20.3, 23.2, 24.2-24.4, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

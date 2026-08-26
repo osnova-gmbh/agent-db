@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-103`](../phase-a/a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md), [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)  
+**Dependencies:** [`A-103`](../phase-a/a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md), [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-004`](e-004-implement-schema-introspection-plus-reviewed-semantic-annotation-refresh.md)  
 **Canonical source:** `§18.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

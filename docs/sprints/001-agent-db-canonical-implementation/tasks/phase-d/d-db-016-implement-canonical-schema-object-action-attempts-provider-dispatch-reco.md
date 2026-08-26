@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md)  
+**Dependencies:** [`D-026`](d-026-create-one-action-provider-operations-row-per-action-with-stable-preallo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-027`](d-027-create-fenced-action-attempts-for-dispatch-and-reconciliation.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§17.3; §20.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** `A-DB-025`
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** `A-075`, `A-108`, `A-CMD-024`, `A-DB-029`, `A-DB-047`, `B-036`, `B-077`, `B-089`, `B-092`, `B-105`, `B-107`, `B-110`, `B-API-008`, `B-CMD-039`, `B-CMD-042`, `B-DB-007`, `B-DB-008`, `B-DB-028`, `B-DB-031`, `B-DB-032`, `D-048`, `D-049`, `D-050`, `D-052`, `D-053`, `D-DB-001`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§10.3–10.5, 20.5, and 21.2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

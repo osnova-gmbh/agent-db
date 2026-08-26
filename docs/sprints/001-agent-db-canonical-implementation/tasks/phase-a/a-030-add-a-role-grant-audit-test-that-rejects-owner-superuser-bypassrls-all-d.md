@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
+**Dependencies:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§22.2, 33.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

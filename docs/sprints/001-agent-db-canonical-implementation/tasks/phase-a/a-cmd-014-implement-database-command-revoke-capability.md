@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)  
+**Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`A-054`](a-054-implement-grant-capability-and-revoke-capability.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§7.6, 23.1`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

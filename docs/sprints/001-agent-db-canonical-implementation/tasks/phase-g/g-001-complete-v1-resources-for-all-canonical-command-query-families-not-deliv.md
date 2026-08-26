@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-086`](../phase-a/a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`B-066`](../phase-b/b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`C-023`](../phase-c/c-023-implement-record-communication-and-inbound-deduplication.md), [`D-022`](../phase-d/d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-042`](../phase-d/d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`E-039`](../phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`F-029`](../phase-f/f-029-add-schema-change-request-revision-validation-approval-routes.md)  
+**Dependencies:** [`A-086`](../phase-a/a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md), [`B-066`](../phase-b/b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`C-023`](../phase-c/c-023-implement-record-communication-and-inbound-deduplication.md), [`D-022`](../phase-d/d-022-add-v1-context-items-manifest-compiled-snapshot-and-authorized-context-a.md), [`D-042`](../phase-d/d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`E-039`](../phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md), [`F-029`](../phase-f/f-029-add-schema-change-request-revision-validation-approval-routes.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md), [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md), [`G-031`](g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md), [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

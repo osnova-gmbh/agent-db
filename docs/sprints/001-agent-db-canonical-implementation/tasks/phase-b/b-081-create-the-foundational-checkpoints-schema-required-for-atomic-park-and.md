@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)  
+**Dependencies:** [`B-031`](b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-111"]
 **Unlocks:** [`B-058`](b-058-implement-park-attempt-semantic-transaction-with-checkpoint-reference-wa.md), [`B-CMD-018`](b-cmd-018-implement-database-command-park-attempt.md), [`C-037`](../phase-c/c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md)  
 **Canonical source:** `§§11.6, 12.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

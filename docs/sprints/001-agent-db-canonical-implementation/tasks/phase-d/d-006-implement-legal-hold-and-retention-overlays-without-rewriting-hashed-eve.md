@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)  
+**Dependencies:** [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-051`](d-051-implement-bounded-audited-retention-deletion-with-legal-hold-checks-tomb.md), [`D-FR-033`](d-fr-033-trace-and-prove-fr-033-keep-secrets-outside-ordinary-database-strings-an.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  
 **Canonical source:** `§§10.4, 22.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

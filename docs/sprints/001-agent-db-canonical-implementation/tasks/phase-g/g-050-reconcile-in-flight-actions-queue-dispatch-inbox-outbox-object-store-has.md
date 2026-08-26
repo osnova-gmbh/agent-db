@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-049`](g-049-start-restored-installations-in-recovery-read-only-mode-with-all-dispatc.md), [`D-035`](../phase-d/d-035-implement-reconcile-action-for-applied-success-applied-failure-not-appli.md), [`B-065`](../phase-b/b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md)  
+**Dependencies:** [`G-049`](g-049-start-restored-installations-in-recovery-read-only-mode-with-all-dispatc.md), [`D-035`](../phase-d/d-035-implement-reconcile-action-for-applied-success-applied-failure-not-appli.md), [`B-065`](../phase-b/b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`D-050`](../phase-d/d-050-implement-stream-hash-anchor-verification-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-QA-026`](g-qa-026-verify-backup-restore-reconstructs-db-object-store-references-and-queue.md), [`G-QA-027`](g-qa-027-verify-restored-dispatch-remains-frozen-until-potentially-in-flight-exte.md), [`G-QA-028`](g-qa-028-verify-readiness-fails-on-incompatible-migration-or-extension-versions.md), [`G-QA-029`](g-qa-029-verify-extension-verification-rejects-unmanifested-prohibited-extensions.md)  
 **Canonical source:** `§29.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

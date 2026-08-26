@@ -5,7 +5,9 @@
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-072`](../phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)–[`A-074`](../phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)  
+**Dependencies:** [`A-072`](../phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)–[`A-074`](../phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-052`](d-052-test-immutable-event-attribution-relationship-mutation-denial-and-correc.md)  
 **Canonical source:** `§33.4`; canonical lines 3500–3500  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

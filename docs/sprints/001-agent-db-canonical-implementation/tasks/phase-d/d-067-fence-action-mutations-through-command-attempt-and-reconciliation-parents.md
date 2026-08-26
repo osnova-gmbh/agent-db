@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** `D-023`–`D-041`, `D-CMD-003`, `D-CMD-006`–`D-CMD-012`
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** `D-CMD-004`, `D-CMD-005`, `D-055`, `D-064`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§17, 23.7, 33.6–33.7, and 34 Stage 5
 

@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)  
+**Dependencies:** [`A-095`](a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md), [`A-102`](a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-104`](a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md), [`A-DB-044`](a-db-044-implement-canonical-schema-object-relationship-catalog-typed-relational.md), [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-002`](../phase-e/e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md)  
 **Canonical source:** `§§18.1, 20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

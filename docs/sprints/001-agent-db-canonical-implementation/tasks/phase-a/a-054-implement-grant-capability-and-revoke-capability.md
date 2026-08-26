@@ -6,6 +6,8 @@
 **Optional:** `no`
 **Status:** `blocked until every required leaf is complete`
 **Dependencies:** [`A-053`](a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`A-CMD-013`](a-cmd-013-implement-database-command-grant-capability.md), [`A-CMD-014`](a-cmd-014-implement-database-command-revoke-capability.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** none
 **Canonical source:** AgentDb Canonical Specification 1.1, Sections 7.6, 21.1-21.3, 22.4, 23.1, and 24.4
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

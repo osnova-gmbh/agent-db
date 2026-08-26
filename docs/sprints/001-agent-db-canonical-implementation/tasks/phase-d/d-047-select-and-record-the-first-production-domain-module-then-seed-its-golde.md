@@ -5,7 +5,9 @@
 **Kind:** `decision`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md)  
+**Dependencies:** [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-057`](d-057-test-complete-case-evaluation-using-the-golden-case-including-required-e.md), [`E-023`](../phase-e/e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-035`](../phase-e/e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-DB-001`](../phase-e/e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md), [`F-015`](../phase-f/f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
 **Canonical source:** `§36.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

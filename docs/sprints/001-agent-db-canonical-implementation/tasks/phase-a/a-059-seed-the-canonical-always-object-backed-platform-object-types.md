@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)  
+**Dependencies:** [`A-058`](a-058-create-versioned-object-types-with-class-module-storage-natural-key-poli.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§8.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

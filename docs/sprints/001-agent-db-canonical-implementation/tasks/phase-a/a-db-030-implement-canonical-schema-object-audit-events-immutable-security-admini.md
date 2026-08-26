@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-075`](a-075-create-tenant-audit-stream-with-ordered-positions-and-hash-chain-fields.md)  
+**Dependencies:** [`A-070`](a-070-create-immutable-events-with-attribution-correlation-causation-payload-c.md), [`A-075`](a-075-create-tenant-audit-stream-with-ordered-positions-and-hash-chain-fields.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-076`](a-076-create-immutable-audit-events-as-an-event-extension-with-actor-role-oper.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§10.4; §20.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md)  
+**Dependencies:** [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md)  
 **Canonical source:** `§§21.1, 22.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

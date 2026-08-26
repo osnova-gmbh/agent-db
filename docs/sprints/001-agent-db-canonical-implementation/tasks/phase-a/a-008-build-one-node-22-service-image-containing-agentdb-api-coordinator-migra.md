@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md), [`A-003`](a-003-select-and-lock-the-node-package-manager-and-dependency-lockfile-for-age.md)  
+**Dependencies:** [`A-002`](a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md), [`A-003`](a-003-select-and-lock-the-node-package-manager-and-dependency-lockfile-for-age.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`A-009`](a-009-add-separate-schema-judge-and-migration-executor-entry-points-behind-dis.md), [`A-010`](a-010-create-standalone-compose-services-for-postgresql-api-coordinator-object.md), [`A-011`](a-011-add-strict-configuration-loading-and-startup-secret-validation-for-every.md), [`A-021`](a-021-implement-trusted-authentication-to-tenant-principal-resolution-at-the-a.md)  
 **Canonical source:** `§28.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

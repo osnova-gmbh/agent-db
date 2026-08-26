@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)  
+**Dependencies:** [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-100`](a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md), [`A-DB-040`](a-db-040-implement-canonical-schema-object-module-versions-installed-signed-modul.md), [`E-008`](../phase-e/e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md)  
 **Canonical source:** `§§18.2, 20.10`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

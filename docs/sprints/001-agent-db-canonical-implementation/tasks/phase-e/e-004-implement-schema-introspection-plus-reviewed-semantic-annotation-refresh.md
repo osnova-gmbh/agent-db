@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-002`](e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md)  
+**Dependencies:** [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md), [`E-002`](e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md)
+**requiredLeaves:** []
+**gateMemberships:** ["F-034"]
 **Unlocks:** [`E-005`](e-005-implement-one-bounded-versioned-catalog-bundle-artifact-for-tenant-works.md), [`F-013`](../phase-f/f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-027`](../phase-f/f-027-refresh-semantic-catalog-and-compare-it-with-physical-schema-after-migra.md)  
 **Canonical source:** `§18.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

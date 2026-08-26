@@ -8,6 +8,8 @@ Canonical stage: 1
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
 **Dependencies:** [`A-091`](a-091-add-the-complete-phase-a-two-tenant-isolation-suite.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-106`](a-106-run-and-record-the-phase-a-gate.md)
 **Canonical source:** `§§10, 33.4, 34 Stage 1`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

@@ -8,6 +8,8 @@ Canonical stage: 3
 **Optional:** `no`
 **Status:** `ready` only after 001D materializes final membership and all effective prerequisites complete
 **Dependencies:** [`B-083`](b-083-run-and-record-the-phase-b-gate.md)
+**requiredLeaves:** ["B-032","B-033","B-034","B-035","B-058","B-059","B-060","B-061","B-062","B-063","B-064","B-065","B-075","B-076","B-078","B-079","B-080","B-081","B-CMD-018","B-CMD-022","B-CMD-023","B-CMD-030","B-CMD-032","B-CMD-033","B-DB-009","B-DB-010","B-DB-011","B-DB-019","B-DB-020","B-DB-021","B-DB-022","B-DEC-022","B-DEC-023","B-DEC-024","B-DEC-025","B-FR-061","B-NFR-004","B-PRO-016","B-PRO-017","B-PRO-019","B-PRO-020","B-PRO-021","B-PRO-022","B-PRO-023","B-QA-012","B-QA-017","B-QA-018","B-QA-019","B-QA-021","B-QA-022","C-037","C-038","C-039","C-040","C-041","C-047","C-CMD-002","C-FR-019"]
+**gateMemberships:** []
 **Unlocks:** [`C-048`](../phase-c/c-048-run-and-record-the-phase-c-gate.md)
 **Canonical source:** `§34 Stage 3`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

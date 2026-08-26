@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md)  
+**Dependencies:** [`A-065`](a-065-create-append-oriented-temporal-object-relationships.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-066`](a-066-implement-relate-objects-and-end-object-relationship.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.1; §8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

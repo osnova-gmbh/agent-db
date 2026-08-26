@@ -5,7 +5,9 @@
 **Kind:** `gate`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)  
+**Dependencies:** [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§22, 34 Phase G`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

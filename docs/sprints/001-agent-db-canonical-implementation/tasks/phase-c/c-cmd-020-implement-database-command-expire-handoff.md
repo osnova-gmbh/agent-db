@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md)  
+**Dependencies:** [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Canonical source:** [AgentDb Canonical Specification 1.1](../../../../normative/agent.db%20--%20full%20spec.md), especially §§10, 14–16, 23.4–23.8, and 34 Stage 4
 
 ## Objective

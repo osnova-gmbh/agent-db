@@ -5,7 +5,9 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md)–[`B-054`](b-054-implement-transient-core-failure-disposition-with-no-attempt-creation.md)  
+**Dependencies:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md)–[`B-054`](b-054-implement-transient-core-failure-disposition-with-no-attempt-creation.md)
+**requiredLeaves:** []
+**gateMemberships:** ["B-083"]
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  
 **Canonical source:** `§33.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

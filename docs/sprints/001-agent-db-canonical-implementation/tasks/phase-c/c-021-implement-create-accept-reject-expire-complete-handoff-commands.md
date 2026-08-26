@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md)  
+**Dependencies:** [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md)
+**requiredLeaves:** []
+**gateMemberships:** ["C-048"]
 **Unlocks:** [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
 **Canonical source:** `§§14.4, 23.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

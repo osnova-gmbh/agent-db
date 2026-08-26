@@ -5,7 +5,9 @@
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md)  
+**Dependencies:** [`A-027`](a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`A-096`](a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-097`](a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§20.8, 22.8; §20.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

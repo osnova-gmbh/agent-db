@@ -5,7 +5,9 @@
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md)  
+**Dependencies:** [`A-042`](a-042-create-workspaces-with-policy-retention-classification-versions-and-stat.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-045`](a-045-enforce-default-workspace-live-reference-module-compatibility-and-legal.md)  
 **Canonical source:** `§§7.1, 7.3, 23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

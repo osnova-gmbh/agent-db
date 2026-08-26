@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md), [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md)  
+**Dependencies:** [`A-046`](a-046-create-principals-with-kinds-lifecycle-source-revision-status-tombstone.md), [`A-022`](a-022-implement-begin-request-with-transaction-local-tenant-principal-request.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-049`](a-049-implement-register-principal-and-transition-principal.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.1; §7.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

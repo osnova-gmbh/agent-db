@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-004`](a-004-add-formatting-linting-and-type-check-commands-for-every-agentdb-package.md)  
+**Dependencies:** [`A-004`](a-004-add-formatting-linting-and-type-check-commands-for-every-agentdb-package.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§33`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

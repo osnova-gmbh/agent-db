@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md)  
+**Dependencies:** [`A-033`](a-033-implement-idempotent-provision-tenant-through-schema-baseline-modules-ca.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-106"]
 **Unlocks:** [`A-034`](a-034-implement-activate-tenant-with-compare-and-set-lifecycle-and-provisionin.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§7.1; §23.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  

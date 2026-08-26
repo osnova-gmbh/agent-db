@@ -5,7 +5,9 @@
 **Kind:** `implementation`  
 **Optional:** `yes`  
 **Status:** `ready when selected` and dependencies are complete  
-**Dependencies:** [`G-034`](g-034-verify-both-supported-factory-integration-profiles-against-the-same-cano.md), [`E-040`](../phase-e/e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md), [`E-043`](../phase-e/e-043-add-optional-graph-projection-for-relationship-exploration-process-minin.md)  
+**Dependencies:** [`G-034`](g-034-verify-both-supported-factory-integration-profiles-against-the-same-cano.md), [`E-040`](../phase-e/e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md), [`E-043`](../phase-e/e-043-add-optional-graph-projection-for-relationship-exploration-process-minin.md)
+**requiredLeaves:** []
+**gateMemberships:** ["G-072"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  
 **Canonical source:** `§§27.5, 30`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

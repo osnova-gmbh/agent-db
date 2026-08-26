@@ -6,6 +6,8 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
+**requiredLeaves:** []
+**gateMemberships:** ["A-091"]
 **Unlocks:** [`B-040`](../phase-b/b-040-apply-the-pinned-queue-migration-with-agentdb-queue-migrator-only.md), [`E-010`](../phase-e/e-010-implement-idempotent-install-module.md), [`E-CMD-012`](../phase-e/e-cmd-012-implement-database-command-install-module.md)  
 **Canonical source:** `§28.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

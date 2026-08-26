@@ -5,7 +5,9 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)  
+**Dependencies:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md)
+**requiredLeaves:** []
+**gateMemberships:** ["D-064"]
 **Unlocks:** [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§§13.4, 23.5; §13; §23.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
