@@ -22,7 +22,7 @@ This is one leaf-sized part of the canonical AgentDb implementation. It must pre
 
 This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
 
-> L292: ### 6.2 `tenant_<opaque_key>`
+> L292: ### 6.2 `tenant_t_<opaque>`
 > L293:
 > L294: Every tenant receives one opaque domain schema. It contains:
 > L295:

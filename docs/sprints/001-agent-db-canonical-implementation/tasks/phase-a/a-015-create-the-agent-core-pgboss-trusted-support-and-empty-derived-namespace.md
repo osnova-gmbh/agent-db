@@ -7,7 +7,7 @@
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md)  
 **Unlocks:** [`A-016`](a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md), [`A-018`](a-018-add-common-sql-domains-helpers-for-uuids-utc-timestamptz-bounded-jsonb-v.md)  
-**Canonical source:** `§6`  
+**Canonical source:** `§§6.1–6.4, 20.1`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
@@ -34,7 +34,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L289: Every tenant-scoped row contains `tenant_id` directly and is protected by forced
 > L290: RLS.
 > L291:
-> L292: ### 6.2 `tenant_<opaque_key>`
+> L292: ### 6.2 `tenant_t_<opaque>`
 > L293:
 > L294: Every tenant receives one opaque domain schema. It contains:
 > L295:

@@ -1,4 +1,4 @@
-# A-012: Create `schema_versions` with component, version, migration checksum, applied time, and release identity
+# A-012: Create separate `schema_migrations` and `component_versions` ledgers
 
 **Phase:** A — Executable foundation  
 **Track:** A.1 Repository, toolchain, images, and migration foundation  
@@ -7,12 +7,12 @@
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
 **Unlocks:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
-**Canonical source:** `§§20.3, 28.3`  
+**Canonical source:** `§§6.4, 20.3, 28.3`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Coordinate and verify the required leaf artifacts for: Create `schema_versions` with component, version, migration checksum, applied time, and release identity. Do not duplicate child work. This ticket owns only residual integration, if any, and the aggregate acceptance check.
+Coordinate and verify separate migration and compatibility authorities. `core.schema_migrations` is the immutable applied-migration/checksum ledger; `core.component_versions` separately records compatible product, schema, API, queue, OpenAPI, SDK, and release surfaces. Neither table is an alias or projection of the other.
 
 ## Why this ticket exists
 
@@ -26,7 +26,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
+> L2275: | `schema_migrations` and `component_versions` | Applied component migrations and checksums |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -69,8 +69,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify: Create `schema_versions` with component, version, migration checksum, applied time, and release identity.
-- The focused validation needed to prove: Reapplying the same checksum is idempotent; changing an applied checksum fails.
+- Coordinate and verify both `schema_migrations` and `component_versions` through the required leaf ticket.
+- Prove that reapplying the same migration checksum is idempotent, changing an applied checksum fails, and compatibility readiness is evaluated independently from migration history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -110,7 +110,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Reapplying the same checksum is idempotent; changing an applied checksum fails.
+- [ ] `schema_migrations` and `component_versions` exist as separate authorities; migration checksum replay is idempotent, checksum drift fails, and compatibility drift fails readiness without rewriting migration history.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
