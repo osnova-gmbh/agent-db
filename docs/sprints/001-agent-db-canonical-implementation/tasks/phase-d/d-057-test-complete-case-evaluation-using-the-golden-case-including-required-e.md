@@ -1,13 +1,13 @@
 # D-057: Test complete-case evaluation using the golden case, including required evidence and unresolved action/attention failures
 
-**Phase:** D — Safe effects, context, and evidence  
-**Track:** D.4 Evaluation, integrity, retention, and Phase D verification  
-**Kind:** `test`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)–[`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)  
-**Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)  
-**Canonical source:** `§§9.6, 19.3`  
+**Phase:** D — Safe effects, context, and evidence
+**Track:** D.4 Evaluation, integrity, retention, and Phase D verification
+**Kind:** `test`
+**Optional:** `no`
+**Status:** `ready` when dependencies are complete
+**Dependencies:** [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`C-047`](../phase-c/c-047-integrate-evaluate-case-completion-with-the-command-completion-registry.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)–[`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)
+**Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)
+**Canonical source:** `§§9.6, 19.3`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
