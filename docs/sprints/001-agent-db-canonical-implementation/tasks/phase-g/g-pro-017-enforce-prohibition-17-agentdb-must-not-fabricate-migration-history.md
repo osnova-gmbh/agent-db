@@ -31,7 +31,7 @@ The owning package must expose a focused automated test through the public comma
 Run from the repository root (PowerShell or any shell with Node.js):
 
 ```powershell
-node -e "const fs=require('node:fs');if(!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-pro-017-enforce-prohibition-17-agentdb-must-not-fabricate-migration-history.md')||!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md'))process.exit(1)"
+node -e "throw new Error('G-PRO-017: focused acceptance test required for this ticket obligation')"
 ```
 
 Then run the focused test named in the handoff and the `B-111` gate. The trace fails if either command is absent, nonzero, skipped, or does not assert the canonical obligation.

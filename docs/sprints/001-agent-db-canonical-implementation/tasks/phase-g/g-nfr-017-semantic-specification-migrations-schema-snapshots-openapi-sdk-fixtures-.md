@@ -31,7 +31,7 @@ The owning package must expose a focused automated test through the public comma
 Run from the repository root (PowerShell or any shell with Node.js):
 
 ```powershell
-node -e "const fs=require('node:fs');const s=fs.readFileSync('docs/normative/agent.db -- full spec.md','utf8');if(!s.includes('NFR-017'))process.exit(1);if(!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md'))process.exit(1)"
+node -e "throw new Error('G-NFR-017: focused acceptance test required for this ticket obligation')"
 ```
 
 Then run the focused test named in the handoff and the `G-072` gate. The trace fails if either command is absent, nonzero, skipped, or does not assert the canonical obligation.

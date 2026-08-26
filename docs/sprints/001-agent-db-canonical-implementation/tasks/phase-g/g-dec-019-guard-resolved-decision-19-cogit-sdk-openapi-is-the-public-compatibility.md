@@ -31,7 +31,7 @@ The owning package must expose a focused automated test through the public comma
 Run from the repository root (PowerShell or any shell with Node.js):
 
 ```powershell
-node -e "const fs=require('node:fs');if(!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-dec-019-guard-resolved-decision-19-cogit-sdk-openapi-is-the-public-compatibility.md')||!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-083-run-and-record-the-phase-b-gate.md'))process.exit(1)"
+node -e "throw new Error('G-DEC-019: focused acceptance test required for this ticket obligation')"
 ```
 
 Then run the focused test named in the handoff and the `B-083` gate. The trace fails if either command is absent, nonzero, skipped, or does not assert the canonical obligation.
