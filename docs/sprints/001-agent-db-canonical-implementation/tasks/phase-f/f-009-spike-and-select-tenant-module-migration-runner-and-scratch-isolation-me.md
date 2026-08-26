@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `spike`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md)  
 **Unlocks:** [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md), [`G-066`](../phase-g/g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md)  
-**Canonical source:** `§§18.6, 36.5`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§§18.6, 36.5`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

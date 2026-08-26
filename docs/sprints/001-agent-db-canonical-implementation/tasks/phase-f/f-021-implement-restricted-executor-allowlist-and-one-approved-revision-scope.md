@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-007`](f-007-create-schema-migration-runs-with-executor-approved-revision-base-cas-st.md), [`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`A-016`](../phase-a/a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
-**Unlocks:** [`F-022`](f-022-implement-expand-migration-orchestration.md), [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)  
-**Canonical source:** `§18.6`  
+**Unlocks:** [`F-022`](f-022-implement-expand-migration-orchestration.md), [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)<br>
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

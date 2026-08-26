@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-022`](f-022-implement-expand-migration-orchestration.md), [`A-080`](../phase-a/a-080-implement-the-generic-fenced-maintenance-claims-protocol-with-one-time-t.md)  
 **Unlocks:** [`F-024`](f-024-implement-constraint-validation-and-compatibility-observation.md), [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)  
-**Canonical source:** `§18.7`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.7`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

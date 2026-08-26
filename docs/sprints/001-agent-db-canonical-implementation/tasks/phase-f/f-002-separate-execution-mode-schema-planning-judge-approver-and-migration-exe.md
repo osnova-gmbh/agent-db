@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`A-016`](../phase-a/a-016-create-all-canonical-database-roles-as-login-or-no-login-roles-exactly-a.md)  
-**Unlocks:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-DB-006`](f-db-006-implement-canonical-schema-object-scratch-environments-isolated-temporar.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)  
-**Canonical source:** `§18.6`  
+**Unlocks:** [`F-008`](f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md), [`F-030`](f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md), [`F-DB-006`](f-db-006-implement-canonical-schema-object-scratch-environments-isolated-temporar.md), [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md), [`F-QA-002`](f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md)<br>
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md)–[`F-005`](f-005-create-ordered-typed-schema-change-operations.md), [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md)  
 **Unlocks:** [`F-029`](f-029-add-schema-change-request-revision-validation-approval-routes.md), [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md), [`F-QA-005`](f-qa-005-verify-approved-immutable-revisions-alone-can-be-executed.md), [`F-QA-006`](f-qa-006-verify-base-schema-catalog-drift-invalidates-validation-and-approval-bef.md), [`F-QA-007`](f-qa-007-verify-concurrent-revisions-serialize-safely.md)  
-**Canonical source:** `§23.8`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§23.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

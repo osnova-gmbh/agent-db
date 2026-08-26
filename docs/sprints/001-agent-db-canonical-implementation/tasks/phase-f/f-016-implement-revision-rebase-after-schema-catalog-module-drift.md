@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `implementation`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-004`](f-004-create-immutable-schema-change-revisions-with-base-versions-checksums-de.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md)  
 **Unlocks:** [`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md), [`F-QA-005`](f-qa-005-verify-approved-immutable-revisions-alone-can-be-executed.md), [`F-QA-006`](f-qa-006-verify-base-schema-catalog-drift-invalidates-validation-and-approval-bef.md), [`F-QA-007`](f-qa-007-verify-concurrent-revisions-serialize-safely.md)  
-**Canonical source:** `§18.6`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

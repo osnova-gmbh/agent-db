@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `integration`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-002`](f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md)  
 **Unlocks:** [`F-009`](f-009-spike-and-select-tenant-module-migration-runner-and-scratch-isolation-me.md), [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md)  
-**Canonical source:** `§§6.3, 18.5`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§§6.3, 18.5`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

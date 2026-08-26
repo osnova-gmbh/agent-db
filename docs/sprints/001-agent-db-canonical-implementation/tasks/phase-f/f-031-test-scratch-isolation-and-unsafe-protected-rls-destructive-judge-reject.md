@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `coordination`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md)  
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  
-**Canonical source:** `§33.8`  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

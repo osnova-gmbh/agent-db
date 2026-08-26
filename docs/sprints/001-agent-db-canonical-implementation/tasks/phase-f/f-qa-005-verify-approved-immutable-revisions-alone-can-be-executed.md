@@ -3,11 +3,12 @@
 **Phase:** F — Governed evolution  
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
-**Optional:** `no`  
+**Optional:** `yes`<br>
+**Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md)  
 **Unlocks:** [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md)  
-**Canonical source:** `§33.8`; canonical lines 3584–3584  
+**Canonical source:** AgentDb Canonical Specification 1.1, `§33.8`; canonical lines 3584–3584<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md)
 
