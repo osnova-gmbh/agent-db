@@ -10,14 +10,14 @@
   "policySha256": "f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e",
   "sourceTicketCount": 1032,
   "classifiedSourceTicketCount": 1032,
-  "evidenceRowCount": 1134,
-  "operationCount": 1057,
+  "evidenceRowCount": 1133,
+  "operationCount": 1056,
   "dispositionCounts": {
     "keep": 725,
     "rewrite": 228,
     "move": 77,
     "remove": 2,
-    "new": 25
+    "new": 24
   },
   "perPhaseDispositionCounts": {
     "A": {
@@ -53,7 +53,7 @@
       "rewrite": 48,
       "move": 1,
       "remove": 0,
-      "new": 3
+      "new": 2
     },
     "F": {
       "keep": 9,
@@ -77,13 +77,13 @@
     "001V-B": "f0521fba94e4e0d2d318b3bae19d390bfc74232b9eeeacd06bc842d01df53960",
     "001V-C": "d1846d5c5483d6bba90e7c77d62923a139b89101cd3f97208e69b4d2bfe527d1",
     "001V-D": "9482f7bbfecaf00abd351a29cc5a773bd8733c293f417dc90883e5d044f3ad60",
-    "001V-E": "9708e1eda3f77ac2d20a308df3ae930a9a5d0d43efddf69cb8037dedd0ea6d57",
+    "001V-E": "37cd487d3698f2fad0845bd9f569a5e23e31aefa950b9ec327d556efeb4bcf29",
     "001V-F": "097af81ac992b1a7f338bd3dc4bfbc736318bc2239ea8273556a5ecf7b5295b6",
     "001V-G": "f462460cc467f6c918fa90cf1b36c1ad2428592d7230e7ebd3e8d864556743bc"
   },
-  "operationLedgerSha256": "495e072a8772a5c4daf739304954b801bfa88a29ab8a1448f2628a56a057aa52",
-  "finalTicketCount": 1055,
-  "stageAssignmentCount": 1055,
+  "operationLedgerSha256": "c157fe066a5bee7b5e78a690e72c6eeba2317df2b0c47385db78e0f8438f9a9e",
+  "finalTicketCount": 1054,
+  "stageAssignmentCount": 1054,
   "unassignedStageAssignmentCount": 0,
   "stageAssignmentConflictCount": 0,
   "childStageAssignmentLedgerSha256": {
@@ -91,12 +91,12 @@
     "001V-B": "5a24c59dcc66a89ab211d2785c35142f16d577c87ee7c36229bea2d052e56e05",
     "001V-C": "17d20dd4ce8a1a868bbed2c88dbb620af80e128d97c4c4490a2f4f9e2b2e58c1",
     "001V-D": "1d09150cce7627baf0a6950fcf7369422d93a25a349c977735941045806d416d",
-    "001V-E": "5c14cbe00d819a795f211f3ebadf52859b750c2706ba9a2008ca878dd45ec02f",
+    "001V-E": "8935fa8d2a3ac28a4632db564daaa5c078dce72202b218540f44ffbe99b35b13",
     "001V-F": "2a4df2e5890b43cd03134013def60d34f522057cddfa98b6a3a4293f1e4dffe9",
     "001V-G": "f381beb4a9855ed3b31eea832d34d942d3c742a243f07c1b38456bee70c61820"
   },
-  "stageAssignmentLedgerSha256": "6063c72e76478be45ce542e524dca86b43d096b807952915350e57d6ccdf5b95",
-  "mergedLedgerSha256": "e6488e0075ed2fb4992528ec699ac96cb705fa95de153463722676b8e257ccea",
+  "stageAssignmentLedgerSha256": "6ef99504e9a514aea3a07fe17515078e5e5eae9609b0df836be39daad55cdcda",
+  "mergedLedgerSha256": "78a21e5a462a6fbc2dbe5670088c29dfcecffe67f4f84c28339df089255d6074",
   "completeOperationCoverage": true,
   "completeStageAssignmentCoverage": true,
   "completeCoverage": true,
@@ -10128,18 +10128,6 @@
       }
     },
     {
-      "ticketId": "E-FR-065",
-      "operation": "new",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-065-trace-and-prove-fr-065-capability-profile-negotiation.md",
-      "stageAssignment": {
-        "policyVersion": "agentdb-stage-policy/1.0.0",
-        "stage": 6,
-        "profile": "baseline",
-        "gateId": "F-034",
-        "rationale": "Canonical specification 1.1 §§18.8, 20.10–20.11, 30, 33.7 and Stage 6 closes the explicit capability-profile prerequisite gap; final semantics remain with 001W."
-      }
-    },
-    {
       "ticketId": "B-PRO-018",
       "operation": "keep",
       "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md",
@@ -18671,13 +18659,6 @@
       "gateId": "F-034"
     },
     {
-      "id": "E-FR-065",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-065-trace-and-prove-fr-065-capability-profile-negotiation.md",
-      "stage": 6,
-      "profile": "baseline",
-      "gateId": "F-034"
-    },
-    {
       "id": "B-PRO-018",
       "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md",
       "stage": 6,
@@ -20272,15 +20253,15 @@
 | B     |    259 |        259 |  259 |   183 |  147 |      36 |   76 |      0 |   0 | `f0521fba94e4e0d2d318b3bae19d390bfc74232b9eeeacd06bc842d01df53960` | `5a24c59dcc66a89ab211d2785c35142f16d577c87ee7c36229bea2d052e56e05` |
 | C     |    105 |        105 |  199 |   199 |   89 |      16 |   76 |      0 |  18 | `d1846d5c5483d6bba90e7c77d62923a139b89101cd3f97208e69b4d2bfe527d1` | `17d20dd4ce8a1a868bbed2c88dbb620af80e128d97c4c4490a2f4f9e2b2e58c1` |
 | D     |    150 |        150 |  154 |   154 |  141 |       9 |    1 |      0 |   3 | `9482f7bbfecaf00abd351a29cc5a773bd8733c293f417dc90883e5d044f3ad60` | `1d09150cce7627baf0a6950fcf7369422d93a25a349c977735941045806d416d` |
-| E     |     91 |         91 |   94 |    93 |   42 |      48 |    1 |      0 |   3 | `9708e1eda3f77ac2d20a308df3ae930a9a5d0d43efddf69cb8037dedd0ea6d57` | `5c14cbe00d819a795f211f3ebadf52859b750c2706ba9a2008ca878dd45ec02f` |
+| E     |     91 |         91 |   93 |    92 |   42 |      48 |    1 |      0 |   2 | `37cd487d3698f2fad0845bd9f569a5e23e31aefa950b9ec327d556efeb4bcf29` | `8935fa8d2a3ac28a4632db564daaa5c078dce72202b218540f44ffbe99b35b13` |
 | F     |     62 |         62 |   63 |    63 |    9 |      53 |    0 |      0 |   1 | `097af81ac992b1a7f338bd3dc4bfbc736318bc2239ea8273556a5ecf7b5295b6` | `2a4df2e5890b43cd03134013def60d34f522057cddfa98b6a3a4293f1e4dffe9` |
 | G     |    162 |        162 |  162 |   160 |  141 |      19 |    0 |      2 |   0 | `f462460cc467f6c918fa90cf1b36c1ad2428592d7230e7ebd3e8d864556743bc` | `f381beb4a9855ed3b31eea832d34d942d3c742a243f07c1b38456bee70c61820` |
 
-The seven child summaries match policy `agentdb-stage-policy/1.0.0` and policy checksum `f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e`. Their exact operation and assignment schemas, deterministic ordering, recorded totals, ledger checksums, and zero-conflict claims validate. The aggregate covers 1,032 source/classified tickets and 1,134 pre-coalescing evidence rows. Canonical A→G merging coalesces only byte-equivalent cross-phase move records, yielding 1,057 operations.
+The seven child summaries match policy `agentdb-stage-policy/1.0.0` and policy checksum `f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e`. Their exact operation and assignment schemas, deterministic ordering, recorded totals, ledger checksums, and zero-conflict claims validate. The aggregate covers 1,032 source/classified tickets and 1,133 pre-coalescing evidence rows. Canonical A→G merging coalesces only byte-equivalent cross-phase move records, yielding 1,056 operations.
 
 ## Coverage and integrity validation
 
-Dynamic discovery of every non-README Phase A–G ticket found 1,055 final tickets. Each has exactly one non-remove operation and one exact five-field Stage 0–7 assignment; removed IDs have no final assignment. Every source ticket has one primary disposition and every missing ticket has a `new` disposition. Active IDs and paths, policy identities, assignments, and replacement dispositions have zero conflicts.
+Dynamic discovery of every non-README Phase A–G ticket found 1,054 final tickets. Each has exactly one non-remove operation and one exact five-field Stage 0–7 assignment; removed IDs have no final assignment. Every source ticket has one primary disposition and every missing ticket has a `new` disposition. Active IDs and paths, policy identities, assignments, and replacement dispositions have zero conflicts.
 
 All cross-phase move pairs have identical source and target evidence. Every removal carries exactly one replacement or explicit no-replacement reason, and replacements resolve to final assignments. Canonical specification 1.1 citations were validated as semantic authority; historical split documents and stale embedded excerpts are not used. Dependency validation found no dangling IDs, self-dependencies, parent/required-leaf composition errors, stage inversions, optional-to-baseline inversions, invalid move targets, gate-membership errors, or aggregate-suite membership gaps. The cross-phase mismatch ledger is empty: every known mismatch has an owner and resolution ticket, and the blocking count is zero.
 
@@ -20298,4 +20279,4 @@ The eight 001T-owned gates each have exactly one `keep` operation at the seeded 
 
 ## Execution and handoffs
 
-Validated execution waves are `{001V-A, 001V-B, 001V-E, 001V-F, 001V-G} → {001V-C} → {001V-D}`; target children consumed the checksummed source move ledgers. The merged ledger checksum is `e6488e0075ed2fb4992528ec699ac96cb705fa95de153463722676b8e257ccea`. It is handed off to 001W, 001C, 001D, and 001X in their declared dependency sequence. This evidence does not make downstream tickets ready early: 001C remains subject to the README-defined 001A/001W sequence. README, counts, registries, gate lists, overview tables, and the 001X final stage map remain unchanged and 001X-owned.
+Validated execution waves are `{001V-A, 001V-B, 001V-E, 001V-F, 001V-G} → {001V-C} → {001V-D}`; target children consumed the checksummed source move ledgers. The merged ledger checksum is `78a21e5a462a6fbc2dbe5670088c29dfcecffe67f4f84c28339df089255d6074`. It is handed off to 001W, 001C, 001D, and 001X in their declared dependency sequence. This evidence does not make downstream tickets ready early: 001C remains subject to the README-defined 001A/001W sequence. README, counts, registries, gate lists, overview tables, and the 001X final stage map remain unchanged and 001X-owned.

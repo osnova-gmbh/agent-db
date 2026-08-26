@@ -5,25 +5,25 @@
   "phase": "E",
   "sourceTicketCount": 91,
   "classifiedSourceTicketCount": 91,
-  "evidenceRowCount": 94,
+  "evidenceRowCount": 93,
   "policyVersion": "agentdb-stage-policy/1.0.0",
   "policySha256": "f92b90f45c3e58f51ddd8abf7f71d3c22354b25e3fefaa660c13f06387df1e7e",
-  "operationCount": 94,
+  "operationCount": 93,
   "dispositionCounts": {
     "keep": 42,
     "rewrite": 48,
     "move": 1,
     "remove": 0,
-    "new": 3
+    "new": 2
   },
   "unassignedOperationCount": 0,
   "operationConflictCount": 0,
-  "operationLedgerSha256": "9708e1eda3f77ac2d20a308df3ae930a9a5d0d43efddf69cb8037dedd0ea6d57",
-  "finalTicketCount": 93,
-  "stageAssignmentCount": 93,
+  "operationLedgerSha256": "37cd487d3698f2fad0845bd9f569a5e23e31aefa950b9ec327d556efeb4bcf29",
+  "finalTicketCount": 92,
+  "stageAssignmentCount": 92,
   "unassignedStageAssignmentCount": 0,
   "stageAssignmentConflictCount": 0,
-  "stageAssignmentLedgerSha256": "5c14cbe00d819a795f211f3ebadf52859b750c2706ba9a2008ca878dd45ec02f",
+  "stageAssignmentLedgerSha256": "8935fa8d2a3ac28a4632db564daaa5c078dce72202b218540f44ffbe99b35b13",
   "unassignedBlockingMismatchCount": 0,
   "operations": [
     {
@@ -1120,18 +1120,6 @@
       }
     },
     {
-      "ticketId": "E-FR-065",
-      "operation": "new",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-065-trace-and-prove-fr-065-capability-profile-negotiation.md",
-      "stageAssignment": {
-        "policyVersion": "agentdb-stage-policy/1.0.0",
-        "stage": 6,
-        "profile": "baseline",
-        "gateId": "F-034",
-        "rationale": "Canonical specification 1.1 §§18.8, 20.10–20.11, 30, 33.7 and Stage 6 closes the explicit capability-profile prerequisite gap; final semantics remain with 001W."
-      }
-    },
-    {
       "ticketId": "B-PRO-018",
       "operation": "keep",
       "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md",
@@ -1788,13 +1776,6 @@
       "gateId": "F-034"
     },
     {
-      "id": "E-FR-065",
-      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-065-trace-and-prove-fr-065-capability-profile-negotiation.md",
-      "stage": 6,
-      "profile": "baseline",
-      "gateId": "F-034"
-    },
-    {
       "id": "B-PRO-018",
       "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md",
       "stage": 6,
@@ -1907,13 +1888,12 @@
 | F-FR-038  | keep      | baseline            | 6 / F-034    | 001T seed retained                               |
 | F-FR-039  | keep      | baseline            | 6 / F-034    | 001T seed retained                               |
 | F-FR-041  | keep      | baseline            | 6 / F-034    | 001T seed retained                               |
-| E-FR-065  | new       | baseline            | 6 / F-034    | 001W profile-semantics handoff                   |
 | B-PRO-018 | keep      | baseline            | 6 / F-034    | 001T seed retained                               |
 | E-QA-001  | rewrite   | learning            | 6 / F-034    | 001W profile-semantics handoff                   |
 
 ## Validation notes
 
-- All 91 non-README source tickets have one classified operation; all 93 final tickets have one assignment.
+- All 91 non-README source tickets have one classified operation; all 92 final tickets have one assignment.
 - E-051 is a byte-identical keep. Its existing baseline-negative semantics record the signed baseline, optional-family absence, and `capability_not_installed` evidence handed to 001W and final membership authority 001D.
 - The E-FR-040 move preserves its identity and mandatory evaluation meaning. This child records only the source disposition; 001V-D writes the Phase D target.
 - Baseline catalog, reference-data, and evaluation tickets do not block on optional physical contracts. Optional positive work is assigned to a concrete 001T profile while final flags, acceptance, and absence semantics remain with 001W.
