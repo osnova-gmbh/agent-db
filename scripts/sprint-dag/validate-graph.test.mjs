@@ -167,6 +167,76 @@ test('isolated fixtures reject completion cycles, bad profiles, and duplicate mi
   assert.ok(codes(validateManifest(migration, isolatedAuthority)).has('MIGRATION_SLOT_DUPLICATE'));
 });
 
+test('isolated fixtures reject mixed cycles, cross-plane edges, and invalid required leaves', () => {
+  const mixed = isolated();
+  mixed.tasks['A-001'].dependencies.push('A-002');
+  mixed.edges.push({ from: 'A-002', to: 'A-001', type: 'dependency' });
+  const mixedResult = validateManifest(mixed, isolatedAuthority);
+  assert.ok(codes(mixedResult).has('MIXED_CYCLE'));
+  const mixedCycle = mixedResult.diagnostics.find((item) => item.code === 'MIXED_CYCLE');
+  assert.ok(mixedCycle?.path?.length);
+
+  const cross = isolated();
+  cross.tasks['001A'] = {
+    ...cross.tasks['A-001'],
+    id: '001A',
+    phase: '0',
+    stage: null,
+    profile: 'control-plane',
+    controlPlane: true,
+    dispatchable: false,
+    source: 'fixtures/001a.md',
+    dependencies: [],
+    gateMemberships: [],
+    unlocks: ['A-001'],
+  };
+  cross.tasks['A-001'].dependencies.push('001A');
+  cross.edges.push({ from: '001A', to: 'A-001', type: 'dependency' });
+  assert.ok(codes(validateManifest(cross, isolatedAuthority)).has('CROSS_PLANE_EDGE'));
+
+  const dangling = isolated();
+  dangling.tasks['A-001'].dependencies.push('MISSING');
+  assert.ok(codes(validateManifest(dangling, isolatedAuthority)).has('DANGLING_REFERENCE'));
+
+  const leaf = isolated();
+  leaf.tasks['A-001'].dispatchable = false;
+  assert.ok(codes(validateManifest(leaf, isolatedAuthority)).has('REQUIRED_LEAF_INVALID'));
+
+  const membership = isolated();
+  membership.gates['A-002'].members = [];
+  assert.ok(codes(validateManifest(membership, isolatedAuthority)).has('GATE_MEMBERSHIP_MISMATCH'));
+});
+
+test('isolated classification fixtures reject control-plane A-G and dispatchable Phase 0', () => {
+  const controlPlaneAg = isolated();
+  controlPlaneAg.tasks['A-001'].controlPlane = true;
+  assert.ok(
+    codes(validateManifest(controlPlaneAg, isolatedAuthority)).has(
+      'IMPLEMENTATION_CONTROL_PLANE_INVALID',
+    ),
+  );
+
+  const dispatchableZero = isolated();
+  dispatchableZero.tasks['001A'] = {
+    ...dispatchableZero.tasks['A-001'],
+    id: '001A',
+    phase: '0',
+    stage: null,
+    profile: 'control-plane',
+    controlPlane: true,
+    dispatchable: true,
+    source: 'fixtures/001a.md',
+    gateMemberships: [],
+    unlocks: [],
+  };
+  assert.ok(
+    codes(validateManifest(dispatchableZero, isolatedAuthority)).has(
+      'PHASE_ZERO_CLASSIFICATION_INVALID',
+    ) ||
+      codes(validateManifest(dispatchableZero, isolatedAuthority)).has('DISPATCHABILITY_INVALID'),
+  );
+});
+
 test('isolated informational parents stay off the scheduling graph', () => {
   const value = isolated();
   value.tasks['A-001'].parent = 'A-002';

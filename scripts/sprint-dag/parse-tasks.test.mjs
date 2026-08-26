@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { compileManifest } from './parse-tasks.mjs';
+import { compileManifest, run } from './parse-tasks.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const output = new URL(
@@ -124,4 +126,39 @@ test('isolated fixtures derive unlocks and ignore authored false unlocks', async
   );
   assert.equal(manifest.summary.dependencyEdgeCount, 0);
   assert.equal(manifest.summary.taskCount, Object.keys(manifest.tasks).length);
+});
+
+test('duplicate IDs and missing fields fail without replacing the output', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sprint-compiler-'));
+  const output = join(dir, 'out.json');
+  const argv = [
+    '--root',
+    dir,
+    '--tasks',
+    'tasks',
+    '--authority',
+    'authority.json',
+    '--policy',
+    'policy.json',
+    '--map',
+    'map.json',
+    '--profiles',
+    'profiles.json',
+    '--output',
+    'out.json',
+  ];
+  await cp(fixtureRoot, dir, { recursive: true });
+  await writeFile(output, '{"keep":true}\n');
+  const original = await readFile(join(dir, 'tasks', 'a-001-ready-leaf.md'), 'utf8');
+  await writeFile(join(dir, 'tasks', 'a-001-duplicate.md'), original);
+  await assert.rejects(() => run(argv), /duplicate ID/);
+  assert.equal(await readFile(output, 'utf8'), '{"keep":true}\n');
+  await rm(join(dir, 'tasks', 'a-001-duplicate.md'));
+  await writeFile(
+    join(dir, 'tasks', 'a-001-ready-leaf.md'),
+    original.replace('dispatchable: true\n', ''),
+  );
+  await assert.rejects(() => run(argv), /dispatchable/);
+  assert.equal(await readFile(output, 'utf8'), '{"keep":true}\n');
+  await rm(dir, { recursive: true, force: true });
 });
