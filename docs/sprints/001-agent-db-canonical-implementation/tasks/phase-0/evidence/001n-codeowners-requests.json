@@ -1,0 +1,102 @@
+{
+  "ticketId": "001N",
+  "probePullRequest": {
+    "number": 98,
+    "url": "https://github.com/osnova-gmbh/agent-db/pull/98",
+    "author": "dhosno",
+    "isDraft": true,
+    "merged": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "mergeStateStatus": "BLOCKED",
+    "requestedReviewers": [],
+    "requestedReviewerNote": "GitHub does not create a review request when the pull-request author is the CODEOWNERS principal. The merge box still requires a code-owner review."
+  },
+  "codeownersPrincipal": "@dhosno",
+  "branchProtection": {
+    "requireCodeOwnerReviews": true,
+    "requiredApprovingReviewCount": 1,
+    "dismissStaleReviews": true
+  },
+  "classes": [
+    {
+      "class": "canonical-spec",
+      "path": "docs/normative/_001n-codeowners-probe.txt",
+      "pattern": "/docs/normative/"
+    },
+    {
+      "class": "normative-manifest",
+      "path": "docs/normative-manifest.json",
+      "pattern": "/docs/normative-manifest.json"
+    },
+    {
+      "class": "sprint-manifest",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json",
+      "pattern": "/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json"
+    },
+    {
+      "class": "scheduler-state",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/state.json",
+      "pattern": "/docs/sprints/001-agent-db-canonical-implementation/state.json"
+    },
+    {
+      "class": "workflow",
+      "path": ".github/workflows/ci.yml",
+      "pattern": "/.github/workflows/"
+    },
+    {
+      "class": "migration",
+      "path": "migrations/core/_001n-codeowners-probe.txt",
+      "pattern": "/migrations/"
+    },
+    {
+      "class": "contract",
+      "path": "contracts/_001n-codeowners-probe.json",
+      "pattern": "/contracts/"
+    },
+    {
+      "class": "package-contract",
+      "path": "packages/db-core/contracts/_001n-codeowners-probe.json",
+      "pattern": "/packages/*/contracts/"
+    },
+    {
+      "class": "generated-sdk",
+      "path": "packages/db-core/src/generated/_001n-codeowners-probe.ts",
+      "pattern": "/packages/*/src/generated/"
+    },
+    {
+      "class": "openapi",
+      "path": "packages/db-core/openapi/_001n-codeowners-probe.json",
+      "pattern": "/packages/*/openapi/"
+    },
+    {
+      "class": "json-schema",
+      "path": "packages/db-core/schemas/_001n-codeowners-probe.json",
+      "pattern": "/packages/*/schemas/"
+    },
+    {
+      "class": "codex-schema",
+      "path": ".github/codex/schemas/_001n-codeowners-probe.schema.json",
+      "pattern": "/.github/codex/schemas/"
+    },
+    {
+      "class": "fixture",
+      "path": "fixtures/_001n-codeowners-probe.json",
+      "pattern": "/fixtures/"
+    },
+    {
+      "class": "package-fixture",
+      "path": "packages/db-core/fixtures/_001n-codeowners-probe.json",
+      "pattern": "/packages/*/fixtures/"
+    },
+    {
+      "class": "factory-fixture",
+      "path": "scripts/factory/fixtures/_001n-codeowners-probe.json",
+      "pattern": "/scripts/factory/fixtures/"
+    },
+    {
+      "class": "sprint-dag-fixture",
+      "path": "scripts/sprint-dag/fixtures/_001n-codeowners-probe.json",
+      "pattern": "/scripts/sprint-dag/fixtures/"
+    }
+  ]
+}
