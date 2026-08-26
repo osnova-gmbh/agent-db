@@ -51,6 +51,39 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Mint Scheduler App protection token
+        id: scheduler-protection-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.SCHEDULER_APP_ID }}
+          private-key: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-administration: read
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Mint Factory App inspection token
+        id: factory-protection-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Verify mandatory live protections
+        env:
+          GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          SCHEDULER_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
+          FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
+          OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: node scripts/sprint-dag/check-dispatch-protections.mjs
+
       - name: Validate immutable reservation and Scheduler attestation
         env:
           GH_TOKEN: ${{ github.token }}

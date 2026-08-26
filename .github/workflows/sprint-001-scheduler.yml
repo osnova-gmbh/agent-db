@@ -43,39 +43,41 @@ jobs:
       - name: Validate authority and compute dry-run plan
         run: node scripts/sprint-dag/scheduler-controller.mjs > "$RUNNER_TEMP/sprint-001-plan.json"
 
+      - name: Mint Scheduler App protection token
+        if: env.DRY_RUN != 'true'
+        id: scheduler-protection-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.SCHEDULER_APP_ID }}
+          private-key: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-administration: read
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Mint Factory App inspection token
+        if: env.DRY_RUN != 'true'
+        id: factory-protection-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-actions: write
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Verify mandatory live protections
         if: env.DRY_RUN != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          SCHEDULER_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          PR_VALIDATION_APP_ID: ${{ vars.PR_VALIDATION_APP_ID }}
-          SCHEDULER_APP_ID: ${{ vars.SCHEDULER_APP_ID }}
-          SCHEDULER_APP_SLUG: ${{ vars.SCHEDULER_APP_SLUG }}
-          FACTORY_APP_ID: ${{ vars.FACTORY_APP_ID }}
-          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
-          SCHEDULER_PRIVATE_KEY: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
-          FACTORY_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$PR_VALIDATION_APP_ID"
-          test -n "$SCHEDULER_APP_ID"
-          test -n "$SCHEDULER_APP_SLUG"
-          test -n "$FACTORY_APP_ID"
-          test -n "$FACTORY_APP_SLUG"
-          test -n "$SCHEDULER_PRIVATE_KEY"
-          test -n "$FACTORY_PRIVATE_KEY"
-          test -f .github/CODEOWNERS
-          protection="$(gh api "repos/$REPO/branches/$DEFAULT_BRANCH/protection")"
-          jq -e --argjson app_id "$PR_VALIDATION_APP_ID" '
-            .required_pull_request_reviews.require_code_owner_reviews == true and
-            any(.required_status_checks.checks[];
-              .context == "validate" and .app_id == $app_id)
-          ' <<<"$protection" > /dev/null
-          rulesets="$(gh api "repos/$REPO/rulesets?includes_parents=true")"
-          jq -e 'any(.[]; .enforcement == "active")' <<<"$rulesets" > /dev/null
-          echo "::error::Live dispatch remains disabled until the 001N App permission and source-pinned check preflight adapter is installed"
-          exit 1
+          SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
+          FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
+          OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: node scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Confirm dispatch safety flag
         if: env.DRY_RUN != 'true'

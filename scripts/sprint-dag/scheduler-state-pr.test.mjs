@@ -83,6 +83,15 @@ for (const mutate of [
     v.pr.author = 'scheduler-lookalike[bot]';
   },
   (v) => {
+    v.pr.author = 'factory[bot]';
+  },
+  (v) => {
+    v.pr.author = 'github-actions[bot]';
+  },
+  (v) => {
+    v.pr.headRef = 'sprint-001/state-12-3-extra';
+  },
+  (v) => {
     v.pr.headRepository = 'fork/r';
   },
   (v) => {
@@ -90,6 +99,9 @@ for (const mutate of [
   },
   (v) => {
     v.attestation.stateAfter = digest;
+  },
+  (v) => {
+    v.attestation = null;
   },
   (v) => {
     v.sourceRun.path = '.github/workflows/lookalike.yml';
