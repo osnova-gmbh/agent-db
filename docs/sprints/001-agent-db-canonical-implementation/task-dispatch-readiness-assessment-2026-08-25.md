@@ -55,7 +55,7 @@ semantic-reconciliation tickets must be inserted before `001O`.
 
 | Ticket | Decision | Required change                                                                                                                                                                                                        |
 | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `001A` | Change   | Rename `agent_core` to `core` across the entire sprint directory, not only `tasks/`. Include overview, architecture boundaries, READMEs, gate excerpts, and Phase 0. Acceptance must require zero sprint-wide matches. |
+| `001A` | Change   | Use `core` for the protected schema across the settled Sprint 001 documentation tree including overview, architecture boundaries, READMEs, gate excerpts, and Phase 0; require zero sprint-wide obsolete-name matches. |
 | `001B` | Change   | Point to the consolidated specification 1.1 dated 2026-08-25, not the old split/draft normative document. Depend on new `001P`. Mark embedded line excerpts stale until `001V`.                                        |
 | `001C` | Change   | Do more than text replacement. Split or rename `A-012` and `A-DB-001` into distinct `schema_migrations` and `component_versions` contracts, then update migrator, readiness, audit, and NFR dependencies.              |
 | `001D` | Change   | Define one machine-readable gate-membership format and one worked example. Fix `B-FR-019` by moving it to its actual execution phase. Depend on the Stage 0–7 mapping from new `001T`.                                 |
