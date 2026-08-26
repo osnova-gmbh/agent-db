@@ -10,7 +10,7 @@
 
 **Duration:** Multi-release master sprint. This scope is intentionally not presented as one two-week commitment. Each phase must be capacity-planned into one or more time-boxed execution sprints with 20% contingency.  
 **Owner:** Unassigned  
-**Executable tickets:** [908 detailed per-task files, grouped by phases A–G](tasks/README.md)  
+**Executable tickets:** [1055 detailed per-task files, grouped by phases A–G](tasks/README.md)
 **Architecture contract:** [AgentDb package boundaries, contracts, and dependency rules](architecture-boundaries.md)
 
 ## How to use this backlog
