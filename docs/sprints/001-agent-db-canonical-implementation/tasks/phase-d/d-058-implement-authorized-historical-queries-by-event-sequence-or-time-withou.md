@@ -1,13 +1,13 @@
 # D-058: Implement authorized historical queries by event sequence or time without mutating projections
 
-**Phase:** D — Safe effects, context, and evidence  
-**Track:** D.4 Evaluation, integrity, retention, and Phase D verification  
-**Kind:** `implementation`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-005`](../phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`B-036`](../phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md), [`D-020`](d-020-implement-historical-and-hybrid-context-modes-with-explicit-labels.md)  
-**Unlocks:** [`D-059`](d-059-implement-a-versioned-deterministic-case-projection-reducer-that-writes.md), [`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`D-062`](d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md)  
-**Canonical source:** `§26`  
+**Phase:** D — Safe effects, context, and evidence
+**Track:** D.4 Evaluation, integrity, retention, and Phase D verification
+**Kind:** `implementation`
+**Optional:** `no`
+**Status:** `ready` when dependencies are complete
+**Dependencies:** [`B-005`](../phase-b/b-005-create-case-event-stream-and-per-case-sequence-hash-head-append-primitiv.md), [`B-036`](../phase-b/b-036-create-execution-event-stream-and-execution-scoped-append-primitive.md), [`D-020`](d-020-implement-historical-and-hybrid-context-modes-with-explicit-labels.md)
+**Unlocks:** [`D-059`](d-059-implement-a-versioned-deterministic-case-projection-reducer-that-writes.md), [`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`D-062`](d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md), and is a required member of [`D-064`](d-064-run-and-record-the-phase-d-gate.md).
+**Canonical source:** `§26`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

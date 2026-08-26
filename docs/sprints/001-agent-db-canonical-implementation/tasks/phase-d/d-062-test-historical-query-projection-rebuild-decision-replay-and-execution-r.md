@@ -1,13 +1,13 @@
 # D-062: Test historical query, projection rebuild, decision replay, and execution resume as four distinct operations
 
-**Phase:** D — Safe effects, context, and evidence  
-**Track:** D.4 Evaluation, integrity, retention, and Phase D verification  
-**Kind:** `test`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-058`](d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md)–[`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`C-040`](../phase-c/c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md)  
-**Unlocks:** No direct ticket; this task contributes to its phase gate.  
-**Canonical source:** `§26`  
+**Phase:** D — Safe effects, context, and evidence
+**Track:** D.4 Evaluation, integrity, retention, and Phase D verification
+**Kind:** `test`
+**Optional:** `no`
+**Status:** `ready` when dependencies are complete
+**Dependencies:** [`D-058`](d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md)–[`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`C-040`](../phase-c/c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md)
+**Unlocks:** Required member of [`D-064`](d-064-run-and-record-the-phase-d-gate.md).
+**Canonical source:** `§26`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective

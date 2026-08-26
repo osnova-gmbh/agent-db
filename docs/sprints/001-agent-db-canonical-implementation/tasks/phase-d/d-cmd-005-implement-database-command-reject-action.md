@@ -1,14 +1,14 @@
 # D-CMD-005: Implement database command `reject_action`
 
-**Phase:** D — Safe effects, context, and evidence  
-**Track:** Database command boundary: §23.7  
-**Kind:** `command-leaf`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-041`](d-041-implement-compensation-supersession-and-original-action-projection-trans.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
-**Unlocks:** [`D-042`](d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§24.2; §17; §23.7`  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
+**Phase:** D — Safe effects, context, and evidence
+**Track:** Database command boundary: §23.7
+**Kind:** `command-leaf`
+**Optional:** `no`
+**Status:** `ready` when dependencies are complete
+**Dependencies:** [`D-029`](d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md), [`D-067`](d-067-fence-action-mutations-through-command-attempt-and-reconciliation-parents.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**Unlocks:** [`D-042`](d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)
+**Canonical source:** `§24.2; §17; §23.7`
+**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 **Parent verification/gate:** [`D-042`](d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md)
 
 ## Objective

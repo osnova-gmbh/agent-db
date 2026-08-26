@@ -5,7 +5,7 @@
 **Kind:** `coordination`
 **Optional:** `no`
 **Status:** `blocked` until every required leaf is complete
-**Dependencies:** `A-070`, `A-071`, `A-072`, `A-073`, `A-074`, `A-075`, `A-107`, `A-108`, `A-CMD-023`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `A-DB-047`, `B-DB-007`, `B-DB-008`, `B-DB-032`, `D-050`
+**Dependencies:** `A-070`, `A-071`, `A-072`, `A-073`, `A-074`, `A-075`, `A-107`, `A-108`, `A-CMD-023`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `A-DB-047`, `B-DB-007`, `B-DB-008`, `B-DB-032`, `D-050`, and the 001S unified append implementation, including `event_stream_heads` and `run_event_stream`
 **Unlocks:** `D-064`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§10.4, 10.7, 33.4, and 34
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`
@@ -13,6 +13,9 @@
 ## Objective
 
 Coordinate aggregate proof that the scoped generic event, authored attribution assertions, relationships, correction events, and effective head projection remain tamper-evident and append-only.
+
+This proof must run against the 001S-owned unified append path. It may not substitute a ticket-local
+append helper or bypass the `event_stream_heads` lock/CAS protocol or `run_event_stream` placement.
 
 ## Required aggregate proof
 
