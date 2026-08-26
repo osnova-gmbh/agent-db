@@ -1,11 +1,13 @@
 # F-034: Release Stage 6 — optional domain modules and governed evolution
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `selected-capability`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** F — storage grouping only
-Canonical stage: 6
-**Gate ID:** F-034
-**Track/profile:** selected-capability
 **Kind:** `gate`
-**Optional:** `yes`
 **Status:** `ready` only after 001D materializes final membership and all effective prerequisites complete
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md), [`E-051`](../phase-e/e-051-run-and-record-the-phase-e-gate.md)
 **Unlocks:** [`G-072`](../phase-g/g-072-run-and-record-the-phase-g-and-final-release-gate.md)
@@ -61,3 +63,7 @@ The stage runner is a required implementation artifact. A missing runner, skippe
 - [ ] Schema, migration, catalog, OpenAPI, SDK, and tests agree with the accepted profile; failed or partial DDL never reports active/installed.
 - [ ] The evidence identifies this one gate ID/stage pair and contains no pre-001D final membership claim.
 - [ ] No later-stage or unaccepted-profile contract is required to pass this gate.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `selected-capability` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `selected-capability` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

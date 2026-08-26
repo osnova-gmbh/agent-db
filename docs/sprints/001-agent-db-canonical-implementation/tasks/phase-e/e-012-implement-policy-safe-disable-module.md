@@ -1,11 +1,16 @@
 # E-012: Implement policy-safe `disable_module`
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `module-installation`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.1 Semantic catalog, reference data, and signed modules  
 **Kind:** `integration`  
-**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md)  
+**Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md), [`E-FR-035`](e-fr-035-trace-and-prove-fr-035-install-signed-versioned-tenant-modules.md)  
 **Canonical source:** `§23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -122,3 +127,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `module-installation` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `module-installation` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

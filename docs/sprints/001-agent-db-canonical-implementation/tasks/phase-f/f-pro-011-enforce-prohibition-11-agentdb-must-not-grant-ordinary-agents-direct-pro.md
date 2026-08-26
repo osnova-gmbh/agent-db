@@ -1,13 +1,14 @@
 # B-PRO-011: Enforce PRO-011 — AgentDb must not let generic object grants target run objects or maintain a gateway run ACL
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Optional:** `no`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** Canonical Stage 2 trace
 **Kind:** `executable-trace`
-**Optional:** `no`
 **Status:** `ready when dependencies are complete`
-**Stage policy:** `agentdb-stage-policy/1.0.0`
-**Canonical stage:** `2`
-**Profile:** `baseline`
-**Gate:** `B-083`
 **Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`B-083`](../phase-b/b-083-run-and-record-the-phase-b-gate.md)
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-011`
 
@@ -39,3 +40,7 @@ Then run the focused test named in the handoff and the `B-083` gate. The trace f
 ## Handoff
 
 Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 PRO-011 is principally delivered in Stage 2; the phase directory is only storage.
+
+## Capability-profile contract
+
+This is mandatory baseline evidence and does not activate optional physical contracts. Baseline migrations and schema snapshots omit ingestion/analytics, learning, reference and domain modules, advanced capabilities, and all six governed-evolution table families: `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`. Tests use database introspection to prove physical absence, prove runtime DDL denial, and assert exactly `capability_not_installed` from every affected command and HTTP route before signed profile acceptance.

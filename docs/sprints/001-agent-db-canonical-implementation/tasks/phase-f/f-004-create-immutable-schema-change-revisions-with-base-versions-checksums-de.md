@@ -1,12 +1,17 @@
 # F-004: Create immutable `schema_change_revisions` with base versions/checksums, dependencies, data snapshot, targets, plans, and content hash
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `governance`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** F — Governed evolution  
 **Track:** F.1 Execution modes, scratch, proposals, and deterministic judge  
 **Kind:** `integration`  
-**Optional:** `yes`<br>
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md)  
+**Dependencies:** [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`F-005`](f-005-create-ordered-typed-schema-change-operations.md), [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-007`](f-007-create-schema-migration-runs-with-executor-approved-revision-base-cas-st.md), [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-CMD-001`](f-cmd-001-implement-database-command-submit-schema-change.md), [`F-CMD-002`](f-cmd-002-implement-database-command-submit-schema-revision.md), [`F-DB-003`](f-db-003-implement-canonical-schema-object-schema-change-operations-ordered-typed.md), [`F-DB-004`](f-db-004-implement-canonical-schema-object-schema-validation-runs-judge-test-resu.md), [`F-DB-005`](f-db-005-implement-canonical-schema-object-schema-migration-runs-restricted-execu.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§18.6`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -153,3 +158,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `governance` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the six governed-evolution table families (`schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`); before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

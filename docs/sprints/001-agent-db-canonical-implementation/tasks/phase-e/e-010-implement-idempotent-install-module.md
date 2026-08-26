@@ -1,11 +1,16 @@
 # E-010: Implement idempotent `install_module`
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `module-installation`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.1 Semantic catalog, reference data, and signed modules  
 **Kind:** `integration`  
-**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`A-019`](../phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md)  
+**Dependencies:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`A-019`](../phase-a/a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`E-011`](e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md), [`E-012`](e-012-implement-policy-safe-disable-module.md), [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-029`](e-029-implement-typed-domain-command-application-plus-event-provenance-append.md), [`E-047`](e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md), [`E-CMD-013`](e-cmd-013-implement-database-command-upgrade-module.md), [`E-CMD-014`](e-cmd-014-implement-database-command-disable-module.md), [`G-032`](../phase-g/g-032-package-the-cohosted-factory-repository-objective-sprint-run-session-bra.md)  
 **Canonical source:** `§§18.2, 23.8`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -148,3 +153,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `module-installation` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `module-installation` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

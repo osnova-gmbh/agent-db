@@ -1,12 +1,17 @@
 # F-029: Add schema-change request/revision/validation/approval routes
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `governance`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `implementation`  
-**Optional:** `yes`<br>
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
+**Dependencies:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`F-DEC-016`](f-dec-016-guard-resolved-decision-16-runtime-ddl-is-prohibited-governed-agent-prop.md), [`F-FR-036`](f-fr-036-trace-and-prove-fr-036-allow-agent-proposed-schema-changes-through-scrat.md), [`F-PRO-011`](f-pro-011-enforce-prohibition-11-agentdb-must-not-grant-ordinary-agents-direct-pro.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1, `§24.2`<br>
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -115,3 +120,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `governance` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the six governed-evolution table families (`schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`); before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

@@ -1,14 +1,15 @@
 # B-PRO-018: Enforce PRO-018 — AgentDb must not accept arbitrary unattributed event facts
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `learning`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** Canonical Stage 3 trace
 **Kind:** `executable-trace`
-**Optional:** `no`
 **Status:** `ready when dependencies are complete`
-**Stage policy:** `agentdb-stage-policy/1.0.0`
-**Canonical stage:** `3`
-**Profile:** `baseline`
-**Gate:** `B-111`
-**Dependencies:** [`B-032`](../phase-b/b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-111`](../phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md)
+**Dependencies:** [`B-032`](../phase-b/b-032-create-optional-sessions-with-case-artifact-access-and-no-canonical-trut.md), [`B-111`](../phase-b/b-111-run-and-record-the-stage-3-coordination-hardening-gate.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-018`
 
 ## Canonical obligation
@@ -39,3 +40,7 @@ Then run the focused test named in the handoff and the `B-111` gate. The trace f
 ## Handoff
 
 Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 PRO-018 is principally delivered in Stage 3; the phase directory is only storage.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `learning` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `learning` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

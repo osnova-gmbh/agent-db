@@ -1,11 +1,16 @@
 # E-039: Add `/v1/evals`, `/v1/learnings`, and installed-module routes
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `learning`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** E.3 Ingestion, derived analytics, evaluations, and learnings  
 **Kind:** `integration`  
-**Optional:** `yes`
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-045`](../phase-d/d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)  
+**Dependencies:** [`D-045`](../phase-d/d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`E-046`](e-046-add-optional-knowledge-learning-module-capability-negotiation.md), [`E-API-005`](e-api-005-implement-http-resource-v1-knowledge-query.md), [`E-DEC-007`](e-dec-007-guard-resolved-decision-7-typed-tenant-tables-own-business-state-the-obj.md), [`E-DEC-017`](e-dec-017-guard-resolved-decision-17-the-semantic-catalog-is-required.md), [`E-DEC-020`](e-dec-020-guard-resolved-decision-20-factory-is-a-specialized-module-or-api-peer-n.md), [`E-DEC-021`](e-dec-021-guard-resolved-decision-21-tenant-isolation-profiles-are-shared-cluster.md), [`E-FR-040`](e-fr-040-trace-and-prove-fr-040-evaluate-complete-cases-and-preserve-versioned-ev.md), [`E-PRO-018`](e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
 **Canonical source:** `§24.2`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -125,3 +130,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `learning` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `learning` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

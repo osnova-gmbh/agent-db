@@ -1,22 +1,23 @@
-# E-052: Define the signed capability-profile manifest
+# E-052: Publish the signed baseline capability-profile manifest
 
 **Phase:** E — storage grouping only  
-**Canonical stage:** 6  
-**Track/profile:** baseline  
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Optional:** `no`  
 **Owning Stage gate:** `F-034`  
 **Kind:** `implementation`  
-**Optional:** `no`  
-**Status:** `blocked` on `001W` profile-semantics handoff  
+**Status:** `ready` when Stage 5 is complete  
 **Dependencies:** [`D-064`](../phase-d/d-064-run-and-record-the-phase-d-gate.md)  
 **Canonical source:** AgentDb Canonical Specification 1.1 §§18.8, 20.10–20.11, 30, 33.7, 34 Stage 6
 
 ## Objective
 
-Define the canonical, checksummed capability-profile manifest consumed by migrations, catalog advertisement, OpenAPI, and SDK generation. The manifest records selections but does not itself install optional families. 001W finalizes flags and absence semantics.
+Publish the mandatory signed, versioned, checksummed baseline capability manifest used by every release. It advertises the accepted baseline semantic catalog and physical families and declares optional selections without installing them.
 
 ## Acceptance criteria
 
-- The baseline remains installable with every unaccepted optional family physically absent.
-- Manifest and acceptance evidence is deterministic, tenant-bound, signed, and checksummed.
-- Runtime DDL cannot become migration authority.
-- Final profile flags and absence semantics remain an explicit 001W handoff.
+- [ ] The manifest has one canonical version, selected-capability list, artifact checksums, signer identity, signature algorithm, signature, and deterministic manifest checksum.
+- [ ] Signature and checksum verification fail closed; runtime identities cannot sign, alter, or accept a manifest.
+- [ ] Baseline migrations and snapshots omit ingestion/analytics, learning, optional modules, graph, vector/advanced context, text-to-SQL, dynamic interfaces, experiments, knowledge, and the six governance families: `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`.
+- [ ] Catalog, migration, snapshot, OpenAPI, SDK, and test generation consume the same checksum.

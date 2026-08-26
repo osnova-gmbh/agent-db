@@ -1,9 +1,14 @@
 # F-030: Test runtime DDL denial and execution/schema-planning capability separation
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `baseline`  
+**Optional:** `no`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** F — Governed evolution  
 **Track:** F.2 Approval, restricted execution, catalog activation, and Phase F verification  
 **Kind:** `coordination`  
-**Optional:** `no`<br>
 **Status:** `ready` when the baseline dependency is complete<br>
 **Dependencies:** [`F-QA-001`](f-qa-001-verify-runtime-ddl-fails.md)<br>
 **Unlocks:** [`F-FR-037`](f-fr-037-trace-and-prove-fr-037-prevent-runtime-ddl-on-persistent-production-sche.md)<br>
@@ -120,3 +125,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is mandatory baseline evidence and does not activate optional physical contracts. Baseline migrations and schema snapshots omit ingestion/analytics, learning, reference and domain modules, advanced capabilities, and all six governed-evolution table families: `schema_change_requests`, `schema_change_revisions`, `schema_change_operations`, `schema_validation_runs`, `schema_migration_runs`, and `scratch_environments`. Tests use database introspection to prove physical absence, prove runtime DDL denial, and assert exactly `capability_not_installed` from every affected command and HTTP route before signed profile acceptance.

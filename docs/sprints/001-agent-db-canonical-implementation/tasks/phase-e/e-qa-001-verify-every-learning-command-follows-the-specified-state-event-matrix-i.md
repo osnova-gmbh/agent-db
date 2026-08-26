@@ -1,11 +1,16 @@
 # E-QA-001: Verify: Every learning command follows the specified state/event matrix, including failed experiment, rollout pause/resume, and failed rollout paths
 
+**Stage policy:** `agentdb-stage-policy/1.0.0`  
+**Canonical stage:** `6`  
+**Track/profile:** `learning`  
+**Optional:** `yes`  
+**Owning Stage gate:** `F-034`
+
 **Phase:** E — Domain platform  
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
-**Optional:** `yes`
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md)  
+**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
 **Unlocks:** [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md)  
 **Canonical source:** `§33.8`; canonical lines 3587–3588  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
@@ -99,3 +104,7 @@ The implementing agent must leave:
 7. any remaining risk or explicitly blocked dependent ticket.
 
 A handoff without executable evidence is incomplete.
+
+## Capability-profile contract
+
+This is positive optional work for the signed `learning` profile. E-053 must verify and durably record the manifest signature, profile version, selected capabilities, and artifact checksums before any migration, command, route, OpenAPI surface, or SDK contract in this ticket activates. Baseline migrations and schema snapshots create no DDL for the `learning` physical family; before acceptance, affected commands and HTTP routes return exactly `capability_not_installed`. Accepted-profile verification installs only declared families and requires migrations, the semantic catalog, schema snapshots, OpenAPI, SDK artifacts, and tests to agree. This ticket is excluded from mandatory baseline gate closure.

@@ -1,6 +1,11 @@
 # G-063: Verify all 65 functional requirements
 
 **Kind:** `verification-aggregate`
+**Stage policy:** `agentdb-stage-policy/1.0.0`
+**Canonical stage:** `7`
+**Track/profile:** `hosted`
+**Optional:** `no`
+**Owning Stage gate:** `G-072`
 **Canonical source:** AgentDb specification `1.1`
 **Dependencies:** every leaf and gate listed below
 
@@ -77,6 +82,8 @@ Require exactly one executable trace and passing implementation evidence for FR-
 - [`G-FR-065`](g-fr-065-advertise-one-baseline-capability-profile-and-return-capability-not-inst.md)
 
 ## Validation
+
+FR-065 cannot close from prose or an advertised flag alone. Its executable dependency must always include baseline database introspection, runtime-DDL denial, and exact command/HTTP `capability_not_installed` fixtures. Selected-profile positive suites run conditionally only for profiles present in the verified release manifest and must prove selected-family-only installation plus migration/catalog/snapshot/OpenAPI/SDK/test agreement.
 
 ```powershell
 node scripts/check-normative-spec.mjs

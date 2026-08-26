@@ -1,0 +1,1650 @@
+{
+  "ticketId": "001W",
+  "schema": {
+    "operationFields": ["ticketId", "operation", "path", "stageAssignment"],
+    "stageAssignmentFields": ["policyVersion", "stage", "profile", "gateId", "rationale"],
+    "allowedOperations": ["add", "edit", "move", "split", "rename", "delete"],
+    "deleteRequirements": ["removedAssignment", "replacementIdOrNoReplacementReason"],
+    "rule": "Every producer operation carries one assignment. A delete includes the removed assignment and a replacement ID or explicit no-replacement reason."
+  },
+  "policyVersion": "agentdb-stage-policy/1.0.0",
+  "consumedEvidence": [
+    {
+      "ticketId": "001T",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001t-stage-policy-seed.json",
+      "sha256": "8bebc6e24926186da3076f72e5924fbe250738cd3145e4798d3efb8d8a1c2a8c"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-implementation-ticket-reconciliation.md",
+      "sha256": "06d851f8c27795e35aeccdd5719dd1c0b748b59cf0720c02466d039345484756"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-e-phase-e-reconciliation.md",
+      "sha256": "5dd85b6d472ae0d50c861ae9bef721a465344e155c8bb15126b397e3303f1fab"
+    },
+    {
+      "ticketId": "001V",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/evidence/001v-f-phase-f-reconciliation.md",
+      "sha256": "c69e24d9095fe63920c2d1c7cd8cb02226e814900a9e7d9b010b841b19f9675b"
+    }
+  ],
+  "operations": [
+    {
+      "ticketId": "E-010",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-010-implement-idempotent-install-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement idempotent `install_module`"
+      }
+    },
+    {
+      "ticketId": "E-011",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement `upgrade_module` with tenant/module lock and immutable checksums"
+      }
+    },
+    {
+      "ticketId": "E-012",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-012-implement-policy-safe-disable-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement policy-safe `disable_module`"
+      }
+    },
+    {
+      "ticketId": "E-016",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-016-build-the-shared-identity-party-organization-foundation-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "reference-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 reference-modules track. Principal seed semantic: Build the shared identity/party/organization foundation module"
+      }
+    },
+    {
+      "ticketId": "E-017",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-017-build-the-contact-and-address-module-on-the-shared-foundation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "reference-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 reference-modules track. Principal seed semantic: Build the contact and address module on the shared foundation"
+      }
+    },
+    {
+      "ticketId": "E-018",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-018-build-the-optional-product-catalog-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "domain-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 domain-modules track. Principal seed semantic: Build the optional product/catalog module"
+      }
+    },
+    {
+      "ticketId": "E-019",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-019-build-the-optional-order-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "domain-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 domain-modules track. Principal seed semantic: Build the optional order module"
+      }
+    },
+    {
+      "ticketId": "E-020",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-020-build-the-optional-invoicing-payment-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "domain-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 domain-modules track. Principal seed semantic: Build the optional invoicing/payment module"
+      }
+    },
+    {
+      "ticketId": "E-021",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-021-build-the-optional-project-deliverable-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "domain-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 domain-modules track. Principal seed semantic: Build the optional project/deliverable module"
+      }
+    },
+    {
+      "ticketId": "E-022",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-022-build-the-optional-shipment-fulfilment-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "domain-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 domain-modules track. Principal seed semantic: Build the optional shipment/fulfilment module"
+      }
+    },
+    {
+      "ticketId": "E-023",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-023-build-one-complete-procurement-or-service-operations-case-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "reference-modules",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 reference-modules track. Principal seed semantic: Build one complete procurement or service-operations case module"
+      }
+    },
+    {
+      "ticketId": "E-024",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Create `ingestion_sources` with source schema/version, identity, authorization, and lifecycle"
+      }
+    },
+    {
+      "ticketId": "E-025",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Create idempotent `import_batches` with checksum, time range, status, key, counts, and reconciliation totals"
+      }
+    },
+    {
+      "ticketId": "E-026",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Create `import_records` with raw artifact/payload, natural key, source event, transform result, canonical mappings, quarantine, and signals"
+      }
+    },
+    {
+      "ticketId": "E-027",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-027-implement-record-intent-and-raw-evidence-ingestion-steps.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement record-intent and raw-evidence ingestion steps"
+      }
+    },
+    {
+      "ticketId": "E-028",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement validate/normalize and natural-identity resolution steps"
+      }
+    },
+    {
+      "ticketId": "E-029",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-029-implement-typed-domain-command-application-plus-event-provenance-append.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement typed-domain command application plus event/provenance append"
+      }
+    },
+    {
+      "ticketId": "E-030",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-030-implement-batch-source-accepted-rejected-duplicate-reconciliation-and-ra.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement batch source/accepted/rejected/duplicate reconciliation and raw retention"
+      }
+    },
+    {
+      "ticketId": "E-031",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-031-create-derived-datasets-with-definition-tenant-classification-retention.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Create `derived_datasets` with definition, tenant/classification/retention/export policy, source contract, and lifecycle"
+      }
+    },
+    {
+      "ticketId": "E-032",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Create `dataset_builds` with watermark, lineage, status, freshness, error, and output references"
+      }
+    },
+    {
+      "ticketId": "E-033",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement rebuildable process-mining projections from canonical events and streams"
+      }
+    },
+    {
+      "ticketId": "E-034",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement case/task/agent/action/evaluation metrics and quality/anomaly summaries"
+      }
+    },
+    {
+      "ticketId": "E-035",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Create object-backed `learnings` with evidence, hypothesis, scope, proposal, plan, golden set, risk, and full lifecycle"
+      }
+    },
+    {
+      "ticketId": "E-036",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement propose, review, accept, reject, and supersede learning commands"
+      }
+    },
+    {
+      "ticketId": "E-037",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-037-implement-experiment-start-completion-failure-transitions.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement experiment start/completion/failure transitions"
+      }
+    },
+    {
+      "ticketId": "E-038",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement rollout start, pause, resume, failure, and completion transitions"
+      }
+    },
+    {
+      "ticketId": "E-039",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-039-add-v1-evals-v1-learnings-and-installed-module-routes.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Add `/v1/evals`, `/v1/learnings`, and installed-module routes"
+      }
+    },
+    {
+      "ticketId": "E-040",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-040-add-optional-authorized-hybrid-full-text-vector-retrieval-as-a-rebuildab.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "advanced-context",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 advanced-context track. Principal seed semantic: Add optional authorized hybrid full-text/vector retrieval as a rebuildable projection"
+      }
+    },
+    {
+      "ticketId": "E-041",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-041-add-optional-read-only-tenant-bound-cost-limited-text-to-sql.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "text-to-sql",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 text-to-sql track. Principal seed semantic: Add optional read-only tenant-bound cost-limited text-to-SQL"
+      }
+    },
+    {
+      "ticketId": "E-042",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-042-add-optional-dynamic-interface-descriptors-generated-from-catalog-and-po.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "dynamic-interfaces",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 dynamic-interfaces track. Principal seed semantic: Add optional dynamic interface descriptors generated from catalog and policy"
+      }
+    },
+    {
+      "ticketId": "E-043",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-043-add-optional-graph-projection-for-relationship-exploration-process-minin.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "graph",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 graph track. Principal seed semantic: Add optional graph projection for relationship exploration/process mining"
+      }
+    },
+    {
+      "ticketId": "E-044",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-044-add-optional-analytics-only-automated-derived-dataset-design.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Add optional analytics-only automated derived-dataset design"
+      }
+    },
+    {
+      "ticketId": "E-045",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-045-add-optional-experiments-comparing-exact-agent-model-tool-policy-schema.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Add optional experiments comparing exact agent/model/tool/policy/schema versions"
+      }
+    },
+    {
+      "ticketId": "E-046",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-046-add-optional-knowledge-learning-module-capability-negotiation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Add optional knowledge/learning module capability negotiation"
+      }
+    },
+    {
+      "ticketId": "E-047",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-047-test-typed-module-installation-catalog-physical-consistency-and-tenant-o.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 reference-modules track. Principal seed semantic: Test typed module installation, catalog/physical consistency, and tenant opt-in"
+      }
+    },
+    {
+      "ticketId": "E-048",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-048-test-ingestion-idempotency-quarantine-natural-key-mapping-provenance-and.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Test ingestion idempotency, quarantine, natural-key mapping, provenance, and exact count reconciliation"
+      }
+    },
+    {
+      "ticketId": "E-049",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-049-test-derived-data-rebuild-stale-marking-lineage-policy-and-no-write-isol.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Test derived-data rebuild, stale marking, lineage, policy, and no-write isolation"
+      }
+    },
+    {
+      "ticketId": "E-050",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Test every learning state/event edge including failed experiment and paused/failed rollout"
+      }
+    },
+    {
+      "ticketId": "E-051",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-051-run-and-record-the-phase-e-gate.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §18.8 baseline authority. Principal seed semantic: Verify Stage 6 baseline optional-capability absence"
+      }
+    },
+    {
+      "ticketId": "E-052",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-052-define-the-signed-capability-profile-manifest.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "001W reconciliation of E-052 baseline/selected-profile executable evidence."
+      }
+    },
+    {
+      "ticketId": "E-053",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-053-implement-capability-profile-acceptance-workflow.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "001W reconciliation of E-053 baseline/selected-profile executable evidence."
+      }
+    },
+    {
+      "ticketId": "E-API-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-api-002-implement-http-resource-v1-learnings.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement HTTP resource `/v1/learnings`"
+      }
+    },
+    {
+      "ticketId": "E-API-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-api-005-implement-http-resource-v1-knowledge-query.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "knowledge",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 knowledge track. Principal seed semantic: Implement HTTP resource `/v1/knowledge/query`"
+      }
+    },
+    {
+      "ticketId": "E-API-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-api-006-implement-http-resource-v1-experiments.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "experiments",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 experiments track. Principal seed semantic: Implement HTTP resource `/v1/experiments`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-001-implement-database-command-propose-learning.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `propose_learning`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-002-implement-database-command-request-learning-review.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `request_learning_review`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-003-implement-database-command-accept-learning.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `accept_learning`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-004-implement-database-command-reject-learning.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `reject_learning`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-005-implement-database-command-supersede-learning.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `supersede_learning`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-006-implement-database-command-start-learning-experiment.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `start_learning_experiment`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-007-implement-database-command-complete-learning-experiment.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `complete_learning_experiment`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-008-implement-database-command-start-learning-rollout.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `start_learning_rollout`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-009",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-009-implement-database-command-pause-learning-rollout.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `pause_learning_rollout`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-010",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-010-implement-database-command-resume-learning-rollout.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `resume_learning_rollout`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-011",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-011-implement-database-command-complete-learning-rollout.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement database command `complete_learning_rollout`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-012",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-012-implement-database-command-install-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement database command `install_module`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-013",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-013-implement-database-command-upgrade-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement database command `upgrade_module`"
+      }
+    },
+    {
+      "ticketId": "E-CMD-014",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-cmd-014-implement-database-command-disable-module.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Implement database command `disable_module`"
+      }
+    },
+    {
+      "ticketId": "E-DB-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-001-implement-canonical-schema-object-learnings-governed-improvement-proposa.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Implement canonical schema object `learnings`: Governed improvement proposals"
+      }
+    },
+    {
+      "ticketId": "E-DB-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-004-implement-canonical-schema-object-ingestion-sources-authorized-source-co.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement canonical schema object `ingestion_sources`: Authorized source contracts"
+      }
+    },
+    {
+      "ticketId": "E-DB-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-005-implement-canonical-schema-object-import-batches-idempotent-ingestion-un.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement canonical schema object `import_batches`: Idempotent ingestion units"
+      }
+    },
+    {
+      "ticketId": "E-DB-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-006-implement-canonical-schema-object-import-records-raw-to-canonical-reconc.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement canonical schema object `import_records`: Raw-to-canonical reconciliation"
+      }
+    },
+    {
+      "ticketId": "E-DB-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-007-implement-canonical-schema-object-derived-datasets-versioned-analytical.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement canonical schema object `derived_datasets`: Versioned analytical definitions"
+      }
+    },
+    {
+      "ticketId": "E-DB-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-db-008-implement-canonical-schema-object-dataset-builds-watermark-lineage-and-r.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Implement canonical schema object `dataset_builds`: Watermark, lineage, and refresh status"
+      }
+    },
+    {
+      "ticketId": "F-FR-035",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-035-trace-and-prove-fr-035-install-signed-versioned-tenant-modules.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "module-installation",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 module-installation track. Principal seed semantic: Trace and prove FR-035: Install signed versioned tenant modules"
+      }
+    },
+    {
+      "ticketId": "F-FR-038",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-038-trace-and-prove-fr-038-import-raw-data-idempotently-with-quarantine-and.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Trace and prove FR-038: Import raw data idempotently with quarantine and reconciliation"
+      }
+    },
+    {
+      "ticketId": "F-FR-039",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-039-trace-and-prove-fr-039-build-derived-analytics-without-write-authority-o.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "ingestion-analytics",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 ingestion-analytics track. Principal seed semantic: Trace and prove FR-039: Build derived analytics without write authority over canonical state"
+      }
+    },
+    {
+      "ticketId": "F-FR-041",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-fr-041-trace-and-prove-fr-041-store-learnings-as-governed-proposals-never-silen.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Trace and prove FR-041: Store learnings as governed proposals, never silent mutation"
+      }
+    },
+    {
+      "ticketId": "B-PRO-018",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-pro-018-enforce-prohibition-18-agentdb-must-not-silently-apply-learnings-or-sche.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Enforce prohibition 18: AgentDb must not silently apply learnings or schema changes"
+      }
+    },
+    {
+      "ticketId": "E-QA-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-e/e-qa-001-verify-every-learning-command-follows-the-specified-state-event-matrix-i.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "learning",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 learning track. Principal seed semantic: Verify: Every learning command follows the specified state/event matrix, including failed experiment, rollout pause/resume, and failed rollout paths"
+      }
+    },
+    {
+      "ticketId": "F-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Enforce immutable execution mode (`execution` or `schema_planning`) and exact authorizing grant"
+      }
+    },
+    {
+      "ticketId": "F-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-002-separate-execution-mode-schema-planning-judge-approver-and-migration-exe.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Separate execution-mode, schema-planning, judge, approver, and migration-executor capabilities"
+      }
+    },
+    {
+      "ticketId": "F-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create `schema_change_requests` with business need, tenant/module scope, requester, lifecycle, and current revision"
+      }
+    },
+    {
+      "ticketId": "F-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-004-create-immutable-schema-change-revisions-with-base-versions-checksums-de.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create immutable `schema_change_revisions` with base versions/checksums, dependencies, data snapshot, targets, plans, and content hash"
+      }
+    },
+    {
+      "ticketId": "F-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-005-create-ordered-typed-schema-change-operations.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create ordered typed `schema_change_operations`"
+      }
+    },
+    {
+      "ticketId": "F-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-006-create-schema-validation-runs-and-immutable-findings.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create `schema_validation_runs` and immutable findings"
+      }
+    },
+    {
+      "ticketId": "F-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-007-create-schema-migration-runs-with-executor-approved-revision-base-cas-st.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create `schema_migration_runs` with executor, approved revision, base CAS, steps, recovery, and result"
+      }
+    },
+    {
+      "ticketId": "F-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-008-create-scratch-environments-with-isolated-namespace-database-owner-capab.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Create `scratch_environments` with isolated namespace/database, owner capability, quota, TTL, status, and cleanup evidence"
+      }
+    },
+    {
+      "ticketId": "F-009",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-009-spike-and-select-tenant-module-migration-runner-and-scratch-isolation-me.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Spike and select tenant-module migration runner and scratch-isolation mechanism"
+      }
+    },
+    {
+      "ticketId": "F-010",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-010-implement-scratch-provision-load-representative-data-statistics-validate.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement scratch provision, load representative data/statistics, validate, and destroy operations"
+      }
+    },
+    {
+      "ticketId": "F-011",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-011-implement-schema-change-risk-classification-for-classes-1-4.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement schema-change risk classification for Classes 1–4"
+      }
+    },
+    {
+      "ticketId": "F-012",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement database-judge protected-schema, RLS, ownership, destructive-data, extension, and dynamic-SQL checks"
+      }
+    },
+    {
+      "ticketId": "F-013",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement semantic catalog compatibility and object-registration checks"
+      }
+    },
+    {
+      "ticketId": "F-014",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement operational impact estimates for locks, scans, runtime, disk, WAL, replication lag, cancellation, and thresholds"
+      }
+    },
+    {
+      "ticketId": "F-015",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-015-run-module-representative-data-and-golden-case-tests-in-validation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Run module, representative-data, and golden-case tests in validation"
+      }
+    },
+    {
+      "ticketId": "F-016",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-016-implement-revision-rebase-after-schema-catalog-module-drift.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement revision rebase after schema/catalog/module drift"
+      }
+    },
+    {
+      "ticketId": "F-017",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-017-implement-submit-schema-change-and-submit-schema-revision.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement `submit_schema_change` and `submit_schema_revision`"
+      }
+    },
+    {
+      "ticketId": "F-018",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-018-implement-record-schema-validation-for-judge-only-authority.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement `record_schema_validation` for judge-only authority"
+      }
+    },
+    {
+      "ticketId": "F-019",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement risk-based approval policy and `approve_schema_revision`"
+      }
+    },
+    {
+      "ticketId": "F-020",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Revalidate exact base schema/catalog/module versions immediately before execution"
+      }
+    },
+    {
+      "ticketId": "F-021",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-021-implement-restricted-executor-allowlist-and-one-approved-revision-scope.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement restricted executor allowlist and one-approved-revision scope"
+      }
+    },
+    {
+      "ticketId": "F-022",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-022-implement-expand-migration-orchestration.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement expand migration orchestration"
+      }
+    },
+    {
+      "ticketId": "F-023",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-023-implement-bounded-resumable-backfill-orchestration.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement bounded resumable backfill orchestration"
+      }
+    },
+    {
+      "ticketId": "F-024",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-024-implement-constraint-validation-and-compatibility-observation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement constraint validation and compatibility observation"
+      }
+    },
+    {
+      "ticketId": "F-025",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-025-implement-explicitly-authorized-contract-migration.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement explicitly authorized contract migration"
+      }
+    },
+    {
+      "ticketId": "F-026",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement forward-fix/restore recovery recording rather than trusting a nominal down migration"
+      }
+    },
+    {
+      "ticketId": "F-027",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-027-refresh-semantic-catalog-and-compare-it-with-physical-schema-after-migra.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Refresh semantic catalog and compare it with physical schema after migration"
+      }
+    },
+    {
+      "ticketId": "F-028",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Run post-migration validation and record success/recovery governance events"
+      }
+    },
+    {
+      "ticketId": "F-029",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-029-add-schema-change-request-revision-validation-approval-routes.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Add schema-change request/revision/validation/approval routes"
+      }
+    },
+    {
+      "ticketId": "F-030",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-030-test-runtime-ddl-denial-and-execution-schema-planning-capability-separat.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §18.8 baseline authority. Principal seed semantic: Test runtime DDL denial and execution/schema-planning capability separation"
+      }
+    },
+    {
+      "ticketId": "F-031",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-031-test-scratch-isolation-and-unsafe-protected-rls-destructive-judge-reject.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Test scratch isolation and unsafe protected/RLS/destructive judge rejection"
+      }
+    },
+    {
+      "ticketId": "F-032",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Test immutable revisions/operations, rebase-on-drift, and concurrent revision serialization"
+      }
+    },
+    {
+      "ticketId": "F-033",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-033-test-physical-catalog-agreement-and-failed-migration-non-installation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Test physical/catalog agreement and failed-migration non-installation"
+      }
+    },
+    {
+      "ticketId": "F-034",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-034-run-and-record-the-phase-f-gate.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "selected-capability",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 selected-capability track. Principal seed semantic: Release Stage 6 — optional domain modules and governed evolution"
+      }
+    },
+    {
+      "ticketId": "F-035",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-035-verify-baseline-governance-capability-absence.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "001W reconciliation of F-035 baseline/selected-profile executable evidence."
+      }
+    },
+    {
+      "ticketId": "F-CMD-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-cmd-001-implement-database-command-submit-schema-change.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement database command `submit_schema_change`"
+      }
+    },
+    {
+      "ticketId": "F-CMD-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-cmd-002-implement-database-command-submit-schema-revision.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement database command `submit_schema_revision`"
+      }
+    },
+    {
+      "ticketId": "F-CMD-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-cmd-003-implement-database-command-record-schema-validation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement database command `record_schema_validation`"
+      }
+    },
+    {
+      "ticketId": "F-CMD-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-cmd-004-implement-database-command-approve-schema-revision.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement database command `approve_schema_revision`"
+      }
+    },
+    {
+      "ticketId": "F-DB-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-001-implement-canonical-schema-object-schema-change-requests-business-need-a.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `schema_change_requests`: Business need and lifecycle"
+      }
+    },
+    {
+      "ticketId": "F-DB-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-002-implement-canonical-schema-object-schema-change-revisions-immutable-prop.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `schema_change_revisions`: Immutable proposed designs"
+      }
+    },
+    {
+      "ticketId": "F-DB-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-003-implement-canonical-schema-object-schema-change-operations-ordered-typed.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `schema_change_operations`: Ordered typed operations"
+      }
+    },
+    {
+      "ticketId": "F-DB-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-004-implement-canonical-schema-object-schema-validation-runs-judge-test-resu.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `schema_validation_runs`: Judge/test results"
+      }
+    },
+    {
+      "ticketId": "F-DB-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-005-implement-canonical-schema-object-schema-migration-runs-restricted-execu.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `schema_migration_runs`: Restricted executor history"
+      }
+    },
+    {
+      "ticketId": "F-DB-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-db-006-implement-canonical-schema-object-scratch-environments-isolated-temporar.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Implement canonical schema object `scratch_environments`: Isolated temporary experiments"
+      }
+    },
+    {
+      "ticketId": "B-DEC-016",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-dec-016-guard-resolved-decision-16-runtime-ddl-is-prohibited-governed-agent-prop.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Guard resolved decision 16: Runtime DDL is prohibited; governed agent-proposed schema evolution is supported through scratch/judge/approval/executor separation"
+      }
+    },
+    {
+      "ticketId": "F-FR-036",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-fr-036-trace-and-prove-fr-036-allow-agent-proposed-schema-changes-through-scrat.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Trace and prove FR-036: Allow agent-proposed schema changes through scratch, judge, approval, and restricted execution"
+      }
+    },
+    {
+      "ticketId": "F-FR-037",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-fr-037-trace-and-prove-fr-037-prevent-runtime-ddl-on-persistent-production-sche.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §18.8 baseline authority. Principal seed semantic: Trace and prove FR-037: Prevent runtime DDL on persistent production schemas"
+      }
+    },
+    {
+      "ticketId": "B-PRO-011",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-pro-011-enforce-prohibition-11-agentdb-must-not-grant-ordinary-agents-direct-pro.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §18.8 baseline authority. Principal seed semantic: Enforce prohibition 11: AgentDb must not grant ordinary agents direct protected-table DML or runtime DDL"
+      }
+    },
+    {
+      "ticketId": "F-QA-001",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-001-verify-runtime-ddl-fails.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "baseline",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §18.8 baseline authority. Principal seed semantic: Verify: Runtime DDL fails"
+      }
+    },
+    {
+      "ticketId": "F-QA-002",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-002-verify-execution-mode-grants-cannot-propose-schema-changes-schema-planni.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Execution-mode grants cannot propose schema changes; schema-planning grants cannot perform business actions or production DDL, and checkpoints cannot switch modes"
+      }
+    },
+    {
+      "ticketId": "F-QA-003",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-003-verify-scratch-changes-cannot-reach-production-directly.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Scratch changes cannot reach production directly"
+      }
+    },
+    {
+      "ticketId": "F-QA-004",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-004-verify-unsafe-protected-rls-destructive-operations-are-rejected-by-the-j.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Unsafe protected/RLS/destructive operations are rejected by the judge"
+      }
+    },
+    {
+      "ticketId": "F-QA-005",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-005-verify-approved-immutable-revisions-alone-can-be-executed.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Approved immutable revisions alone can be executed"
+      }
+    },
+    {
+      "ticketId": "F-QA-006",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-006-verify-base-schema-catalog-drift-invalidates-validation-and-approval-bef.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Base schema/catalog drift invalidates validation and approval before execute"
+      }
+    },
+    {
+      "ticketId": "F-QA-007",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-007-verify-concurrent-revisions-serialize-safely.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Concurrent revisions serialize safely"
+      }
+    },
+    {
+      "ticketId": "F-QA-008",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-008-verify-physical-schema-and-semantic-catalog-agree-before-activation.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: Physical schema and semantic catalog agree before activation"
+      }
+    },
+    {
+      "ticketId": "F-QA-009",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-qa-009-verify-a-failed-migration-cannot-report-installed-status.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 6,
+        "profile": "governance",
+        "gateId": "F-034",
+        "rationale": "Canonical §34 Stage 6 (optional domain modules and governed evolution); §§18.8/30 governance track. Principal seed semantic: Verify: A failed migration cannot report installed status"
+      }
+    },
+    {
+      "ticketId": "G-063",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "Canonical §34 Stage 7 (hosted migration and public product); §§18.8/30 hosted track. Principal seed semantic: Verify all 48 functional requirements with trace links to tasks and automated tests"
+      }
+    },
+    {
+      "ticketId": "G-072",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-072-run-and-record-the-phase-g-and-final-release-gate.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "Canonical §34 Stage 7 (hosted migration and public product); §§18.8/30 hosted track. Principal seed semantic: Release Stage 7 — hosted migration and public product"
+      }
+    },
+    {
+      "ticketId": "G-FR-065",
+      "operation": "edit",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-g/g-fr-065-advertise-one-baseline-capability-profile-and-return-capability-not-inst.md",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 7,
+        "profile": "hosted",
+        "gateId": "G-072",
+        "rationale": "001W reconciliation of G-FR-065 baseline/selected-profile executable evidence."
+      }
+    },
+    {
+      "ticketId": "001W",
+      "operation": "add",
+      "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001w-capability-profile-operations.json",
+      "stageAssignment": {
+        "policyVersion": "agentdb-stage-policy/1.0.0",
+        "stage": 0,
+        "profile": "baseline",
+        "gateId": "A-091",
+        "rationale": "Record the checksummed 001W operation and assignment handoff under Stage 0 reconciliation authority."
+      }
+    }
+  ],
+  "operationsSha256": "b33f074586775b6af39fd4ccbfd963684bfcc3d7908cfe5dc27f0ba30e7cdebd",
+  "absenceInventory": {
+    "profiles": [
+      "ingestion-analytics",
+      "learning",
+      "reference-modules",
+      "domain-modules",
+      "module-installation",
+      "advanced-context",
+      "text-to-sql",
+      "dynamic-interfaces",
+      "graph",
+      "knowledge",
+      "experiments",
+      "governance"
+    ],
+    "governedEvolutionTables": [
+      "schema_change_requests",
+      "schema_change_revisions",
+      "schema_change_operations",
+      "schema_validation_runs",
+      "schema_migration_runs",
+      "scratch_environments"
+    ],
+    "rule": "Baseline database introspection must prove physical absence; empty tables and no-op handlers are not absence."
+  },
+  "validationCommands": [
+    "node scripts/check-normative-spec.mjs",
+    "node /tmp/validate-001w.mjs",
+    "git diff --check"
+  ]
+}
