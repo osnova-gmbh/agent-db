@@ -1,0 +1,79 @@
+{
+  "schema": "agentdb-final-stage-map/1.0.0",
+  "ticketId": "001X",
+  "gates": [
+    { "stage": 0, "id": "A-010", "path": "tasks/a-010-stage-0-gate.md" },
+    { "stage": 1, "id": "A-011", "path": "tasks/a-011-stage-1-gate.md" },
+    { "stage": 2, "id": "A-012", "path": "tasks/a-012-stage-2-gate.md" },
+    { "stage": 3, "id": "A-013", "path": "tasks/a-013-stage-3-gate.md" },
+    { "stage": 4, "id": "A-014", "path": "tasks/a-014-stage-4-gate.md" },
+    { "stage": 5, "id": "A-015", "path": "tasks/a-015-stage-5-gate.md" },
+    { "stage": 6, "id": "A-016", "path": "tasks/a-016-stage-6-gate.md" },
+    { "stage": 7, "id": "A-017", "path": "tasks/a-017-stage-7-gate.md" }
+  ],
+  "tasks": [
+    {
+      "id": "A-001",
+      "path": "tasks/a-001-ready-leaf.md",
+      "stage": 0,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-010",
+      "path": "tasks/a-010-stage-0-gate.md",
+      "stage": 0,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-011",
+      "path": "tasks/a-011-stage-1-gate.md",
+      "stage": 1,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-012",
+      "path": "tasks/a-012-stage-2-gate.md",
+      "stage": 2,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-013",
+      "path": "tasks/a-013-stage-3-gate.md",
+      "stage": 3,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-014",
+      "path": "tasks/a-014-stage-4-gate.md",
+      "stage": 4,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-015",
+      "path": "tasks/a-015-stage-5-gate.md",
+      "stage": 5,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-016",
+      "path": "tasks/a-016-stage-6-gate.md",
+      "stage": 6,
+      "profile": "baseline",
+      "optional": false
+    },
+    {
+      "id": "A-017",
+      "path": "tasks/a-017-stage-7-gate.md",
+      "stage": 7,
+      "profile": "baseline",
+      "optional": false
+    }
+  ]
+}

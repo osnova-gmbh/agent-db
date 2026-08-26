@@ -3,14 +3,15 @@ import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { compileManifest } from './parse-tasks.mjs';
 
-const root = new URL('../..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const output = new URL(
   '../../docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json',
   import.meta.url,
 );
-const compiler = new URL('./parse-tasks.mjs', import.meta.url).pathname;
+const compiler = fileURLToPath(new URL('./parse-tasks.mjs', import.meta.url));
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
 test('production inputs compile deterministically with authoritative edge directions', async () => {
@@ -77,4 +78,50 @@ test('stale check fails without replacing or touching the output', async () => {
   assert.equal(await readFile(temporary, 'utf8'), '{}\n');
   assert.equal((await stat(temporary)).mtimeMs, beforeStat.mtimeMs);
   await import('node:fs/promises').then(({ rm }) => rm(temporary));
+});
+
+const fixtureRoot = fileURLToPath(new URL('./fixtures/compiler', import.meta.url));
+const compileFixture = () =>
+  compileManifest({
+    root: fixtureRoot,
+    tasks: 'tasks',
+    authority: 'authority.json',
+    policy: 'policy.json',
+    map: 'map.json',
+    profiles: 'profiles.json',
+    output: 'out.json',
+  });
+
+test('isolated fixtures take Stage/profile from the final map, not 001T seed', async () => {
+  const manifest = await compileFixture();
+  assert.equal(manifest.tasks['A-001'].stage, 0);
+  assert.equal(manifest.tasks['A-001'].profile, 'baseline');
+  assert.equal(manifest.tasks['A-001'].optional, false);
+  assert.equal(manifest.tasks['001A'].stage, null);
+  assert.equal(manifest.tasks['001A'].profile, 'control-plane');
+  assert.equal(manifest.tasks['001A'].controlPlane, true);
+  assert.equal(manifest.tasks['001A'].dispatchable, false);
+  assert.equal(manifest.tasks['A-010'].dispatchable, false);
+  assert.deepEqual(
+    manifest.stages.map((stage) => stage.gateId),
+    ['A-010', 'A-011', 'A-012', 'A-013', 'A-014', 'A-015', 'A-016', 'A-017'],
+  );
+});
+
+test('isolated fixtures derive unlocks and ignore authored false unlocks', async () => {
+  const manifest = await compileFixture();
+  const membership = { from: 'A-001', to: 'A-010', type: 'gateMembership' };
+  const requiredLeaf = { from: 'A-001', to: 'A-010', type: 'requiredLeaf' };
+  assert.deepEqual(manifest.edges, [membership, requiredLeaf]);
+  assert.deepEqual(manifest.tasks['A-001'].unlocks, ['A-010']);
+  assert.equal(
+    manifest.edges.some((edge) => edge.from === 'A-001' && edge.to === 'A-999'),
+    false,
+  );
+  assert.equal(
+    manifest.edges.some((edge) => edge.from === 'A-010' && edge.to === 'A-001'),
+    false,
+  );
+  assert.equal(manifest.summary.dependencyEdgeCount, 0);
+  assert.equal(manifest.summary.taskCount, Object.keys(manifest.tasks).length);
 });

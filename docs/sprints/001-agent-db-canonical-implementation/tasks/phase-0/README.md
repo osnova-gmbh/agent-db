@@ -10,10 +10,12 @@ scheduler before dispatching any implementation ticket.
 
 **Optional:** 0
 
-This file is the authoritative Phase 0 registry and dependency order. The
-settled semantic, cleanup, metadata, and baseline sequence through `001I` is
-complete. `001J` is the sole ready ticket; `001K`–`001O` remain blocked by
-their declared dependency chains, and implementation dispatch remains blocked.
+This file is the authoritative Phase 0 registry and dependency order. Tickets
+`001A`–`001M` plus cleanup `001Y`/`001Z`/`001AA` are merged. `001N` and `001O`
+still have live-configuration work: a dedicated Scheduler GitHub App, Factory
+App `actions: write`, and a passing dry-run evidence pack. Implementation
+dispatch remains disabled until a human sets `dispatchEnabled: true` after
+reviewing passing `001O` evidence.
 
 Commit `9e20928` performed an early legacy-schema-to-`core` pass; `001A` later
 completed the authoritative normalization on the semantically settled tree.
@@ -32,12 +34,12 @@ completed the authoritative normalization on the semantically settled tree.
 | 001G   | [`001g-add-resource-lock-declarations-to-task-frontmatter.md`](001g-add-resource-lock-declarations-to-task-frontmatter.md)                             | no       | 001E, 001X                                                             | completed      |
 | 001H   | [`001h-reconcile-sprint-013-readme-with-current-repo-state.md`](001h-reconcile-sprint-013-readme-with-current-repo-state.md)                           | no       | —                                                                      | completed      |
 | 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001B, 001E, 001F, 001G, 001H, 001X                                     | completed      |
-| 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | ready          |
-| 001K   | [`001k-implement-dag-graph-validator.md`](001k-implement-dag-graph-validator.md)                                                                       | no       | 001J                                                                   | blocked        |
-| 001L   | [`001l-implement-scheduler-workflow.md`](001l-implement-scheduler-workflow.md)                                                                         | no       | 001I, 001J, 001K                                                       | blocked        |
-| 001M   | [`001m-implement-worker-workflow.md`](001m-implement-worker-workflow.md)                                                                               | no       | 001L                                                                   | blocked        |
-| 001N   | [`001n-add-branch-protection-and-codeowners.md`](001n-add-branch-protection-and-codeowners.md)                                                         | no       | 001M                                                                   | blocked        |
-| 001O   | [`001o-dry-run-scheduler-and-validate-ready-frontier.md`](001o-dry-run-scheduler-and-validate-ready-frontier.md)                                       | no       | 001L, 001M, 001N, 001P, 001Q, 001R, 001S, 001T, 001U, 001V, 001W, 001X | blocked        |
+| 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | completed      |
+| 001K   | [`001k-implement-dag-graph-validator.md`](001k-implement-dag-graph-validator.md)                                                                       | no       | 001J                                                                   | completed      |
+| 001L   | [`001l-implement-scheduler-workflow.md`](001l-implement-scheduler-workflow.md)                                                                         | no       | 001I, 001J, 001K                                                       | completed      |
+| 001M   | [`001m-implement-worker-workflow.md`](001m-implement-worker-workflow.md)                                                                               | no       | 001L                                                                   | completed      |
+| 001N   | [`001n-add-branch-protection-and-codeowners.md`](001n-add-branch-protection-and-codeowners.md)                                                         | no       | 001M                                                                   | in progress    |
+| 001O   | [`001o-dry-run-scheduler-and-validate-ready-frontier.md`](001o-dry-run-scheduler-and-validate-ready-frontier.md)                                       | no       | 001L, 001M, 001N, 001P, 001Q, 001R, 001S, 001T, 001U, 001V, 001W, 001X | in progress    |
 | 001P   | [`001p-synchronize-consolidated-agentdb-specification-v1-1.md`](001p-synchronize-consolidated-agentdb-specification-v1-1.md)                           | no       | —                                                                      | completed      |
 | 001Q   | [`001q-regenerate-publication-model-tickets.md`](001q-regenerate-publication-model-tickets.md)                                                         | no       | 001P                                                                   | completed      |
 | 001R   | [`001r-remove-tenant-agents-model-and-add-compatibility-projection.md`](001r-remove-tenant-agents-model-and-add-compatibility-projection.md)           | no       | 001Q                                                                   | completed      |
@@ -88,12 +90,13 @@ authoritative order is:
     `001E` and `001X`. `001F` and `001G` may run in parallel after `001E`.
 15. **Completed authoritative baseline:** `001I` after completed `001B`, plus
     `001E`, `001F`, `001G`, `001H`, and `001X`.
-16. **Current compiler and validator work:** ready `001J` after `001I`, `001E`,
-    `001F`, and `001G`; then `001K` after `001J`.
-17. **Scheduler and worker:** `001L` after `001I`, `001J`, and `001K`; then
-    `001M` after `001L`, followed by mandatory `001N`.
+16. **Completed compiler and validator:** `001J` after `001I`, `001E`, `001F`,
+    and `001G`; then `001K` after `001J`.
+17. **Completed scheduler and worker:** `001L` after `001I`, `001J`, and
+    `001K`; then `001M` after `001L`, followed by mandatory `001N`.
 18. **Dispatch gate:** `001O` after `001L`, `001M`, `001N`, `001X`, and the
-    complete `001P`–`001X` semantic closure.
+    complete `001P`–`001X` semantic closure. The first implementation frontier
+    is `{A-001}`. Live dispatch stays off until a human enables it.
 
 ## Serialization safety
 
@@ -113,11 +116,7 @@ not redefine ticket identities, stages, profiles, or gates.
 
 ## Execution policy
 
-Implementation dispatch remains blocked until `001O` passes. Phase 0 builds the
-scheduler it needs, so run Phase 0 tickets through manual dispatch or synthetic
-issues while honoring this DAG and each ticket's write ownership. Do not treat
-the current factory workflow as a substitute for the missing scheduler.
-
-`001O` must dry-run the completed manifest and produce the exact first
-implementation frontier `{A-001}`. Any additional Phase A ticket, any Phase B+
-ticket, or a missing `A-001` keeps implementation dispatch blocked.
+`001O` has not yet produced a passing live dry-run pack. The intended first
+implementation frontier is `{A-001}`. Live dispatch stays disabled
+(`dispatchEnabled: false`) until that evidence passes and a human enablement
+PR reviews it. Do not dispatch Phase A+ from this registry.

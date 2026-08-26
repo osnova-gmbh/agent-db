@@ -138,18 +138,23 @@ export function validateDispatchProtections(snapshot) {
   invariant(p.allow_force_pushes?.enabled === false, 'force pushes must be blocked');
   invariant(p.allow_deletions?.enabled === false, 'branch deletion must be blocked');
   invariant(p.required_linear_history?.enabled !== true, 'linear history must not be required');
+  const requiredChecks = p.required_status_checks?.checks ?? [];
   invariant(
-    p.required_status_checks?.checks?.some(
+    requiredChecks.some(
       (check) =>
         check.context === 'validate' &&
         String(check.app_id) === String(snapshot.variables.PR_VALIDATION_APP_ID),
     ),
     'source-pinned validate check is required',
   );
-  invariant(
-    !p.required_status_checks?.contexts?.includes('validate'),
-    'legacy context-only validate requirement is forbidden',
-  );
+  // GitHub mirrors app-pinned checks into `contexts`. Reject a context that is
+  // not also present as a source-pinned check record.
+  for (const context of p.required_status_checks?.contexts ?? []) {
+    invariant(
+      requiredChecks.some((check) => check.context === context && check.app_id != null),
+      `legacy context-only ${context} requirement is forbidden`,
+    );
+  }
 
   for (const name of requiredVariables)
     invariant(snapshot.variables[name], `repository variable ${name} is missing`);
