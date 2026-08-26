@@ -341,6 +341,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Acceptance criteria
 
 - [ ] All critical/high findings are resolved or release is blocked.
+- [ ] Review uses canonical `core` naming and compares semantic specification, migrations, schema snapshots, OpenAPI, SDK fixtures, and security tests; any disagreement blocks release.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

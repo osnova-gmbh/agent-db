@@ -97,6 +97,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Acceptance criteria
 
 - [ ] Release contains every §28.1 artifact and no mutable database directory.
+- [ ] The bundle uses canonical `core` naming; semantic specification, migrations, schema snapshots, generated OpenAPI, SDKs, fixtures, and tests agree, and any disagreement blocks publication.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

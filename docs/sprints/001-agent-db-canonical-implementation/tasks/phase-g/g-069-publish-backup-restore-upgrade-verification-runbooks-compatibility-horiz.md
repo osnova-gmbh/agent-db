@@ -227,6 +227,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Acceptance criteria
 
 - [ ] A new operator can deploy, verify, upgrade, restore, reconcile, and diagnose without undocumented knowledge; optional direct-SQL material is included only when selected.
+- [ ] Runbooks use canonical `core` naming and block release when semantic specification, migrations, schema snapshots, OpenAPI, SDKs, fixtures, or tests disagree.
+- [ ] The measured operational envelope and dedicated/sharded fallback thresholds from `G-066` are included without weakening their limits.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
