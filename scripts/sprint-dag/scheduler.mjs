@@ -463,9 +463,3 @@ export function assertLivePreflights(proof) {
     'live preflight failed: App bypass/admin',
   );
 }
-
-export class DispatchAdapter {
-  async dispatch() {
-    throw new Error('001M dispatch adapter is not implemented');
-  }
-}

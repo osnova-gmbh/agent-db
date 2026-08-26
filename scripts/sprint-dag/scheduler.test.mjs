@@ -5,7 +5,6 @@ import {
   completeEvidence,
   computeSchedule,
   createInitialState,
-  DispatchAdapter,
   reconcile,
   reserveSelected,
   schedulerAttestation,
@@ -152,13 +151,12 @@ test('trusted chain completes; labels or closure alone do not', () => {
   assert(!completeEvidence(state.tasks.A, evidence, trust));
 });
 
-test('dry-run computation is byte-immutable and adapter is a stub', async () => {
+test('dry-run computation is byte-immutable', () => {
   const manifest = fixture(),
     state = createInitialState(manifest, sha),
     before = canonicalJson(state);
   computeSchedule(manifest, state);
   assert.equal(canonicalJson(state), before);
-  await assert.rejects(new DispatchAdapter().dispatch(), /not implemented/);
 });
 
 test('scheduler attestation binds exact bytes and transition digest', () => {

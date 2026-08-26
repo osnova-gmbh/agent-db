@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import {
+  createDispatchMetadata,
+  DispatchAdapter,
+  dispatchMarker,
+  findMarkedIssues,
+  intentMarker,
+  normalizeInputs,
+  reconcileIssue,
+  renderIssue,
+  validateDispatchMetadata,
+  validateReservation,
+} from './factory-adapter.mjs';
+import { canonicalJson, schedulerAttestation } from './scheduler.mjs';
+
+const sha = '1'.repeat(40),
+  base = '2'.repeat(40),
+  digest = 'a'.repeat(64);
+function fixture() {
+  const task = {
+    id: 'A',
+    title: 'Do bounded work',
+    phase: 'A',
+    stage: 1,
+    kind: 'implementation',
+    profile: 'baseline',
+    controlPlane: false,
+    executionMode: 'agent',
+    dispatchable: true,
+    dependencies: [],
+    requiredLeaves: [],
+    resources: ['db'],
+    migrationSlot: null,
+    source: 'tasks/a.md',
+  };
+  const manifest = {
+    canonicalAuthorityVersion: '1.1',
+    canonicalAuthorityChecksum: digest,
+    sourceDigest: digest,
+    profiles: { baseline: { optional: false, selectable: true } },
+    tasks: { A: task },
+    edges: [],
+  };
+  const reservation = {
+    token: 'token-A',
+    taskId: 'A',
+    taskPath: task.source,
+    manifestDigest: digest,
+    authorityVersion: '1.1',
+    authorityChecksum: digest,
+    stateProposalBaseSha: base,
+    selectedProfile: 'baseline',
+    heldResources: ['db'],
+    status: 'reserved',
+  };
+  const state = {
+    schemaVersion: 1,
+    authority: { version: '1.1', checksum: digest },
+    manifestDigest: digest,
+    selectedProfiles: ['baseline'],
+    baseCommit: base,
+    updateCommit: sha,
+    maxConcurrent: 1,
+    dispatchEnabled: true,
+    liveEnablement: null,
+    tasks: { A: { status: 'dispatched', dispatchReservation: reservation } },
+  };
+  const manifestBytes = canonicalJson(manifest),
+    stateBytes = canonicalJson(state);
+  const attestation = schedulerAttestation(
+    {
+      repository: 'o/r',
+      run: 9,
+      attempt: 1,
+      workflow: '3'.repeat(40),
+      base,
+      head: '4'.repeat(40),
+      manifestDigest: digest,
+    },
+    'old\n',
+    stateBytes,
+  );
+  return {
+    inputs: {
+      task_id: 'A',
+      task_file: task.source,
+      dispatch_token: 'token-A',
+      manifest_digest: digest,
+      expected_state_sha: sha,
+    },
+    manifest,
+    state,
+    manifestBytes,
+    stateBytes,
+    taskBytes: '# A\n\n## Acceptance criteria\n\n- Works',
+    task,
+    reservation,
+    context: {
+      actorPermission: 'write',
+      defaultBranch: 'main',
+      ref: 'refs/heads/main',
+      workflowPath: '.github/workflows/sprint-task-worker.yml',
+      headSha: sha,
+      defaultBranchSha: sha,
+    },
+    scheduler: {
+      merged: true,
+      appAuthor: true,
+      stateOnly: true,
+      mergeCommitSha: sha,
+      prHeadSha: attestation.head,
+      attestation,
+    },
+  };
+}
+
+test('normalizes exactly five bounded inputs and rejects traversal', () => {
+  assert.equal(normalizeInputs(fixture().inputs).task_id, 'A');
+  assert.throws(() => normalizeInputs({ ...fixture().inputs, extra: 'x' }), /exactly five/);
+  assert.throws(() => normalizeInputs({ ...fixture().inputs, task_file: '../a' }), /unsafe/);
+});
+
+test('validates the exact immutable, attested reservation and fails closed on mismatches', () => {
+  assert.equal(validateReservation(fixture()).task.id, 'A');
+  for (const mutate of [
+    (v) => {
+      v.context.actorPermission = 'read';
+    },
+    (v) => {
+      v.context.defaultBranchSha = base;
+    },
+    (v) => {
+      v.state.tasks.A.status = 'failed';
+      v.stateBytes = canonicalJson(v.state);
+    },
+    (v) => {
+      v.state.tasks.A.dispatchReservation.selectedProfile = 'other';
+      v.stateBytes = canonicalJson(v.state);
+    },
+    (v) => {
+      v.scheduler.merged = false;
+    },
+    (v) => {
+      v.scheduler.attestation.stateAfter = digest;
+    },
+  ]) {
+    const value = fixture();
+    mutate(value);
+    assert.throws(() => validateReservation(value));
+  }
+});
+
+test('renders bounded canonical issue with dispatch and write-ahead markers', () => {
+  const value = fixture();
+  value.run = { id: 7, attempt: 2 };
+  value.taskBytes = `## Acceptance criteria\n${'x'.repeat(20_000)}`;
+  const issue = renderIssue(value);
+  assert.ok(issue.title.length <= 200 && issue.body.length <= 10_000);
+  assert.match(issue.body, new RegExp(dispatchMarker('token-A')));
+  assert.ok(issue.body.includes(intentMarker('token-A', 7, 2)));
+  assert.deepEqual(issue.labels, ['factory:ready']);
+});
+
+test('marker reconciliation creates once, reuses evidence, and rejects duplicates or ambiguous intent', () => {
+  const issue = { number: 1, state: 'OPEN', body: dispatchMarker('token-A'), labels: [] };
+  assert.equal(reconcileIssue({ issues: [], token: 'token-A' }).action, 'create');
+  assert.equal(reconcileIssue({ issues: [issue], token: 'token-A' }).action, 'dispatch');
+  assert.equal(
+    reconcileIssue({
+      issues: [issue],
+      token: 'token-A',
+      evidence: { prs: [{ headRef: 'codex/issue-1-8-1' }] },
+    }).action,
+    'reuse',
+  );
+  assert.throws(
+    () => reconcileIssue({ issues: [issue, { ...issue, number: 2 }], token: 'token-A' }),
+    /multiple/,
+  );
+  assert.throws(
+    () =>
+      reconcileIssue({
+        issues: [{ ...issue, body: `${issue.body}\n${intentMarker('token-A', 1, 1)}` }],
+        token: 'token-A',
+      }),
+    /cannot be disproved/,
+  );
+  assert.equal(findMarkedIssues([issue], 'token-A').length, 1);
+});
+
+test('concurrent serialized retries create and dispatch only once', async () => {
+  const issues = [],
+    calls = [];
+  const api = {
+    async findIssues() {
+      return [...issues];
+    },
+    async factoryEvidence() {
+      return {};
+    },
+    async createIssue(rendered) {
+      const issue = { number: 1, url: 'https://x/1', state: 'OPEN', ...rendered };
+      issues.push(issue);
+      return issue;
+    },
+    async addIntentMarker() {
+      throw new Error('must not redispatch');
+    },
+    async dispatchWorkflow(v) {
+      calls.push(v);
+    },
+  };
+  const input = { ...fixture(), run: { id: 1, attempt: 1 }, defaultBranch: 'main' };
+  const first = await new DispatchAdapter(api).dispatch(input);
+  assert.equal(first.action, 'dispatched');
+  await assert.rejects(new DispatchAdapter(api).dispatch(input), /cannot be disproved/);
+  assert.equal(issues.length, 1);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(Object.keys(calls[0].inputs), ['issue_number']);
+});
+
+test('dispatch metadata is versioned, bounded, and validates downstream identity', () => {
+  const metadata = createDispatchMetadata({
+    taskId: 'A',
+    dispatchToken: 'token-A',
+    issue: { number: 1, url: 'https://x/1' },
+    adapter: { runId: 2, attempt: 1, url: 'https://x/run', actor: 'bot' },
+    baseSha: sha,
+    manifestDigest: digest,
+    authority: { version: '1.1', checksum: digest },
+    dispatch: { ref: 'main', requestedAt: '2026-01-01T00:00:00Z', requested: true },
+    factory: { runId: 3, attempt: 1, url: 'https://x/factory' },
+  });
+  assert.equal(validateDispatchMetadata(metadata), metadata);
+  assert.ok(Buffer.byteLength(canonicalJson(metadata)) < 16_384);
+});
+
+test('worker contract is thin, exact, serialized, and has no dry-run or copied factory', () => {
+  const workflow = readFileSync(
+    new URL('../../.github/workflows/sprint-task-worker.yml', import.meta.url),
+    'utf8',
+  );
+  for (const input of [
+    'task_id',
+    'task_file',
+    'dispatch_token',
+    'manifest_digest',
+    'expected_state_sha',
+  ])
+    assert.match(workflow, new RegExp(`^      ${input}:$`, 'm'));
+  assert.match(workflow, /group: sprint-001-dispatch-\$\{\{ inputs\.dispatch_token \}\}/);
+  assert.match(workflow, /cancel-in-progress: false/);
+  for (const forbidden of [
+    'workflow_call:',
+    'dry_run:',
+    'pnpm check',
+    '  generate:',
+    '  validate:',
+    'gh pr create',
+    'factory:done',
+  ])
+    assert.doesNotMatch(workflow, new RegExp(forbidden));
+  const scheduler = readFileSync(
+    new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
+    'utf8',
+  );
+  assert.doesNotMatch(scheduler, /sprint-task-worker/);
+});
