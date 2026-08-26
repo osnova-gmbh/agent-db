@@ -1,3 +1,35 @@
+---
+id: E-026
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: ingestion-analytics
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - D-003
+  - E-025
+  - E-053
+unlocks:
+  - E-027
+  - E-028
+  - E-048
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-026: Create `import_records` with raw artifact/payload, natural key, source event, transform result, canonical mappings, quarantine, and signals
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

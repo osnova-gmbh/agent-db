@@ -1,3 +1,34 @@
+---
+id: B-080
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-027
+unlocks:
+  - B-058
+  - B-111
+  - B-CMD-018
+  - C-001
+  - C-047
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-080: Create the foundational `wait_conditions` schema required for atomic park without implementing Phase C wait-resolution behavior
 
 **Phase:** B — Cases and shared work  

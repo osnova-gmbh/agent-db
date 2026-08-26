@@ -1,3 +1,43 @@
+---
+id: A-024
+phase: A
+stage: 1
+executionPhase: A
+kind: schema
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-023
+unlocks:
+  - A-025
+  - A-029
+  - A-031
+  - A-077
+  - A-078
+  - A-079
+  - A-092
+  - A-106
+  - A-DB-002
+  - A-DB-035
+  - A-DB-036
+  - A-DB-037
+  - B-078
+  - B-DB-021
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-024: Create a forced-RLS policy template with both `USING` and `WITH CHECK`
 
 **Phase:** A — Executable foundation  

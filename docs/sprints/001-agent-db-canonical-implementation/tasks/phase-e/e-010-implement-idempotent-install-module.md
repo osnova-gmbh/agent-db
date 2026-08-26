@@ -1,3 +1,40 @@
+---
+id: E-010
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: module-installation
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-019
+  - E-009
+  - E-053
+unlocks:
+  - E-011
+  - E-012
+  - E-016
+  - E-029
+  - E-047
+  - E-CMD-013
+  - E-CMD-014
+  - F-034
+  - G-032
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-010: Implement idempotent `install_module`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

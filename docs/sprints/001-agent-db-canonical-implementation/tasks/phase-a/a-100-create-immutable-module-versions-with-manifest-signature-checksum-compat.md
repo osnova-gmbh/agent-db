@@ -1,3 +1,34 @@
+---
+id: A-100
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+  - A-099
+unlocks:
+  - A-101
+  - A-106
+  - A-DB-041
+  - E-008
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-100: Create immutable `module_versions` with manifest, signature, checksum, compatibility, and migration metadata
 
 **Phase:** A — Executable foundation  

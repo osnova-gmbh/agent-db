@@ -1,3 +1,39 @@
+---
+id: B-DB-023
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+unlocks:
+  - A-DB-048
+  - A-DB-049
+  - A-DB-050
+  - B-083
+  - B-084
+  - B-093
+  - B-102
+  - B-CMD-034
+  - B-DB-018
+  - D-DB-012
+parent: B-084
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-023: Implement `publishers`, `agent_definitions`, and immutable `agent_versions`
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,36 @@
+---
+id: C-024
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+  - B-002
+unlocks:
+  - C-025
+  - C-042
+  - C-044
+  - C-048
+  - C-QA-001
+  - C-QA-003
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-024: Create object-backed `proposals`, immutable `proposal_versions`, and ordered typed `proposal_operations`
 
 **Phase:** C — Long-running coordination  

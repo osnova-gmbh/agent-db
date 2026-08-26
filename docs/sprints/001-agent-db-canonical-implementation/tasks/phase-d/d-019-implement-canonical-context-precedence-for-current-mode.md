@@ -1,3 +1,40 @@
+---
+id: D-019
+phase: D
+stage: 5
+executionPhase: D
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-015
+unlocks:
+  - D-022
+  - D-056
+  - D-064
+  - D-API-001
+  - D-QA-024
+  - D-QA-025
+  - D-QA-026
+  - D-QA-027
+  - D-QA-028
+  - D-QA-029
+  - D-QA-030
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-019: Implement canonical context precedence for current mode
 
 **Phase:** D — Safe effects, context, and evidence  

@@ -1,3 +1,31 @@
+---
+id: B-PRO-023
+phase: B
+stage: 3
+executionPhase: B
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-032
+unlocks:
+  - B-111
+  - G-067
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-PRO-023: Enforce PRO-023 — AgentDb must not let a stale worker mutate through another endpoint
 
 **Phase:** Canonical Stage 3 trace

@@ -1,3 +1,34 @@
+---
+id: E-028
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: true
+profile: ingestion-analytics
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-057
+  - E-026
+  - E-053
+unlocks:
+  - E-029
+  - E-048
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-028: Implement validate/normalize and natural-identity resolution steps
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

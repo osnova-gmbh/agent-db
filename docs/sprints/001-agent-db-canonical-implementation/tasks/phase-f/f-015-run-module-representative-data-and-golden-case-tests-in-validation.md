@@ -1,3 +1,38 @@
+---
+id: F-015
+phase: F
+stage: 6
+executionPhase: F
+kind: test
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-047
+  - E-053
+  - F-006
+  - F-010
+unlocks:
+  - F-018
+  - F-031
+  - F-034
+  - F-CMD-003
+  - F-QA-003
+  - F-QA-004
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-015: Run module, representative-data, and golden-case tests in validation
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

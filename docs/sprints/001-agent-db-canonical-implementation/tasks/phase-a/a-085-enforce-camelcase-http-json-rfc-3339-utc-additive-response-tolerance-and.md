@@ -1,3 +1,31 @@
+---
+id: A-085
+phase: A
+stage: 0
+executionPhase: A
+kind: contract
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-084
+unlocks:
+  - A-091
+  - G-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-085: Enforce camelCase HTTP JSON, RFC 3339 UTC, additive response tolerance, and versioned breaking semantics
 
 **Phase:** A — Executable foundation  

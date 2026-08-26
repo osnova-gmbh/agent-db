@@ -1,3 +1,37 @@
+---
+id: G-010
+phase: G
+stage: 7
+executionPhase: G
+kind: operations
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-006
+  - G-008
+unlocks:
+  - G-012
+  - G-072
+  - G-QA-001
+  - G-QA-002
+  - G-QA-003
+  - G-QA-004
+  - G-QA-005
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-010: Publish support horizons, replacements, release notes, and deprecation telemetry for each compatibility field/route
 
 **Phase:** G — Hosted migration and hardening  

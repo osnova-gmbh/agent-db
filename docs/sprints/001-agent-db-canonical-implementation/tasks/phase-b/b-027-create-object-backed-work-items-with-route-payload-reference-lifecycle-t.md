@@ -1,3 +1,52 @@
+---
+id: B-027
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-085
+  - B-087
+  - B-DB-029
+unlocks:
+  - B-028
+  - B-029
+  - B-062
+  - B-077
+  - B-078
+  - B-080
+  - B-083
+  - B-090
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-021
+  - B-CMD-022
+  - B-CMD-023
+  - B-DB-015
+  - B-DB-016
+  - B-DB-017
+  - B-DB-021
+  - B-DB-022
+  - G-005
+  - G-019
+  - G-025
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-027: Integrate run-only, task-only, and run-plus-task work invariants
 
 **Phase:** B - Stage 2 executable publication/query vertical

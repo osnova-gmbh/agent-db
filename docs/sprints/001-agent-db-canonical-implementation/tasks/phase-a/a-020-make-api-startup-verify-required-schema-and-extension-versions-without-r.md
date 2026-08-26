@@ -1,3 +1,39 @@
+---
+id: A-020
+phase: A
+stage: 0
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-012
+  - A-014
+  - A-DB-001
+  - A-DB-053
+unlocks:
+  - A-088
+  - A-091
+  - G-059
+  - G-QA-026
+  - G-QA-027
+  - G-QA-028
+  - G-QA-029
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-020: Make API startup verify required schema and extension versions without running DDL
 
 **Phase:** A — Executable foundation  

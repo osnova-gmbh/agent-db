@@ -1,3 +1,32 @@
+---
+id: E-API-003
+phase: E
+stage: 6
+executionPhase: E
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-082
+  - A-084
+  - E-005
+unlocks:
+  - F-034
+parent: E-006
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-API-003: Implement HTTP resource `/v1/catalog`
 
 **Phase:** E — Domain platform  

@@ -1,3 +1,38 @@
+---
+id: F-001
+phase: F
+stage: 6
+executionPhase: F
+kind: implementation
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-031
+  - C-039
+  - E-053
+unlocks:
+  - F-002
+  - F-017
+  - F-034
+  - F-CMD-001
+  - F-CMD-002
+  - F-QA-001
+  - F-QA-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-001: Enforce immutable execution mode (`execution` or `schema_planning`) and exact authorizing grant
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

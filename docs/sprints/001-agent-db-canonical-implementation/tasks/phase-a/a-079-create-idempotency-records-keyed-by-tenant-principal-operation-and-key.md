@@ -1,3 +1,31 @@
+---
+id: A-079
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-024
+unlocks:
+  - A-106
+  - B-DB-028
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-079: Create `idempotency_records` keyed by tenant, principal, operation, and key
 
 **Phase:** A — Executable foundation  

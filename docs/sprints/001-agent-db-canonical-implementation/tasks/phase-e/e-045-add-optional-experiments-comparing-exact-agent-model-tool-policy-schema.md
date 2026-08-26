@@ -1,3 +1,32 @@
+---
+id: E-045
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - D-044
+  - E-032
+  - E-053
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-045: Add optional experiments comparing exact agent/model/tool/policy/schema versions
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

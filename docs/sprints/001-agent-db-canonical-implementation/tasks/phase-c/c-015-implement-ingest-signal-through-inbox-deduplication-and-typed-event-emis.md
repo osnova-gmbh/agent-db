@@ -1,3 +1,37 @@
+---
+id: C-015
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-077
+  - C-012
+unlocks:
+  - C-042
+  - C-043
+  - C-046
+  - C-048
+  - C-API-003
+  - C-QA-001
+  - C-QA-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-015: Implement `ingest_signal` through inbox deduplication and typed event emission
 
 **Phase:** C — Long-running coordination  

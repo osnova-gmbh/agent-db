@@ -1,3 +1,56 @@
+---
+id: A-071
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-070
+unlocks:
+  - A-075
+  - A-106
+  - A-107
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-047
+  - B-036
+  - B-077
+  - B-089
+  - B-092
+  - B-105
+  - B-107
+  - B-110
+  - B-API-008
+  - B-CMD-039
+  - B-CMD-042
+  - B-DB-008
+  - B-DB-028
+  - B-DB-031
+  - B-DB-032
+  - D-048
+  - D-049
+  - D-050
+  - D-051
+  - D-052
+  - D-053
+  - D-DB-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-071: Implement exact `agentdb-event-v1` encoding
 
 **Phase:** A — Executable foundation

@@ -1,3 +1,41 @@
+---
+id: A-018
+phase: A
+stage: 0
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-015
+unlocks:
+  - A-028
+  - A-031
+  - A-091
+  - A-094
+  - A-096
+  - A-099
+  - A-102
+  - A-DB-002
+  - A-DB-031
+  - A-DB-033
+  - A-DB-039
+  - A-DB-042
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-018: Add common SQL domains/helpers for UUIDs, UTC `timestamptz`, bounded JSONB, versions, and canonical status checks
 
 **Phase:** A — Executable foundation  

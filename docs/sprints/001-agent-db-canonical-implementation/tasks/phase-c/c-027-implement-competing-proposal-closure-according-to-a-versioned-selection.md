@@ -1,3 +1,34 @@
+---
+id: C-027
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-026
+unlocks:
+  - C-042
+  - C-044
+  - C-048
+  - C-QA-001
+  - C-QA-003
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-027: Implement competing-proposal closure according to a versioned selection policy
 
 **Phase:** C — Long-running coordination  

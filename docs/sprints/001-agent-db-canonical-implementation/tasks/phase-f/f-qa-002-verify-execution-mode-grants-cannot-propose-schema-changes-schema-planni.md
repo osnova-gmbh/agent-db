@@ -1,3 +1,34 @@
+---
+id: F-QA-002
+phase: F
+stage: 6
+executionPhase: F
+kind: acceptance-test
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-053
+  - F-001
+  - F-002
+  - F-021
+unlocks:
+  - F-034
+  - G-070
+parent: F-030
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-QA-002: Verify: Execution-mode grants cannot propose schema changes; schema-planning grants cannot perform business actions or production DDL, and checkpoints cannot switch modes
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

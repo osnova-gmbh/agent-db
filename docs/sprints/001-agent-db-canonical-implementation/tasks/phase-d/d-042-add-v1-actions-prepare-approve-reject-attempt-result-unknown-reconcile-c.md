@@ -1,3 +1,47 @@
+---
+id: D-042
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-082
+  - D-028–D-041
+unlocks:
+  - D-055
+  - D-064
+  - D-QA-010
+  - D-QA-011
+  - D-QA-012
+  - D-QA-013
+  - D-QA-014
+  - D-QA-015
+  - D-QA-016
+  - D-QA-017
+  - D-QA-018
+  - D-QA-019
+  - D-QA-020
+  - D-QA-021
+  - D-QA-022
+  - D-QA-023
+  - G-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-042: Add `/v1/actions` prepare, approve/reject, attempt, result, unknown, reconcile, cancel, and compensate routes
 
 **Phase:** D — Safe effects, context, and evidence  

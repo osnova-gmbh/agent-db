@@ -1,3 +1,33 @@
+---
+id: G-031
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-008
+  - G-001
+unlocks:
+  - G-032
+  - G-033
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-031: Define the Factory module/API mapping to generic AgentDb object, case, task, work, attempt, execution, event, action, context, policy, and evidence identities
 
 **Phase:** G — Hosted migration and hardening  

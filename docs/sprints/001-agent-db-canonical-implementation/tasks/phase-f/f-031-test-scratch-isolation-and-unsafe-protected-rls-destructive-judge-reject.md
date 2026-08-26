@@ -1,3 +1,31 @@
+---
+id: F-031
+phase: F
+stage: 6
+executionPhase: F
+kind: coordination
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-053
+  - F-010–F-015
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-031: Test scratch isolation and unsafe protected/RLS/destructive judge rejection
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

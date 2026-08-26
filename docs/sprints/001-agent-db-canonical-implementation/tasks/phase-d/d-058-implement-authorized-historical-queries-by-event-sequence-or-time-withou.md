@@ -1,3 +1,35 @@
+---
+id: D-058
+phase: D
+stage: 5
+executionPhase: D
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-005
+  - B-036
+  - D-020
+unlocks:
+  - D-059
+  - D-061
+  - D-062
+  - D-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-058: Implement authorized historical queries by event sequence or time without mutating projections
 
 **Phase:** D — Safe effects, context, and evidence

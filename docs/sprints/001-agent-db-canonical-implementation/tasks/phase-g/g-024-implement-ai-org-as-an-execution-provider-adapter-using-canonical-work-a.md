@@ -1,3 +1,39 @@
+---
+id: G-024
+phase: G
+stage: 7
+executionPhase: G
+kind: adapter
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-048
+  - B-DB-025
+  - D-025
+unlocks:
+  - G-030
+  - G-058
+  - G-072
+  - G-QA-021
+  - G-QA-022
+  - G-QA-023
+  - G-QA-024
+  - G-QA-025
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-024: Implement AI Org as an execution-provider adapter using canonical work/attempt/action/idempotency identity
 
 **Phase:** G — Hosted migration and hardening  

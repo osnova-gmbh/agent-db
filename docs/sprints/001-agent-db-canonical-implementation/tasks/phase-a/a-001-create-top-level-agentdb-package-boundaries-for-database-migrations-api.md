@@ -1,3 +1,41 @@
+---
+id: A-001
+phase: A
+stage: 0
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies: []
+unlocks:
+  - A-002
+  - A-003
+  - A-004
+  - A-091
+  - B-CMD-042
+  - B-DB-023
+  - B-DB-024
+  - B-DB-025
+  - B-DB-026
+  - B-DB-027
+  - B-DB-028
+  - B-DB-029
+  - B-DB-030
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-001: Create the publishable AgentDb package boundaries and dependency graph
 
 **Phase:** A — Executable foundation  

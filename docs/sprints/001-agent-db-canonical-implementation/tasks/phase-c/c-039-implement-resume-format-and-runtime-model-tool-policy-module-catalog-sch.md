@@ -1,3 +1,34 @@
+---
+id: C-039
+phase: C
+stage: 3
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-037
+unlocks:
+  - B-111
+  - C-040
+  - C-042
+  - C-QA-001
+  - F-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-039: Implement resume-format and runtime/model/tool/policy/module/catalog/schema compatibility checks
 
 **Phase:** C — Long-running coordination  

@@ -1,3 +1,53 @@
+---
+id: B-088
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-085
+  - B-086
+  - B-087
+  - B-097
+  - B-106
+  - B-API-009
+  - B-CMD-038
+  - B-DB-027
+unlocks:
+  - B-034
+  - B-077
+  - B-083
+  - B-089
+  - B-091
+  - B-098
+  - B-100
+  - B-101
+  - B-107
+  - B-109
+  - B-API-010
+  - B-API-012
+  - B-API-013
+  - B-CMD-041
+  - B-DB-028
+  - B-DB-030
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-088: Integrate independent run and model-call reservation lifecycles
 
 **Phase:** B - Stage 2 executable publication/query vertical

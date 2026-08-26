@@ -1,3 +1,30 @@
+---
+id: C-051
+phase: C
+stage: 4
+executionPhase: C
+kind: schema
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-004
+unlocks:
+  - C-048
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-051: Create immutable case_state_facts attributed to accepted typed commands and canonical events
 
 **Phase:** C — Long-running coordination  

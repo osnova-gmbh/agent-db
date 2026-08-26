@@ -1,3 +1,90 @@
+---
+id: G-001
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-086
+  - B-066
+  - C-023
+  - D-022
+  - D-042
+  - E-039
+  - F-029
+unlocks:
+  - A-NFR-010
+  - G-002
+  - G-003
+  - G-031
+  - G-037
+  - G-072
+  - G-DEC-020
+  - G-DEC-021
+  - G-DEC-028
+  - G-DEC-029
+  - G-DEC-030
+  - G-DEC-031
+  - G-FR-042
+  - G-FR-043
+  - G-FR-044
+  - G-FR-045
+  - G-FR-046
+  - G-FR-047
+  - G-FR-048
+  - G-FR-062
+  - G-FR-063
+  - G-FR-064
+  - G-FR-065
+  - G-NFR-008
+  - G-NFR-009
+  - G-NFR-011
+  - G-NFR-012
+  - G-NFR-013
+  - G-NFR-014
+  - G-NFR-015
+  - G-NFR-016
+  - G-NFR-017
+  - G-QA-015
+  - G-QA-030
+  - G-QA-031
+  - G-QA-032
+  - G-QA-033
+  - G-QA-034
+  - G-QA-035
+  - G-QA-036
+  - G-QA-037
+  - G-QA-038
+  - G-QA-039
+  - G-QA-040
+  - G-QA-041
+  - G-QA-042
+  - G-QA-043
+  - G-QA-044
+  - G-QA-045
+  - G-QA-046
+  - G-QA-047
+  - G-QA-048
+  - G-QA-049
+  - G-QA-050
+  - G-QA-051
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-001: Complete `/v1` resources for all canonical command/query families not delivered in earlier phases
 
 **Phase:** G — Hosted migration and hardening  

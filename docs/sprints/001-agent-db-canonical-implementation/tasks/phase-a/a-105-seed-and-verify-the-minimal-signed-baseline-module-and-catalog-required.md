@@ -1,3 +1,34 @@
+---
+id: A-105
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-016
+  - A-101
+  - A-104
+unlocks:
+  - A-033
+  - A-106
+  - A-CMD-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-105: Seed and verify the minimal signed baseline module and catalog required by tenant provisioning
 
 **Phase:** A — Executable foundation  

@@ -1,3 +1,31 @@
+---
+id: C-CMD-002
+phase: C
+stage: 3
+executionPhase: C
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-030
+  - C-037
+unlocks:
+  - B-111
+parent: C-038
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-CMD-002: Implement database command `create_checkpoint`
 
 **Phase:** C — Long-running coordination  

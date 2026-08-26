@@ -1,3 +1,36 @@
+---
+id: B-097
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-085
+  - B-086
+  - B-087
+  - B-DB-027
+unlocks:
+  - B-083
+  - B-088
+  - B-106
+  - B-API-009
+parent: B-088
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-097: Implement pinned pricing and usage-meter adapter
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,47 @@
+---
+id: A-080
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+unlocks:
+  - A-081
+  - A-089
+  - A-106
+  - B-057
+  - B-065
+  - B-076
+  - B-QA-015
+  - B-QA-019
+  - B-QA-021
+  - B-QA-022
+  - C-005
+  - C-009
+  - C-DB-001
+  - D-007
+  - D-051
+  - D-060
+  - F-010
+  - F-023
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-080: Implement the generic fenced `maintenance_claims` protocol with one-time token, generation, lease, retry, and status
 
 **Phase:** A — Executable foundation  

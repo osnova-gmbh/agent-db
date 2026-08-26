@@ -1,3 +1,35 @@
+---
+id: 001V-C
+phase: '0'
+stage: null
+executionPhase: '0'
+kind: implementation
+optional: false
+profile: control-plane
+controlPlane: true
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: false
+dependencies:
+  - 001Q
+  - 001R
+  - 001S
+  - 001T
+  - 001U
+  - 001V-B
+unlocks:
+  - 001V
+  - 001V-D
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships: []
+resources: []
+migrationSlot: null
+---
+
 # 001V-C: Reconcile Phase C tickets
 
 **Phase:** 0 — Pre-dispatch semantic reconciliation  

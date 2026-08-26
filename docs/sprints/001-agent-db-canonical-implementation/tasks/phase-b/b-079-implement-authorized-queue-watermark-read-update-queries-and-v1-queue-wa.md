@@ -1,3 +1,31 @@
+---
+id: B-079
+phase: B
+stage: 3
+executionPhase: B
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-082
+  - B-078
+unlocks:
+  - B-111
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-079: Implement authorized queue-watermark read/update queries and `/v1/queue/watermarks`
 
 **Phase:** B — Cases and shared work  

@@ -1,3 +1,36 @@
+---
+id: A-CMD-023
+phase: A
+stage: 1
+executionPhase: A
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-072
+  - A-074
+  - A-075
+  - A-CMD-024
+unlocks:
+  - A-073
+  - A-106
+  - A-API-005
+  - D-052
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-CMD-023: Implement `correct_event_attribution`
 
 **Phase:** A — Executable foundation

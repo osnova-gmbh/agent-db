@@ -1,3 +1,39 @@
+---
+id: A-058
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-031
+unlocks:
+  - A-059
+  - A-060
+  - A-064
+  - A-106
+  - A-DB-020
+  - A-DB-021
+  - A-DB-024
+  - C-028
+  - C-DB-013
+  - C-DB-014
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-058: Create stable `object_types` and immutable `object_type_versions`
 
 **Phase:** A — Executable foundation  

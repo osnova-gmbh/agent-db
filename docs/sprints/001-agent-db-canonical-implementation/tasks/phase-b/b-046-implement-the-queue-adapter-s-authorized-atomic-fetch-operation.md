@@ -1,3 +1,40 @@
+---
+id: B-046
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-039
+  - B-041
+  - B-043
+  - B-CMD-040
+unlocks:
+  - B-049
+  - B-073
+  - B-083
+  - B-090
+  - B-099
+  - B-CMD-016
+  - B-QA-011
+  - B-QA-012
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-046: Implement authorized atomic fetch for tenant and shared-pool claim
 
 **Phase:** B - Stage 2 executable publication/query vertical

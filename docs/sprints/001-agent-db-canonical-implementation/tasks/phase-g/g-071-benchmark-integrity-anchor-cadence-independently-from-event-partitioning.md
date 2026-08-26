@@ -1,3 +1,32 @@
+---
+id: G-071
+phase: G
+stage: 7
+executionPhase: G
+kind: spike
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-050
+  - G-046
+  - G-053
+unlocks:
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-071: Benchmark integrity-anchor cadence independently from event partitioning and record the selected per-stream/profile default
 
 **Phase:** G — Hosted migration and hardening  

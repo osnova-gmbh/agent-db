@@ -1,3 +1,35 @@
+---
+id: B-051
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-049
+unlocks:
+  - B-074
+  - B-083
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-051: Implement quarantine for missing, malformed, stale, or tenant-mismatched dispatch identity
 
 **Phase:** B — Cases and shared work  

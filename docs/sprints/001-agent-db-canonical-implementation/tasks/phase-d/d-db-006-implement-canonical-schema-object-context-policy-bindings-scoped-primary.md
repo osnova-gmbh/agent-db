@@ -1,3 +1,30 @@
+---
+id: D-DB-006
+phase: D
+stage: 5
+executionPhase: D
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-010
+unlocks:
+  - D-064
+parent: D-011
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-DB-006: Implement canonical schema object `context_policy_bindings`: Scoped primary/mandatory context-policy selection
 
 **Phase:** D — Safe effects, context, and evidence  

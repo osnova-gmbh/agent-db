@@ -1,3 +1,38 @@
+---
+id: B-108
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-085
+  - B-087
+  - B-089
+  - B-099
+  - B-API-011
+  - B-CMD-040
+  - B-CMD-041
+  - B-DB-029
+unlocks:
+  - B-083
+  - B-090
+parent: B-090
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-108: Test shared-pool claim fencing and publication context
 
 **Phase:** B - Stage 2 executable publication/query vertical

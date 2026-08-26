@@ -1,3 +1,31 @@
+---
+id: B-075
+phase: B
+stage: 3
+executionPhase: B
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-055–B-061
+  - B-082
+unlocks:
+  - B-111
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-075: Test replacement, heartbeat, park, and settlement crash boundaries
 
 **Phase:** B — Cases and shared work  

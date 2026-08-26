@@ -1,3 +1,30 @@
+---
+id: G-044
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: true
+profile: hosted-direct-sql
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-043
+unlocks:
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-044: Implement purpose/classification/object-scope parity tests between API and direct SQL
 
 **Phase:** G — Hosted migration and hardening  

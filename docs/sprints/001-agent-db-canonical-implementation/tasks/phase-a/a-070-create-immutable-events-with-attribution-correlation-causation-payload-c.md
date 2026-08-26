@@ -1,3 +1,63 @@
+---
+id: A-070
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-069
+  - A-DB-025
+  - A-DB-048
+  - A-DB-049
+  - A-DB-050
+  - A-DB-051
+  - A-DB-052
+unlocks:
+  - A-071
+  - A-072
+  - A-074
+  - A-076
+  - A-086
+  - A-106
+  - A-API-001
+  - A-API-002
+  - A-API-003
+  - A-API-004
+  - A-API-005
+  - A-CMD-022
+  - A-CMD-024
+  - A-DB-030
+  - B-036
+  - B-077
+  - B-089
+  - B-092
+  - B-105
+  - B-107
+  - B-110
+  - B-API-008
+  - B-CMD-039
+  - B-CMD-042
+  - B-DB-028
+  - B-DB-031
+  - D-051
+  - D-052
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-070: Integrate the scoped immutable generic event envelope
 
 **Phase:** A — Executable foundation

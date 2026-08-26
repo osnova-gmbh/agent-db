@@ -1,3 +1,35 @@
+---
+id: C-018
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+  - C-016
+unlocks:
+  - C-019
+  - C-042
+  - C-048
+  - C-CMD-008
+  - C-QA-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-018: Create append-only object-backed `decisions` with authority, policy, evidence, alternatives, concise rationale, interval, and supersession
 
 **Phase:** C — Long-running coordination  

@@ -1,3 +1,47 @@
+---
+id: B-091
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-031
+  - B-034
+  - B-036
+  - B-037
+  - B-087
+  - B-088
+  - B-090
+  - B-100
+  - B-109
+  - B-API-012
+  - B-CMD-041
+  - B-DB-030
+unlocks:
+  - B-077
+  - B-083
+  - B-092
+  - B-101
+  - B-107
+  - B-API-013
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-091: Integrate result artifacts, basic context evidence, model settlement, and restart
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,34 @@
+---
+id: A-034
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-033
+unlocks:
+  - A-035
+  - A-036
+  - A-106
+  - A-CMD-003
+  - A-CMD-006
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-034: Implement `activate_tenant` with compare-and-set lifecycle and provisioning prerequisites
 
 **Phase:** A — Executable foundation  

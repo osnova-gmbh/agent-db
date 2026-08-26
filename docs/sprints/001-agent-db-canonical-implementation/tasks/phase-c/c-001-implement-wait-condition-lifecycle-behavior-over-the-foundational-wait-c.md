@@ -1,3 +1,36 @@
+---
+id: C-001
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-080
+unlocks:
+  - C-002
+  - C-010
+  - C-047
+  - C-048
+  - C-CMD-003
+  - C-CMD-004
+  - C-CMD-005
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-001: Implement wait-condition lifecycle behavior over the foundational `wait_conditions` schema, including kind, predicate, correlation, idempotency, status, and version rules
 
 **Phase:** C — Long-running coordination  

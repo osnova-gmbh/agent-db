@@ -1,3 +1,37 @@
+---
+id: D-063
+phase: D
+stage: 5
+executionPhase: D
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-008
+  - B-009
+  - C-047
+  - D-003
+  - D-008
+  - D-024
+  - D-045
+unlocks:
+  - D-064
+  - F-FR-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-063: Register action, artifact, evaluation, evidence, and context completion/cancellation checks with the typed case requirement registry
 
 **Phase:** D — Safe effects, context, and evidence  

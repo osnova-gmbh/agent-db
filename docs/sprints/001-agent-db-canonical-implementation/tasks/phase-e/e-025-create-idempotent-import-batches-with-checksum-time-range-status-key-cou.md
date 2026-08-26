@@ -1,3 +1,35 @@
+---
+id: E-025
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: ingestion-analytics
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-024
+  - E-053
+unlocks:
+  - E-026
+  - E-027
+  - E-048
+  - E-DB-006
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-025: Create idempotent `import_batches` with checksum, time range, status, key, counts, and reconciliation totals
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

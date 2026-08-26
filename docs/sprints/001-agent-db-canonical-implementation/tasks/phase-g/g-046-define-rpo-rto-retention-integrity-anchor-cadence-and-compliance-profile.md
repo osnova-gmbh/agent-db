@@ -1,3 +1,36 @@
+---
+id: G-046
+phase: G
+stage: 7
+executionPhase: G
+kind: operations
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-049
+  - G-040
+unlocks:
+  - G-047
+  - G-056
+  - G-066
+  - G-069
+  - G-071
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-046: Define RPO, RTO, retention, integrity-anchor cadence, and compliance profiles
 
 **Phase:** G — Hosted migration and hardening  

@@ -1,3 +1,31 @@
+---
+id: A-DB-023
+phase: A
+stage: 1
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+  - A-060
+unlocks:
+  - A-106
+parent: A-067
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-DB-023: Implement canonical schema object `object_access_grants`: Bounded non-case object access
 
 **Phase:** A — Executable foundation  

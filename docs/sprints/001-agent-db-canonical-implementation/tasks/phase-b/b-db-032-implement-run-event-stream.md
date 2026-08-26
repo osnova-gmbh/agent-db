@@ -1,3 +1,52 @@
+---
+id: B-DB-032
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-071
+  - A-DB-025
+  - A-DB-046
+  - B-DB-026
+unlocks:
+  - A-108
+  - A-CMD-024
+  - B-036
+  - B-077
+  - B-083
+  - B-089
+  - B-092
+  - B-105
+  - B-107
+  - B-110
+  - B-API-008
+  - B-CMD-039
+  - B-CMD-042
+  - B-DB-028
+  - B-DB-031
+  - D-049
+  - D-050
+  - D-052
+  - D-053
+  - D-DB-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-032: Implement canonical `run_event_stream`
 
 **Phase:** B — Stage 2 executable publication/query vertical

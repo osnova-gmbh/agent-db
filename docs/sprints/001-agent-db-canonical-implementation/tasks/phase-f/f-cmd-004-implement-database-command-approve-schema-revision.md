@@ -1,3 +1,32 @@
+---
+id: F-CMD-004
+phase: F
+stage: 6
+executionPhase: F
+kind: command-leaf
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-019
+  - E-053
+  - F-018
+unlocks:
+  - F-034
+parent: F-019
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-CMD-004: Implement database command `approve_schema_revision`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

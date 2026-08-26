@@ -1,3 +1,39 @@
+---
+id: G-004
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-012
+  - B-017
+unlocks:
+  - G-006
+  - G-009
+  - G-012
+  - G-072
+  - G-QA-001
+  - G-QA-002
+  - G-QA-003
+  - G-QA-004
+  - G-QA-005
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-004: Implement legacy `Case` and `assignedAgentIds` projections from canonical case/participants
 
 **Phase:** G — Hosted migration and hardening  

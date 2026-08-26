@@ -1,3 +1,41 @@
+---
+id: B-DB-025
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+  - B-085
+unlocks:
+  - B-083
+  - B-086
+  - B-095
+  - B-104
+  - B-CMD-036
+  - G-017
+  - G-024
+  - G-025
+  - G-026
+  - G-027
+  - G-036
+parent: B-086
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-025: Implement accepted entitlement and quota-policy snapshots
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,33 @@
+---
+id: A-057
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-031
+unlocks:
+  - A-106
+  - C-046
+  - E-028
+  - G-033
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-057: Create `resource_refs` with the canonical external identity unique key and object-only target constraint
 
 **Phase:** A — Executable foundation  

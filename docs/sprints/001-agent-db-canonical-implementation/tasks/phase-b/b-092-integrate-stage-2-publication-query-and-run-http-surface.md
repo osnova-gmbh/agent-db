@@ -1,3 +1,53 @@
+---
+id: B-092
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-002
+  - A-070
+  - A-071
+  - A-090
+  - A-093
+  - A-107
+  - A-API-005
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - B-077
+  - B-089
+  - B-090
+  - B-091
+  - B-098
+  - B-105
+  - B-107
+  - B-API-008
+  - B-CMD-039
+  - B-CMD-042
+  - B-DB-031
+  - B-DB-032
+unlocks:
+  - B-077
+  - B-083
+  - B-110
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-092: Integrate the Stage 2 publication, query, and run HTTP surface
 
 **Phase:** B — Stage 2 executable publication/query vertical

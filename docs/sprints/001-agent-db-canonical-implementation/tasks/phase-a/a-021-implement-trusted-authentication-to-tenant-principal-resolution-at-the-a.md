@@ -1,3 +1,72 @@
+---
+id: A-021
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-008
+  - A-011
+unlocks:
+  - A-022
+  - A-082
+  - A-106
+  - A-DEC-001
+  - A-DEC-002
+  - A-DEC-003
+  - A-DEC-004
+  - A-DEC-005
+  - A-DEC-006
+  - A-DEC-007
+  - A-DEC-008
+  - A-DEC-009
+  - A-DEC-010
+  - A-DEC-011
+  - A-FR-001
+  - A-FR-002
+  - A-FR-003
+  - A-FR-004
+  - A-FR-005
+  - A-FR-006
+  - A-FR-007
+  - A-FR-008
+  - A-FR-009
+  - A-FR-010
+  - A-FR-011
+  - A-FR-012
+  - A-FR-013
+  - A-FR-014
+  - A-FR-015
+  - A-NFR-001
+  - A-NFR-002
+  - A-PRO-001
+  - A-PRO-002
+  - A-PRO-003
+  - A-PRO-004
+  - A-PRO-005
+  - A-PRO-006
+  - A-PRO-007
+  - A-PRO-008
+  - A-PRO-009
+  - A-PRO-010
+  - G-014
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-021: Implement trusted authentication-to-tenant/principal resolution at the API boundary
 
 **Phase:** A — Executable foundation  

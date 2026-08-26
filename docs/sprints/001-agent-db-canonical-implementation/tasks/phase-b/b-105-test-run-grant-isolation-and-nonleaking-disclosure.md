@@ -1,3 +1,45 @@
+---
+id: B-105
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-002
+  - A-070
+  - A-071
+  - A-107
+  - A-API-005
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - B-056
+  - B-API-008
+  - B-CMD-042
+  - B-DB-031
+  - B-DB-032
+unlocks:
+  - B-083
+  - B-087
+  - B-092
+  - B-110
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-105: Test run-grant isolation and nonleaking disclosure
 
 **Phase:** B — Stage 2 executable publication/query vertical

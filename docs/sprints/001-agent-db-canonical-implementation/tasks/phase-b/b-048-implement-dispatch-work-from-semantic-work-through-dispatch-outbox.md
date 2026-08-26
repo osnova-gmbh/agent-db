@@ -1,3 +1,39 @@
+---
+id: B-048
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-044
+  - B-045
+  - B-089
+  - B-CMD-040
+unlocks:
+  - B-083
+  - B-090
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - G-024
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-048: Integrate `dispatch_work` with run admission and deterministic transport
 
 **Phase:** B - Stage 2 executable publication/query vertical

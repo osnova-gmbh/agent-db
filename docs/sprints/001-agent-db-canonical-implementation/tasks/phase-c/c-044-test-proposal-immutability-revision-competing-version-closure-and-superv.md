@@ -1,3 +1,30 @@
+---
+id: C-044
+phase: C
+stage: 4
+executionPhase: C
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - C-024–C-027
+unlocks:
+  - C-048
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-044: Test proposal immutability, revision, competing-version closure, and supervisor least privilege
 
 **Phase:** C — Long-running coordination  

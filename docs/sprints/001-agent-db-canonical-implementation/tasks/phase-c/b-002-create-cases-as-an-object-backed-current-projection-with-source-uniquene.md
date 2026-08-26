@@ -1,3 +1,42 @@
+---
+id: B-002
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - C-016
+  - C-022
+  - C-024
+  - C-048
+  - C-DB-003
+  - C-DB-007
+  - C-DB-010
+  - C-DB-011
+  - C-DB-012
+  - D-023
+  - D-DB-013
+  - G-032
+  - G-033
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-002: Create cases as an object-backed current projection with source uniqueness, stream head, outcome, errors, and version
 
 **Phase:** C — Long-running coordination  

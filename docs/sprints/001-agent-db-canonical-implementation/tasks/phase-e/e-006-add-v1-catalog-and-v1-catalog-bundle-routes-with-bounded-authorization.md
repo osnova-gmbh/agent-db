@@ -1,3 +1,32 @@
+---
+id: E-006
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-082
+  - E-005
+unlocks:
+  - E-041
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-006: Add `/v1/catalog` and `/v1/catalog/bundle` routes with bounded authorization
 
 **Phase:** E — Domain platform  

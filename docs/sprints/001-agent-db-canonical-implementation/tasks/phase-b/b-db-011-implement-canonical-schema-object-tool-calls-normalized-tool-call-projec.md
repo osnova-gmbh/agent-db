@@ -1,3 +1,32 @@
+---
+id: B-DB-011
+phase: B
+stage: 3
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-056
+  - B-031
+unlocks:
+  - B-035
+  - B-111
+parent: B-035
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-DB-011: Implement canonical schema object `tool_calls`: Normalized tool-call projection
 
 **Phase:** B — Cases and shared work  

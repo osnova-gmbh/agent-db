@@ -1,3 +1,42 @@
+---
+id: B-058
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-030
+  - B-080
+  - B-081
+unlocks:
+  - B-059
+  - B-075
+  - B-111
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - B-QA-016
+  - B-QA-017
+  - B-QA-018
+  - C-010
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-058: Implement `park_attempt` semantic transaction with checkpoint reference, wait, continuation template, and events
 
 **Phase:** B — Cases and shared work  

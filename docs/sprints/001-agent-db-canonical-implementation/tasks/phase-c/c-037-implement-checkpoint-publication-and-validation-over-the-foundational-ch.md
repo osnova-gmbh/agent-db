@@ -1,3 +1,38 @@
+---
+id: C-037
+phase: C
+stage: 3
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-027
+  - B-031
+  - B-081
+unlocks:
+  - B-111
+  - C-038
+  - C-039
+  - C-042
+  - C-047
+  - C-CMD-002
+  - C-QA-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-037: Implement checkpoint publication and validation over the foundational `checkpoints` schema, including monotonic number, compatibility requirements, cursor, state artifact/hash, completed/pending effects, context manifest reference, and format version
 
 **Phase:** C — Long-running coordination  

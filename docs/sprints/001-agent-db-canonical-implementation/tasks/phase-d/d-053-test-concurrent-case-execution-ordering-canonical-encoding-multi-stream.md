@@ -1,3 +1,44 @@
+---
+id: D-053
+phase: D
+stage: 5
+executionPhase: D
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-071
+  - A-075
+  - A-107
+  - A-108
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - A-DB-047
+  - B-005
+  - B-036
+  - B-077
+  - B-DB-007
+  - B-DB-008
+  - B-DB-032
+  - D-050
+unlocks:
+  - D-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-053: Verify concurrent multi-stream ordering and trusted-anchor detection
 
 **Phase:** D — Safe effects, context, and evidence

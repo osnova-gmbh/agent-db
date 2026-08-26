@@ -1,3 +1,31 @@
+---
+id: F-DB-001
+phase: F
+stage: 6
+executionPhase: F
+kind: schema-leaf
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+  - E-053
+unlocks:
+  - F-034
+parent: F-003
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-DB-001: Implement canonical schema object `schema_change_requests`: Business need and lifecycle
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

@@ -1,3 +1,37 @@
+---
+id: B-DB-007
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - A-108
+  - A-CMD-024
+  - C-048
+  - D-049
+  - D-050
+  - D-052
+  - D-053
+  - D-DB-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-DB-007: Implement canonical case_event_stream
 
 **Phase:** C — Long-running coordination  

@@ -1,3 +1,32 @@
+---
+id: D-DB-013
+phase: D
+stage: 5
+executionPhase: D
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-002
+  - B-019
+  - C-036
+unlocks:
+  - D-064
+parent: D-023
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-DB-013: Implement canonical schema object `actions`: External-effect identity and current lifecycle projection
 
 **Phase:** D — Safe effects, context, and evidence  

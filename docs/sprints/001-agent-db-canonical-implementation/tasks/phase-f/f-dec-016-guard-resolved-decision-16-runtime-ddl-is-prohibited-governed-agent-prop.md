@@ -1,3 +1,32 @@
+---
+id: B-DEC-016
+phase: F
+stage: 6
+executionPhase: F
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+  - B-083
+unlocks:
+  - F-034
+  - G-065
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # B-DEC-016: Guard DEC-016 — Every production execution requires a work attempt and inherits constrained
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

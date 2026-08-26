@@ -1,3 +1,32 @@
+---
+id: E-013
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-008
+unlocks:
+  - E-016
+  - E-047
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-013: Add module lint rules for typed columns, PKs, natural keys, FKs, tenant keys, money/currency, bitemporal fields, lifecycle, catalog docs, derived separation, and bounded JSONB
 
 **Phase:** E — Domain platform  

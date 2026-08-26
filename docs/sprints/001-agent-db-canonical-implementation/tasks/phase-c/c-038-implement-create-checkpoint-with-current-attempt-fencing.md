@@ -1,3 +1,35 @@
+---
+id: C-038
+phase: C
+stage: 3
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-030
+  - C-037
+unlocks:
+  - B-111
+  - C-040
+  - C-041
+  - C-042
+  - C-QA-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-038: Implement `create_checkpoint` with current attempt fencing
 
 **Phase:** C — Long-running coordination  

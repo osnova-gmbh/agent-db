@@ -1,3 +1,30 @@
+---
+id: C-DB-024
+phase: C
+stage: 4
+executionPhase: C
+kind: schema-leaf
+optional: true
+profile: baseline-nonblocking
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-029
+unlocks:
+  - C-048
+parent: C-033
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-DB-024: Implement canonical schema object `state_machine_instances`: Module-defined current projections when needed
 
 **Phase:** C — Long-running coordination  

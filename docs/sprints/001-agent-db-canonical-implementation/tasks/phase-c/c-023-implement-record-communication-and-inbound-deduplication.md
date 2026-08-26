@@ -1,3 +1,37 @@
+---
+id: C-023
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-077
+  - C-022
+unlocks:
+  - C-042
+  - C-043
+  - C-047
+  - C-048
+  - C-QA-001
+  - C-QA-002
+  - G-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-023: Implement `record_communication` and inbound deduplication
 
 **Phase:** C — Long-running coordination  

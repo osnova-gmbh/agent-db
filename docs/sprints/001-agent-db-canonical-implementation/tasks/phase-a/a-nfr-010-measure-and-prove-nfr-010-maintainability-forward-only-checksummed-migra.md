@@ -1,3 +1,32 @@
+---
+id: A-NFR-010
+phase: A
+stage: 0
+executionPhase: A
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-012
+  - G-001
+  - G-072
+unlocks:
+  - A-091
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-NFR-010: Measure and prove NFR-010 — forward-only checksummed migrations and generated contracts prevent schema/API drift
 
 **Phase:** Canonical Stage 7 trace

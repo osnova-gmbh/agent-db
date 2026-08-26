@@ -1,3 +1,33 @@
+---
+id: E-040
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: true
+profile: advanced-context
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-009
+  - E-031
+  - E-053
+unlocks:
+  - F-034
+  - G-035
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-040: Add optional authorized hybrid full-text/vector retrieval as a rebuildable projection
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

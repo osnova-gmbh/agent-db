@@ -1,3 +1,33 @@
+---
+id: C-049
+phase: C
+stage: 4
+executionPhase: C
+kind: schema
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-077
+unlocks:
+  - C-046
+  - C-048
+  - C-050
+  - C-052
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-049: Create typed case_intakes with immutable receipt linkage and processing identity
 
 **Phase:** C — Long-running coordination  

@@ -1,3 +1,33 @@
+---
+id: A-068
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-047
+  - A-064
+  - A-067
+unlocks:
+  - A-106
+  - G-043
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-068: Implement effective object-access queries without arbitrary graph-reachability grants
 
 **Phase:** A — Executable foundation  

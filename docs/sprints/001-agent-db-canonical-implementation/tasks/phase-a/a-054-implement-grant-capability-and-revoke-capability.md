@@ -1,3 +1,32 @@
+---
+id: A-054
+phase: A
+stage: 2
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-053
+  - A-CMD-013
+  - A-CMD-014
+unlocks:
+  - B-083
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-054: Implement grant_capability and revoke_capability
 
 **Phase:** A - Stage 1 identity and structural truth

@@ -1,3 +1,29 @@
+---
+id: 001Y
+phase: '0'
+stage: null
+executionPhase: '0'
+kind: bugfix
+optional: false
+profile: control-plane
+controlPlane: true
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: false
+dependencies: []
+unlocks:
+  - 001AA
+  - 001Z
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships: []
+resources: []
+migrationSlot: null
+---
+
 # 001Y: Fix duplicate FR-065 leaf identity
 
 **Phase:** 0 — Pre-dispatch cleanup  

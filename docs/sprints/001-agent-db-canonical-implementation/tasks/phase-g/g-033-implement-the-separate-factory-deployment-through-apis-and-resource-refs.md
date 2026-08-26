@@ -1,3 +1,33 @@
+---
+id: G-033
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-057
+  - B-002
+  - G-031
+unlocks:
+  - G-034
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-033: Implement the separate Factory deployment through APIs and `resource_refs`, linking external resources to canonical case/task/execution identities
 
 **Phase:** G — Hosted migration and hardening  

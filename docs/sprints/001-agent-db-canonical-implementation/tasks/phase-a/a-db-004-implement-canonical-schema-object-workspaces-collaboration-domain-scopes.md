@@ -1,3 +1,32 @@
+---
+id: A-DB-004
+phase: A
+stage: 1
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-031
+  - A-095
+  - A-097
+unlocks:
+  - A-106
+parent: A-042
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-DB-004: Implement canonical schema object `workspaces`: Collaboration/domain scopes
 
 **Phase:** A — Executable foundation  

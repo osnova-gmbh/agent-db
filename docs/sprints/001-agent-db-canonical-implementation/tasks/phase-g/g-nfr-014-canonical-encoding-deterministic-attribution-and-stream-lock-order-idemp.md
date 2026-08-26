@@ -1,3 +1,31 @@
+---
+id: G-NFR-014
+phase: G
+stage: 7
+executionPhase: G
+kind: executable-trace
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-001
+unlocks:
+  - G-064
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-NFR-014: Measure and prove NFR-014 — canonical encoding, deterministic attribution and stream lock order, idempotency, hash heads, and rollback are testable
 
 **Phase:** Canonical Stage 7 trace

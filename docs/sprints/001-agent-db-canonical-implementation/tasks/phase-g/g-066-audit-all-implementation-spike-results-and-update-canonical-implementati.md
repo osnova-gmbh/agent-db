@@ -1,3 +1,36 @@
+---
+id: G-066
+phase: G
+stage: 7
+executionPhase: G
+kind: verification
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-046
+  - G-047
+  - G-053
+  - G-058
+  - G-062
+unlocks:
+  - G-068
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-066: Measure and publish the tenant-schema operational envelope
 
 **Phase:** G — hosted migration and hardening

@@ -1,3 +1,39 @@
+---
+id: B-059
+phase: B
+stage: 3
+executionPhase: B
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-047
+  - B-058
+unlocks:
+  - B-075
+  - B-111
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - B-QA-016
+  - B-QA-017
+  - B-QA-018
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-059: Implement parked-job redelivery as `already_parked`
 
 **Phase:** B — Cases and shared work  

@@ -1,3 +1,32 @@
+---
+id: G-043
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: true
+profile: hosted-direct-sql
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-068
+  - G-040
+unlocks:
+  - G-044
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-043: Implement optional direct-SQL principal mapping to security-barrier views/functions
 
 **Phase:** G — Hosted migration and hardening  

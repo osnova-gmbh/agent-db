@@ -1,3 +1,50 @@
+---
+id: B-086
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-085
+  - B-095
+  - B-104
+  - B-API-007
+  - B-CMD-036
+  - B-DB-025
+unlocks:
+  - B-077
+  - B-083
+  - B-088
+  - B-089
+  - B-097
+  - B-098
+  - B-101
+  - B-106
+  - B-107
+  - B-API-009
+  - B-API-010
+  - B-API-013
+  - B-CMD-038
+  - B-DB-027
+  - B-DB-028
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-086: Integrate accepted entitlement and quota-policy snapshots
 
 **Phase:** B - Stage 2 executable publication/query vertical

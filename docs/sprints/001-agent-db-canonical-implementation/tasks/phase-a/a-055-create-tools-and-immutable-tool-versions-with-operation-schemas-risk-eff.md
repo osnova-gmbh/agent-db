@@ -1,3 +1,36 @@
+---
+id: A-055
+phase: A
+stage: 2
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-053
+  - A-DB-016
+  - A-DB-017
+unlocks:
+  - A-056
+  - B-083
+  - D-024
+  - D-043
+  - D-DB-014
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-055: Create tools and immutable tool versions with operation schemas, risk, effects, and credential requirements
 
 **Phase:** A - Stage 1 identity and structural truth

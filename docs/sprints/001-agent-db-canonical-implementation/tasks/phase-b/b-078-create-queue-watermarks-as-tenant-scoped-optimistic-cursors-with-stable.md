@@ -1,3 +1,32 @@
+---
+id: B-078
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-024
+  - B-027
+unlocks:
+  - B-079
+  - B-111
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-078: Create `queue_watermarks` as tenant-scoped optimistic cursors with stable route, position, version, and audit timestamps
 
 **Phase:** B — Cases and shared work  

@@ -1,3 +1,31 @@
+---
+id: F-PRO-029
+phase: F
+stage: 6
+executionPhase: F
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+unlocks:
+  - F-034
+  - G-067
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-PRO-029: Enforce PRO-029 — AgentDb must not silently apply learnings or schema changes
 
 **Phase:** Canonical Stage 6 trace

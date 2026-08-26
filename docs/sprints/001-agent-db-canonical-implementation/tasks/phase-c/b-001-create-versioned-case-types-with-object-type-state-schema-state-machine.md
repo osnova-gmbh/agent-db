@@ -1,3 +1,41 @@
+---
+id: B-001
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - C-048
+  - C-FR-022
+  - C-FR-023
+  - C-FR-024
+  - C-FR-025
+  - C-FR-026
+  - C-FR-027
+  - C-FR-028
+  - C-FR-029
+  - C-FR-030
+  - C-NFR-005
+  - C-PRO-030
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-001: Create versioned case_types with object type, state schema, state machine, completion policy, defaults, and module binding
 
 **Phase:** C — Long-running coordination  

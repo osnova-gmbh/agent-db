@@ -1,3 +1,36 @@
+---
+id: A-API-001
+phase: A
+stage: 1
+executionPhase: A
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-040
+  - A-043
+  - A-049
+  - A-066
+  - A-070
+  - A-082
+  - A-084
+unlocks:
+  - A-106
+parent: A-086
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-API-001: Implement HTTP resource `/v1/tenants`
 
 **Phase:** A — Executable foundation  

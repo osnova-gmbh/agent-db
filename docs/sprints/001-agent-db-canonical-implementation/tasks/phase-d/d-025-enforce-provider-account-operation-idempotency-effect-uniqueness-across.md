@@ -1,3 +1,34 @@
+---
+id: D-025
+phase: D
+stage: 5
+executionPhase: D
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-024
+unlocks:
+  - D-028
+  - D-064
+  - D-067
+  - D-CMD-003
+  - G-024
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-025: Enforce provider/account/operation/idempotency effect uniqueness across principals and executions
 
 **Phase:** D — Safe effects, context, and evidence  

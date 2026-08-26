@@ -1,3 +1,43 @@
+---
+id: A-046
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-031
+unlocks:
+  - A-047
+  - A-048
+  - A-049
+  - A-053
+  - A-106
+  - A-CMD-008
+  - A-CMD-009
+  - A-DB-006
+  - A-DB-007
+  - A-DB-008
+  - A-DB-009
+  - A-DB-010
+  - A-DB-014
+  - A-DB-015
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-046: Create `principals` with kinds, lifecycle source revision, status, tombstone, and bounded attributes
 
 **Phase:** A — Executable foundation  

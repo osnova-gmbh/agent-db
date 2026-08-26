@@ -1,3 +1,32 @@
+---
+id: E-DB-001
+phase: E
+stage: 6
+executionPhase: E
+kind: schema-leaf
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-044
+  - D-047
+  - E-053
+unlocks:
+  - F-034
+parent: E-035
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-DB-001: Implement canonical schema object `learnings`: Governed improvement proposals
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

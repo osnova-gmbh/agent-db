@@ -1,3 +1,38 @@
+---
+id: A-016
+phase: A
+stage: 0
+executionPhase: A
+kind: schema
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-015
+unlocks:
+  - A-017
+  - A-022
+  - A-026
+  - A-027
+  - A-030
+  - A-091
+  - A-105
+  - F-002
+  - F-021
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-016: Create all canonical database roles as login or no-login roles exactly as specified
 
 **Phase:** A — Executable foundation  

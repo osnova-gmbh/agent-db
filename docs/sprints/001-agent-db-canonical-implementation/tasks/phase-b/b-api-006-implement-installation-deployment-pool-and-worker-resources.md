@@ -1,3 +1,36 @@
+---
+id: B-API-006
+phase: B
+stage: 2
+executionPhase: B
+kind: api-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-084
+  - B-094
+  - B-CMD-035
+unlocks:
+  - A-API-006
+  - B-083
+  - B-085
+  - B-103
+  - B-API-013
+parent: B-085
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-API-006: Implement installation, deployment, pool, and worker resources
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,51 @@
+---
+id: D-003
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-060
+  - D-002
+unlocks:
+  - D-004
+  - D-005
+  - D-006
+  - D-007
+  - D-008
+  - D-017
+  - D-024
+  - D-044
+  - D-046
+  - D-063
+  - D-064
+  - D-065
+  - D-API-002
+  - D-DB-002
+  - D-DB-009
+  - D-DB-011
+  - D-DB-012
+  - D-DB-014
+  - E-005
+  - E-026
+  - E-DB-006
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-003: Create object-backed `artifacts` with immutable versions, size, URI, hash, signature, creator, source, classification, retention, legal hold, and publication state
 
 **Phase:** D — Safe effects, context, and evidence  

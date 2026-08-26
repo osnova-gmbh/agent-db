@@ -1,3 +1,36 @@
+---
+id: C-052
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-049
+unlocks:
+  - C-046
+  - C-048
+  - C-API-009
+  - C-CMD-022
+  - C-CMD-023
+  - C-CMD-024
+  - C-CMD-025
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-052: Implement inbox to intake to resolution-candidate processing with explicit acceptance, proposal, resolution, or quarantine
 
 **Phase:** C — Long-running coordination  

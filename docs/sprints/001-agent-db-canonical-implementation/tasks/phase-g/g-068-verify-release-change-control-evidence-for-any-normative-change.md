@@ -1,3 +1,31 @@
+---
+id: G-068
+phase: G
+stage: 7
+executionPhase: G
+kind: verification
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-066
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-068: Verify release change-control evidence for any normative change
 
 **Phase:** G — Hosted migration and hardening  

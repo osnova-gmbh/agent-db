@@ -1,3 +1,58 @@
+---
+id: A-082
+phase: A
+stage: 1
+executionPhase: A
+kind: schema
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-021
+  - A-022
+unlocks:
+  - A-083
+  - A-086
+  - A-106
+  - A-API-001
+  - A-API-002
+  - A-API-003
+  - A-API-004
+  - A-API-006
+  - B-079
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - D-005
+  - D-022
+  - D-042
+  - D-API-001
+  - D-API-002
+  - D-API-003
+  - D-CMD-004
+  - D-CMD-005
+  - E-006
+  - E-039
+  - E-API-001
+  - E-API-002
+  - E-API-003
+  - E-API-004
+  - F-029
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-082: Create the API command/query transaction wrapper around authentication, `begin_request`, authorization, command execution, and commit
 
 **Phase:** A — Executable foundation  

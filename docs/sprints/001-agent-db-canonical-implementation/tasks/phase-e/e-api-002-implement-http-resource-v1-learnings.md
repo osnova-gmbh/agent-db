@@ -1,3 +1,34 @@
+---
+id: E-API-002
+phase: E
+stage: 6
+executionPhase: E
+kind: api-resource
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-082
+  - A-084
+  - D-045
+  - E-036–E-038
+  - E-053
+unlocks:
+  - F-034
+parent: E-039
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-API-002: Implement HTTP resource `/v1/learnings`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

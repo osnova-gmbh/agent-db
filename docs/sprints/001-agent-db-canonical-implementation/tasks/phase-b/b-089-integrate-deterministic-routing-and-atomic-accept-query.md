@@ -1,3 +1,65 @@
+---
+id: B-089
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-070
+  - A-071
+  - A-107
+  - A-108
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - B-077
+  - B-084
+  - B-085
+  - B-086
+  - B-087
+  - B-088
+  - B-CMD-039
+  - B-DB-028
+  - B-DB-032
+unlocks:
+  - B-038
+  - B-039
+  - B-041
+  - B-042
+  - B-043
+  - B-044
+  - B-045
+  - B-048
+  - B-077
+  - B-083
+  - B-090
+  - B-092
+  - B-099
+  - B-101
+  - B-107
+  - B-108
+  - B-API-008
+  - B-API-011
+  - B-API-013
+  - B-CMD-040
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-089: Integrate deterministic routing and atomic `accept_query`
 
 **Phase:** B — Stage 2 executable publication/query vertical

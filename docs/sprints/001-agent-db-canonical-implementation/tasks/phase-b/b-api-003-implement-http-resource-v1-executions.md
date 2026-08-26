@@ -1,3 +1,32 @@
+---
+id: B-API-003
+phase: B
+stage: 2
+executionPhase: B
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-084
+  - B-030–B-031
+  - B-033–B-036
+unlocks:
+  - B-083
+parent: B-037
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-API-003: Implement HTTP resource `/v1/executions`
 
 **Phase:** B — Cases and shared work  

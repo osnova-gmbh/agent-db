@@ -1,3 +1,31 @@
+---
+id: B-DB-019
+phase: B
+stage: 3
+executionPhase: B
+kind: schema-leaf
+optional: true
+profile: baseline-nonblocking
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-031
+unlocks:
+  - B-032
+  - B-111
+parent: B-032
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-DB-019: Implement canonical schema object `sessions`: Optional conversational continuity
 
 **Phase:** B — Cases and shared work  

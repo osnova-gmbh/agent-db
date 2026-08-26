@@ -1,3 +1,34 @@
+---
+id: G-057
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - G-QA-015
+  - G-QA-046
+  - G-QA-047
+unlocks:
+  - G-061
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-057: Run the tenant authorization and run-grant negative matrix
 
 **Kind:** `verification-aggregate`

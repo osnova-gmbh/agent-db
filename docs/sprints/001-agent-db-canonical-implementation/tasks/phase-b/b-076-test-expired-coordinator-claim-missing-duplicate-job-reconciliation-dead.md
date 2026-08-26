@@ -1,3 +1,32 @@
+---
+id: B-076
+phase: B
+stage: 3
+executionPhase: B
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-080
+  - B-063
+  - B-065
+unlocks:
+  - B-111
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-076: Test expired coordinator claim, missing/duplicate job reconciliation, dead-letter attention, and restart recovery
 
 **Phase:** B — Cases and shared work  

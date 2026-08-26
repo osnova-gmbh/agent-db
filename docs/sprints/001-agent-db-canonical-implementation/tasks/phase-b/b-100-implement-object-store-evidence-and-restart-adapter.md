@@ -1,3 +1,36 @@
+---
+id: B-100
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-087
+  - B-088
+  - B-090
+  - B-DB-030
+unlocks:
+  - B-083
+  - B-091
+  - B-109
+  - B-API-012
+parent: B-091
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-100: Implement object-store evidence and restart adapter
 
 **Phase:** B - Stage 2 executable publication/query vertical

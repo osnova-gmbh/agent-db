@@ -1,3 +1,31 @@
+---
+id: B-DEC-024
+phase: B
+stage: 3
+executionPhase: B
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-032
+unlocks:
+  - B-111
+  - G-065
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-DEC-024: Guard DEC-024 — External actions use immutable intent, stable provider operation,
 
 **Phase:** Canonical Stage 3 trace

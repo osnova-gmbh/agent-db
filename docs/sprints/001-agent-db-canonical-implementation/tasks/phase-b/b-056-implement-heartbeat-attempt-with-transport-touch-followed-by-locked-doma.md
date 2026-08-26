@@ -1,3 +1,44 @@
+---
+id: B-056
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-030
+  - B-047
+unlocks:
+  - B-057
+  - B-075
+  - B-082
+  - B-083
+  - B-105
+  - B-110
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - B-DB-031
+  - B-QA-016
+  - B-QA-017
+  - B-QA-018
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-056: Implement `heartbeat_attempt` with transport touch followed by locked domain revalidation
 
 **Phase:** B — Cases and shared work  

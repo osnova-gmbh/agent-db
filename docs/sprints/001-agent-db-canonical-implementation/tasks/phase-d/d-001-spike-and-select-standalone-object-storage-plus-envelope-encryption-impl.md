@@ -1,3 +1,39 @@
+---
+id: D-001
+phase: D
+stage: 5
+executionPhase: D
+kind: spike
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-010
+unlocks:
+  - D-002
+  - D-064
+  - D-FR-031
+  - D-FR-032
+  - D-FR-033
+  - D-NFR-006
+  - D-PRO-024
+  - D-PRO-025
+  - D-PRO-026
+  - G-045
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-001: Spike and select standalone object storage plus envelope-encryption implementation
 
 **Phase:** D — Safe effects, context, and evidence  

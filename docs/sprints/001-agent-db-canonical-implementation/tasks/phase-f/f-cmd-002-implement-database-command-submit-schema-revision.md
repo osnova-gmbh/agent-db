@@ -1,3 +1,32 @@
+---
+id: F-CMD-002
+phase: F
+stage: 6
+executionPhase: F
+kind: command-leaf
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-053
+  - F-001
+  - F-003–F-005
+unlocks:
+  - F-034
+parent: F-017
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-CMD-002: Implement database command `submit_schema_revision`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

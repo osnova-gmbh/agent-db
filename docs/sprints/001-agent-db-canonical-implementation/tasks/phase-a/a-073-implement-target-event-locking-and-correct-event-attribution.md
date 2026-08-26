@@ -1,3 +1,36 @@
+---
+id: A-073
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-072
+  - A-CMD-023
+unlocks:
+  - A-106
+  - D-052
+  - D-QA-001
+  - D-QA-002
+  - D-QA-004
+  - D-QA-007
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-073: Integrate attribution-correction locking and append
 
 **Phase:** A — Executable foundation

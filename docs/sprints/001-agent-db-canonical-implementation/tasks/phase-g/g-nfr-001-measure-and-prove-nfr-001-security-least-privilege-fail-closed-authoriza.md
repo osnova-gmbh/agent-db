@@ -1,3 +1,31 @@
+---
+id: A-NFR-001
+phase: G
+stage: 1
+executionPhase: G
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-021
+unlocks:
+  - A-106
+  - G-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-NFR-001: Measure and prove NFR-001 — least privilege, fail-closed authorization, audited privilege use, secret redaction, and tenant-negative tests
 
 **Phase:** Canonical Stage 1 trace

@@ -1,3 +1,37 @@
+---
+id: F-021
+phase: F
+stage: 6
+executionPhase: F
+kind: implementation
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-016
+  - E-053
+  - F-007
+  - F-020
+unlocks:
+  - F-022
+  - F-026
+  - F-034
+  - F-QA-001
+  - F-QA-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-021: Implement restricted executor allowlist and one-approved-revision scope
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

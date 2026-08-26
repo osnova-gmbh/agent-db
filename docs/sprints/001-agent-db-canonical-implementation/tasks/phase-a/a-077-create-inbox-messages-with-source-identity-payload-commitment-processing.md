@@ -1,3 +1,40 @@
+---
+id: A-077
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-024
+unlocks:
+  - A-106
+  - C-004
+  - C-015
+  - C-023
+  - C-046
+  - C-049
+  - C-API-001
+  - C-CMD-001
+  - C-CMD-019
+  - D-037
+  - G-015
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-077: Create `inbox_messages` with source identity, payload commitment, processing status, result, and deduplication
 
 **Phase:** A — Executable foundation  

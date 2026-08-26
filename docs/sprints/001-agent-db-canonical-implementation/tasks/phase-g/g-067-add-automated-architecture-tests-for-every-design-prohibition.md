@@ -1,3 +1,60 @@
+---
+id: G-067
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-PRO-001
+  - A-PRO-002
+  - A-PRO-003
+  - A-PRO-004
+  - A-PRO-005
+  - A-PRO-006
+  - A-PRO-007
+  - A-PRO-008
+  - A-PRO-009
+  - A-PRO-010
+  - B-PRO-011
+  - B-PRO-012
+  - B-PRO-013
+  - B-PRO-014
+  - B-PRO-015
+  - B-PRO-016
+  - B-PRO-017
+  - B-PRO-018
+  - B-PRO-019
+  - B-PRO-020
+  - B-PRO-021
+  - B-PRO-022
+  - B-PRO-023
+  - C-PRO-030
+  - D-PRO-024
+  - D-PRO-025
+  - D-PRO-026
+  - F-PRO-027
+  - F-PRO-028
+  - F-PRO-029
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-067: Enforce all 30 design prohibitions
 
 **Kind:** `verification-aggregate`

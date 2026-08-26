@@ -1,3 +1,34 @@
+---
+id: C-QA-002
+phase: C
+stage: 4
+executionPhase: C
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-004
+  - C-015
+  - C-023
+  - C-046
+unlocks:
+  - C-048
+  - G-070
+parent: C-043
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-QA-002: Verify: Email, webhook, upload, API, and schedule ingress for one source/object lifecycle converge on one case; ambiguous matching creates attention
 
 **Phase:** C — Long-running coordination  

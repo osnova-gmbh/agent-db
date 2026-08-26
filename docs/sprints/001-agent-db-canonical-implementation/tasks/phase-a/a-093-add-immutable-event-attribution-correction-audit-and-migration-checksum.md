@@ -1,3 +1,33 @@
+---
+id: A-093
+phase: A
+stage: 1
+executionPhase: A
+kind: verification
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-091
+unlocks:
+  - A-106
+  - B-092
+  - B-CMD-042
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-093: Verify Stage 1 generic-event and attribution integrity
 
 **Phase:** A — storage grouping only

@@ -1,3 +1,31 @@
+---
+id: G-DEC-020
+phase: E
+stage: 7
+executionPhase: E
+kind: executable-trace
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-001
+unlocks:
+  - G-065
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-DEC-020: Guard DEC-020 — External identity/billing systems own credentials and commercial desired
 
 **Phase:** Canonical Stage 7 trace

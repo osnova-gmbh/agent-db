@@ -1,3 +1,45 @@
+---
+id: G-042
+phase: G
+stage: 7
+executionPhase: G
+kind: integration
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - G-041
+unlocks:
+  - G-069
+  - G-072
+  - G-QA-006
+  - G-QA-007
+  - G-QA-008
+  - G-QA-009
+  - G-QA-010
+  - G-QA-011
+  - G-QA-012
+  - G-QA-013
+  - G-QA-014
+  - G-QA-016
+  - G-QA-017
+  - G-QA-018
+  - G-QA-019
+  - G-QA-020
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-042: Implement request, approve, issue, use-audit, expire, and revoke access commands with distinct capabilities
 
 **Phase:** G — Hosted migration and hardening  

@@ -1,3 +1,31 @@
+---
+id: A-023
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-022
+unlocks:
+  - A-024
+  - A-106
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-023: Create leak-safe request-context helper functions for RLS policies
 
 **Phase:** A — Executable foundation  

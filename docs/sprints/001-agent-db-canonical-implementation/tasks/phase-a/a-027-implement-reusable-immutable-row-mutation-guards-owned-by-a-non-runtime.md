@@ -1,3 +1,55 @@
+---
+id: A-027
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-016
+unlocks:
+  - A-080
+  - A-095
+  - A-097
+  - A-100
+  - A-106
+  - A-DB-025
+  - A-DB-032
+  - A-DB-034
+  - A-DB-038
+  - A-DB-040
+  - C-018
+  - C-024
+  - C-029
+  - C-037
+  - C-DB-008
+  - C-DB-010
+  - C-DB-011
+  - C-DB-012
+  - C-DB-015
+  - C-DB-016
+  - C-DB-017
+  - C-DB-018
+  - D-008
+  - D-DB-002
+  - F-004
+  - F-DB-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-027: Implement reusable immutable-row mutation guards owned by a non-runtime role
 
 **Phase:** A — Executable foundation  

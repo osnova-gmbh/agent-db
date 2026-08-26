@@ -1,3 +1,47 @@
+---
+id: C-019
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - C-018
+unlocks:
+  - C-026
+  - C-042
+  - C-048
+  - C-API-005
+  - C-QA-001
+  - D-029
+  - E-036
+  - E-CMD-001
+  - E-CMD-002
+  - E-CMD-003
+  - E-CMD-004
+  - E-CMD-005
+  - F-019
+  - F-CMD-004
+  - G-041
+  - G-051
+  - G-DB-001
+  - G-DB-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-019: Implement `record_decision` and supersession
 
 **Phase:** C — Long-running coordination  

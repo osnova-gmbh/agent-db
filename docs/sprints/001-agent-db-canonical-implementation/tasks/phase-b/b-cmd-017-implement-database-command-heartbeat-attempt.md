@@ -1,3 +1,31 @@
+---
+id: B-CMD-017
+phase: B
+stage: 2
+executionPhase: B
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-030
+  - B-047
+unlocks:
+  - B-083
+parent: B-056
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-CMD-017: Implement database command `heartbeat_attempt`
 
 **Phase:** B — Cases and shared work  

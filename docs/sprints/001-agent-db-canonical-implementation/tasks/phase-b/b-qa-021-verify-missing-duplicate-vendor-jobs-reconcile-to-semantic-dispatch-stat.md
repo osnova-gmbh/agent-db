@@ -1,3 +1,33 @@
+---
+id: B-QA-021
+phase: B
+stage: 3
+executionPhase: B
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-080
+  - B-063
+  - B-065
+unlocks:
+  - B-111
+  - G-070
+parent: B-076
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-QA-021: Verify: Missing/duplicate vendor jobs reconcile to semantic dispatch state
 
 **Phase:** B — Cases and shared work  

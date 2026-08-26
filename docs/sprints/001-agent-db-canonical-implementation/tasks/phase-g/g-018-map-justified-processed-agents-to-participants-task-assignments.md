@@ -1,3 +1,41 @@
+---
+id: G-018
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-012
+  - B-020
+  - G-017
+unlocks:
+  - G-021
+  - G-022
+  - G-030
+  - G-058
+  - G-072
+  - G-QA-021
+  - G-QA-022
+  - G-QA-023
+  - G-QA-024
+  - G-QA-025
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-018: Map justified processed agents to participants/task assignments
 
 **Phase:** G — Hosted migration and hardening  

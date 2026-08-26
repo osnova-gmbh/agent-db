@@ -1,3 +1,34 @@
+---
+id: B-081
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-031
+unlocks:
+  - B-058
+  - B-111
+  - B-CMD-018
+  - C-037
+  - C-047
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-081: Create the foundational `checkpoints` schema required for atomic park and later resume
 
 **Phase:** B — Cases and shared work  

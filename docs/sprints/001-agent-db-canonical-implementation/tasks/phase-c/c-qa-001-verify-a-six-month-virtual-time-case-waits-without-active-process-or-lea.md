@@ -1,3 +1,31 @@
+---
+id: C-QA-001
+phase: C
+stage: 4
+executionPhase: C
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-003–C-041
+unlocks:
+  - C-048
+  - G-070
+parent: C-042
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-QA-001: Verify: A six-month virtual-time case waits without active process or lease and resumes with a reproducible timeline
 
 **Phase:** C — Long-running coordination  

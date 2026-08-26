@@ -1,3 +1,31 @@
+---
+id: C-FR-019
+phase: C
+stage: 3
+executionPhase: C
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-041
+unlocks:
+  - B-111
+  - G-063
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-FR-019: Trace and prove FR-019 — Reject every stale worker-originated mutation
 
 **Phase:** Canonical Stage 3 trace

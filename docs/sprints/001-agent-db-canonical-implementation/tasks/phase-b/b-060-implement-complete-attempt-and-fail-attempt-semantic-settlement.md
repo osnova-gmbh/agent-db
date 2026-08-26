@@ -1,3 +1,41 @@
+---
+id: B-060
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-030
+unlocks:
+  - B-061
+  - B-062
+  - B-075
+  - B-111
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-021
+  - B-CMD-022
+  - B-CMD-023
+  - B-QA-016
+  - B-QA-017
+  - B-QA-018
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-060: Implement `complete_attempt` and `fail_attempt` semantic settlement
 
 **Phase:** B — Cases and shared work  

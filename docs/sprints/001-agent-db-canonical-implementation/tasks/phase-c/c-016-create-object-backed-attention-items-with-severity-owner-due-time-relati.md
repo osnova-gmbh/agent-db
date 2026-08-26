@@ -1,3 +1,35 @@
+---
+id: C-016
+phase: C
+stage: 4
+executionPhase: C
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-002
+unlocks:
+  - C-017
+  - C-018
+  - C-042
+  - C-048
+  - C-DB-008
+  - C-QA-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-016: Create object-backed `attention_items` with severity, owner, due time, relationships, and resolution state
 
 **Phase:** C — Long-running coordination  
