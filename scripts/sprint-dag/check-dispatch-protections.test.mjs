@@ -107,6 +107,12 @@ test('accepts a completely protected, source-pinned, separate-App configuration'
   assert.equal(validateDispatchProtections(fixture()), true);
 });
 
+test('accepts GitHub-mirrored contexts when the same checks are app-pinned', () => {
+  const value = fixture();
+  value.protection.required_status_checks.contexts = ['validate'];
+  assert.equal(validateDispatchProtections(value), true);
+});
+
 test('CODEOWNERS parser applies anchored directory and wildcard ownership', () => {
   const entries = parseCodeowners(fixture().codeowners);
   for (const path of OWNED_PATHS) assert.ok(ownersForPath(entries, path).includes(OWNER), path);

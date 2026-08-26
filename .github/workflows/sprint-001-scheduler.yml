@@ -39,6 +39,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
 
       - name: Validate authority and compute dry-run plan
         run: node scripts/sprint-dag/scheduler-controller.mjs > "$RUNNER_TEMP/sprint-001-plan.json"
