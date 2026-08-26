@@ -1,0 +1,60 @@
+{
+  "ticketId": "001A",
+  "inspectedCommit": "d003b3037eb3e47ec4328e7e37608ac238666126",
+  "scanRoot": "docs/sprints/001-agent-db-canonical-implementation/",
+  "scanMode": "recursive-all-files",
+  "consumedEvidence": {
+    "ticketId": "001W",
+    "path": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001w-capability-profile-operations.json",
+    "sha256": "1dc32e24452cf35f560a103e8316f01179489232fed7007ec00ded546a50eed6"
+  },
+  "preEditInventory": {
+    "matchCount": 3,
+    "fileCount": 2,
+    "matches": [
+      {
+        "path": "docs/sprints/001-agent-db-canonical-implementation/001-agent-db-canonical-implementation.md",
+        "line": 127,
+        "classification": "canonical-executable-reference"
+      },
+      {
+        "path": "docs/sprints/001-agent-db-canonical-implementation/001-agent-db-canonical-implementation.md",
+        "line": 129,
+        "classification": "canonical-executable-reference"
+      },
+      {
+        "path": "docs/sprints/001-agent-db-canonical-implementation/task-dispatch-readiness-assessment-2026-08-25.md",
+        "line": 58,
+        "classification": "historical-control-plane-prose"
+      }
+    ]
+  },
+  "operations": [
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/001-agent-db-canonical-implementation.md",
+      "line": 127,
+      "classification": "canonical-executable-reference",
+      "operation": "schema-substitution",
+      "replacement": "core"
+    },
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/001-agent-db-canonical-implementation.md",
+      "line": 129,
+      "classification": "canonical-executable-reference",
+      "operation": "schema-substitution",
+      "replacement": "core"
+    },
+    {
+      "path": "docs/sprints/001-agent-db-canonical-implementation/task-dispatch-readiness-assessment-2026-08-25.md",
+      "line": 58,
+      "classification": "historical-control-plane-prose",
+      "operation": "minimal-prose-rewording",
+      "replacement": "Use core throughout Sprint 001"
+    }
+  ],
+  "postEditInventory": {
+    "matchCount": 0,
+    "fileCount": 0,
+    "matches": []
+  }
+}
