@@ -76,13 +76,18 @@ async function writeEnablementPlan(manifest, state) {
     updateCommit: GIT_SHA.test(capturedCommit ?? '') ? capturedCommit : state.updateCommit,
     manifest,
   });
+  const proposedBytes = canonicalJson(proposed);
+  const writeProposed = process.argv
+    .find((value) => value.startsWith('--write-proposed-state='))
+    ?.slice('--write-proposed-state='.length);
+  if (writeProposed) await writeFile(resolve(writeProposed), proposedBytes);
   process.stdout.write(
     canonicalJson({
       dryRun: false,
       enable: true,
       frontier: [],
       batch: [],
-      proposedStateDigest: sha256(canonicalJson(proposed)),
+      proposedStateDigest: sha256(proposedBytes),
       liveEnablement: proposed.liveEnablement,
     }),
   );
