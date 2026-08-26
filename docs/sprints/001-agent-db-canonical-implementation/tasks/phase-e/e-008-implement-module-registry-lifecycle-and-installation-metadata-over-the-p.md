@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - A-099–A-101
+  - A-099
+  - A-100
+  - A-101
   - E-001
 unlocks:
   - E-009
@@ -40,7 +42,7 @@ migrationSlot: null
 **Kind:** `module`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-099`](../phase-a/a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md)–[`A-101`](../phase-a/a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**Dependencies:** [`A-099`](../phase-a/a-099-create-the-modules-registry-with-stable-identity-signing-authority-statu.md), [`A-100`](../phase-a/a-100-create-immutable-module-versions-with-manifest-signature-checksum-compat.md), [`A-101`](../phase-a/a-101-create-tenant-modules-with-exact-installed-version-status-configuration.md), [`E-001`](e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-009`](e-009-implement-module-signature-and-dependency-verification.md), [`E-013`](e-013-add-module-lint-rules-for-typed-columns-pks-natural-keys-fks-tenant-keys.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md), [`E-015`](e-015-add-historical-version-strategy-validation-for-every-context-addressable.md), [`E-046`](e-046-add-optional-knowledge-learning-module-capability-negotiation.md), [`E-API-005`](e-api-005-implement-http-resource-v1-knowledge-query.md), [`G-031`](../phase-g/g-031-define-the-factory-module-api-mapping-to-generic-agentdb-object-case-tas.md)  

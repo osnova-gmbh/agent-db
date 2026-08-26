@@ -13,8 +13,36 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - G-037–G-042
-  - G-045–G-068
+  - G-037
+  - G-038
+  - G-039
+  - G-040
+  - G-041
+  - G-042
+  - G-045
+  - G-046
+  - G-047
+  - G-048
+  - G-049
+  - G-050
+  - G-051
+  - G-052
+  - G-053
+  - G-054
+  - G-055
+  - G-056
+  - G-057
+  - G-058
+  - G-059
+  - G-060
+  - G-061
+  - G-062
+  - G-063
+  - G-064
+  - G-065
+  - G-066
+  - G-067
+  - G-068
 unlocks:
   - G-072
 parent: null
@@ -33,7 +61,7 @@ migrationSlot: null
 **Kind:** `operations`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md)–[`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md)–[`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md)
+**Dependencies:** [`G-037`](g-037-publish-the-complete-versioned-release-bundle-with-images-migrations-pin.md), [`G-038`](g-038-add-standalone-hosted-shared-local-single-tenant-and-regulated-dedicated.md), [`G-039`](g-039-document-and-enforce-that-sqlite-is-only-a-disposable-cache-test-export.md), [`G-040`](g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md), [`G-041`](g-041-create-access-requests-and-object-backed-temporary-grants.md), [`G-042`](g-042-implement-request-approve-issue-use-audit-expire-and-revoke-access-comma.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md), [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-048`](g-048-align-object-store-versioning-retention-and-encryption-key-recovery-with.md), [`G-049`](g-049-start-restored-installations-in-recovery-read-only-mode-with-all-dispatc.md), [`G-050`](g-050-reconcile-in-flight-actions-queue-dispatch-inbox-outbox-object-store-has.md), [`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`G-052`](g-052-implement-independent-retention-schedules-for-events-artifacts-traces-ra.md), [`G-053`](g-053-benchmark-tenant-case-queue-time-access-paths-command-bounds-and-large-b.md), [`G-054`](g-054-benchmark-event-audit-partitioning-and-implement-it-only-when-measured-t.md), [`G-055`](g-055-implement-metrics-traces-for-api-auth-denial-queue-attempts-outbox-inbox.md), [`G-056`](g-056-add-operational-alerts-and-slos-for-stale-work-long-waits-dead-letters-a.md), [`G-057`](g-057-run-the-full-tenant-authorization-negative-matrix-including-lifecycle-de.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-060`](g-060-execute-a-canary-tenant-cutover-and-observe-the-configured-reconciliatio.md), [`G-061`](g-061-complete-an-independent-least-privilege-rls-security-definer-secret-clas.md), [`G-062`](g-062-complete-an-isolated-restore-drill-against-the-canary-release.md), [`G-063`](g-063-verify-all-65-functional-requirements-with-trace-links-to-tasks-and-auto.md), [`G-064`](g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md), [`G-065`](g-065-audit-the-21-resolved-decisions-against-schema-code-contracts-deployment.md), [`G-066`](g-066-audit-all-implementation-spike-results-and-update-canonical-implementati.md), [`G-067`](g-067-add-automated-architecture-tests-for-every-design-prohibition.md), [`G-068`](g-068-verify-release-change-control-evidence-for-any-normative-change.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-070`](g-070-run-the-complete-empty-install-upgrade-all-tests-canary-restore-performa.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  

@@ -14,7 +14,9 @@ executionMode: aggregate
 dispatchable: false
 dependencies:
   - E-053
-  - F-026–F-028
+  - F-026
+  - F-027
+  - F-028
 unlocks:
   - F-034
 parent: null
@@ -39,7 +41,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md)–[`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-026`](f-026-implement-forward-fix-restore-recovery-recording-rather-than-trusting-a.md), [`F-027`](f-027-refresh-semantic-catalog-and-compare-it-with-physical-schema-after-migra.md), [`F-028`](f-028-run-post-migration-validation-and-record-success-recovery-governance-eve.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  

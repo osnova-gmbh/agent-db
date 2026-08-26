@@ -15,7 +15,11 @@ dispatchable: true
 dependencies:
   - A-007
   - A-020
-  - G-047–G-051
+  - G-047
+  - G-048
+  - G-049
+  - G-050
+  - G-051
 unlocks:
   - G-070
   - G-072
@@ -35,7 +39,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)
+**Dependencies:** [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md), [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md), [`G-048`](g-048-align-object-store-versioning-retention-and-encryption-key-recovery-with.md), [`G-049`](g-049-start-restored-installations-in-recovery-read-only-mode-with-all-dispatc.md), [`G-050`](g-050-reconcile-in-flight-actions-queue-dispatch-inbox-outbox-object-store-has.md), [`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md)  

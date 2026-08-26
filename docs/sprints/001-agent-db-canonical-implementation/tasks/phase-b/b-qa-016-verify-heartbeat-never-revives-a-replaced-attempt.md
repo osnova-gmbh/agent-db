@@ -13,7 +13,13 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - B-055–B-061
+  - B-055
+  - B-056
+  - B-057
+  - B-058
+  - B-059
+  - B-060
+  - B-061
   - B-082
 unlocks:
   - B-083
@@ -34,7 +40,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md)–[`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)
+**Dependencies:** [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md), [`B-057`](b-057-implement-queue-core-lease-divergence-detection-and-reconciliation.md), [`B-058`](b-058-implement-park-attempt-semantic-transaction-with-checkpoint-reference-wa.md), [`B-059`](b-059-implement-parked-job-redelivery-as-already-parked.md), [`B-060`](b-060-implement-complete-attempt-and-fail-attempt-semantic-settlement.md), [`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-082`](b-082-implement-stale-attempt-expiry-replacement-claiming-and-monotonic-fencin.md)
 **requiredLeaves:** []
 **gateMemberships:** ["B-083"]
 **Unlocks:** [`B-075`](b-075-test-replacement-heartbeat-park-and-settlement-crash-boundaries.md)  

@@ -14,7 +14,9 @@ executionMode: aggregate
 dispatchable: false
 dependencies:
   - A-082
-  - D-002–D-004
+  - D-002
+  - D-003
+  - D-004
 unlocks:
   - D-064
   - D-065
@@ -34,7 +36,7 @@ migrationSlot: null
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md)–[`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**Dependencies:** [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`D-002`](d-002-implement-an-object-store-adapter-with-tenant-purpose-classification-awa.md), [`D-003`](d-003-create-object-backed-artifacts-with-immutable-versions-size-uri-hash-sig.md), [`D-004`](d-004-create-artifact-links-to-all-canonical-target-types.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** No direct ticket; this task contributes to its phase gate.  

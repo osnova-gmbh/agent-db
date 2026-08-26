@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - G-004–G-006
+  - G-004
+  - G-005
+  - G-006
 unlocks:
   - G-012
   - G-072
@@ -38,7 +40,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-004`](g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md)–[`G-006`](g-006-retain-exact-legacy-kernel-routes-through-canonical-commands-queries.md)
+**Dependencies:** [`G-004`](g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md), [`G-005`](g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-006`](g-006-retain-exact-legacy-kernel-routes-through-canonical-commands-queries.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  

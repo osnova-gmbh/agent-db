@@ -13,7 +13,16 @@ authority:
 executionMode: aggregate
 dispatchable: false
 dependencies:
-  - G-002–G-011
+  - G-002
+  - G-003
+  - G-004
+  - G-005
+  - G-006
+  - G-007
+  - G-008
+  - G-009
+  - G-010
+  - G-011
 unlocks:
   - G-030
   - G-072
@@ -33,7 +42,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md)–[`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)
+**Dependencies:** [`G-002`](g-002-publish-contract-fixtures-for-every-required-error-class-idempotency-beh.md), [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md), [`G-004`](g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md), [`G-005`](g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md), [`G-006`](g-006-retain-exact-legacy-kernel-routes-through-canonical-commands-queries.md), [`G-007`](g-007-map-legacy-logical-queue-name-to-authorized-internal-routing.md), [`G-008`](g-008-implement-hosted-ai-org-compatibility-facades-for-auth-shape-translation.md), [`G-009`](g-009-implement-constrained-legacy-check-batch-find-or-create-claim-release-co.md), [`G-010`](g-010-publish-support-horizons-replacements-release-notes-and-deprecation-tele.md), [`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-FR-046`](g-fr-046-trace-and-prove-fr-046-preserve-compatible-cogit-sdk-serialization-and-l.md)  

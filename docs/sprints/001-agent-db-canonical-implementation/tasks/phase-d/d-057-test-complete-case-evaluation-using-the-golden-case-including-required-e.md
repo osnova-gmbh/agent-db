@@ -15,7 +15,9 @@ dispatchable: true
 dependencies:
   - B-009
   - C-047
-  - D-045–D-047
+  - D-045
+  - D-046
+  - D-047
 unlocks:
   - D-064
   - F-FR-040
@@ -35,7 +37,7 @@ migrationSlot: null
 **Kind:** `test`
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
-**Dependencies:** [`B-009`](../phase-b/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`C-047`](../phase-c/c-047-integrate-evaluate-case-completion-with-the-command-completion-registry.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md)–[`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)
+**Dependencies:** [`B-009`](../phase-c/b-009-implement-deterministic-evaluate-case-completion-with-current-task-owner.md), [`C-047`](../phase-c/c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`D-045`](d-045-implement-record-evaluation-at-component-task-workflow-and-complete-case.md), [`D-046`](d-046-define-the-golden-case-dataset-format-for-state-inputs-documents-tasks-d.md), [`D-047`](d-047-select-and-record-the-first-production-domain-module-then-seed-its-golde.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** [`D-064`](d-064-run-and-record-the-phase-d-gate.md)

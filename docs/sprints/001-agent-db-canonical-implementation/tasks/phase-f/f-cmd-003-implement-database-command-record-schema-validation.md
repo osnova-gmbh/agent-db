@@ -15,7 +15,10 @@ dispatchable: true
 dependencies:
   - E-053
   - F-006
-  - F-012–F-015
+  - F-012
+  - F-013
+  - F-014
+  - F-015
 unlocks:
   - F-034
 parent: F-018
@@ -40,7 +43,7 @@ migrationSlot: null
 **Kind:** `command-leaf`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-014`](f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md), [`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-018`](f-018-implement-record-schema-validation-for-judge-only-authority.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  

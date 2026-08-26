@@ -15,7 +15,10 @@ dispatchable: true
 dependencies:
   - A-082
   - E-053
-  - F-017–F-020
+  - F-017
+  - F-018
+  - F-019
+  - F-020
 unlocks:
   - F-034
   - G-001
@@ -41,7 +44,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-018`](f-018-implement-record-schema-validation-for-judge-only-authority.md), [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-DEC-016`](f-dec-016-guard-resolved-decision-16-runtime-ddl-is-prohibited-governed-agent-prop.md), [`F-FR-036`](f-fr-036-trace-and-prove-fr-036-allow-agent-proposed-schema-changes-through-scrat.md), [`F-PRO-011`](f-pro-011-enforce-prohibition-11-agentdb-must-not-grant-ordinary-agents-direct-pro.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  

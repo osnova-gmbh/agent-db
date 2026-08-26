@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - A-083–A-085
+  - A-083
+  - A-084
+  - A-085
   - G-001
 unlocks:
   - G-012
@@ -39,7 +41,7 @@ migrationSlot: null
 **Kind:** `contract`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md), [`A-083`](../phase-a/a-083-implement-the-stable-error-envelope-with-code-safe-message-correlation-i.md)–[`A-085`](../phase-a/a-085-enforce-camelcase-http-json-rfc-3339-utc-additive-response-tolerance-and.md)
+**Dependencies:** [`A-083`](../phase-a/a-083-implement-the-stable-error-envelope-with-code-safe-message-correlation-i.md), [`A-084`](../phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md), [`A-085`](../phase-a/a-085-enforce-camelcase-http-json-rfc-3339-utc-additive-response-tolerance-and.md), [`G-001`](g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  

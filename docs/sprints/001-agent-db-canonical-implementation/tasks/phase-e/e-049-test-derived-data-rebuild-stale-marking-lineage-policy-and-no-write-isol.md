@@ -13,7 +13,10 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - E-031–E-034
+  - E-031
+  - E-032
+  - E-033
+  - E-034
   - E-053
 unlocks:
   - F-034
@@ -38,7 +41,7 @@ migrationSlot: null
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `test`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md)–[`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`E-032`](e-032-create-dataset-builds-with-watermark-lineage-status-freshness-error-and.md), [`E-033`](e-033-implement-rebuildable-process-mining-projections-from-canonical-events-a.md), [`E-034`](e-034-implement-case-task-agent-action-evaluation-metrics-and-quality-anomaly.md), [`E-053`](e-053-implement-capability-profile-acceptance-workflow.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  

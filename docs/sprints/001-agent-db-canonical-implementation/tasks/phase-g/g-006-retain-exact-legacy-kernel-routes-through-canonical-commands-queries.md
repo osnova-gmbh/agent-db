@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - G-003–G-005
+  - G-003
+  - G-004
+  - G-005
 unlocks:
   - G-007
   - G-008
@@ -43,7 +45,7 @@ migrationSlot: null
 **Kind:** `contract`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md)–[`G-005`](g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md)
+**Dependencies:** [`G-003`](g-003-implement-legacy-context-as-immutable-request-metadata-without-using-it.md), [`G-004`](g-004-implement-legacy-case-and-assignedagentids-projections-from-canonical-ca.md), [`G-005`](g-005-implement-legacy-queueitem-status-retry-projection-from-work-current-att.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-007`](g-007-map-legacy-logical-queue-name-to-authorized-internal-routing.md), [`G-008`](g-008-implement-hosted-ai-org-compatibility-facades-for-auth-shape-translation.md), [`G-009`](g-009-implement-constrained-legacy-check-batch-find-or-create-claim-release-co.md), [`G-010`](g-010-publish-support-horizons-replacements-release-notes-and-deprecation-tele.md), [`G-011`](g-011-refuse-to-advertise-old-non-token-queue-clients-as-safe-for-concurrent-w.md), [`G-012`](g-012-run-legacy-contract-tests-for-camelcase-cases-executions-read-only-batch.md), [`G-QA-001`](g-qa-001-verify-sdk-camelcase-payloads-round-trip-against-generated-openapi.md), [`G-QA-002`](g-qa-002-verify-datetimes-additive-fields-status-values-errors-and-idempotency-ar.md), [`G-QA-003`](g-qa-003-verify-legacy-cogit-clients-retain-documented-basic-case-execution-behav.md), [`G-QA-004`](g-qa-004-verify-legacy-cases-check-batch-remains-read-only-and-tenant-scoped.md), [`G-QA-005`](g-qa-005-verify-token-capable-clients-demonstrate-park-heartbeat-and-stale-attemp.md)  

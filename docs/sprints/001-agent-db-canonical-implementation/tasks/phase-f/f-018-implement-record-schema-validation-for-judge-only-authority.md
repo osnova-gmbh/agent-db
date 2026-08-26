@@ -15,7 +15,10 @@ dispatchable: false
 dependencies:
   - E-053
   - F-006
-  - F-012–F-015
+  - F-012
+  - F-013
+  - F-014
+  - F-015
 unlocks:
   - F-019
   - F-029
@@ -47,7 +50,7 @@ migrationSlot: null
 **Kind:** `integration`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-006`](f-006-create-schema-validation-runs-and-immutable-findings.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-014`](f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md), [`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`F-029`](f-029-add-schema-change-request-revision-validation-approval-routes.md), [`F-032`](f-032-test-immutable-revisions-operations-rebase-on-drift-and-concurrent-revis.md), [`F-CMD-004`](f-cmd-004-implement-database-command-approve-schema-revision.md), [`F-QA-005`](f-qa-005-verify-approved-immutable-revisions-alone-can-be-executed.md), [`F-QA-006`](f-qa-006-verify-base-schema-catalog-drift-invalidates-validation-and-approval-bef.md), [`F-QA-007`](f-qa-007-verify-concurrent-revisions-serialize-safely.md)  

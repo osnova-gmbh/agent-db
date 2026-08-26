@@ -13,7 +13,14 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - E-010–E-017
+  - E-010
+  - E-011
+  - E-012
+  - E-013
+  - E-014
+  - E-015
+  - E-016
+  - E-017
   - E-023
   - E-053
 unlocks:
@@ -39,7 +46,7 @@ migrationSlot: null
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `test`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md)–[`E-017`](e-017-build-the-contact-and-address-module-on-the-shared-foundation.md), [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-010`](e-010-implement-idempotent-install-module.md), [`E-011`](e-011-implement-upgrade-module-with-tenant-module-lock-and-immutable-checksums.md), [`E-012`](e-012-implement-policy-safe-disable-module.md), [`E-013`](e-013-add-module-lint-rules-for-typed-columns-pks-natural-keys-fks-tenant-keys.md), [`E-014`](e-014-add-read-contract-lint-rules-for-authorization-scope-keyset-pagination-b.md), [`E-015`](e-015-add-historical-version-strategy-validation-for-every-context-addressable.md), [`E-016`](e-016-build-the-shared-identity-party-organization-foundation-module.md), [`E-017`](e-017-build-the-contact-and-address-module-on-the-shared-foundation.md), [`E-023`](e-023-build-one-complete-procurement-or-service-operations-case-module.md), [`E-053`](e-053-implement-capability-profile-acceptance-workflow.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  

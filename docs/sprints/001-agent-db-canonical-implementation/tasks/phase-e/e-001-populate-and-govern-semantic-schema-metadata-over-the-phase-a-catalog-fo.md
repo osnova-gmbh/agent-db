@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - A-102–A-104
+  - A-102
+  - A-103
+  - A-104
 unlocks:
   - E-002
   - E-003
@@ -59,7 +61,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-102`](../phase-a/a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md)–[`A-104`](../phase-a/a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md)
+**Dependencies:** [`A-102`](../phase-a/a-102-create-tenant-bound-schema-catalog-roots-with-exact-module-and-schema-ve.md), [`A-103`](../phase-a/a-103-create-column-catalog-entries-and-schema-catalog-table-view-function-ent.md), [`A-104`](../phase-a/a-104-create-the-read-only-relationship-catalog-view-over-authoritative-govern.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-002`](e-002-populate-and-govern-column-semantic-metadata-over-the-phase-a-catalog-fo.md), [`E-003`](e-003-expose-relationship-catalog-event-type-catalog-signal-type-catalog-polic.md), [`E-004`](e-004-implement-schema-introspection-plus-reviewed-semantic-annotation-refresh.md), [`E-007`](e-007-create-immutable-reference-sets-and-reference-values-with-validity-prove.md), [`E-008`](e-008-implement-module-registry-lifecycle-and-installation-metadata-over-the-p.md), [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md), [`E-031`](e-031-create-derived-datasets-with-definition-tenant-classification-retention.md), [`E-DB-002`](e-db-002-implement-canonical-schema-object-reference-sets-versioned-controlled-vo.md), [`E-DB-003`](e-db-003-implement-canonical-schema-object-reference-values-versioned-controlled.md), [`E-DB-004`](e-db-004-implement-canonical-schema-object-ingestion-sources-authorized-source-co.md), [`E-DB-007`](e-db-007-implement-canonical-schema-object-derived-datasets-versioned-analytical.md), [`F-003`](../phase-f/f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`F-DB-001`](../phase-f/f-db-001-implement-canonical-schema-object-schema-change-requests-business-need-a.md), [`G-040`](../phase-g/g-040-implement-versioned-classification-retention-profile-lifecycle-commands.md)  

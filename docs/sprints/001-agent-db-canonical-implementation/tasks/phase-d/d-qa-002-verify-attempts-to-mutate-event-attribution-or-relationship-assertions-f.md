@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - A-072–A-074
+  - A-072
+  - A-073
+  - A-074
   - D-050
 unlocks:
   - D-064
@@ -34,7 +36,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-072`](../phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md)–[`A-074`](../phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)
+**Dependencies:** [`A-072`](../phase-a/a-072-create-immutable-event-objects-mutable-event-attribution-heads-and-effec.md), [`A-073`](../phase-a/a-073-implement-target-event-locking-and-correct-event-attribution.md), [`A-074`](../phase-a/a-074-create-append-only-event-relationships-with-provenance-confidence-observ.md), [`D-050`](d-050-implement-stream-hash-anchor-verification-commands.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** [`D-052`](d-052-test-immutable-event-attribution-relationship-mutation-denial-and-correc.md)  

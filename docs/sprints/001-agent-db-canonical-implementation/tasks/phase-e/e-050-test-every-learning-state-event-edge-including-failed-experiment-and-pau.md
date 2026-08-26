@@ -13,7 +13,10 @@ authority:
 executionMode: aggregate
 dispatchable: false
 dependencies:
-  - E-035–E-038
+  - E-035
+  - E-036
+  - E-037
+  - E-038
   - E-053
 unlocks:
   - F-034
@@ -38,7 +41,7 @@ migrationSlot: null
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `coordination`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](e-053-implement-capability-profile-acceptance-workflow.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  

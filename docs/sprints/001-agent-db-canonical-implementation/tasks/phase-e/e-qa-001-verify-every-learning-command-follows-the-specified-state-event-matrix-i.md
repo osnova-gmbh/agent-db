@@ -13,7 +13,10 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - E-035–E-038
+  - E-035
+  - E-036
+  - E-037
+  - E-038
   - E-053
 unlocks:
   - F-034
@@ -39,7 +42,7 @@ migrationSlot: null
 **Track:** Canonical acceptance: 33.8 Schema-governance tests  
 **Kind:** `acceptance-test`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md)–[`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-035`](e-035-create-object-backed-learnings-with-evidence-hypothesis-scope-proposal-p.md), [`E-036`](e-036-implement-propose-review-accept-reject-and-supersede-learning-commands.md), [`E-037`](e-037-implement-experiment-start-completion-failure-transitions.md), [`E-038`](e-038-implement-rollout-start-pause-resume-failure-and-completion-transitions.md), [`E-053`](e-053-implement-capability-profile-acceptance-workflow.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-050`](e-050-test-every-learning-state-event-edge-including-failed-experiment-and-pau.md)  

@@ -13,7 +13,11 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - A-094–A-098
+  - A-094
+  - A-095
+  - A-096
+  - A-097
+  - A-098
   - D-006
   - E-001
 unlocks:
@@ -39,7 +43,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-094`](../phase-a/a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md)–[`A-098`](../phase-a/a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`D-006`](../phase-d/d-006-implement-legal-hold-and-retention-overlays-without-rewriting-hashed-eve.md), [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
+**Dependencies:** [`A-094`](../phase-a/a-094-create-classification-profiles-with-tenant-ownership-stable-identity-sta.md), [`A-095`](../phase-a/a-095-create-immutable-classification-profile-versions-with-handling-residency.md), [`A-096`](../phase-a/a-096-create-retention-profiles-with-tenant-ownership-stable-identity-status-a.md), [`A-097`](../phase-a/a-097-create-immutable-retention-profile-versions-with-min-max-retention-legal.md), [`A-098`](../phase-a/a-098-bind-tenant-and-workspace-profile-version-references-after-profile-table.md), [`D-006`](../phase-d/d-006-implement-legal-hold-and-retention-overlays-without-rewriting-hashed-eve.md), [`E-001`](../phase-e/e-001-populate-and-govern-semantic-schema-metadata-over-the-phase-a-catalog-fo.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-043`](g-043-implement-optional-direct-sql-principal-mapping-to-security-barrier-view.md), [`G-045`](g-045-implement-encryption-in-transit-storage-encryption-envelope-key-recovery.md), [`G-046`](g-046-define-rpo-rto-retention-integrity-anchor-cadence-and-compliance-profile.md), [`G-052`](g-052-implement-independent-retention-schedules-for-events-artifacts-traces-ra.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md)  

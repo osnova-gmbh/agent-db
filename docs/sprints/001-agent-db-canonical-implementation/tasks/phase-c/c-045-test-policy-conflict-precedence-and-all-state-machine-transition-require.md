@@ -13,7 +13,11 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - C-032–C-036
+  - C-032
+  - C-033
+  - C-034
+  - C-035
+  - C-036
 unlocks:
   - C-048
 parent: null
@@ -32,7 +36,7 @@ migrationSlot: null
 **Kind:** `test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md)–[`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)
+**Dependencies:** [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md), [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md), [`C-034`](c-034-implement-state-machine-publication-and-deterministic-validation.md), [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md)
 **requiredLeaves:** []
 **gateMemberships:** ["C-048"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  
