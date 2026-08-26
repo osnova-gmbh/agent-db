@@ -142,6 +142,43 @@ test('isolated fixtures reject a dispatchable gate and a non-null Phase 0 stage'
   );
 });
 
+test('isolated fixtures reject completion cycles, bad profiles, and duplicate migration slots', () => {
+  const completion = isolated();
+  completion.tasks['A-002'].requiredLeaves.push('A-002');
+  completion.edges.push({ from: 'A-002', to: 'A-002', type: 'requiredLeaf' });
+  const completionResult = validateManifest(completion, isolatedAuthority);
+  assert.ok(
+    codes(completionResult).has('COMPLETION_CYCLE') || codes(completionResult).has('SELF_EDGE'),
+  );
+
+  const profile = isolated();
+  profile.tasks['A-001'].profile = 'missing-profile';
+  assert.ok(codes(validateManifest(profile, isolatedAuthority)).has('PROFILE_INVALID'));
+
+  const migration = isolated();
+  migration.tasks['A-001'].migrationSlot = 'core/000001';
+  migration.tasks['A-001'].resources = ['migration-sequence:core', 'migration-slot:core/000001'];
+  const sibling = structuredClone(migration.tasks['A-001']);
+  sibling.id = 'A-003';
+  sibling.source = 'fixtures/a-003.md';
+  sibling.gateMemberships = [];
+  sibling.unlocks = [];
+  migration.tasks['A-003'] = sibling;
+  assert.ok(codes(validateManifest(migration, isolatedAuthority)).has('MIGRATION_SLOT_DUPLICATE'));
+});
+
+test('isolated informational parents stay off the scheduling graph', () => {
+  const value = isolated();
+  value.tasks['A-001'].parent = 'A-002';
+  value.tasks['A-001'].parentScheduling = 'informational';
+  const result = validateManifest(value, isolatedAuthority);
+  assert.equal(
+    result.diagnostics.some((item) => item.code === 'MATERIALIZED_EDGE_MISSING'),
+    false,
+    JSON.stringify(result.diagnostics, null, 2),
+  );
+});
+
 test('cycle diagnostics include a concrete typed path and input is not mutated', () => {
   const value = copy();
   value.tasks['001A'].dependencies.push('001X');
