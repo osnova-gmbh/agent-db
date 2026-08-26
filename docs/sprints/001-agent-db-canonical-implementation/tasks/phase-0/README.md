@@ -17,6 +17,14 @@ App `actions: write`, and a passing dry-run evidence pack. Implementation
 dispatch remains disabled until a human sets `dispatchEnabled: true` after
 reviewing passing `001O` evidence.
 
+To finish `001N` live configuration, an `osnova-gmbh` owner must:
+
+1. Run `node scripts/sprint-dag/register-scheduler-app.mjs` while signed into
+   GitHub, confirm the App name, then install it on `osnova-gmbh/agent-db` only.
+2. On the existing `factory-workflows` App, add repository permission
+   **Actions: Read and write** and accept that request on the installation.
+   Do not reuse Factory credentials as the Scheduler App.
+
 Commit `9e20928` performed an early legacy-schema-to-`core` pass; `001A` later
 completed the authoritative normalization on the semantically settled tree.
 
