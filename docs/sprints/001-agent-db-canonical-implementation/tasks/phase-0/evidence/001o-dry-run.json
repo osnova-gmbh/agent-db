@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "evidencePath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001o-dry-run.json",
+  "dispatchLog": {
+    "path": "docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md",
+    "sha256": "66db8fcbecd59b27f4ce1fdf2dac23271842a499a8f6731d20b49794dafbcddd"
+  },
+  "capture": {
+    "testedDefaultBranchCommit": "6cd78a1b2393b896540db06c105edb8a40f3b819",
+    "completedAt": "2026-08-26T22:18:54Z",
+    "operator": "Codex repository factory",
+    "mode": "local-controller-fallback",
+    "schedulerRun": {
+      "id": null,
+      "attempt": null,
+      "url": null,
+      "limitation": "GitHub authentication and Scheduler App credentials unavailable"
+    }
+  },
+  "authority": {
+    "version": "1.1",
+    "checksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5"
+  },
+  "manifest": {
+    "sourceDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+    "fileSha256": "8b5ada232ffb24305f86e4992520ef78573c762c50b0104eb1a399b6dd6ec073"
+  },
+  "state": {
+    "blobSha256": "a3c16315b10de0ea29978be0a38dd9a9952aac435c728418e82f1393af9ae5e2",
+    "dispatchEnabled": false,
+    "liveEnablement": null
+  },
+  "trustedWorkflows": {
+    "schedulerSha256": "e648749c61f3ce51de3030cd49e8cb82c930e636a1f690fd5ce7b33fbc5decae",
+    "validationSha256": "0d6461baf83b02568deba62e80b292c06fd71f1f79203dc143a4a31103d451aa"
+  },
+  "protectionPreflight": {
+    "status": "unavailable",
+    "exitCode": 1,
+    "failure": "GitHub token is missing",
+    "digest": "77eb70b4efa0e04a8cec4de13865088d885bcff385ef3188bc1fb85838064ae4"
+  },
+  "counts": {
+    "tasks": 1089,
+    "edges": 5719,
+    "stages": 8,
+    "profiles": 19,
+    "gates": 8
+  },
+  "frontier": ["A-001"],
+  "selectedBatch": ["A-001"],
+  "blockedTaskCount": 1088,
+  "blockedReasonKinds": ["dependency", "required-leaf", "stage/profile-gate", "held-resource"],
+  "semanticClosure": {
+    "status": "passed",
+    "unresolvedActiveLegacyContractCount": 0,
+    "failureCodes": []
+  },
+  "completionAuthority": {
+    "factoryDoneAloneCompletes": false,
+    "trustedMergedPrChainCompletes": true,
+    "failedValidationCompletes": false
+  },
+  "snapshots": {
+    "state": {
+      "before": "fb508196fcebc242ee20fe5da1b658c124bbe027be7633b68c93d9aabc238e5b",
+      "after": "fb508196fcebc242ee20fe5da1b658c124bbe027be7633b68c93d9aabc238e5b"
+    },
+    "issues": {
+      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "availability": "unavailable:github-auth"
+    },
+    "adapterRuns": {
+      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "availability": "unavailable:github-auth"
+    },
+    "factoryRuns": {
+      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "availability": "unavailable:github-auth"
+    },
+    "pullRequestsAndAttestations": {
+      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
+      "availability": "unavailable:github-auth"
+    },
+    "reservations": {
+      "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "heldResources": {
+      "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "noSideEffects": true,
+  "noLocalSideEffects": true,
+  "remoteSideEffectsObserved": null,
+  "blockers": [
+    "GITHUB_AUTH_UNAVAILABLE",
+    "LIVE_PROTECTION_PREFLIGHT_UNAVAILABLE",
+    "LIVE_SCHEDULER_DRY_RUN_UNAVAILABLE",
+    "REMOTE_SIDE_EFFECT_SNAPSHOTS_UNAVAILABLE"
+  ],
+  "blockerCount": 4,
+  "verdict": "FAIL — DISPATCH BLOCKED"
+}
