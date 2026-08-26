@@ -40,6 +40,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ## Scope
 
+Resume accepts a nullable context-manifest link until Phase D. It must preserve the checkpoint's
+immutable provenance while rebuilding bounded context from current canonical case, task, object,
+policy, action, event, and authorization truth; it must never treat the historical context snapshot
+as current authority. `D-062` owns the full-resume proof for both absent and present manifests.
+
 ### In scope
 
 - Implement safe resume orchestration from checkpoint and current canonical truth.

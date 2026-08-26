@@ -1,4 +1,4 @@
-# C-041: Apply the fencing validator to every case/task/evidence/execution/wait/handoff/attention/action worker mutation
+# C-041: Apply fencing to every current Stage 4 worker mutation
 
 **Phase:** C — Long-running coordination
 **Track:** C.3 Checkpoints, resume, and Phase C verification
@@ -12,7 +12,9 @@
 
 ## Objective
 
-Apply the fencing validator to every case/task/evidence/execution/wait/handoff/attention/action worker mutation. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Apply the fencing validator to every current Stage 4 case, task, evidence-link, execution,
+wait, handoff, attention, decision, checkpoint, and attempt worker mutation. Action preparation
+and mutation are excluded and handed to Phase D, where the action contract exists.
 
 ## Why this ticket exists
 
@@ -77,13 +79,18 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Apply the fencing validator to every case/task/evidence/execution/wait/handoff/attention/action worker mutation.
+- Apply the fencing validator to every current Stage 4 case, task, evidence-link, execution, wait,
+  handoff, attention, decision, checkpoint, and attempt worker mutation.
+- Maintain an executable matrix crossing each command path with stale token, replaced attempt,
+  wrong tenant, wrong claimant, inactive status, pointer mismatch, and generation mismatch.
 - The focused validation needed to prove: A stale-token matrix proves no worker endpoint is omitted.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
 
 - Adjacent backlog tickets, even when they touch the same subsystem.
+- Action preparation or action mutation; Phase D owns that fencing integration and its provider
+  ambiguity tests.
 - New architecture, renamed identities, alternate lifecycles, or weakened invariants.
 - Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
 - Hand-written duplication of generated contracts or vendor-managed transport state.
@@ -101,7 +108,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 1. Read `§§11.5, 33.5` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
 3. Write a failing focused test or executable assertion for the acceptance behavior: A stale-token matrix proves no worker endpoint is omitted.
-4. Implement only this behavior: Apply the fencing validator to every case/task/evidence/execution/wait/handoff/attention/action worker mutation.
+4. Implement the complete Stage 4 decision/attempt-path fencing matrix; hand action mutation to
+   Phase D without creating an action implementation in Phase C.
 5. Place deterministic invariants in the lowest canonical enforcement layer; keep orchestration in the API/coordinator boundary assigned by the specification.
 6. Preserve expected-version, idempotency, tenant authorization, event/evidence, outbox/timer, and fencing behavior whenever the cited command changes state.
 7. Run the focused tests, then the owning package's lint, type-check, and related integration suite.
@@ -117,7 +125,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] A stale-token matrix proves no worker endpoint is omitted.
+- [ ] A stale-token matrix proves no current Stage 4 decision or attempt mutation path is omitted.
+- [ ] The Phase D handoff lists action preparation/mutation as excluded Stage 5 work.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

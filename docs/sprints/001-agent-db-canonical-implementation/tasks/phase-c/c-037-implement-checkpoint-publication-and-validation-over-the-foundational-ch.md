@@ -6,7 +6,7 @@
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-027`](../phase-a/a-027-implement-reusable-immutable-row-mutation-guards-owned-by-a-non-runtime.md), [`B-031`](../phase-b/b-031-create-object-backed-executions-with-exact-agent-runtime-model-policy-mo.md), [`B-081`](../phase-b/b-081-create-the-foundational-checkpoints-schema-required-for-atomic-park-and.md)  
-**Unlocks:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-CMD-002`](c-cmd-002-implement-database-command-create-checkpoint.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md)  
+**Unlocks:** [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md), [`C-047`](c-047-register-wait-communication-decision-attention-and-checkpoint-completion.md), [`C-CMD-002`](c-cmd-002-implement-database-command-create-checkpoint.md), [`C-QA-001`](c-qa-001-verify-a-six-month-virtual-time-case-waits-without-active-process-or-lea.md), [`D-062`](../phase-d/d-062-test-historical-query-projection-rebuild-decision-replay-and-execution-r.md)
 **Canonical source:** `§12.4`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
@@ -47,6 +47,11 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L1281:
 
 ## Scope
+
+The context-manifest reference is nullable through Stage 4 because the canonical advanced-context
+manifest is delivered in Phase D. A checkpoint without that link still preserves immutable source,
+execution, attempt, cursor, compatibility, state-hash, and effect provenance. Completion requires
+the Phase D full-resume proof in `D-062`, including both null and populated manifest cases.
 
 ### In scope
 
