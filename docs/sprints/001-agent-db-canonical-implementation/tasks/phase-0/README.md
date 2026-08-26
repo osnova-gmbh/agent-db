@@ -11,9 +11,9 @@ scheduler before dispatching any implementation ticket.
 **Optional:** 0
 
 This file is the authoritative Phase 0 registry and dependency order. The
-settled semantic and cleanup sequence through `001X` is complete. `001E` is
-the sole ready ticket; `001F` and `001G` are blocked on it, and `001I`–`001O`
-remain blocked by their declared dependency chains.
+settled semantic, cleanup, metadata, and baseline sequence through `001I` is
+complete. `001J` is the sole ready ticket; `001K`–`001O` remain blocked by
+their declared dependency chains, and implementation dispatch remains blocked.
 
 Commit `9e20928` performed an early legacy-schema-to-`core` pass; `001A` later
 completed the authoritative normalization on the semantically settled tree.
@@ -27,12 +27,12 @@ completed the authoritative normalization on the semantically settled tree.
 | 001B   | [`001b-fix-normative-source-link-and-broken-markdown-links.md`](001b-fix-normative-source-link-and-broken-markdown-links.md)                           | no       | 001P                                                                   | completed      |
 | 001C   | [`001c-replace-schema-versions-references-with-normative-table-names.md`](001c-replace-schema-versions-references-with-normative-table-names.md)       | no       | 001A, 001W                                                             | completed      |
 | 001D   | [`001d-fix-phase-inversion-and-materialize-gate-membership.md`](001d-fix-phase-inversion-and-materialize-gate-membership.md)                           | no       | 001C, 001T, 001W                                                       | completed      |
-| 001E   | [`001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md`](001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md)                   | no       | 001X                                                                   | ready          |
-| 001F   | [`001f-expand-unicode-range-dependencies-into-explicit-arrays.md`](001f-expand-unicode-range-dependencies-into-explicit-arrays.md)                     | no       | 001E                                                                   | blocked        |
-| 001G   | [`001g-add-resource-lock-declarations-to-task-frontmatter.md`](001g-add-resource-lock-declarations-to-task-frontmatter.md)                             | no       | 001E, 001X                                                             | blocked        |
+| 001E   | [`001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md`](001e-add-machine-readable-yaml-frontmatter-to-all-task-files.md)                   | no       | 001X                                                                   | completed      |
+| 001F   | [`001f-expand-unicode-range-dependencies-into-explicit-arrays.md`](001f-expand-unicode-range-dependencies-into-explicit-arrays.md)                     | no       | 001E                                                                   | completed      |
+| 001G   | [`001g-add-resource-lock-declarations-to-task-frontmatter.md`](001g-add-resource-lock-declarations-to-task-frontmatter.md)                             | no       | 001E, 001X                                                             | completed      |
 | 001H   | [`001h-reconcile-sprint-013-readme-with-current-repo-state.md`](001h-reconcile-sprint-013-readme-with-current-repo-state.md)                           | no       | —                                                                      | completed      |
-| 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001B, 001E, 001F, 001G, 001H, 001X                                     | blocked        |
-| 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | blocked        |
+| 001I   | [`001i-commit-sprint-001-tree-to-repository.md`](001i-commit-sprint-001-tree-to-repository.md)                                                         | no       | 001B, 001E, 001F, 001G, 001H, 001X                                     | completed      |
+| 001J   | [`001j-implement-task-manifest-compiler.md`](001j-implement-task-manifest-compiler.md)                                                                 | no       | 001I, 001E, 001F, 001G                                                 | ready          |
 | 001K   | [`001k-implement-dag-graph-validator.md`](001k-implement-dag-graph-validator.md)                                                                       | no       | 001J                                                                   | blocked        |
 | 001L   | [`001l-implement-scheduler-workflow.md`](001l-implement-scheduler-workflow.md)                                                                         | no       | 001I, 001J, 001K                                                       | blocked        |
 | 001M   | [`001m-implement-worker-workflow.md`](001m-implement-worker-workflow.md)                                                                               | no       | 001L                                                                   | blocked        |
@@ -68,7 +68,7 @@ mandatory `001N`.
 authoritative order is:
 
 1. **Completed authority:** `001P`, followed by completed `001B`.
-2. **Current ready work:** independent `001H`, plus `001Q` after completed
+2. **Completed early work:** independent `001H`, plus `001Q` after completed
    `001P`.
 3. **Identity regeneration:** `001R` and `001S` after `001Q`; they may run in
    parallel only under their disjoint write sets.
@@ -86,10 +86,10 @@ authoritative order is:
 13. **Machine-readable metadata:** `001E` after `001X`.
 14. **Dependency and lock metadata:** `001F` after `001E`; `001G` after
     `001E` and `001X`. `001F` and `001G` may run in parallel after `001E`.
-15. **Authoritative baseline:** `001I` after completed `001B`, plus `001E`,
-    `001F`, `001G`, `001H`, and `001X`.
-16. **Compiler and validator:** `001J` after `001I`, `001E`, `001F`, and
-    `001G`; then `001K` after `001J`.
+15. **Completed authoritative baseline:** `001I` after completed `001B`, plus
+    `001E`, `001F`, `001G`, `001H`, and `001X`.
+16. **Current compiler and validator work:** ready `001J` after `001I`, `001E`,
+    `001F`, and `001G`; then `001K` after `001J`.
 17. **Scheduler and worker:** `001L` after `001I`, `001J`, and `001K`; then
     `001M` after `001L`, followed by mandatory `001N`.
 18. **Dispatch gate:** `001O` after `001L`, `001M`, `001N`, `001X`, and the
