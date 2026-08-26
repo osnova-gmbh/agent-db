@@ -1,98 +1,41 @@
-# F-PRO-011: Enforce prohibition 11: AgentDb must not grant ordinary agents direct protected-table DML or runtime DDL
+# B-PRO-011: Enforce PRO-011 — AgentDb must not let generic object grants target run objects or maintain a gateway run ACL
 
-**Phase:** F — Governed evolution  
-**Track:** Design prohibitions  
-**Kind:** `architecture-test`  
-**Optional:** `no`  
-**Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-029`](f-029-add-schema-change-request-revision-validation-approval-routes.md)  
-**Unlocks:** [`G-067`](../phase-g/g-067-add-automated-architecture-tests-for-every-design-prohibition.md)  
-**Canonical source:** `§37 prohibition 11`; canonical lines 3788–3788  
-**Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`G-067`](../phase-g/g-067-add-automated-architecture-tests-for-every-design-prohibition.md)
+**Phase:** Canonical Stage 2 trace
+**Kind:** `executable-trace`
+**Optional:** `no`
+**Status:** `ready when dependencies are complete`
+**Stage policy:** `agentdb-stage-policy/1.0.0`
+**Canonical stage:** `2`
+**Profile:** `baseline`
+**Gate:** `B-083`
+**Dependencies:** [`A-053`](../phase-a/a-053-create-stable-capabilities-and-scoped-capability-grants.md), [`B-083`](../phase-b/b-083-run-and-record-the-phase-b-gate.md)
+**Canonical source:** AgentDb specification `1.1`, `§37`, `PRO-011`
 
-## Objective
+## Canonical obligation
 
-Enforce prohibition 11: AgentDb must not grant ordinary agents direct protected-table DML or runtime DDL. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+> AgentDb must not let generic object grants target run objects or maintain a gateway run ACL
 
-## Why this ticket exists
+## Executable evidence
 
-This is one leaf-sized part of the canonical AgentDb implementation. It must preserve the distinction between canonical state, immutable history, transport state, runtime execution, and external effects. The canonical specification remains authoritative if this ticket is ambiguous.
+The owning package must expose a focused automated test through the public command, query, migration, or contract boundary established by `A-053`. Record the test path, fixture IDs, durable rows/events, returned result or error, and the completed `B-083` result. A prose assertion, skipped test, missing artifact, or evidence that contradicts specification 1.1 fails this trace.
 
-## Canonical detail
+## Required cases
 
-This bounded excerpt is included so a low-context agent can execute the ticket without guessing. It is convenience text, not a replacement for the cited canonical source.
+- Prove the smallest authorized happy path and its durable evidence.
+- Prove the unauthorized or invalid-state path fails closed without forbidden rows, events, disclosure, or external effects.
+- Exercise retry/idempotency and, where the clause admits races, a deterministic concurrent or stale-writer case.
+- Exercise recovery after rollback/restart where the obligation changes durable state.
 
-> L3788: - grant ordinary agents direct protected-table DML or runtime DDL;
+## Validation
 
-## Scope
+Run from the repository root (PowerShell or any shell with Node.js):
 
-### In scope
+```powershell
+node -e "const fs=require('node:fs');if(!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-f/f-pro-011-enforce-prohibition-11-agentdb-must-not-grant-ordinary-agents-direct-pro.md')||!fs.existsSync('docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-083-run-and-record-the-phase-b-gate.md'))process.exit(1)"
+```
 
-- Enforce prohibition 11: AgentDb must not grant ordinary agents direct protected-table DML or runtime DDL.
-- The focused validation needed to prove: An automated architecture, migration, permission, contract, or integration test fails if AgentDb would grant ordinary agents direct protected-table DML or runtime DDL.
-- Only the schema, command, adapter, contract, test, or operational artifact directly named here.
+Then run the focused test named in the handoff and the `B-083` gate. The trace fails if either command is absent, nonzero, skipped, or does not assert the canonical obligation.
 
-### Out of scope
+## Handoff
 
-- Adjacent backlog tickets, even when they touch the same subsystem.
-- New architecture, renamed identities, alternate lifecycles, or weakened invariants.
-- Broad cleanup, framework migration, speculative abstraction, or compatibility work not required by this ticket.
-- Hand-written duplication of generated contracts or vendor-managed transport state.
-
-## Expected artifacts
-
-Exact paths are determined by the package boundaries created in `A-001`; do not invent a second layout.
-
-- One focused automated test file or one narrowly scoped case in the owning suite.
-- Minimal fixtures that expose the exact positive and negative behavior.
-- Recorded test command and result in the task handoff.
-
-## Implementation steps
-
-1. Read `§37 prohibition 11` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
-2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Translate this exact statement into one focused test: An automated architecture, migration, permission, contract, or integration test fails if AgentDb would grant ordinary agents direct protected-table DML or runtime DDL.
-4. Create the smallest valid fixture that proves the positive control before exercising the failure or edge case.
-5. Run the behavior through the public command/query/adapter boundary and the least-privileged role named by the specification.
-6. Assert durable database state, immutable events/evidence, returned error/result, and absence of forbidden side effects.
-7. Where the statement concerns concurrency, crash, retry, fencing, or restart, inject the boundary explicitly and repeat the test deterministically.
-8. Review the final diff against the non-goals and remove unrelated refactors, placeholders, skipped tests, and duplicated authority.
-9. Write the handoff evidence listed below so the next dependent ticket can consume the result without rediscovery.
-
-## Required test cases
-
-- [ ] Exact canonical assertion: An automated architecture, migration, permission, contract, or integration test fails if AgentDb would grant ordinary agents direct protected-table DML or runtime DDL.
-- [ ] A control fixture proving the test harness can observe the relevant state, error, event, or side effect.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
-- [ ] Generated contract round-trip and drift check.
-
-## Acceptance criteria
-
-- [ ] An automated architecture, migration, permission, contract, or integration test fails if AgentDb would grant ordinary agents direct protected-table DML or runtime DDL.
-- [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
-- [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
-- [ ] The owning package's lint and type-check pass.
-- [ ] No unrelated files, speculative abstractions, placeholders, skipped tests, or competing sources of truth were introduced.
-
-## Parallelization and file ownership
-
-- This ticket may run in parallel once its dependencies are complete.
-- Before editing, claim the smallest owning migration/module/route/test files in the coordination system.
-- Do not run in parallel with another ticket editing the same migration, generated contract source, state-machine definition, or golden fixture.
-- Prefer adding a new focused migration/test file over editing a broad shared file.
-
-## Validation and handoff
-
-The implementing agent must leave:
-
-1. exact files changed;
-2. migration or contract identifiers added;
-3. focused test commands and results;
-4. lint/type-check commands and results;
-5. generated-artifact drift result when applicable;
-6. security/concurrency/idempotency cases exercised;
-7. any remaining risk or explicitly blocked dependent ticket.
-
-A handoff without executable evidence is incomplete.
+Record exact implementation and test paths, commands and exit codes, positive/negative/concurrency/idempotency/recovery results, and any blocking contradiction for 001V/001X. Assignment rationale: Specification 1.1 PRO-011 is principally delivered in Stage 2; the phase directory is only storage.
