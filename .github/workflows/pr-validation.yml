@@ -50,8 +50,10 @@ jobs:
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
           cp scripts/factory/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
+          cp docs/sprints/001-agent-db-canonical-implementation/state.json \
+            "$RUNNER_TEMP/sprint-001-state-before.json" 2>/dev/null || true
 
-      - name: Classify factory candidate
+      - name: Classify attested candidate
         id: provenance
         env:
           REPO: ${{ github.repository }}
@@ -60,14 +62,33 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           FACTORY_APP_BOT: ${{ vars.FACTORY_APP_SLUG }}[bot]
+          SCHEDULER_APP_BOT: ${{ vars.SCHEDULER_APP_SLUG }}[bot]
         run: |
           set -euo pipefail
           echo "factory=false" >> "$GITHUB_OUTPUT"
+          echo "scheduler=false" >> "$GITHUB_OUTPUT"
           echo "trusted=false" >> "$GITHUB_OUTPUT"
+          if [[ "$HEAD_REF" == sprint-001/state-* ]]; then
+            if [ "$HEAD_REPO" != "$REPO" ] || [ "$PR_AUTHOR" != "$SCHEDULER_APP_BOT" ]; then
+              echo "::error::A state branch is not an attested Scheduler App pull request"
+              exit 1
+            fi
+            if ! [[ "$HEAD_REF" =~ ^sprint-001/state-([1-9][0-9]*)-([1-9][0-9]*)$ ]]; then
+              echo "::error::Scheduler branch name is malformed"
+              exit 1
+            fi
+            {
+              echo "scheduler=true"
+              echo "run_id=${BASH_REMATCH[1]}"
+              echo "run_attempt=${BASH_REMATCH[2]}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$HEAD_REF" != codex/issue-* ]]; then
             if [ "$PR_AUTHOR" = "github-actions[bot]" ] || \
-              [ "$PR_AUTHOR" = "$FACTORY_APP_BOT" ]; then
-              echo "::error::Bot-authored pull requests require factory attestation"
+              [ "$PR_AUTHOR" = "$FACTORY_APP_BOT" ] || \
+              [ "$PR_AUTHOR" = "$SCHEDULER_APP_BOT" ]; then
+              echo "::error::Bot-authored pull requests require factory attestation or the matching Scheduler attestation"
               exit 1
             fi
             if [ "$HEAD_REPO" = "$REPO" ] && \
@@ -94,6 +115,16 @@ jobs:
             echo "run_id=$run_id"
             echo "run_attempt=$run_attempt"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Download immutable scheduler attestation
+        if: steps.provenance.outputs.scheduler == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: sprint-001-state-attestation-${{ steps.provenance.outputs.run_id }}-${{ steps.provenance.outputs.run_attempt }}
+          path: .factory/scheduler-attestation
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.provenance.outputs.run_id }}
 
       - name: Download immutable factory attestation
         if: steps.provenance.outputs.factory == 'true'
@@ -173,6 +204,72 @@ jobs:
             --no-renames \
             > .factory/change.patch
           git apply --index --binary .factory/change.patch
+
+      - name: Verify Scheduler state-only transition
+        if: steps.provenance.outputs.scheduler == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ steps.provenance.outputs.run_id }}
+          RUN_ATTEMPT: ${{ steps.provenance.outputs.run_attempt }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          SCHEDULER_APP_BOT: ${{ vars.SCHEDULER_APP_SLUG }}[bot]
+        run: |
+          set -euo pipefail
+          state_path="docs/sprints/001-agent-db-canonical-implementation/state.json"
+          attestation=".factory/scheduler-attestation/attestation.json"
+          test "$PR_AUTHOR" = "$SCHEDULER_APP_BOT"
+          test -f "$attestation"
+          mapfile -t changed < <(git diff-tree --no-commit-id --name-only -r "$BASE_SHA" "$HEAD_SHA")
+          test "${#changed[@]}" -eq 1
+          test "${changed[0]}" = "$state_path"
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$HEAD_SHA")" = "M${TAB:-$'\t'}${state_path}"
+          test "$(git ls-tree "$BASE_SHA" "$state_path" | awk '{print $1, $2}')" = "100644 blob"
+          test "$(git ls-tree "$HEAD_SHA" "$state_path" | awk '{print $1, $2}')" = "100644 blob"
+          test -f "$state_path"
+          test ! -L "$state_path"
+          run_json="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT")"
+          jq -e --arg attempt "$RUN_ATTEMPT" --arg branch "$DEFAULT_BRANCH" '
+            .path == ".github/workflows/sprint-001-scheduler.yml" and
+            (.run_attempt | tostring) == $attempt and .head_branch == $branch
+          ' <<<"$run_json" > /dev/null
+          workflow_sha="$(jq -r .head_sha <<<"$run_json")"
+          before_digest="$(sha256sum "$RUNNER_TEMP/sprint-001-state-before.json" | cut -d' ' -f1)"
+          after_digest="$(sha256sum "$state_path" | cut -d' ' -f1)"
+          manifest_digest="$(jq -r .sourceDigest docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json)"
+          transition_digest="$(printf '%s\n%s\n%s\n' "$before_digest" "$after_digest" "$manifest_digest" | sha256sum | cut -d' ' -f1)"
+          jq -e \
+            --arg repo "$REPO" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" \
+            --arg workflow "$workflow_sha" --arg base "$BASE_SHA" --arg head "$HEAD_SHA" \
+            --arg path "$state_path" --arg before "$before_digest" --arg after "$after_digest" \
+            --arg manifest "$manifest_digest" --arg transition "$transition_digest" '
+              .schemaVersion == 1 and .repository == $repo and .run == $run and
+              .attempt == $attempt and .workflow == $workflow and .base == $base and
+              .head == $head and .statePath == $path and .stateBefore == $before and
+              .stateAfter == $after and .manifestDigest == $manifest and
+              .transitionDigest == $transition
+            ' "$attestation" > /dev/null
+          source_event="$(jq -r .event <<<"$run_json")"
+          source_actor="$(jq -r .actor.login <<<"$run_json")"
+          authorized=false
+          if [ "$source_event" = "workflow_dispatch" ]; then
+            permission="$(gh api "repos/$REPO/collaborators/$source_actor/permission" --jq .permission)"
+            [[ "$permission" =~ ^(admin|maintain|write)$ ]] && authorized=true
+          fi
+          SOURCE_EVENT="$source_event" AUTHORIZED="$authorized" node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          import { validateTransition } from './scripts/sprint-dag/scheduler.mjs';
+          const manifest = JSON.parse(await readFile('docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json'));
+          const before = JSON.parse(await readFile(`${process.env.RUNNER_TEMP}/sprint-001-state-before.json`));
+          const after = JSON.parse(await readFile('docs/sprints/001-agent-db-canonical-implementation/state.json'));
+          validateTransition(before, after, manifest, {
+            eventName: process.env.SOURCE_EVENT,
+            authorizedHuman: process.env.AUTHORIZED === 'true',
+          });
+          NODE
 
       - name: Prepare audited candidate dependencies
         env:
