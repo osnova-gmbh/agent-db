@@ -87,6 +87,59 @@ for (const [name, mutate, code] of cases) {
   });
 }
 
+const isolated = () => structuredClone(fixture);
+const isolatedAuthority = {
+  canonicalSpecification: { version: 'fixture', sha256: 'fixture-checksum' },
+};
+
+test('isolated fixtures reject stage inversion, empty required leaves, and reversed membership', () => {
+  const inverted = isolated();
+  inverted.tasks['A-001'].stage = 1;
+  inverted.edges.push({ from: 'A-002', to: 'A-001', type: 'dependency' });
+  inverted.tasks['A-001'].dependencies.push('A-002');
+  const inversion = validateManifest(inverted, isolatedAuthority);
+  assert.ok(codes(inversion).has('STAGE_INVERSION'));
+
+  const emptyLeaves = isolated();
+  emptyLeaves.tasks['A-002'].requiredLeaves = [];
+  emptyLeaves.gates['A-002'].requiredLeaves = [];
+  emptyLeaves.edges = emptyLeaves.edges.filter((edge) => edge.type !== 'requiredLeaf');
+  assert.ok(codes(validateManifest(emptyLeaves, isolatedAuthority)).has('REQUIRED_LEAVES_EMPTY'));
+
+  const reversed = isolated();
+  reversed.edges = reversed.edges.map((edge) =>
+    edge.type === 'gateMembership' ? { from: edge.to, to: edge.from, type: edge.type } : edge,
+  );
+  assert.ok(
+    codes(validateManifest(reversed, isolatedAuthority)).has('MATERIALIZED_EDGE_UNEXPECTED') ||
+      codes(validateManifest(reversed, isolatedAuthority)).has('GATE_MEMBERSHIP_MISMATCH'),
+  );
+});
+
+test('isolated fixtures reject a dispatchable gate and a non-null Phase 0 stage', () => {
+  const dispatchableGate = isolated();
+  dispatchableGate.tasks['A-002'].dispatchable = true;
+  dispatchableGate.gates['A-002'].dispatchable = true;
+  assert.ok(codes(validateManifest(dispatchableGate, isolatedAuthority)).has('DERIVED_NODE_DISPATCHABLE'));
+
+  const phaseZero = isolated();
+  phaseZero.tasks['001A'] = {
+    ...phaseZero.tasks['A-001'],
+    id: '001A',
+    phase: '0',
+    stage: 0,
+    profile: 'control-plane',
+    controlPlane: true,
+    dispatchable: false,
+    source: 'fixtures/001a.md',
+    gateMemberships: [],
+    unlocks: [],
+  };
+  assert.ok(
+    codes(validateManifest(phaseZero, isolatedAuthority)).has('PHASE_ZERO_CLASSIFICATION_INVALID'),
+  );
+});
+
 test('cycle diagnostics include a concrete typed path and input is not mutated', () => {
   const value = copy();
   value.tasks['001A'].dependencies.push('001X');
