@@ -47,10 +47,9 @@ Stage 6. The ticket body defers final semantics to `001W`. `001W` then edited
 
 - [ ] `rg -c 'fr-065' docs/sprints/001-agent-db-canonical-implementation/tasks/`
       returns exactly **one** file.
-- [ ] The `001U` sequence validator passes:
-      `powershell
-    node --input-type=module -e "<001U sequence script from ticket>"
-    `
+- [ ] The `001U` sequence validator from
+      `001u-regenerate-requirements-decisions-prohibitions-acceptance-traces.md`
+      reports exact FR/NFR/DEC/PRO sequences of 65/17/31/30.
 - [ ] The `001V` validator passes at the resulting commit (requires updated
       checksums in the `001V-E` and aggregate evidence).
 - [ ] `G-063` still links `G-FR-065` (unchanged).
