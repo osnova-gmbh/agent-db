@@ -116,7 +116,7 @@ not redefine ticket identities, stages, profiles, or gates.
 
 ## Execution policy
 
-`001O` has not yet produced a passing live dry-run pack. The intended first
-implementation frontier is `{A-001}`. Live dispatch stays disabled
-(`dispatchEnabled: false`) until that evidence passes and a human enablement
-PR reviews it. Do not dispatch Phase A+ from this registry.
+Live scheduler dry-run `33022032787` reported exactly `{A-001}` with no side
+effects. `001O` still cannot pass while the Scheduler App is missing and
+protection preflight fails. Live dispatch stays disabled
+(`dispatchEnabled: false`). Do not dispatch Phase A+ from this registry.
