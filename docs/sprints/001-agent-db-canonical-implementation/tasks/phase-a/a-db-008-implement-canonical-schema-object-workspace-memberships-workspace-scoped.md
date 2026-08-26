@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000012
+migrationSlot: core/000012
 ---
 
 # A-DB-008: Implement canonical schema object `workspace_memberships`: Workspace-scoped role

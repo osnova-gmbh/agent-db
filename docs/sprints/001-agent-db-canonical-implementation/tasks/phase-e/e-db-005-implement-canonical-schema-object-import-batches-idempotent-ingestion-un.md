@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000094
+migrationSlot: core/000094
 ---
 
 # E-DB-005: Implement canonical schema object `import_batches`: Idempotent ingestion units

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000047
+migrationSlot: core/000047
 ---
 
 # B-DB-019: Implement canonical schema object `sessions`: Optional conversational continuity

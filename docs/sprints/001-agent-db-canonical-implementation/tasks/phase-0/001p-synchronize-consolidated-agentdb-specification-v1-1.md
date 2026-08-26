@@ -21,7 +21,9 @@ parent: null
 parentScheduling: none
 requiredLeaves: []
 gateMemberships: []
-resources: []
+resources:
+  - manifest:normative
+  - normative:canonical-spec
 migrationSlot: null
 ---
 

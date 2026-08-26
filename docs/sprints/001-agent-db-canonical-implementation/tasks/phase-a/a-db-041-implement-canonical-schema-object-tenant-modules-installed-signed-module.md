@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000036
+migrationSlot: core/000036
 ---
 
 # A-DB-041: Implement canonical schema object `tenant_modules`: Installed signed modules

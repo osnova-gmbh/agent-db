@@ -49,8 +49,10 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000004
+migrationSlot: core/000004
 ---
 
 # A-082: Create the API command/query transaction wrapper around authentication, `begin_request`, authorization, command execution, and commit

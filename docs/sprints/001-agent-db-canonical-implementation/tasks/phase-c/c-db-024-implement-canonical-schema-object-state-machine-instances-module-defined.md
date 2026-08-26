@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000074
+migrationSlot: core/000074
 ---
 
 # C-DB-024: Implement canonical schema object `state_machine_instances`: Module-defined current projections when needed

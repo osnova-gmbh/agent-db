@@ -34,8 +34,10 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000003
+migrationSlot: core/000003
 ---
 
 # A-024: Create a forced-RLS policy template with both `USING` and `WITH CHECK`

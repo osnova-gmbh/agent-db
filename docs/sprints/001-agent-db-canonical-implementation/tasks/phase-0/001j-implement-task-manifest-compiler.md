@@ -24,7 +24,8 @@ parent: null
 parentScheduling: none
 requiredLeaves: []
 gateMemberships: []
-resources: []
+resources:
+  - manifest:sprint
 migrationSlot: null
 ---
 

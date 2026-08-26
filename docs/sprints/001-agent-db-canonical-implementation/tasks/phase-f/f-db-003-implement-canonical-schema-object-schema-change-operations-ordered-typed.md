@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000100
+migrationSlot: core/000100
 ---
 
 # F-DB-003: Implement canonical schema object `schema_change_operations`: Ordered typed operations

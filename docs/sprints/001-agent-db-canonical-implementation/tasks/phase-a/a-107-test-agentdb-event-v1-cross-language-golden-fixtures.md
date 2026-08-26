@@ -40,7 +40,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
+resources:
+  - fixture:event-encoding
 migrationSlot: null
 ---
 

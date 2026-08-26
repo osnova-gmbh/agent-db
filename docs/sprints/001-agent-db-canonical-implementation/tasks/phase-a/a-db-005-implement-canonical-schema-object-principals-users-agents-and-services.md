@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000009
+migrationSlot: core/000009
 ---
 
 # A-DB-005: Implement canonical schema object `principals`: Users, agents, and services

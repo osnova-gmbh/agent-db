@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000022
+migrationSlot: core/000022
 ---
 
 # A-DB-021: Implement canonical schema object `object_relationship_types`: Allowed relationship semantics

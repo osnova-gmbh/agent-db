@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000052
+migrationSlot: core/000052
 ---
 
 # C-DB-002: Implement canonical schema object `timers`: Durable one-time wakeups

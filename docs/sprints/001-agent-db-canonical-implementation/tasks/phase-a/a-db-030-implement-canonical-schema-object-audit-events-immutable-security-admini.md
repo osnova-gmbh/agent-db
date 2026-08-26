@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000025
+migrationSlot: core/000025
 ---
 
 # A-DB-030: Implement canonical schema object `audit_events`: Immutable security/administration ledger

@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000073
+migrationSlot: core/000073
 ---
 
 # C-DB-023: Implement canonical schema object `state_machine_bindings`: Subject lifecycle selection

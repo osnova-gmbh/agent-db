@@ -21,7 +21,8 @@ parent: null
 parentScheduling: none
 requiredLeaves: []
 gateMemberships: []
-resources: []
+resources:
+  - workflow:sprint-task-worker
 migrationSlot: null
 ---
 

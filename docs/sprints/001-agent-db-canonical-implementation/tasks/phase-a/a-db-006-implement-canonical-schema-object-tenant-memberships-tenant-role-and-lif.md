@@ -23,8 +23,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000010
+migrationSlot: core/000010
 ---
 
 # A-DB-006: Implement canonical schema object `tenant_memberships`: Tenant role and lifecycle

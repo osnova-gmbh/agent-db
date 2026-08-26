@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000020
+migrationSlot: core/000020
 ---
 
 # A-DB-019: Implement stable `object_types` and immutable `object_type_versions`

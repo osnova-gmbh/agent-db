@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000015
+migrationSlot: core/000015
 ---
 
 # A-DB-013: Implement canonical schema object `resource_refs`: External-to-canonical identity mapping

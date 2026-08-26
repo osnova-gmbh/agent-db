@@ -25,7 +25,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
+resources:
+  - seed:baseline-module-catalog
 migrationSlot: null
 ---
 

@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000053
+migrationSlot: core/000053
 ---
 
 # C-DB-003: Implement canonical schema object `communications`: Structured inbound/outbound case history

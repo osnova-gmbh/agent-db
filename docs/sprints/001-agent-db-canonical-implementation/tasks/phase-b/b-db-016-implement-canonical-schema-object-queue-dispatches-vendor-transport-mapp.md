@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000044
+migrationSlot: core/000044
 ---
 
 # B-DB-016: Implement canonical schema object `queue_dispatches`: Vendor transport mappings

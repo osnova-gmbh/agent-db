@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-111
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000041
+migrationSlot: core/000041
 ---
 
 # B-DB-010: Implement canonical schema object `model_calls`: Normalized model-call projection

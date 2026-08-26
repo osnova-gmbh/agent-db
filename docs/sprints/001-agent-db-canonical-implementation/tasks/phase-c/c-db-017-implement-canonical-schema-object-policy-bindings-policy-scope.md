@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000067
+migrationSlot: core/000067
 ---
 
 # C-DB-017: Implement canonical schema object `policy_bindings`: Policy scope

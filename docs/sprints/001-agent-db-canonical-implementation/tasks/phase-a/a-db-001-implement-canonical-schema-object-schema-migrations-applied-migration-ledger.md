@@ -24,8 +24,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000005
+migrationSlot: core/000005
 ---
 
 # A-DB-001: Implement canonical schema object `schema_migrations`

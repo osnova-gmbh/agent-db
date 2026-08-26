@@ -23,7 +23,8 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-091
-resources: []
+resources:
+  - lockfile:pnpm
 migrationSlot: null
 ---
 

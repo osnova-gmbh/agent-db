@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000072
+migrationSlot: core/000072
 ---
 
 # C-DB-022: Implement canonical schema object `state_machine_transitions`: Allowed guarded transitions

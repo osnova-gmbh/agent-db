@@ -23,8 +23,10 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - A-091
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000001
+migrationSlot: core/000001
 ---
 
 # A-015: Create the `core`, `pgboss`, trusted support, and empty derived namespace ownership boundaries

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000068
+migrationSlot: core/000068
 ---
 
 # C-DB-018: Implement canonical schema object `policy_evaluations`: Reproducible deterministic results

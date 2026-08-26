@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000030
+migrationSlot: core/000030
 ---
 
 # A-DB-035: Implement canonical schema object `inbox_messages`: Inbound deduplication

@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000064
+migrationSlot: core/000064
 ---
 
 # C-DB-014: Implement canonical schema object `preference_bindings`: Preference scope

@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000101
+migrationSlot: core/000101
 ---
 
 # F-DB-004: Implement canonical schema object `schema_validation_runs`: Judge/test results

@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000007
+migrationSlot: core/000007
 ---
 
 # A-DB-003: Implement canonical schema object `organizations`: Business hierarchy inside a tenant

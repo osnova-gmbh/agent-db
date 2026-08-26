@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000063
+migrationSlot: core/000063
 ---
 
 # C-DB-013: Implement canonical schema object `preferences`: Soft versioned guidance

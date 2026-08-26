@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - B-083
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000043
+migrationSlot: core/000043
 ---
 
 # B-DB-015: Implement canonical schema object `work_items`: Semantic dispatchable work

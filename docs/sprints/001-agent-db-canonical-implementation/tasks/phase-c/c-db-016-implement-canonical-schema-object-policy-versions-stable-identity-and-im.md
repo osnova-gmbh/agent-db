@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000066
+migrationSlot: core/000066
 ---
 
 # C-DB-016: Implement canonical schema object `policy_versions`: Stable identity and immutable rules

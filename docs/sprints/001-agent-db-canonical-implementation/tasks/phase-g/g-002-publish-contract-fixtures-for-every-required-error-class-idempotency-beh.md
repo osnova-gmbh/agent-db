@@ -30,7 +30,9 @@ parentScheduling: none
 requiredLeaves: []
 gateMemberships:
   - G-072
-resources: []
+resources:
+  - contract:json-schema
+  - contract:openapi
 migrationSlot: null
 ---
 

@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000013
+migrationSlot: core/000013
 ---
 
 # A-DB-009: Implement canonical schema object `teams`: Group assignment

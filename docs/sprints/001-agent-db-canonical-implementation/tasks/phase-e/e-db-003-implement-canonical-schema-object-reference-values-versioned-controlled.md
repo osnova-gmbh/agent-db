@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000092
+migrationSlot: core/000092
 ---
 
 # E-DB-003: Implement canonical schema object `reference_values`: Versioned controlled vocabularies

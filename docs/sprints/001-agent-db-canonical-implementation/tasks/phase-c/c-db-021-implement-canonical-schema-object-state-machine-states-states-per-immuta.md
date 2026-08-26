@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000071
+migrationSlot: core/000071
 ---
 
 # C-DB-021: Implement canonical schema object `state_machine_states`: States per immutable version

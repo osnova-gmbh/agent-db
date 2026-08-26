@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000082
+migrationSlot: core/000082
 ---
 
 # D-DB-009: Implement canonical schema object `compiled_context_snapshots`: Exact rendered model/tool inputs

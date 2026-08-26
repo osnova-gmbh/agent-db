@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - C-048
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000056
+migrationSlot: core/000056
 ---
 
 # C-DB-006: Implement canonical schema object `signals`: Structured deterministic feedback

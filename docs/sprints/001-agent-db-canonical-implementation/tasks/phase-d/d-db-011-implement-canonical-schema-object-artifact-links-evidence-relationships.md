@@ -21,8 +21,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - D-064
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000084
+migrationSlot: core/000084
 ---
 
 # D-DB-011: Implement canonical schema object `artifact_links`: Evidence relationships

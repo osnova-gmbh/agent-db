@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - F-034
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000096
+migrationSlot: core/000096
 ---
 
 # E-DB-007: Implement canonical schema object `derived_datasets`: Versioned analytical definitions

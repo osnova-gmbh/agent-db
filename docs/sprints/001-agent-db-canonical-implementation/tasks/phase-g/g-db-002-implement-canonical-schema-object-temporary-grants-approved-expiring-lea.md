@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - G-072
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000105
+migrationSlot: core/000105
 ---
 
 # G-DB-002: Implement canonical schema object `temporary_grants`: Approved expiring least-privilege grants

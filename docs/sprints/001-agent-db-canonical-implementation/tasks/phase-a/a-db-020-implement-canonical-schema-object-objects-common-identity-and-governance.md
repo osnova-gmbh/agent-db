@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000021
+migrationSlot: core/000021
 ---
 
 # A-DB-020: Implement canonical schema object `objects`: Common identity and governance envelope

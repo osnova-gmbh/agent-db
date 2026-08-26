@@ -22,8 +22,10 @@ parentScheduling: informational
 requiredLeaves: []
 gateMemberships:
   - A-106
-resources: []
-migrationSlot: null
+resources:
+  - migration-sequence:core
+  - migration-slot:core/000037
+migrationSlot: core/000037
 ---
 
 # A-DB-042: Implement canonical schema object `schema_catalog`: Agent-facing schema semantics
