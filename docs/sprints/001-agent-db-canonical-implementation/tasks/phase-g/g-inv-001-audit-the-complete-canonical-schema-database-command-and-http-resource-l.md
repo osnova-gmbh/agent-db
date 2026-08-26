@@ -633,7 +633,7 @@ This coordination ticket is not complete until every leaf ticket below is comple
 - [`A-DB-036`](../phase-a/a-db-036-implement-canonical-schema-object-outbox-messages-transactional-publicat.md)
 - [`A-DB-037`](../phase-a/a-db-037-implement-canonical-schema-object-idempotency-records-api-command-retry.md)
 - [`A-DB-038`](../phase-a/a-db-038-implement-canonical-schema-object-maintenance-claims-fenced-bounded-coor.md)
-- [`G-DB-003`](g-db-003-implement-canonical-schema-object-migration-cutovers-per-tenant-authorit.md)
+- [`B-DB-025`](../phase-b/b-db-025-implement-accepted-entitlement-and-quota-policy-snapshots.md)
 - [`A-DB-039`](../phase-a/a-db-039-implement-canonical-schema-object-modules-installed-signed-modules.md)
 - [`A-DB-040`](../phase-a/a-db-040-implement-canonical-schema-object-module-versions-installed-signed-modul.md)
 - [`A-DB-041`](../phase-a/a-db-041-implement-canonical-schema-object-tenant-modules-installed-signed-module.md)
