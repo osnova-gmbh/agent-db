@@ -5,7 +5,7 @@
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
+**Dependencies:** [`G-047`](g-047-implement-postgresql-physical-backup-and-point-in-time-recovery-automati.md)–[`G-051`](g-051-implement-authorized-recovery-complete-decision-and-controlled-runtime-u.md), [`A-007`](../phase-a/a-007-encode-the-required-optional-and-prohibited-postgresql-extension-manifes.md), [`A-012`](../phase-a/a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`A-020`](../phase-a/a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)
 **Unlocks:** [`G-062`](g-062-complete-an-isolated-restore-drill-against-the-canary-release.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§33.9`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)

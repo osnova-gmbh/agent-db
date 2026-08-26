@@ -5,14 +5,14 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md)  
+**Dependencies:** [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md), [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
 **Unlocks:** [`A-014`](a-014-implement-extension-installation-with-deployment-only-authority-and-mani.md), [`A-015`](a-015-create-the-agent-core-pgboss-trusted-support-and-empty-derived-namespace.md), [`A-019`](a-019-implement-forward-only-migration-ordering-for-core-queue-catalog-seed-va.md)  
 **Canonical source:** `§§21.2, 28.3`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement the one-shot migrator's advisory lock and version/checksum preflight. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement the one-shot migrator's advisory lock and migration checksum preflight, then record migration history and compatible component versions as separate ordered lifecycle writes. The ticket is complete only when neither write substitutes for the other.
 
 ## Why this ticket exists
 
@@ -123,12 +123,13 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Concurrent writer or stale expected-version conflict.
+- [ ] Two migrators serialize before checking and applying immutable migration checksums.
+- [ ] After each migration applies, record it in `core.schema_migrations`; after validation and catalog seeding, record compatible surfaces in `core.component_versions` as a distinct later step.
+- [ ] Failure of the migration-ledger write prevents the compatibility write, while failure of the compatibility write leaves applied migration history immutable and causes migrator failure.
 
 ## Acceptance criteria
 
-- [ ] Two migrators serialize; incompatible or altered history prevents runtime startup.
+- [ ] Two migrators serialize; altered migration history or incompatible component versions independently prevent successful completion, with two distinct ordered ledger writes.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

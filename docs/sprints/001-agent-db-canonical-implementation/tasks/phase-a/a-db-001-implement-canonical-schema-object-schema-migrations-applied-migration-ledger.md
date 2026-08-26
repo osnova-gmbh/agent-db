@@ -1,4 +1,4 @@
-# A-DB-001: Implement canonical schema objects `schema_migrations` and `component_versions`
+# A-DB-001: Implement canonical schema object `schema_migrations`
 
 **Phase:** A — Executable foundation  
 **Track:** Canonical logical schema: §20.3  
@@ -7,13 +7,13 @@
 **Status:** `ready` when dependencies are complete  
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
 **Unlocks:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
-**Canonical source:** `§§6.4, 20.3, 28.3`
+**Canonical source:** `§§6.3, 18.8, 20.3, 28.3`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
 **Parent verification/gate:** [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md)
 
 ## Objective
 
-Implement `core.schema_migrations` as the immutable applied-migration/checksum ledger and `core.component_versions` as the separate compatibility ledger for product, schema, API, queue, OpenAPI, SDK, and release surfaces. The ticket is complete only when both authorities and their distinct mutation rules are executable and evidenced.
+Implement only `core.schema_migrations`, the immutable authority for applied migration identity, ordering, application time, and checksum. The ticket is complete when same-checksum replay is idempotent and a changed checksum for an applied identity is rejected without consulting or mutating compatibility state.
 
 ## Why this ticket exists
 
@@ -27,7 +27,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 > L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_migrations` and `component_versions` | Applied component migrations and checksums |
+> L2275: | `schema_migrations` | Immutable applied migration identities, ordering, application times, and checksums |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -70,8 +70,8 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Implement the distinct `schema_migrations` and `component_versions` schema objects; do not combine them into a single ledger.
-- Prove immutable migration/checksum history, idempotent same-checksum replay, checksum-tamper rejection, and independent compatibility-version readiness checks.
+- Implement only the `schema_migrations` schema object; `A-DB-053` owns `component_versions`.
+- Prove ordered immutable migration/checksum history, recorded application time, idempotent same-checksum replay, and checksum-tamper rejection.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
 ### Out of scope
@@ -93,7 +93,7 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 1. Read `§§20.3, 28.3; §20.3` in the canonical specification and write down every MUST, MUST NOT, required field, invariant, and failure mode that applies to this ticket.
 2. Inspect the outputs of every dependency. Reuse their public boundary; do not duplicate tables, state, identifiers, schedulers, or authorization logic.
-3. Add only the schema objects named by this ticket: Implement canonical schema object `schema_migrations` and `component_versions`: Applied component migrations and checksums.
+3. Add only `core.schema_migrations` with migration identity, ordering, immutable checksum, and application time; do not add compatibility fields or write `core.component_versions`.
 4. Define primary keys, tenant-preserving foreign keys, natural-key uniqueness, status/check constraints, versions, and UTC timestamps required by the cited source.
 5. For tenant-scoped rows, add direct `tenant_id`, forced RLS with `USING` and `WITH CHECK`, policy indexes, no-login ownership, and least-privilege grants.
 6. Add immutability, compare-and-set, or protected trigger behavior only where the canonical source assigns it to the database.
@@ -103,13 +103,14 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Cross-tenant and unauthorized-principal negative path with non-leaking errors.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Apply migrations in canonical order and record each identity, checksum, and application time.
+- [ ] Replay an applied identity with the same checksum without a duplicate row or changed application time.
+- [ ] Reject an applied identity with a changed checksum as tampering.
+- [ ] Prove migration writes do not create or overwrite `component_versions` rows.
 
 ## Acceptance criteria
 
-- [ ] `schema_migrations` and `component_versions` exist as separate canonical objects with focused schema, privilege, immutability, replay, tamper, and compatibility-readiness tests.
+- [ ] `core.schema_migrations` is the sole immutable applied-migration authority with focused ordering, application-time, replay, privilege, and tamper-rejection tests.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.

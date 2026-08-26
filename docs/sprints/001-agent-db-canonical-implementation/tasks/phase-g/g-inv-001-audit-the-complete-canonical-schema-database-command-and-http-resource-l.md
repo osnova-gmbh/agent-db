@@ -81,7 +81,7 @@ L2269: `
 > L2272:
 > L2273: | Table | Purpose |
 > L2274: | --- | --- |
-> L2275: | `schema_versions` | Applied component migrations and checksums |
+> L2275: | `schema_migrations`, `component_versions` | Separate migration-history and release-compatibility authorities |
 > L2276: | `tenants` | Isolation and ownership boundary |
 > L2277: | `organizations` | Business hierarchy inside a tenant |
 > L2278: | `workspaces` | Collaboration/domain scopes |
@@ -532,7 +532,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
-- [`A-DB-001`](../phase-a/a-db-001-implement-canonical-schema-object-schema-versions-applied-component-migr.md)
+- [`A-DB-001`](../phase-a/a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md)
+- [`A-DB-053`](../phase-a/a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
 - [`A-DB-002`](../phase-a/a-db-002-implement-canonical-schema-object-tenants-isolation-and-ownership-bounda.md)
 - [`A-DB-003`](../phase-a/a-db-003-implement-canonical-schema-object-organizations-business-hierarchy-insid.md)
 - [`A-DB-004`](../phase-a/a-db-004-implement-canonical-schema-object-workspaces-collaboration-domain-scopes.md)

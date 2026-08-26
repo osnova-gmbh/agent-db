@@ -7,7 +7,7 @@
 **Status:** `blocked` until every required leaf ticket is complete  
 **Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)  
 **Unlocks:** [`A-013`](a-013-implement-the-one-shot-migrator-s-advisory-lock-and-version-checksum-pre.md), [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md)  
-**Canonical source:** `§§6.4, 20.3, 28.3`
+**Canonical source:** `§§6.3, 18.8, 20.3, 28.3, 29.1`
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
@@ -69,7 +69,7 @@ This bounded excerpt is included so a low-context agent can execute the ticket w
 
 ### In scope
 
-- Coordinate and verify both `schema_migrations` and `component_versions` through the required leaf ticket.
+- Coordinate and verify `schema_migrations` and `component_versions` through two independently executable required leaf tickets.
 - Prove that reapplying the same migration checksum is idempotent, changing an applied checksum fails, and compatibility readiness is evaluated independently from migration history.
 - Only the schema, command, adapter, contract, test, or operational artifact directly named here.
 
@@ -103,10 +103,10 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Required test cases
 
-- [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Same-key replay and different-payload conflict.
-- [ ] Concurrent writer or stale expected-version conflict.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Reapplying the same migration identity and checksum is idempotent; applying the identity with a changed checksum is rejected.
+- [ ] Incompatible product, schema, API, queue, OpenAPI, or SDK versions fail compatibility without changing migration history.
+- [ ] Writing either ledger cannot create, substitute for, or overwrite a row in the other ledger.
+- [ ] Readiness fails independently when migrations are incomplete and when component versions are incompatible.
 
 ## Acceptance criteria
 
@@ -120,7 +120,8 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 This coordination ticket is not complete until every leaf ticket below is complete:
 
-- [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-versions-applied-component-migr.md)
+- [`A-DB-001`](a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md)
+- [`A-DB-053`](a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md)
 
 ## Parallelization and file ownership
 

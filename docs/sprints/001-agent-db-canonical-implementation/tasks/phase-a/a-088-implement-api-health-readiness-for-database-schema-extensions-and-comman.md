@@ -5,7 +5,7 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)  
+**Dependencies:** [`A-020`](a-020-make-api-startup-verify-required-schema-and-extension-versions-without-r.md), [`A-012`](a-012-create-schema-versions-with-component-version-migration-checksum-applied.md), [`A-086`](a-086-add-v1-identity-organization-workspace-object-relationship-and-event-res.md)
 **Unlocks:** [`A-090`](a-090-add-standalone-restart-smoke-tests-for-database-api-coordinator-and-gene.md)  
 **Canonical source:** `§29.1`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
@@ -68,12 +68,13 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 ## Required test cases
 
 - [ ] Happy path using the smallest valid canonical fixture.
-- [ ] Checksum/version drift, least-privilege DDL, and physical/catalog agreement.
+- [ ] Report incomplete migrations from `core.schema_migrations` independently from incompatible release surfaces in `core.component_versions`.
+- [ ] Mask neither failure when both are present and disclose no secret details.
 - [ ] Generated contract round-trip and drift check.
 
 ## Acceptance criteria
 
-- [ ] Readiness reports incompatible dependencies without secrets.
+- [ ] Readiness reports incomplete migrations and incompatible component versions as independent failures without secrets.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
