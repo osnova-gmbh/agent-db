@@ -8,7 +8,7 @@
 **Dependencies:** [`G-059`](g-059-run-backup-restore-dispatch-freeze-action-reconciliation-readiness-and-e.md), [`G-060`](g-060-execute-a-canary-tenant-cutover-and-observe-the-configured-reconciliatio.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
-**Unlocks:** [`G-063`](g-063-verify-all-48-functional-requirements-with-trace-links-to-tasks-and-auto.md), [`G-064`](g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
+**Unlocks:** [`G-063`](g-063-verify-all-65-functional-requirements-with-trace-links-to-tasks-and-auto.md), [`G-064`](g-064-verify-all-12-nonfunctional-requirements-with-measured-or-tested-evidenc.md), [`G-069`](g-069-publish-backup-restore-upgrade-verification-runbooks-compatibility-horiz.md), [`G-072`](g-072-run-and-record-the-phase-g-and-final-release-gate.md)  
 **Canonical source:** `§§29.2, 34 Phase G`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
