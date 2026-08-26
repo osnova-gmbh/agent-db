@@ -38,12 +38,14 @@ of:
 1. **Named test command** — a command that will run the focused test once
    implementation exists and fail closed ("command not found" / non-zero) until
    then. Pattern:
+
    ```powershell
    pnpm exec vitest run --reporter=verbose "src/tests/<obligation>.test.ts"
    ```
 
 2. **Structural assertion** — a command that inspects the file body for
    implementation-specific evidence beyond its own existence. Pattern:
+
    ```powershell
    node -e "const fs=require('fs');const b=fs.readFileSync('<path>','utf8');if(!b.includes('## Evidence'))process.exit(1);if(!b.match(/exit.code.*0/))process.exit(1)"
    ```
