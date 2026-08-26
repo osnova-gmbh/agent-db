@@ -1,3 +1,42 @@
+---
+id: F-004
+phase: F
+stage: 6
+executionPhase: F
+kind: integration
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+  - E-053
+  - F-003
+unlocks:
+  - F-005
+  - F-006
+  - F-007
+  - F-016
+  - F-017
+  - F-034
+  - F-CMD-001
+  - F-CMD-002
+  - F-DB-003
+  - F-DB-004
+  - F-DB-005
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-004: Create immutable `schema_change_revisions` with base versions/checksums, dependencies, data snapshot, targets, plans, and content hash
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

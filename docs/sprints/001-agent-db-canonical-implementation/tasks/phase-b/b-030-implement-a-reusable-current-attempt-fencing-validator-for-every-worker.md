@@ -1,3 +1,62 @@
+---
+id: B-030
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-029
+  - B-CMD-040
+unlocks:
+  - B-037
+  - B-049
+  - B-056
+  - B-058
+  - B-060
+  - B-077
+  - B-082
+  - B-083
+  - B-090
+  - B-API-003
+  - B-CMD-016
+  - B-CMD-017
+  - B-CMD-018
+  - B-CMD-019
+  - B-CMD-020
+  - B-CMD-029
+  - B-CMD-030
+  - B-CMD-031
+  - B-CMD-032
+  - B-CMD-033
+  - B-CMD-039
+  - B-CMD-041
+  - C-002
+  - C-038
+  - C-041
+  - C-CMD-002
+  - C-CMD-003
+  - C-CMD-004
+  - C-CMD-005
+  - D-018
+  - D-CMD-002
+  - G-011
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-030: Integrate current-attempt fencing for every worker mutation
 
 **Phase:** B - Stage 2 executable publication/query vertical

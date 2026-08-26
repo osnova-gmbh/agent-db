@@ -1,3 +1,37 @@
+---
+id: D-023
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-002
+  - B-019
+  - C-036
+unlocks:
+  - D-024
+  - D-028
+  - D-064
+  - D-067
+  - D-CMD-003
+  - D-DB-014
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-023: Create object-backed `actions` with subject scope, risk, intent, lifecycle, current attempt, state machine, compensation link, preparer, and version
 
 **Phase:** D — Safe effects, context, and evidence  

@@ -1,3 +1,81 @@
+---
+id: A-053
+phase: A
+stage: 2
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-046
+  - A-DB-014
+  - A-DB-015
+  - B-085
+unlocks:
+  - A-054
+  - A-055
+  - A-056
+  - A-067
+  - A-CMD-013
+  - A-CMD-014
+  - A-DB-016
+  - A-DB-017
+  - A-DB-023
+  - B-083
+  - B-DEC-012
+  - B-DEC-013
+  - B-DEC-014
+  - B-DEC-015
+  - B-DEC-016
+  - B-DEC-017
+  - B-DEC-018
+  - B-DEC-019
+  - B-FR-016
+  - B-FR-017
+  - B-FR-018
+  - B-FR-020
+  - B-FR-021
+  - B-FR-049
+  - B-FR-050
+  - B-FR-051
+  - B-FR-052
+  - B-FR-053
+  - B-FR-054
+  - B-FR-055
+  - B-FR-056
+  - B-FR-057
+  - B-FR-058
+  - B-FR-059
+  - B-FR-060
+  - B-NFR-003
+  - B-PRO-011
+  - B-PRO-012
+  - B-PRO-013
+  - B-PRO-014
+  - B-PRO-015
+  - C-029
+  - C-DB-015
+  - C-DB-016
+  - C-DB-017
+  - C-DB-018
+  - G-041
+  - G-DB-001
+  - G-DB-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-053: Create stable capabilities and principal-or-installation capability grants
 
 **Phase:** A - Stage 1 identity and structural truth

@@ -1,3 +1,32 @@
+---
+id: G-035
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: true
+profile: hosted-factory
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-040
+  - E-043
+  - G-034
+unlocks:
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-035: Add optional derived Factory repository retrieval and process-mining projections
 
 **Phase:** G — Hosted migration and hardening  

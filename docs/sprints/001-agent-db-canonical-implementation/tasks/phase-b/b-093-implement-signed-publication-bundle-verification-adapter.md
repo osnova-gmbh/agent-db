@@ -1,3 +1,33 @@
+---
+id: B-093
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-DB-023
+unlocks:
+  - B-083
+  - B-084
+  - B-102
+  - B-API-005
+parent: B-084
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-093: Implement signed publication-bundle verification adapter
 
 **Phase:** B - Stage 2 executable publication/query vertical

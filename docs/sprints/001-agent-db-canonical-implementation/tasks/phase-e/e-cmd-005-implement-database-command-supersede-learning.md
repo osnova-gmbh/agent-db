@@ -1,3 +1,32 @@
+---
+id: E-CMD-005
+phase: E
+stage: 6
+executionPhase: E
+kind: command-leaf
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-019
+  - E-035
+  - E-053
+unlocks:
+  - F-034
+parent: E-036
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-CMD-005: Implement database command `supersede_learning`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

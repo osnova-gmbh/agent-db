@@ -1,3 +1,31 @@
+---
+id: D-CMD-008
+phase: D
+stage: 5
+executionPhase: D
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-030
+unlocks:
+  - D-064
+  - D-067
+parent: D-033
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-CMD-008: Implement database command `mark_action_unknown`
 
 **Phase:** D — Safe effects, context, and evidence  

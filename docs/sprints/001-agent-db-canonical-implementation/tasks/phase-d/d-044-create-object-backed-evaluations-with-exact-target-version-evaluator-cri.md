@@ -1,3 +1,40 @@
+---
+id: D-044
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-084
+  - D-003
+unlocks:
+  - D-045
+  - D-046
+  - D-061
+  - D-064
+  - D-CMD-013
+  - E-035
+  - E-045
+  - E-API-006
+  - E-DB-001
+  - F-FR-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-044: Create object-backed `evaluations` with exact target/version, evaluator, criteria, scores, verdict, confidence, evidence, lifecycle, and supersession
 
 **Phase:** D — Safe effects, context, and evidence  

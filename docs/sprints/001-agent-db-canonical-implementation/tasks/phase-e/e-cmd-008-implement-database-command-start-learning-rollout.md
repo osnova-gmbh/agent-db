@@ -1,3 +1,31 @@
+---
+id: E-CMD-008
+phase: E
+stage: 6
+executionPhase: E
+kind: command-leaf
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-037
+  - E-053
+unlocks:
+  - F-034
+parent: E-038
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-CMD-008: Implement database command `start_learning_rollout`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

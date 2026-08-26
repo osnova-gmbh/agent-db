@@ -1,3 +1,31 @@
+---
+id: B-QA-008
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - C-048
+  - G-070
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-QA-008: Verify: Owner/accountable overlap is rejected when the active case/task contract is singular. When plural responsibility is explicitly enabled, overlap is bounded by policy and the singular projection is unavailable rather than choosing arbitrarily
 
 **Phase:** C — Long-running coordination  

@@ -1,3 +1,57 @@
+---
+id: E-001
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-102–A-104
+unlocks:
+  - E-002
+  - E-003
+  - E-004
+  - E-007
+  - E-008
+  - E-024
+  - E-031
+  - E-DB-002
+  - E-DB-003
+  - E-DB-004
+  - E-DB-007
+  - F-003
+  - F-034
+  - F-DB-001
+  - F-DEC-026
+  - F-DEC-027
+  - F-FR-034
+  - F-FR-035
+  - F-FR-036
+  - F-FR-037
+  - F-FR-038
+  - F-FR-039
+  - F-FR-041
+  - F-NFR-007
+  - F-PRO-027
+  - F-PRO-028
+  - F-PRO-029
+  - G-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-001: Populate and govern semantic schema metadata over the Phase A catalog foundation, including physical target, owner/version, purpose, authority, mutability, registration, access, scale, status, and checksum
 
 **Phase:** E — Domain platform  

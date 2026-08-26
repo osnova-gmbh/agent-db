@@ -1,3 +1,31 @@
+---
+id: B-FR-053
+phase: B
+stage: 2
+executionPhase: B
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+unlocks:
+  - B-083
+  - G-063
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-FR-053: Trace and prove FR-053 — Use run_access_grants as the exclusive run ACL and compose it with event/object/artifact disclosure policy
 
 **Phase:** Canonical Stage 2 trace

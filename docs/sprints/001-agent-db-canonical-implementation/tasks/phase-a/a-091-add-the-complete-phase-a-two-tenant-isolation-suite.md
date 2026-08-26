@@ -1,3 +1,70 @@
+---
+id: A-091
+phase: A
+stage: 0
+executionPhase: A
+kind: gate
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: gate
+dispatchable: false
+dependencies: []
+unlocks:
+  - A-093
+  - A-106
+  - G-070
+  - G-QA-006
+  - G-QA-007
+  - G-QA-008
+  - G-QA-009
+  - G-QA-010
+  - G-QA-011
+  - G-QA-012
+  - G-QA-013
+  - G-QA-014
+  - G-QA-016
+  - G-QA-017
+  - G-QA-018
+  - G-QA-019
+  - G-QA-020
+parent: null
+parentScheduling: none
+requiredLeaves:
+  - A-001
+  - A-002
+  - A-003
+  - A-004
+  - A-005
+  - A-006
+  - A-007
+  - A-008
+  - A-009
+  - A-010
+  - A-011
+  - A-012
+  - A-013
+  - A-014
+  - A-015
+  - A-016
+  - A-017
+  - A-018
+  - A-019
+  - A-020
+  - A-084
+  - A-085
+  - A-088
+  - A-089
+  - A-090
+  - A-NFR-010
+gateMemberships: []
+resources: []
+migrationSlot: null
+---
+
 # A-091: Release Stage 0 — authority and bootstrap
 
 **Phase:** A — storage grouping only

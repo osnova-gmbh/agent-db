@@ -1,3 +1,31 @@
+---
+id: G-DB-002
+phase: G
+stage: 7
+executionPhase: G
+kind: schema-leaf
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+  - C-019
+unlocks:
+  - G-072
+parent: G-041
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-DB-002: Implement canonical schema object `temporary_grants`: Approved expiring least-privilege grants
 
 **Phase:** G — Hosted migration and hardening  

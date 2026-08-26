@@ -1,3 +1,33 @@
+---
+id: G-062
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-059
+  - G-060
+unlocks:
+  - G-066
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-062: Complete an isolated restore drill against the canary release
 
 **Phase:** G — Hosted migration and hardening  

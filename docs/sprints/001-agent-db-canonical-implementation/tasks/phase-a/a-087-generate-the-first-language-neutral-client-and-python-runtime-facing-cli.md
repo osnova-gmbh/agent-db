@@ -1,3 +1,32 @@
+---
+id: A-087
+phase: A
+stage: 1
+executionPhase: A
+kind: contract
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-084
+  - A-086
+unlocks:
+  - A-106
+  - B-067
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-087: Generate the first language-neutral client and Python runtime-facing client from the committed contract
 
 **Phase:** A — Executable foundation  

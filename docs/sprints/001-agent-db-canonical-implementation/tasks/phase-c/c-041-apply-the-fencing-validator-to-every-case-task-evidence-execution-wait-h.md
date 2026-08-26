@@ -1,3 +1,37 @@
+---
+id: C-041
+phase: C
+stage: 3
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-030
+  - C-002
+  - C-017
+  - C-021
+  - C-038
+unlocks:
+  - B-111
+  - C-042
+  - C-FR-019
+  - C-QA-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-041: Apply fencing to every current Stage 4 worker mutation
 
 **Phase:** C — Long-running coordination

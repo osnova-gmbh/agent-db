@@ -1,3 +1,35 @@
+---
+id: G-059
+phase: G
+stage: 7
+executionPhase: G
+kind: coordination
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-007
+  - A-012
+  - A-020
+  - G-047–G-051
+unlocks:
+  - G-062
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-059: Run backup/restore, dispatch-freeze, action reconciliation, readiness, and extension-manifest tests
 
 **Phase:** G — Hosted migration and hardening  

@@ -1,3 +1,31 @@
+---
+id: F-DEC-026
+phase: F
+stage: 6
+executionPhase: F
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+unlocks:
+  - F-034
+  - G-065
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-DEC-026: Guard DEC-026 — Runtime DDL is prohibited. Optional governed evolution uses
 
 **Phase:** Canonical Stage 6 trace

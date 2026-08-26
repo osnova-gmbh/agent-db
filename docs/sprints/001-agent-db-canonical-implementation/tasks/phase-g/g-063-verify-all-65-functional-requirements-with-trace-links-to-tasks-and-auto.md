@@ -1,3 +1,95 @@
+---
+id: G-063
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-FR-001
+  - A-FR-002
+  - A-FR-003
+  - A-FR-004
+  - A-FR-005
+  - A-FR-006
+  - A-FR-007
+  - A-FR-008
+  - A-FR-009
+  - A-FR-010
+  - A-FR-011
+  - A-FR-012
+  - A-FR-013
+  - A-FR-014
+  - A-FR-015
+  - B-FR-016
+  - B-FR-017
+  - B-FR-018
+  - B-FR-020
+  - B-FR-021
+  - B-FR-049
+  - B-FR-050
+  - B-FR-051
+  - B-FR-052
+  - B-FR-053
+  - B-FR-054
+  - B-FR-055
+  - B-FR-056
+  - B-FR-057
+  - B-FR-058
+  - B-FR-059
+  - B-FR-060
+  - B-FR-061
+  - C-FR-019
+  - C-FR-022
+  - C-FR-023
+  - C-FR-024
+  - C-FR-025
+  - C-FR-026
+  - C-FR-027
+  - C-FR-028
+  - C-FR-029
+  - C-FR-030
+  - D-FR-031
+  - D-FR-032
+  - D-FR-033
+  - F-FR-034
+  - F-FR-035
+  - F-FR-036
+  - F-FR-037
+  - F-FR-038
+  - F-FR-039
+  - F-FR-040
+  - F-FR-041
+  - G-FR-042
+  - G-FR-043
+  - G-FR-044
+  - G-FR-045
+  - G-FR-046
+  - G-FR-047
+  - G-FR-048
+  - G-FR-062
+  - G-FR-063
+  - G-FR-064
+  - G-FR-065
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-063: Verify all 65 functional requirements
 
 **Kind:** `verification-aggregate`

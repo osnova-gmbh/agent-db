@@ -1,3 +1,36 @@
+---
+id: F-027
+phase: F
+stage: 6
+executionPhase: F
+kind: implementation
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-004
+  - E-053
+  - F-025
+unlocks:
+  - F-028
+  - F-033
+  - F-034
+  - F-QA-008
+  - F-QA-009
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-027: Refresh semantic catalog and compare it with physical schema after migration
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

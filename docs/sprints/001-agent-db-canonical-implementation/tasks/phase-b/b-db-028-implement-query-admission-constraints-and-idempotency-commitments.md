@@ -1,3 +1,49 @@
+---
+id: B-DB-028
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+  - A-070
+  - A-071
+  - A-079
+  - A-107
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-037
+  - A-DB-046
+  - B-084
+  - B-085
+  - B-086
+  - B-087
+  - B-088
+  - B-DB-032
+unlocks:
+  - B-083
+  - B-089
+  - B-098
+  - B-107
+  - B-CMD-039
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-028: Implement query-admission constraints and idempotency commitments
 
 **Phase:** B — Stage 2 executable publication/query vertical

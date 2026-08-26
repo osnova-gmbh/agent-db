@@ -1,3 +1,33 @@
+---
+id: B-PRO-018
+phase: E
+stage: 6
+executionPhase: E
+kind: executable-trace
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-032
+  - B-111
+  - E-053
+unlocks:
+  - F-034
+  - G-067
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # B-PRO-018: Enforce PRO-018 — AgentDb must not accept arbitrary unattributed event facts
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

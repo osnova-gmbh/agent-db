@@ -1,3 +1,32 @@
+---
+id: E-002
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-103
+  - E-001
+unlocks:
+  - E-004
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-002: Populate and govern column semantic metadata over the Phase A catalog foundation, including stable identity, type, units, sensitivity, meaning, quality, key/relationship, usage, and deprecation
 
 **Phase:** E — Domain platform  

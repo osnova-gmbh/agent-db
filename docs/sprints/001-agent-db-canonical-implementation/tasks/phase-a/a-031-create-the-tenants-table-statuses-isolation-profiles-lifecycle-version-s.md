@@ -1,3 +1,53 @@
+---
+id: A-031
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-018
+  - A-024
+unlocks:
+  - A-032
+  - A-033
+  - A-039
+  - A-042
+  - A-046
+  - A-057
+  - A-058
+  - A-094
+  - A-096
+  - A-098
+  - A-101
+  - A-102
+  - A-106
+  - A-CMD-001
+  - A-DB-003
+  - A-DB-004
+  - A-DB-005
+  - A-DB-013
+  - A-DB-019
+  - A-DB-031
+  - A-DB-033
+  - A-DB-041
+  - A-DB-042
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-031: Create the `tenants` table, statuses, isolation profiles, lifecycle version, source revision, tombstone, settings, and retention-profile reference
 
 **Phase:** A — Executable foundation  

@@ -1,3 +1,34 @@
+---
+id: G-053
+phase: G
+stage: 7
+executionPhase: G
+kind: spike
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-038
+unlocks:
+  - G-054
+  - G-066
+  - G-069
+  - G-071
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-053: Benchmark tenant/case/queue/time access paths, command bounds, and large-body externalization
 
 **Phase:** G — Hosted migration and hardening  

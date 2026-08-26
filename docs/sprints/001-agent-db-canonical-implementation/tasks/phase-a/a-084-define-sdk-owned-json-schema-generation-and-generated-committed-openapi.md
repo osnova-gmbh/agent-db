@@ -1,3 +1,51 @@
+---
+id: A-084
+phase: A
+stage: 0
+executionPhase: A
+kind: contract
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-003
+unlocks:
+  - A-085
+  - A-087
+  - A-091
+  - A-API-001
+  - A-API-002
+  - A-API-003
+  - A-API-004
+  - A-API-006
+  - B-API-003
+  - B-API-004
+  - C-API-001
+  - D-API-001
+  - D-API-002
+  - D-API-003
+  - E-API-001
+  - E-API-002
+  - E-API-003
+  - E-API-004
+  - E-API-005
+  - E-API-006
+  - G-002
+  - G-API-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-084: Define SDK-owned JSON Schema generation and generated committed OpenAPI as one pipeline
 
 **Phase:** A — Executable foundation  

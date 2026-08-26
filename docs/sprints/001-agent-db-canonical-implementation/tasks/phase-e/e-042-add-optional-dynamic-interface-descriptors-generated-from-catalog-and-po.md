@@ -1,3 +1,31 @@
+---
+id: E-042
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: true
+profile: dynamic-interfaces
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-005
+  - E-053
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-042: Add optional dynamic interface descriptors generated from catalog and policy
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

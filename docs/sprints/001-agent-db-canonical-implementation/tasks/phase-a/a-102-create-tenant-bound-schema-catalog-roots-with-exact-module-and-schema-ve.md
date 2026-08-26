@@ -1,3 +1,34 @@
+---
+id: A-102
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-018
+  - A-031
+unlocks:
+  - A-103
+  - A-106
+  - A-DB-043
+  - E-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-102: Create tenant-bound `schema_catalog` roots with exact module and schema-version references
 
 **Phase:** A — Executable foundation  

@@ -1,3 +1,45 @@
+---
+id: D-010
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - C-029
+unlocks:
+  - D-011
+  - D-014
+  - D-022
+  - D-056
+  - D-064
+  - D-API-001
+  - D-DB-006
+  - D-DB-007
+  - D-DB-008
+  - D-QA-024
+  - D-QA-025
+  - D-QA-026
+  - D-QA-027
+  - D-QA-028
+  - D-QA-029
+  - D-QA-030
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-010: Create stable `context_policies` and immutable `context_policy_versions`
 
 **Phase:** D — Safe effects, context, and evidence  

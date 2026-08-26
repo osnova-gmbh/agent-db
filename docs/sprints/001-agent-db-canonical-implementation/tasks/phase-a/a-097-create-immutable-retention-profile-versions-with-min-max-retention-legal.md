@@ -1,3 +1,37 @@
+---
+id: A-097
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-027
+  - A-096
+unlocks:
+  - A-042
+  - A-098
+  - A-103
+  - A-106
+  - A-DB-004
+  - A-DB-043
+  - G-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-097: Create immutable `retention_profile_versions` with min/max retention, legal hold, erasure, archive, and checksum rules
 
 **Phase:** A — Executable foundation  

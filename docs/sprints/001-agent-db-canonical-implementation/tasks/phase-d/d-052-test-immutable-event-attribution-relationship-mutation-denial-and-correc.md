@@ -1,3 +1,47 @@
+---
+id: D-052
+phase: D
+stage: 5
+executionPhase: D
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-070
+  - A-071
+  - A-072
+  - A-073
+  - A-074
+  - A-075
+  - A-107
+  - A-108
+  - A-CMD-023
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - A-DB-047
+  - B-DB-007
+  - B-DB-008
+  - B-DB-032
+  - D-050
+unlocks:
+  - D-064
+  - D-066
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-052: Verify immutable event and correction integrity
 
 **Phase:** D — Safe effects, context, and evidence

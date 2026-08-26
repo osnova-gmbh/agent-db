@@ -1,3 +1,34 @@
+---
+id: A-056
+phase: A
+stage: 2
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-053
+  - A-055
+  - A-DB-018
+  - B-085
+unlocks:
+  - B-083
+  - B-DB-011
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-056: Create installation tool grants with exact version, scope, validity, quota, policy, and revocation
 
 **Phase:** A - Stage 1 identity and structural truth

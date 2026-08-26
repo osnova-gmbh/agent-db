@@ -1,3 +1,46 @@
+---
+id: G-064
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-NFR-001
+  - A-NFR-002
+  - B-NFR-003
+  - B-NFR-004
+  - C-NFR-005
+  - D-NFR-006
+  - F-NFR-007
+  - G-NFR-008
+  - G-NFR-009
+  - G-NFR-011
+  - G-NFR-012
+  - G-NFR-013
+  - G-NFR-014
+  - G-NFR-015
+  - G-NFR-016
+  - G-NFR-017
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-064: Verify all 17 nonfunctional requirements
 
 **Kind:** `verification-aggregate`

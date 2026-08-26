@@ -1,3 +1,154 @@
+---
+id: G-070
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-091
+  - A-106
+  - B-083
+  - B-111
+  - B-QA-001
+  - B-QA-002
+  - B-QA-003
+  - B-QA-004
+  - B-QA-005
+  - B-QA-006
+  - B-QA-007
+  - B-QA-008
+  - B-QA-009
+  - B-QA-010
+  - B-QA-011
+  - B-QA-012
+  - B-QA-013
+  - B-QA-014
+  - B-QA-015
+  - B-QA-016
+  - B-QA-017
+  - B-QA-018
+  - B-QA-019
+  - B-QA-020
+  - B-QA-021
+  - B-QA-022
+  - B-QA-023
+  - C-048
+  - C-QA-001
+  - C-QA-002
+  - C-QA-003
+  - D-064
+  - D-QA-001
+  - D-QA-002
+  - D-QA-003
+  - D-QA-004
+  - D-QA-005
+  - D-QA-006
+  - D-QA-007
+  - D-QA-008
+  - D-QA-009
+  - D-QA-010
+  - D-QA-011
+  - D-QA-012
+  - D-QA-013
+  - D-QA-014
+  - D-QA-015
+  - D-QA-016
+  - D-QA-017
+  - D-QA-018
+  - D-QA-019
+  - D-QA-020
+  - D-QA-021
+  - D-QA-022
+  - D-QA-023
+  - D-QA-024
+  - D-QA-025
+  - D-QA-026
+  - D-QA-027
+  - D-QA-028
+  - D-QA-029
+  - D-QA-030
+  - E-QA-001
+  - F-034
+  - F-QA-001
+  - F-QA-002
+  - F-QA-003
+  - F-QA-004
+  - F-QA-005
+  - F-QA-006
+  - F-QA-007
+  - F-QA-008
+  - F-QA-009
+  - G-072
+  - G-QA-001
+  - G-QA-002
+  - G-QA-003
+  - G-QA-004
+  - G-QA-005
+  - G-QA-006
+  - G-QA-007
+  - G-QA-008
+  - G-QA-009
+  - G-QA-010
+  - G-QA-011
+  - G-QA-012
+  - G-QA-013
+  - G-QA-014
+  - G-QA-015
+  - G-QA-016
+  - G-QA-017
+  - G-QA-018
+  - G-QA-019
+  - G-QA-020
+  - G-QA-021
+  - G-QA-022
+  - G-QA-023
+  - G-QA-024
+  - G-QA-025
+  - G-QA-026
+  - G-QA-027
+  - G-QA-028
+  - G-QA-029
+  - G-QA-030
+  - G-QA-031
+  - G-QA-032
+  - G-QA-033
+  - G-QA-034
+  - G-QA-035
+  - G-QA-036
+  - G-QA-037
+  - G-QA-038
+  - G-QA-039
+  - G-QA-040
+  - G-QA-041
+  - G-QA-042
+  - G-QA-043
+  - G-QA-044
+  - G-QA-045
+  - G-QA-046
+  - G-QA-047
+  - G-QA-048
+  - G-QA-049
+  - G-QA-050
+  - G-QA-051
+unlocks:
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-070: Run complete §33 and Stage 0–7 final verification
 
 **Kind:** `verification-aggregate`

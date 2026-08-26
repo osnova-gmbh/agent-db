@@ -1,3 +1,36 @@
+---
+id: C-040
+phase: C
+stage: 3
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-031
+  - B-049
+  - C-038
+  - C-039
+unlocks:
+  - B-111
+  - C-042
+  - C-QA-001
+  - D-062
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # C-040: Implement safe resume orchestration from checkpoint and current canonical truth
 
 **Phase:** C — Long-running coordination  

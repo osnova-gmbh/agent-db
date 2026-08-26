@@ -1,3 +1,36 @@
+---
+id: D-045
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - D-044
+unlocks:
+  - D-057
+  - D-063
+  - D-064
+  - E-039
+  - E-API-001
+  - E-API-002
+  - F-FR-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-045: Implement `record_evaluation` at component, task, workflow, and complete-case levels
 
 **Phase:** D — Safe effects, context, and evidence  

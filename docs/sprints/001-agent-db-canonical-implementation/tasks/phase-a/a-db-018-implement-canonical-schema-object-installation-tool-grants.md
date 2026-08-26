@@ -1,3 +1,32 @@
+---
+id: A-DB-018
+phase: A
+stage: 2
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-DB-017
+  - B-DB-024
+unlocks:
+  - A-056
+  - B-083
+parent: A-056
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-DB-018: Implement canonical schema object installation_tool_grants
 
 **Phase:** A - Stage 1 identity and structural truth

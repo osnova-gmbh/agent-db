@@ -1,3 +1,60 @@
+---
+id: B-036
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-070
+  - A-071
+  - A-107
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - B-031
+  - B-087
+  - B-DB-008
+  - B-DB-032
+unlocks:
+  - B-037
+  - B-077
+  - B-083
+  - B-091
+  - B-API-003
+  - B-CMD-029
+  - B-CMD-030
+  - B-CMD-031
+  - B-CMD-032
+  - B-CMD-033
+  - B-CMD-041
+  - B-DB-031
+  - D-049
+  - D-053
+  - D-054
+  - D-058
+  - D-QA-003
+  - D-QA-005
+  - D-QA-006
+  - D-QA-008
+  - D-QA-009
+  - E-033
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-036: Integrate execution and run stream consumption
 
 **Phase:** B — Stage 2 executable publication/query vertical

@@ -1,3 +1,37 @@
+---
+id: C-032
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-029
+  - C-031
+unlocks:
+  - C-035
+  - C-042
+  - C-045
+  - C-048
+  - C-QA-001
+  - D-028
+  - D-CMD-003
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-032: Implement deterministic policy binding collection and conflict resolution
 
 **Phase:** C — Long-running coordination  

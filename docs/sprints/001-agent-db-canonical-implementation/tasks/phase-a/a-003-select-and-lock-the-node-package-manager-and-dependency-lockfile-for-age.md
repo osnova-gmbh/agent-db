@@ -1,3 +1,32 @@
+---
+id: A-003
+phase: A
+stage: 0
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+unlocks:
+  - A-008
+  - A-084
+  - A-091
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-003: Select and lock the Node package manager and dependency lockfile for AgentDb packages
 
 **Phase:** A — Executable foundation  

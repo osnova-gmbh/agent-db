@@ -1,3 +1,31 @@
+---
+id: E-050
+phase: E
+stage: 6
+executionPhase: E
+kind: coordination
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-035–E-038
+  - E-053
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-050: Test every learning state/event edge including failed experiment and paused/failed rollout
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

@@ -1,3 +1,34 @@
+---
+id: B-019
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - C-020
+  - C-048
+  - C-DB-009
+  - D-023
+  - D-DB-013
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-019: Create object-backed tasks with parent, status, contract, state-machine, priority, due time, and version
 
 **Phase:** C — Long-running coordination  

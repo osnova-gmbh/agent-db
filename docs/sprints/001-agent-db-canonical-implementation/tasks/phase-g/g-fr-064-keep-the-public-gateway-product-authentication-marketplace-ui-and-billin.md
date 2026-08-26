@@ -1,3 +1,31 @@
+---
+id: G-FR-064
+phase: G
+stage: 7
+executionPhase: G
+kind: executable-trace
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-001
+unlocks:
+  - G-063
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-FR-064: Trace and prove FR-064 — Keep the public gateway, product authentication, marketplace UI, and billing transactions outside AgentDb with no duplicate operational ledgers
 
 **Phase:** Canonical Stage 7 trace

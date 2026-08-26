@@ -1,3 +1,37 @@
+---
+id: G-040
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-094–A-098
+  - D-006
+  - E-001
+unlocks:
+  - G-043
+  - G-045
+  - G-046
+  - G-052
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-040: Implement versioned classification/retention profile lifecycle commands, approval policy, and exact historical reference management over the Phase A profile tables
 
 **Phase:** G — Hosted migration and hardening  

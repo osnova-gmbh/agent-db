@@ -1,3 +1,39 @@
+---
+id: B-005
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-111
+unlocks:
+  - C-035
+  - C-048
+  - D-049
+  - D-053
+  - D-058
+  - D-QA-003
+  - D-QA-005
+  - D-QA-006
+  - D-QA-008
+  - E-033
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # B-005: Integrate case streams with unified event append
 
 **Phase:** C — Long-running coordination  

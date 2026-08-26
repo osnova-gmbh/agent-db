@@ -1,3 +1,43 @@
+---
+id: A-108
+phase: A
+stage: 1
+executionPhase: A
+kind: implementation-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-107
+  - A-CMD-024
+  - A-DB-029
+  - A-DB-046
+  - A-DB-047
+  - B-DB-007
+  - B-DB-008
+  - B-DB-032
+unlocks:
+  - A-106
+  - B-077
+  - B-089
+  - B-107
+  - D-050
+  - D-052
+  - D-053
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-108: Test canonical multi-stream event append
 
 **Phase:** A — Executable foundation

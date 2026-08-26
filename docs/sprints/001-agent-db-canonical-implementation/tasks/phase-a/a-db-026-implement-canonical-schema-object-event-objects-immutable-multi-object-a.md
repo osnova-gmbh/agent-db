@@ -1,3 +1,33 @@
+---
+id: A-DB-026
+phase: A
+stage: 1
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-060
+  - A-DB-025
+unlocks:
+  - A-072
+  - A-106
+  - A-DB-027
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-DB-026: Implement immutable `event_objects` assertions
 
 **Phase:** A — Executable foundation

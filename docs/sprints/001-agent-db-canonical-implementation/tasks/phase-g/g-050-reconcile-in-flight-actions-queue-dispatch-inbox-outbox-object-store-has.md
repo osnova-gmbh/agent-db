@@ -1,3 +1,40 @@
+---
+id: G-050
+phase: G
+stage: 7
+executionPhase: G
+kind: implementation
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-065
+  - D-035
+  - D-050
+  - G-049
+unlocks:
+  - G-051
+  - G-059
+  - G-069
+  - G-072
+  - G-QA-026
+  - G-QA-027
+  - G-QA-028
+  - G-QA-029
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-050: Reconcile in-flight actions, queue/dispatch, inbox/outbox, object-store hashes, streams, and anchors after restore
 
 **Phase:** G — Hosted migration and hardening  

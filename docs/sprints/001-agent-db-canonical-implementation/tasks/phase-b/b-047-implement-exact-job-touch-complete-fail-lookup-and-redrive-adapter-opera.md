@@ -1,3 +1,42 @@
+---
+id: B-047
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-039
+  - B-041
+  - B-CMD-040
+unlocks:
+  - B-050
+  - B-052
+  - B-056
+  - B-059
+  - B-061
+  - B-063
+  - B-065
+  - B-083
+  - B-090
+  - B-099
+  - B-CMD-017
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-047: Implement exact-job queue lifecycle adapter operations
 
 **Phase:** B - Stage 2 executable publication/query vertical

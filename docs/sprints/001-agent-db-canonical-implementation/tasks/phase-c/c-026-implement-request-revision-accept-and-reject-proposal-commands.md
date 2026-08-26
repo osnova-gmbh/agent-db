@@ -1,3 +1,40 @@
+---
+id: C-026
+phase: C
+stage: 4
+executionPhase: C
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-019
+  - C-025
+unlocks:
+  - C-027
+  - C-042
+  - C-044
+  - C-048
+  - C-CMD-015
+  - C-CMD-016
+  - C-CMD-017
+  - C-CMD-018
+  - C-QA-001
+  - C-QA-003
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-026: Implement request-revision, accept, and reject proposal commands
 
 **Phase:** C — Long-running coordination  

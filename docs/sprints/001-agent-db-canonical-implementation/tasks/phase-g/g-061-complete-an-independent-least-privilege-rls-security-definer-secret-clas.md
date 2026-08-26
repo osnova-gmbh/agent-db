@@ -1,3 +1,32 @@
+---
+id: G-061
+phase: G
+stage: 7
+executionPhase: G
+kind: gate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: gate
+dispatchable: false
+dependencies:
+  - G-045
+  - G-057
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-061: Complete an independent least-privilege, RLS, security-definer, secret, classification, and separation-of-duty review
 
 **Phase:** G — Hosted migration and hardening  

@@ -1,3 +1,34 @@
+---
+id: A-096
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-018
+  - A-031
+unlocks:
+  - A-097
+  - A-106
+  - A-DB-034
+  - G-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-096: Create `retention_profiles` with tenant ownership, stable identity, status, and current-version pointer
 
 **Phase:** A — Executable foundation  

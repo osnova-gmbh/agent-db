@@ -1,3 +1,61 @@
+---
+id: G-065
+phase: G
+stage: 7
+executionPhase: G
+kind: verification-aggregate
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-DEC-001
+  - A-DEC-002
+  - A-DEC-003
+  - A-DEC-004
+  - A-DEC-005
+  - A-DEC-006
+  - A-DEC-007
+  - A-DEC-008
+  - A-DEC-009
+  - A-DEC-010
+  - A-DEC-011
+  - B-DEC-012
+  - B-DEC-013
+  - B-DEC-014
+  - B-DEC-015
+  - B-DEC-016
+  - B-DEC-017
+  - B-DEC-018
+  - B-DEC-019
+  - B-DEC-022
+  - B-DEC-023
+  - B-DEC-024
+  - B-DEC-025
+  - F-DEC-026
+  - F-DEC-027
+  - G-DEC-020
+  - G-DEC-021
+  - G-DEC-028
+  - G-DEC-029
+  - G-DEC-030
+  - G-DEC-031
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-065: Audit all 31 resolved decisions
 
 **Kind:** `verification-aggregate`

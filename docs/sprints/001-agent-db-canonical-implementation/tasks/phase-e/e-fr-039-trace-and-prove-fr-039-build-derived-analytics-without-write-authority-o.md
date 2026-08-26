@@ -1,3 +1,32 @@
+---
+id: F-FR-039
+phase: E
+stage: 6
+executionPhase: E
+kind: executable-trace
+optional: true
+profile: ingestion-analytics
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+  - E-053
+unlocks:
+  - F-034
+  - G-063
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-FR-039: Trace and prove FR-039 — Build derived analytics without write authority over canonical state
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

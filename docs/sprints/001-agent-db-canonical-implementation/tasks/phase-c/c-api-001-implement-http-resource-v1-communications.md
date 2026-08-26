@@ -1,3 +1,32 @@
+---
+id: C-API-001
+phase: C
+stage: 4
+executionPhase: C
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-077
+  - A-084
+  - C-022
+unlocks:
+  - C-048
+parent: C-023
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-API-001: Implement HTTP resource `/v1/communications`
 
 **Phase:** C — Long-running coordination  

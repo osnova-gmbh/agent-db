@@ -1,3 +1,32 @@
+---
+id: D-060
+phase: D
+stage: 5
+executionPhase: D
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-080
+  - D-059
+unlocks:
+  - D-062
+  - D-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-060: Implement controlled candidate-versus-live comparison and coordinator-only projection replacement
 
 **Phase:** D — Safe effects, context, and evidence

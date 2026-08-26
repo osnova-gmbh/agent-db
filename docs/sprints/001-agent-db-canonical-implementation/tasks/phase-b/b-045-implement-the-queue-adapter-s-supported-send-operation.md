@@ -1,3 +1,37 @@
+---
+id: B-045
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-039
+  - B-041
+  - B-044
+  - B-089
+unlocks:
+  - B-048
+  - B-083
+  - B-090
+  - B-099
+  - B-CMD-015
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-045: Implement the pinned queue send adapter for admitted work
 
 **Phase:** B - Stage 2 executable publication/query vertical

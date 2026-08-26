@@ -1,3 +1,31 @@
+---
+id: E-052
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-064
+unlocks:
+  - E-053
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-052: Publish the signed baseline capability-profile manifest
 
 **Phase:** E — storage grouping only  

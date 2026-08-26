@@ -1,3 +1,40 @@
+---
+id: B-098
+phase: B
+stage: 2
+executionPhase: B
+kind: adapter
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-084
+  - B-085
+  - B-086
+  - B-087
+  - B-088
+  - B-DB-028
+unlocks:
+  - B-083
+  - B-092
+  - B-107
+  - B-110
+  - B-API-010
+  - B-DB-031
+parent: B-089
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-098: Implement deterministic publication-route resolver adapter
 
 **Phase:** B - Stage 2 executable publication/query vertical

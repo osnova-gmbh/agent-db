@@ -1,3 +1,37 @@
+---
+id: A-API-006
+phase: A
+stage: 2
+executionPhase: A
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-082
+  - A-084
+  - B-084
+  - B-085
+  - B-API-005
+  - B-API-006
+  - B-CMD-034
+  - B-CMD-035
+unlocks:
+  - B-083
+parent: A-086
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # A-API-006: Implement /v1/agents as the installation compatibility projection
 
 **Phase:** A - Stage 2 publication and installation compatibility

@@ -1,3 +1,30 @@
+---
+id: F-030
+phase: F
+stage: 6
+executionPhase: F
+kind: coordination
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - F-QA-001
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-030: Test runtime DDL denial and execution/schema-planning capability separation
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

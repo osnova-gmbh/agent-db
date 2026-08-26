@@ -1,3 +1,39 @@
+---
+id: F-018
+phase: F
+stage: 6
+executionPhase: F
+kind: integration
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-053
+  - F-006
+  - F-012–F-015
+unlocks:
+  - F-019
+  - F-029
+  - F-032
+  - F-034
+  - F-CMD-004
+  - F-QA-005
+  - F-QA-006
+  - F-QA-007
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-018: Implement `record_schema_validation` for judge-only authority
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

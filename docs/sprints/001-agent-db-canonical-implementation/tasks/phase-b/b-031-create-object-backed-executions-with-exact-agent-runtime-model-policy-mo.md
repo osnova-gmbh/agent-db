@@ -1,3 +1,62 @@
+---
+id: B-031
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-029
+  - B-DB-029
+unlocks:
+  - B-032
+  - B-033
+  - B-034
+  - B-035
+  - B-036
+  - B-037
+  - B-077
+  - B-081
+  - B-083
+  - B-090
+  - B-091
+  - B-API-003
+  - B-CMD-029
+  - B-CMD-030
+  - B-CMD-031
+  - B-CMD-032
+  - B-CMD-033
+  - B-CMD-041
+  - B-DB-008
+  - B-DB-009
+  - B-DB-010
+  - B-DB-011
+  - B-DB-019
+  - B-DB-020
+  - B-DB-031
+  - C-037
+  - C-040
+  - D-054
+  - D-QA-009
+  - F-001
+  - G-020
+  - G-025
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-031: Integrate attempt-bound production executions
 
 **Phase:** B - Stage 2 executable publication/query vertical

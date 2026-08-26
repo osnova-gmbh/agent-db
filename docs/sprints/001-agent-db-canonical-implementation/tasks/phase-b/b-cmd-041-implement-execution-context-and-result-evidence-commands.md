@@ -1,3 +1,43 @@
+---
+id: B-CMD-041
+phase: B
+stage: 2
+executionPhase: B
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-030
+  - B-031
+  - B-034
+  - B-036
+  - B-087
+  - B-088
+  - B-DB-030
+unlocks:
+  - B-037
+  - B-083
+  - B-090
+  - B-091
+  - B-108
+  - B-109
+  - B-API-011
+  - B-API-012
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-CMD-041: Implement execution, context, and result-evidence commands
 
 **Phase:** B - Stage 2 executable publication/query vertical

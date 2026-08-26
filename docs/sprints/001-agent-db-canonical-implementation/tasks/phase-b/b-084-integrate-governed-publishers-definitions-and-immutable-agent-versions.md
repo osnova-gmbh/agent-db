@@ -1,3 +1,56 @@
+---
+id: B-084
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-093
+  - B-102
+  - B-API-005
+  - B-CMD-034
+  - B-DB-023
+unlocks:
+  - A-086
+  - A-API-006
+  - B-077
+  - B-083
+  - B-085
+  - B-087
+  - B-089
+  - B-094
+  - B-096
+  - B-098
+  - B-101
+  - B-103
+  - B-107
+  - B-API-006
+  - B-API-010
+  - B-API-013
+  - B-CMD-035
+  - B-CMD-037
+  - B-DB-024
+  - B-DB-026
+  - B-DB-028
+  - B-DB-031
+  - D-044
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-084: Integrate governed publishers, stable definitions, and immutable agent versions
 
 **Phase:** B - Stage 2 executable publication/query vertical

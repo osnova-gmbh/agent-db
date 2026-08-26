@@ -1,3 +1,38 @@
+---
+id: D-048
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-071
+  - A-075
+  - A-107
+  - A-DB-046
+  - D-002
+  - D-DB-001
+unlocks:
+  - D-049
+  - D-050
+  - D-051
+  - D-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-048: Integrate trusted immutable integrity anchors
 
 **Phase:** D — Safe effects, context, and evidence

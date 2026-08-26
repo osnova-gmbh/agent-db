@@ -1,3 +1,31 @@
+---
+id: C-NFR-005
+phase: G
+stage: 4
+executionPhase: G
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-001
+unlocks:
+  - C-048
+  - G-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-NFR-005: Measure and prove NFR-005 — indexes and bounded commands support tenant, case, queue, and time access paths; large bodies are externalized
 
 **Phase:** Canonical Stage 4 trace

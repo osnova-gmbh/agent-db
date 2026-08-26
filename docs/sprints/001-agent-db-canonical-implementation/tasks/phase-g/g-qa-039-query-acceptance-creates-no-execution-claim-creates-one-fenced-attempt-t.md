@@ -1,3 +1,31 @@
+---
+id: G-QA-039
+phase: G
+stage: 7
+executionPhase: G
+kind: executable-trace
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-001
+unlocks:
+  - G-070
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-QA-039: Enforce QA-039 — Query acceptance creates no execution. Claim creates one fenced attempt, then
 
 **Phase:** Canonical Stage 7 trace

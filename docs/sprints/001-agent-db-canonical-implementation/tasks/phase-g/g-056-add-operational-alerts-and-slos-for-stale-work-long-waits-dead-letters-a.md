@@ -1,3 +1,33 @@
+---
+id: G-056
+phase: G
+stage: 7
+executionPhase: G
+kind: operations
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-046
+  - G-055
+unlocks:
+  - G-069
+  - G-072
+  - G-INV-001
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-056: Add operational alerts and SLOs for stale work, long waits, dead letters, action ambiguity, migration/catalog drift, RLS anomalies, backup/restore, and anchor verification
 
 **Phase:** G — Hosted migration and hardening  

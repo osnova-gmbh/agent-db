@@ -1,3 +1,36 @@
+---
+id: E-038
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-037
+  - E-053
+unlocks:
+  - E-039
+  - E-050
+  - E-API-001
+  - E-API-002
+  - E-QA-001
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-038: Implement rollout start, pause, resume, failure, and completion transitions
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

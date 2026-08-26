@@ -1,3 +1,37 @@
+---
+id: A-049
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-022
+  - A-046
+unlocks:
+  - A-086
+  - A-106
+  - A-API-001
+  - A-API-002
+  - A-API-003
+  - A-API-004
+  - G-014
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-049: Implement `register_principal` and `transition_principal`
 
 **Phase:** A — Executable foundation  

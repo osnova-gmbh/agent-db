@@ -1,3 +1,32 @@
+---
+id: G-QA-008
+phase: G
+stage: 7
+executionPhase: G
+kind: acceptance-test
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-091
+  - G-042
+unlocks:
+  - G-070
+  - G-072
+parent: G-057
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-QA-008: Verify: Missing request context fails closed
 
 **Phase:** G — Hosted migration and hardening  

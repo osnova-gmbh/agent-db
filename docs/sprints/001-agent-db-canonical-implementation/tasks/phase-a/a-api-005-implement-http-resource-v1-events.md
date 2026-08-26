@@ -1,3 +1,40 @@
+---
+id: A-API-005
+phase: A
+stage: 1
+executionPhase: A
+kind: api-resource
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-070
+  - A-072
+  - A-074
+  - A-075
+  - A-CMD-023
+unlocks:
+  - A-106
+  - B-092
+  - B-105
+  - B-110
+  - B-API-008
+  - B-CMD-042
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-API-005: Implement `/v1/events`
 
 **Phase:** A — Executable foundation

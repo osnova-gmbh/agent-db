@@ -1,3 +1,32 @@
+---
+id: F-QA-007
+phase: F
+stage: 6
+executionPhase: F
+kind: acceptance-test
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-053
+  - F-016–F-020
+unlocks:
+  - F-034
+  - G-070
+parent: F-032
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-QA-007: Verify: Concurrent revisions serialize safely
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

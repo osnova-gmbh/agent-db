@@ -1,3 +1,33 @@
+---
+id: D-QA-008
+phase: D
+stage: 5
+executionPhase: D
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-005
+  - B-036
+  - D-050
+unlocks:
+  - D-064
+  - G-070
+parent: D-053
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-QA-008: Verify: Stream/hash verification detects mutation when checked against a trusted external anchor
 
 **Phase:** D — Safe effects, context, and evidence  

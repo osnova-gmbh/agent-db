@@ -1,3 +1,31 @@
+---
+id: G-API-001
+phase: G
+stage: 7
+executionPhase: G
+kind: api-resource
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-084
+  - G-041
+unlocks:
+  - G-072
+parent: G-042
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-API-001: Implement HTTP resource `/v1/access-requests`
 
 **Phase:** G — Hosted migration and hardening  

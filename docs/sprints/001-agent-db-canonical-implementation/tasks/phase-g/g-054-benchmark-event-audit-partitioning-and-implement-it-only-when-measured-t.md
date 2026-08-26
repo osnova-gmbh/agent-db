@@ -1,3 +1,32 @@
+---
+id: G-054
+phase: G
+stage: 7
+executionPhase: G
+kind: spike
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - D-050
+  - G-053
+unlocks:
+  - G-069
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-054: Benchmark event/audit partitioning and implement it only when measured thresholds require it
 
 **Phase:** G — Hosted migration and hardening  

@@ -1,3 +1,35 @@
+---
+id: B-104
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-085
+  - B-095
+  - B-API-007
+  - B-CMD-036
+  - B-DB-025
+unlocks:
+  - B-083
+  - B-086
+parent: B-086
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-104: Test snapshot revision, tombstone, and offline-resolution behavior
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,42 @@
+---
+id: B-029
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-027
+  - B-028
+  - B-085
+  - B-DB-029
+unlocks:
+  - B-030
+  - B-031
+  - B-049
+  - B-077
+  - B-083
+  - B-090
+  - B-CMD-016
+  - B-DB-018
+  - G-005
+  - G-019
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-029: Integrate fenced attempts with claim-derived publication context
 
 **Phase:** B - Stage 2 executable publication/query vertical

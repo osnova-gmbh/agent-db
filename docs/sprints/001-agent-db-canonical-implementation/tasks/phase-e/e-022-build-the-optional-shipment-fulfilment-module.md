@@ -1,3 +1,32 @@
+---
+id: E-022
+phase: E
+stage: 6
+executionPhase: E
+kind: module
+optional: true
+profile: domain-modules
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-018
+  - E-019
+  - E-053
+unlocks:
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-022: Build the optional shipment/fulfilment module
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

@@ -1,3 +1,32 @@
+---
+id: D-QA-007
+phase: D
+stage: 5
+executionPhase: D
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-072–A-074
+  - D-050
+unlocks:
+  - D-064
+  - G-070
+parent: D-052
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-QA-007: Verify: Corrections append rather than mutate
 
 **Phase:** D — Safe effects, context, and evidence  

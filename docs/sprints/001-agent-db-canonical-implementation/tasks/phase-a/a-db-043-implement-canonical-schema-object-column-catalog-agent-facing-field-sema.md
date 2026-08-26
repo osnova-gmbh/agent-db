@@ -1,3 +1,32 @@
+---
+id: A-DB-043
+phase: A
+stage: 1
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-095
+  - A-097
+  - A-102
+unlocks:
+  - A-106
+parent: A-103
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-DB-043: Implement canonical schema object `column_catalog`: Agent-facing field semantics
 
 **Phase:** A — Executable foundation  

@@ -1,3 +1,37 @@
+---
+id: B-041
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-017
+  - B-040
+  - B-089
+unlocks:
+  - B-045
+  - B-046
+  - B-047
+  - B-083
+  - B-090
+  - B-099
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-041: Grant least-privilege queue operations for Stage 2
 
 **Phase:** B - Stage 2 executable publication/query vertical

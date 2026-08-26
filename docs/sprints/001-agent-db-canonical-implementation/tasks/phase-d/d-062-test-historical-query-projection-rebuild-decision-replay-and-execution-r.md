@@ -1,3 +1,31 @@
+---
+id: D-062
+phase: D
+stage: 5
+executionPhase: D
+kind: test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-040
+  - D-058–D-061
+unlocks:
+  - D-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-062: Test historical query, projection rebuild, decision replay, and execution resume as four distinct operations
 
 **Phase:** D — Safe effects, context, and evidence

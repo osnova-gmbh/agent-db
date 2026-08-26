@@ -1,3 +1,31 @@
+---
+id: G-069
+phase: G
+stage: 7
+executionPhase: G
+kind: operations
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - G-037–G-042
+  - G-045–G-068
+unlocks:
+  - G-072
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-069: Publish backup/restore/upgrade/verification runbooks, compatibility horizon, security profile, and release notes
 
 **Phase:** G — Hosted migration and hardening  

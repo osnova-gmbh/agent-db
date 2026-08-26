@@ -1,3 +1,41 @@
+---
+id: A-060
+phase: A
+stage: 1
+executionPhase: A
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - A-042
+  - A-058
+unlocks:
+  - A-061
+  - A-063
+  - A-065
+  - A-067
+  - A-106
+  - A-CMD-019
+  - A-DB-022
+  - A-DB-023
+  - A-DB-026
+  - D-003
+  - D-DB-010
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-060: Create `objects` as identity/governance metadata with composite tenant/type/class keys and no arbitrary state JSON
 
 **Phase:** A — Executable foundation  

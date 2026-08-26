@@ -1,3 +1,38 @@
+---
+id: E-008
+phase: E
+stage: 6
+executionPhase: E
+kind: module
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-099–A-101
+  - E-001
+unlocks:
+  - E-009
+  - E-013
+  - E-014
+  - E-015
+  - E-046
+  - E-API-005
+  - F-034
+  - G-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-008: Implement module registry lifecycle and installation metadata over the Phase A module tables
 
 **Phase:** E — Domain platform  

@@ -1,3 +1,67 @@
+---
+id: B-087
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-084
+  - B-085
+  - B-096
+  - B-105
+  - B-API-008
+  - B-CMD-037
+  - B-DB-026
+unlocks:
+  - B-027
+  - B-032
+  - B-036
+  - B-077
+  - B-083
+  - B-088
+  - B-089
+  - B-090
+  - B-091
+  - B-097
+  - B-098
+  - B-099
+  - B-100
+  - B-101
+  - B-106
+  - B-107
+  - B-108
+  - B-109
+  - B-API-009
+  - B-API-010
+  - B-API-011
+  - B-API-012
+  - B-API-013
+  - B-CMD-038
+  - B-CMD-039
+  - B-CMD-040
+  - B-CMD-041
+  - B-DB-027
+  - B-DB-028
+  - B-DB-029
+  - B-DB-030
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-087: Integrate object-backed runs and exclusive run access grants
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,30 @@
+---
+id: G-INV-001
+phase: G
+stage: 7
+executionPhase: G
+kind: coordination
+optional: false
+profile: hosted
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - G-056
+unlocks:
+  - G-072
+parent: G-070
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - G-072
+resources: []
+migrationSlot: null
+---
+
 # G-INV-001: Audit the complete canonical schema, database-command, and HTTP-resource leaf inventory
 
 **Phase:** G — Hosted migration and hardening  

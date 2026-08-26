@@ -1,3 +1,32 @@
+---
+id: B-QA-011
+phase: B
+stage: 2
+executionPhase: B
+kind: acceptance-test
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-046
+  - B-049
+unlocks:
+  - B-083
+  - G-070
+parent: B-073
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-QA-011: Verify: Concurrent claim returns one current attempt
 
 **Phase:** B — Cases and shared work  

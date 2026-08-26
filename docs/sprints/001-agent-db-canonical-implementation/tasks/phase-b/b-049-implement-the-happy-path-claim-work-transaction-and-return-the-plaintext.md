@@ -1,3 +1,51 @@
+---
+id: B-049
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-029
+  - B-030
+  - B-046
+  - B-085
+  - B-099
+  - B-API-011
+  - B-CMD-040
+unlocks:
+  - B-050
+  - B-051
+  - B-052
+  - B-053
+  - B-054
+  - B-073
+  - B-082
+  - B-083
+  - B-090
+  - B-API-004
+  - B-CMD-014
+  - B-CMD-022
+  - B-CMD-023
+  - B-QA-011
+  - B-QA-012
+  - C-040
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-049: Integrate `claim_work` and `claim_pool_work` with fenced context
 
 **Phase:** B - Stage 2 executable publication/query vertical

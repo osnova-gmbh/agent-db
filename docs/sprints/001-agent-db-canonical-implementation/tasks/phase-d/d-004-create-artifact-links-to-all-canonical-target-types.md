@@ -1,3 +1,32 @@
+---
+id: D-004
+phase: D
+stage: 5
+executionPhase: D
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - D-003
+unlocks:
+  - D-005
+  - D-064
+  - D-API-002
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - D-064
+resources: []
+migrationSlot: null
+---
+
 # D-004: Create `artifact_links` to all canonical target types
 
 **Phase:** D — Safe effects, context, and evidence  

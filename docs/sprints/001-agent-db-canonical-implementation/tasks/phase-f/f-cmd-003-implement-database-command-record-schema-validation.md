@@ -1,3 +1,32 @@
+---
+id: F-CMD-003
+phase: F
+stage: 6
+executionPhase: F
+kind: command-leaf
+optional: true
+profile: governance
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-053
+  - F-006
+  - F-012–F-015
+unlocks:
+  - F-034
+parent: F-018
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-CMD-003: Implement database command `record_schema_validation`
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

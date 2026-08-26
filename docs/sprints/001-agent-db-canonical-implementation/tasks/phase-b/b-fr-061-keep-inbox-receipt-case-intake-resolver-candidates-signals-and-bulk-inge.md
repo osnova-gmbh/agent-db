@@ -1,3 +1,31 @@
+---
+id: B-FR-061
+phase: B
+stage: 3
+executionPhase: B
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-032
+unlocks:
+  - B-111
+  - G-063
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-FR-061: Trace and prove FR-061 — Keep inbox receipt, case intake, resolver candidates, signals, and bulk ingestion as distinct identities that emit generic events
 
 **Phase:** Canonical Stage 3 trace

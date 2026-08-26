@@ -1,3 +1,36 @@
+---
+id: E-032
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: ingestion-analytics
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - E-031
+  - E-053
+unlocks:
+  - E-033
+  - E-034
+  - E-045
+  - E-049
+  - E-API-006
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-032: Create `dataset_builds` with watermark, lineage, status, freshness, error, and output references
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

@@ -1,3 +1,30 @@
+---
+id: C-CMD-007
+phase: C
+stage: 4
+executionPhase: C
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - C-017
+unlocks:
+  - C-048
+parent: C-017
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - C-048
+resources: []
+migrationSlot: null
+---
+
 # C-CMD-007: Implement database command `resolve_attention`
 
 **Phase:** C — Long-running coordination  

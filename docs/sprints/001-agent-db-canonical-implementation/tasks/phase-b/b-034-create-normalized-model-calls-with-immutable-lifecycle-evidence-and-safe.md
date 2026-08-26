@@ -1,3 +1,47 @@
+---
+id: B-034
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-031
+  - B-088
+  - B-CMD-038
+  - B-DB-027
+unlocks:
+  - B-037
+  - B-077
+  - B-091
+  - B-109
+  - B-111
+  - B-API-003
+  - B-CMD-029
+  - B-CMD-030
+  - B-CMD-031
+  - B-CMD-032
+  - B-CMD-033
+  - B-CMD-041
+  - D-054
+  - D-QA-009
+  - G-020
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-034: Integrate immutable model-call intent and budget admission
 
 **Phase:** B - Stage 2 executable publication/query vertical

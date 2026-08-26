@@ -1,3 +1,39 @@
+---
+id: B-044
+phase: B
+stage: 2
+executionPhase: B
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-081
+  - B-028
+  - B-089
+unlocks:
+  - B-045
+  - B-048
+  - B-064
+  - B-083
+  - B-090
+  - B-099
+  - B-CMD-015
+  - C-009
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-044: Implement deterministic dispatch and outbox commit before queue send
 
 **Phase:** B - Stage 2 executable publication/query vertical

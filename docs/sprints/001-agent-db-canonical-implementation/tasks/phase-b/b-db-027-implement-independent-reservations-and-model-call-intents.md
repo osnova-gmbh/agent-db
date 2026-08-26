@@ -1,3 +1,38 @@
+---
+id: B-DB-027
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+  - B-085
+  - B-086
+  - B-087
+unlocks:
+  - B-034
+  - B-083
+  - B-088
+  - B-097
+  - B-106
+  - B-CMD-038
+parent: B-088
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-027: Implement independent reservations and immutable model-call intents
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,31 @@
+---
+id: 001D
+phase: '0'
+stage: null
+executionPhase: '0'
+kind: implementation
+optional: false
+profile: control-plane
+controlPlane: true
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: false
+dependencies:
+  - 001C
+  - 001T
+  - 001W
+unlocks:
+  - 001X
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships: []
+resources: []
+migrationSlot: null
+---
+
 # 001D: Verify FR-019 placement and materialize gate scheduling
 
 **Phase:** 0 — Pre-dispatch reconciliation  

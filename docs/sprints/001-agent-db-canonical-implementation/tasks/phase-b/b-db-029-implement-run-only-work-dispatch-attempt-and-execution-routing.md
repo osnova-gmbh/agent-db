@@ -1,3 +1,40 @@
+---
+id: B-DB-029
+phase: B
+stage: 2
+executionPhase: B
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-001
+  - B-085
+  - B-087
+unlocks:
+  - B-027
+  - B-028
+  - B-029
+  - B-031
+  - B-083
+  - B-090
+  - B-099
+  - B-108
+  - B-CMD-040
+parent: B-090
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-DB-029: Implement run-only work, dispatch, attempt, and execution routing invariants
 
 **Phase:** B - Stage 2 executable publication/query vertical

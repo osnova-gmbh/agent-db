@@ -1,3 +1,31 @@
+---
+id: F-NFR-007
+phase: D
+stage: 6
+executionPhase: D
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+unlocks:
+  - F-034
+  - G-064
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # F-NFR-007: Measure and prove NFR-007 — accepted outcomes can be traced through events, evidence, decisions, and policies
 
 **Phase:** Canonical Stage 6 trace

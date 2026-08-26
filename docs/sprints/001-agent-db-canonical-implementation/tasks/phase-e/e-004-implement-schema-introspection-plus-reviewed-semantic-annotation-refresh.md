@@ -1,3 +1,34 @@
+---
+id: E-004
+phase: E
+stage: 6
+executionPhase: E
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - E-001
+  - E-002
+unlocks:
+  - E-005
+  - F-013
+  - F-027
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-004: Implement schema introspection plus reviewed semantic annotation refresh
 
 **Phase:** E — Domain platform  

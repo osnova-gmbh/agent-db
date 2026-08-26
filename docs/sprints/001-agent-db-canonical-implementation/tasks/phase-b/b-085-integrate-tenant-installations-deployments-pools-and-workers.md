@@ -1,3 +1,76 @@
+---
+id: B-085
+phase: B
+stage: 2
+executionPhase: B
+kind: integration
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-084
+  - B-094
+  - B-103
+  - B-API-006
+  - B-CMD-035
+  - B-DB-024
+unlocks:
+  - A-053
+  - A-056
+  - A-086
+  - A-API-006
+  - B-027
+  - B-029
+  - B-038
+  - B-042
+  - B-043
+  - B-049
+  - B-077
+  - B-083
+  - B-086
+  - B-087
+  - B-088
+  - B-089
+  - B-090
+  - B-095
+  - B-096
+  - B-097
+  - B-098
+  - B-099
+  - B-101
+  - B-104
+  - B-106
+  - B-107
+  - B-108
+  - B-API-007
+  - B-API-009
+  - B-API-010
+  - B-API-011
+  - B-API-013
+  - B-CMD-036
+  - B-CMD-037
+  - B-CMD-038
+  - B-CMD-040
+  - B-DB-025
+  - B-DB-026
+  - B-DB-027
+  - B-DB-028
+  - B-DB-029
+  - B-DB-031
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-085: Integrate tenant installations, deployments, pools, and worker identities
 
 **Phase:** B - Stage 2 executable publication/query vertical

@@ -1,3 +1,31 @@
+---
+id: A-CMD-018
+phase: A
+stage: 1
+executionPhase: A
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-042
+  - A-063
+unlocks:
+  - A-106
+parent: A-043
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-CMD-018: Implement database command `transition_workspace`
 
 **Phase:** A — Executable foundation  

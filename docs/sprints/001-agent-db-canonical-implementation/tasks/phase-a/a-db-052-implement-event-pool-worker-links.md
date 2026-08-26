@@ -1,3 +1,32 @@
+---
+id: A-DB-052
+phase: A
+stage: 1
+executionPhase: A
+kind: schema-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-DB-025
+  - B-DB-024
+unlocks:
+  - A-070
+  - A-106
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-106
+resources: []
+migrationSlot: null
+---
+
 # A-DB-052: Implement typed `event_pool_workers` links
 
 **Phase:** A — Executable foundation

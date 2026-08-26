@@ -1,3 +1,31 @@
+---
+id: B-FR-054
+phase: B
+stage: 2
+executionPhase: B
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+unlocks:
+  - B-083
+  - G-063
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-FR-054: Trace and prove FR-054 — Reserve usage-window quota and active-run occupancy atomically in independent ledgers
 
 **Phase:** Canonical Stage 2 trace

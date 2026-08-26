@@ -1,3 +1,40 @@
+---
+id: E-035
+phase: E
+stage: 6
+executionPhase: E
+kind: integration
+optional: true
+profile: learning
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - D-044
+  - D-047
+  - E-053
+unlocks:
+  - E-036
+  - E-050
+  - E-CMD-001
+  - E-CMD-002
+  - E-CMD-003
+  - E-CMD-004
+  - E-CMD-005
+  - E-QA-001
+  - F-034
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - F-034
+resources: []
+migrationSlot: null
+---
+
 # E-035: Create object-backed `learnings` with evidence, hypothesis, scope, proposal, plan, golden set, risk, and full lifecycle
 
 **Stage policy:** `agentdb-stage-policy/1.0.0`  

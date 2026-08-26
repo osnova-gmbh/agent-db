@@ -1,3 +1,31 @@
+---
+id: B-PRO-012
+phase: C
+stage: 2
+executionPhase: C
+kind: executable-trace
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-053
+unlocks:
+  - B-083
+  - G-067
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-PRO-012: Enforce PRO-012 — AgentDb must not create a production execution before a fenced work attempt
 
 **Phase:** Canonical Stage 2 trace

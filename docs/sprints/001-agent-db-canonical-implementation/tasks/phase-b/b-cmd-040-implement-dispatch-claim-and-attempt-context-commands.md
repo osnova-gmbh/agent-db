@@ -1,3 +1,44 @@
+---
+id: B-CMD-040
+phase: B
+stage: 2
+executionPhase: B
+kind: command-leaf
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - B-085
+  - B-087
+  - B-089
+  - B-DB-029
+unlocks:
+  - B-030
+  - B-038
+  - B-042
+  - B-043
+  - B-046
+  - B-047
+  - B-048
+  - B-049
+  - B-083
+  - B-090
+  - B-108
+  - B-API-011
+parent: B-090
+parentScheduling: informational
+requiredLeaves: []
+gateMemberships:
+  - B-083
+resources: []
+migrationSlot: null
+---
+
 # B-CMD-040: Implement dispatch, claim, pool-claim, and attempt-context commands
 
 **Phase:** B - Stage 2 executable publication/query vertical

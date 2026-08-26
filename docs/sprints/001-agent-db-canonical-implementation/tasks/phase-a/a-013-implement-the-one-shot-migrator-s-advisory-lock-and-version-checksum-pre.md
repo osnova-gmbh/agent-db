@@ -1,3 +1,34 @@
+---
+id: A-013
+phase: A
+stage: 0
+executionPhase: A
+kind: implementation
+optional: false
+profile: baseline
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: agent
+dispatchable: true
+dependencies:
+  - A-DB-001
+  - A-DB-053
+unlocks:
+  - A-014
+  - A-015
+  - A-019
+  - A-091
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - A-091
+resources: []
+migrationSlot: null
+---
+
 # A-013: Implement the one-shot migrator's advisory lock and version/checksum preflight
 
 **Phase:** A — Executable foundation  

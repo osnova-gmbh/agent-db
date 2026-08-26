@@ -1,3 +1,49 @@
+---
+id: B-032
+phase: B
+stage: 3
+executionPhase: B
+kind: integration
+optional: true
+profile: baseline-nonblocking
+controlPlane: false
+authority:
+  version: '1.1'
+  checksum: 48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5
+executionMode: aggregate
+dispatchable: false
+dependencies:
+  - B-031
+  - B-087
+  - B-DB-019
+unlocks:
+  - B-077
+  - B-107
+  - B-111
+  - B-DB-031
+  - B-DEC-022
+  - B-DEC-023
+  - B-DEC-024
+  - B-DEC-025
+  - B-FR-061
+  - B-NFR-004
+  - B-PRO-016
+  - B-PRO-017
+  - B-PRO-018
+  - B-PRO-019
+  - B-PRO-020
+  - B-PRO-021
+  - B-PRO-022
+  - B-PRO-023
+parent: null
+parentScheduling: none
+requiredLeaves: []
+gateMemberships:
+  - B-111
+resources: []
+migrationSlot: null
+---
+
 # B-032: Preserve optional sessions as non-authoritative continuity
 
 **Phase:** B - Stage 2 executable publication/query vertical
