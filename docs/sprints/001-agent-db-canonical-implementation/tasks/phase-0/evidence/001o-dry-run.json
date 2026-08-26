@@ -1,20 +1,19 @@
 {
   "schemaVersion": 1,
-  "evidencePath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001o-dry-run.json",
+  "evidencePath": "docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json",
   "dispatchLog": {
     "path": "docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md",
-    "sha256": "66db8fcbecd59b27f4ce1fdf2dac23271842a499a8f6731d20b49794dafbcddd"
+    "sha256": "abbad894affa7a198e1d09bd6f00a4e8143e87564fecb4bba844239dfd2ba0fb"
   },
   "capture": {
-    "testedDefaultBranchCommit": "6cd78a1b2393b896540db06c105edb8a40f3b819",
-    "completedAt": "2026-08-26T22:18:54Z",
-    "operator": "Codex repository factory",
-    "mode": "local-controller-fallback",
+    "testedDefaultBranchCommit": "e93a232a9c68ea1856bd106eed344cd0007f48ce",
+    "completedAt": "2026-08-26T23:06:14Z",
+    "operator": "dhosno (Cursor agent session)",
+    "mode": "live-scheduler-dry-run",
     "schedulerRun": {
-      "id": null,
-      "attempt": null,
-      "url": null,
-      "limitation": "GitHub authentication and Scheduler App credentials unavailable"
+      "id": 33022032787,
+      "attempt": 1,
+      "url": "https://github.com/osnova-gmbh/agent-db/actions/runs/33022032787"
     }
   },
   "authority": {
@@ -26,19 +25,20 @@
     "fileSha256": "8b5ada232ffb24305f86e4992520ef78573c762c50b0104eb1a399b6dd6ec073"
   },
   "state": {
+    "blobSha": "b9d5c8255818f20ebbb621643abc51336872f613",
     "blobSha256": "a3c16315b10de0ea29978be0a38dd9a9952aac435c728418e82f1393af9ae5e2",
     "dispatchEnabled": false,
     "liveEnablement": null
   },
   "trustedWorkflows": {
-    "schedulerSha256": "e648749c61f3ce51de3030cd49e8cb82c930e636a1f690fd5ce7b33fbc5decae",
+    "schedulerSha256": "37d90cb6deecb1b40d2289303e7abcae1591305d0ac41fc70e6994d948403c79",
     "validationSha256": "0d6461baf83b02568deba62e80b292c06fd71f1f79203dc143a4a31103d451aa"
   },
   "protectionPreflight": {
-    "status": "unavailable",
+    "status": "failed",
     "exitCode": 1,
-    "failure": "GitHub token is missing",
-    "digest": "77eb70b4efa0e04a8cec4de13865088d885bcff385ef3188bc1fb85838064ae4"
+    "failure": "GitHub API request failed (404) for /installation",
+    "digest": "54e056e90ad6daca453a21ef655ac9fa7aa84f51b43990ea5754b4fa2cd31fd3"
   },
   "counts": {
     "tasks": 1089,
@@ -47,10 +47,17 @@
     "profiles": 19,
     "gates": 8
   },
-  "frontier": ["A-001"],
-  "selectedBatch": ["A-001"],
-  "blockedTaskCount": 1088,
-  "blockedReasonKinds": ["dependency", "required-leaf", "stage/profile-gate", "held-resource"],
+  "frontier": [
+    "A-001"
+  ],
+  "selectedBatch": [
+    "A-001"
+  ],
+  "blockedTaskCount": 863,
+  "blockedReasonKinds": [
+    "dependency",
+    "profile"
+  ],
   "semanticClosure": {
     "status": "passed",
     "unresolvedActiveLegacyContractCount": 0,
@@ -63,28 +70,24 @@
   },
   "snapshots": {
     "state": {
-      "before": "fb508196fcebc242ee20fe5da1b658c124bbe027be7633b68c93d9aabc238e5b",
-      "after": "fb508196fcebc242ee20fe5da1b658c124bbe027be7633b68c93d9aabc238e5b"
+      "before": "c7615e7144aad0c808f70ca841b7f3df34dad5299c3a2b3851ca6fd19ad65987",
+      "after": "c7615e7144aad0c808f70ca841b7f3df34dad5299c3a2b3851ca6fd19ad65987"
     },
     "issues": {
-      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "availability": "unavailable:github-auth"
+      "before": "19312a3a97fbc9b64b6f0990d14c4c4625ac82b8d8ce1000056e95a2db46b216",
+      "after": "19312a3a97fbc9b64b6f0990d14c4c4625ac82b8d8ce1000056e95a2db46b216"
     },
     "adapterRuns": {
-      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "availability": "unavailable:github-auth"
+      "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "factoryRuns": {
-      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "availability": "unavailable:github-auth"
+      "before": "a57e7235b122b63286ae4f626f113653cacb2477fc974de9c7182929aff8227b",
+      "after": "a57e7235b122b63286ae4f626f113653cacb2477fc974de9c7182929aff8227b"
     },
     "pullRequestsAndAttestations": {
-      "before": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "after": "936e3967463f493db70303fb46ca773da6eaa11ec2856330bad5856819db4927",
-      "availability": "unavailable:github-auth"
+      "before": "e6eded60080d59aba1275ecb7921942481cdb8eebe3c8441c43dc367ad28e8ad",
+      "after": "e6eded60080d59aba1275ecb7921942481cdb8eebe3c8441c43dc367ad28e8ad"
     },
     "reservations": {
       "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -97,13 +100,12 @@
   },
   "noSideEffects": true,
   "noLocalSideEffects": true,
-  "remoteSideEffectsObserved": null,
+  "remoteSideEffectsObserved": false,
   "blockers": [
-    "GITHUB_AUTH_UNAVAILABLE",
-    "LIVE_PROTECTION_PREFLIGHT_UNAVAILABLE",
-    "LIVE_SCHEDULER_DRY_RUN_UNAVAILABLE",
-    "REMOTE_SIDE_EFFECT_SNAPSHOTS_UNAVAILABLE"
+    "SCHEDULER_APP_MISSING",
+    "LIVE_PROTECTION_PREFLIGHT_FAILED",
+    "FACTORY_ACTIONS_WRITE_UNVERIFIED"
   ],
-  "blockerCount": 4,
+  "blockerCount": 3,
   "verdict": "FAIL — DISPATCH BLOCKED"
 }
