@@ -5,11 +5,11 @@
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md), [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md)  
+**Dependencies:** [`C-017`](c-017-implement-request-resolve-attention-commands.md)
 **Unlocks:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
 **Canonical source:** `§23.6; §14`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)  
-**Parent verification/gate:** [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md)
+**Parent verification/gate:** [`C-017`](c-017-implement-request-resolve-attention-commands.md)
 
 ## Objective
 

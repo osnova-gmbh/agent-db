@@ -5,14 +5,21 @@
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`B-006`](../phase-b/b-006-implement-atomic-create-case-including-object-projection-initial-state-c.md), [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md)  
+**Dependencies:** [`A-057`](../phase-a/a-057-create-resource-refs-with-the-canonical-external-identity-unique-key-and.md), [`A-077`](../phase-a/a-077-create-inbox-messages-with-source-identity-payload-commitment-processing.md), [`C-049`](c-049-create-case-intakes-with-immutable-receipt-and-processing-identity.md), [`C-050`](c-050-create-case-resolution-candidates-with-versioned-resolution-evidence.md), [`C-052`](c-052-implement-explicit-case-intake-resolution-lifecycle.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md)
 **Unlocks:** [`C-043`](c-043-test-email-webhook-upload-api-chat-and-schedule-ingress-convergence-on-o.md), [`C-048`](c-048-run-and-record-the-phase-c-gate.md), [`C-QA-002`](c-qa-002-verify-email-webhook-upload-api-and-schedule-ingress-for-one-source-obje.md)  
 **Canonical source:** `§10.6`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
 
 ## Objective
 
-Implement one shared tenant-bound ingress resolver for email, upload, API, webhook, chat, and schedule sources. The ticket is complete only when the acceptance behavior is executable and evidenced; creating a file or schema object alone is not completion.
+Implement one shared tenant-bound ingress resolver for email, upload, API, webhook, chat, schedule,
+provider callback, and human UI sources. Every path flows through inbox receipt → `case_intakes` →
+`case_resolution_candidates` → explicit acceptance, proposal, resolution, or quarantine. No ingress
+adapter creates or mutates a case directly.
+
+Receipt identity, intake identity, signal identity, and bulk-ingestion identity remain distinct and
+retain their own idempotency/provenance commitments. An accepted resolution invokes the typed case
+command; ambiguity is quarantined or creates attention and never silently creates a second case.
 
 ## Why this ticket exists
 
@@ -82,7 +89,10 @@ Exact paths are determined by the package boundaries created in `A-001`; do not 
 
 ## Acceptance criteria
 
-- [ ] Every ingress path uses the same idempotent source/object/case resolution; ambiguity quarantines or creates attention instead of duplicating a case.
+- [ ] Every ingress path follows inbox → intake → candidate → explicit disposition and uses the same
+      versioned source/object/case resolution rules.
+- [ ] Receipt, intake, signal, and bulk-ingestion identifiers are neither reused nor collapsed.
+- [ ] Ambiguity quarantines or creates attention instead of duplicating a case.
 - [ ] Every normative clause in the cited source that belongs to this ticket is implemented or covered by a named follow-up ticket.
 - [ ] Focused tests pass and fail when the intended protection/behavior is deliberately removed.
 - [ ] The owning package's lint and type-check pass.
