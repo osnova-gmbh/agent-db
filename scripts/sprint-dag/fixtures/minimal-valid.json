@@ -1,0 +1,93 @@
+{
+  "manifestVersion": 1,
+  "canonicalAuthorityVersion": "fixture",
+  "canonicalAuthorityChecksum": "fixture-checksum",
+  "sourceDigest": "fixture-digest",
+  "stages": [
+    { "stage": 0, "name": "zero", "gateId": "A-002", "profiles": ["baseline"] },
+    { "stage": 1, "name": "one", "gateId": "A-002", "profiles": [] },
+    { "stage": 2, "name": "two", "gateId": "A-002", "profiles": [] },
+    { "stage": 3, "name": "three", "gateId": "A-002", "profiles": [] },
+    { "stage": 4, "name": "four", "gateId": "A-002", "profiles": [] },
+    { "stage": 5, "name": "five", "gateId": "A-002", "profiles": [] },
+    { "stage": 6, "name": "six", "gateId": "A-002", "profiles": [] },
+    { "stage": 7, "name": "seven", "gateId": "A-002", "profiles": [] }
+  ],
+  "profiles": {
+    "baseline": {
+      "id": "baseline",
+      "optional": false,
+      "selectable": true,
+      "selectionRequired": false
+    },
+    "control-plane": {
+      "id": "control-plane",
+      "optional": false,
+      "selectable": false,
+      "selectionRequired": false
+    }
+  },
+  "tasks": {
+    "A-001": {
+      "id": "A-001",
+      "phase": "A",
+      "stage": 0,
+      "profile": "baseline",
+      "optional": false,
+      "controlPlane": false,
+      "authority": { "version": "fixture", "checksum": "fixture-checksum" },
+      "executionMode": "agent",
+      "dispatchable": true,
+      "dependencies": [],
+      "parent": null,
+      "parentScheduling": "none",
+      "requiredLeaves": [],
+      "gateMemberships": ["A-002"],
+      "resources": [],
+      "migrationSlot": null,
+      "source": "fixtures/a-001.md",
+      "unlocks": ["A-002"]
+    },
+    "A-002": {
+      "id": "A-002",
+      "phase": "A",
+      "stage": 0,
+      "profile": "baseline",
+      "optional": false,
+      "controlPlane": false,
+      "authority": { "version": "fixture", "checksum": "fixture-checksum" },
+      "executionMode": "gate",
+      "dispatchable": false,
+      "dependencies": [],
+      "parent": null,
+      "parentScheduling": "none",
+      "requiredLeaves": ["A-001"],
+      "gateMemberships": [],
+      "resources": [],
+      "migrationSlot": null,
+      "source": "fixtures/a-002.md",
+      "unlocks": []
+    }
+  },
+  "edges": [
+    { "from": "A-001", "to": "A-002", "type": "gateMembership" },
+    { "from": "A-001", "to": "A-002", "type": "requiredLeaf" }
+  ],
+  "gates": {
+    "A-002": {
+      "id": "A-002",
+      "stage": 0,
+      "profile": "baseline",
+      "members": ["A-001"],
+      "requiredLeaves": ["A-001"],
+      "dispatchable": false
+    }
+  },
+  "summary": {
+    "taskCount": 2,
+    "edgeCount": 2,
+    "dependencyEdgeCount": 0,
+    "gateCount": 1,
+    "profileCount": 2
+  }
+}
