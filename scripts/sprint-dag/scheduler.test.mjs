@@ -214,12 +214,7 @@ test('live enablement requires passing 001O evidence and changes only the flag',
     /did not pass/,
   );
   assert.throws(
-    () =>
-      validateEnablementEvidence(
-        { ...evidence, noSideEffects: false },
-        log,
-        context,
-      ),
+    () => validateEnablementEvidence({ ...evidence, noSideEffects: false }, log, context),
     /zero side effects/,
   );
   assert.throws(() => proposeLiveEnablement(after, evidence, log, context), /already enabled/);

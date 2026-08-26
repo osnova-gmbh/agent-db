@@ -63,13 +63,16 @@ test('creates a state-only commit on the attested branch', async () => {
   assert.deepEqual(api.calls[0], ['createRef', 'refs/heads/sprint-001/state-12-3', 'e'.repeat(40)]);
   await assert.rejects(
     () =>
-      createStateOnlyCommit(fakeApi({ pulls: [{ state: 'open', headRef: 'sprint-001/state-1-1' }] }), {
-        run: 12,
-        attempt: 3,
-        baseSha: '1'.repeat(40),
-        afterBytes: 'after\n',
-        message: 'x',
-      }),
+      createStateOnlyCommit(
+        fakeApi({ pulls: [{ state: 'open', headRef: 'sprint-001/state-1-1' }] }),
+        {
+          run: 12,
+          attempt: 3,
+          baseSha: '1'.repeat(40),
+          afterBytes: 'after\n',
+          message: 'x',
+        },
+      ),
     /already exists/,
   );
 });

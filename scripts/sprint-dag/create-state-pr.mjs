@@ -137,8 +137,14 @@ async function commitPhase() {
   const afterPath = opt('after');
   const attestationOut = opt('attestation-out');
   const metaOut = opt('meta-out');
-  invariant(repo && GIT_SHA.test(baseSha ?? '') && GIT_SHA.test(workflowSha ?? ''), 'commit identity is incomplete');
-  invariant(afterPath && attestationOut && metaOut, 'commit phase requires --after, --attestation-out, and --meta-out');
+  invariant(
+    repo && GIT_SHA.test(baseSha ?? '') && GIT_SHA.test(workflowSha ?? ''),
+    'commit identity is incomplete',
+  );
+  invariant(
+    afterPath && attestationOut && metaOut,
+    'commit phase requires --after, --attestation-out, and --meta-out',
+  );
   const afterBytes = await readFile(resolve(afterPath));
   const manifest = JSON.parse(
     await readFile(
@@ -197,7 +203,9 @@ async function openPhase() {
       '',
     ].join('\n'),
   });
-  process.stdout.write(canonicalJson({ number: pull.number, url: pull.html_url, branch: meta.branch }));
+  process.stdout.write(
+    canonicalJson({ number: pull.number, url: pull.html_url, branch: meta.branch }),
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
