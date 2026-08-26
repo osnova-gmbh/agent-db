@@ -12,6 +12,11 @@ on:
         type: boolean
         required: false
         default: true
+      enable:
+        description: Propose dispatchEnabled true from passing 001O evidence
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: sprint-001-scheduler
@@ -26,7 +31,10 @@ jobs:
       contents: read
       pull-requests: read
     env:
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.enable || false }}
+      ENABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.enable || false }}
+      GITHUB_EVENT_NAME: ${{ github.event_name }}
+      GITHUB_ACTOR: ${{ github.actor }}
     steps:
       - name: Checkout captured default branch
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -42,7 +50,12 @@ jobs:
           package-manager-cache: false
 
       - name: Validate authority and compute dry-run plan
+        if: env.ENABLE != 'true'
         run: node scripts/sprint-dag/scheduler-controller.mjs > "$RUNNER_TEMP/sprint-001-plan.json"
+
+      - name: Propose live enablement from 001O evidence
+        if: env.ENABLE == 'true'
+        run: node scripts/sprint-dag/scheduler-controller.mjs --enable > "$RUNNER_TEMP/sprint-001-plan.json"
 
       - name: Mint Scheduler App protection token
         if: env.DRY_RUN != 'true'
@@ -81,7 +94,7 @@ jobs:
         run: node scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Confirm dispatch safety flag
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && env.ENABLE != 'true'
         run: |
           set -euo pipefail
           jq -e '.dispatchEnabled == true and .liveEnablement != null' \
