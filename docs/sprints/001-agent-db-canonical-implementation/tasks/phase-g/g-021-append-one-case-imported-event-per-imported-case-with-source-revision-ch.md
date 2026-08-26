@@ -13,7 +13,10 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - G-017–G-020
+  - G-017
+  - G-018
+  - G-019
+  - G-020
 unlocks:
   - G-022
   - G-030
@@ -40,7 +43,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-020`](g-020-import-legacy-execution-step-evidence-with-completeness-and-exact-known.md)
+**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md), [`G-018`](g-018-map-justified-processed-agents-to-participants-task-assignments.md), [`G-019`](g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md), [`G-020`](g-020-import-legacy-execution-step-evidence-with-completeness-and-exact-known.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-022`](g-022-implement-source-target-count-natural-key-timestamp-external-id-and-hash.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  

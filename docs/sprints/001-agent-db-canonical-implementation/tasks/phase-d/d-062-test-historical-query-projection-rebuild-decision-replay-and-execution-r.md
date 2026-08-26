@@ -14,7 +14,10 @@ executionMode: agent
 dispatchable: true
 dependencies:
   - C-040
-  - D-058–D-061
+  - D-058
+  - D-059
+  - D-060
+  - D-061
 unlocks:
   - D-064
 parent: null
@@ -33,7 +36,7 @@ migrationSlot: null
 **Kind:** `test`
 **Optional:** `no`
 **Status:** `ready` when dependencies are complete
-**Dependencies:** [`D-058`](d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md)–[`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md), [`C-040`](../phase-c/c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md)
+**Dependencies:** [`C-040`](../phase-c/c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md), [`D-058`](d-058-implement-authorized-historical-queries-by-event-sequence-or-time-withou.md), [`D-059`](d-059-implement-a-versioned-deterministic-case-projection-reducer-that-writes.md), [`D-060`](d-060-implement-controlled-candidate-versus-live-comparison-and-coordinator-on.md), [`D-061`](d-061-implement-decision-replay-against-recorded-inputs-as-a-new-experiment-ev.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** Required member of [`D-064`](d-064-run-and-record-the-phase-d-gate.md).

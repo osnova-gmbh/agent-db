@@ -13,7 +13,12 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - D-008–D-013
+  - D-008
+  - D-009
+  - D-010
+  - D-011
+  - D-012
+  - D-013
 unlocks:
   - D-064
 parent: D-014
@@ -32,7 +37,7 @@ migrationSlot: null
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-013`](d-013-implement-mandatory-overlay-composition.md)
+**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`D-009`](d-009-create-typed-context-links-to-objects-cases-tasks-artifacts-principals-p.md), [`D-010`](d-010-create-stable-context-policies-and-immutable-context-policy-versions.md), [`D-011`](d-011-create-context-policy-bindings-with-exact-scope-rank-priority-validity-p.md), [`D-012`](d-012-implement-primary-binding-resolution-in-the-canonical-thirteen-rank-orde.md), [`D-013`](d-013-implement-mandatory-overlay-composition.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  

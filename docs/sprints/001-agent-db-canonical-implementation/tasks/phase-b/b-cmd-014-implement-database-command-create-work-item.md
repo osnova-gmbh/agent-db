@@ -15,7 +15,24 @@ dispatchable: true
 dependencies:
   - A-082
   - B-027
-  - B-048–B-065
+  - B-048
+  - B-049
+  - B-050
+  - B-051
+  - B-052
+  - B-053
+  - B-054
+  - B-055
+  - B-056
+  - B-057
+  - B-058
+  - B-059
+  - B-060
+  - B-061
+  - B-062
+  - B-063
+  - B-064
+  - B-065
 unlocks:
   - B-083
 parent: B-066
@@ -34,7 +51,7 @@ migrationSlot: null
 **Kind:** `command-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md)–[`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**Dependencies:** [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`B-027`](b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-048`](b-048-implement-dispatch-work-from-semantic-work-through-dispatch-outbox.md), [`B-049`](b-049-implement-the-happy-path-claim-work-transaction-and-return-the-plaintext.md), [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md), [`B-051`](b-051-implement-quarantine-for-missing-malformed-stale-or-tenant-mismatched-di.md), [`B-052`](b-052-implement-claimant-specific-denial-with-safe-release-or-one-committed-de.md), [`B-053`](b-053-implement-exhausted-attempt-disposition-to-dead-plus-attention.md), [`B-054`](b-054-implement-transient-core-failure-disposition-with-no-attempt-creation.md), [`B-055`](b-055-make-replacement-dispatch-old-job-completion-idempotent-across-every-cra.md), [`B-056`](b-056-implement-heartbeat-attempt-with-transport-touch-followed-by-locked-doma.md), [`B-057`](b-057-implement-queue-core-lease-divergence-detection-and-reconciliation.md), [`B-058`](b-058-implement-park-attempt-semantic-transaction-with-checkpoint-reference-wa.md), [`B-059`](b-059-implement-parked-job-redelivery-as-already-parked.md), [`B-060`](b-060-implement-complete-attempt-and-fail-attempt-semantic-settlement.md), [`B-061`](b-061-implement-settled-job-redelivery-as-already-settled.md), [`B-062`](b-062-implement-cancel-work-with-projection-attempt-dispatch-and-case-policy-b.md), [`B-063`](b-063-implement-dead-letter-inspection-and-attention-creation.md), [`B-064`](b-064-implement-policy-authorized-redrive-using-a-new-semantic-dispatch-and-st.md), [`B-065`](b-065-implement-missing-duplicate-vendor-job-reconciliation-from-semantic-disp.md)
 **requiredLeaves:** []
 **gateMemberships:** ["B-083"]
 **Unlocks:** [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  

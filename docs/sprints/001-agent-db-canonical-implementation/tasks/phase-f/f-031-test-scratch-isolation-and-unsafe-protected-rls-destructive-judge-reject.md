@@ -14,7 +14,12 @@ executionMode: aggregate
 dispatchable: false
 dependencies:
   - E-053
-  - F-010–F-015
+  - F-010
+  - F-011
+  - F-012
+  - F-013
+  - F-014
+  - F-015
 unlocks:
   - F-034
 parent: null
@@ -39,7 +44,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md)–[`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-010`](f-010-implement-scratch-provision-load-representative-data-statistics-validate.md), [`F-011`](f-011-implement-schema-change-risk-classification-for-classes-1-4.md), [`F-012`](f-012-implement-database-judge-protected-schema-rls-ownership-destructive-data.md), [`F-013`](f-013-implement-semantic-catalog-compatibility-and-object-registration-checks.md), [`F-014`](f-014-implement-operational-impact-estimates-for-locks-scans-runtime-disk-wal.md), [`F-015`](f-015-run-module-representative-data-and-golden-case-tests-in-validation.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  

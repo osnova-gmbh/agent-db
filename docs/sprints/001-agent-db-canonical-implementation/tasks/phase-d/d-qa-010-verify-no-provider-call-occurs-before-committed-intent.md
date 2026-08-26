@@ -13,7 +13,22 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - D-028–D-043
+  - D-028
+  - D-029
+  - D-030
+  - D-031
+  - D-032
+  - D-033
+  - D-034
+  - D-035
+  - D-036
+  - D-037
+  - D-038
+  - D-039
+  - D-040
+  - D-041
+  - D-042
+  - D-043
 unlocks:
   - D-064
   - G-070
@@ -33,7 +48,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md)–[`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)
+**Dependencies:** [`D-028`](d-028-implement-prepare-action-with-capability-risk-policy-state-input-intent.md), [`D-029`](d-029-implement-approval-rejection-with-separation-of-duty-and-expiry.md), [`D-030`](d-030-implement-begin-action-attempt-with-full-revalidation-fenced-token-curre.md), [`D-031`](d-031-implement-provider-dispatch-through-exact-tool-account-binding-and-artif.md), [`D-032`](d-032-implement-record-action-result-for-success-and-proved-failure.md), [`D-033`](d-033-implement-mark-action-unknown-after-possible-dispatch.md), [`D-034`](d-034-implement-begin-action-reconciliation-with-its-own-fenced-attempt.md), [`D-035`](d-035-implement-reconcile-action-for-applied-success-applied-failure-not-appli.md), [`D-036`](d-036-implement-retry-after-proved-not-applied-using-a-new-attempt-and-the-sam.md), [`D-037`](d-037-implement-signed-provider-callback-ingestion-through-inbox-and-unique-pr.md), [`D-038`](d-038-implement-deterministic-callback-versus-reconciliation-precedence.md), [`D-039`](d-039-implement-cancel-action-for-pre-dispatch-states-only.md), [`D-040`](d-040-implement-prepare-compensation-as-a-separately-authorized-new-action.md), [`D-041`](d-041-implement-compensation-supersession-and-original-action-projection-trans.md), [`D-042`](d-042-add-v1-actions-prepare-approve-reject-attempt-result-unknown-reconcile-c.md), [`D-043`](d-043-implement-opaque-credential-account-handles-and-secret-manager-integrati.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** [`D-055`](d-055-test-every-action-safety-scenario-intent-first-duplicate-effect-approval.md)  

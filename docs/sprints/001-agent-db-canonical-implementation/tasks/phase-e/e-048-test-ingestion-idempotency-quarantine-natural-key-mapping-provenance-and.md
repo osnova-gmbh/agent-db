@@ -13,7 +13,13 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - E-024–E-030
+  - E-024
+  - E-025
+  - E-026
+  - E-027
+  - E-028
+  - E-029
+  - E-030
   - E-053
 unlocks:
   - F-034
@@ -38,7 +44,7 @@ migrationSlot: null
 **Track:** E.4 Optional projections and Phase E verification  
 **Kind:** `test`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md)–[`E-030`](e-030-implement-batch-source-accepted-rejected-duplicate-reconciliation-and-ra.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-024`](e-024-create-ingestion-sources-with-source-schema-version-identity-authorizati.md), [`E-025`](e-025-create-idempotent-import-batches-with-checksum-time-range-status-key-cou.md), [`E-026`](e-026-create-import-records-with-raw-artifact-payload-natural-key-source-event.md), [`E-027`](e-027-implement-record-intent-and-raw-evidence-ingestion-steps.md), [`E-028`](e-028-implement-validate-normalize-and-natural-identity-resolution-steps.md), [`E-029`](e-029-implement-typed-domain-command-application-plus-event-provenance-append.md), [`E-030`](e-030-implement-batch-source-accepted-rejected-duplicate-reconciliation-and-ra.md), [`E-053`](e-053-implement-capability-profile-acceptance-workflow.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`E-051`](e-051-run-and-record-the-phase-e-gate.md)  

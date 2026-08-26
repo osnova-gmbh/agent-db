@@ -13,7 +13,20 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - G-017–G-030
+  - G-017
+  - G-018
+  - G-019
+  - G-020
+  - G-021
+  - G-022
+  - G-023
+  - G-024
+  - G-025
+  - G-026
+  - G-027
+  - G-028
+  - G-029
+  - G-030
 unlocks:
   - G-070
   - G-072
@@ -33,7 +46,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)–[`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)
+**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md), [`G-018`](g-018-map-justified-processed-agents-to-participants-task-assignments.md), [`G-019`](g-019-map-reliable-retry-evidence-to-work-attempt-records-without-inventing-ev.md), [`G-020`](g-020-import-legacy-execution-step-evidence-with-completeness-and-exact-known.md), [`G-021`](g-021-append-one-case-imported-event-per-imported-case-with-source-revision-ch.md), [`G-022`](g-022-implement-source-target-count-natural-key-timestamp-external-id-and-hash.md), [`G-023`](g-023-implement-read-only-shadow-comparison.md), [`G-024`](g-024-implement-ai-org-as-an-execution-provider-adapter-using-canonical-work-a.md), [`G-025`](g-025-map-legacy-schedules-fan-out-items-parents-children-cursors-leases-to-ca.md), [`G-026`](g-026-implement-stop-old-claimant-before-new-dispatch-cutover-ordering.md), [`G-027`](g-027-implement-tenant-resource-family-compare-and-set-writer-cutover.md), [`G-028`](g-028-implement-pre-semantic-cutover-rollback-and-shadow-rebuild.md), [`G-029`](g-029-enforce-post-semantic-cutover-forward-fix-full-agentdb-restore-boundary.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md)  

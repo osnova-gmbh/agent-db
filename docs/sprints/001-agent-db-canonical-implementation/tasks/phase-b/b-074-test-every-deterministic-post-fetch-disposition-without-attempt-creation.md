@@ -13,7 +13,11 @@ authority:
 executionMode: aggregate
 dispatchable: false
 dependencies:
-  - B-050–B-054
+  - B-050
+  - B-051
+  - B-052
+  - B-053
+  - B-054
 unlocks:
   - B-083
 parent: null
@@ -32,7 +36,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md)–[`B-054`](b-054-implement-transient-core-failure-disposition-with-no-attempt-creation.md)
+**Dependencies:** [`B-050`](b-050-implement-pre-attempt-dispositions-for-already-settled-cancelled-dead-an.md), [`B-051`](b-051-implement-quarantine-for-missing-malformed-stale-or-tenant-mismatched-di.md), [`B-052`](b-052-implement-claimant-specific-denial-with-safe-release-or-one-committed-de.md), [`B-053`](b-053-implement-exhausted-attempt-disposition-to-dead-plus-attention.md), [`B-054`](b-054-implement-transient-core-failure-disposition-with-no-attempt-creation.md)
 **requiredLeaves:** []
 **gateMemberships:** ["B-083"]
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md)  

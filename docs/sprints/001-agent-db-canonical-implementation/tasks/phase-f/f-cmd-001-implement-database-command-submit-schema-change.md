@@ -15,7 +15,9 @@ dispatchable: true
 dependencies:
   - E-053
   - F-001
-  - F-003–F-005
+  - F-003
+  - F-004
+  - F-005
 unlocks:
   - F-034
 parent: F-017
@@ -40,7 +42,7 @@ migrationSlot: null
 **Kind:** `command-leaf`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md)–[`F-005`](f-005-create-ordered-typed-schema-change-operations.md), [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-001`](f-001-enforce-immutable-execution-mode-execution-or-schema-planning-and-exact.md), [`F-003`](f-003-create-schema-change-requests-with-business-need-tenant-module-scope-req.md), [`F-004`](f-004-create-immutable-schema-change-revisions-with-base-versions-checksums-de.md), [`F-005`](f-005-create-ordered-typed-schema-change-operations.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  

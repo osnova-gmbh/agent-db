@@ -14,7 +14,11 @@ executionMode: aggregate
 dispatchable: false
 dependencies:
   - E-053
-  - F-016–F-020
+  - F-016
+  - F-017
+  - F-018
+  - F-019
+  - F-020
 unlocks:
   - F-034
 parent: null
@@ -39,7 +43,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Capability profile:** `governance` — physical contracts and positive behavior require signed profile acceptance by the `001W`-supplied profile-acceptance ticket; baseline migrations must omit them.<br>
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md)–[`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md), [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md)
+**Dependencies:** [`E-053`](../phase-e/e-053-implement-capability-profile-acceptance-workflow.md), [`F-016`](f-016-implement-revision-rebase-after-schema-catalog-module-drift.md), [`F-017`](f-017-implement-submit-schema-change-and-submit-schema-revision.md), [`F-018`](f-018-implement-record-schema-validation-for-judge-only-authority.md), [`F-019`](f-019-implement-risk-based-approval-policy-and-approve-schema-revision.md), [`F-020`](f-020-revalidate-exact-base-schema-catalog-module-versions-immediately-before.md)
 **requiredLeaves:** []
 **gateMemberships:** ["F-034"]
 **Unlocks:** [`F-034`](f-034-run-and-record-the-phase-f-gate.md)  

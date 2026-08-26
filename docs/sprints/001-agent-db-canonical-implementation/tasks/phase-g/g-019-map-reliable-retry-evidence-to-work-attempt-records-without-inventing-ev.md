@@ -13,7 +13,9 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - B-027–B-029
+  - B-027
+  - B-028
+  - B-029
   - G-017
 unlocks:
   - G-021
@@ -42,7 +44,7 @@ migrationSlot: null
 **Kind:** `implementation`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md), [`B-027`](../phase-b/b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md)–[`B-029`](../phase-b/b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md)
+**Dependencies:** [`B-027`](../phase-b/b-027-create-object-backed-work-items-with-route-payload-reference-lifecycle-t.md), [`B-028`](../phase-b/b-028-create-queue-dispatches-with-deterministic-transport-uuid-dispatch-numbe.md), [`B-029`](../phase-b/b-029-create-object-backed-work-attempts-with-token-hash-generation-exact-disp.md), [`G-017`](g-017-build-repeatable-legacy-case-backfill-with-default-workspace-provisionin.md)
 **requiredLeaves:** []
 **gateMemberships:** ["G-072"]
 **Unlocks:** [`G-021`](g-021-append-one-case-imported-event-per-imported-case-with-source-revision-ch.md), [`G-022`](g-022-implement-source-target-count-natural-key-timestamp-external-id-and-hash.md), [`G-030`](g-030-execute-contract-hardening-foundation-backfill-shadow-per-tenant-cutover.md), [`G-058`](g-058-run-migration-backfill-fan-out-independent-retry-shadow-divergence-and-s.md), [`G-QA-021`](g-qa-021-verify-backfill-preserves-external-ids-counts-natural-keys-timestamps-an.md), [`G-QA-022`](g-qa-022-verify-legacy-fan-out-maps-schedule-items-parent-children-cursor-to-the.md), [`G-QA-023`](g-qa-023-verify-ai-org-and-pg-boss-cannot-create-independent-retries-for-one-non.md), [`G-QA-024`](g-qa-024-verify-shadow-comparison-finds-deliberate-divergence.md), [`G-QA-025`](g-qa-025-verify-cutover-has-one-writer.md)  

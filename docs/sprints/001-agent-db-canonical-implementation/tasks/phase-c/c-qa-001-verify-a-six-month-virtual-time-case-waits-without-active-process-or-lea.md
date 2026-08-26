@@ -13,7 +13,45 @@ authority:
 executionMode: agent
 dispatchable: true
 dependencies:
-  - C-003–C-041
+  - C-003
+  - C-004
+  - C-005
+  - C-006
+  - C-007
+  - C-008
+  - C-009
+  - C-010
+  - C-011
+  - C-012
+  - C-013
+  - C-014
+  - C-015
+  - C-016
+  - C-017
+  - C-018
+  - C-019
+  - C-020
+  - C-021
+  - C-022
+  - C-023
+  - C-024
+  - C-025
+  - C-026
+  - C-027
+  - C-028
+  - C-029
+  - C-030
+  - C-031
+  - C-032
+  - C-033
+  - C-034
+  - C-035
+  - C-036
+  - C-037
+  - C-038
+  - C-039
+  - C-040
+  - C-041
 unlocks:
   - C-048
   - G-070
@@ -33,7 +71,7 @@ migrationSlot: null
 **Kind:** `acceptance-test`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md)–[`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)
+**Dependencies:** [`C-003`](c-003-implement-human-approval-wait-expiry-as-explicit-expiry-escalation-never.md), [`C-004`](c-004-implement-event-external-status-wait-matching-with-typed-correlation-key.md), [`C-005`](c-005-create-versioned-schedules-with-timezone-misfire-template-validity-and-d.md), [`C-006`](c-006-create-durable-one-occurrence-timers.md), [`C-007`](c-007-implement-create-revise-disable-schedule-commands.md), [`C-008`](c-008-implement-create-cancel-timer-commands.md), [`C-009`](c-009-implement-fenced-due-timer-claim-and-one-continuation-dispatch.md), [`C-010`](c-010-prove-parked-waiting-work-retains-no-active-queue-lease-process-model-ca.md), [`C-011`](c-011-create-signal-types-and-immutable-signal-type-versions.md), [`C-012`](c-012-create-object-backed-signals-with-source-recoverability-relationships-no.md), [`C-013`](c-013-implement-bounded-normalizers-for-constraint-permission-policy-provider.md), [`C-014`](c-014-implement-controller-routing-for-all-five-recoverability-classes.md), [`C-015`](c-015-implement-ingest-signal-through-inbox-deduplication-and-typed-event-emis.md), [`C-016`](c-016-create-object-backed-attention-items-with-severity-owner-due-time-relati.md), [`C-017`](c-017-implement-request-resolve-attention-commands.md), [`C-018`](c-018-create-append-only-object-backed-decisions-with-authority-policy-evidenc.md), [`C-019`](c-019-implement-record-decision-and-supersession.md), [`C-020`](c-020-create-object-backed-handoffs-with-source-destination-scope-evidence-man.md), [`C-021`](c-021-implement-create-accept-reject-expire-complete-handoff-commands.md), [`C-022`](c-022-create-object-backed-communications-with-channel-participants-external-i.md), [`C-023`](c-023-implement-record-communication-and-inbound-deduplication.md), [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md), [`C-025`](c-025-implement-create-revise-submit-withdraw-and-expiry-proposal-commands.md), [`C-026`](c-026-implement-request-revision-accept-and-reject-proposal-commands.md), [`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md), [`C-028`](c-028-create-preferences-and-preference-bindings-with-version-scope-priority-v.md), [`C-029`](c-029-create-stable-policies-immutable-policy-versions-policy-bindings-and-pol.md), [`C-030`](c-030-spike-and-select-the-bounded-deterministic-policy-guard-expression-engin.md), [`C-031`](c-031-implement-policy-publication-checksum-test-vector-validation-and-signed.md), [`C-032`](c-032-implement-deterministic-policy-binding-collection-and-conflict-resolutio.md), [`C-033`](c-033-create-state-machines-immutable-state-machine-versions-state-machine-sta.md), [`C-034`](c-034-implement-state-machine-publication-and-deterministic-validation.md), [`C-035`](c-035-implement-the-generic-atomic-transition-command.md), [`C-036`](c-036-bind-canonical-case-task-work-action-and-governance-lifecycles-to-exact.md), [`C-037`](c-037-implement-checkpoint-publication-and-validation-over-the-foundational-ch.md), [`C-038`](c-038-implement-create-checkpoint-with-current-attempt-fencing.md), [`C-039`](c-039-implement-resume-format-and-runtime-model-tool-policy-module-catalog-sch.md), [`C-040`](c-040-implement-safe-resume-orchestration-from-checkpoint-and-current-canonica.md), [`C-041`](c-041-apply-the-fencing-validator-to-every-case-task-evidence-execution-wait-h.md)
 **requiredLeaves:** []
 **gateMemberships:** ["C-048"]
 **Unlocks:** [`C-042`](c-042-build-a-six-month-virtual-time-scenario-covering-time-event-human-waits.md)  

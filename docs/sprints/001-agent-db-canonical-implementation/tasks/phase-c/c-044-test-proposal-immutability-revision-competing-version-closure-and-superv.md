@@ -13,7 +13,10 @@ authority:
 executionMode: aggregate
 dispatchable: false
 dependencies:
-  - C-024–C-027
+  - C-024
+  - C-025
+  - C-026
+  - C-027
 unlocks:
   - C-048
 parent: null
@@ -32,7 +35,7 @@ migrationSlot: null
 **Kind:** `coordination`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md)–[`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)
+**Dependencies:** [`C-024`](c-024-create-object-backed-proposals-immutable-proposal-versions-and-ordered-t.md), [`C-025`](c-025-implement-create-revise-submit-withdraw-and-expiry-proposal-commands.md), [`C-026`](c-026-implement-request-revision-accept-and-reject-proposal-commands.md), [`C-027`](c-027-implement-competing-proposal-closure-according-to-a-versioned-selection.md)
 **requiredLeaves:** []
 **gateMemberships:** ["C-048"]
 **Unlocks:** [`C-048`](c-048-run-and-record-the-phase-c-gate.md)  

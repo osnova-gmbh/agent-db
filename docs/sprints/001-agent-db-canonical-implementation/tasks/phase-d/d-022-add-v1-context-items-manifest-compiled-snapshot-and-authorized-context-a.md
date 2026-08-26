@@ -14,7 +14,20 @@ executionMode: aggregate
 dispatchable: false
 dependencies:
   - A-082
-  - D-008–D-021
+  - D-008
+  - D-009
+  - D-010
+  - D-011
+  - D-012
+  - D-013
+  - D-014
+  - D-015
+  - D-016
+  - D-017
+  - D-018
+  - D-019
+  - D-020
+  - D-021
 unlocks:
   - D-056
   - D-064
@@ -42,7 +55,7 @@ migrationSlot: null
 **Kind:** `integration`  
 **Optional:** `no`  
 **Status:** `blocked` until every required leaf ticket is complete  
-**Dependencies:** [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md)–[`D-021`](d-021-add-module-historical-strategy-registration-and-historical-version-unava.md), [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**Dependencies:** [`A-082`](../phase-a/a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md), [`D-008`](d-008-create-versioned-context-items-with-authority-class-artifact-reference-h.md), [`D-009`](d-009-create-typed-context-links-to-objects-cases-tasks-artifacts-principals-p.md), [`D-010`](d-010-create-stable-context-policies-and-immutable-context-policy-versions.md), [`D-011`](d-011-create-context-policy-bindings-with-exact-scope-rank-priority-validity-p.md), [`D-012`](d-012-implement-primary-binding-resolution-in-the-canonical-thirteen-rank-orde.md), [`D-013`](d-013-implement-mandatory-overlay-composition.md), [`D-014`](d-014-create-immutable-context-manifests-and-ordered-context-manifest-items.md), [`D-015`](d-015-implement-create-context-manifest-with-authorization-selection-ranking-b.md), [`D-016`](d-016-implement-live-reference-reauthorization-before-compilation-and-trust-bo.md), [`D-017`](d-017-create-immutable-compiled-context-snapshots-with-rendered-artifact-hash.md), [`D-018`](d-018-implement-record-compiled-context.md), [`D-019`](d-019-implement-canonical-context-precedence-for-current-mode.md), [`D-020`](d-020-implement-historical-and-hybrid-context-modes-with-explicit-labels.md), [`D-021`](d-021-add-module-historical-strategy-registration-and-historical-version-unava.md)
 **requiredLeaves:** []
 **gateMemberships:** ["D-064"]
 **Unlocks:** [`D-056`](d-056-test-context-access-classification-precedence-budget-binding-conflict-ov.md), [`D-QA-024`](d-qa-024-verify-context-selection-respects-access-classification-precedence-and-b.md), [`D-QA-025`](d-qa-025-verify-equal-ranked-conflicting-primary-context-bindings-fail-closed-man.md), [`D-QA-026`](d-qa-026-verify-manifest-item-versions-and-compiled-input-hash-are-reproducible.md), [`D-QA-027`](d-qa-027-verify-historical-and-current-context-are-visibly-distinct.md), [`D-QA-028`](d-qa-028-verify-historical-compilation-pins-exact-resource-versions-and-fails-whe.md), [`D-QA-029`](d-qa-029-verify-summary-hypothesis-cannot-overwrite-canonical-state.md), [`D-QA-030`](d-qa-030-verify-large-data-is-passed-by-authorized-reference-not-bulk-prompt-embe.md), [`G-001`](../phase-g/g-001-complete-v1-resources-for-all-canonical-command-query-families-not-deliv.md)  
