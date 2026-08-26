@@ -5,7 +5,7 @@
 **Kind:** `implementation-test`
 **Optional:** `no`
 **Status:** `blocked` until dependencies are complete
-**Dependencies:** `A-070`, `A-071`, `A-107`, `A-108`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `B-024`, `B-032`, `B-038`, `B-084`, `B-085`, `B-086`, `B-087`, `B-088`, `B-089`, `B-090`, `B-091`, `B-098`, `B-CMD-039`, `B-DB-028`, `B-DB-032`
+**Dependencies:** `A-070`, `A-071`, `A-107`, `A-108`, `A-CMD-024`, `A-DB-029`, `A-DB-046`, `B-032`, `B-038`, `B-084`, `B-085`, `B-086`, `B-087`, `B-088`, `B-089`, `B-090`, `B-091`, `B-098`, `B-CMD-039`, `B-DB-028`, `B-DB-032`
 **Unlocks:** `B-092`, `B-099`, `B-110`, `B-QA-021`, `B-QA-023`
 **Canonical source:** AgentDb Canonical Specification 1.1, §§7.5–7.7, 10.3–10.5, 21.2, 21.4, 21.6, 23.5, 24.3, 33.10, and 34 Stage 2
 **Canonical checksum:** `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5`

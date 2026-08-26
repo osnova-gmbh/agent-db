@@ -5,7 +5,7 @@
 **Kind:** `adapter`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-087`](../phase-a/a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`B-066`](b-066-add-v1-tasks-dependencies-work-attempts-and-queue-claim-heartbeat-park-s.md)  
+**Dependencies:** [`A-087`](../phase-a/a-087-generate-the-first-language-neutral-client-and-python-runtime-facing-cli.md), [`B-037`](b-037-implement-start-step-model-call-tool-call-and-finish-execution-commands.md), [`B-090`](b-090-integrate-run-only-work-dispatch-pool-claim-attempt-and-execution.md)
 **Unlocks:** [`B-077`](b-077-implement-the-first-vertical-path-through-deployment-tenant-organization.md), [`B-DEC-006`](b-dec-006-guard-resolved-decision-6-every-case-is-a-business-object.md), [`B-DEC-008`](b-dec-008-guard-resolved-decision-8-events-use-one-immutable-envelope-multi-object.md), [`B-DEC-010`](b-dec-010-guard-resolved-decision-10-pg-boss-is-transport-only-and-is-exactly-pinn.md), [`B-DEC-011`](b-dec-011-guard-resolved-decision-11-work-item-dispatch-attempt-execution-session.md), [`B-DEC-012`](b-dec-012-guard-resolved-decision-12-worker-mutations-require-fencing.md), [`B-PRO-001`](b-pro-001-enforce-prohibition-1-agentdb-must-not-collapse-a-case-into-one-executio.md), [`B-PRO-013`](b-pro-013-enforce-prohibition-13-agentdb-must-not-let-a-stale-worker-mutate-throug.md), [`B-PRO-019`](b-pro-019-enforce-prohibition-19-agentdb-must-not-equate-a-user-facing-case-with-a.md)  
 **Canonical source:** `§5.5`  
 **Boundary contract:** [AgentDb package architecture](../../architecture-boundaries.md)
