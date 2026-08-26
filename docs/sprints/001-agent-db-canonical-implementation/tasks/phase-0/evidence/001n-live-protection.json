@@ -1,0 +1,41 @@
+{
+  "ticketId": "001N",
+  "capturedAt": "2026-08-26T23:34:00Z",
+  "repository": "osnova-gmbh/agent-db",
+  "defaultBranch": "main",
+  "protection": {
+    "requiredApprovingReviewCount": 1,
+    "requireCodeOwnerReviews": true,
+    "dismissStaleReviews": true,
+    "requiredChecks": [
+      { "context": "check", "app_id": 15368 },
+      { "context": "validate", "app_id": 15368 }
+    ],
+    "mirroredContexts": ["check", "validate"],
+    "allowForcePushes": false,
+    "allowDeletions": false,
+    "requiredLinearHistory": false
+  },
+  "variablesPresent": [
+    "FACTORY_APP_BOT_ID",
+    "FACTORY_APP_ID",
+    "FACTORY_APP_SLUG",
+    "PR_VALIDATION_APP_ID"
+  ],
+  "variablesMissing": ["SCHEDULER_APP_ID", "SCHEDULER_APP_SLUG", "SCHEDULER_APP_BOT_ID"],
+  "secretNamesPresent": ["FACTORY_APP_PRIVATE_KEY", "FACTORY_TOKEN", "OPENAI_API_KEY"],
+  "secretNamesMissing": ["SCHEDULER_APP_PRIVATE_KEY"],
+  "factoryApp": {
+    "id": 4717009,
+    "slug": "factory-workflows",
+    "permissions": {
+      "contents": "write",
+      "issues": "write",
+      "metadata": "read",
+      "pull_requests": "write"
+    },
+    "missingPermissions": ["actions:write"]
+  },
+  "schedulerApp": null,
+  "codeownersProbe": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001n-codeowners-requests.json"
+}
