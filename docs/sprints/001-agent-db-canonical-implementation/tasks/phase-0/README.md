@@ -12,14 +12,29 @@ scheduler before dispatching any implementation ticket.
 
 This file is the authoritative Phase 0 registry and dependency order. Tickets
 `001A`–`001M` plus cleanup `001Y`/`001Z`/`001AA` are merged. `001N` and `001O`
-still have live-configuration work: a dedicated Scheduler GitHub App, Factory
-App `actions: write`, and a passing dry-run evidence pack. Implementation
-dispatch remains disabled until an authorized human runs the scheduler
-`enable` input after reviewing passing `001O` evidence. That path proposes a
-Scheduler-attested `state.json` PR that flips only `dispatchEnabled` and still
-fails closed on the current FAIL pack.
+still have live-configuration work. Live scheduler enablement is deferred:
+implementation tickets may proceed through ordinary Factory issues until the
+Scheduler App exists.
 
-To finish `001N` live configuration, an `osnova-gmbh` owner must:
+## Why the Scheduler App exists
+
+The Factory App owns synthetic issues, `codex/issue-*` branches, and
+implementation PRs. It must not write scheduler `state.json`. The Scheduler
+App is a second, narrower identity that exists only to:
+
+1. author attested `sprint-001/state-<run>-<attempt>` PRs whose only diff is
+   `state.json` (ready/dispatched/completed, reservations, `dispatchEnabled`);
+2. upload the immutable scheduler attestation that `pr-validation.yml` checks
+   before accepting that PR; and
+3. later dispatch `sprint-task-worker.yml` against an already merged
+   reservation.
+
+Without it, cron/push cannot mutate durable schedule state, and a Factory or
+human `state.json` edit fails closed. That is a control-plane safety
+property, not a product feature. It is not required to implement A–G tickets
+by hand or through Factory issues.
+
+To finish `001N` live configuration later, an `osnova-gmbh` owner must:
 
 1. Open `http://127.0.0.1:8789/` (or run
    `node scripts/sprint-dag/register-scheduler-app.mjs`), confirm the App name,
@@ -131,5 +146,5 @@ not redefine ticket identities, stages, profiles, or gates.
 
 Live scheduler dry-run `33026252165` against `5ed8421` reported exactly
 `{A-001}` with no side effects. `001O` still cannot pass while the Scheduler
-App is missing and protection preflight fails. Live dispatch stays disabled
-(`dispatchEnabled: false`). Do not dispatch Phase A+ from this registry.
+App is missing. `dispatchEnabled` stays `false`. The first implementation
+ticket `A-001` is dispatched as a Factory issue while that App is deferred.
