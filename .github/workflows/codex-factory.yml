@@ -94,11 +94,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          SCHEDULER_APP_SLUG: ${{ vars.SCHEDULER_APP_SLUG }}
         run: |
           set -euo pipefail
-          permission="$(
-            gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq '.permission'
-          )"
+          if [ "$ACTOR" = "${FACTORY_APP_SLUG}[bot]" ] || [ "$ACTOR" = "${SCHEDULER_APP_SLUG}[bot]" ]; then
+            permission="write"
+          else
+            permission="$(
+              gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq '.permission'
+            )"
+          fi
           case "$permission" in
             admin|maintain|write)
               ;;
