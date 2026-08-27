@@ -129,7 +129,7 @@ not redefine ticket identities, stages, profiles, or gates.
 
 ## Execution policy
 
-Live scheduler dry-run `33022032787` reported exactly `{A-001}` with no side
-effects. `001O` still cannot pass while the Scheduler App is missing and
-protection preflight fails. Live dispatch stays disabled
+Live scheduler dry-run `33026252165` against `5ed8421` reported exactly
+`{A-001}` with no side effects. `001O` still cannot pass while the Scheduler
+App is missing and protection preflight fails. Live dispatch stays disabled
 (`dispatchEnabled: false`). Do not dispatch Phase A+ from this registry.
