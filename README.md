@@ -49,7 +49,6 @@ Node.js major is 22 and the pinned PostgreSQL major is 17.
 
 ```text
 pnpm install --frozen-lockfile
-pnpm check:versions
 pnpm verify
 ```
 
