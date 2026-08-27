@@ -466,7 +466,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'd
     adapter: input.run,
     baseSha: input.inputs.expected_state_sha,
     manifestDigest: input.inputs.manifest_digest,
-    authority: input.reservation,
+    authority: { version: input.reservation.authorityVersion, checksum: input.reservation.authorityChecksum },
     dispatch: { ref: input.defaultBranch, requestedAt: new Date().toISOString(), requested: true },
     factory: result.association?.runId ? result.association : null,
   });
