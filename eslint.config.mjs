@@ -45,4 +45,10 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['packages/deployment/**/*.{ts,js,mjs}'],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
 );

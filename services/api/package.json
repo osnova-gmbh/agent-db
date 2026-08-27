@@ -12,10 +12,10 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b",
-    "start": "node dist/main.js"
+    "build": "tsc -b"
   },
   "dependencies": {
-    "@agentdb/platform-runtime": "workspace:*"
+    "@agentdb/application": "workspace:*",
+    "@agentdb/contracts": "workspace:*"
   }
 }

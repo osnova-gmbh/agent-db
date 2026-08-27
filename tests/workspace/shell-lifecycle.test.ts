@@ -186,7 +186,7 @@ describe('service process shells', () => {
   });
 
   for (const shell of shells) {
-    it(`${shell.name} fails closed without credentials and does not report startup`, async () => {
+    it(`${shell.name} package is a reusable factory, not an executable composition root`, async () => {
       const child = spawnShell(shell.entry);
       const pid = child.pid;
       expect(pid).toBeDefined();
@@ -201,11 +201,11 @@ describe('service process shells', () => {
       });
 
       const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
-      expect(await exited).toBe(1);
+      expect(await exited).toBe(0);
       expect(pidAlive(pid!)).toBe(false);
       tracked.delete(pid!);
       expect(stdout).not.toContain('"event":"startup"');
-      expect(stderr).toContain(`${shell.name} startup failed`);
+      expect(stderr).toBe('');
       expect(stdout).not.toMatch(SECRET_RE);
       expect(stderr).not.toMatch(SECRET_RE);
     }, 30_000);

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "packages": {
+    "contracts": "@agentdb/contracts",
+    "application": "@agentdb/application",
+    "database": "@agentdb/database",
+    "api": "@agentdb/api",
+    "coordinator": "@agentdb/coordinator",
+    "queue-pgboss": "@agentdb/queue-pgboss",
+    "artifact-store": "@agentdb/artifact-store",
+    "sdk": "@agentdb/sdk",
+    "runtime-adapters": "@agentdb/runtime-adapters",
+    "module-kit": "@agentdb/module-kit",
+    "observability": "@agentdb/observability",
+    "deployment": "@agentdb/deployment",
+    "test-support": "@agentdb/test-support"
+  },
+  "allowedEdges": [
+    ["application", "contracts"],
+    ["database", "application"],
+    ["database", "module-kit"],
+    ["api", "application"],
+    ["api", "contracts"],
+    ["coordinator", "application"],
+    ["queue-pgboss", "application"],
+    ["artifact-store", "application"],
+    ["sdk", "contracts"],
+    ["runtime-adapters", "sdk"],
+    ["module-kit", "contracts"],
+    ["observability", "application"],
+    ["deployment", "api"],
+    ["deployment", "coordinator"],
+    ["deployment", "database"],
+    ["deployment", "queue-pgboss"],
+    ["deployment", "artifact-store"],
+    ["deployment", "observability"],
+    ["deployment", "module-kit"],
+    ["test-support", "contracts"],
+    ["test-support", "application"]
+  ],
+  "requiredEdges": [
+    ["api", "contracts"],
+    ["sdk", "contracts"],
+    ["runtime-adapters", "sdk"]
+  ],
+  "forbiddenEdges": [
+    ["contracts", "api"],
+    ["api", "coordinator"],
+    ["coordinator", "api"]
+  ],
+  "productionForbiddenDependencies": ["test-support"]
+}

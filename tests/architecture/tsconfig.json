@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../workspace",
+    "composite": true,
+    "noEmit": true
+  },
+  "include": ["../workspace/capability-types.test.ts"],
+  "references": [{ "path": "../../packages/application" }]
+}

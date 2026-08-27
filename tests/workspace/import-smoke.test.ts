@@ -10,8 +10,9 @@ import {
   PLATFORM_RUNTIME_PACKAGE,
 } from '@agentdb/platform-runtime';
 import { QUEUE_BOUNDARY_PACKAGE, QUEUE_SCHEMA } from '@agentdb/queue-boundary';
-import { API_RUNTIME_ROLES, API_SERVICE_KIND } from '@agentdb/api';
-import { COORDINATOR_RUNTIME_ROLES, COORDINATOR_SERVICE_KIND } from '@agentdb/coordinator';
+import { createApi } from '@agentdb/api';
+import { createCoordinator } from '@agentdb/coordinator';
+import { composeMigrator, composeVerifier } from '@agentdb/deployment';
 
 describe('compiled package import smoke', () => {
   it('loads workspace package identities', () => {
@@ -26,10 +27,10 @@ describe('compiled package import smoke', () => {
     expect(COORDINATOR_QUEUE_ROLE).toBe('agentdb_queue_coordinator');
     expect(QUEUE_BOUNDARY_PACKAGE).toBe('@agentdb/queue-boundary');
     expect(QUEUE_SCHEMA).toBe('pgboss');
-    expect(API_SERVICE_KIND).toBe('api');
-    expect(API_RUNTIME_ROLES).toEqual(['agentdb_api', 'agentdb_queue_api']);
-    expect(COORDINATOR_SERVICE_KIND).toBe('coordinator');
-    expect(COORDINATOR_RUNTIME_ROLES).toEqual(['agentdb_coordinator', 'agentdb_queue_coordinator']);
+    expect(createApi).toBeTypeOf('function');
+    expect(createCoordinator).toBeTypeOf('function');
+    expect(composeMigrator().command).toBe('migrate');
+    expect(composeVerifier().command).toBe('verify');
     expect(pathToFileURL(import.meta.filename).protocol).toBe('file:');
   });
 });
