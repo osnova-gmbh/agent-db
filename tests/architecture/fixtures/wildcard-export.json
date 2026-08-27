@@ -1,0 +1,12 @@
+{
+  "check": "exports",
+  "expected": "exports/public-entry contracts: forbidden export ./internal/*",
+  "exports": {
+    "contracts": {
+      "./internal/*": {
+        "types": "./dist/internal/*.d.ts",
+        "import": "./dist/internal/*.js"
+      }
+    }
+  }
+}

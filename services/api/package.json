@@ -13,7 +13,10 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "start": "node dist/bin.js"
+    "format-check": "prettier --check src package.json tsconfig.json",
+    "lint": "eslint .",
+    "start": "node dist/bin.js",
+    "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
     "@agentdb/application": "workspace:*",

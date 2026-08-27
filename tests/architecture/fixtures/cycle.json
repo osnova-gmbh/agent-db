@@ -1,0 +1,6 @@
+{
+  "check": "dependencies",
+  "expected": "dependency/acyclic contracts -> application -> contracts",
+  "dependencies": { "contracts": { "@agentdb/application": "workspace:*" } },
+  "allowedEdges": [["contracts", "application"]]
+}

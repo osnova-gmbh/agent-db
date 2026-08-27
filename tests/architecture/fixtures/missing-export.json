@@ -1,0 +1,12 @@
+{
+  "check": "exports",
+  "expected": "exports/public-file contracts: missing ./dist/absent.js",
+  "exports": {
+    "contracts": {
+      "./absent": {
+        "types": "./dist/absent.d.ts",
+        "import": "./dist/absent.js"
+      }
+    }
+  }
+}

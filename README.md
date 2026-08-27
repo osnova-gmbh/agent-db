@@ -107,10 +107,31 @@ If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
 
 ## Workspace
 
-Packages: `@agentdb/db-core`, `@agentdb/platform-runtime`,
-`@agentdb/queue-boundary`. Process shells: `@agentdb/api`,
-`@agentdb/coordinator` (SIGINT/SIGTERM; scoped pools and operational probes,
-no migrations).
+The thirteen logical AgentDb boundaries each expose `format-check`, `lint`, and
+`type-check` package scripts. Run one boundary independently with, for example,
+`pnpm --filter @agentdb/application format-check` (or `lint` / `type-check`).
+
+Workspace-wide quality and architecture checks are independently runnable:
+
+```illustrative
+pnpm format-check
+pnpm lint
+pnpm type-check
+pnpm check:exports
+pnpm check:dependencies
+pnpm check:source-boundaries
+pnpm check:architecture-fixtures
+```
+
+The export check builds first so every declared entry can be resolved to its
+public `dist` file. Dependency checks consume
+`tests/architecture/package-graph.json`; source checks protect core-table DML
+locations and prevent pg-boss types from leaking into public contracts.
+
+Foundation packages outside the thirteen-boundary graph are
+`@agentdb/db-core`, `@agentdb/platform-runtime`, and `@agentdb/queue-boundary`.
+Process shells remain `@agentdb/api` and `@agentdb/coordinator` (SIGINT/SIGTERM;
+scoped pools and operational probes, no migrations).
 
 ## Locked decisions
 
