@@ -303,6 +303,7 @@ jobs:
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
           prompt-file: .github/codex/prompts/triage.md
           output-file: .factory/triage-result.json
           output-schema-file: .github/codex/schemas/triage.schema.json
@@ -423,6 +424,7 @@ jobs:
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
           prompt-file: .github/codex/prompts/spec.md
           output-file: .factory/spec.json
           output-schema-file: .github/codex/schemas/spec.schema.json
@@ -610,6 +612,7 @@ jobs:
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
           prompt-file: .github/codex/prompts/implement.md
           output-file: .factory/implementation-summary.md
           permission-profile: ':workspace'
@@ -814,6 +817,7 @@ jobs:
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
           prompt-file: .github/codex/prompts/evaluate.md
           output-schema-file: .github/codex/schemas/evaluation.schema.json
           permission-profile: ':read-only'
@@ -881,6 +885,7 @@ jobs:
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
           prompt-file: .github/codex/prompts/scenario.md
           output-file: .factory/scenario.json
           output-schema-file: .github/codex/schemas/scenario.schema.json

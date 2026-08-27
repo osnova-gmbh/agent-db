@@ -62,6 +62,18 @@ test('factory keeps event-specific branch and trusted-actor intake guards', () =
   assert.match(workflow, /admin\|maintain\|write/);
 });
 
+test('every Codex stage allows the trusted Factory and Scheduler App bots', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const codexStages = workflow.match(/uses: openai\/codex-action@[^\n]+/g) ?? [];
+  const botAllowlists =
+    workflow.match(
+      /allow-bot-users: '\$\{\{ vars\.FACTORY_APP_SLUG \}\},\$\{\{ vars\.SCHEDULER_APP_SLUG \}\}'/g,
+    ) ?? [];
+
+  assert.equal(codexStages.length, 5);
+  assert.equal(botAllowlists.length, codexStages.length);
+});
+
 test('a bounded specification stage sits between triage and implementation', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/spec.md');
