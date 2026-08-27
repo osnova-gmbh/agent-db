@@ -5,7 +5,10 @@
     "checksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5"
   },
   "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
-  "selectedProfiles": ["baseline", "hosted"],
+  "selectedProfiles": [
+    "baseline",
+    "hosted"
+  ],
   "baseCommit": "8137bf40506436a48ddce2849bf757c8893d1940",
   "updateCommit": "8137bf40506436a48ddce2849bf757c8893d1940",
   "maxConcurrent": 5,
@@ -13,2596 +16,2608 @@
   "liveEnablement": null,
   "tasks": {
     "A-001": {
-      "status": "pending"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "96c9d282-6650-4df1-97cc-5cdfc3e1d160",
+        "taskId": "A-001",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "df7bb04f97b3a47679958fd3bbdb5e5f07521fd5",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-059": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-062": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-063": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-068": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-071": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-081": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-082": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-083": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-084": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-085": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-087": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-088": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-089": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-090": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-092": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-093": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-098": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-105": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-107": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-108": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-API-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-CMD-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-048": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DB-053": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-DEC-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-FR-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-NFR-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-NFR-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-NFR-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "A-PRO-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-053": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-054": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-055": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-057": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-059": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-061": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-063": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-064": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-065": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-066": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-067": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-068": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-069": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-070": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-071": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-072": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-079": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-082": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-093": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-094": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-095": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-096": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-097": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-098": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-099": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-100": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-101": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-102": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-103": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-104": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-105": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-106": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-107": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-108": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-109": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-110": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-API-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-CMD-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DB-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-DEC-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-053": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-054": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-055": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-056": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-057": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-058": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-059": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-060": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-FR-061": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-NFR-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-NFR-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-PRO-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "B-QA-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-API-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-CMD-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-DB-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-FR-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-NFR-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-PRO-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-QA-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "C-QA-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-057": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-058": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-059": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-060": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-061": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-062": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-063": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-065": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-066": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-067": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-API-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-API-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-CMD-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-DB-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-FR-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-FR-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-FR-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-NFR-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-PRO-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-PRO-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-PRO-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "D-QA-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-048": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-053": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-API-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-CMD-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-DB-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "E-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DB-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DEC-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-DEC-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-FR-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-NFR-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-PRO-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-PRO-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-PRO-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "F-QA-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-048": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-051": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-052": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-053": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-054": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-055": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-056": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-062": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-066": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-068": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-069": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-071": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-API-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-CMD-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-CMD-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-CMD-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-CMD-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DB-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DB-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-DEC-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-048": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-062": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-063": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-064": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-FR-065": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-NFR-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-001": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-002": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-003": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-004": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-005": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-006": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-007": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-008": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-009": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-010": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-011": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-012": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-013": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-014": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-015": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-016": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-017": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-018": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-019": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-020": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-021": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-022": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-023": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-024": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-025": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-026": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-027": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-028": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-029": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-030": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-031": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-032": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-033": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-034": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-035": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-036": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-037": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-038": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-039": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-040": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-041": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-042": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-043": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-044": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-045": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-046": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-047": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-048": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-049": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-050": {
-      "status": "pending"
+      "status": "blocked"
     },
     "G-QA-051": {
-      "status": "pending"
+      "status": "blocked"
     }
   }
 }
