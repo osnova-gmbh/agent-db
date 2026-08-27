@@ -208,14 +208,13 @@ export function validateDispatchProtections(snapshot) {
       run.conclusion === 'success' &&
       /^[0-9a-f]{40}$/.test(run.head_sha ?? '') &&
       run.workflow_sha === snapshot.workflow.sha &&
-      run.checks?.filter((check) => check.name === 'validate').length === 1 &&
-      run.checks?.every(
+      run.checks?.filter(
         (check) =>
-          check.name !== 'validate' ||
-          (check.conclusion === 'success' &&
-            String(check.app?.id) === String(snapshot.variables.PR_VALIDATION_APP_ID) &&
-            check.details_url?.includes(`/actions/runs/${run.id}/`)),
-      ),
+          check.name === 'validate' &&
+          check.conclusion === 'success' &&
+          String(check.app?.id) === String(snapshot.variables.PR_VALIDATION_APP_ID) &&
+          check.details_url?.includes(`/actions/runs/${run.id}/`),
+      ).length === 1,
   );
   invariant(
     trusted.length > 0,
