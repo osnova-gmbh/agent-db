@@ -45,13 +45,51 @@
       }
     },
     "A-002": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "9559189b-83fb-4ea9-91ce-a928c9671927",
+        "taskId": "A-002",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-002-pin-node-js-22-and-postgresql-17-in-development-and-ci-configuration.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "4729bdde47ac47364511730239a0fb3e50296278",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-003": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "aef5ed6c-16d2-4d6b-8628-af1e77f97371",
+        "taskId": "A-003",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-003-select-and-lock-the-node-package-manager-and-dependency-lockfile-for-age.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "4729bdde47ac47364511730239a0fb3e50296278",
+        "selectedProfile": "baseline",
+        "heldResources": [
+          "lockfile:pnpm"
+        ],
+        "status": "reserved"
+      }
     },
     "A-004": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "60112a53-3ca0-4095-a5ae-140ecb3a43bc",
+        "taskId": "A-004",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-004-add-formatting-linting-and-type-check-commands-for-every-agentdb-package.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "4729bdde47ac47364511730239a0fb3e50296278",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-005": {
       "status": "blocked"
@@ -1005,7 +1043,19 @@
       "status": "blocked"
     },
     "B-DB-023": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "9d816ff7-8269-45ef-a196-95201ed9bce2",
+        "taskId": "B-DB-023",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-023-implement-publishers-definitions-and-immutable-agent-versions.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "4729bdde47ac47364511730239a0fb3e50296278",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "B-DB-024": {
       "status": "blocked"
