@@ -6,9 +6,11 @@ import {
   canonicalJson,
   computeSchedule,
   createInitialState,
+  reconcile,
   reserveSelected,
   sha256,
   validateState,
+  validateTransition,
 } from './scheduler.mjs';
 import { ROOT_DIR, PATHS } from './config.mjs';
 
@@ -52,6 +54,83 @@ async function main() {
   validateState(state, manifest);
 
   const isLive = process.env.DRY_RUN !== 'true';
+  const baseSha = process.env.GITHUB_SHA;
+
+  if (args.has('--reconcile')) {
+    if (!isLive) throw new Error('--reconcile requires DRY_RUN != true');
+    if (!GIT_SHA.test(baseSha ?? '')) throw new Error('GITHUB_SHA is required for --reconcile');
+    const evidencePath = opt('evidence');
+    if (!evidencePath) throw new Error('--reconcile requires --evidence=<path>');
+    const evidence = JSON.parse(await readFile(resolve(evidencePath), 'utf8'));
+    const reconciled = reconcile(state, evidence.evidenceByTask, evidence.trust);
+    if (!reconciled.transitions.length) {
+      process.stdout.write(canonicalJson({ action: 'none', reason: 'no trusted transitions' }));
+      return;
+    }
+    validateTransition(state, reconciled.state, manifest);
+    const afterBytes = canonicalJson(reconciled.state);
+    const afterPath =
+      opt('write-state') ?? resolve(process.env.RUNNER_TEMP ?? '/tmp', 'proposed-state.json');
+    await writeFile(afterPath, afterBytes);
+    process.stdout.write(
+      canonicalJson({
+        action: 'reconcile',
+        transitions: reconciled.transitions,
+        afterPath,
+        afterDigest: sha256(afterBytes),
+        baseSha,
+        manifestDigest: manifest.sourceDigest,
+      }),
+    );
+    return;
+  }
+
+  const completeTask = opt('complete-task');
+  if (completeTask) {
+    if (!isLive) throw new Error('--complete-task requires DRY_RUN != true');
+    if (!GIT_SHA.test(baseSha ?? ''))
+      throw new Error('GITHUB_SHA is required for --complete-task');
+    if (
+      process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
+      process.env.AUTHORIZED_HUMAN !== 'true'
+    )
+      throw new Error('manual completion requires an authorized workflow_dispatch');
+    const evidencePath = opt('completion-evidence');
+    if (!evidencePath) throw new Error('--complete-task requires --completion-evidence=<path>');
+    const evidence = JSON.parse(await readFile(resolve(evidencePath), 'utf8'));
+    const record = state.tasks[completeTask];
+    if (!record || !['dispatched', 'in_progress'].includes(record.status))
+      throw new Error(`${completeTask} is not active`);
+    if (
+      evidence.taskId !== completeTask ||
+      evidence.type !== 'manual-verified-existing-implementation' ||
+      evidence.pullRequest?.merged !== true
+    )
+      throw new Error('manual completion evidence is incomplete');
+    const next = structuredClone(state);
+    next.tasks[completeTask].status = 'completed';
+    next.tasks[completeTask].completionEvidence = evidence;
+    validateTransition(state, next, manifest, {
+      eventName: process.env.GITHUB_EVENT_NAME,
+      authorizedHuman: true,
+    });
+    const afterBytes = canonicalJson(next);
+    const afterPath =
+      opt('write-state') ?? resolve(process.env.RUNNER_TEMP ?? '/tmp', 'proposed-state.json');
+    await writeFile(afterPath, afterBytes);
+    process.stdout.write(
+      canonicalJson({
+        action: 'complete',
+        transitions: [{ id: completeTask, from: record.status, to: 'completed' }],
+        afterPath,
+        afterDigest: sha256(afterBytes),
+        baseSha,
+        manifestDigest: manifest.sourceDigest,
+      }),
+    );
+    return;
+  }
+
   const result = computeSchedule(manifest, state);
 
   if (args.has('--reserve')) {
@@ -60,7 +139,6 @@ async function main() {
       process.stdout.write(canonicalJson({ action: 'none', reason: 'empty batch' }));
       return;
     }
-    const baseSha = process.env.GITHUB_SHA;
     if (!GIT_SHA.test(baseSha ?? '')) throw new Error('GITHUB_SHA is required for --reserve');
     reserveSelected(result, manifest, {
       dispatchEnabled: true,

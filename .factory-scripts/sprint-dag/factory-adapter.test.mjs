@@ -266,7 +266,8 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
     'utf8',
   );
-  assert.doesNotMatch(scheduler, /sprint-task-worker/);
+  assert.match(scheduler, /actions\/workflows\/sprint-task-worker\.yml\/dispatches/);
+  assert.doesNotMatch(scheduler, /actions\/workflows\/codex-factory\.yml\/dispatches/);
   assert.match(scheduler, /vars\.SCHEDULER_DRY_RUN != 'false'/);
   assert.doesNotMatch(scheduler, /^\s+enable:/m);
   assert.doesNotMatch(scheduler, /dispatchEnabled/);

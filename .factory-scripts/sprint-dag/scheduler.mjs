@@ -417,11 +417,16 @@ export function reconcile(state, evidenceByTask, trust) {
       record.status = 'failed';
       continue;
     }
-    if (evidence.started === true || evidence.pr?.open) record.status = 'in_progress';
-    if (!completeEvidence(record, evidence, trust)) continue;
-    transitions.push({ id, from: record.status, to: 'completed' });
-    record.status = 'completed';
-    record.completionEvidence = evidence;
+    if (completeEvidence(record, evidence, trust)) {
+      transitions.push({ id, from: record.status, to: 'completed' });
+      record.status = 'completed';
+      record.completionEvidence = evidence;
+      continue;
+    }
+    if (record.status !== 'in_progress' && (evidence.started === true || evidence.pr?.open)) {
+      transitions.push({ id, from: record.status, to: 'in_progress' });
+      record.status = 'in_progress';
+    }
   }
   return { state: next, transitions };
 }

@@ -6,6 +6,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      complete_task:
+        description: Active task to mark complete after verifying pre-existing implementation
+        required: false
+        type: string
+      implementation_pr:
+        description: Merged implementation PR proving the manual completion
+        required: false
+        type: string
+      completion_reason:
+        description: Short verification summary for the audit trail
+        required: false
+        type: string
 
 concurrency:
   group: sprint-001-scheduler
@@ -76,88 +89,149 @@ jobs:
           FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
         run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
-      - name: Reserve tasks and create state PR
+      - name: Collect trusted completion evidence
         if: env.DRY_RUN != 'true'
-        id: reserve
+        env:
+          GH_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
+          FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          PR_VALIDATION_APP_ID: ${{ vars.PR_VALIDATION_APP_ID }}
+        run: |
+          node .factory-scripts/sprint-dag/collect-completion-evidence.mjs \
+            --out="$RUNNER_TEMP/completion-evidence.json"
+
+      - name: Prepare state transition and create state PR
+        if: env.DRY_RUN != 'true'
+        id: transition
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: main
+          COMPLETE_TASK: ${{ inputs.complete_task }}
+          IMPLEMENTATION_PR: ${{ inputs.implementation_pr }}
+          COMPLETION_REASON: ${{ inputs.completion_reason }}
+          PR_VALIDATION_APP_ID: ${{ vars.PR_VALIDATION_APP_ID }}
         run: |
           set -euo pipefail
           plan="$(cat "$RUNNER_TEMP/sprint-001-plan.json")"
           batch="$(jq -r '.batch // [] | length' <<<"$plan")"
           dispatched="$(jq -r '.dispatched // [] | length' <<<"$plan")"
-          echo "batch=$batch" >> "$GITHUB_OUTPUT"
-          echo "dispatched=$dispatched" >> "$GITHUB_OUTPUT"
+          result='{"action":"none","reason":"no state transition"}'
 
-          if [ "$batch" -gt 0 ] && [ "$dispatched" -eq 0 ]; then
-            open_state_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
-              --jq '[.[] | select(.head.ref | test("^sprint-001/state-"))] | length')"
-            if [ "$open_state_prs" -gt 0 ]; then
-              echo "::notice::Skipping reservation — open state PR already exists"
-              echo "batch=0" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            node .factory-scripts/sprint-dag/scheduler-controller.mjs --reserve \
-              > "$RUNNER_TEMP/reserve-result.json"
-            result="$(cat "$RUNNER_TEMP/reserve-result.json")"
-            action="$(jq -r .action <<<"$result")"
-            if [ "$action" != "reserve" ]; then
-              echo "::notice::No tasks to reserve: $action"
-              echo "batch=0" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            after_path="$(jq -r .afterPath <<<"$result")"
-            base_sha="$(jq -r .baseSha <<<"$result")"
-            manifest_digest="$(jq -r .manifestDigest <<<"$result")"
-            run_id="$GITHUB_RUN_ID"
-            attempt="$GITHUB_RUN_ATTEMPT"
-            branch="sprint-001/state-${run_id}-${attempt}"
-            blob_sha="$(gh api --method POST "repos/$REPO/git/blobs" \
-              -f content="$(base64 < "$after_path")" -f encoding=base64 --jq .sha)"
-            base_tree="$(gh api "repos/$REPO/git/commits/$base_sha" --jq .tree.sha)"
-            tree_sha="$(gh api --method POST "repos/$REPO/git/trees" \
-              --input - --jq .sha <<TREE
-            {"base_tree":"$base_tree","tree":[{"path":"docs/sprints/001-agent-db-canonical-implementation/state.json","mode":"100644","type":"blob","sha":"$blob_sha"}]}
-          TREE
-            )"
-            commit_sha="$(gh api --method POST "repos/$REPO/git/commits" \
-              --input - --jq .sha <<COMMIT
-            {"message":"chore(scheduler): reserve sprint tasks [run $run_id/$attempt]","tree":"$tree_sha","parents":["$base_sha"]}
-          COMMIT
-            )"
-            gh api --method POST "repos/$REPO/git/refs" \
-              --input - <<REF
-            {"ref":"refs/heads/$branch","sha":"$commit_sha"}
-          REF
-            batch_ids="$(jq -r '.batch | join(", ")' <<<"$result")"
-            pr_url="$(gh api --method POST "repos/$REPO/pulls" --input - --jq .html_url <<PR
-            {"title":"chore(scheduler): dispatch [$batch_ids]","body":"Scheduler-attested state transition.\n\nReserved tasks: $batch_ids\nRun: $run_id/$attempt","head":"$branch","base":"$DEFAULT_BRANCH"}
-          PR
-            )"
-            echo "::notice::State PR created: $pr_url"
-            echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-            echo "head_sha=$commit_sha" >> "$GITHUB_OUTPUT"
-
-            # Generate attestation
-            workflow_sha="$GITHUB_SHA"
-            before_digest="$(sha256sum "docs/sprints/001-agent-db-canonical-implementation/state.json" | cut -d' ' -f1)"
-            after_digest="$(sha256sum "$after_path" | cut -d' ' -f1)"
-            transition_digest="$(printf '%s\n%s\n%s\n' "$before_digest" "$after_digest" "$manifest_digest" | sha256sum | cut -d' ' -f1)"
-            mkdir -p "$RUNNER_TEMP/attestation"
+          if [ -n "$COMPLETE_TASK" ]; then
+            test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+            [[ "$IMPLEMENTATION_PR" =~ ^[1-9][0-9]*$ ]]
+            permission="$(gh api "repos/$REPO/collaborators/$GITHUB_ACTOR/permission" --jq .permission)"
+            case "$permission" in admin|maintain|write) ;; *) exit 1 ;; esac
+            pr="$(gh api "repos/$REPO/pulls/$IMPLEMENTATION_PR")"
+            jq -e \
+              --arg repo "$REPO" --arg branch "$DEFAULT_BRANCH" '
+                .merged_at != null and .base.repo.full_name == $repo and .base.ref == $branch
+              ' <<<"$pr" > /dev/null
+            head_sha="$(jq -r .head.sha <<<"$pr")"
+            checks="$(gh api "repos/$REPO/commits/$head_sha/check-runs?per_page=100" --jq .check_runs)"
+            jq -e --arg app "$PR_VALIDATION_APP_ID" '
+              any(.[]; .name == "validate" and .conclusion == "success" and (.app.id | tostring) == $app) and
+              any(.[]; .name == "check" and .conclusion == "success")
+            ' <<<"$checks" > /dev/null
             jq -n \
-              --arg repo "$REPO" --arg run "$run_id" --arg attempt "$attempt" \
-              --arg workflow "$workflow_sha" --arg base "$base_sha" --arg head "$commit_sha" \
-              --arg path "docs/sprints/001-agent-db-canonical-implementation/state.json" \
-              --arg before "$before_digest" --arg after "$after_digest" \
-              --arg manifest "$manifest_digest" --arg transition "$transition_digest" \
-              '{schemaVersion:1,repository:$repo,run:$run,attempt:$attempt,workflow:$workflow,base:$base,head:$head,statePath:$path,stateBefore:$before,stateAfter:$after,manifestDigest:$manifest,transitionDigest:$transition}' \
-              > "$RUNNER_TEMP/attestation/attestation.json"
+              --arg task "$COMPLETE_TASK" --arg actor "$GITHUB_ACTOR" \
+              --arg reason "${COMPLETION_REASON:-Verified pre-existing implementation}" \
+              --argjson number "$IMPLEMENTATION_PR" --arg url "$(jq -r .html_url <<<"$pr")" \
+              --arg head "$head_sha" --arg merge "$(jq -r .merge_commit_sha <<<"$pr")" \
+              --arg merged_at "$(jq -r .merged_at <<<"$pr")" \
+              '{
+                type:"manual-verified-existing-implementation",
+                taskId:$task,
+                verifiedBy:$actor,
+                reason:$reason,
+                pullRequest:{
+                  number:$number,url:$url,headSha:$head,mergeCommitSha:$merge,
+                  mergedAt:$merged_at,merged:true
+                }
+              }' > "$RUNNER_TEMP/manual-completion-evidence.json"
+            AUTHORIZED_HUMAN=true node .factory-scripts/sprint-dag/scheduler-controller.mjs \
+              --complete-task="$COMPLETE_TASK" \
+              --completion-evidence="$RUNNER_TEMP/manual-completion-evidence.json" \
+              > "$RUNNER_TEMP/state-transition-result.json"
+            result="$(cat "$RUNNER_TEMP/state-transition-result.json")"
+          else
+            node .factory-scripts/sprint-dag/scheduler-controller.mjs --reconcile \
+              --evidence="$RUNNER_TEMP/completion-evidence.json" \
+              > "$RUNNER_TEMP/state-transition-result.json"
+            result="$(cat "$RUNNER_TEMP/state-transition-result.json")"
+            if [ "$(jq -r .action <<<"$result")" = "none" ] && \
+              [ "$batch" -gt 0 ] && [ "$dispatched" -eq 0 ]; then
+              node .factory-scripts/sprint-dag/scheduler-controller.mjs --reserve \
+                > "$RUNNER_TEMP/state-transition-result.json"
+              result="$(cat "$RUNNER_TEMP/state-transition-result.json")"
+            fi
           fi
 
+          action="$(jq -r .action <<<"$result")"
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          if [ "$action" = "none" ]; then
+            echo "::notice::No state transition: $(jq -r .reason <<<"$result")"
+            exit 0
+          fi
+
+          open_state_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '[.[] | select(.head.ref | test("^sprint-001/state-"))] | length')"
+          if [ "$open_state_prs" -gt 0 ]; then
+            echo "::notice::Skipping transition — open state PR already exists"
+            echo "action=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          after_path="$(jq -r .afterPath <<<"$result")"
+          base_sha="$(jq -r .baseSha <<<"$result")"
+          manifest_digest="$(jq -r .manifestDigest <<<"$result")"
+          run_id="$GITHUB_RUN_ID"
+          attempt="$GITHUB_RUN_ATTEMPT"
+          branch="sprint-001/state-${run_id}-${attempt}"
+          blob_sha="$(gh api --method POST "repos/$REPO/git/blobs" \
+            -f content="$(base64 < "$after_path")" -f encoding=base64 --jq .sha)"
+          base_tree="$(gh api "repos/$REPO/git/commits/$base_sha" --jq .tree.sha)"
+          tree_sha="$(gh api --method POST "repos/$REPO/git/trees" \
+            --input - --jq .sha <<TREE
+          {"base_tree":"$base_tree","tree":[{"path":"docs/sprints/001-agent-db-canonical-implementation/state.json","mode":"100644","type":"blob","sha":"$blob_sha"}]}
+          TREE
+          )"
+          commit_sha="$(gh api --method POST "repos/$REPO/git/commits" \
+            --input - --jq .sha <<COMMIT
+          {"message":"chore(scheduler): $action sprint state [run $run_id/$attempt]","tree":"$tree_sha","parents":["$base_sha"]}
+          COMMIT
+          )"
+          gh api --method POST "repos/$REPO/git/refs" \
+            --input - <<REF
+          {"ref":"refs/heads/$branch","sha":"$commit_sha"}
+          REF
+          transition_ids="$(jq -r '[(.batch // [])[], (.transitions // [])[].id] | unique | join(", ")' <<<"$result")"
+          pr_url="$(gh api --method POST "repos/$REPO/pulls" --input - --jq .html_url <<PR
+          {"title":"chore(scheduler): $action [$transition_ids]","body":"Scheduler-attested state transition.\n\nAction: $action\nTasks: $transition_ids\nRun: $run_id/$attempt","head":"$branch","base":"$DEFAULT_BRANCH"}
+          PR
+          )"
+          echo "::notice::State PR created: $pr_url"
+          echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$commit_sha" >> "$GITHUB_OUTPUT"
+
+          workflow_sha="$GITHUB_SHA"
+          before_digest="$(sha256sum "docs/sprints/001-agent-db-canonical-implementation/state.json" | cut -d' ' -f1)"
+          after_digest="$(sha256sum "$after_path" | cut -d' ' -f1)"
+          transition_digest="$(printf '%s\n%s\n%s\n' "$before_digest" "$after_digest" "$manifest_digest" | sha256sum | cut -d' ' -f1)"
+          mkdir -p "$RUNNER_TEMP/attestation"
+          jq -n \
+            --arg repo "$REPO" --arg run "$run_id" --arg attempt "$attempt" \
+            --arg workflow "$workflow_sha" --arg base "$base_sha" --arg head "$commit_sha" \
+            --arg path "docs/sprints/001-agent-db-canonical-implementation/state.json" \
+            --arg before "$before_digest" --arg after "$after_digest" \
+            --arg manifest "$manifest_digest" --arg transition "$transition_digest" \
+            '{schemaVersion:1,repository:$repo,run:$run,attempt:$attempt,workflow:$workflow,base:$base,head:$head,statePath:$path,stateBefore:$before,stateAfter:$after,manifestDigest:$manifest,transitionDigest:$transition}' \
+            > "$RUNNER_TEMP/attestation/attestation.json"
+
       - name: Upload scheduler attestation
-        if: env.DRY_RUN != 'true' && steps.reserve.outputs.pr_url != ''
+        if: env.DRY_RUN != 'true' && steps.transition.outputs.pr_url != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: sprint-001-state-attestation-${{ github.run_id }}-${{ github.run_attempt }}
@@ -166,20 +240,20 @@ jobs:
           retention-days: 30
 
       - name: Wait for PR validation and merge
-        if: env.DRY_RUN != 'true' && steps.reserve.outputs.pr_url != ''
+        if: env.DRY_RUN != 'true' && steps.transition.outputs.pr_url != ''
         id: merge
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
-          PR_URL: ${{ steps.reserve.outputs.pr_url }}
+          PR_URL: ${{ steps.transition.outputs.pr_url }}
         run: |
           set -euo pipefail
           pr_number="$(basename "$PR_URL")"
           echo "::notice::Waiting for PR #$pr_number validation checks…"
           for i in $(seq 1 60); do
             sleep 10
-            checks="$(gh api "repos/$REPO/commits/${{ steps.reserve.outputs.head_sha }}/check-runs" --jq '.check_runs')"
+            checks="$(gh api "repos/$REPO/commits/${{ steps.transition.outputs.head_sha }}/check-runs" --jq '.check_runs')"
             total="$(jq 'length' <<<"$checks")"
             if [ "$total" -eq 0 ]; then continue; fi
             pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")"
@@ -207,14 +281,17 @@ jobs:
           echo "merge_sha=$merge_sha" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch workers for reserved tasks
-        if: env.DRY_RUN != 'true' && steps.merge.outputs.merge_sha != ''
+        if: >-
+          env.DRY_RUN != 'true' &&
+          steps.transition.outputs.action == 'reserve' &&
+          steps.merge.outputs.merge_sha != ''
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
           MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
         run: |
           set -euo pipefail
-          after_path="$(jq -r .afterPath "$RUNNER_TEMP/reserve-result.json")"
+          after_path="$(jq -r .afterPath "$RUNNER_TEMP/state-transition-result.json")"
           tasks="$(jq -c '
             [.tasks | to_entries[] |
              select(.value.status == "dispatched" and .value.dispatchReservation.status == "reserved") |

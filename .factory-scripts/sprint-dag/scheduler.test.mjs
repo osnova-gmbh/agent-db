@@ -154,6 +154,26 @@ test('trusted chain completes; labels or closure alone do not', () => {
   assert(!completeEvidence(state.tasks.A, evidence, trust));
 });
 
+test('trusted issue creation advances a dispatch to in progress', () => {
+  const manifest = fixture(),
+    state = createInitialState(manifest, sha);
+  state.tasks.A = { status: 'dispatched', dispatchReservation: reservation(manifest, 'A') };
+  const result = reconcile(
+    state,
+    {
+      A: {
+        token: 'token-A',
+        issue: { number: 9, token: 'token-A' },
+        adapterRun: { token: 'token-A' },
+        started: true,
+      },
+    },
+    { factoryAppSlug: 'factory', validationAppId: 7, validationWorkflowSha: sha },
+  );
+  assert.equal(result.state.tasks.A.status, 'in_progress');
+  assert.deepEqual(result.transitions, [{ id: 'A', from: 'dispatched', to: 'in_progress' }]);
+});
+
 test('live enablement requires passing 001O evidence and changes only the flag', () => {
   const manifest = fixture(),
     before = createInitialState(manifest, sha),
