@@ -7,11 +7,11 @@ You are editing the Sprint DAG — the directed graph of implementation tickets 
 
 ## Architecture (three layers)
 
-| Layer | File(s) | Who writes it |
-|-------|---------|---------------|
-| **Tickets** (plan) | `docs/sprints/{sprint}/tasks/**/*.md` | You or a human, in a normal PR |
+| Layer                        | File(s)                                      | Who writes it                                                |
+| ---------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| **Tickets** (plan)           | `docs/sprints/{sprint}/tasks/**/*.md`        | You or a human, in a normal PR                               |
 | **Manifest** (compiled plan) | `docs/sprints/{sprint}/sprint-manifest.json` | The compiler (`.factory-scripts/sprint-dag/parse-tasks.mjs`) |
-| **State** (progress) | `docs/sprints/{sprint}/state.json` | Scheduler App only |
+| **State** (progress)         | `docs/sprints/{sprint}/state.json`           | Scheduler App only                                           |
 
 All sprint-specific paths, org/repo identity, and compiler inputs are defined in:
 
@@ -75,6 +75,7 @@ Identify the current sprint paths and compiler inputs.
 ### 2. Edit the ticket(s)
 
 Change frontmatter fields. Rules:
+
 - `dependencies` / `unlocks` must be symmetric: if A depends on B, B must unlock A
 - `resources` must use declared resource names (check existing tickets for the vocabulary)
 - `id` must match the filename pattern
@@ -112,12 +113,12 @@ The ticket edit and the recompiled manifest go in the same PR. Never commit a ti
 
 These files feed into `parse-tasks.mjs`. They are stable after Phase 0 and rarely change:
 
-| Config key | What it is |
-|------------|------------|
+| Config key           | What it is                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------- |
 | `compiler.authority` | Normative manifest — version and checksum of the canonical spec the sprint implements |
-| `compiler.policy` | Stage policy seed — maps each stage number to allowed ticket kinds and constraints |
-| `compiler.map` | Final stage map — assigns every ticket to a canonical stage |
-| `compiler.profiles` | Capability profiles — declares what tools/permissions each agent profile has |
+| `compiler.policy`    | Stage policy seed — maps each stage number to allowed ticket kinds and constraints    |
+| `compiler.map`       | Final stage map — assigns every ticket to a canonical stage                           |
+| `compiler.profiles`  | Capability profiles — declares what tools/permissions each agent profile has          |
 
 If you need to change these (rare), update both the evidence file and `config.yaml`.
 

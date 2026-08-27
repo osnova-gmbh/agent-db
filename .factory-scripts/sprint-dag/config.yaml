@@ -6,7 +6,7 @@ organization: osnova-gmbh
 repository: agent-db
 
 sprint:
-  id: "001"
+  id: '001'
   name: 001-agent-db-canonical-implementation
   root: docs/sprints/001-agent-db-canonical-implementation
 
@@ -28,8 +28,8 @@ compiler:
 # Scheduler behaviour
 scheduler:
   max_concurrent: 5
-  cron: "*/10 * * * *"
-  branch_pattern: "sprint-{id}/state-{run}-{attempt}"
+  cron: '*/10 * * * *'
+  branch_pattern: 'sprint-{id}/state-{run}-{attempt}'
   workflow: .github/workflows/sprint-001-scheduler.yml
   # GitHub Actions variable. "false" = live protection checks; anything else = observe only.
   dry_run_variable: SCHEDULER_DRY_RUN
@@ -39,7 +39,7 @@ apps:
   factory:
     id: 4717009
     slug: factory-workflows
-    bot_user: "factory-workflows[bot]"
+    bot_user: 'factory-workflows[bot]'
   scheduler:
     # Not yet created. Run scripts/setup/register-scheduler-app.mjs to provision.
     id: null
@@ -47,4 +47,4 @@ apps:
     bot_user: null
 
 # Code owner who can merge trusted PRs and enable dispatch
-owner: "@dhosno"
+owner: '@dhosno'

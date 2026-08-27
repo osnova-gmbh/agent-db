@@ -331,6 +331,8 @@ test('candidate dependencies are installed after applying candidate manifests', 
   for (const workflow of [factory, pullRequest]) {
     assert.match(workflow, /prepare-candidate-dependencies\.sh/);
   }
+  assert.match(pullRequest, /scripts\/factory\/prepare-candidate-dependencies\.sh/);
+  assert.match(pullRequest, /\.factory-scripts\/prepare-candidate-dependencies\.sh/);
 });
 
 test('required PR validation cannot skip non-factory pull requests', () => {

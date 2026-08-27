@@ -19,7 +19,7 @@ const name = process.env.SCHEDULER_APP_NAME ?? `${repo.split('/')[1]}-scheduler`
 const port = Number(process.env.PORT ?? 8787);
 const redirect = `http://127.0.0.1:${port}/callback`;
 const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? String(APPS.factory.id ?? '');
-const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? (APPS.factory.slug ?? '');
+const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? APPS.factory.slug ?? '';
 
 const manifest = {
   name,

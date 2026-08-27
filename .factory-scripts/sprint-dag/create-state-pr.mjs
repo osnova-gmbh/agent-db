@@ -147,12 +147,7 @@ async function commitPhase() {
     'commit phase requires --after, --attestation-out, and --meta-out',
   );
   const afterBytes = await readFile(resolve(afterPath));
-  const manifest = JSON.parse(
-    await readFile(
-      resolve(PATHS.manifest),
-      'utf8',
-    ),
-  );
+  const manifest = JSON.parse(await readFile(resolve(PATHS.manifest), 'utf8'));
   const beforeBytes = await readFile(resolve(STATE_PATH));
   const created = await createStateOnlyCommit(new GhApi(repo), {
     run,

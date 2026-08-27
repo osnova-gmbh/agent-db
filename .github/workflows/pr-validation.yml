@@ -46,9 +46,17 @@ jobs:
 
       - name: Preserve trusted validation controls
         run: |
-          cp .factory-scripts/prepare-candidate-dependencies.sh \
+          if [ -f .factory-scripts/prepare-candidate-dependencies.sh ]; then
+            control_dir=.factory-scripts
+          elif [ -f scripts/factory/prepare-candidate-dependencies.sh ]; then
+            control_dir=scripts/factory
+          else
+            echo "::error::Trusted validation scripts are missing from the base"
+            exit 1
+          fi
+          cp "$control_dir/prepare-candidate-dependencies.sh" \
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
-          cp .factory-scripts/run-isolated-validation.sh \
+          cp "$control_dir/run-isolated-validation.sh" \
             "$RUNNER_TEMP/run-isolated-validation.sh"
           cp docs/sprints/001-agent-db-canonical-implementation/state.json \
             "$RUNNER_TEMP/sprint-001-state-before.json" 2>/dev/null || true
