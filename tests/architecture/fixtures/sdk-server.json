@@ -1,0 +1,5 @@
+{
+  "check": "dependencies",
+  "expected": "dependency/sdk-server sdk -> api",
+  "source": { "owner": "sdk", "text": "import '@agentdb/api';" }
+}

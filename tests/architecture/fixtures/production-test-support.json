@@ -1,0 +1,5 @@
+{
+  "check": "dependencies",
+  "expected": "dependency/production-isolation api -> test-support",
+  "dependencies": { "api": { "@agentdb/test-support": "workspace:*" } }
+}

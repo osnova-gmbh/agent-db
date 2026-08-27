@@ -1,0 +1,5 @@
+{
+  "check": "dependencies",
+  "expected": "dependency/process-separation api -> coordinator",
+  "source": { "owner": "api", "text": "import '../../coordinator/src/main.js';" }
+}

@@ -43,6 +43,14 @@ export interface CoordinatorArtifactRetentionPort {
   }): Promise<void>;
   reconcile(): Promise<void>;
 }
+export interface SignedModuleMigratorPort {
+  readonly capability: 'signed-module-migrator';
+  migrate(bundle: { manifestChecksum: string; signature: string }): Promise<void>;
+}
+export interface GovernedSchemaExecutorPort {
+  readonly capability: 'governed-schema-executor';
+  execute(statement: string, approvalId: AgentDbId): Promise<void>;
+}
 export interface TelemetryPort {
   readonly capability: 'redacted-telemetry';
   record(name: string, attributes: Readonly<Record<string, string | number | boolean>>): void;

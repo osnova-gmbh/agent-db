@@ -1,0 +1,8 @@
+{
+  "check": "source",
+  "expected": "source/vendor-queue-leakage packages/contracts/src/fixture.ts",
+  "source": {
+    "owner": "contracts",
+    "text": "export type PublicJob = import('pg-boss').JobWithMetadata;"
+  }
+}

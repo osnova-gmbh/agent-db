@@ -1,0 +1,5 @@
+{
+  "check": "exports",
+  "expected": "exports/undeclared-deep-import api: @agentdb/contracts/internal",
+  "source": { "owner": "api", "text": "import '@agentdb/contracts/internal';" }
+}

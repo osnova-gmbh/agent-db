@@ -28,7 +28,10 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "format-check": "prettier --check src package.json tsconfig.json",
+    "lint": "eslint .",
+    "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
     "@agentdb/artifact-store": "workspace:*",

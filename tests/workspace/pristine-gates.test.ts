@@ -96,6 +96,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/gate-slice-a-pg17.test.ts',
       'tests/workspace/toolchain-versions.test.ts',
       'tests/workspace/lockfile.test.ts',
+      'tests/workspace/architecture-checks.test.ts',
     ];
     for (const rel of sources) {
       const text = await readFile(join(repoRoot, rel), 'utf8');

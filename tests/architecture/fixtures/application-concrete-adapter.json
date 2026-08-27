@@ -1,0 +1,5 @@
+{
+  "check": "dependencies",
+  "expected": "dependency/application-concrete-adapter application -> queue-pgboss",
+  "source": { "owner": "application", "text": "import '@agentdb/queue-pgboss';" }
+}

@@ -35,8 +35,14 @@ describe('workspace layout', () => {
       ).toBe(true);
       const manifest = JSON.parse(readFileSync(join(root, directory, 'package.json'), 'utf8')) as {
         name: string;
+        scripts: Record<string, string>;
       };
       expect(manifest.name).toBe(`@agentdb/${boundary}`);
+      expect(manifest.scripts['format-check'], boundary).toBe(
+        'prettier --check src package.json tsconfig.json',
+      );
+      expect(manifest.scripts.lint, boundary).toBe('eslint .');
+      expect(manifest.scripts['type-check'], boundary).toBe('tsc -b --pretty false');
     }
   });
 });

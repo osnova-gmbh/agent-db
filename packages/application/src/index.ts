@@ -9,6 +9,8 @@ export type {
   CoordinatorArtifactRetentionPort,
   CoordinatorCommandPort,
   CoordinatorQueuePort,
+  GovernedSchemaExecutorPort,
   IdPort,
+  SignedModuleMigratorPort,
   TelemetryPort,
 } from './ports.js';

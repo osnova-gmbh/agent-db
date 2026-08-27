@@ -1,0 +1,5 @@
+{
+  "check": "source",
+  "expected": "source/protected-table-dml services/api/src/fixture.ts: core.cases",
+  "source": { "owner": "api", "text": "export const sql = 'UPDATE core.cases SET state = 1';" }
+}
