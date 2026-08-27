@@ -152,7 +152,7 @@ jobs:
           jq --arg run_id "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
             --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --arg actor "$GITHUB_ACTOR" --arg branch '${{ github.event.repository.default_branch }}' \
-            '. + {run:{id:$run_id,runId:$run_id,attempt:$attempt,url:$url,actor:$actor},defaultBranch:$branch,reservation:{version:.manifest.canonicalAuthorityVersion,checksum:.manifest.canonicalAuthorityChecksum}}' \
+            '(.inputs.task_id) as $tid | . + {run:{id:$run_id,runId:$run_id,attempt:$attempt,url:$url,actor:$actor},defaultBranch:$branch,reservation:.state.tasks[$tid].dispatchReservation}' \
             "$RUNNER_TEMP/adapter-validation.json" > "$RUNNER_TEMP/adapter-dispatch.json"
           node .factory-scripts/sprint-dag/factory-adapter.mjs dispatch "$RUNNER_TEMP/adapter-dispatch.json" > "$RUNNER_TEMP/dispatch-metadata.json"
 

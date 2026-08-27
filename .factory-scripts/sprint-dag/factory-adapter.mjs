@@ -453,6 +453,9 @@ class GhApi {
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'dispatch') {
   const input = JSON.parse(readFileSync(process.argv[3], 'utf8'));
+  const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+  input.task = input.manifest.tasks[input.inputs.task_id];
+  input.taskBytes = readFileSync(resolve(root, input.inputs.task_file), 'utf8');
   const result = await new DispatchAdapter(new GhApi(process.env.GITHUB_REPOSITORY)).dispatch(
     input,
   );
