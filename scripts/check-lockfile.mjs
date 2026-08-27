@@ -21,11 +21,15 @@ function pnpmBin() {
 }
 
 function runPnpm(args, cwd) {
+  const execPath = process.env.npm_execpath;
+  const command = execPath
+    ? { bin: process.execPath, argv: [execPath, ...args], shell: false }
+    : { bin: pnpmBin(), argv: args, shell: process.platform === 'win32' };
   return new Promise((resolve, reject) => {
-    const child = spawn(pnpmBin(), args, {
+    const child = spawn(command.bin, command.argv, {
       cwd,
       env: process.env,
-      shell: process.platform === 'win32',
+      shell: command.shell,
       windowsHide: true,
     });
     let stdout = '';

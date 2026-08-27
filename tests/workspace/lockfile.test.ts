@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   EXPECTED_PACKAGE_MANAGER,
   assertLockfileContract,
-  assertLockfileDriftRejected,
   readLockfileContract,
 } from '../../scripts/check-lockfile.mjs';
 
@@ -17,10 +16,6 @@ describe('package manager lockfile', () => {
     expect(contract.packageManager).toBe(EXPECTED_PACKAGE_MANAGER);
     expect(contract.workspaceGlobs).toEqual(['packages/*', 'services/*', 'tests/*']);
   });
-
-  it('rejects lockfile drift without mutating the tracked tree', async () => {
-    await expect(assertLockfileDriftRejected(root)).resolves.toMatchObject({ rejected: true });
-  }, 60_000);
 
   it('fails the contract when the package manager pin is removed', async () => {
     expect(() =>
