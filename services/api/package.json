@@ -13,9 +13,11 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "start": "node dist/main.js"
+    "start": "node dist/bin.js"
   },
   "dependencies": {
+    "@agentdb/application": "workspace:*",
+    "@agentdb/contracts": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*"
   }
 }

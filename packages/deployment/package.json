@@ -1,0 +1,40 @@
+{
+  "name": "@agentdb/deployment",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./api": {
+      "types": "./dist/api.d.ts",
+      "import": "./dist/api.js"
+    },
+    "./coordinator": {
+      "types": "./dist/coordinator.d.ts",
+      "import": "./dist/coordinator.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate.d.ts",
+      "import": "./dist/migrate.js"
+    },
+    "./verify": {
+      "types": "./dist/verify.d.ts",
+      "import": "./dist/verify.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@agentdb/artifact-store": "workspace:*",
+    "@agentdb/database": "workspace:*",
+    "@agentdb/module-kit": "workspace:*",
+    "@agentdb/observability": "workspace:*",
+    "@agentdb/queue-pgboss": "workspace:*"
+  }
+}

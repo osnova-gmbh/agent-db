@@ -1,0 +1,20 @@
+{
+  "name": "@agentdb/runtime-adapters",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@agentdb/sdk": "workspace:*"
+  }
+}

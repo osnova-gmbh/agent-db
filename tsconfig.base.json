@@ -16,6 +16,22 @@
     "sourceMap": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@agentdb/contracts": ["packages/contracts/src/index.ts"],
+      "@agentdb/application": ["packages/application/src/index.ts"],
+      "@agentdb/database": ["packages/database/src/index.ts"],
+      "@agentdb/api": ["services/api/src/main.ts"],
+      "@agentdb/coordinator": ["services/coordinator/src/main.ts"],
+      "@agentdb/queue-pgboss": ["packages/queue-pgboss/src/index.ts"],
+      "@agentdb/artifact-store": ["packages/artifact-store/src/index.ts"],
+      "@agentdb/sdk": ["packages/sdk/src/index.ts"],
+      "@agentdb/runtime-adapters": ["packages/runtime-adapters/src/index.ts"],
+      "@agentdb/module-kit": ["packages/module-kit/src/index.ts"],
+      "@agentdb/observability": ["packages/observability/src/index.ts"],
+      "@agentdb/deployment": ["packages/deployment/src/index.ts"],
+      "@agentdb/test-support": ["packages/test-support/src/index.ts"]
+    }
   }
 }

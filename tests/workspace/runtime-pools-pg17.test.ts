@@ -29,8 +29,8 @@ const paths = composePaths(repoRoot);
 const password = 'runtime-pool-canary';
 const port = 55439;
 const services = [
-  { name: 'api', entry: join(repoRoot, 'services', 'api', 'dist', 'main.js') },
-  { name: 'coordinator', entry: join(repoRoot, 'services', 'coordinator', 'dist', 'main.js') },
+  { name: 'api', entry: join(repoRoot, 'services', 'api', 'dist', 'bin.js') },
+  { name: 'coordinator', entry: join(repoRoot, 'services', 'coordinator', 'dist', 'bin.js') },
 ] as const;
 
 function waitForLine(

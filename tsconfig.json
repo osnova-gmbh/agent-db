@@ -1,10 +1,22 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/application" },
+    { "path": "packages/database" },
+    { "path": "packages/queue-pgboss" },
+    { "path": "packages/artifact-store" },
+    { "path": "packages/sdk" },
+    { "path": "packages/runtime-adapters" },
+    { "path": "packages/module-kit" },
+    { "path": "packages/observability" },
+    { "path": "packages/deployment" },
+    { "path": "packages/test-support" },
     { "path": "packages/db-core" },
     { "path": "packages/platform-runtime" },
     { "path": "packages/queue-boundary" },
     { "path": "services/api" },
-    { "path": "services/coordinator" }
+    { "path": "services/coordinator" },
+    { "path": "tests/architecture" }
   ]
 }

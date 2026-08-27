@@ -8,8 +8,9 @@ import {
   parseProbePort,
 } from '@agentdb/platform-runtime';
 import { QUEUE_SCHEMA } from '@agentdb/queue-boundary';
-import { API_SERVICE_KIND } from '@agentdb/api';
-import { COORDINATOR_SERVICE_KIND } from '@agentdb/coordinator';
+import { createApi } from '@agentdb/api';
+import { createCoordinator } from '@agentdb/coordinator';
+import { composeMigrator } from '@agentdb/deployment';
 
 if (DB_CORE_PACKAGE !== '@agentdb/db-core') throw new Error('db-core export');
 if (CORE_OWNER_ROLE !== 'agentdb_owner') throw new Error('owner role');
@@ -20,7 +21,8 @@ if (typeof createProbeServer !== 'function') throw new Error('probe factory');
 if (parseProbePort('8080', 'PORT') !== 8080) throw new Error('probe port parser');
 if (RELEASE_MANIFEST.postgres.major !== 17) throw new Error('embedded release manifest');
 if (QUEUE_SCHEMA !== 'pgboss') throw new Error('queue schema');
-if (API_SERVICE_KIND !== 'api') throw new Error('api kind');
-if (COORDINATOR_SERVICE_KIND !== 'coordinator') throw new Error('coordinator kind');
+if (typeof createApi !== 'function') throw new Error('api factory');
+if (typeof createCoordinator !== 'function') throw new Error('coordinator factory');
+if (composeMigrator().command !== 'migrate') throw new Error('migrate composition');
 
 console.log('compiled import smoke ok');

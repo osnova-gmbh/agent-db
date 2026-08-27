@@ -20,9 +20,13 @@ type ShellSpec = {
   entry: string;
 };
 
-const shells: ShellSpec[] = [
+const factories: ShellSpec[] = [
   { name: 'api', entry: join(repoRoot, 'services', 'api', 'dist', 'main.js') },
   { name: 'coordinator', entry: join(repoRoot, 'services', 'coordinator', 'dist', 'main.js') },
+];
+const processEntries: ShellSpec[] = [
+  { name: 'api', entry: join(repoRoot, 'services', 'api', 'dist', 'bin.js') },
+  { name: 'coordinator', entry: join(repoRoot, 'services', 'coordinator', 'dist', 'bin.js') },
 ];
 
 function spawnShell(entry: string) {
@@ -185,8 +189,34 @@ describe('service process shells', () => {
     expect(readme).not.toMatch(/Slice A is ready/i);
   });
 
-  for (const shell of shells) {
-    it(`${shell.name} fails closed without credentials and does not report startup`, async () => {
+  for (const shell of factories) {
+    it(`${shell.name} package is a reusable factory, not an executable composition root`, async () => {
+      const child = spawnShell(shell.entry);
+      const pid = child.pid;
+      expect(pid).toBeDefined();
+      tracked.add(pid!);
+      let stdout = '';
+      let stderr = '';
+      child.stdout?.on('data', (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr?.on('data', (chunk) => {
+        stderr += chunk;
+      });
+
+      const exited = waitExit(child, SHUTDOWN_TIMEOUT_MS);
+      expect(await exited).toBe(0);
+      expect(pidAlive(pid!)).toBe(false);
+      tracked.delete(pid!);
+      expect(stdout).not.toContain('"event":"startup"');
+      expect(stderr).toBe('');
+      expect(stdout).not.toMatch(SECRET_RE);
+      expect(stderr).not.toMatch(SECRET_RE);
+    }, 30_000);
+  }
+
+  for (const shell of processEntries) {
+    it(`${shell.name} process entry fails closed without credentials and does not report startup`, async () => {
       const child = spawnShell(shell.entry);
       const pid = child.pid;
       expect(pid).toBeDefined();
