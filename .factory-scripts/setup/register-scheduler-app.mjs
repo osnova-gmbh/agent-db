@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { REPO, ORG, APPS } from '../sprint-dag/config.mjs';
+import { REPO, APPS } from '../sprint-dag/config.mjs';
 
 const repo = process.env.REPO ?? REPO;
 const org = repo.split('/')[0];

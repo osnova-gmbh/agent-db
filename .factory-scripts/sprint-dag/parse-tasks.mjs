@@ -9,7 +9,6 @@ import { ROOT_DIR, PATHS, COMPILER } from './config.mjs';
 
 const ROOT = ROOT_DIR;
 const TASKS = PATHS.tasks;
-const EVIDENCE = `${TASKS}/phase-0/evidence`;
 const defaults = {
   root: ROOT,
   tasks: TASKS,
