@@ -113,7 +113,7 @@ jobs:
           test "$(jq -r .head_branch <<<"$run")" = "$DEFAULT_BRANCH"
           files="$(gh api "repos/$REPO/pulls/$(jq -r .number <<<"$pr")/files")"
           jq -e 'length == 1 and .[0].filename == "docs/sprints/001-agent-db-canonical-implementation/state.json" and .[0].status == "modified"' <<<"$files" > /dev/null
-          gh run download "$run_id" --repo "$REPO" --name "sprint-001-scheduler-attestation-$run_id-$run_attempt" --dir "$RUNNER_TEMP/scheduler-attestation"
+          gh run download "$run_id" --repo "$REPO" --name "sprint-001-state-attestation-$run_id-$run_attempt" --dir "$RUNNER_TEMP/scheduler-attestation"
           attestation="$RUNNER_TEMP/scheduler-attestation/attestation.json"
           test -f "$attestation"
           jq -n \

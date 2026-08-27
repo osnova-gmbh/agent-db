@@ -191,7 +191,7 @@ jobs:
         if: env.DRY_RUN != 'true' && steps.reserve.outputs.batch > 0
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: sprint-001-scheduler-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          name: sprint-001-state-attestation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/attestation/attestation.json
           if-no-files-found: error
           retention-days: 30
