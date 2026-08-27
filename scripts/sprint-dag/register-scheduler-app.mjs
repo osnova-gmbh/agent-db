@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-// One-time 001N helper: register the dedicated Scheduler GitHub App via the
-// manifest flow, store non-secret identity variables, and set the private-key
-// secret without printing it. Does not reuse the Factory App.
+// One-time 001N helper: register or wire the dedicated Scheduler GitHub App,
+// store non-secret identity variables, and set the private-key secret without
+// printing it. Does not reuse the Factory App.
 
 import { createServer } from 'node:http';
+import { createSign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const repo = process.env.REPO ?? 'osnova-gmbh/agent-db';
@@ -11,6 +15,8 @@ const org = repo.split('/')[0];
 const name = process.env.SCHEDULER_APP_NAME ?? 'agent-db-scheduler';
 const port = Number(process.env.PORT ?? 8787);
 const redirect = `http://127.0.0.1:${port}/callback`;
+const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? '4717009';
+const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? 'factory-workflows';
 
 const manifest = {
   name,
@@ -29,6 +35,14 @@ const manifest = {
   },
 };
 
+export function assertDistinctScheduler(
+  app,
+  factory = { id: FACTORY_APP_ID, slug: FACTORY_APP_SLUG },
+) {
+  if (String(app.id) === String(factory.id) || app.slug === factory.slug)
+    throw new Error('Scheduler App must not reuse the Factory App');
+}
+
 function gh(args, options = {}) {
   return execFileSync('gh', args, {
     encoding: 'utf8',
@@ -37,20 +51,61 @@ function gh(args, options = {}) {
   });
 }
 
+function opt(name) {
+  const prefix = `--${name}=`;
+  return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
+}
+
+function githubAppJwt(appId, pem) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ iat: now - 60, exp: now + 540, iss: String(appId) }),
+  ).toString('base64url');
+  const signer = createSign('RSA-SHA256');
+  signer.update(`${header}.${payload}`);
+  return `${header}.${payload}.${signer.sign(pem, 'base64url')}`;
+}
+
+export function storeSchedulerApp(app) {
+  assertDistinctScheduler(app);
+  const slug = app.slug;
+  const bot = JSON.parse(gh(['api', `users/${slug}[bot]`]));
+  gh(['variable', 'set', 'SCHEDULER_APP_ID', '--repo', repo, '--body', String(app.id)]);
+  gh(['variable', 'set', 'SCHEDULER_APP_SLUG', '--repo', repo, '--body', slug]);
+  gh(['variable', 'set', 'SCHEDULER_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
+  if (app.pem) {
+    gh(['secret', 'set', 'SCHEDULER_APP_PRIVATE_KEY', '--repo', repo], {
+      input: app.pem,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+  return {
+    slug,
+    id: app.id,
+    bot: { login: bot.login, id: bot.id },
+    installUrl: `${app.html_url}/installations/new`,
+  };
+}
+
 function htmlForm() {
   const action = `https://github.com/organizations/${encodeURIComponent(org)}/settings/apps/new`;
-  return `<!doctype html><meta charset="utf-8"><title>Register Scheduler App</title>
-<body>
-<p>Confirm the GitHub App name, then continue. This tab will return here with credentials.</p>
-<form id="f" method="post" action="${action}">
+  return `<!doctype html>
+<meta charset="utf-8">
+<title>Register Scheduler App</title>
+<body style="font:16px/1.4 system-ui;max-width:40rem;margin:2rem auto">
+<h1>Create ${name}</h1>
+<p>Stay signed in as an <strong>${org}</strong> owner. Confirm the App name on GitHub. This tab must stay open so the one-time code can return here.</p>
+<p>Do not reuse <code>factory-workflows</code>.</p>
+<form method="post" action="${action}">
 <textarea name="manifest" hidden>${JSON.stringify(manifest)}</textarea>
-<button type="submit">Create ${name}</button>
+<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create ${name}</button>
 </form>
-<script>document.getElementById('f').submit()</script>
 </body>`;
 }
 
-async function finish(code) {
+async function finishFromCode(code) {
+  if (!code) throw new Error('manifest conversion requires a code');
   const response = await fetch(
     `https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`,
     {
@@ -59,52 +114,97 @@ async function finish(code) {
     },
   );
   if (!response.ok) throw new Error(`manifest conversion failed (${response.status})`);
-  const app = await response.json();
-  const slug = app.slug;
-  const bot = JSON.parse(gh(['api', `users/${slug}[bot]`]));
-  gh(['variable', 'set', 'SCHEDULER_APP_ID', '--repo', repo, '--body', String(app.id)]);
-  gh(['variable', 'set', 'SCHEDULER_APP_SLUG', '--repo', repo, '--body', slug]);
-  gh(['variable', 'set', 'SCHEDULER_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
-  gh(['secret', 'set', 'SCHEDULER_APP_PRIVATE_KEY', '--repo', repo], {
-    input: app.pem,
-    stdio: ['pipe', 'pipe', 'pipe'],
+  const stored = storeSchedulerApp(await response.json());
+  report(stored);
+  return stored;
+}
+
+async function finishFromPem() {
+  const appId = opt('app-id');
+  const pemFile = opt('pem-file');
+  if (!appId || !pemFile) throw new Error('--wire requires --app-id and --pem-file');
+  const pem = readFileSync(resolve(pemFile), 'utf8');
+  if (!pem.includes('BEGIN RSA PRIVATE KEY') && !pem.includes('BEGIN PRIVATE KEY'))
+    throw new Error('pem file is not a private key');
+  const jwt = githubAppJwt(appId, pem);
+  const response = await fetch('https://api.github.com/app', {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${jwt}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
   });
+  if (!response.ok) throw new Error(`GitHub App lookup failed (${response.status})`);
+  const app = await response.json();
+  const stored = storeSchedulerApp({ ...app, pem });
+  report(stored);
+  return stored;
+}
+
+function report(stored) {
   process.stdout.write(
     [
-      `Scheduler App registered: ${slug} (${app.id})`,
-      `Bot: ${bot.login} (${bot.id})`,
-      `Install on ${repo}: ${app.html_url}/installations/new`,
+      `Scheduler App registered: ${stored.slug} (${stored.id})`,
+      `Bot: ${stored.bot.login} (${stored.bot.id})`,
+      `Install on ${repo}: ${stored.installUrl}`,
       'Factory App still needs Actions: write in its own settings; do not reuse this App as Factory.',
       '',
     ].join('\n'),
   );
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, `http://127.0.0.1:${port}`);
-  if (url.pathname === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(htmlForm());
-    return;
-  }
-  if (url.pathname === '/callback') {
-    try {
-      await finish(url.searchParams.get('code'));
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Scheduler App variables and private-key secret stored. You can close this tab.');
-    } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(String(error.message));
-      process.stderr.write(`${error.stack}\n`);
-      process.exitCode = 1;
+function startServer() {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, `http://127.0.0.1:${port}`);
+    if (url.pathname === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlForm());
+      return;
     }
-    server.close();
-    return;
-  }
-  res.writeHead(404);
-  res.end();
-});
+    if (url.pathname === '/callback') {
+      try {
+        await finishFromCode(url.searchParams.get('code'));
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(
+          '<p>Scheduler App variables and private-key secret stored. You can close this tab.</p>',
+        );
+      } catch (error) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(String(error.message));
+        process.stderr.write(`${error.stack}\n`);
+        process.exitCode = 1;
+      }
+      server.close();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  server.listen(port, '127.0.0.1', () => {
+    process.stdout.write(
+      [
+        `Open http://127.0.0.1:${port}/ while signed in as an ${org} owner.`,
+        'If GitHub already redirected with a code: node scripts/sprint-dag/register-scheduler-app.mjs --code=<code>',
+        'If you created the App by hand: node scripts/sprint-dag/register-scheduler-app.mjs --wire --app-id=<id> --pem-file=<path>',
+        '',
+      ].join('\n'),
+    );
+  });
+}
 
-server.listen(port, '127.0.0.1', () => {
-  process.stdout.write(`Open http://127.0.0.1:${port}/ while signed in as an ${org} owner.\n`);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const argv = new Set(process.argv.slice(2));
+  if (opt('code')) {
+    finishFromCode(opt('code')).catch((error) => {
+      console.error(error.stack);
+      process.exitCode = 1;
+    });
+  } else if (argv.has('--wire')) {
+    finishFromPem().catch((error) => {
+      console.error(error.stack);
+      process.exitCode = 1;
+    });
+  } else {
+    startServer();
+  }
+}
