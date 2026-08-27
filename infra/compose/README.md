@@ -23,6 +23,24 @@ node scripts/compose.mjs reset
 
 Missing Docker is a hard preflight failure, not a skip.
 
+## Deployment image
+
+Build the deployment-owned image from the repository root:
+
+```text
+docker build -f infra/postgres/Dockerfile -t agentdb-postgres:17 infra/postgres
+```
+
+The image contains no initialized database cluster. Always mount a newly created external volume at
+`/var/lib/postgresql/data`; the official PostgreSQL entrypoint creates the cluster there when the
+container starts. Removing and replacing that volume produces a fresh database.
+
+Run the focused build, filesystem, initialization, migration, and volume-replacement checks with:
+
+```text
+pnpm exec vitest run tests/workspace/postgres-image.test.ts
+```
+
 ## Settings documented in compose.yaml
 
 - Encoding/locale: UTF8 / `C.UTF-8`
