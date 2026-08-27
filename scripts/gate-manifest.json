@@ -84,7 +84,8 @@
         "tests/workspace/literate-readme.test.ts",
         "tests/workspace/migration-input.test.ts",
         "tests/workspace/security-audit.test.ts",
-        "tests/workspace/toolchain-versions.test.ts"
+        "tests/workspace/toolchain-versions.test.ts",
+        "tests/workspace/lockfile.test.ts"
       ]
     },
     { "id": "import-smoke", "class": "import", "script": "tests/workspace/import-smoke.mjs" },
