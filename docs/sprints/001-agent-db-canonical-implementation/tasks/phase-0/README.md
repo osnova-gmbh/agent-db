@@ -21,8 +21,11 @@ fails closed on the current FAIL pack.
 
 To finish `001N` live configuration, an `osnova-gmbh` owner must:
 
-1. Run `node scripts/sprint-dag/register-scheduler-app.mjs` while signed into
-   GitHub, confirm the App name, then install it on `osnova-gmbh/agent-db` only.
+1. Open `http://127.0.0.1:8789/` (or run
+   `node scripts/sprint-dag/register-scheduler-app.mjs`), confirm the App name,
+   then install it on `osnova-gmbh/agent-db` only. If the localhost callback
+   misses the one-time code, finish with `--code=<code>` or wire a hand-created
+   App with `--wire --app-id=<id> --pem-file=<path>`.
 2. On the existing `factory-workflows` App, add repository permission
    **Actions: Read and write** and accept that request on the installation.
    Do not reuse Factory credentials as the Scheduler App.
