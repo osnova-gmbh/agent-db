@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// One-time 001N helper: register or wire the dedicated Scheduler GitHub App,
+// One-time helper: register or wire the dedicated Scheduler GitHub App,
 // store non-secret identity variables, and set the private-key secret without
 // printing it. Does not reuse the Factory App.
+//
+// Reads org/repo/factory identity from scripts/sprint-dag/config.yaml.
 
 import { createServer } from 'node:http';
 import { createSign } from 'node:crypto';
@@ -9,19 +11,20 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { REPO, APPS } from '../sprint-dag/config.mjs';
 
-const repo = process.env.REPO ?? 'osnova-gmbh/agent-db';
+const repo = process.env.REPO ?? REPO;
 const org = repo.split('/')[0];
-const name = process.env.SCHEDULER_APP_NAME ?? 'agent-db-scheduler';
+const name = process.env.SCHEDULER_APP_NAME ?? `${repo.split('/')[1]}-scheduler`;
 const port = Number(process.env.PORT ?? 8787);
 const redirect = `http://127.0.0.1:${port}/callback`;
-const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? '4717009';
-const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? 'factory-workflows';
+const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? String(APPS.factory.id ?? '');
+const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? APPS.factory.slug ?? '';
 
 const manifest = {
   name,
   url: `https://github.com/${repo}`,
-  description: 'Dedicated Sprint 001 scheduler. Owns attested state.json PRs only.',
+  description: `Dedicated scheduler for ${repo}. Owns attested state.json PRs only.`,
   redirect_url: redirect,
   hook_attributes: { url: 'https://example.com/scheduler-webhook', active: false },
   public: false,
@@ -98,7 +101,7 @@ function htmlForm() {
 <body style="font:16px/1.4 system-ui;max-width:40rem;margin:2rem auto">
 <h1>Create ${name}</h1>
 <p>Stay signed in as an <strong>${org}</strong> owner. Confirm the App name on GitHub. This tab must stay open so the one-time code can return here.</p>
-<p>Do not reuse <code>factory-workflows</code>. After creation, install the App on <code>${repo}</code> only.</p>
+<p>Do not reuse <code>${FACTORY_APP_SLUG}</code>. After creation, install the App on <code>${repo}</code> only.</p>
 <form method="post" action="${orgAction}" style="margin:1rem 0">
 ${fields}
 <button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as ${org} organization App</button>
@@ -190,8 +193,8 @@ function startServer() {
     process.stdout.write(
       [
         `Open http://127.0.0.1:${port}/ while signed in as an ${org} owner.`,
-        'If GitHub already redirected with a code: node scripts/sprint-dag/register-scheduler-app.mjs --code=<code>',
-        'If you created the App by hand: node scripts/sprint-dag/register-scheduler-app.mjs --wire --app-id=<id> --pem-file=<path>',
+        `If GitHub already redirected with a code: node scripts/setup/register-scheduler-app.mjs --code=<code>`,
+        `If you created the App by hand: node scripts/setup/register-scheduler-app.mjs --wire --app-id=<id> --pem-file=<path>`,
         '',
       ].join('\n'),
     );

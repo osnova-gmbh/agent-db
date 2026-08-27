@@ -5,17 +5,18 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ROOT = resolve(import.meta.dirname, '../..');
-const TASKS = 'docs/sprints/001-agent-db-canonical-implementation/tasks';
-const EVIDENCE = `${TASKS}/phase-0/evidence`;
+import { ROOT_DIR, PATHS, COMPILER } from './config.mjs';
+
+const ROOT = ROOT_DIR;
+const TASKS = PATHS.tasks;
 const defaults = {
   root: ROOT,
   tasks: TASKS,
-  authority: 'docs/normative-manifest.json',
-  policy: `${EVIDENCE}/001t-stage-policy-seed.json`,
-  map: `${EVIDENCE}/001x-final-stage-map.json`,
-  profiles: `${EVIDENCE}/001w-capability-profile-operations.json`,
-  output: 'docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json',
+  authority: COMPILER.authority,
+  policy: COMPILER.policy,
+  map: COMPILER.map,
+  profiles: COMPILER.profiles,
+  output: PATHS.manifest,
   check: false,
 };
 

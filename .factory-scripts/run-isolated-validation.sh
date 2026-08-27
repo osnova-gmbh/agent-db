@@ -26,7 +26,7 @@ for validation_command in \
   "corepack pnpm run format:check" \
   "corepack pnpm run lint" \
   "corepack pnpm run build && corepack pnpm exec node scripts/verify-pristine.mjs --gate test" \
-  "corepack pnpm exec node --test scripts/factory/*.test.mjs"; do
+  "corepack pnpm exec node --test .factory-scripts/*.test.mjs"; do
   docker run --rm \
     --network none \
     --cap-drop ALL \

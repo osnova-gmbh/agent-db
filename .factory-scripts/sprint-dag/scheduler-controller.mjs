@@ -12,15 +12,13 @@ import {
   sha256,
   validateState,
 } from './scheduler.mjs';
+import { ROOT_DIR, PATHS } from './config.mjs';
 
-const root = resolve(import.meta.dirname, '../..');
-const manifestPath = resolve(
-  root,
-  'docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json',
-);
-const statePath = resolve(root, 'docs/sprints/001-agent-db-canonical-implementation/state.json');
-const evidenceRel = 'docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json';
-const dispatchLogRel = 'docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md';
+const root = ROOT_DIR;
+const manifestPath = resolve(root, PATHS.manifest);
+const statePath = resolve(root, PATHS.state);
+const evidenceRel = `${PATHS.evidence}/001o-dry-run.json`;
+const dispatchLogRel = `${PATHS.root}/dispatch-log-000.md`;
 const args = new Set(process.argv.slice(2));
 const GIT_SHA = /^[a-f0-9]{40}$/;
 
@@ -103,8 +101,8 @@ async function main() {
     return;
   }
   for (const command of [
-    ['scripts/sprint-dag/parse-tasks.mjs', '--check'],
-    ['scripts/sprint-dag/validate-graph.mjs'],
+    ['.factory-scripts/sprint-dag/parse-tasks.mjs', '--check'],
+    ['.factory-scripts/sprint-dag/validate-graph.mjs'],
   ]) {
     const output = execFileSync(process.execPath, command, {
       cwd: root,

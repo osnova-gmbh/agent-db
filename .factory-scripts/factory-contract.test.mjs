@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 function read(path) {
-  return readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 }
 
 test('factory keeps the complete issue-to-scenario lifecycle', () => {
@@ -125,7 +125,7 @@ test('implementation prompt requires a real product diff including manifests', (
 
 test('factory formats changed files and validates formatting before publication', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
-  const validator = read('scripts/factory/run-isolated-validation.sh');
+  const validator = read('.factory-scripts/run-isolated-validation.sh');
   const prompt = read('.github/codex/prompts/implement.md');
   const generate = workflow.slice(workflow.indexOf('  generate:'), workflow.indexOf('  validate:'));
   const preserve = generate.indexOf('Preserve trusted formatter from the immutable base');
@@ -216,7 +216,7 @@ test('behavioral scenarios use a strict prompt, schema, runner, and evidence gat
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/scenario.md');
   const schema = JSON.parse(read('.github/codex/schemas/scenario.schema.json'));
-  const runner = read('scripts/factory/run-scenario.mjs');
+  const runner = read('.factory-scripts/run-scenario.mjs');
 
   assert.match(workflow, /prompt-file: \.github\/codex\/prompts\/scenario\.md/);
   assert.match(workflow, /output-schema-file: \.github\/codex\/schemas\/scenario\.schema\.json/);
@@ -243,7 +243,7 @@ test('behavioral scenarios use a strict prompt, schema, runner, and evidence gat
 
 test('candidate code cannot read or replace the scenario oracle and runner', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
-  const runner = read('scripts/factory/run-scenario.mjs');
+  const runner = read('.factory-scripts/run-scenario.mjs');
   const build = workflow.indexOf(
     'Build and start bounded scenario application before revealing acceptance checks',
   );
@@ -331,6 +331,8 @@ test('candidate dependencies are installed after applying candidate manifests', 
   for (const workflow of [factory, pullRequest]) {
     assert.match(workflow, /prepare-candidate-dependencies\.sh/);
   }
+  assert.match(pullRequest, /scripts\/factory\/prepare-candidate-dependencies\.sh/);
+  assert.match(pullRequest, /\.factory-scripts\/prepare-candidate-dependencies\.sh/);
 });
 
 test('required PR validation cannot skip non-factory pull requests', () => {
