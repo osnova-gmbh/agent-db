@@ -89,17 +89,23 @@ export function storeSchedulerApp(app) {
 }
 
 function htmlForm() {
-  const action = `https://github.com/organizations/${encodeURIComponent(org)}/settings/apps/new`;
+  const orgAction = `https://github.com/organizations/${encodeURIComponent(org)}/settings/apps/new`;
+  const userAction = 'https://github.com/settings/apps/new';
+  const fields = `<textarea name="manifest" hidden>${JSON.stringify(manifest)}</textarea>`;
   return `<!doctype html>
 <meta charset="utf-8">
 <title>Register Scheduler App</title>
 <body style="font:16px/1.4 system-ui;max-width:40rem;margin:2rem auto">
 <h1>Create ${name}</h1>
 <p>Stay signed in as an <strong>${org}</strong> owner. Confirm the App name on GitHub. This tab must stay open so the one-time code can return here.</p>
-<p>Do not reuse <code>factory-workflows</code>.</p>
-<form method="post" action="${action}">
-<textarea name="manifest" hidden>${JSON.stringify(manifest)}</textarea>
-<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create ${name}</button>
+<p>Do not reuse <code>factory-workflows</code>. After creation, install the App on <code>${repo}</code> only.</p>
+<form method="post" action="${orgAction}" style="margin:1rem 0">
+${fields}
+<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as ${org} organization App</button>
+</form>
+<form method="post" action="${userAction}">
+${fields}
+<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as your user App, then install on ${repo}</button>
 </form>
 </body>`;
 }
