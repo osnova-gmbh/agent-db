@@ -280,6 +280,7 @@ jobs:
           NODE
 
       - name: Prepare audited candidate dependencies
+        if: steps.provenance.outputs.scheduler != 'true'
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
@@ -293,7 +294,7 @@ jobs:
           bash "$RUNNER_TEMP/run-isolated-validation.sh"
 
       - name: Validate non-factory candidate in an isolated container
-        if: steps.provenance.outputs.factory != 'true'
+        if: steps.provenance.outputs.factory != 'true' && steps.provenance.outputs.scheduler != 'true'
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: |
