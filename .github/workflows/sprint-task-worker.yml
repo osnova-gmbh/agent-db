@@ -58,10 +58,6 @@ jobs:
         with:
           app-id: ${{ vars.SCHEDULER_APP_ID }}
           private-key: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
-          permission-actions: write
-          permission-administration: read
-          permission-contents: write
-          permission-pull-requests: write
 
       - name: Mint Factory App inspection token
         id: factory-protection-token
@@ -69,10 +65,6 @@ jobs:
         with:
           app-id: ${{ vars.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-actions: write
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
 
       - name: Verify mandatory live protections
         env:
@@ -83,6 +75,14 @@ jobs:
           SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
           FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
           OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+          PR_VALIDATION_APP_ID: ${{ vars.PR_VALIDATION_APP_ID }}
+          SCHEDULER_APP_ID: ${{ vars.SCHEDULER_APP_ID }}
+          SCHEDULER_APP_SLUG: ${{ vars.SCHEDULER_APP_SLUG }}
+          SCHEDULER_APP_BOT_ID: ${{ vars.SCHEDULER_APP_BOT_ID }}
+          SCHEDULER_DRY_RUN: ${{ vars.SCHEDULER_DRY_RUN }}
+          FACTORY_APP_ID: ${{ vars.FACTORY_APP_ID }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
         run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Validate immutable reservation and Scheduler attestation
@@ -134,9 +134,6 @@ jobs:
         with:
           app-id: ${{ vars.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-actions: write
-          permission-issues: write
-          permission-pull-requests: read
 
       - name: Reconcile issue and dispatch existing factory
         env:

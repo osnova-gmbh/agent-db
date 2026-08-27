@@ -7,8 +7,7 @@ import {
   canonicalJson,
   computeSchedule,
   createInitialState,
-  normalizeEnablementEvidence,
-  proposeLiveEnablement,
+  reserveSelected,
   sha256,
   validateState,
 } from './scheduler.mjs';
@@ -17,82 +16,18 @@ import { ROOT_DIR, PATHS } from './config.mjs';
 const root = ROOT_DIR;
 const manifestPath = resolve(root, PATHS.manifest);
 const statePath = resolve(root, PATHS.state);
-const evidenceRel = `${PATHS.evidence}/001o-dry-run.json`;
-const dispatchLogRel = `${PATHS.root}/dispatch-log-000.md`;
 const args = new Set(process.argv.slice(2));
 const GIT_SHA = /^[a-f0-9]{40}$/;
 
-function gitIsAncestor(ancestor, descendant) {
-  try {
-    execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], {
-      cwd: root,
-      stdio: 'ignore',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function hasConcurrentSprintWork(state) {
-  return Object.values(state.tasks).some(
-    (record) => ACTIVE_STATUSES.has(record.status) || record.dispatchReservation,
-  );
-}
-
-async function writeEnablementPlan(manifest, state) {
-  if (process.env.GITHUB_EVENT_NAME && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch')
-    throw new Error('enablement requires workflow_dispatch');
-  if (process.env.DRY_RUN === 'true') throw new Error('enablement is not a dry run');
-  const actor = process.env.GITHUB_ACTOR;
-  if (!actor) throw new Error('enablement requires GITHUB_ACTOR');
-
-  const evidenceBytes = await readFile(resolve(root, evidenceRel));
-  const dispatchLogBytes = await readFile(resolve(root, dispatchLogRel));
-  const evidence = JSON.parse(evidenceBytes.toString('utf8'));
-  const normalized = normalizeEnablementEvidence(evidence);
-  const capturedCommit = process.env.GITHUB_SHA;
-  const testedCommitIsAncestor =
-    process.env.TESTED_COMMIT_IS_ANCESTOR === 'true' ||
-    (GIT_SHA.test(normalized.testedCommit ?? '') &&
-      GIT_SHA.test(capturedCommit ?? '') &&
-      gitIsAncestor(normalized.testedCommit, capturedCommit));
-  const proposed = proposeLiveEnablement(state, evidence, dispatchLogBytes, {
-    evidencePath: evidenceRel,
-    evidenceSha256: sha256(evidenceBytes),
-    testedCommit: normalized.testedCommit,
-    schedulerRun: normalized.schedulerRun,
-    schedulerAttempt: normalized.schedulerAttempt,
-    manifestDigest: normalized.manifestDigest,
-    stateDigest: normalized.stateDigest,
-    protectionDigest: normalized.protectionDigest,
-    workflowSha: normalized.workflowSha,
-    frontier: normalized.frontier,
-    testedCommitIsAncestor,
-    noConcurrentSprintWork: !hasConcurrentSprintWork(state),
-    authorizedBy: actor,
-    updateCommit: GIT_SHA.test(capturedCommit ?? '') ? capturedCommit : state.updateCommit,
-    manifest,
-  });
-  const proposedBytes = canonicalJson(proposed);
-  const writeProposed = process.argv
-    .find((value) => value.startsWith('--write-proposed-state='))
-    ?.slice('--write-proposed-state='.length);
-  if (writeProposed) await writeFile(resolve(writeProposed), proposedBytes);
-  process.stdout.write(
-    canonicalJson({
-      dryRun: false,
-      enable: true,
-      frontier: [],
-      batch: [],
-      proposedStateDigest: sha256(proposedBytes),
-      liveEnablement: proposed.liveEnablement,
-    }),
-  );
+function opt(name) {
+  const prefix = `--${name}=`;
+  const value = process.argv.find((arg) => arg.startsWith(prefix));
+  return value?.slice(prefix.length);
 }
 
 async function main() {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+
   if (args.has('--generate-initial')) {
     const commitArgument = process.argv.find((value) => value.startsWith('--commit='));
     const commit = commitArgument?.slice('--commit='.length) ?? process.env.GITHUB_SHA;
@@ -100,6 +35,7 @@ async function main() {
     await writeFile(statePath, canonicalJson(createInitialState(manifest, commit)));
     return;
   }
+
   for (const command of [
     ['.factory-scripts/sprint-dag/parse-tasks.mjs', '--check'],
     ['.factory-scripts/sprint-dag/validate-graph.mjs'],
@@ -111,20 +47,68 @@ async function main() {
     });
     if (output) process.stderr.write(output);
   }
+
   const bytes = await readFile(statePath, 'utf8'),
     state = JSON.parse(bytes);
   validateState(state, manifest);
-  if (args.has('--enable') || process.env.ENABLE === 'true') {
-    await writeEnablementPlan(manifest, state);
+
+  const isLive = process.env.DRY_RUN !== 'true';
+  const result = computeSchedule(manifest, state);
+
+  if (args.has('--reserve')) {
+    if (!isLive) throw new Error('--reserve requires DRY_RUN != true');
+    if (!result.selected.length) {
+      process.stdout.write(canonicalJson({ action: 'none', reason: 'empty batch' }));
+      return;
+    }
+    const baseSha = process.env.GITHUB_SHA;
+    if (!GIT_SHA.test(baseSha ?? '')) throw new Error('GITHUB_SHA is required for --reserve');
+    reserveSelected(result, manifest, {
+      dispatchEnabled: true,
+      baseSha,
+    });
+    const afterBytes = canonicalJson(result.state);
+    const afterPath =
+      opt('write-state') ?? resolve(process.env.RUNNER_TEMP ?? '/tmp', 'proposed-state.json');
+    await writeFile(afterPath, afterBytes);
+    process.stdout.write(
+      canonicalJson({
+        action: 'reserve',
+        batch: result.selected,
+        afterPath,
+        afterDigest: sha256(afterBytes),
+        baseSha,
+        manifestDigest: manifest.sourceDigest,
+      }),
+    );
     return;
   }
-  const result = computeSchedule(manifest, state);
+
+  if (args.has('--dispatch-workers')) {
+    if (!isLive) throw new Error('--dispatch-workers requires DRY_RUN != true');
+    const dispatched = Object.entries(state.tasks)
+      .filter(([, r]) => r.status === 'dispatched' && r.dispatchReservation?.status === 'reserved')
+      .map(([id, r]) => ({
+        task_id: id,
+        task_file: r.dispatchReservation.taskPath,
+        dispatch_token: r.dispatchReservation.token,
+        manifest_digest: r.dispatchReservation.manifestDigest,
+        expected_state_sha: process.env.GITHUB_SHA,
+      }));
+    process.stdout.write(canonicalJson({ action: 'dispatch-workers', tasks: dispatched }));
+    return;
+  }
+
   process.stdout.write(
     canonicalJson({
-      dryRun: true,
+      dryRun: !isLive,
       frontier: result.frontier,
       batch: result.selected,
       blocked: result.blocked,
+      active: result.active,
+      dispatched: Object.entries(state.tasks)
+        .filter(([, r]) => r.status === 'dispatched')
+        .map(([id]) => id),
       transitions: Object.entries(result.state.tasks)
         .filter(([id, value]) => value.status !== state.tasks[id].status)
         .map(([id, value]) => ({ id, from: state.tasks[id].status, to: value.status })),

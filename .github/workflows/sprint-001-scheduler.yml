@@ -76,6 +76,126 @@ jobs:
           FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
         run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
+      - name: Reserve tasks and create state PR
+        if: env.DRY_RUN != 'true'
+        id: reserve
+        env:
+          GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: main
+        run: |
+          set -euo pipefail
+          plan="$(cat "$RUNNER_TEMP/sprint-001-plan.json")"
+          batch="$(jq -r '.batch // [] | length' <<<"$plan")"
+          dispatched="$(jq -r '.dispatched // [] | length' <<<"$plan")"
+          echo "batch=$batch" >> "$GITHUB_OUTPUT"
+          echo "dispatched=$dispatched" >> "$GITHUB_OUTPUT"
+
+          if [ "$batch" -gt 0 ] && [ "$dispatched" -eq 0 ]; then
+            open_state_prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+              --jq '[.[] | select(.head.ref | test("^sprint-001/state-"))] | length')"
+            if [ "$open_state_prs" -gt 0 ]; then
+              echo "::notice::Skipping reservation — open state PR already exists"
+              echo "batch=0" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            node .factory-scripts/sprint-dag/scheduler-controller.mjs --reserve \
+              > "$RUNNER_TEMP/reserve-result.json"
+            result="$(cat "$RUNNER_TEMP/reserve-result.json")"
+            action="$(jq -r .action <<<"$result")"
+            if [ "$action" != "reserve" ]; then
+              echo "::notice::No tasks to reserve: $action"
+              echo "batch=0" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            after_path="$(jq -r .afterPath <<<"$result")"
+            base_sha="$(jq -r .baseSha <<<"$result")"
+            manifest_digest="$(jq -r .manifestDigest <<<"$result")"
+            run_id="$GITHUB_RUN_ID"
+            attempt="$GITHUB_RUN_ATTEMPT"
+            branch="sprint-001/state-${run_id}-${attempt}"
+            blob_sha="$(gh api --method POST "repos/$REPO/git/blobs" \
+              -f content="$(base64 < "$after_path")" -f encoding=base64 --jq .sha)"
+            base_tree="$(gh api "repos/$REPO/git/commits/$base_sha" --jq .tree.sha)"
+            tree_sha="$(gh api --method POST "repos/$REPO/git/trees" \
+              --input - --jq .sha <<TREE
+            {"base_tree":"$base_tree","tree":[{"path":"docs/sprints/001-agent-db-canonical-implementation/state.json","mode":"100644","type":"blob","sha":"$blob_sha"}]}
+          TREE
+            )"
+            commit_sha="$(gh api --method POST "repos/$REPO/git/commits" \
+              --input - --jq .sha <<COMMIT
+            {"message":"chore(scheduler): reserve sprint tasks [run $run_id/$attempt]","tree":"$tree_sha","parents":["$base_sha"]}
+          COMMIT
+            )"
+            gh api --method POST "repos/$REPO/git/refs" \
+              --input - <<REF
+            {"ref":"refs/heads/$branch","sha":"$commit_sha"}
+          REF
+            batch_ids="$(jq -r '.batch | join(", ")' <<<"$result")"
+            pr_url="$(gh api --method POST "repos/$REPO/pulls" --input - --jq .html_url <<PR
+            {"title":"chore(scheduler): dispatch [$batch_ids]","body":"Scheduler-attested state transition.\n\nReserved tasks: $batch_ids\nRun: $run_id/$attempt","head":"$branch","base":"$DEFAULT_BRANCH"}
+          PR
+            )"
+            echo "::notice::State PR created: $pr_url"
+            echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+            echo "head_sha=$commit_sha" >> "$GITHUB_OUTPUT"
+
+            # Generate attestation
+            workflow_sha="$GITHUB_SHA"
+            before_bytes="$(cat "docs/sprints/001-agent-db-canonical-implementation/state.json")"
+            after_bytes="$(cat "$after_path")"
+            before_digest="$(echo -n "$before_bytes" | sha256sum | cut -d' ' -f1)"
+            after_digest="$(echo -n "$after_bytes" | sha256sum | cut -d' ' -f1)"
+            transition_digest="$(printf '%s\n%s\n%s\n' "$before_digest" "$after_digest" "$manifest_digest" | sha256sum | cut -d' ' -f1)"
+            mkdir -p "$RUNNER_TEMP/attestation"
+            jq -n \
+              --arg repo "$REPO" --arg run "$run_id" --arg attempt "$attempt" \
+              --arg workflow "$workflow_sha" --arg base "$base_sha" --arg head "$commit_sha" \
+              --arg path "docs/sprints/001-agent-db-canonical-implementation/state.json" \
+              --arg before "$before_digest" --arg after "$after_digest" \
+              --arg manifest "$manifest_digest" --arg transition "$transition_digest" \
+              '{schemaVersion:1,repository:$repo,run:$run,attempt:$attempt,workflow:$workflow,base:$base,head:$head,statePath:$path,stateBefore:$before,stateAfter:$after,manifestDigest:$manifest,transitionDigest:$transition}' \
+              > "$RUNNER_TEMP/attestation/attestation.json"
+          fi
+
+      - name: Dispatch workers for reserved tasks
+        if: env.DRY_RUN != 'true' && steps.reserve.outputs.dispatched > 0
+        env:
+          GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node .factory-scripts/sprint-dag/scheduler-controller.mjs --dispatch-workers \
+            > "$RUNNER_TEMP/dispatch-workers.json"
+          tasks="$(jq -c '.tasks[]' "$RUNNER_TEMP/dispatch-workers.json")"
+          if [ -z "$tasks" ]; then
+            echo "::notice::No tasks to dispatch"
+            exit 0
+          fi
+          while IFS= read -r task; do
+            task_id="$(jq -r .task_id <<<"$task")"
+            task_file="$(jq -r .task_file <<<"$task")"
+            dispatch_token="$(jq -r .dispatch_token <<<"$task")"
+            manifest_digest="$(jq -r .manifest_digest <<<"$task")"
+            expected_state_sha="$(jq -r .expected_state_sha <<<"$task")"
+            echo "::group::Dispatching worker for $task_id"
+            gh api --method POST "repos/$REPO/actions/workflows/sprint-task-worker.yml/dispatches" \
+              --input - <<DISPATCH
+            {"ref":"main","inputs":{"task_id":"$task_id","task_file":"$task_file","dispatch_token":"$dispatch_token","manifest_digest":"$manifest_digest","expected_state_sha":"$expected_state_sha"}}
+          DISPATCH
+            echo "::notice::Dispatched worker for $task_id"
+            echo "::endgroup::"
+          done <<<"$tasks"
+
+      - name: Upload scheduler attestation
+        if: env.DRY_RUN != 'true' && steps.reserve.outputs.batch > 0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sprint-001-scheduler-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/attestation/attestation.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload observational plan
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
