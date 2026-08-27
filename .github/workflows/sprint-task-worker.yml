@@ -99,7 +99,11 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$(gh api "repos/$REPO/commits/$DEFAULT_BRANCH" --jq .sha)" = "$EXPECTED_SHA"
-          permission="$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)"
+          if [ "$ACTOR" = "$SCHEDULER_APP_SLUG[bot]" ]; then
+            permission="write"
+          else
+            permission="$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)"
+          fi
           case "$permission" in admin|maintain|write) ;; *) exit 1 ;; esac
 
           mkdir -p "$RUNNER_TEMP/scheduler-attestation"
