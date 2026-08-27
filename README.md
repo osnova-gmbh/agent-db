@@ -148,8 +148,8 @@ scoped pools and operational probes, no migrations).
 
 ## Current slice
 
-This repository is still assembling Slice A. The current checkout is a
-workspace plus local PostgreSQL 17 Compose, role/scope gates, and
-API/coordinator services with scoped pools and health, readiness, and version
-probes. It is not Slice A complete and does not yet ship migrations or
-application HTTP routes. Do not implement Slice B or later here yet.
+This repository is assembling Slice A. The current checkout is a workspace
+plus local PostgreSQL 17 Compose, role/scope gates, and API/coordinator
+services with scoped pools and health, readiness, and version probes.
+It is not Slice A complete and does not yet ship migrations or application
+HTTP routes. Do not implement Slice B or later here yet.
