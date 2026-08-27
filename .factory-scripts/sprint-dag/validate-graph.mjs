@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compileManifest } from './parse-tasks.mjs';
+import { ROOT_DIR, PATHS, COMPILER } from './config.mjs';
 
-const ROOT = resolve(import.meta.dirname, '../..');
-const MANIFEST = 'docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json';
-const AUTHORITY = 'docs/normative-manifest.json';
+const ROOT = ROOT_DIR;
+const MANIFEST = PATHS.manifest;
+const AUTHORITY = COMPILER.authority;
 const TYPES = new Set(['dependency', 'requiredLeaf', 'gateMembership', 'aggregateParent']);
 const COMPLETION = new Set(['requiredLeaf', 'gateMembership', 'aggregateParent']);
 const lexical = (a, b) => a.localeCompare(b, 'en');

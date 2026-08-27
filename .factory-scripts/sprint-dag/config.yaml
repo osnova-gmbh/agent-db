@@ -1,0 +1,48 @@
+# Sprint DAG configuration
+# All sprint-dag scripts resolve paths and identities from this file.
+# Edit here when moving to a different sprint, org, or repository.
+
+organization: osnova-gmbh
+repository: agent-db
+
+sprint:
+  id: "001"
+  name: 001-agent-db-canonical-implementation
+  root: docs/sprints/001-agent-db-canonical-implementation
+
+paths:
+  tasks: docs/sprints/001-agent-db-canonical-implementation/tasks
+  manifest: docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json
+  state: docs/sprints/001-agent-db-canonical-implementation/state.json
+  evidence: docs/sprints/001-agent-db-canonical-implementation/evidence
+  dispatch_log: docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md
+
+# Inputs consumed by parse-tasks.mjs (the manifest compiler).
+# Each path is relative to the repository root.
+compiler:
+  authority: docs/normative-manifest.json
+  policy: docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001t-stage-policy-seed.json
+  map: docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001x-final-stage-map.json
+  profiles: docs/sprints/001-agent-db-canonical-implementation/tasks/phase-0/evidence/001w-capability-profile-operations.json
+
+# Scheduler behaviour
+scheduler:
+  max_concurrent: 5
+  cron: "*/10 * * * *"
+  branch_pattern: "sprint-{id}/state-{run}-{attempt}"
+  workflow: .github/workflows/sprint-001-scheduler.yml
+
+# GitHub Apps (identities only; secrets live in GitHub encrypted secrets)
+apps:
+  factory:
+    id: 4717009
+    slug: factory-workflows
+    bot_user: "factory-workflows[bot]"
+  scheduler:
+    # Not yet created. Run scripts/setup/register-scheduler-app.mjs to provision.
+    id: null
+    slug: null
+    bot_user: null
+
+# Code owner who can merge trusted PRs and enable dispatch
+owner: "@dhosno"

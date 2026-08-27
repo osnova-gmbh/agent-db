@@ -1,12 +1,13 @@
 import { pathToFileURL } from 'node:url';
+import { OWNER as CONFIG_OWNER, PATHS, COMPILER } from './config.mjs';
 
-export const OWNER = '@dhosno';
+export const OWNER = CONFIG_OWNER;
 export const VALIDATION_WORKFLOW = '.github/workflows/pr-validation.yml';
 export const OWNED_PATHS = [
   'docs/normative/example.md',
-  'docs/normative-manifest.json',
-  'docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json',
-  'docs/sprints/001-agent-db-canonical-implementation/state.json',
+  COMPILER.authority,
+  PATHS.manifest,
+  PATHS.state,
   '.github/workflows/example.yml',
   'migrations/example.sql',
   'contracts/example.json',
@@ -17,8 +18,8 @@ export const OWNED_PATHS = [
   '.github/codex/schemas/example.json',
   'fixtures/example.json',
   'packages/example/fixtures/example.json',
-  'scripts/factory/fixtures/example.json',
-  'scripts/sprint-dag/fixtures/example.json',
+  '.factory-scripts/fixtures/example.json',
+  '.factory-scripts/sprint-dag/fixtures/example.json',
 ];
 
 const requiredVariables = [

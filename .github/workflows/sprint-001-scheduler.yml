@@ -51,12 +51,12 @@ jobs:
 
       - name: Validate authority and compute dry-run plan
         if: env.ENABLE != 'true'
-        run: node scripts/sprint-dag/scheduler-controller.mjs > "$RUNNER_TEMP/sprint-001-plan.json"
+        run: node .factory-scripts/sprint-dag/scheduler-controller.mjs > "$RUNNER_TEMP/sprint-001-plan.json"
 
       - name: Propose live enablement from 001O evidence
         if: env.ENABLE == 'true'
         run: |
-          node scripts/sprint-dag/scheduler-controller.mjs --enable \
+          node .factory-scripts/sprint-dag/scheduler-controller.mjs --enable \
             --write-proposed-state="$RUNNER_TEMP/sprint-001-state-after.json" \
             > "$RUNNER_TEMP/sprint-001-plan.json"
 
@@ -94,7 +94,7 @@ jobs:
           SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
           FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
           OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: node scripts/sprint-dag/check-dispatch-protections.mjs
+        run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Confirm dispatch safety flag
         if: env.DRY_RUN != 'true' && env.ENABLE != 'true'
@@ -114,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/scheduler-attestation"
-          node scripts/sprint-dag/create-state-pr.mjs \
+          node .factory-scripts/sprint-dag/create-state-pr.mjs \
             --after="$RUNNER_TEMP/sprint-001-state-after.json" \
             --attestation-out="$RUNNER_TEMP/scheduler-attestation/attestation.json" \
             --meta-out="$RUNNER_TEMP/sprint-001-state-pr.json"
@@ -133,7 +133,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
-        run: node scripts/sprint-dag/create-state-pr.mjs --open-pr --meta="$RUNNER_TEMP/sprint-001-state-pr.json"
+        run: node .factory-scripts/sprint-dag/create-state-pr.mjs --open-pr --meta="$RUNNER_TEMP/sprint-001-state-pr.json"
 
       - name: Upload observational plan
         if: always()

@@ -4,8 +4,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { canonicalJson, schedulerAttestation, STATE_PATH } from './scheduler.mjs';
+import { SPRINT_ID, PATHS } from './config.mjs';
 
-const BRANCH = /^sprint-001\/state-([1-9][0-9]*)-([1-9][0-9]*)$/;
+const BRANCH = new RegExp(`^sprint-${SPRINT_ID}/state-([1-9][0-9]*)-([1-9][0-9]*)$`);
 const GIT_SHA = /^[a-f0-9]{40}$/;
 
 function invariant(condition, message) {
@@ -148,7 +149,7 @@ async function commitPhase() {
   const afterBytes = await readFile(resolve(afterPath));
   const manifest = JSON.parse(
     await readFile(
-      resolve('docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json'),
+      resolve(PATHS.manifest),
       'utf8',
     ),
   );

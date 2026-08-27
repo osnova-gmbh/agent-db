@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// One-time 001N helper: register or wire the dedicated Scheduler GitHub App,
-// store non-secret identity variables, and set the private-key secret without
-// printing it. Does not reuse the Factory App.
+// One-time helper: register or wire the Factory GitHub App (Codex Issue Factory).
+// Stores FACTORY_APP_ID, FACTORY_APP_SLUG as repo variables and
+// FACTORY_APP_PRIVATE_KEY as an encrypted secret.
+//
+// Reads org/repo identity from scripts/sprint-dag/config.yaml.
 
 import { createServer } from 'node:http';
 import { createSign } from 'node:crypto';
@@ -9,39 +11,30 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { REPO, ORG, APPS } from '../sprint-dag/config.mjs';
 
-const repo = process.env.REPO ?? 'osnova-gmbh/agent-db';
+const repo = process.env.REPO ?? REPO;
 const org = repo.split('/')[0];
-const name = process.env.SCHEDULER_APP_NAME ?? 'agent-db-scheduler';
-const port = Number(process.env.PORT ?? 8787);
+const name = process.env.FACTORY_APP_NAME ?? `${repo.split('/')[1]}-factory`;
+const port = Number(process.env.PORT ?? 8788);
 const redirect = `http://127.0.0.1:${port}/callback`;
-const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? '4717009';
-const FACTORY_APP_SLUG = process.env.FACTORY_APP_SLUG ?? 'factory-workflows';
 
 const manifest = {
   name,
   url: `https://github.com/${repo}`,
-  description: 'Dedicated Sprint 001 scheduler. Owns attested state.json PRs only.',
+  description: `Codex Issue Factory for ${repo}. Opens issues, builds candidates, publishes PRs.`,
   redirect_url: redirect,
-  hook_attributes: { url: 'https://example.com/scheduler-webhook', active: false },
+  hook_attributes: { url: 'https://example.com/factory-webhook', active: false },
   public: false,
-  default_events: [],
+  default_events: ['workflow_dispatch'],
   default_permissions: {
     metadata: 'read',
     contents: 'write',
+    issues: 'write',
     pull_requests: 'write',
     actions: 'write',
-    administration: 'read',
   },
 };
-
-export function assertDistinctScheduler(
-  app,
-  factory = { id: FACTORY_APP_ID, slug: FACTORY_APP_SLUG },
-) {
-  if (String(app.id) === String(factory.id) || app.slug === factory.slug)
-    throw new Error('Scheduler App must not reuse the Factory App');
-}
 
 function gh(args, options = {}) {
   return execFileSync('gh', args, {
@@ -67,15 +60,14 @@ function githubAppJwt(appId, pem) {
   return `${header}.${payload}.${signer.sign(pem, 'base64url')}`;
 }
 
-export function storeSchedulerApp(app) {
-  assertDistinctScheduler(app);
+export function storeFactoryApp(app) {
   const slug = app.slug;
   const bot = JSON.parse(gh(['api', `users/${slug}[bot]`]));
-  gh(['variable', 'set', 'SCHEDULER_APP_ID', '--repo', repo, '--body', String(app.id)]);
-  gh(['variable', 'set', 'SCHEDULER_APP_SLUG', '--repo', repo, '--body', slug]);
-  gh(['variable', 'set', 'SCHEDULER_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
+  gh(['variable', 'set', 'FACTORY_APP_ID', '--repo', repo, '--body', String(app.id)]);
+  gh(['variable', 'set', 'FACTORY_APP_SLUG', '--repo', repo, '--body', slug]);
+  gh(['variable', 'set', 'FACTORY_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
   if (app.pem) {
-    gh(['secret', 'set', 'SCHEDULER_APP_PRIVATE_KEY', '--repo', repo], {
+    gh(['secret', 'set', 'FACTORY_APP_PRIVATE_KEY', '--repo', repo], {
       input: app.pem,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -94,18 +86,18 @@ function htmlForm() {
   const fields = `<textarea name="manifest" hidden>${JSON.stringify(manifest)}</textarea>`;
   return `<!doctype html>
 <meta charset="utf-8">
-<title>Register Scheduler App</title>
+<title>Register Factory App</title>
 <body style="font:16px/1.4 system-ui;max-width:40rem;margin:2rem auto">
 <h1>Create ${name}</h1>
-<p>Stay signed in as an <strong>${org}</strong> owner. Confirm the App name on GitHub. This tab must stay open so the one-time code can return here.</p>
-<p>Do not reuse <code>factory-workflows</code>. After creation, install the App on <code>${repo}</code> only.</p>
+<p>Stay signed in as an <strong>${org}</strong> owner. Confirm the App name on GitHub.</p>
+<p>After creation, install the App on <code>${repo}</code> only.</p>
 <form method="post" action="${orgAction}" style="margin:1rem 0">
 ${fields}
 <button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as ${org} organization App</button>
 </form>
 <form method="post" action="${userAction}">
 ${fields}
-<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as your user App, then install on ${repo}</button>
+<button type="submit" style="font-size:1.1rem;padding:.5rem 1rem">Create as your user App</button>
 </form>
 </body>`;
 }
@@ -120,7 +112,7 @@ async function finishFromCode(code) {
     },
   );
   if (!response.ok) throw new Error(`manifest conversion failed (${response.status})`);
-  const stored = storeSchedulerApp(await response.json());
+  const stored = storeFactoryApp(await response.json());
   report(stored);
   return stored;
 }
@@ -142,7 +134,7 @@ async function finishFromPem() {
   });
   if (!response.ok) throw new Error(`GitHub App lookup failed (${response.status})`);
   const app = await response.json();
-  const stored = storeSchedulerApp({ ...app, pem });
+  const stored = storeFactoryApp({ ...app, pem });
   report(stored);
   return stored;
 }
@@ -150,10 +142,9 @@ async function finishFromPem() {
 function report(stored) {
   process.stdout.write(
     [
-      `Scheduler App registered: ${stored.slug} (${stored.id})`,
+      `Factory App registered: ${stored.slug} (${stored.id})`,
       `Bot: ${stored.bot.login} (${stored.bot.id})`,
       `Install on ${repo}: ${stored.installUrl}`,
-      'Factory App still needs Actions: write in its own settings; do not reuse this App as Factory.',
       '',
     ].join('\n'),
   );
@@ -172,7 +163,7 @@ function startServer() {
         await finishFromCode(url.searchParams.get('code'));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(
-          '<p>Scheduler App variables and private-key secret stored. You can close this tab.</p>',
+          '<p>Factory App variables and private-key secret stored. You can close this tab.</p>',
         );
       } catch (error) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -190,8 +181,8 @@ function startServer() {
     process.stdout.write(
       [
         `Open http://127.0.0.1:${port}/ while signed in as an ${org} owner.`,
-        'If GitHub already redirected with a code: node scripts/sprint-dag/register-scheduler-app.mjs --code=<code>',
-        'If you created the App by hand: node scripts/sprint-dag/register-scheduler-app.mjs --wire --app-id=<id> --pem-file=<path>',
+        `If GitHub already redirected with a code: node scripts/setup/register-factory-app.mjs --code=<code>`,
+        `If you created the App by hand: node scripts/setup/register-factory-app.mjs --wire --app-id=<id> --pem-file=<path>`,
         '',
       ].join('\n'),
     );

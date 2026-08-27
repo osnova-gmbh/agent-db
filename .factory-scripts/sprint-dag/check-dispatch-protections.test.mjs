@@ -72,8 +72,8 @@ function fixture() {
       '/.github/codex/schemas/ @dhosno',
       '/fixtures/ @dhosno',
       '/packages/*/fixtures/ @dhosno',
-      '/scripts/factory/fixtures/ @dhosno',
-      '/scripts/sprint-dag/fixtures/ @dhosno',
+      '/.factory-scripts/fixtures/ @dhosno',
+      '/.factory-scripts/sprint-dag/fixtures/ @dhosno',
     ].join('\n'),
     workflow: {
       id: 7,

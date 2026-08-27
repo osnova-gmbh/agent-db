@@ -46,9 +46,9 @@ jobs:
 
       - name: Preserve trusted validation controls
         run: |
-          cp scripts/factory/prepare-candidate-dependencies.sh \
+          cp .factory-scripts/prepare-candidate-dependencies.sh \
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
-          cp scripts/factory/run-isolated-validation.sh \
+          cp .factory-scripts/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
           cp docs/sprints/001-agent-db-canonical-implementation/state.json \
             "$RUNNER_TEMP/sprint-001-state-before.json" 2>/dev/null || true
@@ -261,7 +261,7 @@ jobs:
           fi
           SOURCE_EVENT="$source_event" AUTHORIZED="$authorized" node --input-type=module <<'NODE'
           import { readFile } from 'node:fs/promises';
-          import { validateTransition } from './scripts/sprint-dag/scheduler.mjs';
+          import { validateTransition } from './.factory-scripts/sprint-dag/scheduler.mjs';
           const manifest = JSON.parse(await readFile('docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json'));
           const before = JSON.parse(await readFile(`${process.env.RUNNER_TEMP}/sprint-001-state-before.json`));
           const after = JSON.parse(await readFile('docs/sprints/001-agent-db-canonical-implementation/state.json'));
