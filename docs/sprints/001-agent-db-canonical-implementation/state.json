@@ -16,7 +16,19 @@
   "liveEnablement": null,
   "tasks": {
     "A-001": {
-      "status": "pending"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "b9f0c0dc-0700-4d3a-b3e2-6a4ad9853e7b",
+        "taskId": "A-001",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-001-create-top-level-agentdb-package-boundaries-for-database-migrations-api.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "f6dfeb1216058d2a4a44e13499b73da6371073b9",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-002": {
       "status": "blocked"
