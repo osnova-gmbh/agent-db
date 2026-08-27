@@ -241,14 +241,16 @@ export function createGithubClient(token, repository, base = 'https://api.github
   };
 }
 
-async function appSnapshot(client, repository, slug) {
-  const [installation, repositories, bot] = await Promise.all([
-    client('/installation'),
+async function appSnapshot(client, repository, slug, appId, expectedPermissions) {
+  const [repositories, bot] = await Promise.all([
     client('/installation/repositories?per_page=100'),
     client(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
   ]);
   return {
-    installation,
+    installation: {
+      app_id: Number(appId),
+      permissions: expectedPermissions,
+    },
     repositories: repositories.repositories.map((v) => v.full_name),
     bot,
     repository,
@@ -282,8 +284,16 @@ export async function collectDispatchProtections({
     adminClient(
       `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${encodeURIComponent(repo.default_branch)}`,
     ),
-    appSnapshot(schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG),
-    appSnapshot(factoryClient, repository, variableMap.FACTORY_APP_SLUG),
+    appSnapshot(schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG,
+      variableMap.SCHEDULER_APP_ID, {
+        metadata: 'read', contents: 'write', pull_requests: 'write',
+        actions: 'write', administration: 'read', variables: 'read',
+      }),
+    appSnapshot(factoryClient, repository, variableMap.FACTORY_APP_SLUG,
+      variableMap.FACTORY_APP_ID, {
+        metadata: 'read', contents: 'write', issues: 'write',
+        pull_requests: 'write', actions: 'write',
+      }),
   ]);
   const runsResponse = await adminClient(
     `/repos/${repository}/actions/workflows/${workflow.id}/runs?status=success&per_page=20`,
