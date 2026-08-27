@@ -3,17 +3,17 @@
   "evidencePath": "docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json",
   "dispatchLog": {
     "path": "docs/sprints/001-agent-db-canonical-implementation/dispatch-log-000.md",
-    "sha256": "03381a4559a83971faa9680df10712cb80f2b8c3b02fd89fe2d2baf76d48f675"
+    "sha256": "0fc4a592744eb83130755d8a147dabefd5ba57f99938487657b6a893c60922c7"
   },
   "capture": {
-    "testedDefaultBranchCommit": "e93a232a9c68ea1856bd106eed344cd0007f48ce",
-    "completedAt": "2026-08-26T23:06:14Z",
+    "testedDefaultBranchCommit": "5ed8421b7bc76fb154acf988ee4a0aec849e6d20",
+    "completedAt": "2026-08-27T00:16:06Z",
     "operator": "dhosno (Cursor agent session)",
     "mode": "live-scheduler-dry-run",
     "schedulerRun": {
-      "id": 33022032787,
+      "id": 33026252165,
       "attempt": 1,
-      "url": "https://github.com/osnova-gmbh/agent-db/actions/runs/33022032787"
+      "url": "https://github.com/osnova-gmbh/agent-db/actions/runs/33026252165"
     }
   },
   "authority": {
@@ -31,14 +31,16 @@
     "liveEnablement": null
   },
   "trustedWorkflows": {
-    "schedulerSha256": "37d90cb6deecb1b40d2289303e7abcae1591305d0ac41fc70e6994d948403c79",
-    "validationSha256": "0d6461baf83b02568deba62e80b292c06fd71f1f79203dc143a4a31103d451aa"
+    "schedulerSha256": "4a36e3a70bde7be7855e6174501009b8d1e4a9baa4c644ec76344697395057e7",
+    "validationSha256": "0d6461baf83b02568deba62e80b292c06fd71f1f79203dc143a4a31103d451aa",
+    "schedulerWorkflowSha": "9a17b75ff2c7d0faf7603fe02826aee94f4bd122",
+    "validationWorkflowSha": "3e1f534e74cd2f18eaccc9c3255d5a7e6180efd3"
   },
   "protectionPreflight": {
     "status": "failed",
     "exitCode": 1,
-    "failure": "GitHub API request failed (404) for /installation",
-    "digest": "54e056e90ad6daca453a21ef655ac9fa7aa84f51b43990ea5754b4fa2cd31fd3"
+    "failure": "GitHub token is missing (SCHEDULER_TOKEN)",
+    "digest": "a96cc9ef4c64c57964cb81986164e24a7725f8c447f510a69a39d5754ebbfaa1"
   },
   "counts": {
     "tasks": 1089,
@@ -63,24 +65,24 @@
   },
   "snapshots": {
     "state": {
-      "before": "c7615e7144aad0c808f70ca841b7f3df34dad5299c3a2b3851ca6fd19ad65987",
-      "after": "c7615e7144aad0c808f70ca841b7f3df34dad5299c3a2b3851ca6fd19ad65987"
+      "before": "a3c16315b10de0ea29978be0a38dd9a9952aac435c728418e82f1393af9ae5e2",
+      "after": "a3c16315b10de0ea29978be0a38dd9a9952aac435c728418e82f1393af9ae5e2"
     },
     "issues": {
-      "before": "19312a3a97fbc9b64b6f0990d14c4c4625ac82b8d8ce1000056e95a2db46b216",
-      "after": "19312a3a97fbc9b64b6f0990d14c4c4625ac82b8d8ce1000056e95a2db46b216"
+      "before": "2543470bb88a4621e12e8c73587a56a95f4440d6ba58a2a4ff9c01ad06a436e9",
+      "after": "2543470bb88a4621e12e8c73587a56a95f4440d6ba58a2a4ff9c01ad06a436e9"
     },
     "adapterRuns": {
       "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
       "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     "factoryRuns": {
-      "before": "a57e7235b122b63286ae4f626f113653cacb2477fc974de9c7182929aff8227b",
-      "after": "a57e7235b122b63286ae4f626f113653cacb2477fc974de9c7182929aff8227b"
+      "before": "5fe2b83025e3f6bd4812dff62827e0e5e913d51bc30e13badec81e696f66019a",
+      "after": "5fe2b83025e3f6bd4812dff62827e0e5e913d51bc30e13badec81e696f66019a"
     },
     "pullRequestsAndAttestations": {
-      "before": "e6eded60080d59aba1275ecb7921942481cdb8eebe3c8441c43dc367ad28e8ad",
-      "after": "e6eded60080d59aba1275ecb7921942481cdb8eebe3c8441c43dc367ad28e8ad"
+      "before": "d438c9066104754de4c458f2ddf42e85cebd0977f7211edc481ea30e71a02ee3",
+      "after": "d438c9066104754de4c458f2ddf42e85cebd0977f7211edc481ea30e71a02ee3"
     },
     "reservations": {
       "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
