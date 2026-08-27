@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   OWNER,
   OWNED_PATHS,
+  mergeRequiredVariables,
   ownersForPath,
   parseCodeowners,
   validateDispatchProtections,
@@ -15,6 +16,7 @@ function fixture() {
     SCHEDULER_APP_ID: '101',
     SCHEDULER_APP_SLUG: 'scheduler',
     SCHEDULER_APP_BOT_ID: '1001',
+    SCHEDULER_DRY_RUN: 'false',
     FACTORY_APP_ID: '202',
     FACTORY_APP_SLUG: 'factory',
     FACTORY_APP_BOT_ID: '2002',
@@ -102,6 +104,16 @@ function fixture() {
     apps: { scheduler: app('scheduler'), factory: app('factory') },
   };
 }
+
+test('fills required variables from the environment when the repo API omits org-level values', () => {
+  const merged = mergeRequiredVariables(
+    { SCHEDULER_APP_ID: '101' },
+    { FACTORY_APP_ID: '202', SCHEDULER_DRY_RUN: 'false' },
+  );
+  assert.equal(merged.SCHEDULER_APP_ID, '101');
+  assert.equal(merged.FACTORY_APP_ID, '202');
+  assert.equal(merged.SCHEDULER_DRY_RUN, 'false');
+});
 
 test('accepts a completely protected, source-pinned, separate-App configuration', () => {
   assert.equal(validateDispatchProtections(fixture()), true);

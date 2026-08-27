@@ -11,7 +11,7 @@ You are editing the Sprint DAG — the directed graph of implementation tickets 
 |-------|---------|---------------|
 | **Tickets** (plan) | `docs/sprints/{sprint}/tasks/**/*.md` | You or a human, in a normal PR |
 | **Manifest** (compiled plan) | `docs/sprints/{sprint}/sprint-manifest.json` | The compiler (`.factory-scripts/sprint-dag/parse-tasks.mjs`) |
-| **State** (progress) | `docs/sprints/{sprint}/state.json` | Scheduler App only (after enable) |
+| **State** (progress) | `docs/sprints/{sprint}/state.json` | Scheduler App only |
 
 All sprint-specific paths, org/repo identity, and compiler inputs are defined in:
 
@@ -161,4 +161,9 @@ Reverse of above. Remove from both sides.
 
 ## After editing
 
-The scheduler (when enabled) will see the updated manifest on its next cron run and recompute the frontier. Until then, `state.json` retains the old `manifestDigest` — the scheduler will detect the mismatch and require a state rebuild (`--generate-initial`) or migration.
+The scheduler sees the updated manifest on its next cron run and recomputes the frontier. Live protection checks run only when the GitHub Actions variable `SCHEDULER_DRY_RUN` is the literal string `false`. Any other value (or a missing variable) stays observational.
+
+```bash
+gh variable set SCHEDULER_DRY_RUN --repo <org>/<repo> --body "false"   # live
+gh variable set SCHEDULER_DRY_RUN --repo <org>/<repo> --body "true"    # pause
+```

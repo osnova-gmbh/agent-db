@@ -66,6 +66,7 @@ export const SCHEDULER = {
   cron: config.scheduler?.cron,
   branchPattern: config.scheduler?.branch_pattern,
   workflow: config.scheduler?.workflow,
+  dryRunVariable: config.scheduler?.dry_run_variable ?? 'SCHEDULER_DRY_RUN',
 };
 
 export const APPS = {

@@ -31,6 +31,8 @@ scheduler:
   cron: "*/10 * * * *"
   branch_pattern: "sprint-{id}/state-{run}-{attempt}"
   workflow: .github/workflows/sprint-001-scheduler.yml
+  # GitHub Actions variable. "false" = live protection checks; anything else = observe only.
+  dry_run_variable: SCHEDULER_DRY_RUN
 
 # GitHub Apps (identities only; secrets live in GitHub encrypted secrets)
 apps:

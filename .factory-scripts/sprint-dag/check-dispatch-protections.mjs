@@ -27,6 +27,7 @@ const requiredVariables = [
     'SCHEDULER_APP_ID',
     'SCHEDULER_APP_SLUG',
     'SCHEDULER_APP_BOT_ID',
+    'SCHEDULER_DRY_RUN',
     'FACTORY_APP_ID',
     'FACTORY_APP_SLUG',
     'FACTORY_APP_BOT_ID',
@@ -68,6 +69,14 @@ export function ownersForPath(entries, path) {
   let owners = [];
   for (const entry of entries) if (patternMatches(entry.pattern, path)) owners = entry.owners;
   return owners;
+}
+
+export function mergeRequiredVariables(apiVariables, env = process.env) {
+  const variableMap = { ...apiVariables };
+  for (const name of requiredVariables) {
+    if (!variableMap[name] && env[name]) variableMap[name] = env[name];
+  }
+  return variableMap;
 }
 
 function validateApp(app, expected, variables) {
@@ -260,7 +269,9 @@ export async function collectDispatchProtections({
     adminClient(`/repos/${repository}/rulesets?includes_parents=true`),
     adminClient(`/repos/${repository}/contents/.github/CODEOWNERS`),
   ]);
-  const variableMap = Object.fromEntries(variables.variables.map((v) => [v.name, v.value]));
+  const variableMap = mergeRequiredVariables(
+    Object.fromEntries(variables.variables.map((v) => [v.name, v.value])),
+  );
   const [protection, workflow, workflowContent, scheduler, factory] = await Promise.all([
     adminClient(
       `/repos/${repository}/branches/${encodeURIComponent(repo.default_branch)}/protection`,
