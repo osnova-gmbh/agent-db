@@ -57,6 +57,7 @@ describe('pristine gate contract', () => {
 
   it('wires check:roles and verify:pristine into CI', async () => {
     const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    expect(ci).toMatch(/pnpm check:lockfile/);
     expect(ci).toMatch(/pnpm check:versions/);
     expect(ci).toMatch(/pnpm check:roles/);
     expect(ci).toMatch(/pnpm verify\b/);
@@ -94,6 +95,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/runtime-pools-pg17.test.ts',
       'tests/workspace/gate-slice-a-pg17.test.ts',
       'tests/workspace/toolchain-versions.test.ts',
+      'tests/workspace/lockfile.test.ts',
     ];
     for (const rel of sources) {
       const text = await readFile(join(repoRoot, rel), 'utf8');
