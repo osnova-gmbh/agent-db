@@ -395,7 +395,7 @@ jobs:
           persist-credentials: false
 
       - name: Preserve trusted spec validator
-        run: cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+        run: cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -575,7 +575,7 @@ jobs:
           cp .prettierignore "$RUNNER_TEMP/prettierignore"
 
       - name: Preserve trusted factory controllers
-        run: cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+        run: cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -723,9 +723,9 @@ jobs:
 
       - name: Preserve trusted validation controls
         run: |
-          cp scripts/factory/prepare-candidate-dependencies.sh \
+          cp .factory-scripts/prepare-candidate-dependencies.sh \
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
-          cp scripts/factory/run-isolated-validation.sh \
+          cp .factory-scripts/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
 
       - name: Download immutable candidate patch
@@ -776,7 +776,7 @@ jobs:
           persist-credentials: false
 
       - name: Preserve trusted factory controllers
-        run: cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+        run: cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -843,8 +843,8 @@ jobs:
 
       - name: Preserve trusted factory controllers
         run: |
-          cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
-          cp scripts/factory/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+          cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -949,9 +949,9 @@ jobs:
 
       - name: Preserve trusted factory controllers
         run: |
-          cp scripts/factory/prepare-candidate-dependencies.sh \
+          cp .factory-scripts/prepare-candidate-dependencies.sh \
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
-          cp scripts/factory/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+          cp .factory-scripts/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
 
       - name: Download immutable candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7

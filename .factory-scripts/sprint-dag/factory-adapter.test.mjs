@@ -267,4 +267,8 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     'utf8',
   );
   assert.doesNotMatch(scheduler, /sprint-task-worker/);
+  assert.match(scheduler, /vars\.SCHEDULER_DRY_RUN != 'false'/);
+  assert.doesNotMatch(scheduler, /^\s+enable:/m);
+  assert.doesNotMatch(scheduler, /dispatchEnabled/);
+  assert.doesNotMatch(scheduler, /--enable/);
 });

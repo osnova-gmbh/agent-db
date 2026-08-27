@@ -4,7 +4,7 @@ import test from 'node:test';
 import { ARRAY_FIELDS, REQUIRED_KEYS, STRING_FIELDS, validateSpec } from './validate-spec.mjs';
 
 const schema = JSON.parse(
-  readFileSync(new URL('../../.github/codex/schemas/spec.schema.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../.github/codex/schemas/spec.schema.json', import.meta.url), 'utf8'),
 );
 
 function specifiedSpec(overrides = {}) {

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { PATHS } from './config.mjs';
 
-export const STATE_PATH = 'docs/sprints/001-agent-db-canonical-implementation/state.json';
+export const STATE_PATH = PATHS.state;
 export const STATUSES = Object.freeze([
   'pending',
   'ready',

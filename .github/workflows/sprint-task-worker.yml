@@ -83,7 +83,7 @@ jobs:
           SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
           FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
           OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
-        run: node scripts/sprint-dag/check-dispatch-protections.mjs
+        run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Validate immutable reservation and Scheduler attestation
         env:
@@ -126,7 +126,7 @@ jobs:
             '{inputs: {$task_id,$task_file,$dispatch_token,$manifest_digest,$expected_state_sha}, manifestPath:"docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json", statePath:"docs/sprints/001-agent-db-canonical-implementation/state.json", manifest:(input), state:(input), context:{actorPermission:$permission,defaultBranch:$branch,workflowPath:$workflow_path,ref:$ref,headSha:$head_sha,defaultBranchSha:$default_sha}, scheduler:{merged:true,appAuthor:true,stateOnly:true,mergeCommitSha:$merge_sha,prHeadSha:$pr_head,attestation:$attestation[0]}}' \
             docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json \
             docs/sprints/001-agent-db-canonical-implementation/state.json > "$RUNNER_TEMP/adapter-validation.json"
-          node scripts/sprint-dag/factory-adapter.mjs validate "$RUNNER_TEMP/adapter-validation.json"
+          node .factory-scripts/sprint-dag/factory-adapter.mjs validate "$RUNNER_TEMP/adapter-validation.json"
 
       - name: Mint minimum-permission Factory App token
         id: app-token
@@ -148,7 +148,7 @@ jobs:
             --arg actor "$GITHUB_ACTOR" --arg branch '${{ github.event.repository.default_branch }}' \
             '. + {run:{id:$run_id,runId:$run_id,attempt:$attempt,url:$url,actor:$actor},defaultBranch:$branch,reservation:{version:.manifest.canonicalAuthorityVersion,checksum:.manifest.canonicalAuthorityChecksum}}' \
             "$RUNNER_TEMP/adapter-validation.json" > "$RUNNER_TEMP/adapter-dispatch.json"
-          node scripts/sprint-dag/factory-adapter.mjs dispatch "$RUNNER_TEMP/adapter-dispatch.json" > "$RUNNER_TEMP/dispatch-metadata.json"
+          node .factory-scripts/sprint-dag/factory-adapter.mjs dispatch "$RUNNER_TEMP/adapter-dispatch.json" > "$RUNNER_TEMP/dispatch-metadata.json"
 
       - name: Finalize failed-run metadata
         if: always()

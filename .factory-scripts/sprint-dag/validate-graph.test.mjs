@@ -11,7 +11,7 @@ const manifest = JSON.parse(
 );
 const authority = JSON.parse(await readFile(new URL('docs/normative-manifest.json', root)));
 const fixture = JSON.parse(
-  await readFile(new URL('scripts/sprint-dag/fixtures/minimal-valid.json', root)),
+  await readFile(new URL('.factory-scripts/sprint-dag/fixtures/minimal-valid.json', root)),
 );
 const copy = () => structuredClone(manifest);
 const codes = (result) => new Set(result.diagnostics.map((item) => item.code));
