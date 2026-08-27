@@ -178,7 +178,7 @@ jobs:
           echo "::notice::Waiting for PR #$pr_number validation checks…"
           for i in $(seq 1 60); do
             sleep 10
-            checks="$(gh api "repos/$REPO/pulls/$pr_number/commits/${{ steps.reserve.outputs.head_sha }}/check-runs" --jq '.check_runs')"
+            checks="$(gh api "repos/$REPO/commits/${{ steps.reserve.outputs.head_sha }}/check-runs" --jq '.check_runs')"
             total="$(jq 'length' <<<"$checks")"
             if [ "$total" -eq 0 ]; then continue; fi
             pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")"
