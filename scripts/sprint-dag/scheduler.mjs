@@ -211,6 +211,53 @@ export function validateLiveEnablement(value) {
   );
 }
 
+export function normalizeEnablementEvidence(raw) {
+  if (!raw?.capture) return raw;
+  return {
+    verdict: raw.verdict,
+    evidencePath: raw.evidencePath,
+    testedCommit: raw.capture.testedDefaultBranchCommit,
+    schedulerRun: raw.capture.schedulerRun?.id,
+    schedulerAttempt: raw.capture.schedulerRun?.attempt,
+    manifestDigest: raw.manifest?.sourceDigest,
+    stateDigest: raw.state?.blobSha256,
+    protectionDigest: raw.protectionPreflight?.digest,
+    workflowSha: raw.trustedWorkflows?.schedulerWorkflowSha ?? raw.trustedWorkflows?.workflowSha,
+    dispatchLogSha256: raw.dispatchLog?.sha256,
+    frontier: raw.frontier,
+    noSideEffects: raw.noSideEffects,
+  };
+}
+
+export function proposeLiveEnablement(before, evidence, dispatchLogBytes, context) {
+  const normalized = normalizeEnablementEvidence(evidence);
+  validateEnablementEvidence(normalized, dispatchLogBytes, context);
+  invariant(before.dispatchEnabled === false, 'live dispatch is already enabled');
+  invariant(before.liveEnablement === null, 'live enablement already recorded');
+  const after = structuredClone(before);
+  after.dispatchEnabled = true;
+  after.liveEnablement = {
+    evidencePath: context.evidencePath,
+    evidenceSha256: context.evidenceSha256,
+    dispatchLogSha256: sha256(dispatchLogBytes),
+    testedCommit: normalized.testedCommit,
+    manifestDigest: normalized.manifestDigest,
+    stateDigest: normalized.stateDigest,
+    protectionDigest: normalized.protectionDigest,
+    workflowSha: normalized.workflowSha,
+    authorizedBy: context.authorizedBy,
+    schedulerRun: normalized.schedulerRun,
+    schedulerAttempt: normalized.schedulerAttempt,
+  };
+  after.baseCommit = before.updateCommit;
+  after.updateCommit = context.updateCommit ?? before.updateCommit;
+  validateTransition(before, after, context.manifest, {
+    eventName: 'workflow_dispatch',
+    authorizedHuman: true,
+  });
+  return after;
+}
+
 export function validateEnablementEvidence(evidence, dispatchLogBytes, context) {
   invariant(evidence?.verdict === 'PASS — DRY RUN ONLY', '001O evidence did not pass');
   invariant(evidence.evidencePath === context.evidencePath, '001O evidence path mismatch');

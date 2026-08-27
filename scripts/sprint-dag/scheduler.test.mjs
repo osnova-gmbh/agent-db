@@ -5,11 +5,14 @@ import {
   completeEvidence,
   computeSchedule,
   createInitialState,
+  normalizeEnablementEvidence,
+  proposeLiveEnablement,
   reconcile,
   reserveSelected,
   schedulerAttestation,
   sha256,
   STATUSES,
+  validateEnablementEvidence,
   validateState,
   validateTransition,
 } from './scheduler.mjs';
@@ -149,6 +152,86 @@ test('trusted chain completes; labels or closure alone do not', () => {
   assert.equal(reconcile(state, { A: evidence }, trust).state.tasks.A.status, 'completed');
   evidence.validateCheck.conclusion = 'failure';
   assert(!completeEvidence(state.tasks.A, evidence, trust));
+});
+
+test('live enablement requires passing 001O evidence and changes only the flag', () => {
+  const manifest = fixture(),
+    before = createInitialState(manifest, sha),
+    log = 'dispatch-log-000\n',
+    evidencePath = 'docs/sprints/001-agent-db-canonical-implementation/evidence/001o-dry-run.json',
+    evidence = {
+      verdict: 'PASS — DRY RUN ONLY',
+      evidencePath,
+      testedCommit: sha,
+      schedulerRun: 12,
+      schedulerAttempt: 1,
+      manifestDigest: digest,
+      stateDigest: digest,
+      protectionDigest: digest,
+      workflowSha: sha,
+      dispatchLogSha256: sha256(log),
+      frontier: ['A-001'],
+      noSideEffects: true,
+    },
+    context = {
+      evidencePath,
+      evidenceSha256: 'b'.repeat(64),
+      testedCommit: sha,
+      schedulerRun: 12,
+      schedulerAttempt: 1,
+      manifestDigest: digest,
+      stateDigest: digest,
+      protectionDigest: digest,
+      workflowSha: sha,
+      frontier: ['A-001'],
+      testedCommitIsAncestor: true,
+      noConcurrentSprintWork: true,
+      authorizedBy: 'dhosno',
+      updateCommit: nextSha,
+      manifest,
+    };
+  assert.equal(
+    normalizeEnablementEvidence({
+      verdict: 'FAIL — DISPATCH BLOCKED',
+      capture: { testedDefaultBranchCommit: sha, schedulerRun: { id: 9, attempt: 1 } },
+    }).testedCommit,
+    sha,
+  );
+  const after = proposeLiveEnablement(before, evidence, log, context);
+  assert.equal(after.dispatchEnabled, true);
+  assert.equal(after.liveEnablement.authorizedBy, 'dhosno');
+  assert.equal(after.liveEnablement.testedCommit, sha);
+  assert.equal(after.tasks.A.status, before.tasks.A.status);
+  assert.equal(after.tasks.A.dispatchReservation, undefined);
+  assert.throws(
+    () =>
+      proposeLiveEnablement(
+        before,
+        { ...evidence, verdict: 'FAIL — DISPATCH BLOCKED' },
+        log,
+        context,
+      ),
+    /did not pass/,
+  );
+  assert.throws(
+    () => validateEnablementEvidence({ ...evidence, noSideEffects: false }, log, context),
+    /zero side effects/,
+  );
+  assert.throws(() => proposeLiveEnablement(after, evidence, log, context), /already enabled/);
+  assert.throws(
+    () => validateTransition(before, after, manifest, { eventName: 'schedule' }),
+    /authorized manual/,
+  );
+  const mutated = structuredClone(after);
+  mutated.tasks.A.status = 'ready';
+  assert.throws(
+    () =>
+      validateTransition(before, mutated, manifest, {
+        eventName: 'workflow_dispatch',
+        authorizedHuman: true,
+      }),
+    /unrelated state/,
+  );
 });
 
 test('dry-run computation is byte-immutable', () => {

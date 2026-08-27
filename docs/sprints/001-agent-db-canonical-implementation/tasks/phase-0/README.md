@@ -14,8 +14,10 @@ This file is the authoritative Phase 0 registry and dependency order. Tickets
 `001A`–`001M` plus cleanup `001Y`/`001Z`/`001AA` are merged. `001N` and `001O`
 still have live-configuration work: a dedicated Scheduler GitHub App, Factory
 App `actions: write`, and a passing dry-run evidence pack. Implementation
-dispatch remains disabled until a human sets `dispatchEnabled: true` after
-reviewing passing `001O` evidence.
+dispatch remains disabled until an authorized human runs the scheduler
+`enable` input after reviewing passing `001O` evidence. That path proposes a
+Scheduler-attested `state.json` PR that flips only `dispatchEnabled` and still
+fails closed on the current FAIL pack.
 
 To finish `001N` live configuration, an `osnova-gmbh` owner must:
 
