@@ -92,7 +92,7 @@ async function main() {
         task_file: r.dispatchReservation.taskPath,
         dispatch_token: r.dispatchReservation.token,
         manifest_digest: r.dispatchReservation.manifestDigest,
-        expected_state_sha: process.env.GITHUB_SHA,
+        expected_state_sha: state.updateCommit,
       }));
     process.stdout.write(canonicalJson({ action: 'dispatch-workers', tasks: dispatched }));
     return;

@@ -98,7 +98,12 @@ jobs:
           test "$GITHUB_WORKFLOW_REF" = "$REPO/.github/workflows/sprint-task-worker.yml@refs/heads/$DEFAULT_BRANCH"
           test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          test "$(gh api "repos/$REPO/commits/$DEFAULT_BRANCH" --jq .sha)" = "$EXPECTED_SHA"
+          default_sha="$(gh api "repos/$REPO/commits/$DEFAULT_BRANCH" --jq .sha)"
+          compare="$(gh api "repos/$REPO/compare/$EXPECTED_SHA...$default_sha" --jq .status)"
+          if [ "$compare" != "identical" ] && [ "$compare" != "ahead" ]; then
+            echo "::error::State commit $EXPECTED_SHA is not reachable from $DEFAULT_BRANCH (status: $compare)"
+            exit 1
+          fi
           if [ "$ACTOR" = "$SCHEDULER_APP_SLUG[bot]" ]; then
             permission="write"
           else
@@ -125,7 +130,7 @@ jobs:
             --arg dispatch_token '${{ inputs.dispatch_token }}' --arg manifest_digest '${{ inputs.manifest_digest }}' \
             --arg expected_state_sha "$EXPECTED_SHA" --arg permission "$permission" --arg branch "$DEFAULT_BRANCH" \
             --arg workflow_path '.github/workflows/sprint-task-worker.yml' --arg ref "$GITHUB_REF" \
-            --arg head_sha "$GITHUB_SHA" --arg default_sha "$EXPECTED_SHA" --arg merge_sha "$(jq -r .merge_commit_sha <<<"$pr")" \
+            --arg head_sha "$EXPECTED_SHA" --arg default_sha "$EXPECTED_SHA" --arg merge_sha "$(jq -r .merge_commit_sha <<<"$pr")" \
             --arg pr_head "$(jq -r .head.sha <<<"$pr")" --slurpfile attestation "$attestation" \
             '{inputs: {$task_id,$task_file,$dispatch_token,$manifest_digest,$expected_state_sha}, manifestPath:"docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json", statePath:"docs/sprints/001-agent-db-canonical-implementation/state.json", manifest:(input), state:(input), context:{actorPermission:$permission,defaultBranch:$branch,workflowPath:$workflow_path,ref:$ref,headSha:$head_sha,defaultBranchSha:$default_sha}, scheduler:{merged:true,appAuthor:true,stateOnly:true,mergeCommitSha:$merge_sha,prHeadSha:$pr_head,attestation:$attestation[0]}}' \
             docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json \

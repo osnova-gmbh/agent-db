@@ -156,16 +156,70 @@ jobs:
               > "$RUNNER_TEMP/attestation/attestation.json"
           fi
 
-      - name: Dispatch workers for reserved tasks
-        if: env.DRY_RUN != 'true' && steps.reserve.outputs.dispatched > 0
+      - name: Upload scheduler attestation
+        if: env.DRY_RUN != 'true' && steps.reserve.outputs.pr_url != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: sprint-001-state-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/attestation/attestation.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Wait for PR validation and merge
+        if: env.DRY_RUN != 'true' && steps.reserve.outputs.pr_url != ''
+        id: merge
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
+          PR_URL: ${{ steps.reserve.outputs.pr_url }}
         run: |
           set -euo pipefail
-          node .factory-scripts/sprint-dag/scheduler-controller.mjs --dispatch-workers \
-            > "$RUNNER_TEMP/dispatch-workers.json"
-          tasks="$(jq -c '.tasks[]' "$RUNNER_TEMP/dispatch-workers.json")"
+          pr_number="$(basename "$PR_URL")"
+          echo "::notice::Waiting for PR #$pr_number validation checks…"
+          for i in $(seq 1 60); do
+            sleep 10
+            checks="$(gh api "repos/$REPO/pulls/$pr_number/commits/${{ steps.reserve.outputs.head_sha }}/check-runs" --jq '.check_runs')"
+            total="$(jq 'length' <<<"$checks")"
+            if [ "$total" -eq 0 ]; then continue; fi
+            pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")"
+            failed="$(jq '[.[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length' <<<"$checks")"
+            if [ "$failed" -gt 0 ]; then
+              echo "::error::PR validation failed"
+              jq '[.[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | {name, conclusion, html_url}]' <<<"$checks"
+              exit 1
+            fi
+            if [ "$pending" -eq 0 ]; then
+              echo "::notice::All checks passed"
+              break
+            fi
+            if [ "$i" -eq 60 ]; then
+              echo "::error::Timed out waiting for PR checks (10 min)"
+              exit 1
+            fi
+          done
+          merge_result="$(gh api --method PUT "repos/$REPO/pulls/$pr_number/merge" \
+            -f merge_method=merge -f commit_title="chore(scheduler): merge state dispatch [#$pr_number]")"
+          merge_sha="$(jq -r .sha <<<"$merge_result")"
+          echo "::notice::Merged PR #$pr_number → $merge_sha"
+          echo "merge_sha=$merge_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch workers for reserved tasks
+        if: env.DRY_RUN != 'true' && steps.merge.outputs.merge_sha != ''
+        env:
+          GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: |
+          set -euo pipefail
+          after_path="$(jq -r .afterPath "$RUNNER_TEMP/reserve-result.json")"
+          tasks="$(jq -c '
+            [.tasks | to_entries[] |
+             select(.value.status == "dispatched" and .value.dispatchReservation.status == "reserved") |
+             {task_id: .key,
+              task_file: .value.dispatchReservation.taskPath,
+              dispatch_token: .value.dispatchReservation.token,
+              manifest_digest: .value.dispatchReservation.manifestDigest}][]
+          ' "$after_path")"
           if [ -z "$tasks" ]; then
             echo "::notice::No tasks to dispatch"
             exit 0
@@ -175,24 +229,14 @@ jobs:
             task_file="$(jq -r .task_file <<<"$task")"
             dispatch_token="$(jq -r .dispatch_token <<<"$task")"
             manifest_digest="$(jq -r .manifest_digest <<<"$task")"
-            expected_state_sha="$(jq -r .expected_state_sha <<<"$task")"
             echo "::group::Dispatching worker for $task_id"
             gh api --method POST "repos/$REPO/actions/workflows/sprint-task-worker.yml/dispatches" \
               --input - <<DISPATCH
-            {"ref":"main","inputs":{"task_id":"$task_id","task_file":"$task_file","dispatch_token":"$dispatch_token","manifest_digest":"$manifest_digest","expected_state_sha":"$expected_state_sha"}}
+            {"ref":"main","inputs":{"task_id":"$task_id","task_file":"$task_file","dispatch_token":"$dispatch_token","manifest_digest":"$manifest_digest","expected_state_sha":"$MERGE_SHA"}}
           DISPATCH
             echo "::notice::Dispatched worker for $task_id"
             echo "::endgroup::"
           done <<<"$tasks"
-
-      - name: Upload scheduler attestation
-        if: env.DRY_RUN != 'true' && steps.reserve.outputs.batch > 0
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: sprint-001-state-attestation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/attestation/attestation.json
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Upload observational plan
         if: always()
