@@ -1,5 +1,9 @@
-import { createApi, type ApiFactoryOptions, type ApiServer } from '@agentdb/api';
-/** Deployment composition root: configuration and credential wiring belong here. */
-export function composeApi(options: ApiFactoryOptions): ApiServer {
-  return createApi(options);
+export interface ApiComposition {
+  readonly kind: 'agentdb-api';
+  readonly configured: false;
+}
+
+/** Empty composition root. Credential and service wiring belong to later tickets. */
+export function composeApi(): ApiComposition {
+  return { kind: 'agentdb-api', configured: false };
 }

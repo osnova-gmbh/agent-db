@@ -6,8 +6,10 @@ AgentDb now has thirteen logical workspace boundaries: `@agentdb/contracts`,
 `deployment`, and `test-support` (all under the `@agentdb/` scope).
 
 Every package supports its root (`.`) entry point. Deployment additionally
-supports `./api`, `./coordinator`, `./migrate`, and `./verify`. Export maps have
-no wildcard or internal paths, and packages publish only `dist`.
+supports `./api`, `./coordinator`, `./migrate`, and `./verify` as empty
+composition stubs that do not import the `@agentdb/api` or
+`@agentdb/coordinator` services. Export maps have no wildcard or internal
+paths, and packages publish only `dist`.
 
 The enforceable dependency contract is
 `tests/architecture/package-graph.json`; its workspace test checks names,

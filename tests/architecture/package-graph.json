@@ -28,8 +28,6 @@
     ["runtime-adapters", "sdk"],
     ["module-kit", "contracts"],
     ["observability", "application"],
-    ["deployment", "api"],
-    ["deployment", "coordinator"],
     ["deployment", "database"],
     ["deployment", "queue-pgboss"],
     ["deployment", "artifact-store"],

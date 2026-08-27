@@ -31,9 +31,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@agentdb/api": "workspace:*",
     "@agentdb/artifact-store": "workspace:*",
-    "@agentdb/coordinator": "workspace:*",
     "@agentdb/database": "workspace:*",
     "@agentdb/module-kit": "workspace:*",
     "@agentdb/observability": "workspace:*",

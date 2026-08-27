@@ -1,9 +1,9 @@
-import {
-  createCoordinator,
-  type Coordinator,
-  type CoordinatorFactoryOptions,
-} from '@agentdb/coordinator';
-/** Deployment composition root: configuration and credential wiring belong here. */
-export function composeCoordinator(options: CoordinatorFactoryOptions): Coordinator {
-  return createCoordinator(options);
+export interface CoordinatorComposition {
+  readonly kind: 'agentdb-coordinator';
+  readonly configured: false;
+}
+
+/** Empty composition root. Credential and service wiring belong to later tickets. */
+export function composeCoordinator(): CoordinatorComposition {
+  return { kind: 'agentdb-coordinator', configured: false };
 }

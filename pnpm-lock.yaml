@@ -67,6 +67,36 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/deployment:
+    dependencies:
+      '@agentdb/artifact-store':
+        specifier: workspace:*
+        version: link:../artifact-store
+      '@agentdb/database':
+        specifier: workspace:*
+        version: link:../database
+      '@agentdb/module-kit':
+        specifier: workspace:*
+        version: link:../module-kit
+      '@agentdb/observability':
+        specifier: workspace:*
+        version: link:../observability
+      '@agentdb/queue-pgboss':
+        specifier: workspace:*
+        version: link:../queue-pgboss
+
+  packages/module-kit:
+    dependencies:
+      '@agentdb/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/observability:
+    dependencies:
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../application
+
   packages/platform-runtime:
     dependencies:
       pg:
@@ -83,71 +113,77 @@ importers:
         specifier: 12.27.0
         version: 12.27.0
 
-  packages/deployment:
-    dependencies:
-      '@agentdb/api': {specifier: 'workspace:*', version: 'link:../../services/api'}
-      '@agentdb/artifact-store': {specifier: 'workspace:*', version: 'link:../artifact-store'}
-      '@agentdb/coordinator': {specifier: 'workspace:*', version: 'link:../../services/coordinator'}
-      '@agentdb/database': {specifier: 'workspace:*', version: 'link:../database'}
-      '@agentdb/module-kit': {specifier: 'workspace:*', version: 'link:../module-kit'}
-      '@agentdb/observability': {specifier: 'workspace:*', version: 'link:../observability'}
-      '@agentdb/queue-pgboss': {specifier: 'workspace:*', version: 'link:../queue-pgboss'}
-
-  packages/module-kit:
-    dependencies:
-      '@agentdb/contracts': {specifier: 'workspace:*', version: 'link:../contracts'}
-
-  packages/observability:
-    dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../application'}
-
   packages/queue-pgboss:
     dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../application'}
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../application
 
   packages/runtime-adapters:
     dependencies:
-      '@agentdb/sdk': {specifier: 'workspace:*', version: 'link:../sdk'}
+      '@agentdb/sdk':
+        specifier: workspace:*
+        version: link:../sdk
 
   packages/sdk:
     dependencies:
-      '@agentdb/contracts': {specifier: 'workspace:*', version: 'link:../contracts'}
+      '@agentdb/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/test-support:
     dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../application'}
-      '@agentdb/contracts': {specifier: 'workspace:*', version: 'link:../contracts'}
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../application
+      '@agentdb/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   services/api:
     dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../../packages/application'}
-      '@agentdb/contracts': {specifier: 'workspace:*', version: 'link:../../packages/contracts'}
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@agentdb/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
 
   services/coordinator:
     dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../../packages/application'}
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../../packages/application
 
   tests/workspace:
     dependencies:
-      '@agentdb/application': {specifier: 'workspace:*', version: 'link:../../packages/application'}
       '@agentdb/api':
         specifier: workspace:*
         version: link:../../services/api
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@agentdb/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@agentdb/coordinator':
         specifier: workspace:*
         version: link:../../services/coordinator
-      '@agentdb/contracts': {specifier: 'workspace:*', version: 'link:../../packages/contracts'}
-      '@agentdb/deployment': {specifier: 'workspace:*', version: 'link:../../packages/deployment'}
       '@agentdb/db-core':
         specifier: workspace:*
         version: link:../../packages/db-core
+      '@agentdb/deployment':
+        specifier: workspace:*
+        version: link:../../packages/deployment
       '@agentdb/platform-runtime':
         specifier: workspace:*
         version: link:../../packages/platform-runtime
       '@agentdb/queue-boundary':
         specifier: workspace:*
         version: link:../../packages/queue-boundary
-      '@agentdb/test-support': {specifier: 'workspace:*', version: 'link:../../packages/test-support'}
+      '@agentdb/test-support':
+        specifier: workspace:*
+        version: link:../../packages/test-support
       pg:
         specifier: ^8.23.0
         version: 8.23.0
