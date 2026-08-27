@@ -103,6 +103,17 @@ test('transition table allows lifecycle and rejects illegal completion', () => {
     after.baseCommit = before.updateCommit;
     assert.doesNotThrow(() => validateTransition(before, after, manifest));
   }
+  for (const from of ['pending', 'blocked']) {
+    const before = structuredClone(state),
+      after = structuredClone(state);
+    before.tasks.A.status = from;
+    after.tasks.A = {
+      status: 'dispatched',
+      dispatchReservation: reservation(manifest, 'A'),
+    };
+    after.baseCommit = before.updateCommit;
+    assert.doesNotThrow(() => validateTransition(before, after, manifest));
+  }
   const bad = structuredClone(state);
   bad.tasks.A.status = 'completed';
   bad.baseCommit = state.updateCommit;

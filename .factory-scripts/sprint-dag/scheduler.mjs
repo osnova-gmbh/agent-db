@@ -34,7 +34,7 @@ const allowedTransitions = new Map([
   ['in_progress', new Set(['in_progress', 'completed', 'failed'])],
   ['completed', new Set(['completed'])],
   ['failed', new Set(['failed', 'pending'])],
-  ['blocked', new Set(['blocked', 'pending', 'ready'])],
+  ['blocked', new Set(['blocked', 'pending', 'ready', 'dispatched'])],
 ]);
 
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
