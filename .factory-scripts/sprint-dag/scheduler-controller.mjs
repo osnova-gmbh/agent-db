@@ -3,7 +3,6 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import {
-  ACTIVE_STATUSES,
   canonicalJson,
   computeSchedule,
   createInitialState,
