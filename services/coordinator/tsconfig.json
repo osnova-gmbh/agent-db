@@ -6,5 +6,8 @@
     "composite": true
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../../packages/application" }]
+  "references": [
+    { "path": "../../packages/application" },
+    { "path": "../../packages/platform-runtime" }
+  ]
 }

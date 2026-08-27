@@ -148,12 +148,18 @@ importers:
       '@agentdb/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@agentdb/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform-runtime
 
   services/coordinator:
     dependencies:
       '@agentdb/application':
         specifier: workspace:*
         version: link:../../packages/application
+      '@agentdb/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform-runtime
 
   tests/workspace:
     dependencies:
