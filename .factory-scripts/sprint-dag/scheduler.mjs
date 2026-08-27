@@ -28,7 +28,7 @@ const COMPLETE_EVIDENCE = [
   'validateCheck',
 ];
 const allowedTransitions = new Map([
-  ['pending', new Set(['pending', 'ready', 'blocked'])],
+  ['pending', new Set(['pending', 'ready', 'blocked', 'dispatched'])],
   ['ready', new Set(['ready', 'pending', 'blocked', 'dispatched'])],
   ['dispatched', new Set(['dispatched', 'in_progress', 'completed', 'failed'])],
   ['in_progress', new Set(['in_progress', 'completed', 'failed'])],
