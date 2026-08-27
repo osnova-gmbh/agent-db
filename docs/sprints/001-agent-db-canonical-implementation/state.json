@@ -16,7 +16,7 @@
   "liveEnablement": null,
   "tasks": {
     "A-001": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "b9f0c0dc-0700-4d3a-b3e2-6a4ad9853e7b",
         "taskId": "A-001",
@@ -28,6 +28,20 @@
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "type": "manual-verified-existing-implementation",
+        "taskId": "A-001",
+        "verifiedBy": "dhosno",
+        "reason": "PR #109 landed A-001; focused architecture tests and workspace build reverified on 2026-08-27",
+        "pullRequest": {
+          "number": 109,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/109",
+          "headSha": "c70d59a81e033fd158541b582ba6735ba4828f53",
+          "mergeCommitSha": "69bffceaffd613fedd7e2ad8e8843220bc20493c",
+          "mergedAt": "2026-08-27T09:25:05Z",
+          "merged": true
+        }
       }
     },
     "A-002": {
