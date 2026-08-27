@@ -142,10 +142,8 @@ jobs:
 
             # Generate attestation
             workflow_sha="$GITHUB_SHA"
-            before_bytes="$(cat "docs/sprints/001-agent-db-canonical-implementation/state.json")"
-            after_bytes="$(cat "$after_path")"
-            before_digest="$(echo -n "$before_bytes" | sha256sum | cut -d' ' -f1)"
-            after_digest="$(echo -n "$after_bytes" | sha256sum | cut -d' ' -f1)"
+            before_digest="$(sha256sum "docs/sprints/001-agent-db-canonical-implementation/state.json" | cut -d' ' -f1)"
+            after_digest="$(sha256sum "$after_path" | cut -d' ' -f1)"
             transition_digest="$(printf '%s\n%s\n%s\n' "$before_digest" "$after_digest" "$manifest_digest" | sha256sum | cut -d' ' -f1)"
             mkdir -p "$RUNNER_TEMP/attestation"
             jq -n \
