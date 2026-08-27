@@ -423,7 +423,7 @@ export function reconcile(state, evidenceByTask, trust) {
       record.completionEvidence = evidence;
       continue;
     }
-    if (record.status !== 'in_progress' && (evidence.started === true || evidence.pr?.open)) {
+    if (record.status !== 'in_progress' && evidence.pr?.open) {
       transitions.push({ id, from: record.status, to: 'in_progress' });
       record.status = 'in_progress';
     }

@@ -154,7 +154,7 @@ test('trusted chain completes; labels or closure alone do not', () => {
   assert(!completeEvidence(state.tasks.A, evidence, trust));
 });
 
-test('trusted issue creation advances a dispatch to in progress', () => {
+test('only an open factory PR advances a dispatch to in progress', () => {
   const manifest = fixture(),
     state = createInitialState(manifest, sha);
   state.tasks.A = { status: 'dispatched', dispatchReservation: reservation(manifest, 'A') };
@@ -165,7 +165,7 @@ test('trusted issue creation advances a dispatch to in progress', () => {
         token: 'token-A',
         issue: { number: 9, token: 'token-A' },
         adapterRun: { token: 'token-A' },
-        started: true,
+        pr: { open: true },
       },
     },
     { factoryAppSlug: 'factory', validationAppId: 7, validationWorkflowSha: sha },

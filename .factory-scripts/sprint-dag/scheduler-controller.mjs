@@ -88,8 +88,7 @@ async function main() {
   const completeTask = opt('complete-task');
   if (completeTask) {
     if (!isLive) throw new Error('--complete-task requires DRY_RUN != true');
-    if (!GIT_SHA.test(baseSha ?? ''))
-      throw new Error('GITHUB_SHA is required for --complete-task');
+    if (!GIT_SHA.test(baseSha ?? '')) throw new Error('GITHUB_SHA is required for --complete-task');
     if (
       process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
       process.env.AUTHORIZED_HUMAN !== 'true'
