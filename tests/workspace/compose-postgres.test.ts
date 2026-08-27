@@ -12,6 +12,7 @@ import {
   composeUp,
   preflightDocker,
 } from '../../scripts/compose.mjs';
+import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -70,6 +71,16 @@ describe('compose lifecycle', () => {
         /postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449/,
       );
       await composeUp({ paths });
+      await expect(
+        checkToolchainVersions({
+          nodeVersion: '22.0.0',
+          paths,
+          env: { ...process.env, AGENTDB_CHECK_LIVE_POSTGRES: '1' },
+        }),
+      ).resolves.toEqual({
+        nodeMajor: 22,
+        postgresMajor: 17,
+      });
       const version = await composeQuery('SHOW server_version;', { paths });
       expect(version.stdout).toMatch(/\b17\./);
       const encoding = await composeQuery('SHOW server_encoding;', { paths });

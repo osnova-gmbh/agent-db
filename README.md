@@ -44,8 +44,12 @@ official PostgreSQL 17 image pin used by `infra/compose/`. Host Node 24
 installs because `.npmrc` sets `engine-strict=false`; that is a local
 tolerance, not a supported runtime.
 
+`.nvmrc` selects Node.js 22. `pnpm check:versions` fails unless the running
+Node.js major is 22 and the pinned PostgreSQL major is 17.
+
 ```text
 pnpm install --frozen-lockfile
+pnpm check:versions
 pnpm verify
 ```
 
