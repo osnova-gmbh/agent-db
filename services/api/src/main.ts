@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
 import type {
   ApiArtifactTransferPort,
   ApiQueuePort,
@@ -36,13 +34,6 @@ export function createApi(_options: ApiFactoryOptions): ApiServer {
 }
 export type { AgentDbError } from '@agentdb/contracts';
 
-function isDirectRun(url: string): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-  return fileURLToPath(url).toLowerCase() === resolve(process.argv[1]).toLowerCase();
-}
-
 export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(process.env['AGENTDB_API_PROBE_PORT'], 'AGENTDB_API_PROBE_PORT');
   const pools = createRuntimePools({
@@ -65,12 +56,5 @@ export async function bootApiShell(options: { hold?: boolean } = {}): Promise<()
         throw new Error('api shutdown failed');
       }
     },
-  });
-}
-
-if (isDirectRun(import.meta.url) || process.env['AGENTDB_API_ENTRY'] === '1') {
-  void bootApiShell({ hold: true }).catch(() => {
-    process.stderr.write('api startup failed\n');
-    process.exitCode = 1;
   });
 }

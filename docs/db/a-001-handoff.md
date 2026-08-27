@@ -8,10 +8,10 @@ AgentDb now has thirteen logical workspace boundaries: `@agentdb/contracts`,
 Every package supports its root (`.`) entry point. Deployment additionally
 supports `./api`, `./coordinator`, `./migrate`, and `./verify` as empty
 composition stubs that do not import the `@agentdb/api` or
-`@agentdb/coordinator` services. Those services keep their existing process
-shells and export reusable `createApi` / `createCoordinator` factories from
-the same public root. Export maps have no wildcard or internal paths, and
-packages publish only `dist`.
+`@agentdb/coordinator` services. Those services export reusable `createApi` / `createCoordinator` factories
+from the public root (`dist/main.js`) without auto-starting. Existing process
+shells live on `dist/bin.js` (`pnpm start` and runtime/pg17 gates). Export
+maps have no wildcard or internal paths, and packages publish only `dist`.
 
 The enforceable dependency contract is
 `tests/architecture/package-graph.json`; its workspace test checks names,

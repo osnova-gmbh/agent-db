@@ -132,7 +132,7 @@ async function withTimeout(promise, label, timeoutMs = 15_000) {
 }
 
 async function serviceLifecycle(name) {
-  const entry = join(repoRoot, 'services', name, 'dist', 'main.js');
+  const entry = join(repoRoot, 'services', name, 'dist', 'bin.js');
   const child = spawn(process.execPath, [entry], {
     cwd: repoRoot,
     env: serviceEnvironment(name),

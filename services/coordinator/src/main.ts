@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
 import type {
   CoordinatorArtifactRetentionPort,
   CoordinatorCommandPort,
@@ -35,13 +33,6 @@ export function createCoordinator(_options: CoordinatorFactoryOptions): Coordina
   return Object.freeze({ kind: 'agentdb-coordinator', running: false });
 }
 
-function isDirectRun(url: string): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-  return fileURLToPath(url).toLowerCase() === resolve(process.argv[1]).toLowerCase();
-}
-
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(
     process.env['AGENTDB_COORDINATOR_PROBE_PORT'],
@@ -67,12 +58,5 @@ export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Pr
         throw new Error('coordinator shutdown failed');
       }
     },
-  });
-}
-
-if (isDirectRun(import.meta.url) || process.env['AGENTDB_COORDINATOR_ENTRY'] === '1') {
-  void bootCoordinatorShell({ hold: true }).catch(() => {
-    process.stderr.write('coordinator startup failed\n');
-    process.exitCode = 1;
   });
 }
