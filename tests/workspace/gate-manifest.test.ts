@@ -33,6 +33,7 @@ describe('gate manifest runner', () => {
       'clean',
       'format:check',
       'lint',
+      'check:normative',
       'check:roles',
       'check:scope',
       'check:antisuppression',

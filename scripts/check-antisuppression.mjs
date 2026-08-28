@@ -19,7 +19,22 @@ export const REQUIRED_SCRIPTS = [
   'verify',
   'check:antisuppression',
 ];
-export const REQUIRED_CI_STEPS = ['pnpm check:roles', 'pnpm verify', 'pnpm check:antisuppression'];
+export const REQUIRED_CI_STEPS = [
+  'pnpm clean',
+  'pnpm format:check',
+  'pnpm lint',
+  'pnpm check:normative',
+  'pnpm check:roles',
+  'pnpm check:scope',
+  'pnpm check:antisuppression',
+  'pnpm typecheck',
+  'pnpm verify:clean-build',
+  'pnpm test:unit',
+  'pnpm test:contract',
+  'pnpm test:architecture',
+  'pnpm test:database-integration',
+  'pnpm test:end-to-end',
+];
 export const REQUIRED_MANIFEST_GATES = [
   'check:roles',
   'check:scope',

@@ -1,0 +1,17 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    include: [
+      'tests/workspace/compose-postgres.test.ts',
+      'tests/workspace/migration-runner.test.ts',
+      'tests/workspace/pgboss-spike.test.ts',
+      'tests/workspace/queue-install.test.ts',
+      'tests/workspace/roles-provision.test.ts',
+      'tests/workspace/runtime-pools-pg17.test.ts',
+    ],
+    environment: 'node',
+    fileParallelism: false,
+    maxWorkers: 1,
+  },
+});

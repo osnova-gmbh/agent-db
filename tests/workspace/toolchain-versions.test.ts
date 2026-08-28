@@ -75,7 +75,7 @@ describe('toolchain version checker', () => {
 });
 
 describe('local and CI version contract', () => {
-  it('pins Node.js 22, preserves the PostgreSQL digest, and runs the shared check in CI', async () => {
+  it('pins Node.js 22, preserves the PostgreSQL digest, and uses it in every CI suite', async () => {
     const [nvmrc, manifestText, compose, workflow] = await Promise.all([
       readFile(join(root, '.nvmrc'), 'utf8'),
       readFile(join(root, 'package.json'), 'utf8'),
@@ -97,6 +97,8 @@ describe('local and CI version contract', () => {
     );
     expect(workflow).toMatch(/node-version: ['"]22['"]/);
     expect(workflow).toContain('pnpm check:versions');
-    expect(workflow.indexOf('pnpm check:versions')).toBeLessThan(workflow.indexOf('pnpm verify'));
+    expect(workflow.match(/node-version: ['"]22['"]/g)).toHaveLength(5);
+    expect(workflow.match(/version: 10\.28\.0/g)).toHaveLength(5);
+    expect(workflow.match(/pnpm install --frozen-lockfile/g)).toHaveLength(5);
   });
 });

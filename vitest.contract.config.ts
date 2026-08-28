@@ -1,0 +1,16 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    include: [
+      'tests/workspace/lockfile.test.ts',
+      'tests/workspace/migration-input.test.ts',
+      'tests/workspace/role-contract.test.ts',
+      'tests/workspace/security-audit.test.ts',
+      'tests/workspace/toolchain-versions.test.ts',
+    ],
+    environment: 'node',
+    fileParallelism: false,
+    maxWorkers: 1,
+  },
+});

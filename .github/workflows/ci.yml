@@ -5,7 +5,8 @@ on:
   pull_request:
 
 jobs:
-  check:
+  unit:
+    name: unit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +18,82 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm clean
       - run: pnpm check:lockfile
       - run: pnpm check:versions
-      - run: pnpm check:roles
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm check:normative
+      - run: pnpm check:scope
       - run: pnpm check:antisuppression
-      - run: pnpm verify
+      - run: pnpm typecheck
+      - run: pnpm verify:clean-build
+      - run: pnpm test:unit
+      - run: pnpm test:suite-failures
+
+  contract:
+    name: contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:roles
+      - run: pnpm test:contract
+
+  architecture:
+    name: architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:architecture
+
+  database-integration:
+    name: database-integration
+    needs: architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:database-integration
+      - if: always()
+        run: pnpm compose reset
+
+  end-to-end:
+    name: end-to-end
+    needs: architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:end-to-end
+      - if: always()
+        run: pnpm compose reset

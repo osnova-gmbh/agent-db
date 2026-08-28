@@ -37,7 +37,9 @@ describe('package manager lockfile', () => {
     const manifest = JSON.parse(manifestText) as { scripts: Record<string, string> };
     expect(manifest.scripts['check:lockfile']).toBe('node scripts/check-lockfile.mjs');
     expect(workflow).toContain('pnpm check:lockfile');
-    expect(workflow.indexOf('pnpm check:lockfile')).toBeLessThan(workflow.indexOf('pnpm verify'));
+    expect(workflow.indexOf('pnpm check:lockfile')).toBeLessThan(
+      workflow.indexOf('pnpm test:unit'),
+    );
     expect(readme).not.toMatch(/```text[\s\S]*pnpm check:lockfile/);
   });
 });
