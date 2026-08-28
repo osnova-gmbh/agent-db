@@ -48,7 +48,7 @@ function fixture() {
     protection: {
       required_pull_request_reviews: {
         required_approving_review_count: 1,
-        require_code_owner_reviews: true,
+        require_code_owner_reviews: false,
         dismiss_stale_reviews: true,
       },
       required_status_checks: { checks: [{ context: 'validate', app_id: 15368 }], contexts: [] },
@@ -179,7 +179,7 @@ const failures = [
   ],
   [
     'code owner',
-    (v) => (v.protection.required_pull_request_reviews.require_code_owner_reviews = false),
+    (v) => (v.protection.required_pull_request_reviews.require_code_owner_reviews = true),
   ],
   ['stale', (v) => (v.protection.required_pull_request_reviews.dismiss_stale_reviews = false)],
   ['force push', (v) => (v.protection.allow_force_pushes.enabled = true)],
@@ -204,6 +204,14 @@ const failures = [
   [
     'Scheduler permission',
     (v) => (v.apps.scheduler.installation.permissions.administration = 'write'),
+  ],
+  [
+    'forbidden Scheduler permission',
+    (v) => (v.apps.scheduler.installation.permissions.checks = 'read'),
+  ],
+  [
+    'forbidden Factory permission',
+    (v) => (v.apps.factory.installation.permissions.workflows = 'write'),
   ],
   ['Factory permission', (v) => delete v.apps.factory.installation.permissions.issues],
   ['bot identity', (v) => (v.apps.factory.bot.login = 'scheduler[bot]')],

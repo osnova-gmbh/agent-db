@@ -269,6 +269,14 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
   assert.match(scheduler, /actions\/workflows\/sprint-task-worker\.yml\/dispatches/);
   assert.doesNotMatch(scheduler, /actions\/workflows\/codex-factory\.yml\/dispatches/);
   assert.match(scheduler, /vars\.SCHEDULER_DRY_RUN != 'false'/);
+  assert.match(scheduler, /name: Dispatch workers for durable reservations/);
+  assert.match(scheduler, /steps\.transition\.outputs\.action == 'none'/);
+  assert.match(scheduler, /search\/issues/);
+  assert.match(scheduler, /"ref":"\$DEFAULT_BRANCH"/);
+  assert.match(
+    scheduler,
+    /name: Mint Factory App inspection token[\s\S]+permission-pull-requests: write/,
+  );
   assert.doesNotMatch(scheduler, /^\s+enable:/m);
   assert.doesNotMatch(scheduler, /dispatchEnabled/);
   assert.doesNotMatch(scheduler, /--enable/);

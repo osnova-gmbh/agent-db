@@ -44,6 +44,15 @@ export function validateManualCompletionEvidence(taskId, evidence) {
   return true;
 }
 
+export function advanceStateControl(before, after, updateCommit) {
+  if (!GIT_SHA.test(updateCommit ?? '')) throw new Error('state update commit is invalid');
+  after.baseCommit = before.updateCommit;
+  after.updateCommit = updateCommit;
+  delete after.dispatchEnabled;
+  delete after.liveEnablement;
+  return after;
+}
+
 async function main() {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 
@@ -85,6 +94,7 @@ async function main() {
       process.stdout.write(canonicalJson({ action: 'none', reason: 'no trusted transitions' }));
       return;
     }
+    advanceStateControl(state, reconciled.state, baseSha);
     validateTransition(state, reconciled.state, manifest);
     const afterBytes = canonicalJson(reconciled.state);
     const afterPath =
@@ -122,6 +132,7 @@ async function main() {
     const next = structuredClone(state);
     next.tasks[completeTask].status = 'completed';
     next.tasks[completeTask].completionEvidence = evidence;
+    advanceStateControl(state, next, baseSha);
     validateTransition(state, next, manifest, {
       eventName: process.env.GITHUB_EVENT_NAME,
       authorizedHuman: true,
@@ -153,9 +164,9 @@ async function main() {
     }
     if (!GIT_SHA.test(baseSha ?? '')) throw new Error('GITHUB_SHA is required for --reserve');
     reserveSelected(result, manifest, {
-      dispatchEnabled: true,
       baseSha,
     });
+    advanceStateControl(state, result.state, baseSha);
     const afterBytes = canonicalJson(result.state);
     const afterPath =
       opt('write-state') ?? resolve(process.env.RUNNER_TEMP ?? '/tmp', 'proposed-state.json');
@@ -182,7 +193,7 @@ async function main() {
         task_file: r.dispatchReservation.taskPath,
         dispatch_token: r.dispatchReservation.token,
         manifest_digest: r.dispatchReservation.manifestDigest,
-        expected_state_sha: state.updateCommit,
+        state_proposal_base_sha: r.dispatchReservation.stateProposalBaseSha,
       }));
     process.stdout.write(canonicalJson({ action: 'dispatch-workers', tasks: dispatched }));
     return;

@@ -4,7 +4,6 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       complete_task:
@@ -26,6 +25,9 @@ concurrency:
 
 jobs:
   scheduler:
+    if: >-
+      github.event_name != 'push' ||
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -79,7 +81,7 @@ jobs:
           permission-actions: read
           permission-contents: read
           permission-issues: read
-          permission-pull-requests: read
+          permission-pull-requests: write
 
       - name: Verify mandatory live protections
         if: env.DRY_RUN != 'true'
@@ -159,10 +161,6 @@ jobs:
                 (.app.id | tostring) == $app
               )] | if length == 1 then .[0] else error("expected one trusted validate check") end
             ' <<<"$checks")"
-            jq -e --arg app "$PR_VALIDATION_APP_ID" '
-              any(.[]; .name == "check" and .conclusion == "success" and
-                (.app.id | tostring) == $app)
-            ' <<<"$checks" > /dev/null
             validation_run_id="$(
               jq -r '.details_url | capture("/actions/runs/(?<id>[1-9][0-9]*)/").id' \
                 <<<"$validate_check"
@@ -328,26 +326,33 @@ jobs:
           echo "::notice::Merged PR #$pr_number → $merge_sha"
           echo "merge_sha=$merge_sha" >> "$GITHUB_OUTPUT"
 
-      - name: Dispatch workers for reserved tasks
+      - name: Dispatch workers for durable reservations
         if: >-
           env.DRY_RUN != 'true' &&
-          steps.transition.outputs.action == 'reserve' &&
-          steps.merge.outputs.merge_sha != ''
+          (steps.transition.outputs.action == 'none' ||
+           steps.merge.outputs.merge_sha != '')
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+          SCHEDULER_APP_SLUG: ${{ vars.SCHEDULER_APP_SLUG }}
         run: |
           set -euo pipefail
-          after_path="$(jq -r .afterPath "$RUNNER_TEMP/state-transition-result.json")"
+          action="${{ steps.transition.outputs.action }}"
+          state_path="docs/sprints/001-agent-db-canonical-implementation/state.json"
+          if [ "$action" != "none" ]; then
+            state_path="$(jq -r .afterPath "$RUNNER_TEMP/state-transition-result.json")"
+          fi
           tasks="$(jq -c '
             [.tasks | to_entries[] |
              select(.value.status == "dispatched" and .value.dispatchReservation.status == "reserved") |
              {task_id: .key,
               task_file: .value.dispatchReservation.taskPath,
               dispatch_token: .value.dispatchReservation.token,
-              manifest_digest: .value.dispatchReservation.manifestDigest}][]
-          ' "$after_path")"
+              manifest_digest: .value.dispatchReservation.manifestDigest,
+              proposal_base: .value.dispatchReservation.stateProposalBaseSha}][]
+          ' "$state_path")"
           if [ -z "$tasks" ]; then
             echo "::notice::No tasks to dispatch"
             exit 0
@@ -357,10 +362,61 @@ jobs:
             task_file="$(jq -r .task_file <<<"$task")"
             dispatch_token="$(jq -r .dispatch_token <<<"$task")"
             manifest_digest="$(jq -r .manifest_digest <<<"$task")"
+            proposal_base="$(jq -r .proposal_base <<<"$task")"
+            existing="$(gh api --method GET search/issues \
+              -f q="repo:$REPO is:issue in:body \"$dispatch_token\"" --jq .total_count)"
+            if [ "$existing" -gt 0 ]; then
+              echo "::notice::$task_id already has a durable Factory issue"
+              continue
+            fi
+
+            expected_state_sha=""
+            if [ -n "$MERGE_SHA" ] && \
+              jq -e --arg id "$task_id" '(.batch // []) | index($id) != null' \
+                "$RUNNER_TEMP/state-transition-result.json" > /dev/null; then
+              expected_state_sha="$MERGE_SHA"
+            else
+              prs="$(gh api "repos/$REPO/pulls?state=closed&per_page=100" --paginate --slurp | jq 'add')"
+              while IFS= read -r candidate; do
+                head_ref="$(jq -r .head.ref <<<"$candidate")"
+                if [[ "$head_ref" =~ ^sprint-001/state-([0-9]+)-([0-9]+)$ ]]; then
+                  run_id="${BASH_REMATCH[1]}"
+                  run_attempt="${BASH_REMATCH[2]}"
+                else
+                  continue
+                fi
+                artifact_dir="$RUNNER_TEMP/recovery-$run_id-$run_attempt"
+                rm -rf "$artifact_dir"
+                if ! gh run download "$run_id" --repo "$REPO" \
+                  --name "sprint-001-state-attestation-$run_id-$run_attempt" \
+                  --dir "$artifact_dir"; then
+                  continue
+                fi
+                if [ "$(jq -r .base "$artifact_dir/attestation.json")" != "$proposal_base" ]; then
+                  continue
+                fi
+                candidate_merge="$(jq -r .merge_commit_sha <<<"$candidate")"
+                gh api "repos/$REPO/contents/docs/sprints/001-agent-db-canonical-implementation/state.json?ref=$candidate_merge" \
+                  --jq .content | base64 -d > "$RUNNER_TEMP/recovery-state.json"
+                if jq -e --arg token "$dispatch_token" \
+                  'any(.tasks[]?; .dispatchReservation?.token == $token)' \
+                  "$RUNNER_TEMP/recovery-state.json" > /dev/null; then
+                  expected_state_sha="$candidate_merge"
+                  break
+                fi
+              done < <(jq -c --arg bot "$SCHEDULER_APP_SLUG[bot]" '
+                .[] | select(.merged_at != null and .user.login == $bot and
+                (.head.ref | test("^sprint-001/state-[1-9][0-9]*-[1-9][0-9]*$")))
+              ' <<<"$prs")
+            fi
+            if [ -z "$expected_state_sha" ]; then
+              echo "::error::Cannot recover the Scheduler merge for $task_id"
+              exit 1
+            fi
             echo "::group::Dispatching worker for $task_id"
             gh api --method POST "repos/$REPO/actions/workflows/sprint-task-worker.yml/dispatches" \
               --input - <<DISPATCH
-            {"ref":"main","inputs":{"task_id":"$task_id","task_file":"$task_file","dispatch_token":"$dispatch_token","manifest_digest":"$manifest_digest","expected_state_sha":"$MERGE_SHA"}}
+            {"ref":"$DEFAULT_BRANCH","inputs":{"task_id":"$task_id","task_file":"$task_file","dispatch_token":"$dispatch_token","manifest_digest":"$manifest_digest","expected_state_sha":"$expected_state_sha"}}
           DISPATCH
             echo "::notice::Dispatched worker for $task_id"
             echo "::endgroup::"

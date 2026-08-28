@@ -119,19 +119,11 @@ function validateApp(app, expected, variables) {
       permissionAtLeast(app.installation?.permissions?.[name], level),
       `${expected} App lacks ${name} ${level}`,
     );
-  if (expected === 'scheduler') {
+  for (const [name, level] of Object.entries(app.installation?.permissions ?? {})) {
+    if (!permissionAtLeast(level, 'read')) continue;
     invariant(
-      app.installation.permissions.administration === 'read',
-      'Scheduler Administration must be read-only',
-    );
-    invariant(
-      !permissionAtLeast(app.installation.permissions.issues, 'read'),
-      'Scheduler App must not have Issues permission',
-    );
-  } else {
-    invariant(
-      !permissionAtLeast(app.installation.permissions.administration, 'write'),
-      'Factory App must not have Administration write',
+      Object.hasOwn(required, name) && permissionAtLeast(required[name], level),
+      `${expected} App has forbidden ${name} ${level}`,
     );
   }
 }
@@ -144,7 +136,10 @@ export function validateDispatchProtections(snapshot) {
   invariant(p, 'default branch protection is unavailable');
   const reviews = p.required_pull_request_reviews;
   invariant(reviews?.required_approving_review_count >= 1, 'one approving review is required');
-  invariant(reviews.require_code_owner_reviews === true, 'code-owner review is required');
+  invariant(
+    reviews.require_code_owner_reviews === false,
+    'code-owner review must be disabled for separate-App approval',
+  );
   invariant(reviews.dismiss_stale_reviews === true, 'stale approvals must be dismissed');
   invariant(p.allow_force_pushes?.enabled === false, 'force pushes must be blocked');
   invariant(p.allow_deletions?.enabled === false, 'branch deletion must be blocked');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateManualCompletionEvidence } from './scheduler-controller.mjs';
+import { advanceStateControl, validateManualCompletionEvidence } from './scheduler-controller.mjs';
 
 const sha = 'a'.repeat(40);
 
@@ -27,6 +27,22 @@ function evidence() {
 
 test('accepts source-pinned manual completion evidence on the default branch', () => {
   assert.equal(validateManualCompletionEvidence('A-001', evidence()), true);
+});
+
+test('advances scheduler compare-and-swap identity to the proposal base', () => {
+  const before = {
+    baseCommit: 'b'.repeat(40),
+    updateCommit: 'c'.repeat(40),
+    dispatchEnabled: true,
+    liveEnablement: { legacy: true },
+  };
+  const after = structuredClone(before);
+  assert.equal(advanceStateControl(before, after, sha), after);
+  assert.equal(after.baseCommit, before.updateCommit);
+  assert.equal(after.updateCommit, sha);
+  assert.equal(Object.hasOwn(after, 'dispatchEnabled'), false);
+  assert.equal(Object.hasOwn(after, 'liveEnablement'), false);
+  assert.throws(() => advanceStateControl(before, after, 'not-a-sha'), /invalid/);
 });
 
 for (const mutate of [

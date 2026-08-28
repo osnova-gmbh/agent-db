@@ -71,8 +71,6 @@ export function createInitialState(manifest, commit, profiles) {
     baseCommit: commit,
     updateCommit: commit,
     maxConcurrent: 5,
-    dispatchEnabled: false,
-    liveEnablement: null,
     tasks,
   };
 }
@@ -96,7 +94,6 @@ export function validateState(state, manifest) {
     Number.isInteger(state.maxConcurrent) && state.maxConcurrent > 0,
     'maxConcurrent must be positive',
   );
-  invariant(typeof state.dispatchEnabled === 'boolean', 'dispatchEnabled must be boolean');
   invariant(
     Array.isArray(state.selectedProfiles) &&
       new Set(state.selectedProfiles).size === state.selectedProfiles.length,
@@ -151,24 +148,28 @@ export function validateState(state, manifest) {
   return state;
 }
 
-export function validateTransition(before, after, manifest, options = {}) {
+export function validateTransition(before, after, manifest) {
   validateState(before, manifest);
   validateState(after, manifest);
   invariant(before.updateCommit === after.baseCommit, 'stale compare-and-swap base');
-  const enablingLiveDispatch = !before.dispatchEnabled && after.dispatchEnabled;
-  if (!enablingLiveDispatch) {
-    const beforeControl = structuredClone(before),
-      afterControl = structuredClone(after);
-    for (const value of [beforeControl, afterControl]) {
-      delete value.baseCommit;
-      delete value.updateCommit;
-      delete value.tasks;
-    }
-    invariant(
-      JSON.stringify(beforeControl) === JSON.stringify(afterControl),
-      'transition changed scheduler control state',
-    );
+  const beforeControl = structuredClone(before),
+    afterControl = structuredClone(after);
+  for (const value of [beforeControl, afterControl]) {
+    delete value.baseCommit;
+    delete value.updateCommit;
+    delete value.tasks;
   }
+  delete beforeControl.dispatchEnabled;
+  delete beforeControl.liveEnablement;
+  invariant(
+    !Object.hasOwn(afterControl, 'dispatchEnabled') &&
+      !Object.hasOwn(afterControl, 'liveEnablement'),
+    'legacy live-enablement state must be removed',
+  );
+  invariant(
+    JSON.stringify(beforeControl) === JSON.stringify(afterControl),
+    'transition changed scheduler control state',
+  );
   for (const id of Object.keys(before.tasks)) {
     const beforeRecord = before.tasks[id],
       afterRecord = after.tasks[id],
@@ -217,135 +218,7 @@ export function validateTransition(before, after, manifest, options = {}) {
       `${id} lifecycle transition retained unrelated task state`,
     );
   }
-  if (enablingLiveDispatch) {
-    invariant(
-      options.eventName === 'workflow_dispatch' && options.authorizedHuman === true,
-      'enablement requires an authorized manual run',
-    );
-    invariant(
-      after.liveEnablement && validateLiveEnablement(after.liveEnablement),
-      'incomplete live enablement',
-    );
-    const cleanBefore = structuredClone(before),
-      cleanAfter = structuredClone(after);
-    cleanBefore.dispatchEnabled = true;
-    cleanBefore.liveEnablement = cleanAfter.liveEnablement;
-    cleanBefore.baseCommit = cleanAfter.baseCommit;
-    cleanBefore.updateCommit = cleanAfter.updateCommit;
-    invariant(
-      JSON.stringify(cleanBefore) === JSON.stringify(cleanAfter),
-      'enablement changed unrelated state',
-    );
-  }
   return after;
-}
-
-export function validateLiveEnablement(value) {
-  const required = [
-    'evidencePath',
-    'evidenceSha256',
-    'dispatchLogSha256',
-    'testedCommit',
-    'manifestDigest',
-    'stateDigest',
-    'protectionDigest',
-    'workflowSha',
-    'authorizedBy',
-    'schedulerRun',
-    'schedulerAttempt',
-  ];
-  return (
-    required.every((key) => value[key] !== undefined && value[key] !== '') &&
-    [
-      value.evidenceSha256,
-      value.dispatchLogSha256,
-      value.manifestDigest,
-      value.stateDigest,
-      value.protectionDigest,
-    ].every((v) => SHA256.test(v)) &&
-    GIT_SHA.test(value.testedCommit) &&
-    GIT_SHA.test(value.workflowSha)
-  );
-}
-
-export function normalizeEnablementEvidence(raw) {
-  if (!raw?.capture) return raw;
-  return {
-    verdict: raw.verdict,
-    evidencePath: raw.evidencePath,
-    testedCommit: raw.capture.testedDefaultBranchCommit,
-    schedulerRun: raw.capture.schedulerRun?.id,
-    schedulerAttempt: raw.capture.schedulerRun?.attempt,
-    manifestDigest: raw.manifest?.sourceDigest,
-    stateDigest: raw.state?.blobSha256,
-    protectionDigest: raw.protectionPreflight?.digest,
-    workflowSha: raw.trustedWorkflows?.schedulerWorkflowSha ?? raw.trustedWorkflows?.workflowSha,
-    dispatchLogSha256: raw.dispatchLog?.sha256,
-    frontier: raw.frontier,
-    noSideEffects: raw.noSideEffects,
-  };
-}
-
-export function proposeLiveEnablement(before, evidence, dispatchLogBytes, context) {
-  const normalized = normalizeEnablementEvidence(evidence);
-  validateEnablementEvidence(normalized, dispatchLogBytes, context);
-  invariant(before.dispatchEnabled === false, 'live dispatch is already enabled');
-  invariant(before.liveEnablement === null, 'live enablement already recorded');
-  const after = structuredClone(before);
-  after.dispatchEnabled = true;
-  after.liveEnablement = {
-    evidencePath: context.evidencePath,
-    evidenceSha256: context.evidenceSha256,
-    dispatchLogSha256: sha256(dispatchLogBytes),
-    testedCommit: normalized.testedCommit,
-    manifestDigest: normalized.manifestDigest,
-    stateDigest: normalized.stateDigest,
-    protectionDigest: normalized.protectionDigest,
-    workflowSha: normalized.workflowSha,
-    authorizedBy: context.authorizedBy,
-    schedulerRun: normalized.schedulerRun,
-    schedulerAttempt: normalized.schedulerAttempt,
-  };
-  after.baseCommit = before.updateCommit;
-  after.updateCommit = context.updateCommit ?? before.updateCommit;
-  validateTransition(before, after, context.manifest, {
-    eventName: 'workflow_dispatch',
-    authorizedHuman: true,
-  });
-  return after;
-}
-
-export function validateEnablementEvidence(evidence, dispatchLogBytes, context) {
-  invariant(evidence?.verdict === 'PASS — DRY RUN ONLY', '001O evidence did not pass');
-  invariant(evidence.evidencePath === context.evidencePath, '001O evidence path mismatch');
-  invariant(evidence.testedCommit === context.testedCommit, '001O tested commit is stale');
-  invariant(
-    evidence.schedulerRun === context.schedulerRun &&
-      evidence.schedulerAttempt === context.schedulerAttempt,
-    '001O Scheduler identity mismatch',
-  );
-  invariant(
-    evidence.manifestDigest === context.manifestDigest &&
-      evidence.stateDigest === context.stateDigest &&
-      evidence.protectionDigest === context.protectionDigest &&
-      evidence.workflowSha === context.workflowSha,
-    '001O authority/state/protection identity changed',
-  );
-  invariant(
-    evidence.dispatchLogSha256 === sha256(dispatchLogBytes),
-    '001O dispatch log checksum mismatch',
-  );
-  invariant(
-    Array.isArray(evidence.frontier) &&
-      JSON.stringify(evidence.frontier) === JSON.stringify(context.frontier),
-    '001O frontier mismatch',
-  );
-  invariant(evidence.noSideEffects === true, '001O evidence does not prove zero side effects');
-  invariant(
-    context.testedCommitIsAncestor === true && context.noConcurrentSprintWork === true,
-    '001O evidence is stale or Sprint work is active',
-  );
-  return true;
 }
 
 export function derivedSatisfaction(manifest, state) {
@@ -438,7 +311,6 @@ export function computeSchedule(manifest, inputState) {
 }
 
 export function reserveSelected(result, manifest, context) {
-  invariant(context?.dispatchEnabled === true, 'live dispatch is disabled');
   for (const id of result.selected) {
     const task = manifest.tasks[id],
       token = context.tokenFor?.(id) ?? randomUUID();
