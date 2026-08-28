@@ -23,6 +23,20 @@ node scripts/compose.mjs reset
 
 Missing Docker is a hard preflight failure, not a skip.
 
+## Repository PostgreSQL image
+
+The release image context is intentionally limited to the approved PostgreSQL 17 base. It contains
+no cluster data, migrations, or `docker-entrypoint-initdb.d` content:
+
+```text
+docker build -t agentdb-postgres:local infra/postgres
+pnpm exec vitest run tests/workspace/postgres-image-contract.test.ts
+pnpm exec vitest run tests/workspace/postgres-image-lifecycle.test.ts
+```
+
+The contract test is Docker-free. The lifecycle test requires Docker and proves initialization occurs
+on fresh external volumes before externally supplied migrations are applied.
+
 ## Settings documented in compose.yaml
 
 - Encoding/locale: UTF8 / `C.UTF-8`

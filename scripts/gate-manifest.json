@@ -20,6 +20,19 @@
     { "id": "typecheck", "class": "typescript", "bin": "tsc", "args": ["-b", "--pretty", "false"] },
     { "id": "build", "class": "typescript", "bin": "tsc", "args": ["-b"] },
     {
+      "id": "postgres-image-contract",
+      "class": "contract",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/postgres-image-contract.test.ts"]
+    },
+    {
+      "id": "postgres-image-lifecycle",
+      "class": "docker-pg17",
+      "bin": "vitest",
+      "args": ["run", "tests/workspace/postgres-image-lifecycle.test.ts"],
+      "docker": true
+    },
+    {
       "id": "compose-pg17",
       "class": "docker-pg17",
       "bin": "vitest",

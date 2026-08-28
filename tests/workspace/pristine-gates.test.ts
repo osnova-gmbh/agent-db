@@ -42,6 +42,8 @@ describe('pristine gate contract', () => {
       'check:antisuppression',
       'typecheck',
       'build',
+      'postgres-image-contract',
+      'postgres-image-lifecycle',
       'compose-pg17',
       'pgboss-spike',
       'roles-pg17',
@@ -81,6 +83,8 @@ describe('pristine gate contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const sources = [
       'tests/workspace/compose-postgres.test.ts',
+      'tests/workspace/postgres-image-contract.test.ts',
+      'tests/workspace/postgres-image-lifecycle.test.ts',
       'tests/workspace/pgboss-spike.test.ts',
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/static-gates.test.ts',

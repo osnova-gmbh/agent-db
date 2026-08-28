@@ -33,11 +33,14 @@ describe('gate manifest runner', () => {
       'clean',
       'format:check',
       'lint',
+      'check:normative',
       'check:roles',
       'check:scope',
       'check:antisuppression',
       'typecheck',
       'build',
+      'postgres-image-contract',
+      'postgres-image-lifecycle',
       'compose-pg17',
       'pgboss-spike',
       'roles-pg17',
@@ -50,6 +53,7 @@ describe('gate manifest runner', () => {
       'verify:clean-build',
     ]);
     expect(manifest.gates.filter((gate) => gate.docker).map((gate) => gate.id)).toEqual([
+      'postgres-image-lifecycle',
       'compose-pg17',
       'pgboss-spike',
       'roles-pg17',
