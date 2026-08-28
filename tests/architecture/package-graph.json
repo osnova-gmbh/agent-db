@@ -33,6 +33,8 @@
     ["deployment", "artifact-store"],
     ["deployment", "observability"],
     ["deployment", "module-kit"],
+    ["deployment", "api"],
+    ["deployment", "coordinator"],
     ["test-support", "contracts"],
     ["test-support", "application"]
   ],

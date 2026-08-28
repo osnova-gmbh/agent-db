@@ -29,8 +29,8 @@ describe('compiled package import smoke', () => {
     expect(QUEUE_SCHEMA).toBe('pgboss');
     expect(createApi).toBeTypeOf('function');
     expect(createCoordinator).toBeTypeOf('function');
-    expect(composeMigrator().command).toBe('migrate');
-    expect(composeVerifier().command).toBe('verify');
+    expect(composeMigrator()).toBeTypeOf('function');
+    expect(composeVerifier()).toBeTypeOf('function');
     expect(pathToFileURL(import.meta.filename).protocol).toBe('file:');
   });
 });

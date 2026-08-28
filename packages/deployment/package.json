@@ -2,6 +2,9 @@
   "name": "@agentdb/deployment",
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "agentdb": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -22,6 +25,10 @@
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
     }
   },
   "files": [
@@ -34,10 +41,14 @@
     "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@agentdb/artifact-store": "workspace:*",
-    "@agentdb/database": "workspace:*",
-    "@agentdb/module-kit": "workspace:*",
-    "@agentdb/observability": "workspace:*",
-    "@agentdb/queue-pgboss": "workspace:*"
+    "@agentdb/api": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
+    "@agentdb/db-core": "workspace:*",
+    "@agentdb/platform-runtime": "workspace:*",
+    "@agentdb/queue-boundary": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

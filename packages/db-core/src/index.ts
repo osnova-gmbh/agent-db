@@ -27,7 +27,11 @@ export {
   CORE_MIGRATION_LOCK_KEYS,
   LEDGER_TABLE,
   acquireCoreMigrationLock,
+  loadApplied,
   runCoreMigrations,
+  verifyAppliedPrefix,
+  withMigratorSession,
+  type AppliedMigration,
   type LockSession,
   type RunCoreMigrationsOptions,
 } from './migration/index.js';

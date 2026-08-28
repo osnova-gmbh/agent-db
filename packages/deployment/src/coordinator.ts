@@ -1,9 +1,10 @@
-export interface CoordinatorComposition {
-  readonly kind: 'agentdb-coordinator';
-  readonly configured: false;
-}
+import { bootCoordinatorShell } from '@agentdb/coordinator';
 
-/** Empty composition root. Credential and service wiring belong to later tickets. */
-export function composeCoordinator(): CoordinatorComposition {
-  return { kind: 'agentdb-coordinator', configured: false };
+export type CoordinatorComposition = () => Promise<() => void>;
+
+/** Deployment-owned adapter for the reusable coordinator process shell. */
+export function composeCoordinator(
+  boot: CoordinatorComposition = () => bootCoordinatorShell({ hold: true }),
+): CoordinatorComposition {
+  return boot;
 }

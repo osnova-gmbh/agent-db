@@ -1,9 +1,10 @@
-export interface ApiComposition {
-  readonly kind: 'agentdb-api';
-  readonly configured: false;
-}
+import { bootApiShell } from '@agentdb/api';
 
-/** Empty composition root. Credential and service wiring belong to later tickets. */
-export function composeApi(): ApiComposition {
-  return { kind: 'agentdb-api', configured: false };
+export type ApiComposition = () => Promise<() => void>;
+
+/** Deployment-owned adapter for the reusable API process shell. */
+export function composeApi(
+  boot: ApiComposition = () => bootApiShell({ hold: true }),
+): ApiComposition {
+  return boot;
 }

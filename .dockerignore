@@ -1,0 +1,7 @@
+.git
+.factory
+.factory-spaces
+node_modules
+**/dist
+**/*.tsbuildinfo
+infra/postgres/data
