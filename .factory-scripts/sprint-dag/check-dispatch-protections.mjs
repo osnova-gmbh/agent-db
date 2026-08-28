@@ -106,7 +106,6 @@ function validateApp(app, expected, variables) {
           pull_requests: 'write',
           actions: 'write',
           administration: 'read',
-          actions_variables: 'read',
         }
       : {
           metadata: 'read',
@@ -264,15 +263,12 @@ export async function collectDispatchProtections({
   secretPresence = {},
 }) {
   invariant(/^[^/]+\/[^/]+$/.test(repository), 'REPO must be owner/name');
-  const [repo, variables, rulesets, codeowners] = await Promise.all([
+  const [repo, rulesets, codeowners] = await Promise.all([
     adminClient(`/repos/${repository}`),
-    adminClient(`/repos/${repository}/actions/variables?per_page=100`),
     adminClient(`/repos/${repository}/rulesets?includes_parents=true`),
     adminClient(`/repos/${repository}/contents/.github/CODEOWNERS`),
   ]);
-  const variableMap = mergeRequiredVariables(
-    Object.fromEntries(variables.variables.map((v) => [v.name, v.value])),
-  );
+  const variableMap = mergeRequiredVariables({});
   const [protection, workflow, workflowContent, scheduler, factory] = await Promise.all([
     adminClient(
       `/repos/${repository}/branches/${encodeURIComponent(repo.default_branch)}/protection`,

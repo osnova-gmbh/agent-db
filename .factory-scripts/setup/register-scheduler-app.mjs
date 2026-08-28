@@ -36,7 +36,6 @@ const manifest = {
     pull_requests: 'write',
     actions: 'write',
     administration: 'read',
-    actions_variables: 'read',
   },
 };
 
