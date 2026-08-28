@@ -119,10 +119,14 @@ function validateApp(app, expected, variables) {
       permissionAtLeast(app.installation?.permissions?.[name], level),
       `${expected} App lacks ${name} ${level}`,
     );
+  const maximum = {
+    ...required,
+    ...(expected === 'scheduler' ? { checks: 'read', actions_variables: 'read' } : {}),
+  };
   for (const [name, level] of Object.entries(app.installation?.permissions ?? {})) {
     if (!permissionAtLeast(level, 'read')) continue;
     invariant(
-      Object.hasOwn(required, name) && permissionAtLeast(required[name], level),
+      Object.hasOwn(maximum, name) && permissionAtLeast(maximum[name], level),
       `${expected} App has forbidden ${name} ${level}`,
     );
   }

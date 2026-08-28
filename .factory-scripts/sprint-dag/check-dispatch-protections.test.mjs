@@ -154,6 +154,13 @@ test('accepts a completely protected, source-pinned, separate-App configuration'
   assert.equal(validateDispatchProtections(fixture()), true);
 });
 
+test('tolerates only legacy read-only Scheduler inspection grants', () => {
+  const value = fixture();
+  value.apps.scheduler.installation.permissions.checks = 'read';
+  value.apps.scheduler.installation.permissions.actions_variables = 'read';
+  assert.equal(validateDispatchProtections(value), true);
+});
+
 test('does not require a historical validation run before the first state PR', () => {
   const value = fixture();
   value.validationRuns = [];
@@ -207,7 +214,11 @@ const failures = [
   ],
   [
     'forbidden Scheduler permission',
-    (v) => (v.apps.scheduler.installation.permissions.checks = 'read'),
+    (v) => (v.apps.scheduler.installation.permissions.checks = 'write'),
+  ],
+  [
+    'writable Scheduler variables',
+    (v) => (v.apps.scheduler.installation.permissions.actions_variables = 'write'),
   ],
   [
     'forbidden Factory permission',
