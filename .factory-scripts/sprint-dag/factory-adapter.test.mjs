@@ -274,6 +274,11 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     (workflow.match(/FACTORY_CHECKOUT_ROOT: \$\{\{ github\.workspace \}\}/g) ?? []).length,
     2,
   );
+  const adapter = readFileSync(new URL('./factory-adapter.mjs', import.meta.url), 'utf8');
+  assert.match(
+    adapter,
+    /'--paginate',[\s\S]+'--slurp',[\s\S]+'\[.\[\]\[\] \| \{headRef: \.head\.ref, url: \.html_url\}\]'/,
+  );
   const scheduler = readFileSync(
     new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
     'utf8',
