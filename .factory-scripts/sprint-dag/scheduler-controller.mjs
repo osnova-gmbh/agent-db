@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   canonicalJson,
   computeSchedule,
@@ -24,6 +25,23 @@ function opt(name) {
   const prefix = `--${name}=`;
   const value = process.argv.find((arg) => arg.startsWith(prefix));
   return value?.slice(prefix.length);
+}
+
+export function validateManualCompletionEvidence(taskId, evidence) {
+  if (
+    evidence.taskId !== taskId ||
+    evidence.type !== 'manual-verified-existing-implementation' ||
+    evidence.pullRequest?.merged !== true ||
+    !GIT_SHA.test(evidence.pullRequest?.headSha ?? '') ||
+    !GIT_SHA.test(evidence.pullRequest?.mergeCommitSha ?? '') ||
+    evidence.defaultBranch?.containsMerge !== true ||
+    !GIT_SHA.test(evidence.defaultBranch?.headSha ?? '') ||
+    !Number.isInteger(evidence.validation?.runId) ||
+    evidence.validation?.workflowPath !== '.github/workflows/pr-validation.yml' ||
+    !GIT_SHA.test(evidence.validation?.workflowSha ?? '')
+  )
+    throw new Error('manual completion evidence is incomplete');
+  return true;
 }
 
 async function main() {
@@ -100,12 +118,7 @@ async function main() {
     const record = state.tasks[completeTask];
     if (!record || !['dispatched', 'in_progress'].includes(record.status))
       throw new Error(`${completeTask} is not active`);
-    if (
-      evidence.taskId !== completeTask ||
-      evidence.type !== 'manual-verified-existing-implementation' ||
-      evidence.pullRequest?.merged !== true
-    )
-      throw new Error('manual completion evidence is incomplete');
+    validateManualCompletionEvidence(completeTask, evidence);
     const next = structuredClone(state);
     next.tasks[completeTask].status = 'completed';
     next.tasks[completeTask].completionEvidence = evidence;
@@ -191,7 +204,8 @@ async function main() {
     }),
   );
 }
-main().catch((error) => {
-  console.error(error.stack);
-  process.exitCode = 1;
-});
+if (process.argv[1] === fileURLToPath(import.meta.url))
+  main().catch((error) => {
+    console.error(error.stack);
+    process.exitCode = 1;
+  });

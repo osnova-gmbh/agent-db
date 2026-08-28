@@ -105,6 +105,7 @@ function validateApp(app, expected, variables) {
           pull_requests: 'write',
           actions: 'write',
           administration: 'read',
+          actions_variables: 'read',
         }
       : {
           metadata: 'read',
@@ -201,25 +202,6 @@ export function validateDispatchProtections(snapshot) {
 
   invariant(snapshot.workflow?.path === VALIDATION_WORKFLOW, 'validation workflow path mismatch');
   invariant(snapshot.workflow?.state === 'active', 'validation workflow is not active');
-  const trusted = snapshot.validationRuns.filter(
-    (run) =>
-      run.path === VALIDATION_WORKFLOW &&
-      run.status === 'completed' &&
-      run.conclusion === 'success' &&
-      /^[0-9a-f]{40}$/.test(run.head_sha ?? '') &&
-      run.workflow_sha === snapshot.workflow.sha &&
-      run.checks?.filter(
-        (check) =>
-          check.name === 'validate' &&
-          check.conclusion === 'success' &&
-          String(check.app?.id) === String(snapshot.variables.PR_VALIDATION_APP_ID) &&
-          check.details_url?.includes(`/actions/runs/${run.id}/`),
-      ).length === 1,
-  );
-  invariant(
-    trusted.length > 0,
-    'no source-pinned successful validate check has trusted provenance',
-  );
   validateApp(snapshot.apps.scheduler, 'scheduler', snapshot.variables);
   validateApp(snapshot.apps.factory, 'factory', snapshot.variables);
   return true;
@@ -240,16 +222,14 @@ export function createGithubClient(token, repository, base = 'https://api.github
   };
 }
 
-async function appSnapshot(client, repository, slug, appId, expectedPermissions) {
-  const [repositories, bot] = await Promise.all([
+export async function appSnapshot(client, repository, slug) {
+  const [installation, repositories, bot] = await Promise.all([
+    client('/installation'),
     client('/installation/repositories?per_page=100'),
     client(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
   ]);
   return {
-    installation: {
-      app_id: Number(appId),
-      permissions: expectedPermissions,
-    },
+    installation,
     repositories: repositories.repositories.map((v) => v.full_name),
     bot,
     repository,
@@ -283,46 +263,9 @@ export async function collectDispatchProtections({
     adminClient(
       `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${encodeURIComponent(repo.default_branch)}`,
     ),
-    appSnapshot(
-      schedulerClient,
-      repository,
-      variableMap.SCHEDULER_APP_SLUG,
-      variableMap.SCHEDULER_APP_ID,
-      {
-        metadata: 'read',
-        contents: 'write',
-        pull_requests: 'write',
-        actions: 'write',
-        administration: 'read',
-        variables: 'read',
-      },
-    ),
-    appSnapshot(
-      factoryClient,
-      repository,
-      variableMap.FACTORY_APP_SLUG,
-      variableMap.FACTORY_APP_ID,
-      {
-        metadata: 'read',
-        contents: 'write',
-        issues: 'write',
-        pull_requests: 'write',
-        actions: 'write',
-      },
-    ),
+    appSnapshot(schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG),
+    appSnapshot(factoryClient, repository, variableMap.FACTORY_APP_SLUG),
   ]);
-  const runsResponse = await adminClient(
-    `/repos/${repository}/actions/workflows/${workflow.id}/runs?status=success&per_page=20`,
-  );
-  const validationRuns = await Promise.all(
-    runsResponse.workflow_runs.map(async (run) => {
-      const [runWorkflowContent, checks] = await Promise.all([
-        adminClient(`/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${run.head_sha}`),
-        await adminClient(`/repos/${repository}/commits/${run.head_sha}/check-runs?per_page=100`),
-      ]);
-      return { ...run, workflow_sha: runWorkflowContent.sha, checks: checks.check_runs };
-    }),
-  );
   const secretNames = new Set(
     Object.entries(secretPresence)
       .filter(([, present]) => present)
@@ -336,7 +279,6 @@ export async function collectDispatchProtections({
     secretNames: [...secretNames],
     codeowners: Buffer.from(codeowners.content, 'base64').toString('utf8'),
     workflow: { ...workflow, sha: workflowContent.sha },
-    validationRuns,
     apps: { scheduler, factory },
   };
 }

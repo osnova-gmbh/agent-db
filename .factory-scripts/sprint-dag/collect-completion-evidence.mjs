@@ -128,9 +128,12 @@ export async function collectCompletionEvidence({
     }
 
     const identity = parseFactoryBranch(pull.head.ref, issue.number);
-    const [factoryAttestation, validateCheck] = await Promise.all([
+    const [factoryAttestation, validateCheck, defaultBranchComparison] = await Promise.all([
       loadAttestation(identity.run, identity.attempt),
       validationEvidence(client, repository, pull.head.sha, validationAppId),
+      pull.merge_commit_sha
+        ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
+        : Promise.resolve(null),
     ]);
     invariant(validateCheck, `${taskId} merged pull request lacks trusted validation`);
     evidenceByTask[taskId] = {
@@ -143,10 +146,12 @@ export async function collectCompletionEvidence({
         sameRepository: pull.head.repo?.full_name === repository,
         author: pull.user?.login,
         headSha: pull.head.sha,
+        mergeCommitSha: pull.merge_commit_sha,
         number: pull.number,
         url: pull.html_url,
       },
       mergedDefaultBranchSha: defaultCommit.sha,
+      defaultBranchContainsMerge: ['ahead', 'identical'].includes(defaultBranchComparison?.status),
       factoryAttestation,
       validateCheck,
     };

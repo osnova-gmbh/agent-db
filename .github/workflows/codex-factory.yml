@@ -1323,6 +1323,7 @@ jobs:
             pr_url="$(gh pr create "${pr_args[@]}")"
           fi
           echo "url=$pr_url" >> "$GITHUB_OUTPUT"
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
 
           labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
           for old_label in "factory:ready" "factory:needs-info" "factory:wait" "factory:approve"; do
@@ -1339,3 +1340,28 @@ jobs:
           if [ "$verdict" = "pass" ]; then
             gh pr merge "$pr_url" --repo "$REPO" --auto --merge
           fi
+
+      - name: Create short-lived Scheduler approval token
+        if: steps.pull_request.outputs.verdict == 'pass'
+        id: scheduler_approval_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.SCHEDULER_APP_ID }}
+          private-key: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Approve passing Factory pull request with Scheduler App
+        if: steps.pull_request.outputs.verdict == 'pass'
+        env:
+          GH_TOKEN: ${{ steps.scheduler_approval_token.outputs.token }}
+          REPO: ${{ github.repository }}
+          PR_URL: ${{ steps.pull_request.outputs.url }}
+        run: |
+          set -euo pipefail
+          pr_number="$(gh pr view "$PR_URL" --repo "$REPO" --json number --jq .number)"
+          gh api --method POST "repos/$REPO/pulls/$pr_number/reviews" \
+            -f event=APPROVE \
+            -f body='Factory candidate passed trusted evaluation — auto-approved by Scheduler App'

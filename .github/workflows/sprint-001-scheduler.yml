@@ -107,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: main
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           COMPLETE_TASK: ${{ inputs.complete_task }}
           IMPLEMENTATION_PR: ${{ inputs.implementation_pr }}
           COMPLETION_REASON: ${{ inputs.completion_reason }}
@@ -127,20 +127,48 @@ jobs:
             pr="$(gh api "repos/$REPO/pulls/$IMPLEMENTATION_PR")"
             jq -e \
               --arg repo "$REPO" --arg branch "$DEFAULT_BRANCH" '
-                .merged_at != null and .base.repo.full_name == $repo and .base.ref == $branch
+                .merged_at != null and .base.repo.full_name == $repo and
+                .base.ref == $branch and
+                (.merge_commit_sha | test("^[0-9a-f]{40}$"))
               ' <<<"$pr" > /dev/null
             head_sha="$(jq -r .head.sha <<<"$pr")"
+            merge_sha="$(jq -r .merge_commit_sha <<<"$pr")"
+            default_sha="$(gh api "repos/$REPO/commits/$DEFAULT_BRANCH" --jq .sha)"
+            compare_status="$(
+              gh api "repos/$REPO/compare/$merge_sha...$default_sha" --jq .status
+            )"
+            case "$compare_status" in ahead|identical) ;; *) exit 1 ;; esac
             checks="$(gh api "repos/$REPO/commits/$head_sha/check-runs?per_page=100" --jq .check_runs)"
+            validate_check="$(jq -c --arg app "$PR_VALIDATION_APP_ID" '
+              [.[] | select(
+                .name == "validate" and .conclusion == "success" and
+                (.app.id | tostring) == $app
+              )] | if length == 1 then .[0] else error("expected one trusted validate check") end
+            ' <<<"$checks")"
             jq -e --arg app "$PR_VALIDATION_APP_ID" '
-              any(.[]; .name == "validate" and .conclusion == "success" and (.app.id | tostring) == $app) and
-              any(.[]; .name == "check" and .conclusion == "success")
+              any(.[]; .name == "check" and .conclusion == "success" and
+                (.app.id | tostring) == $app)
             ' <<<"$checks" > /dev/null
+            validation_run_id="$(
+              jq -r '.details_url | capture("/actions/runs/(?<id>[1-9][0-9]*)/").id' \
+                <<<"$validate_check"
+            )"
+            validation_run="$(gh api "repos/$REPO/actions/runs/$validation_run_id")"
+            jq -e --arg head "$head_sha" '
+              .path == ".github/workflows/pr-validation.yml" and .head_sha == $head
+            ' <<<"$validation_run" > /dev/null
+            validation_workflow="$(
+              gh api "repos/$REPO/contents/.github/workflows/pr-validation.yml?ref=$head_sha"
+            )"
+            validation_workflow_sha="$(jq -r .sha <<<"$validation_workflow")"
             jq -n \
               --arg task "$COMPLETE_TASK" --arg actor "$GITHUB_ACTOR" \
               --arg reason "${COMPLETION_REASON:-Verified pre-existing implementation}" \
               --argjson number "$IMPLEMENTATION_PR" --arg url "$(jq -r .html_url <<<"$pr")" \
-              --arg head "$head_sha" --arg merge "$(jq -r .merge_commit_sha <<<"$pr")" \
+              --arg head "$head_sha" --arg merge "$merge_sha" \
               --arg merged_at "$(jq -r .merged_at <<<"$pr")" \
+              --arg default_sha "$default_sha" --argjson validation_run "$validation_run_id" \
+              --arg validation_workflow_sha "$validation_workflow_sha" \
               '{
                 type:"manual-verified-existing-implementation",
                 taskId:$task,
@@ -149,6 +177,12 @@ jobs:
                 pullRequest:{
                   number:$number,url:$url,headSha:$head,mergeCommitSha:$merge,
                   mergedAt:$merged_at,merged:true
+                },
+                defaultBranch:{headSha:$default_sha,containsMerge:true},
+                validation:{
+                  runId:$validation_run,
+                  workflowPath:".github/workflows/pr-validation.yml",
+                  workflowSha:$validation_workflow_sha
                 }
               }' > "$RUNNER_TEMP/manual-completion-evidence.json"
             AUTHORIZED_HUMAN=true node .factory-scripts/sprint-dag/scheduler-controller.mjs \
