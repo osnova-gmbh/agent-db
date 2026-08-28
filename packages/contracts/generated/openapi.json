@@ -1,0 +1,175 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "AgentDb Slice A probes", "version": "1.0.0" },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "probeHealth",
+        "responses": {
+          "200": {
+            "description": "alive",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "probeHealth",
+        "responses": {
+          "200": {
+            "description": "alive",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "probeReady",
+        "responses": {
+          "200": {
+            "description": "ready",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "probeReady",
+        "responses": {
+          "200": {
+            "description": "ready",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "probeVersion",
+        "responses": {
+          "200": {
+            "description": "version manifest",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReleaseManifest" }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "probeVersion",
+        "responses": {
+          "200": {
+            "description": "version manifest",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReleaseManifest" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentDbId": { "type": "string", "minLength": 1 },
+      "IsoTimestamp": { "type": "string", "format": "date-time" },
+      "RequestIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tenantId", "principalId", "requestId", "correlationId"],
+        "properties": {
+          "tenantId": { "type": "string", "minLength": 1 },
+          "principalId": { "type": "string", "minLength": 1 },
+          "requestId": { "type": "string", "minLength": 1 },
+          "correlationId": { "type": "string", "minLength": 1 },
+          "attemptId": { "type": "string", "minLength": 1 },
+          "attemptToken": { "type": "string", "minLength": 1 }
+        }
+      },
+      "AgentDbError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "correlationId"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string", "minLength": 1 },
+          "correlationId": { "type": "string", "minLength": 1 }
+        }
+      },
+      "EventEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["eventId", "occurredAt", "payload"],
+        "properties": {
+          "eventId": { "type": "string", "minLength": 1 },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "payload": {}
+        }
+      },
+      "ArtifactDescriptor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["handle", "sha256", "size", "mediaType", "classification"],
+        "properties": {
+          "handle": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size": { "type": "integer", "minimum": 0 },
+          "mediaType": { "type": "string", "minLength": 1 },
+          "classification": { "type": "string", "minLength": 1 }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "service"],
+        "properties": {
+          "status": { "const": "alive" },
+          "service": { "type": "string", "enum": ["api", "coordinator"] }
+        }
+      },
+      "ReadinessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ready", "unavailable"] }
+        }
+      },
+      "ReleaseManifest": { "type": "object", "additionalProperties": true }
+    }
+  }
+}

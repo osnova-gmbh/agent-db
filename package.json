@@ -28,6 +28,8 @@
     "check:antisuppression": "node scripts/check-antisuppression.mjs",
     "check:versions": "node scripts/check-toolchain-versions.mjs",
     "check:lockfile": "node scripts/check-lockfile.mjs",
+    "contracts:generate": "pnpm --filter @agentdb/contracts contracts:generate",
+    "contracts:check": "pnpm --filter @agentdb/contracts contracts:check",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -10,6 +10,12 @@
       "class": "contract",
       "script": "scripts/check-normative-spec.mjs"
     },
+    {
+      "id": "contracts:check",
+      "class": "contract",
+      "script": "packages/contracts/scripts/generate-contracts.mjs",
+      "args": ["--check"]
+    },
     { "id": "check:roles", "class": "roles", "script": "scripts/check-role-contract.mjs" },
     { "id": "check:scope", "class": "scope", "script": "scripts/check-scope.mjs" },
     {
@@ -75,6 +81,7 @@
       "args": [
         "run",
         "tests/workspace/pristine-gates.test.ts",
+        "tests/workspace/contracts.test.ts",
         "tests/workspace/role-contract.test.ts",
         "tests/workspace/static-gates.test.ts",
         "tests/workspace/shell-lifecycle.test.ts",

@@ -6,14 +6,21 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./schema.json": "./generated/schema.json",
+    "./openapi.json": "./generated/openapi.json",
+    "./fixtures/request-identity.min.json": "./fixtures/request-identity.min.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "generated",
+    "fixtures"
   ],
   "scripts": {
     "build": "tsc -b",
-    "format-check": "prettier --check src package.json tsconfig.json",
+    "contracts:generate": "node scripts/generate-contracts.mjs",
+    "contracts:check": "node scripts/generate-contracts.mjs --check",
+    "format-check": "prettier --check src scripts generated fixtures package.json tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -b --pretty false"
   }

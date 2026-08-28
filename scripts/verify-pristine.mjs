@@ -25,7 +25,7 @@ export function loadGateManifest() {
 
 export function resolveGate(gate) {
   if (gate.script) {
-    return { bin: process.execPath, args: [join(repoRoot, gate.script)] };
+    return { bin: process.execPath, args: [join(repoRoot, gate.script), ...(gate.args ?? [])] };
   }
   const bin = BINS[gate.bin];
   if (!bin) {

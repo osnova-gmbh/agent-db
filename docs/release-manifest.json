@@ -3,15 +3,16 @@
     "schema": "core",
     "migrations": ["000001__core_hardening", "000002__core_bootstrap_tables"]
   },
-  "api": {
-    "package": "@agentdb/api",
-    "version": "0.0.0"
-  },
-  "postgres": {
-    "major": 17
-  },
-  "pgboss": {
-    "package": "12.27.0",
-    "schema": 37
+  "api": { "package": "@agentdb/api", "version": "0.0.0" },
+  "postgres": { "major": 17 },
+  "pgboss": { "package": "12.27.0", "schema": 37 },
+  "contracts": {
+    "version": "1.0.0",
+    "openapiVersion": "1.0.0",
+    "checksums": {
+      "packages/contracts/generated/schema.json": "b0ec40f6d457a88f3d69e67adda1f1becedbbdcf445bd5ed9c16c36d6951baf8",
+      "packages/contracts/generated/openapi.json": "241a95ba0fde0233fee4ef697ec5a77a3651c7d5800e275ffd2b097b84903bce",
+      "packages/contracts/fixtures/request-identity.min.json": "d79b74315a991d96a0dbf2cbbc4e27779ec4c7a1f4f757ecfbc54b5ad45c534c"
+    }
   }
 }
