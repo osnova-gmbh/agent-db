@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       actions: read
+      checks: read
       contents: read
       pull-requests: read
     env:
@@ -158,7 +159,10 @@ jobs:
               gh api "repos/$REPO/compare/$merge_sha...$default_sha" --jq .status
             )"
             case "$compare_status" in ahead|identical) ;; *) exit 1 ;; esac
-            checks="$(gh api "repos/$REPO/commits/$head_sha/check-runs?per_page=100" --jq .check_runs)"
+            checks="$(
+              GH_TOKEN="$CALLER_TOKEN" gh api \
+                "repos/$REPO/commits/$head_sha/check-runs?per_page=100" --jq .check_runs
+            )"
             validate_check="$(jq -c --arg app "$PR_VALIDATION_APP_ID" '
               [.[] | select(
                 .name == "validate" and .conclusion == "success" and
@@ -294,6 +298,7 @@ jobs:
         id: merge
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          CALLER_TOKEN: ${{ github.token }}
           FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
           PR_URL: ${{ steps.transition.outputs.pr_url }}
@@ -303,7 +308,11 @@ jobs:
           echo "::notice::Waiting for PR #$pr_number validation checks…"
           for i in $(seq 1 60); do
             sleep 10
-            checks="$(gh api "repos/$REPO/commits/${{ steps.transition.outputs.head_sha }}/check-runs" --jq '.check_runs')"
+            checks="$(
+              GH_TOKEN="$CALLER_TOKEN" gh api \
+                "repos/$REPO/commits/${{ steps.transition.outputs.head_sha }}/check-runs" \
+                --jq '.check_runs'
+            )"
             total="$(jq 'length' <<<"$checks")"
             if [ "$total" -eq 0 ]; then continue; fi
             pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")"
