@@ -1057,7 +1057,7 @@
       "status": "blocked"
     },
     "B-DB-023": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "9d816ff7-8269-45ef-a196-95201ed9bce2",
         "taskId": "B-DB-023",
