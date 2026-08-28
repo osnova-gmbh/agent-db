@@ -279,12 +279,7 @@ export async function collectDispatchProtections({
     adminClient(
       `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${encodeURIComponent(repo.default_branch)}`,
     ),
-    appSnapshot(
-      schedulerAppClient,
-      schedulerClient,
-      repository,
-      variableMap.SCHEDULER_APP_SLUG,
-    ),
+    appSnapshot(schedulerAppClient, schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG),
     appSnapshot(factoryAppClient, factoryClient, repository, variableMap.FACTORY_APP_SLUG),
   ]);
   const secretNames = new Set(
