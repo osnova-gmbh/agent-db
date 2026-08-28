@@ -74,7 +74,7 @@
       }
     },
     "A-003": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "aef5ed6c-16d2-4d6b-8628-af1e77f97371",
         "taskId": "A-003",
@@ -88,6 +88,20 @@
           "lockfile:pnpm"
         ],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "type": "manual-verified-existing-implementation",
+        "taskId": "A-003",
+        "verifiedBy": "dhosno",
+        "reason": "PR #114 implements pnpm lockfile/offline drift enforcement; focused tests and lockfile gate reverified on 2026-08-28",
+        "pullRequest": {
+          "number": 114,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/114",
+          "headSha": "8e9d1851d19c5fa054de40dca00ce4b2bb84fd5b",
+          "mergeCommitSha": "31b3e053918d6e6b069b95d044c5ffbce00fb65e",
+          "mergedAt": "2026-08-27T10:11:06Z",
+          "merged": true
+        }
       }
     },
     "A-004": {
