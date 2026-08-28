@@ -262,6 +262,18 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     'factory:done',
   ])
     assert.doesNotMatch(workflow, new RegExp(forbidden));
+  assert.match(
+    workflow,
+    /name: Checkout current control plane[\s\S]+ref: \$\{\{ github\.sha \}\}[\s\S]+path: \.factory-control/,
+  );
+  assert.match(
+    workflow,
+    /node \.factory-control\/\.factory-scripts\/sprint-dag\/check-dispatch-protections\.mjs/,
+  );
+  assert.equal(
+    (workflow.match(/FACTORY_CHECKOUT_ROOT: \$\{\{ github\.workspace \}\}/g) ?? []).length,
+    2,
+  );
   const scheduler = readFileSync(
     new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
     'utf8',

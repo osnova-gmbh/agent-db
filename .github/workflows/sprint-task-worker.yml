@@ -46,6 +46,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout current control plane
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          path: .factory-control
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
@@ -97,11 +105,12 @@ jobs:
           FACTORY_APP_ID: ${{ vars.FACTORY_APP_ID }}
           FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
           FACTORY_APP_BOT_ID: ${{ vars.FACTORY_APP_BOT_ID }}
-        run: node .factory-scripts/sprint-dag/check-dispatch-protections.mjs
+        run: node .factory-control/.factory-scripts/sprint-dag/check-dispatch-protections.mjs
 
       - name: Validate immutable reservation and Scheduler attestation
         env:
           GH_TOKEN: ${{ github.token }}
+          FACTORY_CHECKOUT_ROOT: ${{ github.workspace }}
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -149,7 +158,8 @@ jobs:
             '{inputs: {$task_id,$task_file,$dispatch_token,$manifest_digest,$expected_state_sha}, manifestPath:"docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json", statePath:"docs/sprints/001-agent-db-canonical-implementation/state.json", manifest:(input), state:(input), context:{actorPermission:$permission,defaultBranch:$branch,workflowPath:$workflow_path,ref:$ref,headSha:$head_sha,defaultBranchSha:$default_sha}, scheduler:{merged:true,appAuthor:true,stateOnly:true,mergeCommitSha:$merge_sha,prHeadSha:$pr_head,attestation:$attestation[0]}}' \
             docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json \
             docs/sprints/001-agent-db-canonical-implementation/state.json > "$RUNNER_TEMP/adapter-validation.json"
-          node .factory-scripts/sprint-dag/factory-adapter.mjs validate "$RUNNER_TEMP/adapter-validation.json"
+          node .factory-control/.factory-scripts/sprint-dag/factory-adapter.mjs validate \
+            "$RUNNER_TEMP/adapter-validation.json"
 
       - name: Mint minimum-permission Factory App token
         id: app-token
@@ -167,6 +177,7 @@ jobs:
       - name: Reconcile issue and dispatch existing factory
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          FACTORY_CHECKOUT_ROOT: ${{ github.workspace }}
         run: |
           set -euo pipefail
           jq --arg run_id "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
@@ -174,7 +185,8 @@ jobs:
             --arg actor "$GITHUB_ACTOR" --arg branch '${{ github.event.repository.default_branch }}' \
             '(.inputs.task_id) as $tid | . + {run:{id:$run_id,runId:$run_id,attempt:$attempt,url:$url,actor:$actor},defaultBranch:$branch,reservation:.state.tasks[$tid].dispatchReservation}' \
             "$RUNNER_TEMP/adapter-validation.json" > "$RUNNER_TEMP/adapter-dispatch.json"
-          node .factory-scripts/sprint-dag/factory-adapter.mjs dispatch "$RUNNER_TEMP/adapter-dispatch.json" > "$RUNNER_TEMP/dispatch-metadata.json"
+          node .factory-control/.factory-scripts/sprint-dag/factory-adapter.mjs dispatch \
+            "$RUNNER_TEMP/adapter-dispatch.json" > "$RUNNER_TEMP/dispatch-metadata.json"
 
       - name: Finalize failed-run metadata
         if: always()
