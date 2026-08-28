@@ -131,12 +131,15 @@ test('reads actual GitHub App installation permissions', async () => {
     },
   };
   const responses = new Map([
-    ['/installation', installation],
     ['/installation/repositories?per_page=100', { repositories: [{ full_name: 'o/r' }] }],
     ['/users/scheduler%5Bbot%5D', { login: 'scheduler[bot]', id: 1001 }],
   ]);
   const paths = [];
   const result = await appSnapshot(
+    async (path) => {
+      assert.equal(path, '/repos/o/r/installation');
+      return installation;
+    },
     async (path) => {
       paths.push(path);
       assert.ok(responses.has(path), path);

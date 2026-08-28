@@ -60,6 +60,12 @@ jobs:
         with:
           app-id: ${{ vars.SCHEDULER_APP_ID }}
           private-key: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: write
+          permission-administration: read
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Mint Factory App inspection token
         if: env.DRY_RUN != 'true'
@@ -68,6 +74,12 @@ jobs:
         with:
           app-id: ${{ vars.FACTORY_APP_ID }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: read
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
 
       - name: Verify mandatory live protections
         if: env.DRY_RUN != 'true'
@@ -76,6 +88,8 @@ jobs:
           SCHEDULER_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
           FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
           REPO: ${{ github.repository }}
+          SCHEDULER_APP_PRIVATE_KEY: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY }}
+          FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           SCHEDULER_APP_PRIVATE_KEY_PRESENT: ${{ secrets.SCHEDULER_APP_PRIVATE_KEY != '' }}
           FACTORY_APP_PRIVATE_KEY_PRESENT: ${{ secrets.FACTORY_APP_PRIVATE_KEY != '' }}
           OPENAI_API_KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}

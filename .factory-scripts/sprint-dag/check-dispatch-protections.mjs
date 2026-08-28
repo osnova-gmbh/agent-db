@@ -1,3 +1,4 @@
+import { createSign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { OWNER as CONFIG_OWNER, PATHS, COMPILER } from './config.mjs';
 
@@ -222,11 +223,28 @@ export function createGithubClient(token, repository, base = 'https://api.github
   };
 }
 
-export async function appSnapshot(client, repository, slug) {
+export function createGithubAppClient(appId, privateKey, base = 'https://api.github.com') {
+  invariant(/^[1-9][0-9]*$/.test(String(appId)), 'GitHub App ID is invalid');
+  invariant(privateKey, 'GitHub App private key is missing');
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ iat: now - 60, exp: now + 540, iss: String(appId) }),
+  ).toString('base64url');
+  const signer = createSign('RSA-SHA256');
+  signer.update(`${header}.${payload}`);
+  return createGithubClient(
+    `${header}.${payload}.${signer.sign(privateKey, 'base64url')}`,
+    undefined,
+    base,
+  );
+}
+
+export async function appSnapshot(appClient, accessClient, repository, slug) {
   const [installation, repositories, bot] = await Promise.all([
-    client('/installation'),
-    client('/installation/repositories?per_page=100'),
-    client(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
+    appClient(`/repos/${repository}/installation`),
+    accessClient('/installation/repositories?per_page=100'),
+    accessClient(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
   ]);
   return {
     installation,
@@ -241,6 +259,8 @@ export async function collectDispatchProtections({
   adminClient,
   schedulerClient,
   factoryClient,
+  schedulerAppClient,
+  factoryAppClient,
   secretPresence = {},
 }) {
   invariant(/^[^/]+\/[^/]+$/.test(repository), 'REPO must be owner/name');
@@ -263,8 +283,13 @@ export async function collectDispatchProtections({
     adminClient(
       `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${encodeURIComponent(repo.default_branch)}`,
     ),
-    appSnapshot(schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG),
-    appSnapshot(factoryClient, repository, variableMap.FACTORY_APP_SLUG),
+    appSnapshot(
+      schedulerAppClient,
+      schedulerClient,
+      repository,
+      variableMap.SCHEDULER_APP_SLUG,
+    ),
+    appSnapshot(factoryAppClient, factoryClient, repository, variableMap.FACTORY_APP_SLUG),
   ]);
   const secretNames = new Set(
     Object.entries(secretPresence)
@@ -288,12 +313,22 @@ async function main() {
     const repository = process.env.REPO,
       adminClient = createGithubClient(process.env.GH_TOKEN, repository),
       schedulerClient = createGithubClient(process.env.SCHEDULER_TOKEN, repository),
-      factoryClient = createGithubClient(process.env.FACTORY_TOKEN, repository);
+      factoryClient = createGithubClient(process.env.FACTORY_TOKEN, repository),
+      schedulerAppClient = createGithubAppClient(
+        process.env.SCHEDULER_APP_ID,
+        process.env.SCHEDULER_APP_PRIVATE_KEY,
+      ),
+      factoryAppClient = createGithubAppClient(
+        process.env.FACTORY_APP_ID,
+        process.env.FACTORY_APP_PRIVATE_KEY,
+      );
     const snapshot = await collectDispatchProtections({
       repository,
       adminClient,
       schedulerClient,
       factoryClient,
+      schedulerAppClient,
+      factoryAppClient,
       secretPresence: {
         SCHEDULER_APP_PRIVATE_KEY: process.env.SCHEDULER_APP_PRIVATE_KEY_PRESENT === 'true',
         FACTORY_APP_PRIVATE_KEY: process.env.FACTORY_APP_PRIVATE_KEY_PRESENT === 'true',
