@@ -134,16 +134,54 @@
       }
     },
     "A-005": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "9039f914-7253-4d67-b3ae-a4efd7af318f",
+        "taskId": "A-005",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-005-add-unit-database-integration-contract-and-end-to-end-ci-jobs.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "selectedProfile": "baseline",
+        "heldResources": [
+          "workflow:continuous-integration"
+        ],
+        "status": "reserved"
+      }
     },
     "A-006": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b",
+        "taskId": "A-006",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-007": {
       "status": "blocked"
     },
     "A-008": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "ed2df119-067f-4176-9c54-f17132489b40",
+        "taskId": "A-008",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-009": {
       "status": "blocked"
@@ -242,7 +280,22 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "blocked"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "a7ed61bc-348e-49ac-bef7-9a6ed40433ac",
+        "taskId": "A-084",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "selectedProfile": "baseline",
+        "heldResources": [
+          "contract:json-schema",
+          "contract:openapi"
+        ],
+        "status": "reserved"
+      }
     },
     "A-085": {
       "status": "blocked"
