@@ -45,7 +45,7 @@
       }
     },
     "A-002": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "9559189b-83fb-4ea9-91ce-a928c9671927",
         "taskId": "A-002",
@@ -57,6 +57,20 @@
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "type": "manual-verified-existing-implementation",
+        "taskId": "A-002",
+        "verifiedBy": "dhosno",
+        "reason": "PR #113 implements Node 22/PostgreSQL 17 checks; 9 focused tests, version gate, and lockfile gate reverified on 2026-08-28",
+        "pullRequest": {
+          "number": 113,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/113",
+          "headSha": "334588b4315ebf917d2fe8a53bdb65acb9642ef9",
+          "mergeCommitSha": "fcf8b6c2b2f4c579e6ec39f3a4a5355752c7e08c",
+          "mergedAt": "2026-08-27T09:57:59Z",
+          "merged": true
+        }
       }
     },
     "A-003": {
