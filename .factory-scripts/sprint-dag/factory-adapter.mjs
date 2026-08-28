@@ -362,10 +362,16 @@ export class DispatchAdapter {
   }
 }
 
+function checkoutRoot() {
+  return resolve(
+    process.env.FACTORY_CHECKOUT_ROOT ?? dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
+  );
+}
+
 // Small file-mode command used before any write credential is minted by the workflow.
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'validate') {
   const payload = JSON.parse(readFileSync(process.argv[3], 'utf8'));
-  const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+  const root = checkoutRoot();
   const manifestBytes = readFileSync(resolve(root, payload.manifestPath));
   const stateBytes = readFileSync(resolve(root, payload.statePath));
   const taskBytes = readFileSync(assertRegularContainedFile(root, payload.inputs.task_file));
@@ -453,7 +459,7 @@ class GhApi {
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'dispatch') {
   const input = JSON.parse(readFileSync(process.argv[3], 'utf8'));
-  const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+  const root = checkoutRoot();
   input.task = input.manifest.tasks[input.inputs.task_id];
   input.taskBytes = readFileSync(resolve(root, input.inputs.task_file), 'utf8');
   const result = await new DispatchAdapter(new GhApi(process.env.GITHUB_REPOSITORY)).dispatch(
