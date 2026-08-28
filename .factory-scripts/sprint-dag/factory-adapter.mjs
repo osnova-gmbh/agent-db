@@ -406,6 +406,8 @@ class GhApi {
     const issue = issues[0];
     const prs = ghJson([
       'api',
+      '--paginate',
+      '--slurp',
       '--method',
       'GET',
       `repos/${this.repo}/pulls`,
@@ -413,11 +415,13 @@ class GhApi {
       'state=all',
       '-f',
       'per_page=100',
+      '--jq',
+      '[.[][] | {headRef: .head.ref, url: .html_url}]',
     ]);
     return {
       prs: prs
-        .filter((v) => v.head?.ref?.startsWith(`codex/issue-${issue.number}-`))
-        .map((v) => ({ headRef: v.head.ref, url: v.html_url })),
+        .filter((v) => v.headRef?.startsWith(`codex/issue-${issue.number}-`))
+        .map((v) => ({ headRef: v.headRef, url: v.url })),
     };
   }
   async createIssue(rendered) {
