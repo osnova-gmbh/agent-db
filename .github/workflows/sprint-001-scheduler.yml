@@ -122,6 +122,7 @@ jobs:
         id: transition
         env:
           GH_TOKEN: ${{ steps.scheduler-protection-token.outputs.token }}
+          CALLER_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           COMPLETE_TASK: ${{ inputs.complete_task }}
@@ -138,7 +139,10 @@ jobs:
           if [ -n "$COMPLETE_TASK" ]; then
             test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
             [[ "$IMPLEMENTATION_PR" =~ ^[1-9][0-9]*$ ]]
-            permission="$(gh api "repos/$REPO/collaborators/$GITHUB_ACTOR/permission" --jq .permission)"
+            permission="$(
+              GH_TOKEN="$CALLER_TOKEN" gh api \
+                "repos/$REPO/collaborators/$GITHUB_ACTOR/permission" --jq .permission
+            )"
             case "$permission" in admin|maintain|write) ;; *) exit 1 ;; esac
             pr="$(gh api "repos/$REPO/pulls/$IMPLEMENTATION_PR")"
             jq -e \

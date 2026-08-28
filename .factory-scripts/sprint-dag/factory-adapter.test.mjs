@@ -273,6 +273,8 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
   assert.match(scheduler, /steps\.transition\.outputs\.action == 'none'/);
   assert.match(scheduler, /search\/issues/);
   assert.match(scheduler, /"ref":"\$DEFAULT_BRANCH"/);
+  assert.match(scheduler, /CALLER_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(scheduler, /GH_TOKEN="\$CALLER_TOKEN" gh api/);
   assert.match(
     scheduler,
     /name: Mint Factory App inspection token[\s\S]+permission-pull-requests: write/,
