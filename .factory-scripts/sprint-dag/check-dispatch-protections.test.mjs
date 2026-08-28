@@ -33,9 +33,7 @@ function fixture() {
           contents: 'write',
           pull_requests: 'write',
           actions: 'write',
-          ...(scheduler
-            ? { administration: 'read', actions_variables: 'read' }
-            : { issues: 'write' }),
+          ...(scheduler ? { administration: 'read' } : { issues: 'write' }),
         },
       },
       repositories: ['o/r'],
@@ -127,7 +125,6 @@ test('reads actual GitHub App installation permissions', async () => {
       pull_requests: 'write',
       actions: 'write',
       administration: 'read',
-      actions_variables: 'read',
     },
   };
   const responses = new Map([

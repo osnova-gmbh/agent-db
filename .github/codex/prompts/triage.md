@@ -10,4 +10,11 @@ Choose exactly one state:
 - `needs-info`: essential expected behavior, reproduction details, or acceptance criteria are missing.
 - `wait`: the request is duplicate, already implemented, out of scope, too broad for one pass, or requires a product/architecture decision.
 
+Do not treat a closed, unmerged pull request or a historical
+`factory:pr-open` comment as active or implemented work. Only code reachable
+from the checked-out default branch proves implementation; only a currently
+open pull request proves work in progress. Bounded review or validation
+feedback in later comments should keep an otherwise actionable issue
+`ready-to-implement`.
+
 Do not edit files, run network-changing commands, mutate GitHub, or implement the issue. Your final response must match the supplied JSON schema. Make `comment` concise, user-facing Markdown that explains the decision, cites concrete repository evidence, and gives one next step.
