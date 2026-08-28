@@ -275,10 +275,8 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     2,
   );
   const adapter = readFileSync(new URL('./factory-adapter.mjs', import.meta.url), 'utf8');
-  assert.match(
-    adapter,
-    /'--paginate',[\s\S]+'--slurp',[\s\S]+'\[.\[\]\[\] \| \{headRef: \.head\.ref, url: \.html_url\}\]'/,
-  );
+  assert.match(adapter, /'search',[\s\S]+'prs',[\s\S]+'--head',[\s\S]+'--limit',[\s\S]+'100'/);
+  assert.match(adapter, /matches\.length < 100/);
   const scheduler = readFileSync(
     new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
     'utf8',

@@ -404,20 +404,27 @@ class GhApi {
   async factoryEvidence(issues) {
     if (issues.length !== 1) return {};
     const issue = issues[0];
-    const prs = ghJson([
-      'api',
-      '--paginate',
-      '--slurp',
-      '--method',
-      'GET',
-      `repos/${this.repo}/pulls`,
-      '-f',
-      'state=all',
-      '-f',
-      'per_page=100',
-      '--jq',
-      '[.[][] | {headRef: .head.ref, url: .html_url}]',
+    const matches = ghJson([
+      'search',
+      'prs',
+      '--repo',
+      this.repo,
+      '--head',
+      `codex/issue-${issue.number}-`,
+      '--json',
+      'number,url',
+      '--limit',
+      '100',
     ]);
+    invariant(matches.length < 100, 'factory PR evidence exceeds bounded search');
+    const prs = matches.map((match) =>
+      ghJson([
+        'api',
+        `repos/${this.repo}/pulls/${match.number}`,
+        '--jq',
+        '{headRef: .head.ref, url: .html_url}',
+      ]),
+    );
     return {
       prs: prs
         .filter((v) => v.headRef?.startsWith(`codex/issue-${issue.number}-`))
