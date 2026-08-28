@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "8137bf40506436a48ddce2849bf757c8893d1940",
-  "updateCommit": "0a1007c9ccb4324acdb508faaf8c1758c9213f9c",
+  "baseCommit": "0a1007c9ccb4324acdb508faaf8c1758c9213f9c",
+  "updateCommit": "789ef5b6cd92863762e4d3a94246d5270b23bd61",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -132,7 +132,7 @@
       }
     },
     "A-005": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "9039f914-7253-4d67-b3ae-a4efd7af318f",
         "taskId": "A-005",
@@ -146,6 +146,29 @@
           "workflow:continuous-integration"
         ],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "type": "manual-verified-existing-implementation",
+        "taskId": "A-005",
+        "verifiedBy": "dhosno",
+        "reason": "Verified trusted control-plane recovery: split CI implementation is reachable from main and all protected checks passed.",
+        "pullRequest": {
+          "number": 158,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/158",
+          "headSha": "bc85cb59dc02e3a3665bca949d7b6cb8113b236a",
+          "mergeCommitSha": "966b535e297bb417a35f4d92530b2e197fd837ac",
+          "mergedAt": "2026-08-28T05:23:58Z",
+          "merged": true
+        },
+        "defaultBranch": {
+          "headSha": "789ef5b6cd92863762e4d3a94246d5270b23bd61",
+          "containsMerge": true
+        },
+        "validation": {
+          "runId": 33144457457,
+          "workflowPath": ".github/workflows/pr-validation.yml",
+          "workflowSha": "034d9f178e1c79b181022085d6e65eaf5d53a7cf"
+        }
       }
     },
     "A-006": {
