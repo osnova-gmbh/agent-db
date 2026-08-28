@@ -105,7 +105,7 @@
       }
     },
     "A-004": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "60112a53-3ca0-4095-a5ae-140ecb3a43bc",
         "taskId": "A-004",
@@ -117,6 +117,20 @@
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "type": "manual-verified-existing-implementation",
+        "taskId": "A-004",
+        "verifiedBy": "dhosno",
+        "reason": "PR #115 implements repository quality checks; focused tests and quality gates reverified on 2026-08-28",
+        "pullRequest": {
+          "number": 115,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/115",
+          "headSha": "973c33a7908712027e9af774dce0b61a54d34961",
+          "mergeCommitSha": "94048ad5cbee4f08d5e4f725e18a198e98c65654",
+          "mergedAt": "2026-08-27T10:20:06Z",
+          "merged": true
+        }
       }
     },
     "A-005": {
