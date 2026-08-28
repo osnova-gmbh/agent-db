@@ -151,7 +151,7 @@
       }
     },
     "A-006": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b",
         "taskId": "A-006",
