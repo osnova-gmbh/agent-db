@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   OWNER,
   OWNED_PATHS,
+  appSnapshot,
   mergeRequiredVariables,
   ownersForPath,
   parseCodeowners,
@@ -32,7 +33,9 @@ function fixture() {
           contents: 'write',
           pull_requests: 'write',
           actions: 'write',
-          ...(scheduler ? { administration: 'read' } : { issues: 'write' }),
+          ...(scheduler
+            ? { administration: 'read', actions_variables: 'read' }
+            : { issues: 'write' }),
         },
       },
       repositories: ['o/r'],
@@ -115,8 +118,49 @@ test('fills required variables from the environment when the repo API omits org-
   assert.equal(merged.SCHEDULER_DRY_RUN, 'false');
 });
 
+test('reads actual GitHub App installation permissions', async () => {
+  const installation = {
+    app_id: 101,
+    permissions: {
+      metadata: 'read',
+      contents: 'write',
+      pull_requests: 'write',
+      actions: 'write',
+      administration: 'read',
+      actions_variables: 'read',
+    },
+  };
+  const responses = new Map([
+    ['/installation/repositories?per_page=100', { repositories: [{ full_name: 'o/r' }] }],
+    ['/users/scheduler%5Bbot%5D', { login: 'scheduler[bot]', id: 1001 }],
+  ]);
+  const paths = [];
+  const result = await appSnapshot(
+    async (path) => {
+      assert.equal(path, '/repos/o/r/installation');
+      return installation;
+    },
+    async (path) => {
+      paths.push(path);
+      assert.ok(responses.has(path), path);
+      return responses.get(path);
+    },
+    'o/r',
+    'scheduler',
+  );
+
+  assert.equal(result.installation, installation);
+  assert.deepEqual(paths.sort(), [...responses.keys()].sort());
+});
+
 test('accepts a completely protected, source-pinned, separate-App configuration', () => {
   assert.equal(validateDispatchProtections(fixture()), true);
+});
+
+test('does not require a historical validation run before the first state PR', () => {
+  const value = fixture();
+  value.validationRuns = [];
+  assert.equal(validateDispatchProtections(value), true);
 });
 
 test('accepts GitHub-mirrored contexts when the same checks are app-pinned', () => {
@@ -159,24 +203,6 @@ const failures = [
   ],
   ['bypass', (v) => v.rulesets[0].bypass_actors.push({ actor_type: 'Integration', actor_id: 101 })],
   ['workflow', (v) => (v.workflow.path = '.github/workflows/lookalike.yml')],
-  ['check App', (v) => (v.validationRuns[0].checks[0].app.id = 999)],
-  ['check workflow', (v) => (v.validationRuns[0].path = '.github/workflows/lookalike.yml')],
-  ['workflow SHA', (v) => (v.validationRuns[0].workflow_sha = 'untrusted-blob-sha')],
-  [
-    'ambiguous check App',
-    (v) =>
-      v.validationRuns[0].checks.push({
-        name: 'validate',
-        conclusion: 'success',
-        app: { id: 15368 },
-        details_url: 'https://github.test/o/r/actions/runs/9/job/2',
-      }),
-  ],
-  [
-    'check URL',
-    (v) =>
-      (v.validationRuns[0].checks[0].details_url = 'https://github.test/o/r/actions/runs/8/job/1'),
-  ],
   ['Scheduler installation', (v) => (v.apps.scheduler.installation.app_id = 999)],
   [
     'Scheduler permission',

@@ -219,6 +219,12 @@ test('passing candidates publish and auto-merge with the factory GitHub App', ()
     publish,
     /if \[ "\$verdict" = "pass" \]; then\s+gh pr merge "\$pr_url" --repo "\$REPO" --auto --merge/,
   );
+  assert.match(publish, /app-id: \$\{\{ vars\.SCHEDULER_APP_ID \}\}/);
+  assert.match(publish, /private-key: \$\{\{ secrets\.SCHEDULER_APP_PRIVATE_KEY \}\}/);
+  assert.match(
+    publish,
+    /if: steps\.pull_request\.outputs\.verdict == 'pass'[\s\S]+-f event=APPROVE/,
+  );
   assert.match(validation, /FACTORY_APP_BOT: \$\{\{ vars\.FACTORY_APP_SLUG \}\}\[bot\]/);
   assert.match(validation, /\[ "\$PR_AUTHOR" != "\$FACTORY_APP_BOT" \]/);
   assert.match(validation, /github\.event\.pull_request\.user\.login == format\(/);

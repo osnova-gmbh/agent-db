@@ -10,6 +10,7 @@ const token = 'dispatch-token';
 const repository = 'owner/repo';
 const head = 'b'.repeat(40);
 const main = 'a'.repeat(40);
+const merge = 'd'.repeat(40);
 const workflowSha = 'c'.repeat(40);
 
 test('parses only the expected issue-scoped factory branch', () => {
@@ -32,6 +33,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
         number: 12,
         state: 'closed',
         merged_at: '2026-01-01T00:00:00Z',
+        merge_commit_sha: merge,
         html_url: 'https://github.com/owner/repo/pull/12',
         user: { login: 'factory[bot]' },
         head: { ref: 'codex/issue-9-10-2', sha: head, repo: { full_name: repository } },
@@ -58,6 +60,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
       `/repos/${repository}/contents/.github/workflows/pr-validation.yml?ref=${head}`,
       { sha: workflowSha },
     ],
+    [`/repos/${repository}/compare/${merge}...${main}`, { status: 'ahead' }],
   ]);
   const client = async (path) => {
     if (path.startsWith('/search/issues?'))
@@ -87,6 +90,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
     validationAppId: 7,
   });
   assert.equal(result.evidenceByTask.A.pr.merged, true);
+  assert.equal(result.evidenceByTask.A.defaultBranchContainsMerge, true);
   assert.equal(result.evidenceByTask.A.validateCheck.workflowSha, workflowSha);
   assert.equal(result.trust.validationWorkflowSha, workflowSha);
 });

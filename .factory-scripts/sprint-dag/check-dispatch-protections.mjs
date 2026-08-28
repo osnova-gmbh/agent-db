@@ -1,3 +1,4 @@
+import { createSign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { OWNER as CONFIG_OWNER, PATHS, COMPILER } from './config.mjs';
 
@@ -201,25 +202,6 @@ export function validateDispatchProtections(snapshot) {
 
   invariant(snapshot.workflow?.path === VALIDATION_WORKFLOW, 'validation workflow path mismatch');
   invariant(snapshot.workflow?.state === 'active', 'validation workflow is not active');
-  const trusted = snapshot.validationRuns.filter(
-    (run) =>
-      run.path === VALIDATION_WORKFLOW &&
-      run.status === 'completed' &&
-      run.conclusion === 'success' &&
-      /^[0-9a-f]{40}$/.test(run.head_sha ?? '') &&
-      run.workflow_sha === snapshot.workflow.sha &&
-      run.checks?.filter(
-        (check) =>
-          check.name === 'validate' &&
-          check.conclusion === 'success' &&
-          String(check.app?.id) === String(snapshot.variables.PR_VALIDATION_APP_ID) &&
-          check.details_url?.includes(`/actions/runs/${run.id}/`),
-      ).length === 1,
-  );
-  invariant(
-    trusted.length > 0,
-    'no source-pinned successful validate check has trusted provenance',
-  );
   validateApp(snapshot.apps.scheduler, 'scheduler', snapshot.variables);
   validateApp(snapshot.apps.factory, 'factory', snapshot.variables);
   return true;
@@ -240,16 +222,31 @@ export function createGithubClient(token, repository, base = 'https://api.github
   };
 }
 
-async function appSnapshot(client, repository, slug, appId, expectedPermissions) {
-  const [repositories, bot] = await Promise.all([
-    client('/installation/repositories?per_page=100'),
-    client(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
+export function createGithubAppClient(appId, privateKey, base = 'https://api.github.com') {
+  invariant(/^[1-9][0-9]*$/.test(String(appId)), 'GitHub App ID is invalid');
+  invariant(privateKey, 'GitHub App private key is missing');
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ iat: now - 60, exp: now + 540, iss: String(appId) }),
+  ).toString('base64url');
+  const signer = createSign('RSA-SHA256');
+  signer.update(`${header}.${payload}`);
+  return createGithubClient(
+    `${header}.${payload}.${signer.sign(privateKey, 'base64url')}`,
+    undefined,
+    base,
+  );
+}
+
+export async function appSnapshot(appClient, accessClient, repository, slug) {
+  const [installation, repositories, bot] = await Promise.all([
+    appClient(`/repos/${repository}/installation`),
+    accessClient('/installation/repositories?per_page=100'),
+    accessClient(`/users/${encodeURIComponent(`${slug}[bot]`)}`),
   ]);
   return {
-    installation: {
-      app_id: Number(appId),
-      permissions: expectedPermissions,
-    },
+    installation,
     repositories: repositories.repositories.map((v) => v.full_name),
     bot,
     repository,
@@ -261,18 +258,17 @@ export async function collectDispatchProtections({
   adminClient,
   schedulerClient,
   factoryClient,
+  schedulerAppClient,
+  factoryAppClient,
   secretPresence = {},
 }) {
   invariant(/^[^/]+\/[^/]+$/.test(repository), 'REPO must be owner/name');
-  const [repo, variables, rulesets, codeowners] = await Promise.all([
+  const [repo, rulesets, codeowners] = await Promise.all([
     adminClient(`/repos/${repository}`),
-    adminClient(`/repos/${repository}/actions/variables?per_page=100`),
     adminClient(`/repos/${repository}/rulesets?includes_parents=true`),
     adminClient(`/repos/${repository}/contents/.github/CODEOWNERS`),
   ]);
-  const variableMap = mergeRequiredVariables(
-    Object.fromEntries(variables.variables.map((v) => [v.name, v.value])),
-  );
+  const variableMap = mergeRequiredVariables({});
   const [protection, workflow, workflowContent, scheduler, factory] = await Promise.all([
     adminClient(
       `/repos/${repository}/branches/${encodeURIComponent(repo.default_branch)}/protection`,
@@ -283,46 +279,9 @@ export async function collectDispatchProtections({
     adminClient(
       `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${encodeURIComponent(repo.default_branch)}`,
     ),
-    appSnapshot(
-      schedulerClient,
-      repository,
-      variableMap.SCHEDULER_APP_SLUG,
-      variableMap.SCHEDULER_APP_ID,
-      {
-        metadata: 'read',
-        contents: 'write',
-        pull_requests: 'write',
-        actions: 'write',
-        administration: 'read',
-        variables: 'read',
-      },
-    ),
-    appSnapshot(
-      factoryClient,
-      repository,
-      variableMap.FACTORY_APP_SLUG,
-      variableMap.FACTORY_APP_ID,
-      {
-        metadata: 'read',
-        contents: 'write',
-        issues: 'write',
-        pull_requests: 'write',
-        actions: 'write',
-      },
-    ),
+    appSnapshot(schedulerAppClient, schedulerClient, repository, variableMap.SCHEDULER_APP_SLUG),
+    appSnapshot(factoryAppClient, factoryClient, repository, variableMap.FACTORY_APP_SLUG),
   ]);
-  const runsResponse = await adminClient(
-    `/repos/${repository}/actions/workflows/${workflow.id}/runs?status=success&per_page=20`,
-  );
-  const validationRuns = await Promise.all(
-    runsResponse.workflow_runs.map(async (run) => {
-      const [runWorkflowContent, checks] = await Promise.all([
-        adminClient(`/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${run.head_sha}`),
-        await adminClient(`/repos/${repository}/commits/${run.head_sha}/check-runs?per_page=100`),
-      ]);
-      return { ...run, workflow_sha: runWorkflowContent.sha, checks: checks.check_runs };
-    }),
-  );
   const secretNames = new Set(
     Object.entries(secretPresence)
       .filter(([, present]) => present)
@@ -336,7 +295,6 @@ export async function collectDispatchProtections({
     secretNames: [...secretNames],
     codeowners: Buffer.from(codeowners.content, 'base64').toString('utf8'),
     workflow: { ...workflow, sha: workflowContent.sha },
-    validationRuns,
     apps: { scheduler, factory },
   };
 }
@@ -346,12 +304,22 @@ async function main() {
     const repository = process.env.REPO,
       adminClient = createGithubClient(process.env.GH_TOKEN, repository),
       schedulerClient = createGithubClient(process.env.SCHEDULER_TOKEN, repository),
-      factoryClient = createGithubClient(process.env.FACTORY_TOKEN, repository);
+      factoryClient = createGithubClient(process.env.FACTORY_TOKEN, repository),
+      schedulerAppClient = createGithubAppClient(
+        process.env.SCHEDULER_APP_ID,
+        process.env.SCHEDULER_APP_PRIVATE_KEY,
+      ),
+      factoryAppClient = createGithubAppClient(
+        process.env.FACTORY_APP_ID,
+        process.env.FACTORY_APP_PRIVATE_KEY,
+      );
     const snapshot = await collectDispatchProtections({
       repository,
       adminClient,
       schedulerClient,
       factoryClient,
+      schedulerAppClient,
+      factoryAppClient,
       secretPresence: {
         SCHEDULER_APP_PRIVATE_KEY: process.env.SCHEDULER_APP_PRIVATE_KEY_PRESENT === 'true',
         FACTORY_APP_PRIVATE_KEY: process.env.FACTORY_APP_PRIVATE_KEY_PRESENT === 'true',

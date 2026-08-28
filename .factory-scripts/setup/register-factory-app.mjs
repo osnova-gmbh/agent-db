@@ -15,7 +15,8 @@ import { REPO } from '../sprint-dag/config.mjs';
 
 const repo = process.env.REPO ?? REPO;
 const org = repo.split('/')[0];
-const name = process.env.FACTORY_APP_NAME ?? `${repo.split('/')[1]}-factory`;
+const repoName = repo.split('/')[1];
+const name = process.env.FACTORY_APP_NAME ?? `${repoName}-factory`;
 const port = Number(process.env.PORT ?? 8788);
 const redirect = `http://127.0.0.1:${port}/callback`;
 
@@ -60,14 +61,24 @@ function githubAppJwt(appId, pem) {
   return `${header}.${payload}.${signer.sign(pem, 'base64url')}`;
 }
 
+function storageFlags() {
+  try {
+    gh(['api', `orgs/${org}`, '--jq', '.login']);
+    return ['--org', org, '--repos', repoName];
+  } catch {
+    return ['--repo', repo];
+  }
+}
+
 export function storeFactoryApp(app) {
   const slug = app.slug;
   const bot = JSON.parse(gh(['api', `users/${slug}[bot]`]));
-  gh(['variable', 'set', 'FACTORY_APP_ID', '--repo', repo, '--body', String(app.id)]);
-  gh(['variable', 'set', 'FACTORY_APP_SLUG', '--repo', repo, '--body', slug]);
-  gh(['variable', 'set', 'FACTORY_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
+  const flags = storageFlags();
+  gh(['variable', 'set', 'FACTORY_APP_ID', ...flags, '--body', String(app.id)]);
+  gh(['variable', 'set', 'FACTORY_APP_SLUG', ...flags, '--body', slug]);
+  gh(['variable', 'set', 'FACTORY_APP_BOT_ID', ...flags, '--body', String(bot.id)]);
   if (app.pem) {
-    gh(['secret', 'set', 'FACTORY_APP_PRIVATE_KEY', '--repo', repo], {
+    gh(['secret', 'set', 'FACTORY_APP_PRIVATE_KEY', ...flags], {
       input: app.pem,
       stdio: ['pipe', 'pipe', 'pipe'],
     });

@@ -15,7 +15,8 @@ import { REPO, APPS } from '../sprint-dag/config.mjs';
 
 const repo = process.env.REPO ?? REPO;
 const org = repo.split('/')[0];
-const name = process.env.SCHEDULER_APP_NAME ?? `${repo.split('/')[1]}-scheduler`;
+const repoName = repo.split('/')[1];
+const name = process.env.SCHEDULER_APP_NAME ?? `${repoName}-scheduler`;
 const port = Number(process.env.PORT ?? 8787);
 const redirect = `http://127.0.0.1:${port}/callback`;
 const FACTORY_APP_ID = process.env.FACTORY_APP_ID ?? String(APPS.factory.id ?? '');
@@ -70,15 +71,27 @@ function githubAppJwt(appId, pem) {
   return `${header}.${payload}.${signer.sign(pem, 'base64url')}`;
 }
 
-export function storeSchedulerApp(app) {
+function storageFlags() {
+  try {
+    gh(['api', `orgs/${org}`, '--jq', '.login']);
+    return ['--org', org, '--repos', repoName];
+  } catch {
+    return ['--repo', repo];
+  }
+}
+
+export function storeSchedulerApp(app, { initializeDryRun = true } = {}) {
   assertDistinctScheduler(app);
   const slug = app.slug;
   const bot = JSON.parse(gh(['api', `users/${slug}[bot]`]));
-  gh(['variable', 'set', 'SCHEDULER_APP_ID', '--repo', repo, '--body', String(app.id)]);
-  gh(['variable', 'set', 'SCHEDULER_APP_SLUG', '--repo', repo, '--body', slug]);
-  gh(['variable', 'set', 'SCHEDULER_APP_BOT_ID', '--repo', repo, '--body', String(bot.id)]);
+  const flags = storageFlags();
+  gh(['variable', 'set', 'SCHEDULER_APP_ID', ...flags, '--body', String(app.id)]);
+  gh(['variable', 'set', 'SCHEDULER_APP_SLUG', ...flags, '--body', slug]);
+  gh(['variable', 'set', 'SCHEDULER_APP_BOT_ID', ...flags, '--body', String(bot.id)]);
+  if (initializeDryRun) gh(['variable', 'set', 'SCHEDULER_DRY_RUN', ...flags, '--body', 'true']);
+  gh(['variable', 'set', 'PR_VALIDATION_APP_ID', ...flags, '--body', '15368']);
   if (app.pem) {
-    gh(['secret', 'set', 'SCHEDULER_APP_PRIVATE_KEY', '--repo', repo], {
+    gh(['secret', 'set', 'SCHEDULER_APP_PRIVATE_KEY', ...flags], {
       input: app.pem,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -145,7 +158,7 @@ async function finishFromPem() {
   });
   if (!response.ok) throw new Error(`GitHub App lookup failed (${response.status})`);
   const app = await response.json();
-  const stored = storeSchedulerApp({ ...app, pem });
+  const stored = storeSchedulerApp({ ...app, pem }, { initializeDryRun: false });
   report(stored);
   return stored;
 }

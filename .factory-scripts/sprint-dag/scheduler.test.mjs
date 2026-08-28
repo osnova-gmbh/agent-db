@@ -118,6 +118,17 @@ test('transition table allows lifecycle and rejects illegal completion', () => {
   bad.tasks.A.status = 'completed';
   bad.baseCommit = state.updateCommit;
   assert.throws(() => validateTransition(state, bad, manifest), /illegal transition/);
+  const controlMutation = structuredClone(state);
+  controlMutation.baseCommit = state.updateCommit;
+  controlMutation.maxConcurrent++;
+  assert.throws(() => validateTransition(state, controlMutation, manifest), /control state/);
+  const silentTaskMutation = structuredClone(state);
+  silentTaskMutation.baseCommit = state.updateCommit;
+  silentTaskMutation.tasks.A.unrelated = true;
+  assert.throws(
+    () => validateTransition(state, silentTaskMutation, manifest),
+    /without a status transition/,
+  );
 });
 
 test('member satisfies gate without waiting on it; locks and ordering bound batch', () => {
@@ -318,6 +329,7 @@ function fullEvidence() {
     branch: 'codex/issue-9-10-2',
     pr: { merged: true, sameRepository: true, author: 'factory[bot]', headSha: nextSha },
     mergedDefaultBranchSha: sha,
+    defaultBranchContainsMerge: true,
     factoryAttestation: { issue: 9, run: 10, attempt: 2, head: nextSha },
     validateCheck: {
       conclusion: 'success',

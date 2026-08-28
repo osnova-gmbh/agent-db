@@ -24,6 +24,7 @@ const COMPLETE_EVIDENCE = [
   'pr',
   'branch',
   'mergedDefaultBranchSha',
+  'defaultBranchContainsMerge',
   'factoryAttestation',
   'validateCheck',
 ];
@@ -154,14 +155,69 @@ export function validateTransition(before, after, manifest, options = {}) {
   validateState(before, manifest);
   validateState(after, manifest);
   invariant(before.updateCommit === after.baseCommit, 'stale compare-and-swap base');
-  for (const id of Object.keys(before.tasks)) {
-    const from = before.tasks[id].status,
-      to = after.tasks[id].status;
-    invariant(allowedTransitions.get(from)?.has(to), `illegal transition ${id}: ${from} -> ${to}`);
-    if (to === 'dispatched')
-      invariant(after.tasks[id].dispatchReservation, `${id} dispatch lacks reservation`);
+  const enablingLiveDispatch = !before.dispatchEnabled && after.dispatchEnabled;
+  if (!enablingLiveDispatch) {
+    const beforeControl = structuredClone(before),
+      afterControl = structuredClone(after);
+    for (const value of [beforeControl, afterControl]) {
+      delete value.baseCommit;
+      delete value.updateCommit;
+      delete value.tasks;
+    }
+    invariant(
+      JSON.stringify(beforeControl) === JSON.stringify(afterControl),
+      'transition changed scheduler control state',
+    );
   }
-  if (!before.dispatchEnabled && after.dispatchEnabled) {
+  for (const id of Object.keys(before.tasks)) {
+    const beforeRecord = before.tasks[id],
+      afterRecord = after.tasks[id],
+      from = beforeRecord.status,
+      to = afterRecord.status;
+    invariant(allowedTransitions.get(from)?.has(to), `illegal transition ${id}: ${from} -> ${to}`);
+    if (from === to) {
+      invariant(
+        JSON.stringify(beforeRecord) === JSON.stringify(afterRecord),
+        `${id} changed without a status transition`,
+      );
+      continue;
+    }
+    if (to === 'dispatched') {
+      invariant(afterRecord.dispatchReservation, `${id} dispatch lacks reservation`);
+      invariant(
+        JSON.stringify(Object.keys(afterRecord).sort()) ===
+          JSON.stringify(['dispatchReservation', 'status']),
+        `${id} dispatch changed unrelated task state`,
+      );
+      continue;
+    }
+    if (['in_progress', 'failed'].includes(to)) {
+      invariant(
+        JSON.stringify(afterRecord.dispatchReservation) ===
+          JSON.stringify(beforeRecord.dispatchReservation) &&
+          JSON.stringify(Object.keys(afterRecord).sort()) ===
+            JSON.stringify(['dispatchReservation', 'status']),
+        `${id} active transition changed reservation or unrelated task state`,
+      );
+      continue;
+    }
+    if (to === 'completed') {
+      invariant(
+        JSON.stringify(afterRecord.dispatchReservation) ===
+          JSON.stringify(beforeRecord.dispatchReservation) &&
+          afterRecord.completionEvidence != null &&
+          JSON.stringify(Object.keys(afterRecord).sort()) ===
+            JSON.stringify(['completionEvidence', 'dispatchReservation', 'status']),
+        `${id} completion changed reservation or unrelated task state`,
+      );
+      continue;
+    }
+    invariant(
+      JSON.stringify(Object.keys(afterRecord).sort()) === JSON.stringify(['status']),
+      `${id} lifecycle transition retained unrelated task state`,
+    );
+  }
+  if (enablingLiveDispatch) {
     invariant(
       options.eventName === 'workflow_dispatch' && options.authorizedHuman === true,
       'enablement requires an authorized manual run',
@@ -439,6 +495,7 @@ export function completeEvidence(record, evidence, trust) {
     evidence.issue.token === reservation.token &&
     evidence.adapterRun.token === reservation.token &&
     evidence.pr.merged === true &&
+    evidence.defaultBranchContainsMerge === true &&
     evidence.pr.sameRepository === true &&
     evidence.pr.author === `${trust.factoryAppSlug}[bot]` &&
     evidence.branch ===
