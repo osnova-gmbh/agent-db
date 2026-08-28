@@ -31,6 +31,13 @@ so generated-contract drift is owned by A-084 and JSON/date/additive-field
 round-trip behavior is owned by A-085. No placeholder or hand-written generated
 contract was added.
 
+## Publication evidence
+
+The workflow-bearing implementation was published through a trusted
+control-plane recovery after the least-privilege Factory App correctly refused
+to write `.github/workflows/ci.yml`. All five independent jobs passed in CI run
+`33143053631`.
+
 ## Validation
 
 Run all five root suite commands, `pnpm test:suite-failures`, `pnpm lint`, and
