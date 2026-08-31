@@ -238,7 +238,9 @@ export function factoryAssociations(issue, evidence = {}) {
   return [
     ...(evidence.runs ?? []).filter((v) => v.issueNumber === issue.number),
     ...(evidence.snapshots ?? []).filter((v) => v.issueNumber === issue.number),
-    ...(evidence.prs ?? []).filter((v) => v.headRef?.startsWith(prefix)),
+    ...(evidence.prs ?? []).filter(
+      (v) => v.headRef?.startsWith(prefix) && (v.state === 'OPEN' || v.merged === true),
+    ),
     ...(issue.labels ?? [])
       .filter((v) => /^factory:(?!ready$)/.test(typeof v === 'string' ? v : v.name))
       .map((v) => ({ label: typeof v === 'string' ? v : v.name })),
@@ -253,8 +255,16 @@ export function reconcileIssue({ issues, token, evidence = {} }) {
     associations = factoryAssociations(issue, evidence);
   if (associations.length) return { action: 'reuse', issue, association: associations[0] };
   invariant(issue.state === 'OPEN', 'factory dispatch requires an open issue');
+  const prefix = `codex/issue-${issue.number}-`;
+  const failedPrs = (evidence.prs ?? []).filter(
+    (v) => v.headRef?.startsWith(prefix) && v.state === 'CLOSED' && v.merged === false,
+  );
+  const intentPrefix = `<!-- ${INTENT_MARKER}:${token}:`;
+  const intentCount = String(issue.body)
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(intentPrefix)).length;
   invariant(
-    !issue.body.includes(`<!-- ${INTENT_MARKER}:${token}:`),
+    intentCount <= failedPrs.length,
     'a prior factory dispatch attempt cannot be disproved',
   );
   return { action: 'dispatch', issue };
@@ -422,13 +432,13 @@ class GhApi {
         'api',
         `repos/${this.repo}/pulls/${match.number}`,
         '--jq',
-        '{headRef: .head.ref, url: .html_url}',
+        '{headRef: .head.ref, url: .html_url, state: (.state | ascii_upcase), merged: (.merged_at != null)}',
       ]),
     );
     return {
       prs: prs
         .filter((v) => v.headRef?.startsWith(`codex/issue-${issue.number}-`))
-        .map((v) => ({ headRef: v.headRef, url: v.url })),
+        .map((v) => ({ headRef: v.headRef, url: v.url, state: v.state, merged: v.merged })),
     };
   }
   async createIssue(rendered) {

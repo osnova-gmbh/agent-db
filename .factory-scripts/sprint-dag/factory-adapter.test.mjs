@@ -171,9 +171,51 @@ test('marker reconciliation creates once, reuses evidence, and rejects duplicate
     reconcileIssue({
       issues: [issue],
       token: 'token-A',
-      evidence: { prs: [{ headRef: 'codex/issue-1-8-1' }] },
+      evidence: {
+        prs: [{ headRef: 'codex/issue-1-8-1', state: 'OPEN', merged: false }],
+      },
     }).action,
     'reuse',
+  );
+  assert.equal(
+    reconcileIssue({
+      issues: [issue],
+      token: 'token-A',
+      evidence: {
+        prs: [{ headRef: 'codex/issue-1-8-1', state: 'CLOSED', merged: true }],
+      },
+    }).action,
+    'reuse',
+  );
+  assert.equal(
+    reconcileIssue({
+      issues: [{ ...issue, body: `${issue.body}\n${intentMarker('token-A', 1, 1)}` }],
+      token: 'token-A',
+      evidence: {
+        prs: [{ headRef: 'codex/issue-1-8-1', state: 'CLOSED', merged: false }],
+      },
+    }).action,
+    'dispatch',
+  );
+  assert.throws(
+    () =>
+      reconcileIssue({
+        issues: [
+          {
+            ...issue,
+            body: `${issue.body}\n${intentMarker('token-A', 1, 1)}\n${intentMarker(
+              'token-A',
+              2,
+              1,
+            )}`,
+          },
+        ],
+        token: 'token-A',
+        evidence: {
+          prs: [{ headRef: 'codex/issue-1-8-1', state: 'CLOSED', merged: false }],
+        },
+      }),
+    /cannot be disproved/,
   );
   assert.throws(
     () => reconcileIssue({ issues: [issue, { ...issue, number: 2 }], token: 'token-A' }),
@@ -277,6 +319,7 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
   const adapter = readFileSync(new URL('./factory-adapter.mjs', import.meta.url), 'utf8');
   assert.match(adapter, /'search',[\s\S]+'prs',[\s\S]+'--head',[\s\S]+'--limit',[\s\S]+'100'/);
   assert.match(adapter, /matches\.length < 100/);
+  assert.match(adapter, /state: \(\.state \| ascii_upcase\), merged: \(\.merged_at != null\)/);
   const scheduler = readFileSync(
     new URL('../../.github/workflows/sprint-001-scheduler.yml', import.meta.url),
     'utf8',
