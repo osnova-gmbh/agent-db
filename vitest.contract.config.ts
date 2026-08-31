@@ -8,6 +8,7 @@ export default defineConfig({
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/security-audit.test.ts',
       'tests/workspace/toolchain-versions.test.ts',
+      'tests/contracts/generated-contracts.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,

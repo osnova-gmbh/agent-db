@@ -1,0 +1,19 @@
+{
+  "AgentDbId": "id",
+  "IsoTimestamp": "2026-01-01T00:00:00Z",
+  "RequestIdentity": {
+    "tenantId": "tenant",
+    "principalId": "principal",
+    "requestId": "request",
+    "correlationId": "correlation"
+  },
+  "AgentDbError": { "code": "", "message": "", "correlationId": "correlation" },
+  "EventEnvelope": { "eventId": "event", "occurredAt": "2026-01-01T00:00:00Z", "payload": null },
+  "ArtifactDescriptor": {
+    "handle": "",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size": 0,
+    "mediaType": "",
+    "classification": ""
+  }
+}

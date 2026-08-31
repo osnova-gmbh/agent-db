@@ -9,11 +9,15 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "generated",
+    "fixtures"
   ],
   "scripts": {
     "build": "tsc -b",
-    "format-check": "prettier --check src package.json tsconfig.json",
+    "generate": "tsc -b && node dist/generate.js",
+    "check:generated": "tsc -b && node dist/generate.js --check",
+    "format-check": "prettier --check src generated fixtures package.json tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -b --pretty false"
   }
