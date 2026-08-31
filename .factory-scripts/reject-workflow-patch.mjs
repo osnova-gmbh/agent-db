@@ -20,7 +20,16 @@ export function workflowPathsInPatch(patch) {
       continue;
     }
     const plus = line.match(/^\+\+\+ b\/(.+)$/);
-    if (plus && isWorkflowPath(plus[1])) paths.add(plus[1]);
+    if (plus && isWorkflowPath(plus[1])) {
+      paths.add(plus[1]);
+      continue;
+    }
+    if (
+      /^(?:diff --git|\+\+\+) /.test(line) &&
+      /(?:^|["\s])(?:[ab]\/)?\.github\/workflows(?:\/|(?=["\s]|$))/.test(line)
+    ) {
+      paths.add('.github/workflows/<quoted-path>');
+    }
   }
   return [...paths].sort();
 }

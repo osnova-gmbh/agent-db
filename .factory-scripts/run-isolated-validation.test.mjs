@@ -19,6 +19,19 @@ test('validation phases use fresh immutable source snapshots', () => {
     /"corepack pnpm run build && corepack pnpm exec node scripts\/verify-pristine\.mjs --gate test"/,
   );
   assert.match(runner, /bash -lc "\$VALIDATION_COMMAND"/);
+  assert.match(runner, /VALIDATION_REPORT_HELPER/);
+  assert.match(runner, /VALIDATION_REPORT_PATH/);
+  assert.match(runner, /VALIDATION_BASE_SHA/);
+  assert.match(runner, /VALIDATION_PATCH_PATH/);
+  assert.match(runner, /GITHUB_RUN_ID/);
+  assert.match(runner, /"\$VALIDATION_REPORT_HELPER" init/);
+  assert.match(runner, /"\$VALIDATION_REPORT_HELPER" record/);
+  assert.match(runner, /validation-\$\{index\}\.stdout/);
+  assert.match(runner, /validation-\$\{index\}\.stderr/);
+  assert.match(runner, /tail -c 8192/);
+  assert.match(runner, /exit 64/);
+  assert.match(runner, /deterministic confirmation|confirmation_exit/);
+  assert.doesNotMatch(runner, /cat "\$stdout_path"|cat "\$stderr_path"/);
   assert.match(runner, /--network none/);
   assert.match(runner, /\/repo:rw,exec,nosuid,nodev/);
   assert.match(runner, /--volume "\$archive:\/input\/source\.tar:ro"/);

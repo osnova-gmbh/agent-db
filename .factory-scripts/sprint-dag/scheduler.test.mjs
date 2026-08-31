@@ -165,7 +165,12 @@ test('trusted chain completes; labels or closure alone do not', () => {
   const manifest = fixture(),
     state = createInitialState(manifest, sha);
   state.tasks.A = { status: 'in_progress', dispatchReservation: reservation(manifest, 'A') };
-  const trust = { factoryAppSlug: 'factory', validationAppId: 7, validationWorkflowSha: sha };
+  const trust = {
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+    validationWorkflowSha: sha,
+    factoryWorkflowSha: nextSha,
+  };
   assert.equal(
     reconcile(state, { A: { label: 'factory:done' } }, trust).state.tasks.A.status,
     'in_progress',
@@ -173,8 +178,17 @@ test('trusted chain completes; labels or closure alone do not', () => {
   const evidence = fullEvidence();
   assert(completeEvidence(state.tasks.A, evidence, trust));
   assert.equal(reconcile(state, { A: evidence }, trust).state.tasks.A.status, 'completed');
+  const advancedBase = fullEvidence();
+  advancedBase.pr.mergeParents[0] = 'f'.repeat(40);
+  assert(completeEvidence(state.tasks.A, advancedBase, trust));
+  const historicalFactory = fullEvidence();
+  historicalFactory.factoryWorkflowSha = 'e'.repeat(40);
+  assert(!completeEvidence(state.tasks.A, historicalFactory, trust));
   evidence.validateCheck.conclusion = 'failure';
   assert(!completeEvidence(state.tasks.A, evidence, trust));
+  const squashed = fullEvidence();
+  squashed.pr.mergeParents = [squashed.pr.headSha];
+  assert(!completeEvidence(state.tasks.A, squashed, trust));
 });
 
 test('only an open factory PR advances a dispatch to in progress', () => {
@@ -195,6 +209,58 @@ test('only an open factory PR advances a dispatch to in progress', () => {
   );
   assert.equal(result.state.tasks.A.status, 'in_progress');
   assert.deepEqual(result.transitions, [{ id: 'A', from: 'dispatched', to: 'in_progress' }]);
+});
+
+test('trusted terminal evidence fails active tasks and releases held resources', () => {
+  const manifest = fixture();
+  const trust = {
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+    validationWorkflowSha: sha,
+    factoryWorkflowSha: nextSha,
+  };
+  for (const status of ['dispatched', 'in_progress']) {
+    const state = createInitialState(manifest, sha);
+    state.tasks.C = { status, dispatchReservation: reservation(manifest, 'C') };
+    const evidence = {
+      token: 'token-C',
+      issue: { number: 9, token: 'token-C' },
+      adapterRun: { token: 'token-C' },
+      terminalFailure: true,
+      factoryRun: '100',
+      factoryAttempt: 2,
+      terminalReport: {
+        version: 1,
+        terminalFailure: true,
+        issueNumber: 9,
+        dispatchToken: 'token-C',
+        factoryWorkflowPath: '.github/workflows/codex-factory.yml',
+        factoryWorkflowSha: nextSha,
+        factoryRun: '100',
+        factoryAttempt: 2,
+        candidateBaseSha: sha,
+        conclusion: 'infrastructure',
+      },
+      terminalVerification: {
+        runPath: '.github/workflows/codex-factory.yml',
+        runConclusion: 'failure',
+        runHeadSha: sha,
+        workflowSha: nextSha,
+      },
+    };
+    const reconciled = reconcile(state, { C: evidence }, trust);
+    assert.equal(reconciled.state.tasks.C.status, 'failed');
+    assert.deepEqual(reconciled.transitions, [{ id: 'C', from: status, to: 'failed' }]);
+    assert.ok(computeSchedule(manifest, reconciled.state).frontier.includes('D'));
+
+    assert.equal(
+      reconcile(state, { C: evidence }, { ...trust, factoryWorkflowSha: '4'.repeat(40) }).state
+        .tasks.C.status,
+      status,
+    );
+    evidence.terminalReport.factoryWorkflowSha = '3'.repeat(40);
+    assert.equal(reconcile(state, { C: evidence }, trust).state.tasks.C.status, status);
+  }
 });
 
 test('dry-run computation is byte-immutable', () => {
@@ -248,10 +314,17 @@ function fullEvidence() {
     factoryRun: 10,
     factoryAttempt: 2,
     branch: 'codex/issue-9-10-2',
-    pr: { merged: true, sameRepository: true, author: 'factory[bot]', headSha: nextSha },
+    pr: {
+      merged: true,
+      sameRepository: true,
+      author: 'factory[bot]',
+      headSha: nextSha,
+      mergeParents: [sha, nextSha],
+    },
     mergedDefaultBranchSha: sha,
     defaultBranchContainsMerge: true,
-    factoryAttestation: { issue: 9, run: 10, attempt: 2, head: nextSha },
+    factoryAttestation: { issue: 9, run: 10, attempt: 2, base: sha, head: nextSha },
+    factoryWorkflowSha: nextSha,
     validateCheck: {
       conclusion: 'success',
       appId: 7,

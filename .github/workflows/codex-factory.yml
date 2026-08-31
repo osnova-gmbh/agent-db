@@ -11,6 +11,12 @@ on:
         description: Existing GitHub issue number to process
         required: true
         type: string
+      repair_fixture:
+        description: Controlled self-repair dogfood fixture
+        required: false
+        default: none
+        type: choice
+        options: [none, recover-once, exhaust]
 
 concurrency:
   group: codex-factory-issue-${{ github.event.issue.number || inputs.issue_number }}
@@ -560,7 +566,7 @@ jobs:
       - name: Checkout immutable base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -587,6 +593,7 @@ jobs:
         run: |
           cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -655,6 +662,16 @@ jobs:
               "${changed_files[@]}"
           fi
 
+      - name: Apply controlled generation 0 repair fixture
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          inputs.repair_fixture != 'none'
+        run: |
+          cat > tests/workspace/factory-repair-dogfood-fixture.ts <<'EOF'
+          /* trusted-factory-repair-dogfood */
+          export const malformed: = true;
+          EOF
+
       - name: Create bounded patch
         id: patch
         run: |
@@ -683,6 +700,15 @@ jobs:
           base_sha="$(git rev-parse HEAD)"
           printf '%s\n' "$base_sha" > .factory/base-sha
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          node "$RUNNER_TEMP/package-candidate.mjs" pack \
+            --patch=.factory/change.patch \
+            --summary=.factory/implementation-summary.md \
+            --out=.factory/candidate \
+            --base="$base_sha" \
+            --generation=0 \
+            --kind=initial \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT"
 
       - name: Record candidate artifact identity
         id: artifact_identity
@@ -691,11 +717,8 @@ jobs:
       - name: Upload immutable candidate patch
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
-          path: |
-            .factory/change.patch
-            .factory/base-sha
-            .factory/implementation-summary.md
+          name: codex-candidate-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g0
+          path: .factory/candidate
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
@@ -736,19 +759,24 @@ jobs:
           EOF
           )"
 
-  validate:
-    name: Validate candidate without write credentials
-    needs: [generate, evaluate]
+  validate_0:
+    name: Validate generation 0 without write credentials
+    needs: [generate]
     if: >-
       ${{
         !cancelled() &&
-        needs.generate.result == 'success' &&
-        needs.evaluate.result == 'success'
+        needs.generate.result == 'success'
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      repairable: ${{ steps.classify.outputs.repairable }}
+      failed_gate: ${{ steps.classify.outputs.failed_gate }}
+      failure_category: ${{ steps.classify.outputs.failure_category }}
+      report_url: ${{ steps.report_artifact.outputs.artifact-url }}
+      report_attempt: ${{ steps.artifact_identity.outputs.attempt }}
     steps:
       - name: Checkout immutable base without persisted credentials
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -757,7 +785,7 @@ jobs:
           persist-credentials: false
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.28.0
 
@@ -781,56 +809,144 @@ jobs:
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
           cp .factory-scripts/run-isolated-validation.sh \
             "$RUNNER_TEMP/run-isolated-validation.sh"
+          cp .factory-scripts/validation-report.mjs \
+            "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/package-candidate.mjs \
+            "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs \
+            "$RUNNER_TEMP/reject-workflow-patch.mjs"
 
-      - name: Download immutable candidate patch
+      - name: Download immutable generation 0 candidate
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
-          path: .factory
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}-g0
+          path: .factory/candidate
 
-      - name: Apply and recheck candidate
+      - name: Verify and apply generation 0 candidate
+        id: candidate
+        continue-on-error: true
         run: |
           set -euo pipefail
-          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
-          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
 
       - name: Prepare audited candidate dependencies
+        id: dependencies
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
         run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
 
       - name: Run isolated validation without network or host credentials
+        id: isolated
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+          VALIDATION_REPORT_HELPER: ${{ runner.temp }}/validation-report.mjs
+          VALIDATION_REPORT_PATH: ${{ github.workspace }}/.factory/validation-report.json
+          VALIDATION_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          VALIDATION_PATCH_PATH: ${{ github.workspace }}/.factory/candidate/change.patch
+          VALIDATION_GENERATION: '0'
+          VALIDATION_CANDIDATE_KIND: initial
+        run: bash "$RUNNER_TEMP/run-isolated-validation.sh"
+
+      - name: Classify generation 0 result
+        id: classify
+        if: always()
         run: |
           set -euo pipefail
-          bash "$RUNNER_TEMP/run-isolated-validation.sh"
+          result=failed
+          repairable=false
+          failed_gate=missing-artifact
+          failure_category=infrastructure
+          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
+            failed_gate=candidate-integrity
+          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
+            failed_gate=dependency-preparation
+          elif [ -s .factory/validation-report.json ]; then
+            if jq -e \
+              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
+              .factory/validation-report.json > /dev/null; then
+              result=passed
+              failed_gate=none
+              failure_category=none
+            else
+              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
+              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
+              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
+            fi
+          fi
+          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
+          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
+          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
+          test "$result" = passed
 
-  evaluate:
-    name: Evaluate candidate with Codex
-    needs: [context, spec, generate]
+      - name: Record generation 0 report identity
+        id: artifact_identity
+        if: always()
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bounded generation 0 validation report
+        id: report_artifact
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g0
+          path: .factory/validation-report.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 30
+
+  repair_1:
+    name: Repair generation 1 with Codex
+    needs: [context, spec, generate, validate_0]
     if: >-
       ${{
+        always() &&
         !cancelled() &&
-        needs.context.result == 'success' &&
-        needs.spec.result == 'success' &&
-        needs.generate.result == 'success'
+        needs.generate.result == 'success' &&
+        needs.validate_0.result == 'failure' &&
+        needs.validate_0.outputs.repairable == 'true'
       }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
-      result: ${{ steps.codex.outputs.final-message }}
+      candidate_attempt: ${{ steps.artifact_identity.outputs.attempt }}
     steps:
-      - name: Checkout immutable base without persisted credentials
+      - name: Checkout original immutable base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Preserve trusted factory controllers
-        run: cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+      - name: Install pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Preserve trusted repair controls and formatter
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          cp -LR node_modules/prettier "$RUNNER_TEMP/prettier"
+          cp .prettierrc.json "$RUNNER_TEMP/prettierrc.json"
+          cp .prettierignore "$RUNNER_TEMP/prettierignore"
+          cp .github/codex/prompts/repair.md "$RUNNER_TEMP/repair.md"
+          cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -844,17 +960,729 @@ jobs:
           name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
           path: .factory
 
-      - name: Download candidate patch
+      - name: Download generation 0 candidate
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}-g0
+          path: .factory/previous
+
+      - name: Download generation 0 diagnostics
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ needs.validate_0.outputs.report_attempt }}-g0
           path: .factory
+
+      - name: Verify the previous full candidate and repair input
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/previous
+          test "$(jq -r '.baseSha' .factory/previous/candidate.json)" = "$(git rev-parse HEAD)"
+          jq -e \
+            --arg digest "$(jq -r '.patchSha256' .factory/previous/candidate.json)" \
+            '.generation == 0 and .repairable == true and .patchSha256 == $digest' \
+            .factory/validation-report.json > /dev/null
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+          git apply --index --binary .factory/previous/change.patch
+
+      - name: Repair deterministic failure with Codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
+          prompt-file: ${{ runner.temp }}/repair.md
+          output-file: .factory/repair-summary.md
+          permission-profile: ':workspace'
+          safety-strategy: drop-sudo
+          codex-version: '0.144.1'
+          codex-args: '["--ephemeral"]'
+
+      - name: Format repaired files with the trusted base formatter
+        run: |
+          set -euo pipefail
+          trusted_ignore="$GITHUB_WORKSPACE/.factory-prettierignore"
+          test ! -e "$trusted_ignore" && test ! -L "$trusted_ignore"
+          cp "$RUNNER_TEMP/prettierignore" "$trusted_ignore"
+          trap 'rm -f "$trusted_ignore"' EXIT
+          git add -N .
+          mapfile -d '' changed_files < <(
+            git diff HEAD --name-only -z --diff-filter=ACMRT
+          )
+          if [ "${#changed_files[@]}" -gt 0 ]; then
+            for changed_file in "${changed_files[@]}"; do
+              test ! -L "$changed_file"
+            done
+            node "$RUNNER_TEMP/prettier/bin/prettier.cjs" \
+              --write \
+              --config "$RUNNER_TEMP/prettierrc.json" \
+              --ignore-path "$trusted_ignore" \
+              --ignore-unknown \
+              --no-editorconfig \
+              -- \
+              "${changed_files[@]}"
+          fi
+
+      - name: Package replacement generation 1 candidate
+        if: inputs.repair_fixture != 'exhaust'
+        run: |
+          set -euo pipefail
+          git add -N .
+          git diff HEAD --binary --full-index --no-ext-diff --no-renames \
+            > .factory/change.patch
+          prior="$(jq -r '.patchSha256' .factory/previous/candidate.json)"
+          node "$RUNNER_TEMP/package-candidate.mjs" pack \
+            --patch=.factory/change.patch \
+            --summary=.factory/repair-summary.md \
+            --out=.factory/candidate \
+            --base="${{ needs.generate.outputs.base_sha }}" \
+            --generation=1 \
+            --kind=repaired \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT" \
+            --prior="$prior"
+
+      - name: Reapply controlled exhaustion fixture to generation 1
+        if: inputs.repair_fixture == 'exhaust'
+        run: |
+          cat > tests/workspace/factory-repair-dogfood-fixture.ts <<'EOF'
+          /* trusted-factory-repair-dogfood */
+          export const malformed: = true;
+          EOF
+          git add -N .
+          git diff HEAD --binary --full-index --no-ext-diff --no-renames \
+            > .factory/change.patch
+          prior="$(jq -r '.patchSha256' .factory/previous/candidate.json)"
+          node "$RUNNER_TEMP/package-candidate.mjs" pack \
+            --patch=.factory/change.patch \
+            --summary=.factory/repair-summary.md \
+            --out=.factory/candidate \
+            --base="${{ needs.generate.outputs.base_sha }}" \
+            --generation=1 \
+            --kind=repaired \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT" \
+            --prior="$prior"
+
+      - name: Record generation 1 artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable generation 1 candidate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g1
+          path: .factory/candidate
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  validate_1:
+    name: Validate generation 1 without write credentials
+    needs: [generate, repair_1]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.repair_1.result == 'success'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      repairable: ${{ steps.classify.outputs.repairable }}
+      failed_gate: ${{ steps.classify.outputs.failed_gate }}
+      failure_category: ${{ steps.classify.outputs.failure_category }}
+      report_url: ${{ steps.report_artifact.outputs.artifact-url }}
+      report_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Prepare pnpm cache for isolated containers
+        run: |
+          COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
+          echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
+
+      - name: Pull pinned isolated validation image
+        run: docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+
+      - name: Preserve trusted validation controls
+        run: |
+          cp .factory-scripts/prepare-candidate-dependencies.sh \
+            "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
+          cp .factory-scripts/run-isolated-validation.sh \
+            "$RUNNER_TEMP/run-isolated-validation.sh"
+          cp .factory-scripts/validation-report.mjs \
+            "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/package-candidate.mjs \
+            "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs \
+            "$RUNNER_TEMP/reject-workflow-patch.mjs"
+
+      - name: Download immutable generation 1 candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.repair_1.outputs.candidate_attempt }}-g1
+          path: .factory/candidate
+
+      - name: Verify and apply generation 1 candidate
+        id: candidate
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
+
+      - name: Prepare audited candidate dependencies
+        id: dependencies
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        env:
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+        run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
+
+      - name: Run isolated validation without network or host credentials
+        id: isolated
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        env:
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+          VALIDATION_REPORT_HELPER: ${{ runner.temp }}/validation-report.mjs
+          VALIDATION_REPORT_PATH: ${{ github.workspace }}/.factory/validation-report.json
+          VALIDATION_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          VALIDATION_PATCH_PATH: ${{ github.workspace }}/.factory/candidate/change.patch
+          VALIDATION_GENERATION: '1'
+          VALIDATION_CANDIDATE_KIND: repaired
+        run: bash "$RUNNER_TEMP/run-isolated-validation.sh"
+
+      - name: Classify generation 1 result
+        id: classify
+        if: always()
+        run: |
+          set -euo pipefail
+          result=failed
+          repairable=false
+          failed_gate=missing-artifact
+          failure_category=infrastructure
+          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
+            failed_gate=candidate-integrity
+          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
+            failed_gate=dependency-preparation
+          elif [ -s .factory/validation-report.json ]; then
+            if jq -e \
+              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
+              .factory/validation-report.json > /dev/null; then
+              result=passed
+              failed_gate=none
+              failure_category=none
+            else
+              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
+              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
+              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
+            fi
+          fi
+          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
+          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
+          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
+          test "$result" = passed
+
+      - name: Record generation 1 report identity
+        id: artifact_identity
+        if: always()
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bounded generation 1 validation report
+        id: report_artifact
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g1
+          path: .factory/validation-report.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 30
+
+  repair_2:
+    name: Repair generation 2 with Codex
+    needs: [context, spec, generate, repair_1, validate_1]
+    if: >-
+      ${{
+        always() &&
+        !cancelled() &&
+        needs.repair_1.result == 'success' &&
+        needs.validate_1.result == 'failure' &&
+        needs.validate_1.outputs.repairable == 'true'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      candidate_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout original immutable base
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Preserve trusted repair controls and formatter
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          cp -LR node_modules/prettier "$RUNNER_TEMP/prettier"
+          cp .prettierrc.json "$RUNNER_TEMP/prettierrc.json"
+          cp .prettierignore "$RUNNER_TEMP/prettierignore"
+          cp .github/codex/prompts/repair.md "$RUNNER_TEMP/repair.md"
+          cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Download immutable specification
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
+          path: .factory
+
+      - name: Download generation 1 candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.repair_1.outputs.candidate_attempt }}-g1
+          path: .factory/previous
+
+      - name: Download generation 1 diagnostics
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ needs.validate_1.outputs.report_attempt }}-g1
+          path: .factory
+
+      - name: Verify the previous full candidate and repair input
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/previous
+          test "$(jq -r '.baseSha' .factory/previous/candidate.json)" = "$(git rev-parse HEAD)"
+          jq -e \
+            --arg digest "$(jq -r '.patchSha256' .factory/previous/candidate.json)" \
+            '.generation == 1 and .repairable == true and .patchSha256 == $digest' \
+            .factory/validation-report.json > /dev/null
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+          git apply --index --binary .factory/previous/change.patch
+
+      - name: Repair deterministic failure with Codex
+        uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
+          prompt-file: ${{ runner.temp }}/repair.md
+          output-file: .factory/repair-summary.md
+          permission-profile: ':workspace'
+          safety-strategy: drop-sudo
+          codex-version: '0.144.1'
+          codex-args: '["--ephemeral"]'
+
+      - name: Format repaired files with the trusted base formatter
+        run: |
+          set -euo pipefail
+          trusted_ignore="$GITHUB_WORKSPACE/.factory-prettierignore"
+          test ! -e "$trusted_ignore" && test ! -L "$trusted_ignore"
+          cp "$RUNNER_TEMP/prettierignore" "$trusted_ignore"
+          trap 'rm -f "$trusted_ignore"' EXIT
+          git add -N .
+          mapfile -d '' changed_files < <(
+            git diff HEAD --name-only -z --diff-filter=ACMRT
+          )
+          if [ "${#changed_files[@]}" -gt 0 ]; then
+            for changed_file in "${changed_files[@]}"; do
+              test ! -L "$changed_file"
+            done
+            node "$RUNNER_TEMP/prettier/bin/prettier.cjs" \
+              --write \
+              --config "$RUNNER_TEMP/prettierrc.json" \
+              --ignore-path "$trusted_ignore" \
+              --ignore-unknown \
+              --no-editorconfig \
+              -- \
+              "${changed_files[@]}"
+          fi
+
+      - name: Package replacement generation 2 candidate
+        if: inputs.repair_fixture != 'exhaust'
+        run: |
+          set -euo pipefail
+          git add -N .
+          git diff HEAD --binary --full-index --no-ext-diff --no-renames \
+            > .factory/change.patch
+          prior="$(jq -r '.patchSha256' .factory/previous/candidate.json)"
+          node "$RUNNER_TEMP/package-candidate.mjs" pack \
+            --patch=.factory/change.patch \
+            --summary=.factory/repair-summary.md \
+            --out=.factory/candidate \
+            --base="${{ needs.generate.outputs.base_sha }}" \
+            --generation=2 \
+            --kind=repaired \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT" \
+            --prior="$prior"
+
+      - name: Reapply controlled exhaustion fixture to generation 2
+        if: inputs.repair_fixture == 'exhaust'
+        run: |
+          cat > tests/workspace/factory-repair-dogfood-fixture.ts <<'EOF'
+          /* trusted-factory-repair-dogfood */
+          export const malformed: = true;
+          EOF
+          git add -N .
+          git diff HEAD --binary --full-index --no-ext-diff --no-renames \
+            > .factory/change.patch
+          prior="$(jq -r '.patchSha256' .factory/previous/candidate.json)"
+          node "$RUNNER_TEMP/package-candidate.mjs" pack \
+            --patch=.factory/change.patch \
+            --summary=.factory/repair-summary.md \
+            --out=.factory/candidate \
+            --base="${{ needs.generate.outputs.base_sha }}" \
+            --generation=2 \
+            --kind=repaired \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT" \
+            --prior="$prior"
+
+      - name: Record generation 2 artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable generation 2 candidate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g2
+          path: .factory/candidate
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  validate_2:
+    name: Validate generation 2 without write credentials
+    needs: [generate, repair_2]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.repair_2.result == 'success'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      repairable: ${{ steps.classify.outputs.repairable }}
+      failed_gate: ${{ steps.classify.outputs.failed_gate }}
+      failure_category: ${{ steps.classify.outputs.failure_category }}
+      report_url: ${{ steps.report_artifact.outputs.artifact-url }}
+      report_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Prepare pnpm cache for isolated containers
+        run: |
+          COREPACK_HOME="$RUNNER_TEMP/corepack-cache" corepack install
+          echo "COREPACK_CACHE=$RUNNER_TEMP/corepack-cache" >> "$GITHUB_ENV"
+
+      - name: Pull pinned isolated validation image
+        run: docker pull node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+
+      - name: Preserve trusted validation controls
+        run: |
+          cp .factory-scripts/prepare-candidate-dependencies.sh \
+            "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
+          cp .factory-scripts/run-isolated-validation.sh \
+            "$RUNNER_TEMP/run-isolated-validation.sh"
+          cp .factory-scripts/validation-report.mjs \
+            "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/package-candidate.mjs \
+            "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs \
+            "$RUNNER_TEMP/reject-workflow-patch.mjs"
+
+      - name: Download immutable generation 2 candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.repair_2.outputs.candidate_attempt }}-g2
+          path: .factory/candidate
+
+      - name: Verify and apply generation 2 candidate
+        id: candidate
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
+
+      - name: Prepare audited candidate dependencies
+        id: dependencies
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        env:
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+        run: bash "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
+
+      - name: Run isolated validation without network or host credentials
+        id: isolated
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        env:
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+          VALIDATION_REPORT_HELPER: ${{ runner.temp }}/validation-report.mjs
+          VALIDATION_REPORT_PATH: ${{ github.workspace }}/.factory/validation-report.json
+          VALIDATION_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          VALIDATION_PATCH_PATH: ${{ github.workspace }}/.factory/candidate/change.patch
+          VALIDATION_GENERATION: '2'
+          VALIDATION_CANDIDATE_KIND: repaired
+        run: bash "$RUNNER_TEMP/run-isolated-validation.sh"
+
+      - name: Classify generation 2 result
+        id: classify
+        if: always()
+        run: |
+          set -euo pipefail
+          result=failed
+          repairable=false
+          failed_gate=missing-artifact
+          failure_category=infrastructure
+          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
+            failed_gate=candidate-integrity
+          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
+            failed_gate=dependency-preparation
+          elif [ -s .factory/validation-report.json ]; then
+            if jq -e \
+              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
+              .factory/validation-report.json > /dev/null; then
+              result=passed
+              failed_gate=none
+              failure_category=none
+            else
+              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
+              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
+              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
+            fi
+          fi
+          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
+          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
+          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
+          test "$result" = passed
+
+      - name: Record generation 2 report identity
+        id: artifact_identity
+        if: always()
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload bounded generation 2 validation report
+        id: report_artifact
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}-g2
+          path: .factory/validation-report.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 30
+
+  select:
+    name: Select exactly one validated candidate
+    needs: [generate, validate_0, repair_1, validate_1, repair_2, validate_2]
+    if: >-
+      ${{
+        always() &&
+        !cancelled() &&
+        (
+          needs.validate_0.result == 'success' ||
+          needs.validate_1.result == 'success' ||
+          needs.validate_2.result == 'success'
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      base_sha: ${{ steps.select.outputs.base_sha }}
+      generation: ${{ steps.select.outputs.generation }}
+      selected_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Preserve trusted selection controls
+        run: |
+          cp .factory-scripts/select-candidate.mjs "$RUNNER_TEMP/select-candidate.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/validation-report.mjs "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+
+      - name: Download generation 0 candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}-g0
+          path: .factory/candidates/codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}-g0
+
+      - name: Download generation 0 validation report
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ needs.validate_0.outputs.report_attempt }}-g0
+          path: .factory/reports/codex-validation-${{ github.run_id }}-${{ needs.validate_0.outputs.report_attempt }}-g0
+
+      - name: Download generation 1 candidate
+        if: needs.validate_1.result == 'success' || needs.validate_2.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.repair_1.outputs.candidate_attempt }}-g1
+          path: .factory/candidates/codex-candidate-${{ github.run_id }}-${{ needs.repair_1.outputs.candidate_attempt }}-g1
+
+      - name: Download generation 1 validation report
+        if: needs.validate_1.result == 'success' || needs.validate_2.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ needs.validate_1.outputs.report_attempt }}-g1
+          path: .factory/reports/codex-validation-${{ github.run_id }}-${{ needs.validate_1.outputs.report_attempt }}-g1
+
+      - name: Download generation 2 candidate
+        if: needs.validate_2.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-candidate-${{ github.run_id }}-${{ needs.repair_2.outputs.candidate_attempt }}-g2
+          path: .factory/candidates/codex-candidate-${{ github.run_id }}-${{ needs.repair_2.outputs.candidate_attempt }}-g2
+
+      - name: Download generation 2 validation report
+        if: needs.validate_2.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-validation-${{ github.run_id }}-${{ needs.validate_2.outputs.report_attempt }}-g2
+          path: .factory/reports/codex-validation-${{ github.run_id }}-${{ needs.validate_2.outputs.report_attempt }}-g2
+
+      - name: Select highest validated contiguous generation
+        id: select
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/select-candidate.mjs" \
+            --candidates=.factory/candidates \
+            --reports=.factory/reports \
+            --out=.factory/selected \
+            --github-output="$GITHUB_OUTPUT"
+
+      - name: Record selected artifact identity
+        id: artifact_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload selected candidate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-selected-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
+          path: .factory/selected
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  evaluate:
+    name: Evaluate selected candidate with Codex
+    needs: [context, spec, select]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.context.result == 'success' &&
+        needs.spec.result == 'success' &&
+        needs.select.result == 'success'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Checkout immutable base without persisted credentials
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.select.outputs.base_sha }}
+          persist-credentials: false
+
+      - name: Preserve trusted factory controllers
+        run: |
+          cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+
+      - name: Download immutable issue snapshot
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-issue-${{ github.run_id }}-${{ needs.context.outputs.issue_attempt }}
+          path: .factory
+
+      - name: Download immutable specification
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ github.run_id }}-${{ needs.spec.outputs.spec_attempt }}
+          path: .factory
+
+      - name: Download selected candidate
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-selected-${{ github.run_id }}-${{ needs.select.outputs.selected_attempt }}
+          path: .factory/candidate
 
       - name: Apply and recheck candidate
         run: |
           set -euo pipefail
-          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
-          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
           node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
 
       - name: Evaluate issue satisfaction with Codex
@@ -872,14 +1700,13 @@ jobs:
 
   scenario:
     name: Prepare behavioral acceptance scenario
-    needs: [context, spec, generate, validate, evaluate]
+    needs: [context, spec, select, evaluate]
     if: >-
       ${{
         !cancelled() &&
         needs.context.result == 'success' &&
         needs.spec.result == 'success' &&
-        needs.generate.result == 'success' &&
-        needs.validate.result == 'success' &&
+        needs.select.result == 'success' &&
         needs.evaluate.result == 'success'
       }}
     runs-on: ubuntu-latest
@@ -893,13 +1720,15 @@ jobs:
       - name: Checkout immutable base without persisted credentials
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ needs.generate.outputs.base_sha }}
+          ref: ${{ needs.select.outputs.base_sha }}
           persist-credentials: false
 
       - name: Preserve trusted factory controllers
         run: |
           cp .factory-scripts/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
           cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -916,14 +1745,15 @@ jobs:
       - name: Download validated candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
-          path: .factory
+          name: codex-selected-${{ github.run_id }}-${{ needs.select.outputs.selected_attempt }}
+          path: .factory/candidate
 
       - name: Apply and recheck validated candidate
         run: |
           set -euo pipefail
-          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
-          git apply --index --binary .factory/change.patch
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
           node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
 
       - name: Translate acceptance criteria into a browser scenario
@@ -961,11 +1791,11 @@ jobs:
 
   scenario_test:
     name: Run behavioral scenario against built application
-    needs: [generate, scenario]
+    needs: [select, scenario]
     if: >-
       ${{
         !cancelled() &&
-        needs.generate.result == 'success' &&
+        needs.select.result == 'success' &&
         needs.scenario.result == 'success' &&
         needs.scenario.outputs.mode == 'browser'
       }}
@@ -979,7 +1809,7 @@ jobs:
       - name: Checkout immutable base without persisted credentials
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ needs.generate.outputs.base_sha }}
+          ref: ${{ needs.select.outputs.base_sha }}
           persist-credentials: false
 
       - name: Install pnpm
@@ -1008,16 +1838,19 @@ jobs:
           cp .factory-scripts/prepare-candidate-dependencies.sh \
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
           cp .factory-scripts/run-scenario.mjs "$RUNNER_TEMP/run-scenario.mjs"
+          cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
 
       - name: Download immutable candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
+          name: codex-selected-${{ github.run_id }}-${{ needs.select.outputs.selected_attempt }}
           path: .factory/candidate
 
       - name: Apply and recheck candidate
         run: |
           set -euo pipefail
+          node "$RUNNER_TEMP/package-candidate.mjs" verify --dir=.factory/candidate
           test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
           git apply --index --binary .factory/candidate/change.patch
 
@@ -1146,12 +1979,11 @@ jobs:
 
   publish:
     name: Publish validated pull request
-    needs: [context, generate, validate, evaluate, scenario, scenario_test]
+    needs: [context, select, evaluate, scenario, scenario_test]
     if: >-
       !cancelled() &&
       needs.context.result == 'success' &&
-      needs.generate.result == 'success' &&
-      needs.validate.result == 'success' &&
+      needs.select.result == 'success' &&
       needs.evaluate.result == 'success' &&
       needs.scenario.result == 'success' &&
       (needs.scenario_test.result == 'success' || needs.scenario_test.result == 'skipped')
@@ -1176,21 +2008,22 @@ jobs:
       - name: Checkout immutable validated base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ needs.generate.outputs.base_sha }}
+          ref: ${{ needs.select.outputs.base_sha }}
           fetch-depth: 0
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Download validated candidate patch
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: codex-candidate-${{ github.run_id }}-${{ needs.generate.outputs.candidate_attempt }}
-          path: .factory
+          name: codex-selected-${{ github.run_id }}-${{ needs.select.outputs.selected_attempt }}
+          path: .factory/candidate
 
       - name: Apply validated patch without executing it
         run: |
           set -euo pipefail
-          test "$(cat .factory/base-sha)" = "$(git rev-parse HEAD)"
-          git apply --index --binary .factory/change.patch
+          node .factory-scripts/package-candidate.mjs verify --dir=.factory/candidate
+          test "$(cat .factory/candidate/base-sha)" = "$(git rev-parse HEAD)"
+          git apply --index --binary .factory/candidate/change.patch
 
       - name: Find an existing pull request from this run
         id: existing_pr
@@ -1199,6 +2032,7 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
           FACTORY_PR_AUTHOR: app/${{ vars.FACTORY_APP_SLUG }}
+          BASE_SHA: ${{ needs.select.outputs.base_sha }}
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
@@ -1225,8 +2059,37 @@ jobs:
               '
           )"
           if [ -n "$url" ]; then
-            echo "url=$url" >> "$GITHUB_OUTPUT"
+            pr_json="$(gh pr view "$url" --repo "$REPO" --json headRefName,headRefOid)"
+            head_ref="$(jq -r .headRefName <<<"$pr_json")"
+            head_sha="$(jq -r .headRefOid <<<"$pr_json")"
+            git fetch --no-tags origin "$head_ref"
+            git diff "$BASE_SHA" "$head_sha" \
+              --binary \
+              --full-index \
+              --no-ext-diff \
+              --no-renames \
+              > "$RUNNER_TEMP/existing-candidate.patch"
+            expected_digest="$(jq -r .patchSha256 .factory/candidate/candidate.json)"
+            actual_digest="$(sha256sum "$RUNNER_TEMP/existing-candidate.patch" | cut -d' ' -f1)"
+            if [ "$(git rev-parse "$head_sha^")" = "$BASE_SHA" ] &&
+               [ "$actual_digest" = "$expected_digest" ]; then
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+            else
+              echo "stale_url=$url" >> "$GITHUB_OUTPUT"
+            fi
           fi
+
+      - name: Close stale pull request from an earlier repair selection
+        if: steps.existing_pr.outputs.stale_url != ''
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          REPO: ${{ github.repository }}
+          STALE_PR_URL: ${{ steps.existing_pr.outputs.stale_url }}
+        run: |
+          set -euo pipefail
+          gh pr close "$STALE_PR_URL" \
+            --repo "$REPO" \
+            --comment "Superseded by a newly validated candidate from a later workflow attempt."
 
       - name: Commit and push validated candidate
         id: candidate
@@ -1252,7 +2115,7 @@ jobs:
         if: steps.existing_pr.outputs.url == ''
         env:
           ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
-          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          BASE_SHA: ${{ needs.select.outputs.base_sha }}
           HEAD_SHA: ${{ steps.candidate.outputs.head_sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
@@ -1294,6 +2157,7 @@ jobs:
           EVALUATION_JSON: ${{ needs.evaluate.outputs.result }}
           SCENARIO_MODE: ${{ needs.scenario.outputs.mode }}
           SCENARIO_EVIDENCE_URL: ${{ needs.scenario_test.outputs.evidence_url }}
+          SELECTED_GENERATION: ${{ needs.select.outputs.generation }}
           CANDIDATE_BRANCH: ${{ steps.candidate.outputs.branch }}
           EXISTING_PR_URL: ${{ steps.existing_pr.outputs.url }}
         run: |
@@ -1315,7 +2179,7 @@ jobs:
             cat <<'EOF'
           ## Summary
           EOF
-            cat .factory/implementation-summary.md
+            cat .factory/candidate/implementation-summary.md
             cat <<'EOF'
 
           ## Codex evaluation
@@ -1334,6 +2198,10 @@ jobs:
             cat <<'EOF'
 
           ## Validation
+          EOF
+            printf -- "- Selected validated repair generation: \`%s\`\n" \
+              "$SELECTED_GENERATION"
+            cat <<'EOF'
           - Candidate dependency fetch and `pnpm audit` (credential-free container)
           - `pnpm run lint` (networkless container)
           - Non-Docker workspace tests from the gate manifest (networkless container)
@@ -1410,3 +2278,332 @@ jobs:
           gh api --method POST "repos/$REPO/pulls/$pr_number/reviews" \
             -f event=APPROVE \
             -f body='Factory candidate passed trusted evaluation — auto-approved by Scheduler App'
+
+  terminal:
+    name: Park terminal pre-PR factory failure
+    needs:
+      [
+        context,
+        triage,
+        spec,
+        generate,
+        validate_0,
+        repair_1,
+        validate_1,
+        repair_2,
+        validate_2,
+        select,
+        evaluate,
+        scenario,
+        scenario_test,
+        publish,
+      ]
+    if: >-
+      ${{
+        always() &&
+        needs.generate.outputs.workflow_rejected != 'true' &&
+        (
+          needs.context.result == 'failure' ||
+          needs.context.result == 'cancelled' ||
+          needs.triage.result == 'failure' ||
+          needs.triage.result == 'cancelled' ||
+          needs.spec.result == 'failure' ||
+          needs.spec.result == 'cancelled' ||
+          needs.generate.result == 'failure' ||
+          needs.generate.result == 'cancelled' ||
+          needs.select.result == 'failure' ||
+          needs.select.result == 'cancelled' ||
+          needs.evaluate.result == 'failure' ||
+          needs.evaluate.result == 'cancelled' ||
+          needs.scenario.result == 'failure' ||
+          needs.scenario.result == 'cancelled' ||
+          needs.scenario_test.result == 'failure' ||
+          needs.scenario_test.result == 'cancelled' ||
+          needs.publish.result == 'failure' ||
+          needs.publish.result == 'cancelled' ||
+          (
+            needs.generate.result == 'success' &&
+            needs.select.result != 'success' &&
+            (
+              needs.validate_0.result == 'failure' ||
+              needs.validate_0.result == 'cancelled' ||
+              needs.repair_1.result == 'failure' ||
+              needs.repair_1.result == 'cancelled' ||
+              needs.validate_1.result == 'failure' ||
+              needs.validate_1.result == 'cancelled' ||
+              needs.repair_2.result == 'failure' ||
+              needs.repair_2.result == 'cancelled' ||
+              needs.validate_2.result == 'failure' ||
+              needs.validate_2.result == 'cancelled'
+            )
+          )
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Checkout trusted terminal controls
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Preserve trusted terminal report controller
+        run: |
+          cp .factory-scripts/terminal-report.mjs "$RUNNER_TEMP/terminal-report.mjs"
+          cp .factory-scripts/validation-report.mjs "$RUNNER_TEMP/validation-report.mjs"
+
+      - name: Check for an existing pull request from this run
+        id: preexisting_pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number || github.event.issue.number || inputs.issue_number }}
+          FACTORY_PR_AUTHOR: app/${{ vars.FACTORY_APP_SLUG }}
+        run: |
+          set -euo pipefail
+          branch_prefix="codex/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}-"
+          matching="$(
+            gh pr list --repo "$REPO" --state all --limit 1000 \
+              --json headRefName,state,mergedAt,author,isCrossRepository,headRepository |
+              jq \
+                --arg prefix "$branch_prefix" \
+                --arg author "$FACTORY_PR_AUTHOR" \
+                --arg repo "$REPO" '
+                [
+                  .[] |
+                  select(
+                    (.headRefName | startswith($prefix)) and
+                    ((.headRefName | ltrimstr($prefix)) | test("^[1-9][0-9]*$")) and
+                    .author.login == $author and
+                    .isCrossRepository == false and
+                    .headRepository.nameWithOwner == $repo and
+                    (.state == "OPEN" or .mergedAt != null)
+                  )
+                ] |
+                length
+              '
+          )"
+          has_pr=false
+          if [ "$matching" -gt 0 ]; then
+            has_pr=true
+          fi
+          echo "has_pr=$has_pr" >> "$GITHUB_OUTPUT"
+
+      - name: Download available validation evidence
+        if: steps.preexisting_pr.outputs.has_pr != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p .factory/reports
+          gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            > "$RUNNER_TEMP/artifacts.json"
+          for identity in \
+            "0:${{ needs.validate_0.outputs.report_attempt }}" \
+            "1:${{ needs.validate_1.outputs.report_attempt }}" \
+            "2:${{ needs.validate_2.outputs.report_attempt }}"; do
+            generation="${identity%%:*}"
+            attempt="${identity#*:}"
+            if [ -z "$attempt" ]; then
+              continue
+            fi
+            name="codex-validation-${GITHUB_RUN_ID}-${attempt}-g${generation}"
+            if jq -e --arg name "$name" \
+              'any(.artifacts[]; .name == $name and (.expired | not))' \
+              "$RUNNER_TEMP/artifacts.json" > /dev/null; then
+              gh run download "$GITHUB_RUN_ID" \
+                --repo "$REPO" \
+                --name "$name" \
+                --dir ".factory/reports/g${generation}"
+            fi
+          done
+
+      - name: Create bounded terminal attestation
+        id: terminal_report
+        if: >-
+          ${{
+            always() &&
+            steps.preexisting_pr.outcome == 'success' &&
+            steps.preexisting_pr.outputs.has_pr != 'true'
+          }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number || github.event.issue.number || inputs.issue_number }}
+          BASE_SHA: ${{ needs.generate.outputs.base_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          conclusion=missing-artifact
+          failed_gate=missing-artifact
+          if [ "${{ needs.context.result }}" = "failure" ] ||
+             [ "${{ needs.context.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=context
+          elif [ "${{ needs.triage.result }}" = "failure" ] ||
+               [ "${{ needs.triage.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=triage
+          elif [ "${{ needs.spec.result }}" = "failure" ] ||
+               [ "${{ needs.spec.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=spec
+          elif [ "${{ needs.generate.result }}" = "failure" ] ||
+               [ "${{ needs.generate.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=generate
+          elif [ "${{ needs.select.result }}" = "failure" ] ||
+               [ "${{ needs.select.result }}" = "cancelled" ]; then
+            conclusion=missing-artifact
+            failed_gate=candidate-selection
+          elif [ "${{ needs.evaluate.result }}" = "failure" ] ||
+               [ "${{ needs.evaluate.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=evaluate
+          elif [ "${{ needs.scenario.result }}" = "failure" ] ||
+               [ "${{ needs.scenario.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=scenario
+          elif [ "${{ needs.scenario_test.result }}" = "failure" ] ||
+               [ "${{ needs.scenario_test.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=scenario-test
+          elif [ "${{ needs.publish.result }}" = "failure" ] ||
+               [ "${{ needs.publish.result }}" = "cancelled" ]; then
+            conclusion=infrastructure
+            failed_gate=publish
+          elif [ "${{ needs.repair_1.result }}" = "failure" ] ||
+               [ "${{ needs.repair_1.result }}" = "cancelled" ]; then
+            conclusion=repair-failed
+            failed_gate=repair-generation-1
+          elif [ "${{ needs.repair_2.result }}" = "failure" ] ||
+               [ "${{ needs.repair_2.result }}" = "cancelled" ]; then
+            conclusion=repair-failed
+            failed_gate=repair-generation-2
+          elif [ "${{ needs.validate_2.result }}" = "failure" ] ||
+               [ "${{ needs.validate_2.result }}" = "cancelled" ]; then
+            conclusion=exhausted
+            failed_gate="${{ needs.validate_2.outputs.failed_gate }}"
+          elif [ "${{ needs.validate_1.result }}" = "failure" ] ||
+               [ "${{ needs.validate_1.result }}" = "cancelled" ]; then
+            conclusion=non-repairable
+            failed_gate="${{ needs.validate_1.outputs.failed_gate }}"
+          elif [ "${{ needs.validate_0.result }}" = "failure" ] ||
+               [ "${{ needs.validate_0.result }}" = "cancelled" ]; then
+            conclusion=non-repairable
+            failed_gate="${{ needs.validate_0.outputs.failed_gate }}"
+          fi
+          if [ "$failed_gate" = "missing-artifact" ] ||
+             [ "${{ needs.validate_0.outputs.failure_category }}" = "infrastructure" ] ||
+             [ "${{ needs.validate_1.outputs.failure_category }}" = "infrastructure" ] ||
+             [ "${{ needs.validate_2.outputs.failure_category }}" = "infrastructure" ]; then
+            conclusion=infrastructure
+          fi
+          if [ -z "$failed_gate" ]; then
+            conclusion=infrastructure
+            failed_gate=cancelled-stage
+          fi
+          shopt -s globstar nullglob
+          report_files=(.factory/reports/**/validation-report.json)
+          failed_reports=0
+          for report_file in "${report_files[@]}"; do
+            if jq -e '.failedGate != null' "$report_file" > /dev/null; then
+              failed_reports="$((failed_reports + 1))"
+            fi
+          done
+          if [ "$conclusion" = "exhausted" ] && [ "$failed_reports" -ne 3 ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-report-chain
+          fi
+          if [ "$conclusion" = "repair-failed" ] && [ "$failed_reports" -eq 0 ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-report
+          fi
+          gh api "repos/$REPO/issues/$ISSUE_NUMBER" > "$RUNNER_TEMP/issue.json"
+          dispatch_token="$(
+            jq -r '
+              try (
+                (.body // "") |
+                capture("<!-- sprint-001-dispatch:(?<token>[A-Za-z0-9._:-]+) -->").token
+              ) catch ""
+            ' "$RUNNER_TEMP/issue.json"
+          )"
+          workflow_blob="$(
+            gh api \
+              "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$BASE_SHA" \
+              --jq .sha
+          )"
+          node "$RUNNER_TEMP/terminal-report.mjs" \
+            --out=.factory/terminal-report.json \
+            --repository="$REPO" \
+            --issue="$ISSUE_NUMBER" \
+            --dispatch-token="$dispatch_token" \
+            --run="$GITHUB_RUN_ID" \
+            --attempt="$GITHUB_RUN_ATTEMPT" \
+            --workflow-sha="$workflow_blob" \
+            --base="$BASE_SHA" \
+            --conclusion="$conclusion" \
+            --failed-gate="$failed_gate" \
+            --reports=.factory/reports
+          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
+          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+          echo "attempts=$(jq '.attempts | length' .factory/terminal-report.json)" \
+            >> "$GITHUB_OUTPUT"
+
+      - name: Upload terminal attestation
+        id: terminal_artifact
+        if: steps.preexisting_pr.outputs.has_pr != 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-terminal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .factory/terminal-report.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
+
+      - name: Park issue with terminal evidence
+        if: steps.preexisting_pr.outputs.has_pr != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number || github.event.issue.number || inputs.issue_number }}
+          CONCLUSION: ${{ steps.terminal_report.outputs.conclusion }}
+          FAILED_GATE: ${{ steps.terminal_report.outputs.failed_gate }}
+          ATTEMPTS: ${{ steps.terminal_report.outputs.attempts }}
+          ARTIFACT_URL: ${{ steps.terminal_artifact.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          gh label create "factory:wait" --repo "$REPO" --color "FBCA04" \
+            --description "Parked for human review" --force
+          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+          for old_label in \
+            "factory:ready" \
+            "factory:needs-info" \
+            "factory:approve" \
+            "factory:pr-open"; do
+            if jq -e --arg label "$old_label" \
+              'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "$old_label"
+            fi
+          done
+          if ! jq -e 'any(.labels[]; .name == "factory:wait")' \
+            <<<"$labels_json" > /dev/null; then
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "factory:wait"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$(cat <<EOF
+          Factory self-repair stopped safely before branch or pull-request creation.
+
+          - Conclusion: \`$CONCLUSION\`
+          - Failed gate: \`$FAILED_GATE\`
+          - Candidate generations attempted: \`$ATTEMPTS\`
+          - Trusted terminal evidence: $ARTIFACT_URL
+
+          The issue is parked at \`factory:wait\`. Exhausted runs are not redispatched automatically.
+          EOF
+          )"
