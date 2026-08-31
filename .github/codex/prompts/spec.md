@@ -19,6 +19,8 @@ Produce the spec that reflects the latest state of that conversation. Each run f
 Before writing the spec, inspect the repository as much as needed and consult its documentation — `README.md`, `AGENTS.md`, `docs/` (if present), contributing guides, and the relevant source under `src/`. Ground every decision in what actually exists:
 
 - Prefer existing patterns, utilities, and file locations over inventing new ones.
+- `scripts/gate-manifest.json` and `tests/workspace/pristine-gates.test.ts` are a locked pair. A specification may add a gate only when acceptance criteria require that exact gate name, and the implementation plan must update both files. `check:scope` already exists; do not invent `contracts:check` as a synonym.
+- Do not plan edits under `.github/workflows/`. Those files require a human pull request.
 - List the concrete files, directories, or doc sections you relied on in `references`.
 - List the files or areas you expect an implementer to change in `affected_areas`.
 
