@@ -26,6 +26,7 @@ const COMPLETE_EVIDENCE = [
   'mergedDefaultBranchSha',
   'defaultBranchContainsMerge',
   'factoryAttestation',
+  'factoryWorkflowSha',
   'validateCheck',
 ];
 const allowedTransitions = new Map([
@@ -340,7 +341,10 @@ export function reconcile(state, evidenceByTask, trust) {
     if (!ACTIVE_STATUSES.has(record.status)) continue;
     const evidence = evidenceByTask[id];
     if (!evidence) continue;
-    if (evidence.terminalFailure === true || (evidence.pr?.closed && !evidence.pr?.merged)) {
+    if (
+      terminalFailureEvidence(record, evidence, trust) ||
+      (evidence.pr?.closed && !evidence.pr?.merged)
+    ) {
       transitions.push({ id, from: record.status, to: 'failed' });
       record.status = 'failed';
       continue;
@@ -359,6 +363,33 @@ export function reconcile(state, evidenceByTask, trust) {
   return { state: next, transitions };
 }
 
+export function terminalFailureEvidence(record, evidence, trust) {
+  const report = evidence?.terminalReport;
+  const reservation = record?.dispatchReservation;
+  const verification = evidence?.terminalVerification;
+  return (
+    evidence?.terminalFailure === true &&
+    report?.terminalFailure === true &&
+    report.version === 1 &&
+    report.dispatchToken === reservation?.token &&
+    evidence.token === reservation?.token &&
+    evidence.issue?.token === reservation?.token &&
+    report.issueNumber === evidence.issue.number &&
+    report.factoryWorkflowPath === '.github/workflows/codex-factory.yml' &&
+    verification?.runPath === report.factoryWorkflowPath &&
+    ['failure', 'cancelled'].includes(verification?.runConclusion) &&
+    verification?.workflowSha === report.factoryWorkflowSha &&
+    trust?.factoryWorkflowSha === report.factoryWorkflowSha &&
+    verification?.runHeadSha === report.candidateBaseSha &&
+    String(report.factoryRun) === String(evidence.factoryRun) &&
+    Number(report.factoryAttempt) === Number(evidence.factoryAttempt) &&
+    ['non-repairable', 'exhausted', 'repair-failed', 'missing-artifact', 'infrastructure'].includes(
+      report.conclusion,
+    ) &&
+    GIT_SHA.test(report.candidateBaseSha)
+  );
+}
+
 export function completeEvidence(record, evidence, trust) {
   if (!evidence || !COMPLETE_EVIDENCE.every((key) => evidence[key] != null)) return false;
   const reservation = record.dispatchReservation;
@@ -370,12 +401,16 @@ export function completeEvidence(record, evidence, trust) {
     evidence.defaultBranchContainsMerge === true &&
     evidence.pr.sameRepository === true &&
     evidence.pr.author === `${trust.factoryAppSlug}[bot]` &&
+    Array.isArray(evidence.pr.mergeParents) &&
+    evidence.pr.mergeParents.length === 2 &&
+    evidence.pr.mergeParents[1] === evidence.pr.headSha &&
     evidence.branch ===
       `codex/issue-${evidence.issue.number}-${evidence.factoryRun}-${evidence.factoryAttempt}` &&
     evidence.factoryAttestation.issue === evidence.issue.number &&
     String(evidence.factoryAttestation.run) === String(evidence.factoryRun) &&
     String(evidence.factoryAttestation.attempt) === String(evidence.factoryAttempt) &&
     evidence.factoryAttestation.head === evidence.pr.headSha &&
+    evidence.factoryWorkflowSha === trust.factoryWorkflowSha &&
     evidence.validateCheck.conclusion === 'success' &&
     evidence.validateCheck.appId === trust.validationAppId &&
     evidence.validateCheck.workflowPath === '.github/workflows/pr-validation.yml' &&

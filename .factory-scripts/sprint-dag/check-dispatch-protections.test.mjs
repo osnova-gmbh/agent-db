@@ -44,7 +44,12 @@ function fixture() {
     };
   };
   return {
-    repository: { default_branch: 'main', allow_merge_commit: true },
+    repository: {
+      default_branch: 'main',
+      allow_merge_commit: true,
+      allow_squash_merge: false,
+      allow_rebase_merge: false,
+    },
     protection: {
       required_pull_request_reviews: {
         required_approving_review_count: 1,
@@ -192,6 +197,8 @@ const failures = [
   ['force push', (v) => (v.protection.allow_force_pushes.enabled = true)],
   ['deletion', (v) => (v.protection.allow_deletions.enabled = true)],
   ['linear history', (v) => (v.protection.required_linear_history.enabled = true)],
+  ['squash merge', (v) => (v.repository.allow_squash_merge = true)],
+  ['rebase merge', (v) => (v.repository.allow_rebase_merge = true)],
   [
     'context-only',
     (v) => {

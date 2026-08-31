@@ -6,9 +6,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson } from './scheduler.mjs';
 import { PATHS, ROOT_DIR } from './config.mjs';
+import { FACTORY_WORKFLOW_PATH, validateTerminalReport } from '../terminal-report.mjs';
 
 const ACTIVE = new Set(['dispatched', 'in_progress']);
 const VALIDATION_WORKFLOW = '.github/workflows/pr-validation.yml';
+const TERMINAL_ARTIFACT = /^codex-terminal-([1-9][0-9]*)-([1-9][0-9]*)$/;
 
 function invariant(condition, message) {
   if (!condition) throw new Error(message);
@@ -49,24 +51,105 @@ async function validationEvidence(client, repository, headSha, validationAppId) 
   return null;
 }
 
+export async function terminalArtifacts(client, repository, maxPages = 10) {
+  const artifacts = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const response = await client(
+      `/repos/${repository}/actions/artifacts?per_page=100&page=${page}`,
+    );
+    const current = response.artifacts ?? [];
+    artifacts.push(
+      ...current.filter(
+        (artifact) => !artifact.expired && TERMINAL_ARTIFACT.test(String(artifact.name)),
+      ),
+    );
+    if (current.length < 100) break;
+  }
+  return artifacts;
+}
+
+async function terminalFailureEvidence({
+  client,
+  repository,
+  issue,
+  token,
+  artifacts,
+  loadTerminalAttestation,
+  defaultBranch,
+  expectedFactoryWorkflowSha,
+}) {
+  for (const artifact of artifacts) {
+    const identity = String(artifact.name).match(TERMINAL_ARTIFACT);
+    if (!identity) continue;
+    let report;
+    try {
+      report = await loadTerminalAttestation(identity[1], identity[2]);
+      validateTerminalReport(report);
+    } catch {
+      continue;
+    }
+    if (report.issueNumber !== issue.number || report.dispatchToken !== token) continue;
+    const run = await client(
+      `/repos/${repository}/actions/runs/${identity[1]}/attempts/${identity[2]}`,
+    );
+    if (
+      String(artifact.workflow_run?.id) !== identity[1] ||
+      run.path !== FACTORY_WORKFLOW_PATH ||
+      !['failure', 'cancelled'].includes(run.conclusion) ||
+      Number(run.run_attempt) !== Number(identity[2]) ||
+      run.head_branch !== defaultBranch ||
+      report.repository !== repository ||
+      report.factoryRun !== identity[1] ||
+      report.factoryAttempt !== Number(identity[2]) ||
+      report.candidateBaseSha !== run.head_sha
+    ) {
+      continue;
+    }
+    const workflow = await client(
+      `/repos/${repository}/contents/${FACTORY_WORKFLOW_PATH}?ref=${run.head_sha}`,
+    );
+    if (report.factoryWorkflowSha !== workflow.sha || workflow.sha !== expectedFactoryWorkflowSha)
+      continue;
+    return {
+      terminalFailure: true,
+      factoryRun: identity[1],
+      factoryAttempt: Number(identity[2]),
+      terminalReport: report,
+      terminalVerification: {
+        runPath: run.path,
+        runConclusion: run.conclusion,
+        runHeadSha: run.head_sha,
+        workflowSha: workflow.sha,
+      },
+    };
+  }
+  return null;
+}
+
 export async function collectCompletionEvidence({
   repository,
   state,
   client,
   graphql,
   loadAttestation,
+  loadTerminalAttestation,
   factoryAppSlug,
   validationAppId,
 }) {
   const [owner, name] = repository.split('/');
   invariant(owner && name, 'repository must be owner/name');
   const repositoryInfo = await client(`/repos/${repository}`);
-  const [defaultCommit, currentValidationWorkflow] = await Promise.all([
-    client(`/repos/${repository}/commits/${repositoryInfo.default_branch}`),
-    client(
-      `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${repositoryInfo.default_branch}`,
-    ),
-  ]);
+  const [defaultCommit, currentValidationWorkflow, currentFactoryWorkflow, terminal] =
+    await Promise.all([
+      client(`/repos/${repository}/commits/${repositoryInfo.default_branch}`),
+      client(
+        `/repos/${repository}/contents/${VALIDATION_WORKFLOW}?ref=${repositoryInfo.default_branch}`,
+      ),
+      client(
+        `/repos/${repository}/contents/${FACTORY_WORKFLOW_PATH}?ref=${repositoryInfo.default_branch}`,
+      ),
+      loadTerminalAttestation ? terminalArtifacts(client, repository) : Promise.resolve([]),
+    ]);
   const evidenceByTask = {};
 
   for (const [taskId, record] of Object.entries(state.tasks ?? {})) {
@@ -105,7 +188,12 @@ export async function collectCompletionEvidence({
     const pulls = await Promise.all(
       prNumbers.map((number) => client(`/repos/${repository}/pulls/${number}`)),
     );
-    const matching = pulls.filter((pull) => parseFactoryBranch(pull.head?.ref, issue.number));
+    const matching = pulls.filter(
+      (pull) =>
+        parseFactoryBranch(pull.head?.ref, issue.number) &&
+        pull.user?.login === `${factoryAppSlug}[bot]` &&
+        pull.head?.repo?.full_name === repository,
+    );
     invariant(matching.length <= 1, `${taskId} has multiple factory pull requests`);
 
     const base = {
@@ -115,7 +203,19 @@ export async function collectCompletionEvidence({
       started: true,
     };
     if (matching.length === 0) {
-      evidenceByTask[taskId] = base;
+      const failure = loadTerminalAttestation
+        ? await terminalFailureEvidence({
+            client,
+            repository,
+            issue,
+            token,
+            artifacts: terminal,
+            loadTerminalAttestation,
+            defaultBranch: repositoryInfo.default_branch,
+            expectedFactoryWorkflowSha: currentFactoryWorkflow.sha,
+          })
+        : null;
+      evidenceByTask[taskId] = failure ? { ...base, ...failure } : base;
       continue;
     }
     const pull = matching[0];
@@ -128,13 +228,20 @@ export async function collectCompletionEvidence({
     }
 
     const identity = parseFactoryBranch(pull.head.ref, issue.number);
-    const [factoryAttestation, validateCheck, defaultBranchComparison] = await Promise.all([
-      loadAttestation(identity.run, identity.attempt),
-      validationEvidence(client, repository, pull.head.sha, validationAppId),
-      pull.merge_commit_sha
-        ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
-        : Promise.resolve(null),
-    ]);
+    const [factoryAttestation, validateCheck, defaultBranchComparison, mergeCommit] =
+      await Promise.all([
+        loadAttestation(identity.run, identity.attempt),
+        validationEvidence(client, repository, pull.head.sha, validationAppId),
+        pull.merge_commit_sha
+          ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
+          : Promise.resolve(null),
+        pull.merge_commit_sha
+          ? client(`/repos/${repository}/commits/${pull.merge_commit_sha}`)
+          : Promise.resolve(null),
+      ]);
+    const attestedFactoryWorkflow = await client(
+      `/repos/${repository}/contents/${FACTORY_WORKFLOW_PATH}?ref=${factoryAttestation.workflow}`,
+    );
     invariant(validateCheck, `${taskId} merged pull request lacks trusted validation`);
     evidenceByTask[taskId] = {
       ...base,
@@ -147,12 +254,14 @@ export async function collectCompletionEvidence({
         author: pull.user?.login,
         headSha: pull.head.sha,
         mergeCommitSha: pull.merge_commit_sha,
+        mergeParents: (mergeCommit?.parents ?? []).map((parent) => parent.sha),
         number: pull.number,
         url: pull.html_url,
       },
       mergedDefaultBranchSha: defaultCommit.sha,
       defaultBranchContainsMerge: ['ahead', 'identical'].includes(defaultBranchComparison?.status),
       factoryAttestation,
+      factoryWorkflowSha: attestedFactoryWorkflow.sha,
       validateCheck,
     };
   }
@@ -163,6 +272,7 @@ export async function collectCompletionEvidence({
       factoryAppSlug,
       validationAppId: Number(validationAppId),
       validationWorkflowSha: currentValidationWorkflow.sha,
+      factoryWorkflowSha: currentFactoryWorkflow.sha,
     },
   };
 }
@@ -231,6 +341,35 @@ export function createAttestationLoader(token, repository) {
   };
 }
 
+export function createTerminalAttestationLoader(token, repository) {
+  return async (run, attempt) => {
+    const directory = await mkdtemp(join(tmpdir(), 'factory-terminal-'));
+    try {
+      execFileSync(
+        'gh',
+        [
+          'run',
+          'download',
+          String(run),
+          '--repo',
+          repository,
+          '--name',
+          `codex-terminal-${run}-${attempt}`,
+          '--dir',
+          directory,
+        ],
+        {
+          env: { ...process.env, GH_TOKEN: token },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      );
+      return JSON.parse(await readFile(join(directory, 'terminal-report.json'), 'utf8'));
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  };
+}
+
 function opt(name) {
   const prefix = `--${name}=`;
   return process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length);
@@ -249,6 +388,7 @@ async function main() {
     client: createGithubClient(token),
     graphql: createGraphqlClient(token),
     loadAttestation: createAttestationLoader(token, repository),
+    loadTerminalAttestation: createTerminalAttestationLoader(token, repository),
     factoryAppSlug,
     validationAppId,
   });

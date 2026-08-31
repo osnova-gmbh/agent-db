@@ -58,6 +58,10 @@ jobs:
             "$RUNNER_TEMP/prepare-candidate-dependencies.sh"
           cp "$control_dir/run-isolated-validation.sh" \
             "$RUNNER_TEMP/run-isolated-validation.sh"
+          if [ -f "$control_dir/validation-report.mjs" ]; then
+            cp "$control_dir/validation-report.mjs" \
+              "$RUNNER_TEMP/validation-report.mjs"
+          fi
           cp docs/sprints/001-agent-db-canonical-implementation/state.json \
             "$RUNNER_TEMP/sprint-001-state-before.json" 2>/dev/null || true
 
@@ -168,6 +172,17 @@ jobs:
               .head_branch == $branch
             ' <<<"$run_json" > /dev/null
           workflow_sha="$(jq -r '.head_sha' <<<"$run_json")"
+          run_workflow_blob="$(
+            gh api \
+              "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$workflow_sha" \
+              --jq .sha
+          )"
+          current_workflow_blob="$(
+            gh api \
+              "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$DEFAULT_BRANCH" \
+              --jq .sha
+          )"
+          test "$run_workflow_blob" = "$current_workflow_blob"
           jq -e \
             --argjson issue "$ISSUE_NUMBER" \
             --arg run "$RUN_ID" \
@@ -289,6 +304,12 @@ jobs:
         if: steps.provenance.outputs.factory == 'true'
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+          VALIDATION_REPORT_HELPER: ${{ runner.temp }}/validation-report.mjs
+          VALIDATION_REPORT_PATH: ${{ github.workspace }}/.factory/pr-validation-report.json
+          VALIDATION_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VALIDATION_PATCH_PATH: ${{ github.workspace }}/.factory/change.patch
+          VALIDATION_GENERATION: '0'
+          VALIDATION_CANDIDATE_KIND: initial
         run: |
           set -euo pipefail
           bash "$RUNNER_TEMP/run-isolated-validation.sh"
@@ -297,6 +318,12 @@ jobs:
         if: steps.provenance.outputs.factory != 'true' && steps.provenance.outputs.scheduler != 'true'
         env:
           VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+          VALIDATION_REPORT_HELPER: ${{ runner.temp }}/validation-report.mjs
+          VALIDATION_REPORT_PATH: ${{ github.workspace }}/.factory/pr-validation-report.json
+          VALIDATION_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VALIDATION_PATCH_PATH: ${{ github.workspace }}/.factory/change.patch
+          VALIDATION_GENERATION: '0'
+          VALIDATION_CANDIDATE_KIND: initial
         run: |
           set -euo pipefail
           bash "$RUNNER_TEMP/run-isolated-validation.sh"

@@ -31,6 +31,17 @@ test('patch parser reports added and modified workflow files', () => {
   assert.deepEqual(workflowPathsInPatch(patch), ['.github/workflows/ci.yml']);
 });
 
+test('patch parser rejects Git C-quoted workflow paths', () => {
+  const patch = [
+    'diff --git "a/.github/workflows/ci name.yml" "b/.github/workflows/ci name.yml"',
+    '--- "a/.github/workflows/ci name.yml"',
+    '+++ "b/.github/workflows/ci name.yml"',
+    'diff --git "a/.github/workflows/\\344\\270\\255.yml" "b/.github/workflows/\\344\\270\\255.yml"',
+  ].join('\n');
+  assert.deepEqual(workflowPathsInPatch(patch), ['.github/workflows/<quoted-path>']);
+  assert.throws(() => assertNoWorkflowPatch(patch), /workflow files/);
+});
+
 test('assertNoWorkflowPatch allows product-only patches and rejects workflow edits', () => {
   const product = [
     'diff --git a/packages/db-core/src/index.ts b/packages/db-core/src/index.ts',

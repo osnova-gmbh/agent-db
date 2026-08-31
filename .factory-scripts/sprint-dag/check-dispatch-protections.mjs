@@ -135,7 +135,9 @@ function validateApp(app, expected, variables) {
 export function validateDispatchProtections(snapshot) {
   const repo = snapshot.repository;
   invariant(repo?.default_branch, 'default branch is unavailable');
-  invariant(repo.allow_merge_commit !== false, 'merge commits must remain available');
+  invariant(repo.allow_merge_commit === true, 'merge commits must remain available');
+  invariant(repo.allow_squash_merge === false, 'squash merges must be disabled');
+  invariant(repo.allow_rebase_merge === false, 'rebase merges must be disabled');
   const p = snapshot.protection;
   invariant(p, 'default branch protection is unavailable');
   const reviews = p.required_pull_request_reviews;
