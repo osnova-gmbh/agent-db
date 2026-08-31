@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       'tests/workspace/antisuppression.test.ts',
+      'tests/workspace/compose-host-ports.test.ts',
       'tests/workspace/gate-manifest.test.ts',
       'tests/workspace/import-smoke.test.ts',
       'tests/workspace/literate-readme.test.ts',

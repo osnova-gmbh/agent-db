@@ -98,6 +98,8 @@ test('a bounded specification stage sits between triage and implementation', () 
   assert.match(workflow, /Specify with Codex[\s\S]+?permission-profile: ['"]:read-only['"]/);
   assert.match(prompt, /README\.md/);
   assert.match(prompt, /references/);
+  assert.match(prompt, /locked pair/);
+  assert.match(prompt, /\.github\/workflows\//);
   for (const consumer of [
     '.github/codex/prompts/implement.md',
     '.github/codex/prompts/evaluate.md',
@@ -133,6 +135,36 @@ test('implementation prompt requires a real product diff including manifests', (
   assert.match(prompt, /workspace dependency, lockfile/);
   assert.match(prompt, /Leave a real git diff/);
   assert.match(prompt, /Product tests belong with the product code they cover/);
+  assert.match(prompt, /scripts\/gate-manifest\.json/);
+  assert.match(prompt, /pristine-gates\.test\.ts/);
+  assert.match(prompt, /locked pair/);
+  assert.match(prompt, /contracts:check/);
+});
+
+test('generate rejects workflow-file patches and parks the issue without workflows permission', () => {
+  const workflow = read('.github/workflows/codex-factory.yml');
+  const generate = workflow.slice(
+    workflow.indexOf('  generate:'),
+    workflow.indexOf('  park_workflow_ticket:'),
+  );
+  const park = workflow.slice(
+    workflow.indexOf('  park_workflow_ticket:'),
+    workflow.indexOf('  validate:'),
+  );
+
+  assert.match(generate, /reject-workflow-patch\.mjs/);
+  assert.match(
+    generate,
+    /node "\$RUNNER_TEMP\/reject-workflow-patch\.mjs" \.factory\/change\.patch/,
+  );
+  assert.match(generate, /workflow_rejected=true/);
+  assert.match(generate, /permissions:\s+contents: read\s+issues: read/);
+  assert.doesNotMatch(generate, /^\s+workflows:/m);
+  assert.doesNotMatch(generate, /issues: write/);
+  assert.match(park, /if: always\(\) && needs\.generate\.outputs\.workflow_rejected == 'true'/);
+  assert.match(park, /issues: write/);
+  assert.match(park, /add-label "factory:wait"/);
+  assert.match(park, /Factory App cannot push workflow files/);
 });
 
 test('factory formats changed files and validates formatting before publication', () => {
@@ -165,6 +197,10 @@ test('factory formats changed files and validates formatting before publication'
   assert.match(generate, /--ignore-path "\$trusted_ignore"/);
   assert.match(generate, /--no-editorconfig/);
   assert.match(validator, /corepack pnpm run format:check/);
+  assert.match(validator, /corepack pnpm run check:scope/);
+  assert.match(validator, /corepack pnpm run check:roles/);
+  assert.match(validator, /corepack pnpm run check:normative/);
+  assert.match(validator, /corepack pnpm run check:antisuppression/);
   assert.match(prompt, /trusted base formatter/);
 });
 
@@ -176,6 +212,8 @@ test('Codex evaluation has a prompt and a bounded structured output', () => {
   assert.match(workflow, /prompt-file: \.github\/codex\/prompts\/evaluate\.md/);
   assert.match(workflow, /output-schema-file: \.github\/codex\/schemas\/evaluation\.schema\.json/);
   assert.match(prompt, /This evaluation is advisory/);
+  assert.match(prompt, /locked pair/);
+  assert.match(prompt, /contracts:check/);
   assert.deepEqual(schema.properties.verdict.enum, ['pass', 'needs-human']);
   assert.equal(schema.properties.findings.maxItems, 5);
   assert.ok(schema.properties.findings.items.required.includes('path'));

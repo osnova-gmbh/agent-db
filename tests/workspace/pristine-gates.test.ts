@@ -83,6 +83,7 @@ describe('pristine gate contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const sources = [
       'tests/workspace/compose-postgres.test.ts',
+      'tests/workspace/compose-host-ports.test.ts',
       'tests/workspace/pgboss-spike.test.ts',
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/static-gates.test.ts',

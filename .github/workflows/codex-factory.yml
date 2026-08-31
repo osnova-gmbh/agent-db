@@ -555,6 +555,7 @@ jobs:
     outputs:
       base_sha: ${{ steps.patch.outputs.base_sha }}
       candidate_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+      workflow_rejected: ${{ steps.patch.outputs.workflow_rejected }}
     steps:
       - name: Checkout immutable base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -583,7 +584,9 @@ jobs:
           cp .prettierignore "$RUNNER_TEMP/prettierignore"
 
       - name: Preserve trusted factory controllers
-        run: cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+        run: |
+          cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
+          cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -671,6 +674,12 @@ jobs:
             echo "::error::Codex completed without producing a patch"
             exit 1
           fi
+          echo "workflow_rejected=false" >> "$GITHUB_OUTPUT"
+          if ! node "$RUNNER_TEMP/reject-workflow-patch.mjs" .factory/change.patch; then
+            echo "workflow_rejected=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Factory candidates must not change GitHub workflow files; park this ticket for a human pull request"
+            exit 1
+          fi
           base_sha="$(git rev-parse HEAD)"
           printf '%s\n' "$base_sha" > .factory/base-sha
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
@@ -690,6 +699,42 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
+
+  park_workflow_ticket:
+    name: Park ticket that edited workflows
+    needs: [context, generate]
+    if: always() && needs.generate.outputs.workflow_rejected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Label and comment for human workflow change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          gh label create "factory:wait" --repo "$REPO" --color "FBCA04" \
+            --description "Parked for human review" --force
+          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
+          for old_label in "factory:ready" "factory:needs-info" "factory:approve"; do
+            if jq -e --arg label "$old_label" \
+              'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "$old_label"
+            fi
+          done
+          if ! jq -e 'any(.labels[]; .name == "factory:wait")' \
+            <<<"$labels_json" > /dev/null; then
+            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "factory:wait"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$(cat <<'EOF'
+          This factory run produced a patch that edits `.github/workflows/`. The Factory App cannot push workflow files, and that permission will not be granted.
+
+          Parked for a human pull request. Remove `factory:wait` only after a maintainer lands the workflow change outside the factory.
+          EOF
+          )"
 
   validate:
     name: Validate candidate without write credentials
