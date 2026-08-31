@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "0a1007c9ccb4324acdb508faaf8c1758c9213f9c",
-  "updateCommit": "789ef5b6cd92863762e4d3a94246d5270b23bd61",
+  "baseCommit": "789ef5b6cd92863762e4d3a94246d5270b23bd61",
+  "updateCommit": "10c5f64e09ecf7b9ddacd3514d14eb7179073a78",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -301,7 +301,7 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "a7ed61bc-348e-49ac-bef7-9a6ed40433ac",
         "taskId": "A-084",
