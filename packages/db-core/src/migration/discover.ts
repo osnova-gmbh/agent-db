@@ -6,6 +6,7 @@ import { MigrationInputError } from './errors.js';
 export const MIGRATION_FILENAME = /^(?<seq>\d{6})__(?<slug>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$/;
 
 export const CORE_MIGRATIONS_REL = 'migrations/core';
+const RESERVED_CORE_SEQUENCES = new Set([3, 4]);
 
 export type DiscoveredMigration = {
   identity: string;
@@ -82,9 +83,12 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
     });
   }
   discovered.sort((a, b) => a.sequence - b.sequence || a.filename.localeCompare(b.filename));
+  let expected = 1;
   for (let i = 0; i < discovered.length; i += 1) {
-    const expected = i + 1;
     const row = discovered[i];
+    while (row && expected < row.sequence && RESERVED_CORE_SEQUENCES.has(expected)) {
+      expected += 1;
+    }
     if (!row || row.sequence !== expected) {
       throw new MigrationInputError(
         'SEQUENCE',
@@ -95,6 +99,7 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
         },
       );
     }
+    expected += 1;
   }
   return discovered;
 }

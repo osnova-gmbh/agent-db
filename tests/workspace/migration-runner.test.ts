@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -114,32 +114,83 @@ describe('core migration runner', () => {
 
       const root = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+        '000002__ledger.sql': await readFile(
+          join(repoRoot, 'migrations/core/000005__schema_migrations.sql'),
+          'utf8',
+        ),
       });
       const first = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
-      expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok']);
+      expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok', '000002__ledger']);
+      const recordedAt = await composeQuery(
+        `SELECT applied_at::text FROM core.schema_migrations WHERE identity = '000001__ok';`,
+        { paths, env },
+      );
       const second = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
       expect(second.applied).toEqual([]);
+      const retainedAt = await composeQuery(
+        `SELECT applied_at::text FROM core.schema_migrations WHERE identity = '000001__ok';`,
+        { paths, env },
+      );
+      expect(retainedAt.stdout).toBe(recordedAt.stdout);
+      const ledgerRows = await composeQuery(
+        `SELECT sequence, identity, digest ~ '^[0-9a-f]{64}$' AS valid_digest FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(ledgerRows.stdout).toMatch(/1\s+\| 000001__ok\s+\| t/);
+      expect(ledgerRows.stdout).toMatch(/2\s+\| 000002__ledger\s+\| t/);
       const owner = await composeQuery(
         `SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
         { paths, env },
       );
       expect(owner.stdout).toMatch(/agentdb_owner/);
+      const constraints = await composeQuery(
+        `SELECT count(*) FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass AND contype IN ('p', 'u', 'c');`,
+        { paths, env },
+      );
+      expect(constraints.stdout).toMatch(/\b3\b/);
+      const publicMutation = await composeQuery(
+        `SELECT has_table_privilege('public', 'core.schema_migrations', 'INSERT,UPDATE,DELETE'), has_table_privilege('agentdb_api', 'core.schema_migrations', 'INSERT,UPDATE,DELETE'), has_table_privilege('agentdb_coordinator', 'core.schema_migrations', 'INSERT,UPDATE,DELETE');`,
+        { paths, env },
+      );
+      expect(publicMutation.stdout).toMatch(/f\s+\| f\s+\| f/);
+      await expect(
+        composeQuery(`UPDATE core.schema_migrations SET digest = repeat('0', 64);`, { paths, env }),
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations WHERE identity = '000001__ok';`, {
+          paths,
+          env,
+        }),
+      ).rejects.toThrow(/append-only/);
+      const compatibilityRows = await composeQuery(
+        `SELECT COUNT(*) FROM core.component_versions;`,
+        { paths, env },
+      );
+      expect(compatibilityRows.stdout).toMatch(/\b0\b/);
 
       const failRoot = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
-        '000002__boom.sql': 'THIS IS NOT SQL;\n',
+        '000002__ledger.sql': await readFile(
+          join(repoRoot, 'migrations/core/000005__schema_migrations.sql'),
+          'utf8',
+        ),
+        '000003__boom.sql': 'THIS IS NOT SQL;\n',
       });
       await expect(
         runCoreMigrations(failRoot, migratorConfig(), { mode: 'up' }),
       ).rejects.toBeInstanceOf(MigrationInputError);
       const leftover = await composeQuery(
-        `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000002__boom';`,
+        `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000003__boom';`,
         { paths, env },
       );
       expect(leftover.stdout).toMatch(/\b0\b/);
 
       const tamper = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
+        '000002__ledger.sql': await readFile(
+          join(repoRoot, 'migrations/core/000005__schema_migrations.sql'),
+          'utf8',
+        ),
       });
       try {
         await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
@@ -170,7 +221,7 @@ describe('core migration runner', () => {
       expect(noop.stdout).toMatch(/applied 0/);
       const status = await runCli(['status'], cliEnv, root);
       expect(status.code).toBe(MIGRATION_EXIT.success);
-      expect(status.stdout).toMatch(/verified 1; pending 0/);
+      expect(status.stdout).toMatch(/verified 2; pending 0/);
       const tamperCli = await runCli(['up'], cliEnv, tamper);
       expect(tamperCli.code).toBe(MIGRATION_EXIT.CHECKSUM);
       expect(tamperCli.stderr).not.toMatch(/CANARY/);

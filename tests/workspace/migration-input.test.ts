@@ -96,7 +96,7 @@ describe('migration input', () => {
     expect(found.map((row) => row.identity)).toEqual(['000001__first']);
   });
 
-  it('discovers ordered files and rejects duplicates, gaps, and malformed names', async () => {
+  it('discovers ordered files and rejects duplicates, unreserved gaps, and malformed names', async () => {
     const ok = await corpus({
       '000002__second.sql': 'SELECT 2;\n',
       '000001__first.sql': 'SELECT 1;\n',
@@ -116,6 +116,13 @@ describe('migration input', () => {
       '000003__c.sql': 'SELECT 3;\n',
     });
     expect(() => discoverCoreMigrations(gap)).toThrow(/gapped or out-of-order/);
+
+    const reservedGap = await corpus({
+      '000001__a.sql': 'SELECT 1;\n',
+      '000002__b.sql': 'SELECT 2;\n',
+      '000005__e.sql': 'SELECT 5;\n',
+    });
+    expect(discoverCoreMigrations(reservedGap).map((row) => row.sequence)).toEqual([1, 2, 5]);
 
     const bad = await corpus({ 'README.md': '# ok\n', 'oops.sql': 'SELECT 1;\n' });
     expect(() => discoverCoreMigrations(bad)).toThrow(/malformed migration filename/);

@@ -76,7 +76,13 @@ export function verifyAppliedPrefix(
   for (let i = 0; i < applied.length; i += 1) {
     const have = applied[i];
     const want = discovered[i];
-    if (!have || !want || have.identity !== want.identity || have.digest !== want.digest) {
+    if (
+      !have ||
+      !want ||
+      have.identity !== want.identity ||
+      have.sequence !== want.sequence ||
+      have.digest !== want.digest
+    ) {
       throw new MigrationInputError(
         'CHECKSUM',
         `applied migration prefix diverged at ${have?.identity ?? 'missing'}`,
