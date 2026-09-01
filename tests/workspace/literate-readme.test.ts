@@ -65,6 +65,7 @@ describe('literate first-run README', () => {
     expect(commands).toEqual([
       'pnpm install --frozen-lockfile',
       'pnpm verify',
+      'docker build -t agentdb-postgres:17 infra/postgres',
       'node scripts/compose.mjs up',
       'node scripts/compose.mjs query "select version(), current_database(), current_user"',
       'node scripts/compose.mjs reset',
