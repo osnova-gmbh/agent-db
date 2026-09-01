@@ -126,7 +126,12 @@ test('collects the complete trusted chain for a merged factory pull request', as
       return {
         items: [{ number: 9, body: dispatchMarker(token) }],
       };
+    assert(!path.includes('/check-runs?'), 'checks endpoint must use the dedicated client');
     assert(responses.has(path), `unexpected API path: ${path}`);
+    return responses.get(path);
+  };
+  const checksClient = async (path) => {
+    assert.match(path, /\/check-runs\?per_page=100$/);
     return responses.get(path);
   };
   const result = await collectCompletionEvidence({
@@ -137,6 +142,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
       },
     },
     client,
+    checksClient,
     graphql: async () => ({
       data: {
         repository: {
