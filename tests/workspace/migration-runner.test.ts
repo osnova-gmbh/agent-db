@@ -166,7 +166,7 @@ describe('core migration runner', () => {
       );
       expect(triggers.stdout).toMatch(/schema_migrations_reject_history_change/);
       expect(triggers.stdout).toMatch(/schema_migrations_reject_truncate/);
-      expect(triggers.stdout).toMatch(/BEFORE UPDATE OR DELETE/);
+      expect(triggers.stdout).toMatch(/BEFORE DELETE OR UPDATE/);
       expect(triggers.stdout).toMatch(/BEFORE TRUNCATE/);
       const functionGrants = await composeQuery(
         `SELECT pg_get_userbyid(p.proowner) AS owner,
