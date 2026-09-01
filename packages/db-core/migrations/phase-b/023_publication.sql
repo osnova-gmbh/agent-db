@@ -33,7 +33,8 @@ CREATE TABLE core.publishers (
 
 CREATE TABLE core.agent_definitions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  publisher_id uuid NOT NULL REFERENCES core.publishers(id),
+  publisher_id uuid NOT NULL,
+  CONSTRAINT agent_definitions_publisher_id_fkey FOREIGN KEY (publisher_id) REFERENCES core.publishers(id),
   stable_key text NOT NULL,
   display_name text NOT NULL,
   description text,
@@ -54,7 +55,8 @@ CREATE TABLE core.agent_definitions (
 
 CREATE TABLE core.agent_versions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  agent_definition_id uuid NOT NULL REFERENCES core.agent_definitions(id),
+  agent_definition_id uuid NOT NULL,
+  CONSTRAINT agent_versions_agent_definition_id_fkey FOREIGN KEY (agent_definition_id) REFERENCES core.agent_definitions(id),
   semantic_version text NOT NULL,
   lifecycle text NOT NULL DEFAULT 'draft',
   code_digest text,

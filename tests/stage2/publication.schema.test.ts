@@ -93,15 +93,61 @@ describe('B-DB-023 publication schema', () => {
       WHERE table_schema='core' AND table_name IN ('publishers','agent_definitions','agent_versions')`);
     const names = new Set(columns.rows.map((r) => `${r.table_name}.${r.column_name}`));
     for (const name of [
+      'publishers.id',
       'publishers.publisher_key',
+      'publishers.status',
+      'publishers.owner_kind',
+      'publishers.organization_id',
+      'publishers.tenant_id',
+      'publishers.signing_policy',
       'publishers.accepted_signing_keys',
+      'publishers.publication_authority',
+      'publishers.source_revision',
+      'publishers.tombstoned_at',
+      'publishers.provenance_event_id',
+      'publishers.created_at',
+      'publishers.updated_at',
+      'agent_definitions.id',
       'agent_definitions.publisher_id',
+      'agent_definitions.stable_key',
+      'agent_definitions.display_name',
+      'agent_definitions.description',
+      'agent_definitions.source_repository',
+      'agent_definitions.source_import_ref',
+      'agent_definitions.runtime_family',
       'agent_definitions.manifest_contract',
+      'agent_definitions.status',
+      'agent_definitions.source_revision',
+      'agent_definitions.tombstoned_at',
+      'agent_definitions.provenance_event_id',
+      'agent_definitions.created_at',
+      'agent_definitions.updated_at',
+      'agent_versions.id',
+      'agent_versions.agent_definition_id',
+      'agent_versions.semantic_version',
+      'agent_versions.lifecycle',
+      'agent_versions.code_digest',
+      'agent_versions.package_digest',
+      'agent_versions.image_digest',
+      'agent_versions.manifest_digest',
       'agent_versions.dependency_digest',
+      'agent_versions.manifest',
+      'agent_versions.runtime_contract',
+      'agent_versions.sdk_compatibility',
+      'agent_versions.model_requirements',
+      'agent_versions.tool_requirements',
+      'agent_versions.capability_requirements',
       'agent_versions.configuration_schema',
+      'agent_versions.signing_key_id',
+      'agent_versions.signing_key_version',
+      'agent_versions.signature',
+      'agent_versions.checksum',
       'agent_versions.publication_event_id',
+      'agent_versions.published_at',
+      'agent_versions.created_at',
+      'agent_versions.updated_at',
     ])
-      expect(names.has(name)).toBe(true);
+      expect(names.has(name), name).toBe(true);
     expect([...names].some((n) => /tenant_agent|private_key|provider|crypto_library/.test(n))).toBe(
       false,
     );
@@ -118,7 +164,55 @@ describe('B-DB-023 publication schema', () => {
         'agent_versions_published_shape_check',
       ]),
     );
-    expect(constraints.rows.filter((r) => r.contype === 'f')).toHaveLength(2);
+    const foreignKeys = await fixture.admin.query(`
+      SELECT conname, pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE connamespace='core'::regnamespace AND contype='f'
+      ORDER BY conname`);
+    expect(foreignKeys.rows.map((r) => r.conname)).toEqual(
+      expect.arrayContaining([
+        'agent_definitions_publisher_id_fkey',
+        'agent_versions_agent_definition_id_fkey',
+      ]),
+    );
+    expect(foreignKeys.rows.some((r) => /REFERENCES core\.publishers/.test(r.def))).toBe(true);
+    expect(foreignKeys.rows.some((r) => /REFERENCES core\.agent_definitions/.test(r.def))).toBe(
+      true,
+    );
+
+    const checks = await fixture.admin.query(`
+      SELECT conname, pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE conrelid='core.publishers'::regclass AND contype='c'`);
+    expect(checks.rows.find((r) => r.conname === 'publishers_owner_exclusive_check')?.def).toMatch(
+      /organization_id IS NOT NULL/,
+    );
+
+    const policies = await fixture.admin.query(`
+      SELECT tablename, policyname, permissive, roles, cmd, qual, with_check
+      FROM pg_policies WHERE schemaname='core' ORDER BY tablename`);
+    expect(policies.rows).toHaveLength(3);
+    expect(
+      policies.rows.every((r) => r.cmd === 'ALL' && r.qual === 'true' && r.with_check === 'true'),
+    ).toBe(true);
+
+    const functions = await fixture.admin.query(`
+      SELECT p.proname, pg_get_functiondef(p.oid) AS def
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='core' AND p.proname LIKE 'guard_%'`);
+    expect(functions.rows.map((r) => r.proname)).toEqual(
+      expect.arrayContaining([
+        'guard_publisher_identity',
+        'guard_definition_identity',
+        'guard_published_version',
+      ]),
+    );
+    expect(functions.rows.find((r) => r.proname === 'guard_publisher_identity')?.def).toMatch(
+      /publisher_key is immutable/,
+    );
+    expect(functions.rows.find((r) => r.proname === 'guard_definition_identity')?.def).toMatch(
+      /agent definition identity is immutable/,
+    );
 
     const triggers = await fixture.admin.query(`SELECT tgname FROM pg_trigger
       WHERE tgrelid IN ('core.publishers'::regclass,'core.agent_definitions'::regclass,'core.agent_versions'::regclass)
@@ -208,6 +302,23 @@ describe('B-DB-023 publication schema', () => {
     ]);
   });
 
+  it('rejects changes to publisher_key, publisher_id, and stable_key', async () => {
+    const graph = await insertGraph();
+    await expectRejected(`UPDATE core.publishers SET publisher_key=$2 WHERE id=$1`, [
+      graph.publisherId,
+      `changed.${randomUUID()}`,
+    ]);
+    const other = await insertGraph();
+    await expectRejected(`UPDATE core.agent_definitions SET publisher_id=$2 WHERE id=$1`, [
+      graph.definitionId,
+      other.publisherId,
+    ]);
+    await expectRejected(`UPDATE core.agent_definitions SET stable_key=$2 WHERE id=$1`, [
+      graph.definitionId,
+      `changed.${randomUUID()}`,
+    ]);
+  });
+
   it('makes published commitments immutable and permits only forward lifecycle changes', async () => {
     const graph = await insertGraph();
     const version = await insertCompleteDraft(graph.definitionId);
@@ -282,5 +393,75 @@ describe('B-DB-023 publication schema', () => {
         `${fixture.migrationSql}\nGRANT INSERT ON core.publishers TO agentdb_api;`,
       ),
     ).toThrow();
+  });
+
+  it('proves uniqueness and immutability fail after those guards are dropped', async () => {
+    const graph = await insertGraph();
+    const key = (
+      await fixture.admin.query(`SELECT publisher_key FROM core.publishers WHERE id=$1`, [
+        graph.publisherId,
+      ])
+    ).rows[0]?.publisher_key;
+    await fixture.admin.query('SET ROLE agentdb_owner');
+    await fixture.admin.query(
+      'ALTER TABLE core.publishers DROP CONSTRAINT publishers_publisher_key_unique',
+    );
+    await fixture.admin.query('RESET ROLE');
+    await fixture.query(
+      `INSERT INTO core.publishers
+        (publisher_key, status, owner_kind, signing_policy, accepted_signing_keys,
+         publication_authority, source_revision, provenance_event_id)
+       VALUES ($1, 'active', 'platform', '{}', '{"key":"1"}', '{}', 'rev-1', $2)`,
+      [key, randomUUID()],
+    );
+    const duplicates = await fixture.query(
+      `SELECT count(*)::int count FROM core.publishers WHERE publisher_key=$1`,
+      [key],
+    );
+    expect(duplicates.rows[0]?.count).toBe(2);
+
+    await fixture.admin.query('SET ROLE agentdb_owner');
+    await fixture.admin.query('DROP TRIGGER publishers_identity_immutable ON core.publishers');
+    await fixture.admin.query('RESET ROLE');
+    await fixture.query(`UPDATE core.publishers SET publisher_key=$2 WHERE id=$1`, [
+      graph.publisherId,
+      `mutated.${randomUUID()}`,
+    ]);
+    const changed = await fixture.query(`SELECT publisher_key FROM core.publishers WHERE id=$1`, [
+      graph.publisherId,
+    ]);
+    expect(changed.rows[0]?.publisher_key).not.toBe(key);
+  });
+
+  it('grants the fixture role only the privileges the focused probes need', async () => {
+    for (const table of ['publishers', 'agent_definitions']) {
+      const privileges = await fixture.admin.query(
+        `SELECT
+          has_table_privilege($1, $2, 'SELECT') AS select,
+          has_table_privilege($1, $2, 'INSERT') AS insert,
+          has_table_privilege($1, $2, 'UPDATE') AS update,
+          has_table_privilege($1, $2, 'DELETE') AS delete`,
+        ['agentdb_publication_test', `core.${table}`],
+      );
+      expect(privileges.rows[0]).toEqual({
+        select: true,
+        insert: true,
+        update: true,
+        delete: false,
+      });
+    }
+    const versions = await fixture.admin.query(
+      `SELECT
+        has_table_privilege('agentdb_publication_test', 'core.agent_versions', 'SELECT') AS select,
+        has_table_privilege('agentdb_publication_test', 'core.agent_versions', 'INSERT') AS insert,
+        has_table_privilege('agentdb_publication_test', 'core.agent_versions', 'UPDATE') AS update,
+        has_table_privilege('agentdb_publication_test', 'core.agent_versions', 'DELETE') AS delete`,
+    );
+    expect(versions.rows[0]).toEqual({
+      select: true,
+      insert: true,
+      update: true,
+      delete: true,
+    });
   });
 });

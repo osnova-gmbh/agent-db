@@ -83,8 +83,8 @@ export async function createPublicationFixture(): Promise<PublicationFixture> {
   await admin.query(migrationSql);
   await admin.query(`
     RESET ROLE;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON
-      core.publishers, core.agent_definitions, core.agent_versions TO ${role};
+    GRANT SELECT, INSERT, UPDATE ON core.publishers, core.agent_definitions TO ${role};
+    GRANT SELECT, INSERT, UPDATE, DELETE ON core.agent_versions TO ${role};
   `);
 
   return {
