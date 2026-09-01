@@ -6,10 +6,7 @@ import {
   parseFactoryBranch,
 } from './collect-completion-evidence.mjs';
 import { createTerminalReport } from '../terminal-report.mjs';
-import {
-  createInitialState,
-  reconcile,
-} from './scheduler.mjs';
+import { createInitialState, reconcile } from './scheduler.mjs';
 
 const token = 'dispatch-token';
 const repository = 'owner/repo';
