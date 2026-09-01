@@ -43,6 +43,11 @@ CREATE TRIGGER schema_migrations_reject_history_change
 BEFORE UPDATE OR DELETE ON core.schema_migrations
 FOR EACH ROW EXECUTE FUNCTION core.reject_schema_migration_history_change();
 
+DROP TRIGGER IF EXISTS schema_migrations_reject_truncate ON core.schema_migrations;
+CREATE TRIGGER schema_migrations_reject_truncate
+BEFORE TRUNCATE ON core.schema_migrations
+FOR EACH STATEMENT EXECUTE FUNCTION core.reject_schema_migration_history_change();
+
 REVOKE ALL ON TABLE core.schema_migrations FROM PUBLIC;
 REVOKE ALL ON TABLE core.schema_migrations FROM agentdb_api;
 REVOKE ALL ON TABLE core.schema_migrations FROM agentdb_coordinator;

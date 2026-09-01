@@ -2,6 +2,7 @@ export { checksumMigrationSql, normalizeMigrationSql } from './normalize.js';
 export {
   CORE_MIGRATIONS_REL,
   MIGRATION_FILENAME,
+  RESERVED_CORE_SEQUENCES,
   discoverCoreMigrations,
   parseMigrationFilename,
   type DiscoveredMigration,

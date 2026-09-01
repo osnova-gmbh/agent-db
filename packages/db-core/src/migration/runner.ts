@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
-import { discoverCoreMigrations, type DiscoveredMigration } from './discover.js';
+import {
+  RESERVED_CORE_SEQUENCES,
+  discoverCoreMigrations,
+  type DiscoveredMigration,
+} from './discover.js';
 import { MigrationInputError } from './errors.js';
 import { acquireCoreMigrationLock, type LockSession } from './lock.js';
 
@@ -73,9 +77,10 @@ export function verifyAppliedPrefix(
   discovered: DiscoveredMigration[],
   applied: AppliedMigration[],
 ): DiscoveredMigration[] {
-  for (let i = 0; i < applied.length; i += 1) {
-    const have = applied[i];
-    const want = discovered[i];
+  const byIdentity = new Map(discovered.map((row) => [row.identity, row]));
+  const appliedIds = new Set<string>();
+  for (const have of applied) {
+    const want = byIdentity.get(have.identity);
     if (
       !have ||
       !want ||
@@ -92,8 +97,23 @@ export function verifyAppliedPrefix(
         },
       );
     }
+    appliedIds.add(have.identity);
   }
-  return discovered.slice(applied.length);
+  const maxApplied = applied.reduce((max, row) => Math.max(max, row.sequence), 0);
+  for (const want of discovered) {
+    if (
+      want.sequence < maxApplied &&
+      !appliedIds.has(want.identity) &&
+      !RESERVED_CORE_SEQUENCES.has(want.sequence)
+    ) {
+      throw new MigrationInputError(
+        'CHECKSUM',
+        `applied migration prefix diverged at ${want.identity}`,
+        { identity: want.identity, digest: want.digest },
+      );
+    }
+  }
+  return discovered.filter((row) => !appliedIds.has(row.identity));
 }
 
 export async function applyPending(

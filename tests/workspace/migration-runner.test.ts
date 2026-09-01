@@ -144,10 +144,39 @@ describe('core migration runner', () => {
       );
       expect(owner.stdout).toMatch(/agentdb_owner/);
       const constraints = await composeQuery(
-        `SELECT count(*) FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass AND contype IN ('p', 'u', 'c');`,
+        `SELECT conname, contype FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass ORDER BY conname;`,
         { paths, env },
       );
-      expect(constraints.stdout).toMatch(/\b3\b/);
+      expect(constraints.stdout).toMatch(/schema_migrations_digest_check/);
+      expect(constraints.stdout).toMatch(/schema_migrations_pkey/);
+      expect(constraints.stdout).toMatch(/schema_migrations_sequence_key/);
+      const columns = await composeQuery(
+        `SELECT column_name, data_type, is_nullable FROM information_schema.columns
+         WHERE table_schema = 'core' AND table_name = 'schema_migrations' ORDER BY column_name;`,
+        { paths, env },
+      );
+      expect(columns.stdout).toMatch(/applied_at\s+\|\stimestamp with time zone\s+\|\sNO/);
+      expect(columns.stdout).toMatch(/digest\s+\|\stext\s+\|\sNO/);
+      expect(columns.stdout).toMatch(/identity\s+\|\stext\s+\|\sNO/);
+      expect(columns.stdout).toMatch(/sequence\s+\|\sinteger\s+\|\sNO/);
+      const triggers = await composeQuery(
+        `SELECT tgname, pg_get_triggerdef(oid) FROM pg_trigger
+         WHERE tgrelid = 'core.schema_migrations'::regclass AND NOT tgisinternal ORDER BY tgname;`,
+        { paths, env },
+      );
+      expect(triggers.stdout).toMatch(/schema_migrations_reject_history_change/);
+      expect(triggers.stdout).toMatch(/schema_migrations_reject_truncate/);
+      expect(triggers.stdout).toMatch(/BEFORE UPDATE OR DELETE/);
+      expect(triggers.stdout).toMatch(/BEFORE TRUNCATE/);
+      const functionGrants = await composeQuery(
+        `SELECT pg_get_userbyid(p.proowner) AS owner,
+                has_function_privilege('public', p.oid, 'EXECUTE') AS public_exec
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'core' AND p.proname = 'reject_schema_migration_history_change';`,
+        { paths, env },
+      );
+      expect(functionGrants.stdout).toMatch(/agentdb_owner/);
+      expect(functionGrants.stdout).toMatch(/f/);
       const publicMutation = await composeQuery(
         `SELECT has_table_privilege('public', 'core.schema_migrations', 'INSERT,UPDATE,DELETE'), has_table_privilege('agentdb_api', 'core.schema_migrations', 'INSERT,UPDATE,DELETE'), has_table_privilege('agentdb_coordinator', 'core.schema_migrations', 'INSERT,UPDATE,DELETE');`,
         { paths, env },
@@ -162,11 +191,14 @@ describe('core migration runner', () => {
           env,
         }),
       ).rejects.toThrow(/append-only/);
-      const compatibilityRows = await composeQuery(
-        `SELECT COUNT(*) FROM core.component_versions;`,
+      await expect(
+        composeQuery(`TRUNCATE core.schema_migrations;`, { paths, env }),
+      ).rejects.toThrow(/append-only/);
+      const compatibility = await composeQuery(
+        `SELECT to_regclass('core.component_versions') IS NULL AS ledger_isolated;`,
         { paths, env },
       );
-      expect(compatibilityRows.stdout).toMatch(/\b0\b/);
+      expect(compatibility.stdout).toMatch(/t/);
 
       const failRoot = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
@@ -184,6 +216,21 @@ describe('core migration runner', () => {
         { paths, env },
       );
       expect(leftover.stdout).toMatch(/\b0\b/);
+
+      const diverged = await fixtureRoot({
+        '000001__other.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+        '000002__ledger.sql': await readFile(
+          join(repoRoot, 'migrations/core/000005__schema_migrations.sql'),
+          'utf8',
+        ),
+      });
+      try {
+        await runCoreMigrations(diverged, migratorConfig(), { mode: 'up' });
+        throw new Error('expected identity/sequence divergence failure');
+      } catch (err) {
+        expect(err).toBeInstanceOf(MigrationInputError);
+        expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
+      }
 
       const tamper = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',

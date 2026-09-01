@@ -6,7 +6,7 @@ import { MigrationInputError } from './errors.js';
 export const MIGRATION_FILENAME = /^(?<seq>\d{6})__(?<slug>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$/;
 
 export const CORE_MIGRATIONS_REL = 'migrations/core';
-const RESERVED_CORE_SEQUENCES = new Set([3, 4]);
+export const RESERVED_CORE_SEQUENCES = new Set([3, 4]);
 
 export type DiscoveredMigration = {
   identity: string;

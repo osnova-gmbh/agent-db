@@ -10,6 +10,7 @@ import {
   discoverCoreMigrations,
   parseMigrationFilename,
   redactMigrationText,
+  verifyAppliedPrefix,
 } from '../../packages/db-core/src/migration/index.ts';
 
 const fixtures = new Set<string>();
@@ -122,7 +123,30 @@ describe('migration input', () => {
       '000002__b.sql': 'SELECT 2;\n',
       '000005__e.sql': 'SELECT 5;\n',
     });
-    expect(discoverCoreMigrations(reservedGap).map((row) => row.sequence)).toEqual([1, 2, 5]);
+    const reserved = discoverCoreMigrations(reservedGap);
+    expect(reserved.map((row) => row.sequence)).toEqual([1, 2, 5]);
+    const laterReserved = await corpus({
+      '000001__a.sql': 'SELECT 1;\n',
+      '000002__b.sql': 'SELECT 2;\n',
+      '000003__c.sql': 'SELECT 3;\n',
+      '000004__d.sql': 'SELECT 4;\n',
+      '000005__e.sql': 'SELECT 5;\n',
+    });
+    const discoveredLater = discoverCoreMigrations(laterReserved);
+    const pendingReserved = verifyAppliedPrefix(
+      discoveredLater,
+      reserved.map((row) => ({
+        identity: row.identity,
+        sequence: row.sequence,
+        digest: row.digest,
+      })),
+    );
+    expect(pendingReserved.map((row) => row.identity)).toEqual(['000003__c', '000004__d']);
+    expect(() =>
+      verifyAppliedPrefix(discoveredLater, [
+        { identity: '000002__b', sequence: 2, digest: reserved[1]!.digest },
+      ]),
+    ).toThrow(/prefix diverged/);
 
     const bad = await corpus({ 'README.md': '# ok\n', 'oops.sql': 'SELECT 1;\n' });
     expect(() => discoverCoreMigrations(bad)).toThrow(/malformed migration filename/);
