@@ -37,6 +37,8 @@
     "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@agentdb/api": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
     "@agentdb/db-core": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*",
     "@agentdb/queue-boundary": "workspace:*",

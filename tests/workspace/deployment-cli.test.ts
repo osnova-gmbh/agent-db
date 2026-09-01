@@ -1,15 +1,35 @@
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { bootApiShell } from '@agentdb/api';
+import { bootCoordinatorShell } from '@agentdb/coordinator';
 import {
   AGENTDB_VERSION,
+  defaultHandlers,
   runCli,
   type CliStreams,
   type ModeHandlers,
 } from '../../packages/deployment/src/cli.ts';
 import { coreMigratorConfig } from '../../packages/deployment/src/config.ts';
-import { assertCoreReady, verifyReleaseManifest } from '../../packages/deployment/src/verify.ts';
+import { composeMigrator } from '../../packages/deployment/src/migrate.ts';
+import {
+  assertCoreReady,
+  composeVerifier,
+  verifyReleaseManifest,
+} from '../../packages/deployment/src/verify.ts';
+import { composeApi, runApi } from '../../packages/deployment/src/api.ts';
+import { composeCoordinator, runCoordinator } from '../../packages/deployment/src/coordinator.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+vi.mock('@agentdb/api', () => ({
+  bootApiShell: vi.fn(async () => undefined),
+}));
+vi.mock('@agentdb/coordinator', () => ({
+  bootCoordinatorShell: vi.fn(async () => undefined),
+}));
 
 function harness() {
   const stdout: string[] = [];
@@ -80,5 +100,27 @@ describe('agentdb deployment CLI', () => {
   it('rejects pending core migrations', () => {
     expect(() => assertCoreReady({ pending: [{}] })).toThrow('core migrations are pending');
     expect(() => assertCoreReady({ pending: [] })).not.toThrow();
+  });
+
+  it('keeps backward-compatible composition exports and default handlers', () => {
+    expect(composeApi()).toEqual({ kind: 'agentdb-api', configured: false });
+    expect(composeCoordinator()).toEqual({ kind: 'agentdb-coordinator', configured: false });
+    expect(composeMigrator().command).toBe('migrate');
+    expect(composeVerifier().command).toBe('verify');
+    expect(defaultHandlers.api).toBe(runApi);
+    expect(defaultHandlers.coordinator).toBe(runCoordinator);
+  });
+
+  it('dispatches api and coordinator through the existing service shells', async () => {
+    await runApi();
+    await runCoordinator();
+    expect(vi.mocked(bootApiShell)).toHaveBeenCalledWith({ hold: true });
+    expect(vi.mocked(bootCoordinatorShell)).toHaveBeenCalledWith({ hold: true });
+    expect(await readFile(join(repoRoot, 'packages/deployment/src/api.ts'), 'utf8')).toContain(
+      "from '@agentdb/api'",
+    );
+    expect(
+      await readFile(join(repoRoot, 'packages/deployment/src/coordinator.ts'), 'utf8'),
+    ).toContain("from '@agentdb/coordinator'");
   });
 });

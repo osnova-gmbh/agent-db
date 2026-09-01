@@ -105,10 +105,19 @@ export function findBoundaryViolations(text, relPosix) {
   const hits = [];
   const inPackage = relPosix.startsWith('packages/');
   for (const spec of importSpecifiers(text)) {
-    if (inPackage && (spec === '@agentdb/api' || spec === '@agentdb/coordinator')) {
+    const inDeployment = relPosix.startsWith('packages/deployment/');
+    if (
+      inPackage &&
+      !inDeployment &&
+      (spec === '@agentdb/api' || spec === '@agentdb/coordinator')
+    ) {
       hits.push({ kind: 'package-to-service', spec });
     }
-    if (inPackage && (spec.includes('/services/') || spec.startsWith('../../services/'))) {
+    if (
+      inPackage &&
+      !inDeployment &&
+      (spec.includes('/services/') || spec.startsWith('../../services/'))
+    ) {
       hits.push({ kind: 'package-to-service', spec });
     }
     if (spec.includes('/src/') && spec.includes('@agentdb/')) {

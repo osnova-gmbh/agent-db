@@ -7,6 +7,15 @@ import {
 } from '@agentdb/queue-boundary/install';
 import { coreMigratorConfig, queueMigratorConfig, type DeploymentEnvironment } from './config.js';
 
+export interface MigratorComposition {
+  readonly command: 'migrate';
+  readonly configured: false;
+}
+
+export function composeMigrator(): MigratorComposition {
+  return { command: 'migrate', configured: false };
+}
+
 async function executeStatements(config: pg.ClientConfig, statements: string[]): Promise<void> {
   const client = new pg.Client(config);
   await client.connect();

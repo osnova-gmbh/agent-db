@@ -1,7 +1,7 @@
-export { runApi } from './api.js';
-export { runCoordinator } from './coordinator.js';
-export { runMigrate } from './migrate.js';
-export { assertCoreReady, runVerify, verifyReleaseManifest } from './verify.js';
+export { composeApi, runApi } from './api.js';
+export { composeCoordinator, runCoordinator } from './coordinator.js';
+export { composeMigrator, runMigrate } from './migrate.js';
+export { assertCoreReady, composeVerifier, runVerify, verifyReleaseManifest } from './verify.js';
 export {
   AGENTDB_VERSION,
   USAGE,

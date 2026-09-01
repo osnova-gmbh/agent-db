@@ -6,6 +6,15 @@ import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import { PG_BOSS_PACKAGE_VERSION, PG_BOSS_SCHEMA_VERSION } from '@agentdb/queue-boundary';
 import { coreMigratorConfig, queueMigratorConfig, type DeploymentEnvironment } from './config.js';
 
+export interface VerifierComposition {
+  readonly command: 'verify';
+  readonly configured: false;
+}
+
+export function composeVerifier(): VerifierComposition {
+  return { command: 'verify', configured: false };
+}
+
 type ReleaseManifest = typeof RELEASE_MANIFEST;
 
 export function assertCoreReady(result: { pending: readonly unknown[] }): void {

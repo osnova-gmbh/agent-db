@@ -3,6 +3,8 @@
   "compilerOptions": { "rootDir": "src", "outDir": "dist", "composite": true },
   "include": ["src/**/*.ts"],
   "references": [
+    { "path": "../../services/api" },
+    { "path": "../../services/coordinator" },
     { "path": "../db-core" },
     { "path": "../platform-runtime" },
     { "path": "../queue-boundary" }
