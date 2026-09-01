@@ -5,7 +5,10 @@ name: agentdb-slice-a
 
 services:
   postgres:
-    image: postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449
+    build:
+      context: ../postgres
+      dockerfile: Dockerfile
+    image: agentdb-postgres:17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agentdb_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-me-local-only}
