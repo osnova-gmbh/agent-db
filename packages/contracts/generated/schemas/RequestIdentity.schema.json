@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent.db/contracts/1.0.0/RequestIdentity.schema.json",
+  "title": "RequestIdentity",
+  "type": "object",
+  "properties": {
+    "tenantId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "principalId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "requestId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "correlationId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "attemptId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "attemptToken": { "type": "string" }
+  },
+  "required": ["tenantId", "principalId", "requestId", "correlationId"],
+  "additionalProperties": true
+}

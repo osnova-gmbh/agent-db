@@ -1,0 +1,196 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "agent.db probe API", "version": "1.0.0" },
+  "paths": {
+    "/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Health" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      },
+      "head": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Health" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Unavailable" } }
+            }
+          }
+        }
+      },
+      "head": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Ready" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Unavailable" } }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Version" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      },
+      "head": {
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Version" } }
+            }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentDbId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+      "IsoTimestamp": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+      },
+      "RequestIdentity": {
+        "type": "object",
+        "properties": {
+          "tenantId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "principalId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "requestId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "correlationId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "attemptId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "attemptToken": { "type": "string" }
+        },
+        "required": ["tenantId", "principalId", "requestId", "correlationId"],
+        "additionalProperties": true
+      },
+      "AgentDbError": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "correlationId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+        },
+        "required": ["code", "message", "correlationId"],
+        "additionalProperties": true
+      },
+      "EventEnvelope": {
+        "type": "object",
+        "properties": {
+          "eventId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "occurredAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+          },
+          "payload": {}
+        },
+        "required": ["eventId", "occurredAt", "payload"],
+        "additionalProperties": true
+      },
+      "ArtifactDescriptor": {
+        "type": "object",
+        "properties": {
+          "handle": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "size": { "type": "integer", "minimum": 0 },
+          "mediaType": { "type": "string" },
+          "classification": { "type": "string" }
+        },
+        "required": ["handle", "sha256", "size", "mediaType", "classification"],
+        "additionalProperties": true
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status", "service"],
+        "properties": {
+          "status": { "const": "alive" },
+          "service": { "enum": ["api", "coordinator"] }
+        },
+        "additionalProperties": true
+      },
+      "Ready": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "ready" } },
+        "additionalProperties": true
+      },
+      "Unavailable": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "unavailable" } },
+        "additionalProperties": true
+      },
+      "NotFound": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "not_found" } },
+        "additionalProperties": true
+      },
+      "MethodNotAllowed": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "method_not_allowed" } },
+        "additionalProperties": true
+      },
+      "Version": { "type": "object", "additionalProperties": true }
+    },
+    "responses": {
+      "NotFound": {
+        "description": "Unknown path",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotFound" } } }
+      },
+      "MethodNotAllowed": {
+        "description": "Method not allowed",
+        "headers": {
+          "Allow": { "required": true, "schema": { "type": "string", "const": "GET, HEAD" } }
+        },
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/MethodNotAllowed" } }
+        }
+      }
+    }
+  }
+}

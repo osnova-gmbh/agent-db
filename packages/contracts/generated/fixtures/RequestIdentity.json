@@ -1,0 +1,6 @@
+{
+  "tenantId": "tenant_1",
+  "principalId": "principal_1",
+  "requestId": "request_1",
+  "correlationId": "correlation_1"
+}

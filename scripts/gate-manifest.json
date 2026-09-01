@@ -75,6 +75,7 @@
       "args": [
         "run",
         "tests/workspace/pristine-gates.test.ts",
+        "tests/workspace/contracts.test.ts",
         "tests/workspace/compose-host-ports.test.ts",
         "tests/workspace/role-contract.test.ts",
         "tests/workspace/static-gates.test.ts",

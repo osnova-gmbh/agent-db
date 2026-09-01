@@ -88,6 +88,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/static-gates.test.ts',
       'tests/workspace/pristine-gates.test.ts',
+      'tests/workspace/contracts.test.ts',
       'tests/workspace/shell-lifecycle.test.ts',
       'tests/workspace/runtime-pools.test.ts',
       'tests/workspace/gate-manifest.test.ts',

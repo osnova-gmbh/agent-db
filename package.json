@@ -26,6 +26,8 @@
     "check:roles": "node scripts/check-role-contract.mjs",
     "check:sprint-dag": "node .factory-scripts/sprint-dag/parse-tasks.mjs --check && node .factory-scripts/sprint-dag/validate-graph.mjs",
     "check:scope": "node scripts/check-scope.mjs",
+    "contracts:generate": "pnpm --filter @agentdb/contracts generate",
+    "contracts:drift": "pnpm --filter @agentdb/contracts check:drift",
     "check:exports": "tsc -b && node scripts/check-exports.mjs",
     "check:dependencies": "node scripts/check-dependencies.mjs",
     "check:source-boundaries": "node scripts/check-source-boundaries.mjs",

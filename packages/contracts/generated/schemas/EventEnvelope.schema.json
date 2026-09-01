@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent.db/contracts/1.0.0/EventEnvelope.schema.json",
+  "title": "EventEnvelope",
+  "type": "object",
+  "properties": {
+    "eventId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "occurredAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "payload": {}
+  },
+  "required": ["eventId", "occurredAt", "payload"],
+  "additionalProperties": true
+}
