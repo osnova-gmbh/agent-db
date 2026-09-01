@@ -31,6 +31,10 @@
       "@agentdb/module-kit": ["packages/module-kit/src/index.ts"],
       "@agentdb/observability": ["packages/observability/src/index.ts"],
       "@agentdb/deployment": ["packages/deployment/src/index.ts"],
+      "@agentdb/db-core": ["packages/db-core/src/index.ts"],
+      "@agentdb/platform-runtime": ["packages/platform-runtime/src/index.ts"],
+      "@agentdb/queue-boundary": ["packages/queue-boundary/src/index.ts"],
+      "@agentdb/queue-boundary/install": ["packages/queue-boundary/src/install.ts"],
       "@agentdb/test-support": ["packages/test-support/src/index.ts"]
     }
   }

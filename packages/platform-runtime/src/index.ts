@@ -23,6 +23,7 @@ export {
 } from './pools.js';
 export { createProbeServer, parseProbePort, type ProbeServer } from './probes.js';
 export { RELEASE_MANIFEST } from './release-manifest.js';
+export { bootApiShell, bootCoordinatorShell } from './service-shells.js';
 export {
   API_CORE_ROLE,
   API_QUEUE_ROLE,

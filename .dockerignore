@@ -1,0 +1,11 @@
+.git
+.factory
+.factory-scripts
+.github
+node_modules
+**/dist
+**/*.tsbuildinfo
+infra
+tests
+docs/**
+!docs/release-manifest.json

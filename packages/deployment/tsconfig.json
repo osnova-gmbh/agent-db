@@ -7,6 +7,9 @@
     { "path": "../database" },
     { "path": "../module-kit" },
     { "path": "../observability" },
-    { "path": "../queue-pgboss" }
+    { "path": "../queue-pgboss" },
+    { "path": "../db-core" },
+    { "path": "../platform-runtime" },
+    { "path": "../queue-boundary" }
   ]
 }
