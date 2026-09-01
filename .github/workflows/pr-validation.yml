@@ -343,6 +343,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
       issues: write
       pull-requests: read
     steps:
@@ -397,18 +398,39 @@ jobs:
               .head_branch == $branch
             ' <<<"$run_json" > /dev/null
           workflow_sha="$(jq -r '.head_sha' <<<"$run_json")"
+          run_workflow_blob="$(
+            gh api \
+              "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$workflow_sha" \
+              --jq .sha
+          )"
+          current_workflow_blob="$(
+            gh api \
+              "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$DEFAULT_BRANCH" \
+              --jq .sha
+          )"
+          test "$run_workflow_blob" = "$current_workflow_blob"
+          current_dispatch_token="$(
+            gh api "repos/$REPO/issues/$ISSUE_NUMBER" --jq '.body // ""' |
+              jq -Rrs '
+                try (
+                  capture("<!-- sprint-001-dispatch:(?<token>[A-Za-z0-9._:-]+) -->").token
+                ) catch ""
+              '
+          )"
           jq -e \
             --argjson issue "$ISSUE_NUMBER" \
             --arg run "$RUN_ID" \
             --arg attempt "$RUN_ATTEMPT" \
             --arg head "$HEAD_SHA" \
             --arg workflow "$workflow_sha" \
+            --arg dispatch_token "$current_dispatch_token" \
             '
               .issue == $issue and
               .run == $run and
               .attempt == $attempt and
               .head == $head and
-              .workflow == $workflow
+              .workflow == $workflow and
+              ((.dispatchToken // "") == $dispatch_token)
             ' .factory/attestation/attestation.json > /dev/null
           issue_number="$ISSUE_NUMBER"
 

@@ -254,14 +254,140 @@ test('terminal report binds exhausted attempts to dispatch and workflow identity
           index === 0 ? { ...attempt, repairable: false } : attempt,
         ),
       }),
-    /impossible repair history/,
+    /impossible/,
   );
   assert.throws(
     () => validateTerminalReport({ ...report, failedGate: 'build+test' }),
     /impossible repair history/,
   );
   assert.throws(
+    () =>
+      validateTerminalReport({
+        ...report,
+        attempts: report.attempts.map((attempt, index) =>
+          index === 2 ? { ...attempt, repairable: false } : attempt,
+        ),
+      }),
+    /all three failed generations/,
+  );
+  assert.throws(
     () => validateTerminalReport({ ...report, dispatchToken: '../unsafe' }),
     /dispatch token/,
+  );
+});
+
+test('non-repairable terminal reports require a valid final failed generation', () => {
+  const empty = {
+    repository: 'owner/repo',
+    issueNumber: 42,
+    dispatchToken: 'dispatch-token',
+    factoryRun: '101',
+    factoryAttempt: 2,
+    factoryWorkflowSha: workflowSha,
+    candidateBaseSha: baseSha,
+    conclusion: 'non-repairable',
+    failedGate: 'lint',
+    reports: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  assert.throws(() => createTerminalReport(empty), /non-repairable/);
+
+  const initialOnly = fixture();
+  const initial = addCandidate(initialOnly, 0);
+  const initialFailure = addReport(initialOnly, initial, { pass: false, repairable: false });
+  assert.doesNotThrow(() =>
+    createTerminalReport({ ...empty, reports: [initialFailure], failedGate: 'lint' }),
+  );
+
+  const repaired = fixture();
+  const generationZero = addCandidate(repaired, 0);
+  const repairable = addReport(repaired, generationZero, { pass: false });
+  const generationOne = addCandidate(repaired, 1, generationZero.patchSha256);
+  const blocked = addReport(repaired, generationOne, { pass: false, repairable: false });
+  assert.doesNotThrow(() =>
+    createTerminalReport({ ...empty, reports: [repairable, blocked], failedGate: 'lint' }),
+  );
+  assert.throws(
+    () =>
+      createTerminalReport({
+        ...empty,
+        reports: [initialFailure, blocked],
+        failedGate: 'lint',
+      }),
+    /impossible generation transition/,
+  );
+  assert.throws(
+    () =>
+      createTerminalReport({
+        ...empty,
+        reports: [repairable],
+        failedGate: 'lint',
+      }),
+    /non-repairable/,
+  );
+});
+
+test('terminal state machine rejects unrelated infrastructure after only repairable failures', () => {
+  const value = fixture();
+  const initial = addCandidate(value, 0);
+  const repairable = addReport(value, initial, { pass: false });
+  assert.throws(
+    () =>
+      createTerminalReport({
+        repository: 'owner/repo',
+        issueNumber: 42,
+        dispatchToken: 'dispatch-token',
+        factoryRun: '101',
+        factoryAttempt: 2,
+        factoryWorkflowSha: workflowSha,
+        candidateBaseSha: baseSha,
+        conclusion: 'infrastructure',
+        failedGate: 'unrelated-stage',
+        reports: [repairable],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
+    /inconsistent attempt evidence/,
+  );
+});
+
+test('workflow policy rejection is terminal without a validation attempt', () => {
+  const report = createTerminalReport({
+    repository: 'owner/repo',
+    issueNumber: 42,
+    dispatchToken: 'dispatch-token',
+    factoryRun: '101',
+    factoryAttempt: 1,
+    factoryWorkflowSha: workflowSha,
+    candidateBaseSha: baseSha,
+    conclusion: 'policy-rejected',
+    failedGate: 'workflow-patch',
+    reports: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+  });
+  assert.equal(report.attempts.length, 0);
+  assert.throws(
+    () => validateTerminalReport({ ...report, failedGate: 'generate' }),
+    /policy rejection/,
+  );
+});
+
+test('missing later-generation validation evidence preserves the prior repairable chain', () => {
+  const value = fixture();
+  const initial = addCandidate(value, 0);
+  const repairable = addReport(value, initial, { pass: false });
+  assert.doesNotThrow(() =>
+    createTerminalReport({
+      repository: 'owner/repo',
+      issueNumber: 42,
+      dispatchToken: 'dispatch-token',
+      factoryRun: '101',
+      factoryAttempt: 2,
+      factoryWorkflowSha: workflowSha,
+      candidateBaseSha: baseSha,
+      conclusion: 'missing-artifact',
+      failedGate: 'validation-generation-1-candidate-integrity',
+      reports: [repairable],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }),
   );
 });

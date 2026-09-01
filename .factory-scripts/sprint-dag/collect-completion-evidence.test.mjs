@@ -6,14 +6,67 @@ import {
   parseFactoryBranch,
 } from './collect-completion-evidence.mjs';
 import { createTerminalReport } from '../terminal-report.mjs';
+import {
+  computeSchedule,
+  createInitialState,
+  reconcile,
+  validateTransition,
+} from './scheduler.mjs';
 
 const token = 'dispatch-token';
 const repository = 'owner/repo';
 const head = 'b'.repeat(40);
+const replacementHead = 'f'.repeat(40);
 const main = 'a'.repeat(40);
 const merge = 'd'.repeat(40);
 const workflowSha = 'c'.repeat(40);
 const factoryWorkflowSha = 'e'.repeat(40);
+
+function schedulerFixture() {
+  const task = (id) => ({
+    id,
+    phase: 'A',
+    stage: 0,
+    kind: 'implementation',
+    profile: 'baseline',
+    controlPlane: false,
+    executionMode: 'agent',
+    dispatchable: true,
+    dependencies: [],
+    requiredLeaves: [],
+    resources: ['db'],
+    migrationSlot: null,
+    source: `${id}.md`,
+  });
+  return {
+    canonicalAuthorityVersion: '1',
+    canonicalAuthorityChecksum: 'f'.repeat(64),
+    sourceDigest: 'd'.repeat(64),
+    profiles: { baseline: { optional: false, selectable: true } },
+    tasks: { A: task('A'), B: task('B') },
+    edges: [],
+  };
+}
+
+function activeState(manifest, status) {
+  const state = createInitialState(manifest, main);
+  state.tasks.A = {
+    status,
+    dispatchReservation: {
+      token,
+      taskId: 'A',
+      taskPath: 'A.md',
+      manifestDigest: state.manifestDigest,
+      authorityVersion: state.authority.version,
+      authorityChecksum: state.authority.checksum,
+      stateProposalBaseSha: main,
+      selectedProfile: 'baseline',
+      heldResources: ['db'],
+      status: 'reserved',
+    },
+  };
+  return state;
+}
 
 test('parses only the expected issue-scoped factory branch', () => {
   assert.deepEqual(parseFactoryBranch('codex/issue-9-10-2', 9), { run: '10', attempt: '2' });
@@ -103,6 +156,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
       base: main,
       head,
       workflow: main,
+      dispatchToken: token,
     }),
     factoryAppSlug: 'factory',
     validationAppId: 7,
@@ -152,7 +206,107 @@ test('records issue creation without treating it as completion', async () => {
   });
 });
 
+test('ignores a superseded factory pull request from an earlier run attempt', async () => {
+  const client = async (path) => {
+    if (path === `/repos/${repository}`) return { default_branch: 'main' };
+    if (path === `/repos/${repository}/commits/main`) return { sha: main };
+    if (path.includes('/contents/.github/workflows/pr-validation.yml')) return { sha: workflowSha };
+    if (path.includes('/contents/.github/workflows/codex-factory.yml'))
+      return { sha: factoryWorkflowSha };
+    if (path.startsWith('/search/issues?'))
+      return { items: [{ number: 9, body: dispatchMarker(token) }] };
+    if (path === `/repos/${repository}/pulls/12`)
+      return {
+        number: 12,
+        state: 'closed',
+        merged_at: null,
+        user: { login: 'factory[bot]' },
+        head: { ref: 'codex/issue-9-10-2', sha: head, repo: { full_name: repository } },
+      };
+    if (path === `/repos/${repository}/actions/runs/10`) return { run_attempt: 3 };
+    throw new Error(`unexpected API path: ${path}`);
+  };
+  const result = await collectCompletionEvidence({
+    repository,
+    state: {
+      tasks: {
+        A: { status: 'dispatched', dispatchReservation: { token } },
+      },
+    },
+    client,
+    graphql: async () => ({
+      data: {
+        repository: {
+          issue: { closedByPullRequestsReferences: { nodes: [{ number: 12 }] } },
+        },
+      },
+    }),
+    loadAttestation: async () => ({
+      issue: 9,
+      run: '10',
+      attempt: '2',
+      base: main,
+      head,
+      workflow: main,
+      dispatchToken: token,
+    }),
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+  });
+  assert.equal(result.evidenceByTask.A.pr, undefined);
+  assert.equal(result.evidenceByTask.A.token, token);
+
+  const replacement = await collectCompletionEvidence({
+    repository,
+    state: {
+      tasks: {
+        A: { status: 'dispatched', dispatchReservation: { token } },
+      },
+    },
+    client: async (path) => {
+      if (path === `/repos/${repository}/pulls/13`)
+        return {
+          number: 13,
+          state: 'open',
+          merged_at: null,
+          user: { login: 'factory[bot]' },
+          head: {
+            ref: 'codex/issue-9-10-3',
+            sha: replacementHead,
+            repo: { full_name: repository },
+          },
+        };
+      return client(path);
+    },
+    graphql: async () => ({
+      data: {
+        repository: {
+          issue: {
+            closedByPullRequestsReferences: {
+              nodes: [{ number: 12 }, { number: 13 }],
+            },
+          },
+        },
+      },
+    }),
+    loadAttestation: async (_run, attempt) => ({
+      issue: 9,
+      run: '10',
+      attempt,
+      base: main,
+      head: attempt === '2' ? head : replacementHead,
+      workflow: main,
+      dispatchToken: token,
+    }),
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+  });
+  assert.equal(replacement.evidenceByTask.A.pr.open, true);
+  assert.equal(replacement.evidenceByTask.A.branch, 'codex/issue-9-10-3');
+});
+
 test('verifies terminal pre-PR evidence against run, workflow, issue, and token', async () => {
+  const manifest = schedulerFixture();
   const responses = new Map([
     [`/repos/${repository}`, { default_branch: 'main' }],
     [`/repos/${repository}/commits/main`, { sha: main }],
@@ -212,40 +366,43 @@ test('verifies terminal pre-PR evidence against run, workflow, issue, and token'
     assert(responses.has(path), `unexpected API path: ${path}`);
     return responses.get(path);
   };
-  const result = await collectCompletionEvidence({
-    repository,
-    state: {
-      tasks: {
-        A: { status: 'in_progress', dispatchReservation: { token } },
-      },
-    },
-    client,
-    graphql: async () => ({
-      data: {
-        repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } },
-      },
-    }),
-    loadAttestation: async () => {
-      throw new Error('should not load merge attestation');
-    },
-    loadTerminalAttestation: async (run, attempt) =>
-      createTerminalReport({
-        repository,
-        issueNumber: 9,
-        dispatchToken: token,
-        factoryRun: run,
-        factoryAttempt: Number(attempt),
-        factoryWorkflowSha,
-        candidateBaseSha: head,
-        conclusion: 'infrastructure',
-        failedGate: 'runner',
-        reports: [],
-        createdAt: '2026-01-01T00:00:00.000Z',
+  for (const status of ['dispatched', 'in_progress']) {
+    const before = activeState(manifest, status);
+    const result = await collectCompletionEvidence({
+      repository,
+      state: before,
+      client,
+      graphql: async () => ({
+        data: {
+          repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } },
+        },
       }),
-    factoryAppSlug: 'factory',
-    validationAppId: 7,
-  });
-  assert.equal(result.evidenceByTask.A.terminalFailure, true);
-  assert.equal(result.evidenceByTask.A.terminalReport.dispatchToken, token);
-  assert.equal(result.trust.factoryWorkflowSha, factoryWorkflowSha);
+      loadAttestation: async () => {
+        throw new Error('should not load merge attestation');
+      },
+      loadTerminalAttestation: async (run, attempt) =>
+        createTerminalReport({
+          repository,
+          issueNumber: 9,
+          dispatchToken: token,
+          factoryRun: run,
+          factoryAttempt: Number(attempt),
+          factoryWorkflowSha,
+          candidateBaseSha: head,
+          conclusion: 'infrastructure',
+          failedGate: 'runner',
+          reports: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      factoryAppSlug: 'factory',
+      validationAppId: 7,
+    });
+    assert.equal(result.evidenceByTask.A.terminalFailure, true);
+    assert.equal(result.evidenceByTask.A.terminalReport.dispatchToken, token);
+    assert.equal(result.trust.factoryWorkflowSha, factoryWorkflowSha);
+    const reconciled = reconcile(before, result.evidenceByTask, result.trust);
+    assert.equal(reconciled.state.tasks.A.status, 'failed');
+    assert.doesNotThrow(() => validateTransition(before, reconciled.state, manifest));
+    assert.ok(computeSchedule(manifest, reconciled.state).frontier.includes('B'));
+  }
 });

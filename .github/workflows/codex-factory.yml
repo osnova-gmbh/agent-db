@@ -91,6 +91,7 @@ jobs:
     outputs:
       issue_number: ${{ steps.issue.outputs.number }}
       issue_attempt: ${{ steps.artifact_identity.outputs.attempt }}
+      dispatch_token: ${{ steps.issue.outputs.dispatch_token }}
       skip: ${{ steps.guard.outputs.skip }}
       approve_requested: ${{ steps.state.outputs.approve_requested }}
       approval: ${{ steps.state.outputs.approval }}
@@ -176,6 +177,15 @@ jobs:
             ([.comments[].body] | join("\n") | length <= 20000)
           ' .factory/issue.json > /dev/null
           echo "number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+          dispatch_token="$(
+            jq -r '
+              try (
+                (.body // "") |
+                capture("<!-- sprint-001-dispatch:(?<token>[A-Za-z0-9._:-]+) -->").token
+              ) catch ""
+            ' .factory/issue.json
+          )"
+          echo "dispatch_token=$dispatch_token" >> "$GITHUB_OUTPUT"
 
       - name: Prevent duplicate factory pull requests
         id: guard
@@ -723,42 +733,6 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  park_workflow_ticket:
-    name: Park ticket that edited workflows
-    needs: [context, generate]
-    if: always() && needs.generate.outputs.workflow_rejected == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - name: Label and comment for human workflow change
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
-        run: |
-          set -euo pipefail
-          gh label create "factory:wait" --repo "$REPO" --color "FBCA04" \
-            --description "Parked for human review" --force
-          labels_json="$(gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json labels)"
-          for old_label in "factory:ready" "factory:needs-info" "factory:approve"; do
-            if jq -e --arg label "$old_label" \
-              'any(.labels[]; .name == $label)' <<<"$labels_json" > /dev/null; then
-              gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "$old_label"
-            fi
-          done
-          if ! jq -e 'any(.labels[]; .name == "factory:wait")' \
-            <<<"$labels_json" > /dev/null; then
-            gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "factory:wait"
-          fi
-          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$(cat <<'EOF'
-          This factory run produced a patch that edits `.github/workflows/`. The Factory App cannot push workflow files, and that permission will not be granted.
-
-          Parked for a human pull request. Remove `factory:wait` only after a maintainer lands the workflow change outside the factory.
-          EOF
-          )"
-
   validate_0:
     name: Validate generation 0 without write credentials
     needs: [generate]
@@ -772,6 +746,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      passed: ${{ steps.classify.outputs.passed }}
       repairable: ${{ steps.classify.outputs.repairable }}
       failed_gate: ${{ steps.classify.outputs.failed_gate }}
       failure_category: ${{ steps.classify.outputs.failure_category }}
@@ -811,6 +786,8 @@ jobs:
             "$RUNNER_TEMP/run-isolated-validation.sh"
           cp .factory-scripts/validation-report.mjs \
             "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/classify-validation.mjs \
+            "$RUNNER_TEMP/classify-validation.mjs"
           cp .factory-scripts/package-candidate.mjs \
             "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs \
@@ -858,31 +835,16 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          result=failed
-          repairable=false
-          failed_gate=missing-artifact
-          failure_category=infrastructure
-          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
-            failed_gate=candidate-integrity
-          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
-            failed_gate=dependency-preparation
-          elif [ -s .factory/validation-report.json ]; then
-            if jq -e \
-              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
-              .factory/validation-report.json > /dev/null; then
-              result=passed
-              failed_gate=none
-              failure_category=none
-            else
-              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
-              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
-              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
-            fi
+          report=
+          if [ -s .factory/validation-report.json ]; then
+            report=.factory/validation-report.json
           fi
-          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
-          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
-          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
-          test "$result" = passed
+          node "$RUNNER_TEMP/classify-validation.mjs" \
+            --generation=0 \
+            --candidate="${{ steps.candidate.outcome }}" \
+            --dependencies="${{ steps.dependencies.outcome }}" \
+            --report="$report" \
+            --github-output="$GITHUB_OUTPUT"
 
       - name: Record generation 0 report identity
         id: artifact_identity
@@ -908,7 +870,8 @@ jobs:
         always() &&
         !cancelled() &&
         needs.generate.result == 'success' &&
-        needs.validate_0.result == 'failure' &&
+        needs.validate_0.result == 'success' &&
+        needs.validate_0.outputs.passed != 'true' &&
         needs.validate_0.outputs.repairable == 'true'
       }}
     runs-on: ubuntu-latest
@@ -1089,6 +1052,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      passed: ${{ steps.classify.outputs.passed }}
       repairable: ${{ steps.classify.outputs.repairable }}
       failed_gate: ${{ steps.classify.outputs.failed_gate }}
       failure_category: ${{ steps.classify.outputs.failure_category }}
@@ -1128,6 +1092,8 @@ jobs:
             "$RUNNER_TEMP/run-isolated-validation.sh"
           cp .factory-scripts/validation-report.mjs \
             "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/classify-validation.mjs \
+            "$RUNNER_TEMP/classify-validation.mjs"
           cp .factory-scripts/package-candidate.mjs \
             "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs \
@@ -1175,31 +1141,16 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          result=failed
-          repairable=false
-          failed_gate=missing-artifact
-          failure_category=infrastructure
-          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
-            failed_gate=candidate-integrity
-          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
-            failed_gate=dependency-preparation
-          elif [ -s .factory/validation-report.json ]; then
-            if jq -e \
-              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
-              .factory/validation-report.json > /dev/null; then
-              result=passed
-              failed_gate=none
-              failure_category=none
-            else
-              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
-              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
-              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
-            fi
+          report=
+          if [ -s .factory/validation-report.json ]; then
+            report=.factory/validation-report.json
           fi
-          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
-          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
-          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
-          test "$result" = passed
+          node "$RUNNER_TEMP/classify-validation.mjs" \
+            --generation=1 \
+            --candidate="${{ steps.candidate.outcome }}" \
+            --dependencies="${{ steps.dependencies.outcome }}" \
+            --report="$report" \
+            --github-output="$GITHUB_OUTPUT"
 
       - name: Record generation 1 report identity
         id: artifact_identity
@@ -1225,7 +1176,8 @@ jobs:
         always() &&
         !cancelled() &&
         needs.repair_1.result == 'success' &&
-        needs.validate_1.result == 'failure' &&
+        needs.validate_1.result == 'success' &&
+        needs.validate_1.outputs.passed != 'true' &&
         needs.validate_1.outputs.repairable == 'true'
       }}
     runs-on: ubuntu-latest
@@ -1406,6 +1358,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      passed: ${{ steps.classify.outputs.passed }}
       repairable: ${{ steps.classify.outputs.repairable }}
       failed_gate: ${{ steps.classify.outputs.failed_gate }}
       failure_category: ${{ steps.classify.outputs.failure_category }}
@@ -1445,6 +1398,8 @@ jobs:
             "$RUNNER_TEMP/run-isolated-validation.sh"
           cp .factory-scripts/validation-report.mjs \
             "$RUNNER_TEMP/validation-report.mjs"
+          cp .factory-scripts/classify-validation.mjs \
+            "$RUNNER_TEMP/classify-validation.mjs"
           cp .factory-scripts/package-candidate.mjs \
             "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs \
@@ -1492,31 +1447,16 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          result=failed
-          repairable=false
-          failed_gate=missing-artifact
-          failure_category=infrastructure
-          if [ "${{ steps.candidate.outcome }}" != "success" ]; then
-            failed_gate=candidate-integrity
-          elif [ "${{ steps.dependencies.outcome }}" != "success" ]; then
-            failed_gate=dependency-preparation
-          elif [ -s .factory/validation-report.json ]; then
-            if jq -e \
-              '.failedGate == null and (.entries | length) == 8 and all(.entries[]; .status == "passed")' \
-              .factory/validation-report.json > /dev/null; then
-              result=passed
-              failed_gate=none
-              failure_category=none
-            else
-              repairable="$(jq -r '.repairable // false' .factory/validation-report.json)"
-              failed_gate="$(jq -r '.failedGate // "missing-artifact"' .factory/validation-report.json)"
-              failure_category="$(jq -r '.failureCategory // "infrastructure"' .factory/validation-report.json)"
-            fi
+          report=
+          if [ -s .factory/validation-report.json ]; then
+            report=.factory/validation-report.json
           fi
-          echo "repairable=$repairable" >> "$GITHUB_OUTPUT"
-          echo "failed_gate=$failed_gate" >> "$GITHUB_OUTPUT"
-          echo "failure_category=$failure_category" >> "$GITHUB_OUTPUT"
-          test "$result" = passed
+          node "$RUNNER_TEMP/classify-validation.mjs" \
+            --generation=2 \
+            --candidate="${{ steps.candidate.outcome }}" \
+            --dependencies="${{ steps.dependencies.outcome }}" \
+            --report="$report" \
+            --github-output="$GITHUB_OUTPUT"
 
       - name: Record generation 2 report identity
         id: artifact_identity
@@ -1542,9 +1482,9 @@ jobs:
         always() &&
         !cancelled() &&
         (
-          needs.validate_0.result == 'success' ||
-          needs.validate_1.result == 'success' ||
-          needs.validate_2.result == 'success'
+          needs.validate_0.outputs.passed == 'true' ||
+          needs.validate_1.outputs.passed == 'true' ||
+          needs.validate_2.outputs.passed == 'true'
         )
       }}
     runs-on: ubuntu-latest
@@ -2120,6 +2060,7 @@ jobs:
           BASE_SHA: ${{ needs.select.outputs.base_sha }}
           HEAD_SHA: ${{ steps.candidate.outputs.head_sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
+          DISPATCH_TOKEN: ${{ needs.context.outputs.dispatch_token }}
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
@@ -2130,13 +2071,17 @@ jobs:
             --arg base "$BASE_SHA" \
             --arg head "$HEAD_SHA" \
             --arg workflow "$WORKFLOW_SHA" \
+            --arg dispatch_token "$DISPATCH_TOKEN" \
             '{
               issue: $issue,
               run: $run,
               attempt: $attempt,
               base: $base,
               head: $head,
-              workflow: $workflow
+              workflow: $workflow,
+              dispatchToken: (
+                if $dispatch_token == "" then null else $dispatch_token end
+              )
             }' > .factory/attestation.json
 
       - name: Upload immutable candidate attestation
@@ -2303,7 +2248,6 @@ jobs:
     if: >-
       ${{
         always() &&
-        needs.generate.outputs.workflow_rejected != 'true' &&
         (
           needs.context.result == 'failure' ||
           needs.context.result == 'cancelled' ||
@@ -2398,6 +2342,7 @@ jobs:
           echo "has_pr=$has_pr" >> "$GITHUB_OUTPUT"
 
       - name: Download available validation evidence
+        id: validation_evidence
         if: steps.preexisting_pr.outputs.has_pr != 'true'
         continue-on-error: true
         env:
@@ -2456,7 +2401,10 @@ jobs:
           set -euo pipefail
           conclusion=missing-artifact
           failed_gate=missing-artifact
-          if [ "${{ needs.context.result }}" = "failure" ] ||
+          if [ "${{ needs.generate.outputs.workflow_rejected }}" = "true" ]; then
+            conclusion=policy-rejected
+            failed_gate=workflow-patch
+          elif [ "${{ needs.context.result }}" = "failure" ] ||
              [ "${{ needs.context.result }}" = "cancelled" ]; then
             conclusion=infrastructure
             failed_gate=context
@@ -2500,37 +2448,76 @@ jobs:
                [ "${{ needs.repair_2.result }}" = "cancelled" ]; then
             conclusion=repair-failed
             failed_gate=repair-generation-2
-          elif [ "${{ needs.validate_2.result }}" = "failure" ] ||
-               [ "${{ needs.validate_2.result }}" = "cancelled" ]; then
-            conclusion=exhausted
+          elif [ "${{ needs.validate_2.result }}" = "failure" ]; then
+            if [ "${{ needs.validate_2.outputs.repairable }}" = "true" ]; then
+              conclusion=exhausted
+            else
+              conclusion=non-repairable
+            fi
             failed_gate="${{ needs.validate_2.outputs.failed_gate }}"
-          elif [ "${{ needs.validate_1.result }}" = "failure" ] ||
-               [ "${{ needs.validate_1.result }}" = "cancelled" ]; then
+          elif [ "${{ needs.validate_2.result }}" = "cancelled" ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-generation-2
+          elif [ "${{ needs.validate_1.result }}" = "failure" ]; then
             conclusion=non-repairable
             failed_gate="${{ needs.validate_1.outputs.failed_gate }}"
-          elif [ "${{ needs.validate_0.result }}" = "failure" ] ||
-               [ "${{ needs.validate_0.result }}" = "cancelled" ]; then
+          elif [ "${{ needs.validate_1.result }}" = "cancelled" ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-generation-1
+          elif [ "${{ needs.validate_0.result }}" = "failure" ]; then
             conclusion=non-repairable
             failed_gate="${{ needs.validate_0.outputs.failed_gate }}"
+          elif [ "${{ needs.validate_0.result }}" = "cancelled" ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-generation-0
+          fi
+          validation_infra_generation=
+          validation_infra_gate=
+          if [ "${{ needs.validate_0.outputs.failure_category }}" = "infrastructure" ]; then
+            validation_infra_generation=0
+            validation_infra_gate="${{ needs.validate_0.outputs.failed_gate }}"
+          elif [ "${{ needs.validate_1.outputs.failure_category }}" = "infrastructure" ]; then
+            validation_infra_generation=1
+            validation_infra_gate="${{ needs.validate_1.outputs.failed_gate }}"
+          elif [ "${{ needs.validate_2.outputs.failure_category }}" = "infrastructure" ]; then
+            validation_infra_generation=2
+            validation_infra_gate="${{ needs.validate_2.outputs.failed_gate }}"
           fi
           if [ "$failed_gate" = "missing-artifact" ] ||
-             [ "${{ needs.validate_0.outputs.failure_category }}" = "infrastructure" ] ||
-             [ "${{ needs.validate_1.outputs.failure_category }}" = "infrastructure" ] ||
-             [ "${{ needs.validate_2.outputs.failure_category }}" = "infrastructure" ]; then
+             [ -n "$validation_infra_generation" ]; then
             conclusion=infrastructure
           fi
           if [ -z "$failed_gate" ]; then
             conclusion=infrastructure
             failed_gate=cancelled-stage
           fi
+          if [ "${{ steps.validation_evidence.outcome }}" != "success" ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-artifact-download
+          fi
           shopt -s globstar nullglob
           report_files=(.factory/reports/**/validation-report.json)
           failed_reports=0
+          invalid_reports=0
           for report_file in "${report_files[@]}"; do
+            if ! node "$RUNNER_TEMP/validation-report.mjs" validate "$report_file"; then
+              invalid_reports="$((invalid_reports + 1))"
+              continue
+            fi
             if jq -e '.failedGate != null' "$report_file" > /dev/null; then
               failed_reports="$((failed_reports + 1))"
             fi
           done
+          valid_reports="$(( ${#report_files[@]} - invalid_reports ))"
+          if [ -n "$validation_infra_generation" ] &&
+             [ "$valid_reports" -le "$validation_infra_generation" ]; then
+            conclusion=missing-artifact
+            failed_gate="validation-generation-${validation_infra_generation}-${validation_infra_gate}"
+          fi
+          if [ "$invalid_reports" -ne 0 ]; then
+            conclusion=missing-artifact
+            failed_gate=validation-report-integrity
+          fi
           if [ "$conclusion" = "exhausted" ] && [ "$failed_reports" -ne 3 ]; then
             conclusion=missing-artifact
             failed_gate=validation-report-chain
@@ -2538,6 +2525,12 @@ jobs:
           if [ "$conclusion" = "repair-failed" ] && [ "$failed_reports" -eq 0 ]; then
             conclusion=missing-artifact
             failed_gate=validation-report
+          fi
+          if [ "$conclusion" = "non-repairable" ] &&
+             { [ "$failed_reports" -eq 0 ] ||
+               [ "$failed_reports" -ne "$valid_reports" ]; }; then
+            conclusion=missing-artifact
+            failed_gate=validation-report-chain
           fi
           gh api "repos/$REPO/issues/$ISSUE_NUMBER" > "$RUNNER_TEMP/issue.json"
           dispatch_token="$(

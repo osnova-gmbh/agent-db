@@ -10,6 +10,7 @@ export const FACTORY_WORKFLOW_PATH = '.github/workflows/codex-factory.yml';
 const SHA = /^[a-f0-9]{40}$/;
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 const CONCLUSIONS = new Set([
+  'policy-rejected',
   'non-repairable',
   'exhausted',
   'repair-failed',
@@ -55,6 +56,7 @@ export function createTerminalReport({
         patchSha256: report.patchSha256,
         workflowRun: report.workflowRun,
         workflowAttempt: report.workflowAttempt,
+        status: report.failedGate === null ? 'passed' : 'failed',
         failedGate: report.failedGate,
         failureCategory: report.failureCategory,
         repairable: report.repairable,
@@ -129,37 +131,73 @@ export function validateTerminalReport(report) {
         attempt.workflowRun === report.factoryRun &&
         Number.isInteger(attempt.workflowAttempt) &&
         attempt.workflowAttempt > 0 &&
-        typeof attempt.failedGate === 'string' &&
-        attempt.failedGate.length > 0 &&
-        typeof attempt.repairable === 'boolean',
+        ['passed', 'failed'].includes(attempt.status) &&
+        (attempt.status === 'passed'
+          ? attempt.failedGate === null &&
+            attempt.failureCategory === null &&
+            attempt.repairable === null
+          : typeof attempt.failedGate === 'string' &&
+            attempt.failedGate.length > 0 &&
+            typeof attempt.failureCategory === 'string' &&
+            typeof attempt.repairable === 'boolean'),
     ),
     'terminal attempt is incomplete',
   );
+  invariant(
+    report.attempts
+      .slice(0, -1)
+      .every((attempt) => attempt.status === 'failed' && attempt.repairable === true),
+    'terminal attempts contain an impossible generation transition',
+  );
+  const finalAttempt = report.attempts.at(-1);
+  if (report.conclusion === 'policy-rejected') {
+    invariant(
+      report.attempts.length === 0 && report.failedGate === 'workflow-patch',
+      'policy rejection must identify a workflow patch without validation attempts',
+    );
+  }
   if (report.conclusion === 'exhausted') {
     invariant(
-      report.attempts.length === 3 && report.attempts[2].generation === 2,
+      report.attempts.length === 3 &&
+        finalAttempt.generation === 2 &&
+        finalAttempt.status === 'failed' &&
+        finalAttempt.repairable === true,
       'exhausted terminal report requires all three failed generations',
     );
     invariant(
       report.attempts[0].repairable === true &&
         report.attempts[1].repairable === true &&
-        report.failedGate === report.attempts[2].failedGate,
+        report.failedGate === finalAttempt.failedGate,
       'exhausted terminal report has an impossible repair history',
     );
   }
-  if (report.conclusion === 'non-repairable' && report.attempts.length > 0) {
+  if (report.conclusion === 'non-repairable') {
     invariant(
-      report.attempts.at(-1).repairable === false &&
-        report.failedGate === report.attempts.at(-1).failedGate,
+      report.attempts.length > 0 &&
+        finalAttempt.status === 'failed' &&
+        finalAttempt.repairable === false &&
+        report.failedGate === finalAttempt.failedGate,
       'non-repairable terminal report has inconsistent failure evidence',
     );
   }
   if (report.conclusion === 'repair-failed') {
     invariant(
-      report.attempts.length > 0 &&
-        report.attempts.at(-1).repairable === true &&
+      [1, 2].includes(report.attempts.length) &&
+        report.attempts.every(
+          (attempt) => attempt.status === 'failed' && attempt.repairable === true,
+        ) &&
         report.failedGate === `repair-generation-${report.attempts.length}`,
       'repair failure requires prior repairable evidence',
+    );
+  }
+  if (report.conclusion === 'infrastructure' && report.attempts.length > 0) {
+    invariant(
+      finalAttempt.status === 'passed' ||
+        (finalAttempt.status === 'failed' &&
+          finalAttempt.repairable === false &&
+          finalAttempt.failureCategory === 'infrastructure' &&
+          report.failedGate === finalAttempt.failedGate),
+      'infrastructure terminal report has inconsistent attempt evidence',
     );
   }
   invariant(
@@ -176,7 +214,7 @@ export function loadValidationReports(root) {
     try {
       const report = JSON.parse(readFileSync(path, 'utf8'));
       validateValidationReport(report);
-      if (report.failedGate !== null) reports.push(report);
+      reports.push(report);
     } catch {
       // Invalid or incomplete validation evidence is represented as missing.
     }

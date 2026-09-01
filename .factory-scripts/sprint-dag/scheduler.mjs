@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { PATHS } from './config.mjs';
+import { validateTerminalReport } from '../terminal-report.mjs';
 
 export const STATE_PATH = PATHS.state;
 export const STATUSES = Object.freeze([
@@ -343,7 +344,10 @@ export function reconcile(state, evidenceByTask, trust) {
     if (!evidence) continue;
     if (
       terminalFailureEvidence(record, evidence, trust) ||
-      (evidence.pr?.closed && !evidence.pr?.merged)
+      (trustedActivePullEvidence(record, evidence, trust) &&
+        evidence.pr.closed &&
+        evidence.pr.currentAttempt === true &&
+        !evidence.pr.merged)
     ) {
       transitions.push({ id, from: record.status, to: 'failed' });
       record.status = 'failed';
@@ -355,7 +359,11 @@ export function reconcile(state, evidenceByTask, trust) {
       record.completionEvidence = evidence;
       continue;
     }
-    if (record.status !== 'in_progress' && evidence.pr?.open) {
+    if (
+      record.status !== 'in_progress' &&
+      evidence.pr?.open &&
+      trustedActivePullEvidence(record, evidence, trust)
+    ) {
       transitions.push({ id, from: record.status, to: 'in_progress' });
       record.status = 'in_progress';
     }
@@ -363,10 +371,34 @@ export function reconcile(state, evidenceByTask, trust) {
   return { state: next, transitions };
 }
 
+function trustedActivePullEvidence(record, evidence, trust) {
+  const reservation = record?.dispatchReservation;
+  const attestation = evidence?.factoryAttestation;
+  return (
+    evidence?.token === reservation?.token &&
+    evidence.issue?.token === reservation?.token &&
+    evidence.adapterRun?.token === reservation?.token &&
+    evidence.pr?.sameRepository === true &&
+    evidence.pr?.author === `${trust?.factoryAppSlug}[bot]` &&
+    evidence.pr?.headSha === attestation?.head &&
+    evidence.branch ===
+      `codex/issue-${evidence.issue?.number}-${evidence.factoryRun}-${evidence.factoryAttempt}` &&
+    attestation?.issue === evidence.issue?.number &&
+    String(attestation?.run) === String(evidence.factoryRun) &&
+    Number(attestation?.attempt) === Number(evidence.factoryAttempt) &&
+    attestation?.dispatchToken === reservation?.token
+  );
+}
+
 export function terminalFailureEvidence(record, evidence, trust) {
   const report = evidence?.terminalReport;
   const reservation = record?.dispatchReservation;
   const verification = evidence?.terminalVerification;
+  try {
+    validateTerminalReport(report);
+  } catch {
+    return false;
+  }
   return (
     evidence?.terminalFailure === true &&
     report?.terminalFailure === true &&
@@ -383,9 +415,14 @@ export function terminalFailureEvidence(record, evidence, trust) {
     verification?.runHeadSha === report.candidateBaseSha &&
     String(report.factoryRun) === String(evidence.factoryRun) &&
     Number(report.factoryAttempt) === Number(evidence.factoryAttempt) &&
-    ['non-repairable', 'exhausted', 'repair-failed', 'missing-artifact', 'infrastructure'].includes(
-      report.conclusion,
-    ) &&
+    [
+      'policy-rejected',
+      'non-repairable',
+      'exhausted',
+      'repair-failed',
+      'missing-artifact',
+      'infrastructure',
+    ].includes(report.conclusion) &&
     GIT_SHA.test(report.candidateBaseSha)
   );
 }
@@ -409,6 +446,7 @@ export function completeEvidence(record, evidence, trust) {
     evidence.factoryAttestation.issue === evidence.issue.number &&
     String(evidence.factoryAttestation.run) === String(evidence.factoryRun) &&
     String(evidence.factoryAttestation.attempt) === String(evidence.factoryAttempt) &&
+    evidence.factoryAttestation.dispatchToken === reservation.token &&
     evidence.factoryAttestation.head === evidence.pr.headSha &&
     evidence.factoryWorkflowSha === trust.factoryWorkflowSha &&
     evidence.validateCheck.conclusion === 'success' &&

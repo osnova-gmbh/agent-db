@@ -7,6 +7,7 @@ import {
   mergeRequiredVariables,
   ownersForPath,
   parseCodeowners,
+  repositoryMergePolicy,
   validateDispatchProtections,
 } from './check-dispatch-protections.mjs';
 
@@ -153,6 +154,37 @@ test('reads actual GitHub App installation permissions', async () => {
 
   assert.equal(result.installation, installation);
   assert.deepEqual(paths.sort(), [...responses.keys()].sort());
+});
+
+test('reads merge strategy through GraphQL with a read-only App token', async () => {
+  const result = await repositoryMergePolicy(async (query, variables) => {
+    assert.match(query, /mergeCommitAllowed/);
+    assert.match(query, /squashMergeAllowed/);
+    assert.match(query, /rebaseMergeAllowed/);
+    assert.deepEqual(variables, { owner: 'o', name: 'r' });
+    return {
+      data: {
+        repository: {
+          mergeCommitAllowed: true,
+          squashMergeAllowed: false,
+          rebaseMergeAllowed: false,
+        },
+      },
+    };
+  }, 'o/r');
+
+  assert.deepEqual(result, {
+    allow_merge_commit: true,
+    allow_squash_merge: false,
+    allow_rebase_merge: false,
+  });
+});
+
+test('fails closed when GraphQL cannot return repository merge policy', async () => {
+  await assert.rejects(
+    repositoryMergePolicy(async () => ({ data: { repository: null } }), 'o/r'),
+    /merge policy is unavailable/,
+  );
 });
 
 test('accepts a completely protected, source-pinned, separate-App configuration', () => {
