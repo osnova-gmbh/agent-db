@@ -1,0 +1,388 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "agent.db operational probes", "version": "1.0.0" },
+  "paths": {
+    "/health": {
+      "get": {
+        "description": "Process liveness",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "description": "Process liveness without a response body",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "description": "Dependency readiness",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadyResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependencies unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableResponse" }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "description": "Dependency readiness without a response body",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadyResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependencies unavailable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnavailableResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "description": "Release manifest",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReleaseManifest" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "description": "Release manifest without a response body",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReleaseManifest" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown path",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundResponse" }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "headers": {
+              "Allow": { "schema": { "type": "string", "const": "GET, HEAD" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodNotAllowedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentDbId": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "minLength": 1
+      },
+      "IsoTimestamp": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+      },
+      "RequestIdentity": {
+        "type": "object",
+        "properties": {
+          "tenantId": { "$ref": "#/$defs/AgentDbId" },
+          "principalId": { "$ref": "#/$defs/AgentDbId" },
+          "requestId": { "$ref": "#/$defs/AgentDbId" },
+          "correlationId": { "$ref": "#/$defs/AgentDbId" },
+          "attemptId": { "$ref": "#/$defs/AgentDbId" },
+          "attemptToken": { "type": "string" }
+        },
+        "required": ["tenantId", "principalId", "requestId", "correlationId"],
+        "additionalProperties": true
+      },
+      "AgentDbError": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "correlationId": { "$ref": "#/$defs/AgentDbId" }
+        },
+        "required": ["code", "message", "correlationId"],
+        "additionalProperties": true
+      },
+      "EventEnvelope": {
+        "type": "object",
+        "properties": {
+          "eventId": { "$ref": "#/$defs/AgentDbId" },
+          "occurredAt": { "$ref": "#/$defs/IsoTimestamp" },
+          "payload": {}
+        },
+        "required": ["eventId", "occurredAt", "payload"],
+        "additionalProperties": true
+      },
+      "ArtifactDescriptor": {
+        "type": "object",
+        "properties": {
+          "handle": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "size": { "type": "integer", "minimum": 0 },
+          "mediaType": { "type": "string" },
+          "classification": { "type": "string" }
+        },
+        "required": ["handle", "sha256", "size", "mediaType", "classification"],
+        "additionalProperties": true
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "const": "alive" },
+          "service": { "enum": ["api", "coordinator"] }
+        },
+        "required": ["status", "service"],
+        "additionalProperties": true
+      },
+      "ReadyResponse": {
+        "type": "object",
+        "properties": { "status": { "const": "ready" } },
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "UnavailableResponse": {
+        "type": "object",
+        "properties": { "status": { "const": "unavailable" } },
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "NotFoundResponse": {
+        "type": "object",
+        "properties": { "status": { "const": "not_found" } },
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "MethodNotAllowedResponse": {
+        "type": "object",
+        "properties": { "status": { "const": "method_not_allowed" } },
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "ReleaseManifest": {
+        "type": "object",
+        "properties": {
+          "core": {
+            "type": "object",
+            "properties": {
+              "schema": { "const": "core" },
+              "migrations": {
+                "type": "array",
+                "prefixItems": [
+                  { "const": "000001__core_hardening" },
+                  { "const": "000002__core_bootstrap_tables" }
+                ],
+                "items": false
+              }
+            },
+            "required": ["schema", "migrations"],
+            "additionalProperties": true
+          },
+          "api": {
+            "type": "object",
+            "properties": {
+              "package": { "const": "@agentdb/api" },
+              "version": { "const": "0.0.0" }
+            },
+            "required": ["package", "version"],
+            "additionalProperties": true
+          },
+          "postgres": {
+            "type": "object",
+            "properties": { "major": { "const": 17 } },
+            "required": ["major"],
+            "additionalProperties": true
+          },
+          "pgboss": {
+            "type": "object",
+            "properties": {
+              "package": { "const": "12.27.0" },
+              "schema": { "const": 37 }
+            },
+            "required": ["package", "schema"],
+            "additionalProperties": true
+          },
+          "contracts": {
+            "type": "object",
+            "properties": {
+              "version": { "const": "1.0.0" },
+              "openapiVersion": { "const": "1.0.0" },
+              "artifacts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              }
+            },
+            "required": ["version", "openapiVersion", "artifacts"],
+            "additionalProperties": true
+          }
+        },
+        "required": ["core", "api", "postgres", "pgboss", "contracts"],
+        "additionalProperties": true
+      }
+    }
+  }
+}

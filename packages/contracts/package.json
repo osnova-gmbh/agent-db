@@ -13,7 +13,9 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "format-check": "prettier --check src package.json tsconfig.json",
+    "contracts:generate": "node ../../scripts/contracts.mjs generate",
+    "contracts:check": "node ../../scripts/contracts.mjs check",
+    "format-check": "prettier --check src generated README.md package.json tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -b --pretty false"
   }

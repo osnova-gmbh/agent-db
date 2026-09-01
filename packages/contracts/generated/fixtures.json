@@ -1,0 +1,35 @@
+{
+  "version": "1.0.0",
+  "fixtures": {
+    "AgentDbId": "id",
+    "IsoTimestamp": "1970-01-01T00:00:00Z",
+    "RequestIdentity": {
+      "tenantId": "tenant",
+      "principalId": "principal",
+      "requestId": "request",
+      "correlationId": "correlation"
+    },
+    "AgentDbError": {
+      "code": "",
+      "message": "",
+      "correlationId": "correlation"
+    },
+    "EventEnvelope": {
+      "eventId": "event",
+      "occurredAt": "1970-01-01T00:00:00Z",
+      "payload": null
+    },
+    "ArtifactDescriptor": {
+      "handle": "",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 0,
+      "mediaType": "",
+      "classification": ""
+    },
+    "HealthResponse": { "status": "alive", "service": "api" },
+    "ReadyResponse": { "status": "ready" },
+    "UnavailableResponse": { "status": "unavailable" },
+    "NotFoundResponse": { "status": "not_found" },
+    "MethodNotAllowedResponse": { "status": "method_not_allowed" }
+  }
+}

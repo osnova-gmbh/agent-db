@@ -74,6 +74,11 @@ describe('pristine gate contract', () => {
     expect(EXACT_ROLE_NAMES).toHaveLength(10);
   });
 
+  it('runs the contract drift check in the existing pristine test gate', async () => {
+    const result = await run(process.execPath, [join(repoRoot, 'scripts/contracts.mjs'), 'check']);
+    expect(result.code).toBe(0);
+  });
+
   it('fails closed when the Docker executable exists but the daemon command fails', async () => {
     await expect(
       preflightDocker({ ...process.env, AGENTDB_DOCKER_BIN: process.execPath }),
