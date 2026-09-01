@@ -25,8 +25,10 @@ export function parseFactoryBranch(branch, issueNumber) {
   return match ? { run: match[1], attempt: match[2] } : null;
 }
 
-async function validationEvidence(client, repository, headSha, validationAppId) {
-  const checks = await client(`/repos/${repository}/commits/${headSha}/check-runs?per_page=100`);
+async function validationEvidence(client, checksClient, repository, headSha, validationAppId) {
+  const checks = await checksClient(
+    `/repos/${repository}/commits/${headSha}/check-runs?per_page=100`,
+  );
   for (const check of checks.check_runs ?? []) {
     if (
       check.name !== 'validate' ||
@@ -130,6 +132,7 @@ export async function collectCompletionEvidence({
   repository,
   state,
   client,
+  checksClient = client,
   graphql,
   loadAttestation,
   loadTerminalAttestation,
@@ -271,7 +274,7 @@ export async function collectCompletionEvidence({
     }
 
     const [validateCheck, defaultBranchComparison, mergeCommit] = await Promise.all([
-      validationEvidence(client, repository, pull.head.sha, validationAppId),
+      validationEvidence(client, checksClient, repository, pull.head.sha, validationAppId),
       pull.merge_commit_sha
         ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
         : Promise.resolve(null),
@@ -418,6 +421,7 @@ function opt(name) {
 async function main() {
   const repository = process.env.REPO ?? process.env.GITHUB_REPOSITORY;
   const token = process.env.FACTORY_TOKEN ?? process.env.GH_TOKEN;
+  const checksToken = process.env.CHECKS_TOKEN ?? token;
   const factoryAppSlug = process.env.FACTORY_APP_SLUG;
   const validationAppId = process.env.PR_VALIDATION_APP_ID;
   invariant(repository && factoryAppSlug && validationAppId, 'completion trust is incomplete');
@@ -426,6 +430,7 @@ async function main() {
     repository,
     state,
     client: createGithubClient(token),
+    checksClient: createGithubClient(checksToken),
     graphql: createGraphqlClient(token),
     loadAttestation: createAttestationLoader(token, repository),
     loadTerminalAttestation: createTerminalAttestationLoader(token, repository),

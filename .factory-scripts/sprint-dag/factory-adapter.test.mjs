@@ -338,6 +338,10 @@ test('worker contract is thin, exact, serialized, and has no dry-run or copied f
     scheduler,
     /name: Mint Factory App inspection token[\s\S]+permission-pull-requests: write/,
   );
+  assert.match(
+    scheduler,
+    /name: Collect trusted completion evidence[\s\S]+CHECKS_TOKEN: \$\{\{ github\.token \}\}/,
+  );
   assert.doesNotMatch(scheduler, /^\s+enable:/m);
   assert.doesNotMatch(scheduler, /dispatchEnabled/);
   assert.doesNotMatch(scheduler, /--enable/);
