@@ -125,12 +125,15 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF NOT CASE OLD.lifecycle
-    WHEN 'draft' THEN NEW.lifecycle IN ('draft', 'published')
-    WHEN 'published' THEN NEW.lifecycle IN ('published', 'deprecated', 'retired')
-    WHEN 'deprecated' THEN NEW.lifecycle IN ('deprecated', 'retired')
-    WHEN 'retired' THEN NEW.lifecycle = 'retired'
-  END THEN
+  IF NOT (
+    CASE OLD.lifecycle
+      WHEN 'draft' THEN NEW.lifecycle IN ('draft', 'published')
+      WHEN 'published' THEN NEW.lifecycle IN ('published', 'deprecated', 'retired')
+      WHEN 'deprecated' THEN NEW.lifecycle IN ('deprecated', 'retired')
+      WHEN 'retired' THEN NEW.lifecycle = 'retired'
+      ELSE false
+    END
+  ) THEN
     RAISE EXCEPTION 'illegal agent version lifecycle transition' USING ERRCODE = '23000';
   END IF;
 
