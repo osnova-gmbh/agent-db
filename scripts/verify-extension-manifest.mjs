@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { EXACT_ROLE_NAMES } from './check-role-contract.mjs';
 
 export const EXTENSION_AUTHORITY_ROLE = 'agentdb_extension_owner';
@@ -12,6 +13,16 @@ export const RUNTIME_ROLES = [
   'agentdb_queue_coordinator',
 ];
 
+export const PINNED_EXTENSION_VERSIONS = Object.freeze({
+  pgcrypto: '1.3',
+  citext: '1.6',
+  pg_trgm: '1.6',
+  btree_gist: '1.7',
+  pg_stat_statements: '1.11',
+  pgaudit: '1.7.0',
+  vector: '0.8.0',
+});
+
 const REQUIRED_BASELINE = ['pgcrypto', 'citext', 'pg_trgm', 'btree_gist', 'pg_stat_statements'];
 const REQUIRED_OPTIONAL = { compliance: 'pgaudit', 'context-search': 'vector' };
 const REQUIRED_PROHIBITIONS = [
@@ -19,6 +30,20 @@ const REQUIRED_PROHIBITIONS = [
   'arbitrary-foreign-data-wrapper',
   'routine-runtime-superuser',
 ];
+
+export const EXTENSION_CATALOG_SQL = Object.freeze({
+  available: 'SELECT name, default_version AS version FROM pg_available_extensions',
+  installed:
+    "SELECT extname AS name, extversion AS version FROM pg_extension WHERE extname <> 'plpgsql'",
+  roles: `SELECT r.rolname AS name, r.rolsuper,
+    EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles g ON g.oid = m.roleid
+      WHERE m.member = r.oid AND g.rolname = '${EXTENSION_AUTHORITY_ROLE}'
+    ) AS member_of_extension_owner
+    FROM pg_roles r
+    WHERE r.rolname = ANY($1::text[])`,
+});
 
 function assertString(value, label) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(`${label} must be a string`);
@@ -88,7 +113,23 @@ export function validateExtensionManifest(releaseManifest) {
   for (const name of prohibited.names) {
     if (seen.has(name)) throw new Error(`extension is both approved and prohibited: ${name}`);
   }
+  for (const [name, version] of Object.entries(PINNED_EXTENSION_VERSIONS)) {
+    const pin = [...baseline, ...Object.values(optionalProfiles).flat()].find(
+      (entry) => entry.name === name,
+    );
+    if (pin && pin.version !== version) {
+      throw new Error(`version pin for ${name} must remain ${version}, got ${pin.version}`);
+    }
+  }
   return { baseline, optionalProfiles, prohibited };
+}
+
+export function roleHasExtensionAuthority(role) {
+  return (
+    role.name === EXTENSION_AUTHORITY_ROLE ||
+    Boolean(role.rolsuper) ||
+    Boolean(role.memberOfExtensionOwner)
+  );
 }
 
 export function verifyExtensionCatalog({
@@ -107,6 +148,9 @@ export function verifyExtensionCatalog({
     const entries = contract.optionalProfiles[profile];
     if (!entries) throw new Error(`unknown optional profile: ${profile}`);
     for (const entry of entries) approved.set(entry.name, entry.version);
+  }
+  if (!Array.isArray(available) || !Array.isArray(installed) || !Array.isArray(roles)) {
+    throw new Error('catalog available, installed, and roles rows are required');
   }
   const availableByName = new Map(available.map((row) => [row.name, row.version]));
   for (const [name, version] of approved) {
@@ -144,23 +188,85 @@ export function verifyExtensionCatalog({
   ) {
     throw new Error('extension authority rows must cover the exact role contract');
   }
+  const authority = roles.find((role) => role.name === EXTENSION_AUTHORITY_ROLE);
+  if (!authority) throw new Error(`missing extension authority role: ${EXTENSION_AUTHORITY_ROLE}`);
   for (const role of roles) {
-    if (role.canCreateExtension !== (role.name === EXTENSION_AUTHORITY_ROLE)) {
-      throw new Error(`invalid extension creation authority: ${role.name}`);
+    if (typeof role.rolsuper !== 'boolean' || typeof role.memberOfExtensionOwner !== 'boolean') {
+      throw new Error(`catalog role ${role.name} must include rolsuper and memberOfExtensionOwner`);
     }
-  }
-  for (const name of RUNTIME_ROLES) {
-    if (roles.find((role) => role.name === name)?.canCreateExtension) {
-      throw new Error(`runtime role can create extensions: ${name}`);
+    if (RUNTIME_ROLES.includes(role.name) && roleHasExtensionAuthority(role)) {
+      throw new Error(`runtime role can create extensions: ${role.name}`);
     }
   }
   return true;
 }
 
+export async function loadExtensionCatalogFromPostgres(config) {
+  const client = new pg.Client(config);
+  await client.connect();
+  try {
+    const available = await client.query(EXTENSION_CATALOG_SQL.available);
+    const installed = await client.query(EXTENSION_CATALOG_SQL.installed);
+    const roles = await client.query(EXTENSION_CATALOG_SQL.roles, [EXACT_ROLE_NAMES]);
+    return {
+      available: available.rows,
+      installed: installed.rows,
+      roles: roles.rows.map((row) => ({
+        name: row.name,
+        rolsuper: Boolean(row.rolsuper),
+        memberOfExtensionOwner: Boolean(row.member_of_extension_owner),
+      })),
+    };
+  } finally {
+    await client.end();
+  }
+}
+
+function postgresConfigFromEnv(env = process.env) {
+  if (!env.AGENTDB_PASSWORD_agentdb_migrator && !env.AGENTDB_PG_PASSWORD) return undefined;
+  return {
+    host: env.AGENTDB_PG_HOST ?? '127.0.0.1',
+    port: Number(env.POSTGRES_HOST_PORT ?? env.AGENTDB_PG_PORT ?? 55432),
+    user: env.AGENTDB_PG_USER ?? 'agentdb_migrator',
+    password: env.AGENTDB_PASSWORD_agentdb_migrator ?? env.AGENTDB_PG_PASSWORD,
+    database: env.POSTGRES_DB ?? 'agentdb',
+  };
+}
+
+export async function resolveExtensionCatalog(argv, env = process.env, readCatalog = readFile) {
+  const flag = argv.indexOf('--catalog');
+  if (flag >= 0) {
+    const path = argv[flag + 1];
+    if (!path) throw new Error('PostgreSQL catalog required: --catalog needs a JSON path');
+    return JSON.parse(await readCatalog(path, 'utf8'));
+  }
+  const config = postgresConfigFromEnv(env);
+  if (!config) {
+    throw new Error(
+      'PostgreSQL catalog required: pass --catalog <pg_catalog.json> or database environment',
+    );
+  }
+  return loadExtensionCatalogFromPostgres(config);
+}
+
+export async function verifyExtensionManifestCli(
+  argv = process.argv.slice(2),
+  env = process.env,
+  repoRoot = fileURLToPath(new URL('..', import.meta.url)),
+) {
+  const manifest = JSON.parse(await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
+  const catalog = await resolveExtensionCatalog(argv, env);
+  verifyExtensionCatalog({
+    manifest,
+    enabledProfiles: catalog.enabledProfiles ?? [],
+    available: catalog.available,
+    installed: catalog.installed,
+    roles: catalog.roles,
+  });
+  return 'extension catalog ok';
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-  const manifest = JSON.parse(await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
-  validateExtensionManifest(manifest);
-  console.log('extension manifest ok');
+  console.log(await verifyExtensionManifestCli());
 }
