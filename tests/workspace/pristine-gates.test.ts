@@ -94,6 +94,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/migration-runner.test.ts',
       'tests/workspace/security-audit.test.ts',
+      'tests/workspace/extension-manifest.test.ts',
       'tests/workspace/queue-install.test.ts',
       'tests/workspace/runtime-pools-pg17.test.ts',
       'tests/workspace/gate-slice-a-pg17.test.ts',
