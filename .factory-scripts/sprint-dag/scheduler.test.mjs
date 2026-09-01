@@ -13,6 +13,7 @@ import {
   validateState,
   validateTransition,
 } from './scheduler.mjs';
+import { createTerminalReport } from '../terminal-report.mjs';
 
 const sha = '1'.repeat(40),
   nextSha = '2'.repeat(40),
@@ -202,13 +203,74 @@ test('only an open factory PR advances a dispatch to in progress', () => {
         token: 'token-A',
         issue: { number: 9, token: 'token-A' },
         adapterRun: { token: 'token-A' },
-        pr: { open: true },
+        factoryRun: '10',
+        factoryAttempt: 2,
+        branch: 'codex/issue-9-10-2',
+        factoryAttestation: {
+          issue: 9,
+          run: '10',
+          attempt: 2,
+          head: nextSha,
+          dispatchToken: 'token-A',
+        },
+        pr: {
+          open: true,
+          merged: false,
+          sameRepository: true,
+          author: 'factory[bot]',
+          headSha: nextSha,
+        },
       },
     },
     { factoryAppSlug: 'factory', validationAppId: 7, validationWorkflowSha: sha },
   );
   assert.equal(result.state.tasks.A.status, 'in_progress');
   assert.deepEqual(result.transitions, [{ id: 'A', from: 'dispatched', to: 'in_progress' }]);
+});
+
+test('only a dispatch-bound closed factory PR fails active work', () => {
+  const manifest = fixture();
+  const state = createInitialState(manifest, sha);
+  state.tasks.A = { status: 'in_progress', dispatchReservation: reservation(manifest, 'A') };
+  const evidence = {
+    token: 'token-A',
+    issue: { number: 9, token: 'token-A' },
+    adapterRun: { token: 'token-A' },
+    factoryRun: '10',
+    factoryAttempt: 2,
+    branch: 'codex/issue-9-10-2',
+    factoryAttestation: {
+      issue: 9,
+      run: '10',
+      attempt: 2,
+      head: nextSha,
+      dispatchToken: 'token-A',
+    },
+    pr: {
+      open: false,
+      closed: true,
+      merged: false,
+      sameRepository: true,
+      author: 'factory[bot]',
+      headSha: nextSha,
+      currentAttempt: true,
+    },
+  };
+  assert.equal(
+    reconcile(state, { A: evidence }, { factoryAppSlug: 'factory' }).state.tasks.A.status,
+    'failed',
+  );
+  const stale = structuredClone(evidence);
+  stale.factoryAttestation.dispatchToken = 'stale-token';
+  assert.equal(
+    reconcile(state, { A: stale }, { factoryAppSlug: 'factory' }).state.tasks.A.status,
+    'in_progress',
+  );
+  assert.equal(
+    reconcile(state, { A: { pr: { closed: true, merged: false } } }, { factoryAppSlug: 'factory' })
+      .state.tasks.A.status,
+    'in_progress',
+  );
 });
 
 test('trusted terminal evidence fails active tasks and releases held resources', () => {
@@ -229,18 +291,19 @@ test('trusted terminal evidence fails active tasks and releases held resources',
       terminalFailure: true,
       factoryRun: '100',
       factoryAttempt: 2,
-      terminalReport: {
-        version: 1,
-        terminalFailure: true,
+      terminalReport: createTerminalReport({
+        repository: 'owner/repo',
         issueNumber: 9,
         dispatchToken: 'token-C',
-        factoryWorkflowPath: '.github/workflows/codex-factory.yml',
-        factoryWorkflowSha: nextSha,
         factoryRun: '100',
         factoryAttempt: 2,
+        factoryWorkflowSha: nextSha,
         candidateBaseSha: sha,
         conclusion: 'infrastructure',
-      },
+        failedGate: 'runner',
+        reports: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
       terminalVerification: {
         runPath: '.github/workflows/codex-factory.yml',
         runConclusion: 'failure',
@@ -251,6 +314,7 @@ test('trusted terminal evidence fails active tasks and releases held resources',
     const reconciled = reconcile(state, { C: evidence }, trust);
     assert.equal(reconciled.state.tasks.C.status, 'failed');
     assert.deepEqual(reconciled.transitions, [{ id: 'C', from: status, to: 'failed' }]);
+    assert.doesNotThrow(() => validateTransition(state, reconciled.state, manifest));
     assert.ok(computeSchedule(manifest, reconciled.state).frontier.includes('D'));
 
     assert.equal(
@@ -258,9 +322,86 @@ test('trusted terminal evidence fails active tasks and releases held resources',
         .tasks.C.status,
       status,
     );
+    for (const mutate of [
+      (value) => {
+        value.terminalReport.dispatchToken = 'other-token';
+      },
+      (value) => {
+        value.terminalReport.issueNumber = 10;
+      },
+      (value) => {
+        value.terminalReport.factoryRun = '101';
+      },
+      (value) => {
+        value.terminalReport.factoryAttempt = 3;
+      },
+      (value) => {
+        value.terminalReport.factoryWorkflowPath = '.github/workflows/other.yml';
+      },
+      (value) => {
+        value.terminalReport.candidateBaseSha = '4'.repeat(40);
+      },
+      (value) => {
+        value.terminalVerification.runConclusion = 'success';
+      },
+    ]) {
+      const untrusted = structuredClone(evidence);
+      mutate(untrusted);
+      assert.equal(reconcile(state, { C: untrusted }, trust).state.tasks.C.status, status);
+    }
     evidence.terminalReport.factoryWorkflowSha = '3'.repeat(40);
     assert.equal(reconcile(state, { C: evidence }, trust).state.tasks.C.status, status);
   }
+});
+
+test('trusted policy rejection terminal evidence releases active work', () => {
+  const manifest = fixture();
+  const state = createInitialState(manifest, sha);
+  state.tasks.C = {
+    status: 'dispatched',
+    dispatchReservation: reservation(manifest, 'C'),
+  };
+  const report = createTerminalReport({
+    repository: 'owner/repo',
+    issueNumber: 9,
+    dispatchToken: 'token-C',
+    factoryRun: '100',
+    factoryAttempt: 1,
+    factoryWorkflowSha: nextSha,
+    candidateBaseSha: sha,
+    conclusion: 'policy-rejected',
+    failedGate: 'workflow-patch',
+    reports: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+  });
+  const result = reconcile(
+    state,
+    {
+      C: {
+        token: 'token-C',
+        issue: { number: 9, token: 'token-C' },
+        adapterRun: { token: 'token-C' },
+        terminalFailure: true,
+        factoryRun: '100',
+        factoryAttempt: 1,
+        terminalReport: report,
+        terminalVerification: {
+          runPath: '.github/workflows/codex-factory.yml',
+          runConclusion: 'failure',
+          runHeadSha: sha,
+          workflowSha: nextSha,
+        },
+      },
+    },
+    {
+      factoryAppSlug: 'factory',
+      validationAppId: 7,
+      validationWorkflowSha: sha,
+      factoryWorkflowSha: nextSha,
+    },
+  );
+  assert.equal(result.state.tasks.C.status, 'failed');
+  assert.ok(computeSchedule(manifest, result.state).frontier.includes('D'));
 });
 
 test('dry-run computation is byte-immutable', () => {
@@ -323,7 +464,14 @@ function fullEvidence() {
     },
     mergedDefaultBranchSha: sha,
     defaultBranchContainsMerge: true,
-    factoryAttestation: { issue: 9, run: 10, attempt: 2, base: sha, head: nextSha },
+    factoryAttestation: {
+      issue: 9,
+      run: 10,
+      attempt: 2,
+      base: sha,
+      head: nextSha,
+      dispatchToken: 'token-A',
+    },
     factoryWorkflowSha: nextSha,
     validateCheck: {
       conclusion: 'success',

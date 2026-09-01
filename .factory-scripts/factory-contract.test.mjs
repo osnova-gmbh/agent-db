@@ -6,6 +6,32 @@ function read(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 }
 
+function workflowJobs(source) {
+  const lines = source.split(/\r?\n/);
+  const jobs = new Map();
+  let current = null;
+  for (const line of lines) {
+    const job = line.match(/^  ([A-Za-z0-9_]+):$/)?.[1];
+    if (job) {
+      current = { permissions: {}, source: '' };
+      jobs.set(job, current);
+      continue;
+    }
+    if (!current) continue;
+    current.source += `${line}\n`;
+    if (!current.inPermissions && line === '    permissions:') {
+      current.inPermissions = true;
+      continue;
+    }
+    if (current.inPermissions) {
+      const permission = line.match(/^      ([A-Za-z-]+): (read|write|none)$/);
+      if (permission) current.permissions[permission[1]] = permission[2];
+      else if (!/^      /.test(line)) current.inPermissions = false;
+    }
+  }
+  return jobs;
+}
+
 test('factory keeps the complete issue-to-scenario lifecycle', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
 
@@ -155,16 +181,13 @@ test('implementation prompt requires a real product diff including manifests', (
   assert.match(prompt, /contracts:check/);
 });
 
-test('generate rejects workflow-file patches and parks the issue without workflows permission', () => {
+test('workflow-file policy rejection is terminally attested without workflows permission', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const generate = workflow.slice(
     workflow.indexOf('  generate:'),
-    workflow.indexOf('  park_workflow_ticket:'),
-  );
-  const park = workflow.slice(
-    workflow.indexOf('  park_workflow_ticket:'),
     workflow.indexOf('  validate_0:'),
   );
+  const terminal = workflow.slice(workflow.indexOf('  terminal:'));
 
   assert.match(generate, /reject-workflow-patch\.mjs/);
   assert.match(
@@ -175,10 +198,10 @@ test('generate rejects workflow-file patches and parks the issue without workflo
   assert.match(generate, /permissions:\s+contents: read\s+issues: read/);
   assert.doesNotMatch(generate, /^\s+workflows:/m);
   assert.doesNotMatch(generate, /issues: write/);
-  assert.match(park, /if: always\(\) && needs\.generate\.outputs\.workflow_rejected == 'true'/);
-  assert.match(park, /issues: write/);
-  assert.match(park, /add-label "factory:wait"/);
-  assert.match(park, /Factory App cannot push workflow files/);
+  assert.match(terminal, /needs\.generate\.outputs\.workflow_rejected.*= "true"/);
+  assert.match(terminal, /conclusion=policy-rejected/);
+  assert.match(terminal, /failed_gate=workflow-patch/);
+  assert.match(terminal, /--add-label "factory:wait"/);
 });
 
 test('factory formats changed files and validates formatting before publication', () => {
@@ -243,6 +266,10 @@ test('factory self-repair is statically bounded to two replacement generations',
   assert.doesNotMatch(workflow, /^  repair_[3-9][0-9]*:$/m);
   assert.match(workflow, /needs\.validate_0\.outputs\.repairable == 'true'/);
   assert.match(workflow, /needs\.validate_1\.outputs\.repairable == 'true'/);
+  assert.match(workflow, /needs\.validate_0\.outputs\.passed != 'true'/);
+  assert.match(workflow, /needs\.validate_1\.outputs\.passed != 'true'/);
+  assert.match(workflow, /needs\.validate_0\.outputs\.passed == 'true'/);
+  assert.doesNotMatch(workflow, /needs\.validate_[01]\.result == 'failure'[\s\S]{0,100}repairable/);
   assert.match(workflow, /--generation=1[\s\S]+--prior="\$prior"/);
   assert.match(workflow, /--generation=2[\s\S]+--prior="\$prior"/);
   assert.match(repairPrompt, /untrusted diagnostic data/);
@@ -304,7 +331,7 @@ test('repair and validation jobs cannot mint publisher credentials', () => {
   assert.match(terminal, /needs\.generate\.result == 'failure'/);
   assert.match(terminal, /needs\.triage\.result == 'cancelled'/);
   assert.match(terminal, /needs\.publish\.result == 'failure'/);
-  assert.match(terminal, /needs\.generate\.outputs\.workflow_rejected != 'true'/);
+  assert.match(terminal, /conclusion=policy-rejected/);
   assert.match(terminal, /needs\.scenario_test\.result == 'cancelled'/);
   assert.match(terminal, /branch_prefix="codex\/issue-\$\{ISSUE_NUMBER\}-\$\{GITHUB_RUN_ID\}-"/);
   assert.match(terminal, /needs\.generate\.outputs\.base_sha \|\| github\.sha/);
@@ -313,6 +340,27 @@ test('repair and validation jobs cannot mint publisher credentials', () => {
   assert.match(terminal, /steps\.terminal_report\.outcome == 'success'/);
   assert.match(terminal, /steps\.terminal_artifact\.outcome == 'success'/);
   assert.match(terminal, /--add-label "factory:wait"/);
+});
+
+test('factory job permissions are parsed and validation jobs are read-only', () => {
+  const jobs = workflowJobs(read('.github/workflows/codex-factory.yml'));
+  for (const id of ['validate_0', 'repair_1', 'validate_1', 'repair_2', 'validate_2', 'select']) {
+    assert.deepEqual(jobs.get(id)?.permissions, { contents: 'read' }, id);
+  }
+  assert.deepEqual(jobs.get('generate')?.permissions, { contents: 'read', issues: 'read' });
+  assert.deepEqual(jobs.get('terminal')?.permissions, {
+    actions: 'read',
+    contents: 'read',
+    issues: 'write',
+    'pull-requests': 'read',
+  });
+  assert.deepEqual(
+    [...jobs]
+      .filter(([, job]) => job.source.includes('actions/create-github-app-token'))
+      .map(([id]) => id),
+    ['publish'],
+  );
+  assert.doesNotMatch(read('.github/workflows/codex-factory.yml'), /^\s+workflows:/m);
 });
 
 test('Codex evaluation has a prompt and a bounded structured output', () => {
@@ -352,6 +400,7 @@ test('passing candidates publish and auto-merge with the factory GitHub App', ()
     publish,
     /actions\/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2/,
   );
+  assert.match(publish, /dispatchToken:/);
   assert.match(publish, /app-id: \$\{\{ vars\.FACTORY_APP_ID \}\}/);
   assert.match(publish, /private-key: \$\{\{ secrets\.FACTORY_APP_PRIVATE_KEY \}\}/);
   assert.match(publish, /permission-contents: write/);
@@ -550,10 +599,14 @@ test('required PR validation cannot skip non-factory pull requests', () => {
 
 test('closing a factory PR advances or releases its issue state', () => {
   const workflow = read('.github/workflows/pr-validation.yml');
+  const close = workflow.slice(workflow.indexOf('  update_issue_state:'));
 
   assert.match(workflow, /pull_request_target:\s+branches: \[main\]\s+types: \[closed\]/);
-  assert.match(workflow, /^  update_issue_state:$/m);
-  assert.match(workflow, /github\.event_name == 'pull_request_target'/);
-  assert.match(workflow, /--add-label "factory:done"/);
-  assert.match(workflow, /--add-label "factory:wait"/);
+  assert.match(close, /^  update_issue_state:$/m);
+  assert.match(close, /github\.event_name == 'pull_request_target'/);
+  assert.match(close, /permissions:\s+actions: read\s+contents: read\s+issues: write/);
+  assert.match(close, /test "\$run_workflow_blob" = "\$current_workflow_blob"/);
+  assert.match(close, /\(\(\.dispatchToken \/\/ ""\) == \$dispatch_token\)/);
+  assert.match(close, /--add-label "factory:done"/);
+  assert.match(close, /--add-label "factory:wait"/);
 });

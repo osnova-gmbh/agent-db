@@ -163,6 +163,10 @@ test('a candidate failure that does not repeat is not repairable', () => {
 
 test('report validation rejects identity drift and oversized evidence', () => {
   assert.throws(() => report({ baseSha: 'not-a-sha' }), /base SHA/);
+  assert.throws(
+    () => report({ generation: 1, candidateKind: 'initial' }),
+    /kind disagrees with generation/,
+  );
   const result = report();
   result.entries = [
     {
@@ -180,7 +184,42 @@ test('report validation rejects identity drift and oversized evidence', () => {
   result.failedGate = 'format:check';
   result.failureCategory = 'format';
   result.repairable = true;
-  assert.throws(() => validateValidationReport(result), /exceeds 32 KiB/);
+  assert.throws(() => validateValidationReport(result), /tail exceeds its byte limit/);
+});
+
+test('report validation recomputes classification and enforces gate categories', () => {
+  const nondeterministic = recordFailure(report(), {
+    id: 'format:check',
+    command: 'corepack pnpm run format:check',
+    exit: CANDIDATE_FAILURE_EXIT,
+    confirmationExit: 0,
+    durationMs: 10,
+    stdout: '',
+    stderr: 'transient failure',
+  });
+  assert.throws(
+    () => validateValidationReport({ ...nondeterministic, repairable: true }),
+    /failure summary/,
+  );
+  assert.throws(
+    () =>
+      validateValidationReport({
+        ...nondeterministic,
+        failureCategory: 'format',
+      }),
+    /failure summary/,
+  );
+
+  const wrongCategory = structuredClone(nondeterministic);
+  wrongCategory.entries[0].category = 'test';
+  assert.throws(
+    () => validateValidationReport(wrongCategory),
+    /identity is missing or inconsistent/,
+  );
+
+  const oversizedTail = structuredClone(nondeterministic);
+  oversizedTail.entries[0].evidence.stdoutTail = 'z'.repeat(FAILED_TAIL_BYTES + 1);
+  assert.throws(() => validateValidationReport(oversizedTail), /tail exceeds its byte limit/);
 });
 
 test('redaction handles credentials and patch digest binds raw bytes', () => {
@@ -194,9 +233,41 @@ test('redaction handles credentials and patch digest binds raw bytes', () => {
   assert.equal(
     redactValidationOutput(
       'password="hunter2" "api_key": "sk-hidden" Authorization: Bearer jwt-secret ' +
-        '{"Authorization":"Bearer json-secret"} postgresql://u:p@db/x',
+        '{"Authorization":"Bearer json-secret"} postgresql://u:p@db/x ' +
+        'AWS_SECRET_ACCESS_KEY=topsecret mysql://user:password@db/prod ' +
+        'password="abc\\"VISIBLE" {\\"password\\":\\"hunter2\\"} ' +
+        'credentials=opaque-value mysql://:password@db/prod ' +
+        '{\\"Authorization\\":\\"Bearer escaped-secret\\"}',
     ),
     'password=REDACTED "api_key": REDACTED Authorization: Bearer REDACTED ' +
-      '{"Authorization":"Bearer REDACTED"} postgres://REDACTED',
+      '{"Authorization":"Bearer REDACTED"} postgres://REDACTED ' +
+      'AWS_SECRET_ACCESS_KEY=REDACTED mysql://REDACTED password=REDACTED ' +
+      '{\\"password\\":\\"REDACTED\\"} credentials=REDACTED mysql://REDACTED ' +
+      '{\\"Authorization\\":\\"Bearer REDACTED\\"}',
   );
+});
+
+test('redaction handles nested and alternate authorization serialization', () => {
+  const nest = (value, depth) => {
+    let result = value;
+    for (let index = 0; index < depth; index += 1) result = JSON.stringify(result);
+    return result;
+  };
+  for (const [input, sentinel] of [
+    [nest({ password: 'PASSWORD_SENTINEL' }, 3), 'PASSWORD_SENTINEL'],
+    [nest({ credentials: 'CREDENTIALS_SENTINEL' }, 3), 'CREDENTIALS_SENTINEL'],
+    [nest({ Authorization: 'Bearer AUTH_SENTINEL' }, 3), 'AUTH_SENTINEL'],
+    ['Authorization=Bearer EQUALS_SENTINEL', 'EQUALS_SENTINEL'],
+    [JSON.stringify({ Authorization: ['Bearer ARRAY_SENTINEL'] }), 'ARRAY_SENTINEL'],
+    [`log: ${nest({ password: 'PREFIX_PASSWORD' }, 3)}`, 'PREFIX_PASSWORD'],
+    [`log: ${nest({ password: 'FIRSTPART SPACE_SENTINEL' }, 3)}`, 'SPACE_SENTINEL'],
+    [`log: ${nest({ credentials: 'FIRSTPART,COMMA_SENTINEL' }, 3)}`, 'COMMA_SENTINEL'],
+    [`log: ${nest({ Authorization: 'Bearer PREFIX_AUTH' }, 3)}`, 'PREFIX_AUTH'],
+    [JSON.stringify([['Authorization', 'Bearer TUPLE_AUTH']]), 'TUPLE_AUTH'],
+    ['Authorization: ["Bearer FIRST_AUTH","Bearer SECOND_AUTH"]', 'FIRST_AUTH|SECOND_AUTH'],
+  ]) {
+    const redacted = redactValidationOutput(input);
+    assert.doesNotMatch(redacted, new RegExp(sentinel));
+    assert.match(redacted, /REDACTED/);
+  }
 });

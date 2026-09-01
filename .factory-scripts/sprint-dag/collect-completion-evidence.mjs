@@ -188,13 +188,43 @@ export async function collectCompletionEvidence({
     const pulls = await Promise.all(
       prNumbers.map((number) => client(`/repos/${repository}/pulls/${number}`)),
     );
-    const matching = pulls.filter(
+    const candidatePulls = pulls.filter(
       (pull) =>
         parseFactoryBranch(pull.head?.ref, issue.number) &&
         pull.user?.login === `${factoryAppSlug}[bot]` &&
         pull.head?.repo?.full_name === repository,
     );
-    invariant(matching.length <= 1, `${taskId} has multiple factory pull requests`);
+    const matching = [];
+    for (const pull of candidatePulls) {
+      const identity = parseFactoryBranch(pull.head.ref, issue.number);
+      let factoryAttestation;
+      try {
+        factoryAttestation = await loadAttestation(identity.run, identity.attempt);
+      } catch {
+        continue;
+      }
+      if (
+        Number(factoryAttestation.issue) !== issue.number ||
+        String(factoryAttestation.run) !== identity.run ||
+        Number(factoryAttestation.attempt) !== Number(identity.attempt) ||
+        factoryAttestation.head !== pull.head.sha ||
+        factoryAttestation.dispatchToken !== token
+      ) {
+        continue;
+      }
+      let currentAttempt = true;
+      if (!pull.merged_at) {
+        const run = await client(`/repos/${repository}/actions/runs/${identity.run}`);
+        currentAttempt = Number(run.run_attempt) === Number(identity.attempt);
+        if (pull.state === 'closed' && !currentAttempt) continue;
+      }
+      matching.push({ pull, identity, factoryAttestation, currentAttempt });
+    }
+    matching.sort(
+      (a, b) =>
+        Number(a.identity.run) - Number(b.identity.run) ||
+        Number(a.identity.attempt) - Number(b.identity.attempt),
+    );
 
     const base = {
       token,
@@ -218,27 +248,36 @@ export async function collectCompletionEvidence({
       evidenceByTask[taskId] = failure ? { ...base, ...failure } : base;
       continue;
     }
-    const pull = matching[0];
+    const { pull, identity, factoryAttestation, currentAttempt } = matching.at(-1);
     if (!pull.merged_at) {
       evidenceByTask[taskId] = {
         ...base,
-        pr: { open: pull.state === 'open', closed: pull.state === 'closed', merged: false },
+        factoryRun: identity.run,
+        factoryAttempt: Number(identity.attempt),
+        branch: pull.head.ref,
+        factoryAttestation,
+        pr: {
+          open: pull.state === 'open',
+          closed: pull.state === 'closed',
+          merged: false,
+          sameRepository: pull.head.repo?.full_name === repository,
+          author: pull.user?.login,
+          headSha: pull.head.sha,
+          currentAttempt,
+        },
       };
       continue;
     }
 
-    const identity = parseFactoryBranch(pull.head.ref, issue.number);
-    const [factoryAttestation, validateCheck, defaultBranchComparison, mergeCommit] =
-      await Promise.all([
-        loadAttestation(identity.run, identity.attempt),
-        validationEvidence(client, repository, pull.head.sha, validationAppId),
-        pull.merge_commit_sha
-          ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
-          : Promise.resolve(null),
-        pull.merge_commit_sha
-          ? client(`/repos/${repository}/commits/${pull.merge_commit_sha}`)
-          : Promise.resolve(null),
-      ]);
+    const [validateCheck, defaultBranchComparison, mergeCommit] = await Promise.all([
+      validationEvidence(client, repository, pull.head.sha, validationAppId),
+      pull.merge_commit_sha
+        ? client(`/repos/${repository}/compare/${pull.merge_commit_sha}...${defaultCommit.sha}`)
+        : Promise.resolve(null),
+      pull.merge_commit_sha
+        ? client(`/repos/${repository}/commits/${pull.merge_commit_sha}`)
+        : Promise.resolve(null),
+    ]);
     const attestedFactoryWorkflow = await client(
       `/repos/${repository}/contents/${FACTORY_WORKFLOW_PATH}?ref=${factoryAttestation.workflow}`,
     );

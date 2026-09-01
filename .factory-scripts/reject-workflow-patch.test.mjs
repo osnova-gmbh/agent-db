@@ -38,8 +38,26 @@ test('patch parser rejects Git C-quoted workflow paths', () => {
     '+++ "b/.github/workflows/ci name.yml"',
     'diff --git "a/.github/workflows/\\344\\270\\255.yml" "b/.github/workflows/\\344\\270\\255.yml"',
   ].join('\n');
-  assert.deepEqual(workflowPathsInPatch(patch), ['.github/workflows/<quoted-path>']);
+  const paths = workflowPathsInPatch(patch);
+  assert.equal(paths.length, 2);
+  assert.ok(paths.every((path) => path.startsWith('.github/workflows/')));
   assert.throws(() => assertNoWorkflowPatch(patch), /workflow files/);
+});
+
+test('patch parser decodes octal-escaped workflow separators and prefixes', () => {
+  for (const encoded of [
+    '.github\\057workflows/pwn.yml',
+    '\\056github/workflows/pwn.yml',
+    '.github/workflows\\057pwn.yml',
+  ]) {
+    const patch = [
+      `diff --git "a/${encoded}" "b/${encoded}"`,
+      `--- "a/${encoded}"`,
+      `+++ "b/${encoded}"`,
+    ].join('\n');
+    assert.deepEqual(workflowPathsInPatch(patch), ['.github/workflows/pwn.yml']);
+    assert.throws(() => assertNoWorkflowPatch(patch), /workflow files/);
+  }
 });
 
 test('assertNoWorkflowPatch allows product-only patches and rejects workflow edits', () => {

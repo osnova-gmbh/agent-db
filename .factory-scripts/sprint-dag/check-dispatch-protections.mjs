@@ -223,6 +223,50 @@ export function createGithubClient(token, repository, base = 'https://api.github
   };
 }
 
+export function createGithubGraphqlClient(token, base = 'https://api.github.com/graphql') {
+  invariant(token, 'GitHub token is missing');
+  return async (query, variables) => {
+    const response = await fetch(base, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    invariant(response.ok, `GitHub GraphQL request failed (${response.status})`);
+    const body = await response.json();
+    invariant(!body.errors?.length, `GitHub GraphQL error: ${JSON.stringify(body.errors)}`);
+    return body;
+  };
+}
+
+export async function repositoryMergePolicy(graphqlClient, repository) {
+  const [owner, name, ...extra] = String(repository).split('/');
+  invariant(owner && name && extra.length === 0, 'repository must be owner/name');
+  const response = await graphqlClient(
+    `
+      query ($owner: String!, $name: String!) {
+        repository(owner: $owner, name: $name) {
+          mergeCommitAllowed
+          squashMergeAllowed
+          rebaseMergeAllowed
+        }
+      }
+    `,
+    { owner, name },
+  );
+  const policy = response.data?.repository;
+  invariant(policy, 'repository merge policy is unavailable');
+  return {
+    allow_merge_commit: policy.mergeCommitAllowed,
+    allow_squash_merge: policy.squashMergeAllowed,
+    allow_rebase_merge: policy.rebaseMergeAllowed,
+  };
+}
+
 export function createGithubAppClient(appId, privateKey, base = 'https://api.github.com') {
   invariant(/^[1-9][0-9]*$/.test(String(appId)), 'GitHub App ID is invalid');
   invariant(privateKey, 'GitHub App private key is missing');
@@ -257,6 +301,7 @@ export async function appSnapshot(appClient, accessClient, repository, slug) {
 export async function collectDispatchProtections({
   repository,
   adminClient,
+  graphqlClient,
   schedulerClient,
   factoryClient,
   schedulerAppClient,
@@ -269,6 +314,7 @@ export async function collectDispatchProtections({
     adminClient(`/repos/${repository}/rulesets?includes_parents=true`),
     adminClient(`/repos/${repository}/contents/.github/CODEOWNERS`),
   ]);
+  const mergePolicy = await repositoryMergePolicy(graphqlClient, repository);
   const variableMap = mergeRequiredVariables({});
   const [protection, workflow, workflowContent, scheduler, factory] = await Promise.all([
     adminClient(
@@ -289,7 +335,7 @@ export async function collectDispatchProtections({
       .map(([name]) => name),
   );
   return {
-    repository: repo,
+    repository: { ...repo, ...mergePolicy },
     protection,
     rulesets,
     variables: variableMap,
@@ -304,6 +350,7 @@ async function main() {
   try {
     const repository = process.env.REPO,
       adminClient = createGithubClient(process.env.GH_TOKEN, repository),
+      graphqlClient = createGithubGraphqlClient(process.env.GH_TOKEN),
       schedulerClient = createGithubClient(process.env.SCHEDULER_TOKEN, repository),
       factoryClient = createGithubClient(process.env.FACTORY_TOKEN, repository),
       schedulerAppClient = createGithubAppClient(
@@ -317,6 +364,7 @@ async function main() {
     const snapshot = await collectDispatchProtections({
       repository,
       adminClient,
+      graphqlClient,
       schedulerClient,
       factoryClient,
       schedulerAppClient,

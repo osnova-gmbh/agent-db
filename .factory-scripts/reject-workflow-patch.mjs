@@ -10,25 +10,72 @@ export function isWorkflowPath(path) {
   return normalized === '.github/workflows' || normalized.startsWith(WORKFLOW_PREFIX);
 }
 
+function decodeGitPathToken(token) {
+  const value = String(token ?? '');
+  if (!value.startsWith('"')) return value;
+  if (!value.endsWith('"')) throw new Error('malformed Git-quoted path');
+  let decoded = '';
+  for (let index = 1; index < value.length - 1; index += 1) {
+    const character = value[index];
+    if (character !== '\\') {
+      decoded += character;
+      continue;
+    }
+    index += 1;
+    const escaped = value[index];
+    if (escaped === undefined) throw new Error('incomplete Git path escape');
+    const simple = {
+      a: '\x07',
+      b: '\b',
+      f: '\f',
+      n: '\n',
+      r: '\r',
+      t: '\t',
+      v: '\v',
+      '"': '"',
+      '\\': '\\',
+    };
+    if (Object.hasOwn(simple, escaped)) {
+      decoded += simple[escaped];
+      continue;
+    }
+    if (/[0-7]/.test(escaped)) {
+      const remainder = value.slice(index, index + 3);
+      const octal = remainder.match(/^[0-7]{1,3}/)?.[0];
+      decoded += String.fromCharCode(Number.parseInt(octal, 8));
+      index += octal.length - 1;
+      continue;
+    }
+    throw new Error(`unsupported Git path escape: \\${escaped}`);
+  }
+  return decoded;
+}
+
+function pathTokens(value) {
+  return String(value).match(/"(?:\\.|[^"\\])*"|\S+/g) ?? [];
+}
+
+function candidatePath(token) {
+  const decoded = decodeGitPathToken(token);
+  return decoded.replace(/^[ab]\//, '');
+}
+
 export function workflowPathsInPatch(patch) {
   const paths = new Set();
   for (const line of String(patch).split(/\r?\n/)) {
-    const git = line.match(/^diff --git a\/(.+) b\/(.+)$/);
-    if (git) {
-      if (isWorkflowPath(git[1])) paths.add(git[1]);
-      if (isWorkflowPath(git[2])) paths.add(git[2]);
+    if (line.startsWith('diff --git ')) {
+      for (const token of pathTokens(line.slice('diff --git '.length))) {
+        const path = candidatePath(token);
+        if (isWorkflowPath(path)) paths.add(path);
+      }
       continue;
     }
-    const plus = line.match(/^\+\+\+ b\/(.+)$/);
-    if (plus && isWorkflowPath(plus[1])) {
-      paths.add(plus[1]);
+    if (line.startsWith('+++ ')) {
+      const [token] = pathTokens(line.slice('+++ '.length));
+      if (!token) continue;
+      const path = candidatePath(token);
+      if (isWorkflowPath(path)) paths.add(path);
       continue;
-    }
-    if (
-      /^(?:diff --git|\+\+\+) /.test(line) &&
-      /(?:^|["\s])(?:[ab]\/)?\.github\/workflows(?:\/|(?=["\s]|$))/.test(line)
-    ) {
-      paths.add('.github/workflows/<quoted-path>');
     }
   }
   return [...paths].sort();
