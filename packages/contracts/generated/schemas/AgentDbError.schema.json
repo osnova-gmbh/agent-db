@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentdb.dev/contracts/1.0.0/AgentDbError.schema.json",
+  "title": "AgentDbError",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "code": { "type": "string" },
+    "message": { "type": "string" },
+    "correlationId": { "type": "string", "minLength": 1 }
+  },
+  "required": ["code", "message", "correlationId"]
+}

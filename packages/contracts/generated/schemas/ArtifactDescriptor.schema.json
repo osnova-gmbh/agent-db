@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentdb.dev/contracts/1.0.0/ArtifactDescriptor.schema.json",
+  "title": "ArtifactDescriptor",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "handle": { "type": "string" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "size": { "type": "integer", "minimum": 0 },
+    "mediaType": { "type": "string" },
+    "classification": { "type": "string" }
+  },
+  "required": ["handle", "sha256", "size", "mediaType", "classification"]
+}

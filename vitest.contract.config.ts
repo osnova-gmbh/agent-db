@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: [
+      'tests/contracts/**/*.test.ts',
       'tests/workspace/lockfile.test.ts',
       'tests/workspace/migration-input.test.ts',
       'tests/workspace/role-contract.test.ts',
