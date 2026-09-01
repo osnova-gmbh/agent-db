@@ -149,7 +149,7 @@ describe('generated contracts', () => {
     expect(manifest.openapi.version).toBe(OPENAPI_VERSION);
     expect(manifest.openapi.artifact).toBe('packages/contracts/generated/openapi.json');
     for (const [path, digest] of Object.entries(manifest.contracts.artifacts)) {
-      const contents = await readFile(join(root, path));
+      const contents = await readFile(join(root, path.split('\\').join('/')));
       expect(createHash('sha256').update(contents).digest('hex'), path).toBe(digest);
     }
   });

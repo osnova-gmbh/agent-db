@@ -27,8 +27,9 @@ for (const [name, model] of Object.entries(contractModels)) {
 }
 artifacts.set(join(generatedRoot, 'openapi.json'), await json(createOpenApiDocument()));
 
+const posixPath = (from: string, to: string): string => relative(from, to).split('\\').join('/');
 const checksums = Object.fromEntries(
-  [...artifacts].map(([path, contents]) => [relative(repoRoot, path), sha256(contents)]),
+  [...artifacts].map(([path, contents]) => [posixPath(repoRoot, path), sha256(contents)]),
 );
 const baseManifest = JSON.parse(
   await readFile(join(repoRoot, 'docs/release-manifest.json'), 'utf8'),
@@ -55,7 +56,7 @@ for (const [path, contents] of artifacts) {
     const actual = await readFile(path, 'utf8').catch(() => '');
     if (actual !== contents) {
       drift = true;
-      console.error(`generated artifact is stale: ${relative(repoRoot, path)}`);
+      console.error(`generated artifact is stale: ${posixPath(repoRoot, path)}`);
     }
   } else {
     await mkdir(dirname(path), { recursive: true });

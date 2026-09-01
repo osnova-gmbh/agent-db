@@ -9,8 +9,7 @@
     }
   },
   "files": [
-    "dist",
-    "generated"
+    "dist"
   ],
   "scripts": {
     "build": "tsc -b",
