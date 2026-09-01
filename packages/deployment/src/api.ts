@@ -1,9 +1,6 @@
-export interface ApiComposition {
-  readonly kind: 'agentdb-api';
-  readonly configured: false;
-}
+import { bootServiceShell } from '@agentdb/platform-runtime';
 
-/** Empty composition root. Credential and service wiring belong to later tickets. */
-export function composeApi(): ApiComposition {
-  return { kind: 'agentdb-api', configured: false };
+/** Start the API process shell and retain it until a supported stop signal. */
+export async function runApi(): Promise<void> {
+  await bootServiceShell('api', { hold: true });
 }

@@ -69,6 +69,29 @@ export async function loadApplied(client: pg.Client): Promise<AppliedMigration[]
   }));
 }
 
+/** Read and compare the migration ledger without creating schemas or tables. */
+export async function verifyCoreMigrations(
+  root: string,
+  config: pg.ClientConfig,
+): Promise<RunnerResult> {
+  const discovered = discoverCoreMigrations(root);
+  const client = new pg.Client(config);
+  await client.connect();
+  try {
+    const ledger = await client.query<{ ledger: string | null }>(
+      "SELECT to_regclass('core.schema_migrations')::text AS ledger",
+    );
+    if (!ledger.rows[0]?.ledger) {
+      throw new MigrationInputError('CHECKSUM', 'core migration ledger is missing');
+    }
+    const applied = await loadApplied(client);
+    const pending = verifyAppliedPrefix(discovered, applied);
+    return { applied: [], verified: applied, pending };
+  } finally {
+    await client.end();
+  }
+}
+
 export function verifyAppliedPrefix(
   discovered: DiscoveredMigration[],
   applied: AppliedMigration[],

@@ -20,6 +20,7 @@ export {
   ensureLedger,
   loadApplied,
   runCoreMigrations,
+  verifyCoreMigrations,
   verifyAppliedPrefix,
   withMigratorSession,
   type AppliedMigration,

@@ -69,21 +69,22 @@ importers:
 
   packages/deployment:
     dependencies:
-      '@agentdb/artifact-store':
+      '@agentdb/db-core':
         specifier: workspace:*
-        version: link:../artifact-store
-      '@agentdb/database':
+        version: link:../db-core
+      '@agentdb/platform-runtime':
         specifier: workspace:*
-        version: link:../database
-      '@agentdb/module-kit':
+        version: link:../platform-runtime
+      '@agentdb/queue-boundary':
         specifier: workspace:*
-        version: link:../module-kit
-      '@agentdb/observability':
-        specifier: workspace:*
-        version: link:../observability
-      '@agentdb/queue-pgboss':
-        specifier: workspace:*
-        version: link:../queue-pgboss
+        version: link:../queue-boundary
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/module-kit:
     dependencies:

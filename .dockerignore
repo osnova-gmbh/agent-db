@@ -1,0 +1,12 @@
+.git
+.factory
+.factory-artifacts
+.factory-logs
+.factory-spaces
+node_modules
+**/dist
+**/*.tsbuildinfo
+coverage
+tests
+docs/normative
+docs/sprints
