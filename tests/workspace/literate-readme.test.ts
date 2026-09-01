@@ -65,6 +65,7 @@ describe('literate first-run README', () => {
     expect(commands).toEqual([
       'pnpm install --frozen-lockfile',
       'pnpm verify',
+      'node scripts/compose.mjs build',
       'node scripts/compose.mjs up',
       'node scripts/compose.mjs query "select version(), current_database(), current_user"',
       'node scripts/compose.mjs reset',
@@ -99,6 +100,8 @@ describe('literate first-run README', () => {
   it('executes the documented compose CLI usage without re-running verify', async () => {
     const compose = await run([process.execPath, join(repoRoot, 'scripts', 'compose.mjs')]);
     expect(compose.code).toBe(1);
-    expect(compose.stderr).toMatch(/usage: node scripts\/compose\.mjs <config\|up\|query\|reset>/);
+    expect(compose.stderr).toMatch(
+      /usage: node scripts\/compose\.mjs <build\|config\|up\|query\|reset>/,
+    );
   });
 });

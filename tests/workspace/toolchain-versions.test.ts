@@ -76,10 +76,11 @@ describe('toolchain version checker', () => {
 
 describe('local and CI version contract', () => {
   it('pins Node.js 22, preserves the PostgreSQL digest, and uses it in every CI suite', async () => {
-    const [nvmrc, manifestText, compose, workflow] = await Promise.all([
+    const [nvmrc, manifestText, compose, dockerfile, workflow] = await Promise.all([
       readFile(join(root, '.nvmrc'), 'utf8'),
       readFile(join(root, 'package.json'), 'utf8'),
       readFile(join(root, 'infra', 'compose', 'compose.yaml'), 'utf8'),
+      readFile(join(root, 'infra', 'postgres', 'Dockerfile'), 'utf8'),
       readFile(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'),
     ]);
     const manifest = JSON.parse(manifestText) as {
@@ -92,9 +93,10 @@ describe('local and CI version contract', () => {
     expect(manifest.engines.node).toBe('>=22 <23');
     expect(manifest.packageManager).toBe('pnpm@10.28.0');
     expect(manifest.scripts['check:versions']).toBe('node scripts/check-toolchain-versions.mjs');
-    expect(compose).toContain(
+    expect(dockerfile).toContain(
       'postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449',
     );
+    expect(compose).toContain('context: ../postgres');
     expect(workflow).toMatch(/node-version: ['"]22['"]/);
     expect(workflow).toContain('pnpm check:versions');
     expect(workflow.match(/node-version: ['"]22['"]/g)).toHaveLength(5);

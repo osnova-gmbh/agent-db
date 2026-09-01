@@ -109,12 +109,48 @@ export async function composeConfig(options = {}) {
   });
 }
 
+export async function composeBuild(options = {}) {
+  const paths = options.paths ?? composePaths();
+  const env = options.env ?? process.env;
+  await preflightDocker(env);
+  ensureLocalEnv(paths);
+  return runCommand(dockerBin(env), composeArgs(paths, ['build', 'postgres'], env), {
+    env,
+    cwd: paths.composeDir,
+    timeoutMs: 180_000,
+  });
+}
+
+export async function composeImageId(options = {}) {
+  const paths = options.paths ?? composePaths();
+  const env = options.env ?? process.env;
+  await preflightDocker(env);
+  ensureLocalEnv(paths);
+  const result = await runCommand(
+    dockerBin(env),
+    composeArgs(paths, ['images', '-q', 'postgres'], env),
+    { env, cwd: paths.composeDir, timeoutMs: 30_000 },
+  );
+  const imageId = result.stdout.trim();
+  if (!imageId) throw new Error('Compose PostgreSQL image has not been built');
+  return imageId;
+}
+
+export async function runPostgresImage(args, options = {}) {
+  const env = options.env ?? process.env;
+  const imageId = options.imageId ?? (await composeImageId(options));
+  return runCommand(dockerBin(env), ['run', '--rm', '--entrypoint', 'sh', imageId, ...args], {
+    env,
+    timeoutMs: 30_000,
+  });
+}
+
 export async function composeUp(options = {}) {
   const paths = options.paths ?? composePaths();
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait'], env), {
+  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait', '--build'], env), {
     env,
     cwd: paths.composeDir,
     timeoutMs: 180_000,
@@ -183,6 +219,11 @@ async function main(argv) {
     process.stdout.write('postgres healthy\n');
     return;
   }
+  if (command === 'build') {
+    await composeBuild();
+    process.stdout.write('postgres image built\n');
+    return;
+  }
   if (command === 'query') {
     const sql = argv.slice(1).join(' ').trim();
     if (!sql) throw new Error('usage: node scripts/compose.mjs query "<sql>"');
@@ -195,7 +236,7 @@ async function main(argv) {
     process.stdout.write('compose reset; named volume removed\n');
     return;
   }
-  throw new Error('usage: node scripts/compose.mjs <config|up|query|reset>');
+  throw new Error('usage: node scripts/compose.mjs <build|config|up|query|reset>');
 }
 
 const isMain =

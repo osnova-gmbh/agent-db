@@ -1,25 +1,37 @@
 # Local PostgreSQL 17 Compose profile
 
-Digest-pinned official `postgres:17` only. No application roles, migrations, API, or coordinator services.
+Compose builds the repository-owned `agentdb-postgres:17` image from the digest-pinned
+official PostgreSQL 17 base. The image contains no cluster state, initialization SQL,
+roles, migrations, or credentials; those must be supplied after the named runtime volume
+is initialized.
 
 ## Host driver
 
-Later tasks wire this into the root manifest as:
+The root package exposes the driver as:
 
 ```text
 "compose": "node scripts/compose.mjs"
 ```
 
-Do not add that script from this task (the parallel static-gates task owns `package.json`). Until then, invoke the driver directly:
+Invoke it with `pnpm compose` or call the driver directly:
 
 ```text
 node scripts/compose.mjs config
+node scripts/compose.mjs build
 node scripts/compose.mjs up
 node scripts/compose.mjs query "SHOW server_version;"
 node scripts/compose.mjs reset
 ```
 
-`config` validates the file. `up` waits for healthy. `query` runs SQL through `psql`. `reset` runs `compose down -v` and removes the named volume.
+`config` validates the file. `build` creates the local repository image. `up` waits for
+healthy. `query` applies externally supplied SQL through `psql`. `reset` runs
+`compose down -v` and removes the named volume.
+
+Run the focused image, empty-state, external-SQL, and volume-isolation validation with:
+
+```text
+pnpm exec vitest run tests/workspace/compose-postgres.test.ts
+```
 
 Missing Docker is a hard preflight failure, not a skip.
 
