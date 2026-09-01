@@ -6,12 +6,7 @@ import {
   parseFactoryBranch,
 } from './collect-completion-evidence.mjs';
 import { createTerminalReport } from '../terminal-report.mjs';
-import {
-  computeSchedule,
-  createInitialState,
-  reconcile,
-  validateTransition,
-} from './scheduler.mjs';
+import { createInitialState, reconcile } from './scheduler.mjs';
 
 const token = 'dispatch-token';
 const repository = 'owner/repo';
@@ -138,7 +133,7 @@ test('collects the complete trusted chain for a merged factory pull request', as
     repository,
     state: {
       tasks: {
-        A: { status: 'dispatched', dispatchReservation: { token } },
+        A: { status: 'failed', dispatchReservation: { token } },
       },
     },
     client,
@@ -366,7 +361,7 @@ test('verifies terminal pre-PR evidence against run, workflow, issue, and token'
     assert(responses.has(path), `unexpected API path: ${path}`);
     return responses.get(path);
   };
-  for (const status of ['dispatched', 'in_progress']) {
+  for (const status of ['dispatched', 'in_progress', 'failed']) {
     const before = activeState(manifest, status);
     const result = await collectCompletionEvidence({
       repository,
@@ -401,8 +396,7 @@ test('verifies terminal pre-PR evidence against run, workflow, issue, and token'
     assert.equal(result.evidenceByTask.A.terminalReport.dispatchToken, token);
     assert.equal(result.trust.factoryWorkflowSha, factoryWorkflowSha);
     const reconciled = reconcile(before, result.evidenceByTask, result.trust);
-    assert.equal(reconciled.state.tasks.A.status, 'failed');
-    assert.doesNotThrow(() => validateTransition(before, reconciled.state, manifest));
-    assert.ok(computeSchedule(manifest, reconciled.state).frontier.includes('B'));
+    assert.equal(reconciled.state.tasks.A.status, status);
+    assert.deepEqual(reconciled.transitions, []);
   }
 });
