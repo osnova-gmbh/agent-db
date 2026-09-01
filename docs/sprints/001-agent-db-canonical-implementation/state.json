@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "10c5f64e09ecf7b9ddacd3514d14eb7179073a78",
-  "updateCommit": "e6346a93483b062dc5d0c748518b7fe9dfb6cffa",
+  "baseCommit": "e6346a93483b062dc5d0c748518b7fe9dfb6cffa",
+  "updateCommit": "d748eaa92456252cb8ac6819ee358118b58d62f1",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -172,7 +172,7 @@
       }
     },
     "A-006": {
-      "status": "failed",
+      "status": "completed",
       "dispatchReservation": {
         "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b",
         "taskId": "A-006",
@@ -184,13 +184,58 @@
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b",
+        "issue": {
+          "number": 152,
+          "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b"
+        },
+        "adapterRun": {
+          "token": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b"
+        },
+        "started": true,
+        "factoryRun": "33531999273",
+        "factoryAttempt": 1,
+        "branch": "codex/issue-152-33531999273-1",
+        "pr": {
+          "merged": true,
+          "sameRepository": true,
+          "author": "factory-workflows[bot]",
+          "headSha": "bc53ad950eda2c516ad2784ebee79b2990d5fc7f",
+          "mergeCommitSha": "3c6dcd1de33e4020ec24de06d29303f5455937a7",
+          "mergeParents": [
+            "5a67aa0c5106086e96880a2e51c73c365ee56ca3",
+            "bc53ad950eda2c516ad2784ebee79b2990d5fc7f"
+          ],
+          "number": 196,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/196"
+        },
+        "mergedDefaultBranchSha": "d748eaa92456252cb8ac6819ee358118b58d62f1",
+        "defaultBranchContainsMerge": true,
+        "factoryAttestation": {
+          "issue": 152,
+          "run": "33531999273",
+          "attempt": "1",
+          "base": "5a67aa0c5106086e96880a2e51c73c365ee56ca3",
+          "head": "bc53ad950eda2c516ad2784ebee79b2990d5fc7f",
+          "workflow": "5a67aa0c5106086e96880a2e51c73c365ee56ca3",
+          "dispatchToken": "d63ae5a7-cf0f-4a1e-98de-52b663457d3b"
+        },
+        "factoryWorkflowSha": "df14fcd3e334a93f0b013592428a77998816e2ca",
+        "validateCheck": {
+          "conclusion": "success",
+          "appId": 15368,
+          "workflowPath": ".github/workflows/pr-validation.yml",
+          "workflowSha": "11045129f81700a89fe340a9fa68651d3ff73962"
+        }
       }
     },
     "A-007": {
       "status": "blocked"
     },
     "A-008": {
-      "status": "failed",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "ed2df119-067f-4176-9c54-f17132489b40",
         "taskId": "A-008",
@@ -301,7 +346,7 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "failed",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "a7ed61bc-348e-49ac-bef7-9a6ed40433ac",
         "taskId": "A-084",
@@ -1159,7 +1204,7 @@
       "status": "blocked"
     },
     "B-DB-023": {
-      "status": "failed",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "9d816ff7-8269-45ef-a196-95201ed9bce2",
         "taskId": "B-DB-023",
