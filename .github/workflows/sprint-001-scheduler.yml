@@ -111,6 +111,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
           FACTORY_TOKEN: ${{ steps.factory-protection-token.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
           PR_VALIDATION_APP_ID: ${{ vars.PR_VALIDATION_APP_ID }}
