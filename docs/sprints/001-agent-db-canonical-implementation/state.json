@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "d748eaa92456252cb8ac6819ee358118b58d62f1",
-  "updateCommit": "784782578648395248572cdcfed32bd7e16db208",
+  "baseCommit": "784782578648395248572cdcfed32bd7e16db208",
+  "updateCommit": "a78f9efd38bc44f0ef7ccab8b6401047def4c802",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -232,7 +232,7 @@
       }
     },
     "A-007": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "7cf36547-5d58-4209-aaf3-0ecc36ec303e",
         "taskId": "A-007",
@@ -490,7 +490,7 @@
       "status": "blocked"
     },
     "A-DB-001": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "8a6ee763-61b9-49c5-8745-1a556c1d0bde",
         "taskId": "A-DB-001",
