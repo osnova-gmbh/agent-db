@@ -4,7 +4,10 @@ import {
   collectCompletionEvidence,
   dispatchMarker,
   parseFactoryBranch,
+  reopenedFactoryPull,
+  repairSupersessions,
 } from './collect-completion-evidence.mjs';
+import { createRepairMarker, sha256 } from '../factory-fix-core.mjs';
 import { createTerminalReport } from '../terminal-report.mjs';
 import { createInitialState, reconcile } from './scheduler.mjs';
 
@@ -67,6 +70,41 @@ test('parses only the expected issue-scoped factory branch', () => {
   assert.deepEqual(parseFactoryBranch('codex/issue-9-10-2', 9), { run: '10', attempt: '2' });
   assert.equal(parseFactoryBranch('codex/issue-8-10-2', 9), null);
   assert.equal(parseFactoryBranch('feature/9', 9), null);
+});
+
+test('collects only Factory-App-authored active repair supersessions', async () => {
+  const body = createRepairMarker({
+    version: 1,
+    repository,
+    issue: 9,
+    sourcePr: 12,
+    commandComment: 77,
+    sourceRun: '10',
+    sourceAttempt: '2',
+    sourceHead: head,
+    sourceBodyDigest: sha256('body'),
+    evaluationAttempt: null,
+    commandDigest: sha256('/fix'),
+    dispatchTokenDigest: sha256(token),
+    dispatchAttemptAt: '2026-09-01T20:00:00.000Z',
+    state: 'dispatched',
+  });
+  const client = async (path) => {
+    assert.match(path, /issues\/9\/comments/);
+    return [
+      { user: { login: 'factory[bot]' }, body },
+      { user: { login: 'mallory' }, body: body.replace('dispatched', 'authorized') },
+    ];
+  };
+  assert.deepEqual([...(await repairSupersessions(client, repository, 9, 'factory'))], ['12:10:2']);
+});
+
+test('treats the immutable reopened timeline event as permanent exclusion', async () => {
+  const client = async (path) => {
+    assert.match(path, /issues\/12\/timeline/);
+    return [{ event: 'closed' }, { event: 'reopened' }];
+  };
+  assert.equal(await reopenedFactoryPull(client, repository, 12), true);
 });
 
 test('collects the complete trusted chain for a merged factory pull request', async () => {
@@ -160,6 +198,8 @@ test('collects the complete trusted chain for a merged factory pull request', as
       dispatchToken: token,
     }),
     factoryAppSlug: 'factory',
+    repairSupersessionsLoader: async () => new Set(),
+    reopenedPullLoader: async () => false,
     validationAppId: 7,
   });
   assert.equal(result.evidenceByTask.A.pr.merged, true);
@@ -167,6 +207,32 @@ test('collects the complete trusted chain for a merged factory pull request', as
   assert.equal(result.evidenceByTask.A.validateCheck.workflowSha, workflowSha);
   assert.deepEqual(result.evidenceByTask.A.pr.mergeParents, [main, head]);
   assert.equal(result.trust.validationWorkflowSha, workflowSha);
+
+  const superseded = await collectCompletionEvidence({
+    repository,
+    state: {
+      tasks: {
+        A: { status: 'failed', dispatchReservation: { token } },
+      },
+    },
+    client,
+    checksClient,
+    graphql: async () => ({
+      data: {
+        repository: {
+          issue: { closedByPullRequestsReferences: { nodes: [{ number: 12 }] } },
+        },
+      },
+    }),
+    loadAttestation: async () => {
+      throw new Error('superseded attestation must not be loaded');
+    },
+    factoryAppSlug: 'factory',
+    repairSupersessionsLoader: async () => new Set(),
+    reopenedPullLoader: async () => true,
+    validationAppId: 7,
+  });
+  assert.equal(superseded.evidenceByTask.A.pr, undefined);
 });
 
 test('records issue creation without treating it as completion', async () => {
@@ -197,6 +263,8 @@ test('records issue creation without treating it as completion', async () => {
       throw new Error('should not load');
     },
     factoryAppSlug: 'factory',
+    repairSupersessionsLoader: async () => new Set(),
+    reopenedPullLoader: async () => false,
     validationAppId: 7,
   });
   assert.deepEqual(result.evidenceByTask.A, {
@@ -252,6 +320,8 @@ test('ignores a superseded factory pull request from an earlier run attempt', as
       dispatchToken: token,
     }),
     factoryAppSlug: 'factory',
+    repairSupersessionsLoader: async () => new Set(),
+    reopenedPullLoader: async () => false,
     validationAppId: 7,
   });
   assert.equal(result.evidenceByTask.A.pr, undefined);
@@ -300,6 +370,8 @@ test('ignores a superseded factory pull request from an earlier run attempt', as
       dispatchToken: token,
     }),
     factoryAppSlug: 'factory',
+    repairSupersessionsLoader: async () => new Set(),
+    reopenedPullLoader: async () => false,
     validationAppId: 7,
   });
   assert.equal(replacement.evidenceByTask.A.pr.open, true);
@@ -396,6 +468,8 @@ test('verifies terminal pre-PR evidence against run, workflow, issue, and token'
           createdAt: '2026-01-01T00:00:00.000Z',
         }),
       factoryAppSlug: 'factory',
+      repairSupersessionsLoader: async () => new Set(),
+      reopenedPullLoader: async () => false,
       validationAppId: 7,
     });
     assert.equal(result.evidenceByTask.A.terminalFailure, true);

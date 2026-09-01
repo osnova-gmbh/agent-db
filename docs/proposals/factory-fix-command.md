@@ -1,9 +1,12 @@
 # Proposal: `/fix` command for parked Factory drafts
 
-Status: proposal
+Status: implemented
 
 Related: `/approve` in `.github/workflows/codex-factory.yml`,
 `docs/proposals/semantic-self-repair.md`
+
+Implementation: `.github/workflows/factory-fix-command.yml`,
+`.factory-scripts/factory-fix-*.mjs`
 
 ## Problem
 
@@ -48,6 +51,18 @@ Same shape as `/approve`:
 5. Deterministic validate, then evaluate again.
 6. `pass` opens or replaces with one ready PR. `needs-human` or exhaustion
    leaves one draft.
+
+The command records a Factory-App-authored authorization marker before closing
+the source draft. The replacement run revalidates the live collaborator,
+canonical issue, active Scheduler reservation, historical Factory attestation,
+and bounded source-finding IDs. Modern Factory runs bind the exact evaluation
+artifact producer attempt in their attestation. Legacy drafts bind a bounded
+snapshot of the published evaluation and source head at authorization time,
+then undergo the same independent specification evaluation as modern repairs.
+The old draft is repair-only quarantine evidence: PR validation and Scheduler
+completion collection reject it after supersession. The repository's immutable
+pull-request timeline also makes any closed-and-reopened Factory source
+ineligible, so deleting a repair marker cannot restore merge authority.
 
 Until semantic self-repair exists, `/fix` is the human trigger that starts the
 repair. After it exists, in-run repair happens automatically and `/fix` remains

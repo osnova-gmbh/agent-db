@@ -169,6 +169,47 @@ test('the approval gate holds at spec and the conversation re-specs', () => {
   assert.match(workflow, /add-label "factory:needs-info"/);
 });
 
+test('the /fix command is authenticated, issue-keyed, and same-reservation only', () => {
+  const command = read('.github/workflows/factory-fix-command.yml');
+  const factory = read('.github/workflows/codex-factory.yml');
+  const jobs = workflowJobs(command);
+
+  assert.match(command, /on:\s+issue_comment:\s+types: \[created\]/);
+  assert.match(command, /startsWith\(github\.event\.comment\.body, '\/fix'\)/);
+  assert.match(command, /needs: resolve/);
+  assert.match(
+    command,
+    /group: factory-fix-\$\{\{ github\.repository \}\}-\$\{\{ needs\.resolve\.outputs\.issue_number \}\}/,
+  );
+  assert.equal(jobs.get('resolve').permissions.contents, 'read');
+  assert.equal(jobs.get('resolve').permissions.issues, 'read');
+  assert.equal(jobs.get('resolve').permissions['pull-requests'], 'read');
+  assert.deepEqual(jobs.get('execute').permissions, {
+    contents: 'read',
+    issues: 'read',
+    'pull-requests': 'read',
+  });
+  assert.match(command, /permission-actions: write/);
+  assert.match(command, /permission-issues: write/);
+  assert.match(command, /permission-pull-requests: write/);
+  assert.match(command, /codex-attestation-\$\{\{ needs\.resolve\.outputs\.source_run \}\}/);
+  assert.match(command, /factory-fix-command\.mjs execute/);
+
+  for (const input of [
+    'repair_pr_number',
+    'repair_comment_id',
+    'repair_marker_comment_id',
+    'repair_dispatch_token_sha256',
+    'repair_command_sha256',
+  ]) {
+    assert.match(factory, new RegExp(`^      ${input}:$`, 'm'));
+  }
+  assert.match(factory, /Repair inputs must be supplied together/);
+  assert.match(factory, /Repair dispatch must come from the Factory App/);
+  assert.match(factory, /factory-fix-command\.mjs capture/);
+  assert.match(factory, /\.factory\/repair\.json/);
+});
+
 test('implementation prompt requires a real product diff including manifests', () => {
   const prompt = read('.github/codex/prompts/implement.md');
 
@@ -377,6 +418,18 @@ test('Codex evaluation has a prompt and a bounded structured output', () => {
   assert.equal(schema.properties.findings.maxItems, 5);
   assert.ok(schema.properties.findings.items.required.includes('path'));
   assert.deepEqual(schema.properties.findings.items.properties.path.type, ['string', 'null']);
+  assert.ok(schema.required.includes('repair_resolutions'));
+  assert.equal(schema.properties.repair_resolutions.maxItems, 5);
+  assert.match(prompt, /every source finding ID/);
+  assert.match(prompt, /A `pass` verdict requires no fresh findings/);
+  assert.match(workflow, /Validate evaluation and bind repair finding closure/);
+  assert.match(workflow, /validate-repair-evaluation\.mjs/);
+  assert.match(workflow, /name: codex-evaluation-\$\{\{ github\.run_id \}\}/);
+  assert.match(
+    workflow,
+    /evaluation_attempt: \$\{\{ steps\.evaluation_identity\.outputs\.attempt \}\}/,
+  );
+  assert.match(workflow, /evaluationAttempt: \(\$evaluation_attempt \| tonumber\)/);
   assert.equal(schema.additionalProperties, false);
 });
 
@@ -514,9 +567,18 @@ test('artifact consumers retain the producer attempt across failed-job reruns', 
   assert.match(workflow, /needs\.generate\.outputs\.candidate_attempt/);
   assert.match(workflow, /report_attempt: \$\{\{ steps\.artifact_identity\.outputs\.attempt \}\}/);
   assert.match(workflow, /needs\.validate_0\.outputs\.report_attempt/);
+  assert.match(
+    workflow,
+    /evaluation_attempt: \$\{\{ steps\.evaluation_identity\.outputs\.attempt \}\}/,
+  );
+  assert.match(
+    workflow,
+    /EVALUATION_ATTEMPT: \$\{\{ needs\.evaluate\.outputs\.evaluation_attempt \}\}/,
+  );
+  assert.match(workflow, /\.evaluationAttempt \/\/ empty/);
   assert.doesNotMatch(
     workflow,
-    /codex-(?:issue|candidate)-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/,
+    /codex-(?:issue|candidate|evaluation)-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/,
   );
 });
 
@@ -609,4 +671,12 @@ test('closing a factory PR advances or releases its issue state', () => {
   assert.match(close, /\(\(\.dispatchToken \/\/ ""\) == \$dispatch_token\)/);
   assert.match(close, /--add-label "factory:done"/);
   assert.match(close, /--add-label "factory:wait"/);
+  assert.match(close, /Check for an authorized repair replacement/);
+  assert.match(close, /factory-fix-command\.mjs close-check/);
+  assert.match(close, /REPAIR_AUTHORIZED/);
+  assert.match(close, /Authorized \/fix owns the replacement label transition/);
+  assert.match(workflow, /Reject a superseded Factory source/);
+  assert.match(workflow, /factory-fix-command\.mjs superseded-check/);
+  assert.match(workflow, /Reject a reopened Factory pull request/);
+  assert.match(workflow, /factory-fix-command\.mjs reopened-check/);
 });

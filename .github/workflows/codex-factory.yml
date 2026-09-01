@@ -1,5 +1,9 @@
 name: Codex Issue Factory
 
+run-name: >-
+  Codex Factory issue #${{ inputs.issue_number || github.event.issue.number }}
+  /fix marker ${{ inputs.repair_marker_comment_id || 'none' }}
+
 on:
   issues:
     types: [opened, edited]
@@ -10,6 +14,31 @@ on:
       issue_number:
         description: Existing GitHub issue number to process
         required: true
+        type: string
+      repair_pr_number:
+        description: Closed Factory draft being replaced
+        required: false
+        default: ''
+        type: string
+      repair_comment_id:
+        description: Authorized human /fix comment
+        required: false
+        default: ''
+        type: string
+      repair_marker_comment_id:
+        description: Factory-App-authored repair intent marker
+        required: false
+        default: ''
+        type: string
+      repair_dispatch_token_sha256:
+        description: Digest binding the existing reservation token
+        required: false
+        default: ''
+        type: string
+      repair_command_sha256:
+        description: Digest binding the authorized /fix command
+        required: false
+        default: ''
         type: string
       repair_fixture:
         description: Controlled self-repair dogfood fixture
@@ -85,6 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       issues: read
       pull-requests: read
@@ -95,7 +125,14 @@ jobs:
       skip: ${{ steps.guard.outputs.skip }}
       approve_requested: ${{ steps.state.outputs.approve_requested }}
       approval: ${{ steps.state.outputs.approval }}
+      repair_requested: ${{ steps.repair_source.outputs.requested }}
     steps:
+      - name: Checkout trusted Factory controls
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: Verify triggering actor has write access
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,6 +224,125 @@ jobs:
           )"
           echo "dispatch_token=$dispatch_token" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve repair source identity
+        id: repair_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          REPAIR_PR_NUMBER: ${{ inputs.repair_pr_number }}
+          REPAIR_COMMENT_ID: ${{ inputs.repair_comment_id }}
+          REPAIR_MARKER_COMMENT_ID: ${{ inputs.repair_marker_comment_id }}
+          REPAIR_DISPATCH_TOKEN_SHA256: ${{ inputs.repair_dispatch_token_sha256 }}
+          REPAIR_COMMAND_SHA256: ${{ inputs.repair_command_sha256 }}
+        run: |
+          set -euo pipefail
+          values=(
+            "$REPAIR_PR_NUMBER"
+            "$REPAIR_COMMENT_ID"
+            "$REPAIR_MARKER_COMMENT_ID"
+            "$REPAIR_DISPATCH_TOKEN_SHA256"
+            "$REPAIR_COMMAND_SHA256"
+          )
+          present=0
+          for value in "${values[@]}"; do
+            [ -n "$value" ] && present=$((present + 1))
+          done
+          if [ "$present" -eq 0 ]; then
+            echo "requested=false" >> "$GITHUB_OUTPUT"
+            printf '{"version":1,"requested":false,"findings":[]}\n' > .factory/repair.json
+            exit 0
+          fi
+          if [ "$present" -ne "${#values[@]}" ]; then
+            echo "::error::Repair inputs must be supplied together"
+            exit 1
+          fi
+          if [ "$GITHUB_ACTOR" != "${FACTORY_APP_SLUG}[bot]" ]; then
+            echo "::error::Repair dispatch must come from the Factory App"
+            exit 1
+          fi
+          for value in "$REPAIR_PR_NUMBER" "$REPAIR_COMMENT_ID" "$REPAIR_MARKER_COMMENT_ID"; do
+            [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
+              echo "::error::Repair identities must be positive integers"
+              exit 1
+            }
+          done
+          for value in "$REPAIR_DISPATCH_TOKEN_SHA256" "$REPAIR_COMMAND_SHA256"; do
+            [[ "$value" =~ ^[a-f0-9]{64}$ ]] || {
+              echo "::error::Repair digests must be SHA-256 values"
+              exit 1
+            }
+          done
+          pr_json="$(
+            gh api "repos/$REPO/pulls/$REPAIR_PR_NUMBER"
+          )"
+          head_ref="$(jq -r .head.ref <<<"$pr_json")"
+          if ! [[ "$head_ref" =~ ^codex/issue-([1-9][0-9]*)-([1-9][0-9]*)-([1-9][0-9]*)$ ]]; then
+            echo "::error::Repair source is not a Factory pull request"
+            exit 1
+          fi
+          test "${BASH_REMATCH[1]}" = "$ISSUE_NUMBER"
+          {
+            echo "requested=true"
+            echo "run=${BASH_REMATCH[2]}"
+            echo "attempt=${BASH_REMATCH[3]}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download historical source attestation
+        if: steps.repair_source.outputs.requested == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-attestation-${{ steps.repair_source.outputs.run }}-${{ steps.repair_source.outputs.attempt }}
+          path: .factory/source-attestation
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.repair_source.outputs.run }}
+
+      - name: Read immutable source evaluation identity
+        id: source_evaluation_identity
+        if: steps.repair_source.outputs.requested == 'true'
+        run: |
+          set -euo pipefail
+          attempt="$(
+            jq -r '.evaluationAttempt // empty' \
+              .factory/source-attestation/attestation.json
+          )"
+          if [ -n "$attempt" ] && ! [[ "$attempt" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Source evaluation attempt is malformed"
+            exit 1
+          fi
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+
+      - name: Download immutable source evaluation when available
+        id: source_evaluation
+        if: steps.source_evaluation_identity.outputs.attempt != ''
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-evaluation-${{ steps.repair_source.outputs.run }}-${{ steps.source_evaluation_identity.outputs.attempt }}
+          path: .factory/source-evaluation
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.repair_source.outputs.run }}
+
+      - name: Capture bounded repair context
+        if: steps.repair_source.outputs.requested == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REPAIR_PR_NUMBER: ${{ inputs.repair_pr_number }}
+          REPAIR_COMMENT_ID: ${{ inputs.repair_comment_id }}
+          REPAIR_MARKER_COMMENT_ID: ${{ inputs.repair_marker_comment_id }}
+          REPAIR_DISPATCH_TOKEN_SHA256: ${{ inputs.repair_dispatch_token_sha256 }}
+          REPAIR_COMMAND_SHA256: ${{ inputs.repair_command_sha256 }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          SOURCE_ATTESTATION: .factory/source-attestation/attestation.json
+          SOURCE_EVALUATION: .factory/source-evaluation/evaluation.json
+          REPAIR_OUTPUT: .factory/repair.json
+        run: node .factory-scripts/factory-fix-command.mjs capture
+
       - name: Prevent duplicate factory pull requests
         id: guard
         env:
@@ -267,7 +423,9 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: codex-issue-${{ github.run_id }}-${{ steps.artifact_identity.outputs.attempt }}
-          path: .factory/issue.json
+          path: |
+            .factory/issue.json
+            .factory/repair.json
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
@@ -1588,6 +1746,7 @@ jobs:
       contents: read
     outputs:
       result: ${{ steps.codex.outputs.final-message }}
+      evaluation_attempt: ${{ steps.evaluation_identity.outputs.attempt }}
     steps:
       - name: Checkout immutable base without persisted credentials
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1600,6 +1759,8 @@ jobs:
           cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
           cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .factory-scripts/validate-repair-evaluation.mjs "$RUNNER_TEMP/validate-repair-evaluation.mjs"
+          cp .factory-scripts/factory-fix-core.mjs "$RUNNER_TEMP/factory-fix-core.mjs"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -1639,6 +1800,52 @@ jobs:
           safety-strategy: drop-sudo
           codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
+
+      - name: Validate evaluation and bind repair finding closure
+        env:
+          EVALUATION_JSON: ${{ steps.codex.outputs.final-message }}
+          ISSUE_NUMBER: ${{ needs.context.outputs.issue_number }}
+          BASE_SHA: ${{ needs.select.outputs.base_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$EVALUATION_JSON" > .factory/evaluation-result.json
+          node "$RUNNER_TEMP/validate-repair-evaluation.mjs" \
+            .factory/repair.json \
+            .factory/evaluation-result.json
+          jq -n \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --argjson issue "$ISSUE_NUMBER" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg workflow "$WORKFLOW_SHA" \
+            --arg base "$BASE_SHA" \
+            --arg candidate "$(jq -r .patchSha256 .factory/candidate/candidate.json)" \
+            --slurpfile evaluation .factory/evaluation-result.json \
+            '{
+              version: 1,
+              repository: $repository,
+              issue: $issue,
+              run: $run,
+              attempt: $attempt,
+              workflow: $workflow,
+              base: $base,
+              candidatePatchSha256: $candidate,
+              evaluation: $evaluation[0]
+            }' > .factory/evaluation.json
+
+      - name: Record evaluation artifact identity
+        id: evaluation_identity
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable evaluation
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: codex-evaluation-${{ github.run_id }}-${{ steps.evaluation_identity.outputs.attempt }}
+          path: .factory/evaluation.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 90
 
   scenario:
     name: Prepare behavioral acceptance scenario
@@ -2061,6 +2268,7 @@ jobs:
           HEAD_SHA: ${{ steps.candidate.outputs.head_sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
           DISPATCH_TOKEN: ${{ needs.context.outputs.dispatch_token }}
+          EVALUATION_ATTEMPT: ${{ needs.evaluate.outputs.evaluation_attempt }}
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
@@ -2072,6 +2280,7 @@ jobs:
             --arg head "$HEAD_SHA" \
             --arg workflow "$WORKFLOW_SHA" \
             --arg dispatch_token "$DISPATCH_TOKEN" \
+            --arg evaluation_attempt "$EVALUATION_ATTEMPT" \
             '{
               issue: $issue,
               run: $run,
@@ -2079,6 +2288,7 @@ jobs:
               base: $base,
               head: $head,
               workflow: $workflow,
+              evaluationAttempt: ($evaluation_attempt | tonumber),
               dispatchToken: (
                 if $dispatch_token == "" then null else $dispatch_token end
               )

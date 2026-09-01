@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { canonicalJson } from './scheduler.mjs';
 import { PATHS, ROOT_DIR } from './config.mjs';
 import { FACTORY_WORKFLOW_PATH, validateTerminalReport } from '../terminal-report.mjs';
+import { parseRepairMarker } from '../factory-fix-core.mjs';
 
 const COLLECT = new Set(['dispatched', 'in_progress', 'failed']);
 const VALIDATION_WORKFLOW = '.github/workflows/pr-validation.yml';
@@ -17,6 +18,51 @@ function invariant(condition, message) {
 }
 
 export const dispatchMarker = (token) => `<!-- sprint-001-dispatch:${token} -->`;
+
+export async function repairSupersessions(
+  client,
+  repository,
+  issueNumber,
+  factoryAppSlug,
+  maxPages = 10,
+) {
+  const keys = new Set();
+  for (let page = 1; page <= maxPages; page += 1) {
+    const comments = await client(
+      `/repos/${repository}/issues/${issueNumber}/comments?per_page=100&page=${page}`,
+    );
+    for (const comment of comments) {
+      if (comment.user?.login !== `${factoryAppSlug}[bot]`) continue;
+      try {
+        const marker = parseRepairMarker(comment.body);
+        if (
+          marker?.repository === repository &&
+          marker.issue === issueNumber &&
+          (marker.state === 'authorized' || marker.state === 'dispatched')
+        ) {
+          keys.add(`${marker.sourcePr}:${marker.sourceRun}:${marker.sourceAttempt}`);
+        }
+      } catch {
+        // Invalid lookalike comments are not trusted supersession evidence.
+      }
+    }
+    if (comments.length < 100) break;
+    invariant(page < maxPages, 'Factory issue comments exceed supersession scan bound');
+  }
+  return keys;
+}
+
+export async function reopenedFactoryPull(client, repository, pullNumber, maxPages = 10) {
+  for (let page = 1; page <= maxPages; page += 1) {
+    const events = await client(
+      `/repos/${repository}/issues/${pullNumber}/timeline?per_page=100&page=${page}`,
+    );
+    if (events.some((event) => event.event === 'reopened')) return true;
+    if (events.length < 100) return false;
+    invariant(page < maxPages, 'Factory pull request timeline exceeds scan bound');
+  }
+  return false;
+}
 
 export function parseFactoryBranch(branch, issueNumber) {
   const match = String(branch).match(
@@ -138,6 +184,8 @@ export async function collectCompletionEvidence({
   loadTerminalAttestation,
   factoryAppSlug,
   validationAppId,
+  repairSupersessionsLoader = repairSupersessions,
+  reopenedPullLoader = reopenedFactoryPull,
 }) {
   const [owner, name] = repository.split('/');
   invariant(owner && name, 'repository must be owner/name');
@@ -169,6 +217,12 @@ export async function collectCompletionEvidence({
     if (issues.length === 0) continue;
     invariant(issues.length === 1, `${taskId} has multiple dispatch issues`);
     const issue = issues[0];
+    const superseded = await repairSupersessionsLoader(
+      client,
+      repository,
+      issue.number,
+      factoryAppSlug,
+    );
     const references = await graphql(
       `
         query ($owner: String!, $name: String!, $number: Int!) {
@@ -201,6 +255,8 @@ export async function collectCompletionEvidence({
     const matching = [];
     for (const pull of candidatePulls) {
       const identity = parseFactoryBranch(pull.head.ref, issue.number);
+      if (superseded.has(`${pull.number}:${identity.run}:${identity.attempt}`)) continue;
+      if (await reopenedPullLoader(client, repository, pull.number)) continue;
       let factoryAttestation;
       try {
         factoryAttestation = await loadAttestation(identity.run, identity.attempt);
