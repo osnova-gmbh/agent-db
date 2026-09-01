@@ -42,11 +42,16 @@ export async function installQueueSchema(config: {
     supervise: false,
     schedule: false,
   });
-  await boss.start();
-  const schemaVersion = await boss.schemaVersion();
-  await boss.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
-  if (schemaVersion === null) {
-    throw new Error('pg-boss did not report a schema version after migration');
+  let started = false;
+  try {
+    await boss.start();
+    started = true;
+    const schemaVersion = await boss.schemaVersion();
+    if (schemaVersion === null) {
+      throw new Error('pg-boss did not report a schema version after migration');
+    }
+    return { schemaVersion };
+  } finally {
+    if (started) await boss.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
   }
-  return { schemaVersion };
 }

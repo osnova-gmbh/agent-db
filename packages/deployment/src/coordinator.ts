@@ -1,9 +1,6 @@
-export interface CoordinatorComposition {
-  readonly kind: 'agentdb-coordinator';
-  readonly configured: false;
-}
+import { bootRuntimeServiceShell } from '@agentdb/platform-runtime';
 
-/** Empty composition root. Credential and service wiring belong to later tickets. */
-export function composeCoordinator(): CoordinatorComposition {
-  return { kind: 'agentdb-coordinator', configured: false };
+/** Starts the existing coordinator process shell and keeps it alive until shutdown. */
+export async function runCoordinator(): Promise<void> {
+  await bootRuntimeServiceShell('coordinator', { hold: true });
 }

@@ -22,6 +22,7 @@ export {
   type RuntimeSchema,
 } from './pools.js';
 export { createProbeServer, parseProbePort, type ProbeServer } from './probes.js';
+export { bootRuntimeServiceShell } from './service-shell.js';
 export { RELEASE_MANIFEST } from './release-manifest.js';
 export {
   API_CORE_ROLE,

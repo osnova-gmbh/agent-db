@@ -45,4 +45,20 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['packages/deployment/**/*.{ts,js,mjs}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@agentdb/*/src', '@agentdb/*/src/*'],
+              message: 'import a package public export, not package internals',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
