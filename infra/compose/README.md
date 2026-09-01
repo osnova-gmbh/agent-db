@@ -1,6 +1,9 @@
 # Local PostgreSQL 17 Compose profile
 
-Digest-pinned official `postgres:17` only. No application roles, migrations, API, or coordinator services.
+Repository-owned PostgreSQL 17 image, derived from the digest-pinned official
+image. The build context adds no cluster state, initialization SQL, roles,
+migrations, seeds, or credentials. Those inputs belong at runtime, outside the
+image. There are no API or coordinator services in this profile.
 
 ## Host driver
 
@@ -17,9 +20,13 @@ node scripts/compose.mjs config
 node scripts/compose.mjs up
 node scripts/compose.mjs query "SHOW server_version;"
 node scripts/compose.mjs reset
+pnpm exec vitest run tests/workspace/compose-postgres.test.ts
 ```
 
-`config` validates the file. `up` waits for healthy. `query` runs SQL through `psql`. `reset` runs `compose down -v` and removes the named volume.
+`up` builds `infra/postgres/Dockerfile` and waits for healthy. `query` runs
+externally supplied SQL through `psql`. `reset` runs `compose down -v` and
+removes the named volume. The focused test builds and inspects the image, then
+proves SQL applied to one fresh volume is absent from a second fresh volume.
 
 Missing Docker is a hard preflight failure, not a skip.
 

@@ -216,6 +216,7 @@ test('only an open factory PR advances a dispatch to in progress', () => {
         pr: {
           open: true,
           merged: false,
+          currentAttempt: true,
           sameRepository: true,
           author: 'factory[bot]',
           headSha: nextSha,
@@ -299,8 +300,8 @@ test('trusted terminal evidence fails active tasks and releases held resources',
         factoryAttempt: 2,
         factoryWorkflowSha: nextSha,
         candidateBaseSha: sha,
-        conclusion: 'infrastructure',
-        failedGate: 'runner',
+        conclusion: 'policy-rejected',
+        failedGate: 'workflow-patch',
         reports: [],
         createdAt: '2026-01-01T00:00:00.000Z',
       }),
@@ -402,6 +403,102 @@ test('trusted policy rejection terminal evidence releases active work', () => {
   );
   assert.equal(result.state.tasks.C.status, 'failed');
   assert.ok(computeSchedule(manifest, result.state).frontier.includes('D'));
+});
+
+test('infrastructure terminal evidence does not fail a reserved task', () => {
+  const manifest = fixture();
+  const trust = {
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+    validationWorkflowSha: sha,
+    factoryWorkflowSha: nextSha,
+  };
+  const state = createInitialState(manifest, sha);
+  state.tasks.C = {
+    status: 'in_progress',
+    dispatchReservation: reservation(manifest, 'C'),
+  };
+  const evidence = {
+    token: 'token-C',
+    issue: { number: 9, token: 'token-C' },
+    adapterRun: { token: 'token-C' },
+    terminalFailure: true,
+    factoryRun: '100',
+    factoryAttempt: 2,
+    terminalReport: createTerminalReport({
+      repository: 'owner/repo',
+      issueNumber: 9,
+      dispatchToken: 'token-C',
+      factoryRun: '100',
+      factoryAttempt: 2,
+      factoryWorkflowSha: nextSha,
+      candidateBaseSha: sha,
+      conclusion: 'infrastructure',
+      failedGate: 'runner',
+      reports: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }),
+    terminalVerification: {
+      runPath: '.github/workflows/codex-factory.yml',
+      runConclusion: 'failure',
+      runHeadSha: sha,
+      workflowSha: nextSha,
+    },
+  };
+  const reconciled = reconcile(state, { C: evidence }, trust);
+  assert.equal(reconciled.state.tasks.C.status, 'in_progress');
+  assert.deepEqual(reconciled.transitions, []);
+});
+
+test('failed reserved tasks revive on open PR and complete on trusted merge', () => {
+  const manifest = fixture();
+  const trust = {
+    factoryAppSlug: 'factory',
+    validationAppId: 7,
+    validationWorkflowSha: sha,
+    factoryWorkflowSha: nextSha,
+  };
+  const failed = createInitialState(manifest, sha);
+  failed.tasks.A = { status: 'failed', dispatchReservation: reservation(manifest, 'A') };
+  const open = {
+    token: 'token-A',
+    issue: { number: 9, token: 'token-A' },
+    adapterRun: { token: 'token-A' },
+    factoryRun: '10',
+    factoryAttempt: 2,
+    branch: 'codex/issue-9-10-2',
+    factoryAttestation: {
+      issue: 9,
+      run: '10',
+      attempt: 2,
+      head: nextSha,
+      dispatchToken: 'token-A',
+    },
+    pr: {
+      open: true,
+      closed: false,
+      merged: false,
+      sameRepository: true,
+      author: 'factory[bot]',
+      headSha: nextSha,
+      currentAttempt: true,
+    },
+  };
+  const revived = reconcile(failed, { A: open }, trust);
+  assert.equal(revived.state.tasks.A.status, 'in_progress');
+  assert.deepEqual(revived.transitions, [{ id: 'A', from: 'failed', to: 'in_progress' }]);
+  assert.doesNotThrow(() => validateTransition(failed, revived.state, manifest));
+
+  const superseded = structuredClone(open);
+  superseded.pr.currentAttempt = false;
+  const unchanged = reconcile(failed, { A: superseded }, trust);
+  assert.equal(unchanged.state.tasks.A.status, 'failed');
+  assert.deepEqual(unchanged.transitions, []);
+
+  const completed = reconcile(failed, { A: fullEvidence() }, trust);
+  assert.equal(completed.state.tasks.A.status, 'completed');
+  assert.deepEqual(completed.transitions, [{ id: 'A', from: 'failed', to: 'completed' }]);
+  assert.doesNotThrow(() => validateTransition(failed, completed.state, manifest));
 });
 
 test('dry-run computation is byte-immutable', () => {

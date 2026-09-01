@@ -126,8 +126,12 @@ async function main() {
     if (!evidencePath) throw new Error('--complete-task requires --completion-evidence=<path>');
     const evidence = JSON.parse(await readFile(resolve(evidencePath), 'utf8'));
     const record = state.tasks[completeTask];
-    if (!record || !['dispatched', 'in_progress'].includes(record.status))
-      throw new Error(`${completeTask} is not active`);
+    if (
+      !record ||
+      !['dispatched', 'in_progress', 'failed'].includes(record.status) ||
+      !record.dispatchReservation
+    )
+      throw new Error(`${completeTask} is not reserved`);
     validateManualCompletionEvidence(completeTask, evidence);
     const next = structuredClone(state);
     next.tasks[completeTask].status = 'completed';

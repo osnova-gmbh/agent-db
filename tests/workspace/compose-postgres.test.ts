@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,11 +11,20 @@ import {
   composeReset,
   composeUp,
   preflightDocker,
+  runCommand,
 } from '../../scripts/compose.mjs';
 import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
+const imageDir = join(repoRoot, 'infra', 'postgres');
+const externalSqlFixture = join(
+  repoRoot,
+  'tests',
+  'workspace',
+  'fixtures',
+  'compose-postgres-external.sql',
+);
 const scratch = new Set<string>();
 
 afterEach(async () => {
@@ -26,17 +35,37 @@ afterEach(async () => {
 });
 
 describe('compose profile contract', () => {
-  it('pins official PostgreSQL 17 by immutable digest and has no later-sprint services', async () => {
+  it('builds the repository image and has no later-sprint services', async () => {
     const yaml = await readFile(paths.composeFile, 'utf8');
-    expect(yaml).toMatch(
-      /image:\s+postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449/,
-    );
+    expect(yaml).toMatch(/image:\s+agentdb-postgres:17/);
+    expect(yaml).toMatch(/context:\s+\.\.\/postgres/);
+    expect(yaml).toMatch(/agentdb_pg_data:\/var\/lib\/postgresql\/data/);
     expect(yaml).toMatch(/statement_timeout=30s/);
     expect(yaml).toMatch(/idle_in_transaction_session_timeout=60s/);
     expect(yaml).toMatch(/max_connections=100/);
     expect(yaml).toMatch(/UTF8/);
     expect(yaml).not.toMatch(/^\s+(api|coordinator|migrate|migrator):/m);
     expect(yaml).not.toMatch(/agentdb_deploy|CREATE ROLE|CREATE TABLE/i);
+  });
+
+  it('pins an empty, deny-by-default PostgreSQL 17 build context', async () => {
+    const dockerfile = await readFile(join(imageDir, 'Dockerfile'), 'utf8');
+    const dockerignore = await readFile(join(imageDir, '.dockerignore'), 'utf8');
+    expect(dockerfile).toMatch(
+      /^FROM postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449$/m,
+    );
+    const instructions = dockerfile
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+    expect(instructions).toEqual([
+      'FROM postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449',
+    ]);
+    expect(dockerfile).not.toMatch(/\b(?:ADD|COPY)\b|AgentDb|CREATE\s+(?:ROLE|TABLE)/i);
+    expect(dockerignore).toMatch(/^\*\*$/m);
+
+    const entries = await readdir(imageDir);
+    expect(entries.sort()).toEqual(['.dockerignore', 'Dockerfile']);
   });
 
   it('keeps only placeholders in .env.example', async () => {
@@ -63,36 +92,124 @@ describe('docker preflight', () => {
 });
 
 describe('compose lifecycle', () => {
-  it('validates, reaches healthy PostgreSQL 17, queries settings, and resets the named volume', async () => {
-    await composeReset({ paths }).catch(() => undefined);
+  it('inspects the image and proves external SQL stays isolated to its fresh volume', async () => {
+    const suffix = `${process.pid}-${Date.now()}`;
+    const firstEnv = {
+      ...process.env,
+      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-first-${suffix}`,
+      AGENTDB_PG_VOLUME: `agentdb_pg17_first_${suffix}`,
+      AGENTDB_PG_NETWORK: `agentdb_pg17_first_${suffix}`,
+    };
+    const secondEnv = {
+      ...firstEnv,
+      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-second-${suffix}`,
+      AGENTDB_PG_VOLUME: `agentdb_pg17_second_${suffix}`,
+      AGENTDB_PG_NETWORK: `agentdb_pg17_second_${suffix}`,
+    };
+    await composeReset({ paths, env: firstEnv }).catch(() => undefined);
+    await composeReset({ paths, env: secondEnv }).catch(() => undefined);
     try {
-      const rendered = await composeConfig({ paths });
-      expect(rendered.stdout).toMatch(
-        /postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449/,
+      const rendered = await composeConfig({ paths, env: firstEnv });
+      expect(rendered.stdout).toMatch(/image:\s+agentdb-postgres:17/);
+      expect(rendered.stdout).toMatch(/dockerfile:\s+Dockerfile/);
+      await composeUp({ paths, env: firstEnv });
+
+      const image = await runCommand(
+        firstEnv.AGENTDB_DOCKER_BIN || 'docker',
+        [
+          'compose',
+          '-p',
+          firstEnv.AGENTDB_COMPOSE_PROJECT,
+          '--env-file',
+          paths.envFile,
+          '-f',
+          paths.composeFile,
+          'images',
+          '-q',
+          'postgres',
+        ],
+        { cwd: paths.composeDir, env: firstEnv },
       );
-      await composeUp({ paths });
+      const imageId = image.stdout.trim();
+      expect(imageId).not.toBe('');
+      const imageContents = await runCommand(
+        firstEnv.AGENTDB_DOCKER_BIN || 'docker',
+        [
+          'run',
+          '--rm',
+          '--entrypoint',
+          'sh',
+          imageId,
+          '-c',
+          'test ! -e /var/lib/postgresql/data/PG_VERSION && test -z "$(find /docker-entrypoint-initdb.d -mindepth 1 -print -quit 2>/dev/null)"',
+        ],
+        { env: firstEnv },
+      );
+      expect(imageContents.code).toBe(0);
+
       await expect(
         checkToolchainVersions({
           nodeVersion: '22.0.0',
           paths,
-          env: { ...process.env, AGENTDB_CHECK_LIVE_POSTGRES: '1' },
+          env: { ...firstEnv, AGENTDB_CHECK_LIVE_POSTGRES: '1' },
         }),
       ).resolves.toEqual({
         nodeMajor: 22,
         postgresMajor: 17,
       });
-      const version = await composeQuery('SHOW server_version;', { paths });
+      const version = await composeQuery('SHOW server_version;', { paths, env: firstEnv });
       expect(version.stdout).toMatch(/\b17\./);
-      const encoding = await composeQuery('SHOW server_encoding;', { paths });
+      const encoding = await composeQuery('SHOW server_encoding;', { paths, env: firstEnv });
       expect(encoding.stdout).toMatch(/UTF8/);
-      const timeout = await composeQuery('SHOW statement_timeout;', { paths });
+      const timeout = await composeQuery('SHOW statement_timeout;', { paths, env: firstEnv });
       expect(timeout.stdout).toMatch(/30s/);
-      const idle = await composeQuery('SHOW idle_in_transaction_session_timeout;', { paths });
+      const idle = await composeQuery('SHOW idle_in_transaction_session_timeout;', {
+        paths,
+        env: firstEnv,
+      });
       expect(idle.stdout).toMatch(/1min/);
-      const max = await composeQuery('SHOW max_connections;', { paths });
+      const max = await composeQuery('SHOW max_connections;', { paths, env: firstEnv });
       expect(max.stdout).toMatch(/100/);
+      const empty = await composeQuery(
+        "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND c.relkind IN ('r', 'p');",
+        { paths, env: firstEnv },
+      );
+      expect(empty.stdout).toMatch(/\n\s*0\s*\n/);
+      const schemas = await composeQuery(
+        "SELECT count(*) FROM pg_namespace WHERE nspname NOT IN ('public', 'information_schema') AND nspname !~ '^pg_';",
+        { paths, env: firstEnv },
+      );
+      expect(schemas.stdout).toMatch(/\n\s*0\s*\n/);
+      const forbiddenRoles = await composeQuery(
+        "SELECT count(*) FROM pg_roles WHERE rolname LIKE 'agentdb\\_%' ESCAPE '\\' AND rolname <> current_user;",
+        { paths, env: firstEnv },
+      );
+      expect(forbiddenRoles.stdout).toMatch(/\n\s*0\s*\n/);
+
+      const sql = await readFile(externalSqlFixture, 'utf8');
+      await composeQuery(sql, { paths, env: firstEnv });
+      const applied = await composeQuery(
+        'SELECT value FROM externally_applied_probe WHERE id = 1;',
+        {
+          paths,
+          env: firstEnv,
+        },
+      );
+      expect(applied.stdout).toMatch(/external-sql-ok/);
+
+      await composeReset({ paths, env: firstEnv });
+      await composeUp({ paths, env: secondEnv });
+      const isolated = await composeQuery(
+        "SELECT to_regclass('public.externally_applied_probe');",
+        {
+          paths,
+          env: secondEnv,
+        },
+      );
+      expect(isolated.stdout).not.toMatch(/externally_applied_probe/);
     } finally {
-      await composeReset({ paths });
+      await composeReset({ paths, env: firstEnv }).catch(() => undefined);
+      await composeReset({ paths, env: secondEnv }).catch(() => undefined);
     }
   }, 180_000);
 });
