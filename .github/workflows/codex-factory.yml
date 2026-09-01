@@ -1045,6 +1045,7 @@ jobs:
         run: |
           cat > tests/workspace/factory-repair-dogfood-fixture.ts <<'EOF'
           /* trusted-factory-repair-dogfood */
+          /* exhaustion-generation-1 */
           export const malformed: = true;
           EOF
           git add -N .
@@ -1361,6 +1362,7 @@ jobs:
         run: |
           cat > tests/workspace/factory-repair-dogfood-fixture.ts <<'EOF'
           /* trusted-factory-repair-dogfood */
+          /* exhaustion-generation-2 */
           export const malformed: = true;
           EOF
           git add -N .
@@ -2397,6 +2399,7 @@ jobs:
 
       - name: Download available validation evidence
         if: steps.preexisting_pr.outputs.has_pr != 'true'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -2418,10 +2421,21 @@ jobs:
             if jq -e --arg name "$name" \
               'any(.artifacts[]; .name == $name and (.expired | not))' \
               "$RUNNER_TEMP/artifacts.json" > /dev/null; then
-              gh run download "$GITHUB_RUN_ID" \
-                --repo "$REPO" \
-                --name "$name" \
-                --dir ".factory/reports/g${generation}"
+              downloaded=false
+              for retry in 1 2 3; do
+                if gh run download "$GITHUB_RUN_ID" \
+                  --repo "$REPO" \
+                  --name "$name" \
+                  --dir ".factory/reports/g${generation}"; then
+                  downloaded=true
+                  break
+                fi
+                sleep "$((retry * 5))"
+              done
+              if [ "$downloaded" != "true" ]; then
+                echo "::error::Unable to download $name after three attempts"
+                exit 1
+              fi
             fi
           done
 
@@ -2558,7 +2572,12 @@ jobs:
 
       - name: Upload terminal attestation
         id: terminal_artifact
-        if: steps.preexisting_pr.outputs.has_pr != 'true'
+        if: >-
+          ${{
+            always() &&
+            steps.preexisting_pr.outputs.has_pr != 'true' &&
+            steps.terminal_report.outcome == 'success'
+          }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: codex-terminal-${{ github.run_id }}-${{ github.run_attempt }}
@@ -2568,7 +2587,12 @@ jobs:
           retention-days: 90
 
       - name: Park issue with terminal evidence
-        if: steps.preexisting_pr.outputs.has_pr != 'true'
+        if: >-
+          ${{
+            always() &&
+            steps.preexisting_pr.outputs.has_pr != 'true' &&
+            steps.terminal_artifact.outcome == 'success'
+          }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
