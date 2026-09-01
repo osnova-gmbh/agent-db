@@ -8,7 +8,7 @@ import { canonicalJson } from './scheduler.mjs';
 import { PATHS, ROOT_DIR } from './config.mjs';
 import { FACTORY_WORKFLOW_PATH, validateTerminalReport } from '../terminal-report.mjs';
 
-const ACTIVE = new Set(['dispatched', 'in_progress']);
+const COLLECT = new Set(['dispatched', 'in_progress', 'failed']);
 const VALIDATION_WORKFLOW = '.github/workflows/pr-validation.yml';
 const TERMINAL_ARTIFACT = /^codex-terminal-([1-9][0-9]*)-([1-9][0-9]*)$/;
 
@@ -153,8 +153,9 @@ export async function collectCompletionEvidence({
   const evidenceByTask = {};
 
   for (const [taskId, record] of Object.entries(state.tasks ?? {})) {
-    if (!ACTIVE.has(record.status)) continue;
+    if (!COLLECT.has(record.status)) continue;
     const token = record.dispatchReservation?.token;
+    if (record.status === 'failed' && !token) continue;
     invariant(token, `${taskId} active without a dispatch token`);
     const marker = dispatchMarker(token);
     const query = encodeURIComponent(`repo:${repository} is:issue "${marker}"`);

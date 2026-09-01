@@ -13,6 +13,13 @@ export const STATUSES = Object.freeze([
   'blocked',
 ]);
 export const ACTIVE_STATUSES = new Set(['dispatched', 'in_progress']);
+export const RECONCILE_STATUSES = new Set(['dispatched', 'in_progress', 'failed']);
+const TASK_TERMINAL_CONCLUSIONS = new Set([
+  'policy-rejected',
+  'non-repairable',
+  'exhausted',
+  'repair-failed',
+]);
 const STATUS = new Set(STATUSES);
 const SHA256 = /^[a-f0-9]{64}$/;
 const GIT_SHA = /^[a-f0-9]{40}$/;
@@ -36,7 +43,7 @@ const allowedTransitions = new Map([
   ['dispatched', new Set(['dispatched', 'in_progress', 'completed', 'failed'])],
   ['in_progress', new Set(['in_progress', 'completed', 'failed'])],
   ['completed', new Set(['completed'])],
-  ['failed', new Set(['failed', 'pending'])],
+  ['failed', new Set(['failed', 'pending', 'in_progress', 'completed'])],
   ['blocked', new Set(['blocked', 'pending', 'ready', 'dispatched'])],
 ]);
 
@@ -339,9 +346,11 @@ export function reconcile(state, evidenceByTask, trust) {
   const next = structuredClone(state),
     transitions = [];
   for (const [id, record] of Object.entries(next.tasks)) {
-    if (!ACTIVE_STATUSES.has(record.status)) continue;
+    if (!RECONCILE_STATUSES.has(record.status)) continue;
+    if (record.status === 'failed' && !record.dispatchReservation) continue;
     const evidence = evidenceByTask[id];
     if (!evidence) continue;
+    let to = null;
     if (
       terminalFailureEvidence(record, evidence, trust) ||
       (trustedActivePullEvidence(record, evidence, trust) &&
@@ -349,24 +358,20 @@ export function reconcile(state, evidenceByTask, trust) {
         evidence.pr.currentAttempt === true &&
         !evidence.pr.merged)
     ) {
-      transitions.push({ id, from: record.status, to: 'failed' });
-      record.status = 'failed';
-      continue;
-    }
-    if (completeEvidence(record, evidence, trust)) {
-      transitions.push({ id, from: record.status, to: 'completed' });
-      record.status = 'completed';
-      record.completionEvidence = evidence;
-      continue;
-    }
-    if (
-      record.status !== 'in_progress' &&
+      to = 'failed';
+    } else if (completeEvidence(record, evidence, trust)) {
+      to = 'completed';
+    } else if (
       evidence.pr?.open &&
+      evidence.pr.currentAttempt === true &&
       trustedActivePullEvidence(record, evidence, trust)
     ) {
-      transitions.push({ id, from: record.status, to: 'in_progress' });
-      record.status = 'in_progress';
+      to = 'in_progress';
     }
+    if (!to || to === record.status) continue;
+    transitions.push({ id, from: record.status, to });
+    record.status = to;
+    if (to === 'completed') record.completionEvidence = evidence;
   }
   return { state: next, transitions };
 }
@@ -415,14 +420,7 @@ export function terminalFailureEvidence(record, evidence, trust) {
     verification?.runHeadSha === report.candidateBaseSha &&
     String(report.factoryRun) === String(evidence.factoryRun) &&
     Number(report.factoryAttempt) === Number(evidence.factoryAttempt) &&
-    [
-      'policy-rejected',
-      'non-repairable',
-      'exhausted',
-      'repair-failed',
-      'missing-artifact',
-      'infrastructure',
-    ].includes(report.conclusion) &&
+    TASK_TERMINAL_CONCLUSIONS.has(report.conclusion) &&
     GIT_SHA.test(report.candidateBaseSha)
   );
 }
