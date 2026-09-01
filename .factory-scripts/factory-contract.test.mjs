@@ -264,6 +264,8 @@ test('controlled dogfood fixtures recover once or exhaust without affecting issu
     2,
   );
   assert.equal((workflow.match(/\/\* trusted-factory-repair-dogfood \*\//g) ?? []).length, 3);
+  assert.match(workflow, /\/\* exhaustion-generation-1 \*\//);
+  assert.match(workflow, /\/\* exhaustion-generation-2 \*\//);
   assert.match(prompt, /factory-repair-dogfood-fixture\.ts/);
   assert.match(prompt, /must be deleted/);
 });
@@ -307,6 +309,9 @@ test('repair and validation jobs cannot mint publisher credentials', () => {
   assert.match(terminal, /branch_prefix="codex\/issue-\$\{ISSUE_NUMBER\}-\$\{GITHUB_RUN_ID\}-"/);
   assert.match(terminal, /needs\.generate\.outputs\.base_sha \|\| github\.sha/);
   assert.match(terminal, /name: codex-terminal-/);
+  assert.match(terminal, /Unable to download \$name after three attempts/);
+  assert.match(terminal, /steps\.terminal_report\.outcome == 'success'/);
+  assert.match(terminal, /steps\.terminal_artifact\.outcome == 'success'/);
   assert.match(terminal, /--add-label "factory:wait"/);
 });
 
