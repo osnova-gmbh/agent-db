@@ -10,32 +10,32 @@ export const RELEASE_MANIFEST = {
   contracts: {
     version: '1.0.0',
     artifacts: {
-      'packages/contracts/generated/schemas/AgentDbId.schema.json':
+      'packages\\contracts\\generated\\schemas\\AgentDbId.schema.json':
         '6f61780b81226452ae91fb227b03457ae6822b03abaf54f4ba56d75806a4f3f1',
-      'packages/contracts/generated/fixtures/AgentDbId.json':
+      'packages\\contracts\\generated\\fixtures\\AgentDbId.json':
         '2ce0fd74e4557f8675e55fd4b75f50bc4b50badde34dee0143543e2eb97117db',
-      'packages/contracts/generated/schemas/IsoTimestamp.schema.json':
+      'packages\\contracts\\generated\\schemas\\IsoTimestamp.schema.json':
         'dcee220c852206de53c0bfb36a1be5435f2d282745f2ce2e791d1638f135137f',
-      'packages/contracts/generated/fixtures/IsoTimestamp.json':
+      'packages\\contracts\\generated\\fixtures\\IsoTimestamp.json':
         '47ac335eafa63bc67b1eaf04cf26cba7d7a9524bdfb6874c21443e3b8423f53c',
-      'packages/contracts/generated/schemas/RequestIdentity.schema.json':
+      'packages\\contracts\\generated\\schemas\\RequestIdentity.schema.json':
         '3b309f58ad6f99edbf2ef8cdbf4e6c9fa4aab9af07f30524aa82d2a9844baa4b',
-      'packages/contracts/generated/fixtures/RequestIdentity.json':
+      'packages\\contracts\\generated\\fixtures\\RequestIdentity.json':
         '8a346345d6ec42c00b5da22cdde71ef818004e04bad4517375079da552127564',
-      'packages/contracts/generated/schemas/AgentDbError.schema.json':
+      'packages\\contracts\\generated\\schemas\\AgentDbError.schema.json':
         'bf2b809acfaa3a248175a1dcc5832ecc2b13ed13eb472abd096aef37d2617261',
-      'packages/contracts/generated/fixtures/AgentDbError.json':
+      'packages\\contracts\\generated\\fixtures\\AgentDbError.json':
         'd9df2bd004848c73de8303d93fe0a674ffb390770a8ca2a1bd100375d9ced12e',
-      'packages/contracts/generated/schemas/EventEnvelope.schema.json':
+      'packages\\contracts\\generated\\schemas\\EventEnvelope.schema.json':
         '02adcef0cb71dea5fa562444ea4a752d009524c74063f8886bcf8cd636f6b613',
-      'packages/contracts/generated/fixtures/EventEnvelope.json':
+      'packages\\contracts\\generated\\fixtures\\EventEnvelope.json':
         '533a0ccaa22ca0ef92dd41357b36b355d85a34931a1ca14e64b2b37d2f1dddd3',
-      'packages/contracts/generated/schemas/ArtifactDescriptor.schema.json':
+      'packages\\contracts\\generated\\schemas\\ArtifactDescriptor.schema.json':
         '8f057abde262bddd69420b594313824ddf99edc4dc91963df2959d49343a1013',
-      'packages/contracts/generated/fixtures/ArtifactDescriptor.json':
+      'packages\\contracts\\generated\\fixtures\\ArtifactDescriptor.json':
         '7d92d7e763e96810dd53a8c76ca15d65663c90f91007134be188c9113efa3249',
-      'packages/contracts/generated/openapi.json':
-        'efe030392320879969ee982570b75e2aa48d095d1a2a6858b7f90b8cca75ea4e',
+      'packages\\contracts\\generated\\openapi.json':
+        '472ce5d187ae6eaf64bb45bf6ced8e9e0717b8f2af6ca93169d17b3d89c0ea10',
     },
   },
   openapi: {

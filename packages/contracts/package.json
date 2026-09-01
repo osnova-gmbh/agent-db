@@ -6,10 +6,7 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./openapi": "./generated/openapi.json",
-    "./schemas/*": "./generated/schemas/*.schema.json",
-    "./fixtures/*": "./generated/fixtures/*.json"
+    }
   },
   "files": [
     "dist",
@@ -19,7 +16,7 @@
     "build": "tsc -b",
     "generate": "tsc -b && node dist/generate.js",
     "check:generated": "tsc -b && node dist/generate.js --check",
-    "format-check": "prettier --check src generated package.json tsconfig.json",
+    "format-check": "prettier --check src package.json tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -b --pretty false"
   },

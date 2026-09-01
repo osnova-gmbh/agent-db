@@ -9,7 +9,7 @@ import {
   contractModels,
   createOpenApiDocument,
 } from '../../packages/contracts/src/index.ts';
-import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
+import { RELEASE_MANIFEST, createProbeServer } from '../../packages/platform-runtime/src/index.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const generated = join(root, 'packages/contracts/generated');
@@ -76,13 +76,68 @@ describe('generated contracts', () => {
         expect(openapi.paths[path][method].responses['200'].content).toHaveProperty(
           'application/json',
         );
+        expect(openapi.paths[path][method].responses['404']).toEqual(
+          openapi.components.responses.NotFound,
+        );
         expect(openapi.paths[path][method].responses['405'].headers.Allow.schema.const).toBe(
           'GET, HEAD',
         );
       }
     }
     expect(openapi.paths['/ready'].get.responses).toHaveProperty('503');
-    expect(openapi.components.responses.NotFound.content).toHaveProperty('application/json');
+    expect(openapi.paths['/{unknown}'].get.responses['404']).toEqual(
+      openapi.components.responses.NotFound,
+    );
+    const versionSchema = openapi.paths['/version'].get.responses['200'].content['application/json']
+      .schema as SchemaNode;
+    expect(validates(versionSchema, RELEASE_MANIFEST)).toBe(true);
+    expect(versionSchema.additionalProperties).toBe(false);
+    expect(versionSchema.properties?.api?.properties?.package?.const).toBe('@agentdb/api');
+    expect(
+      contractModels.RequestIdentity.is({ ...contractModels.RequestIdentity.fixture, extra: 1 }),
+    ).toBe(false);
+    expect(contractModels.IsoTimestamp.is('2026-02-30T00:00:00Z')).toBe(false);
+  });
+
+  it('matches live probe /version and unknown-path 404 bodies', async () => {
+    const openapi = createOpenApiDocument() as {
+      paths: Record<
+        string,
+        {
+          get: {
+            responses: Record<string, { content: { 'application/json': { schema: SchemaNode } } }>;
+          };
+        }
+      >;
+    };
+    const port = 41000 + (process.pid % 1000);
+    const pools = {
+      core: { query: async () => ({ rows: [{ '?column?': 1 }] }) },
+      queue: { query: async () => ({ rows: [{ '?column?': 1 }] }) },
+    };
+    const server = createProbeServer({
+      service: 'api',
+      pools,
+      port,
+    });
+    await server.listen();
+    try {
+      const version = await fetch(`http://127.0.0.1:${port}/version`);
+      expect(version.status).toBe(200);
+      const body = await version.json();
+      expect(body).toEqual(RELEASE_MANIFEST);
+      const versionSchema =
+        openapi.paths['/version'].get.responses['200'].content['application/json'].schema;
+      expect(validates(versionSchema, body)).toBe(true);
+      const missing = await fetch(`http://127.0.0.1:${port}/no-such-probe`);
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toEqual({ status: 'not_found' });
+      const notFoundSchema =
+        openapi.paths['/{unknown}'].get.responses['404'].content['application/json'].schema;
+      expect(validates(notFoundSchema, { status: 'not_found' })).toBe(true);
+    } finally {
+      await server.close();
+    }
   });
 
   it('keeps release versions and checksums synchronized', async () => {

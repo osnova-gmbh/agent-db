@@ -40,8 +40,14 @@ const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const string = (value: unknown): value is string => typeof value === 'string';
 const id = (value: unknown): value is string => string(value) && value.length > 0;
-const timestamp = (value: unknown): value is string =>
-  string(value) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value);
+const timestamp = (value: unknown): value is string => {
+  if (!string(value) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)) {
+    return false;
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return parsed.toISOString().startsWith(`${value.slice(0, 10)}T`);
+};
 const requiredStrings = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((key) => string(value[key]));
 
@@ -83,11 +89,23 @@ export const contractModels = {
       requestId: 'request_1',
       correlationId: 'correlation_1',
     },
-    is: (value): value is RequestIdentity =>
-      object(value) &&
-      ['tenantId', 'principalId', 'requestId', 'correlationId'].every((key) => id(value[key])) &&
-      (value.attemptId === undefined || id(value.attemptId)) &&
-      (value.attemptToken === undefined || string(value.attemptToken)),
+    is: (value): value is RequestIdentity => {
+      if (!object(value)) return false;
+      const allowed = new Set([
+        'tenantId',
+        'principalId',
+        'requestId',
+        'correlationId',
+        'attemptId',
+        'attemptToken',
+      ]);
+      return (
+        Object.keys(value).every((key) => allowed.has(key)) &&
+        ['tenantId', 'principalId', 'requestId', 'correlationId'].every((key) => id(value[key])) &&
+        (value.attemptId === undefined || id(value.attemptId)) &&
+        (value.attemptToken === undefined || string(value.attemptToken))
+      );
+    },
   } satisfies ContractModel<RequestIdentity>,
   AgentDbError: {
     schema: {
