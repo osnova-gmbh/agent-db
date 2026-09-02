@@ -72,7 +72,6 @@ export async function resolveFixRequest({
   });
   invariant(matching.length === 1, 'exactly one current Factory pull request is required');
   const sourcePull = matching[0];
-  invariant(sourcePull.draft === true, 'current Factory pull request is not a draft');
   if (target.commentPull) {
     invariant(target.commentPull.number === sourcePull.number, '/fix was posted on a stale PR');
   }

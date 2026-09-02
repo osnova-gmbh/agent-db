@@ -38,7 +38,7 @@ jobs:
         run: node .factory-scripts/factory-fix-command.mjs resolve
 
   execute:
-    name: Close draft and dispatch trusted replacement
+    name: Close source PR and dispatch trusted replacement
     needs: resolve
     if: needs.resolve.result == 'success'
     concurrency:

@@ -277,15 +277,23 @@ test('resolves /fix from the canonical issue or current Factory PR', async () =>
       requirePrOpen: true,
     });
     assert.equal(prResult.sourcePull.number, 204);
+
+    const nonDraftClient = new MockClient({ draft: false });
+    nonDraftClient.event.issue = { number: 204, pull_request: { url: 'pr' } };
+    const nonDraftResult = await resolveFixRequest({
+      ...options(nonDraftClient, paths),
+      requirePrOpen: true,
+    });
+    assert.equal(nonDraftResult.sourcePull.number, 204);
+    assert.equal(nonDraftResult.sourcePull.draft, false);
   });
 });
 
-test('rejects zero, duplicate, and non-draft Factory pull requests', async () => {
+test('rejects zero and duplicate Factory pull requests', async () => {
   await withFiles(async (paths) => {
     for (const [client, pattern] of [
       [new MockClient({ pullCount: 0 }), /exactly one/],
       [new MockClient({ pullCount: 2 }), /exactly one/],
-      [new MockClient({ draft: false }), /not a draft/],
     ]) {
       await assert.rejects(
         resolveFixRequest({ ...options(client, paths), requirePrOpen: true }),
