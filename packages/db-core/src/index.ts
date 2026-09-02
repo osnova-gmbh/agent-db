@@ -12,6 +12,18 @@ export const CORE_MIGRATOR_ROLE = 'agentdb_migrator' as const;
 export const EXTENSION_OWNER_ROLE = 'agentdb_extension_owner' as const;
 
 export {
+  COMPONENT_KEYS,
+  evaluateComponentCompatibility,
+  loadComponentCompatibility,
+  type ComponentCompatibilityFailure,
+  type ComponentCompatibilityResult,
+  type ComponentKey,
+  type ComponentManifest,
+  type ComponentVersionQuery,
+  type ComponentVersionRow,
+} from './compatibility/index.js';
+
+export {
   CORE_MIGRATIONS_REL,
   MIGRATION_EXIT,
   MIGRATION_FILENAME,

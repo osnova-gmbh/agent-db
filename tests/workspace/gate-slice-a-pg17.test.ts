@@ -79,7 +79,12 @@ describe('Slice A live gate on PostgreSQL 17', () => {
         user: 'agentdb_migrator',
         password: rolePasswords.agentdb_migrator,
       });
-      expect(migration.applied).toHaveLength(3);
+      expect(migration.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+        '000006__component_versions_compatibility',
+      ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
         host: '127.0.0.1',
