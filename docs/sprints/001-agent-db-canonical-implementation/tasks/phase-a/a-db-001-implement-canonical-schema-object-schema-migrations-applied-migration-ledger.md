@@ -14,8 +14,6 @@ executionMode: agent
 dispatchable: true
 dependencies:
   - A-006
-  - A-024
-  - A-082
 unlocks:
   - A-013
   - A-019
@@ -39,7 +37,7 @@ migrationSlot: core/000005
 **Kind:** `schema-leaf`  
 **Optional:** `no`  
 **Status:** `ready` when dependencies are complete  
-**Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md), [`A-024`](a-024-create-a-forced-rls-policy-template-with-both-using-and-with-check.md), [`A-082`](a-082-create-the-api-command-query-transaction-wrapper-around-authentication-b.md)
+**Dependencies:** [`A-006`](a-006-build-the-postgresql-17-image-without-a-prepopulated-mutable-data-direct.md)
 **requiredLeaves:** []
 **gateMemberships:** ["A-106"]
 **Unlocks:** [`A-012`](a-012-create-schema-migrations-and-component-versions-ledgers.md), [`G-INV-001`](../phase-g/g-inv-001-audit-the-complete-canonical-schema-database-command-and-http-resource-l.md)  
