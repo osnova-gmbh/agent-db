@@ -5,6 +5,7 @@
   "references": [
     { "path": "../artifact-store" },
     { "path": "../database" },
+    { "path": "../db-core" },
     { "path": "../module-kit" },
     { "path": "../observability" },
     { "path": "../queue-pgboss" }

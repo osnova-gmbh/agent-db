@@ -75,6 +75,9 @@ importers:
       '@agentdb/database':
         specifier: workspace:*
         version: link:../database
+      '@agentdb/db-core':
+        specifier: workspace:*
+        version: link:../db-core
       '@agentdb/module-kit':
         specifier: workspace:*
         version: link:../module-kit

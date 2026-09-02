@@ -2,6 +2,9 @@
   "name": "@agentdb/deployment",
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "agentdb": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -36,6 +39,7 @@
   "dependencies": {
     "@agentdb/artifact-store": "workspace:*",
     "@agentdb/database": "workspace:*",
+    "@agentdb/db-core": "workspace:*",
     "@agentdb/module-kit": "workspace:*",
     "@agentdb/observability": "workspace:*",
     "@agentdb/queue-pgboss": "workspace:*"

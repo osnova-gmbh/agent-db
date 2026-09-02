@@ -1,0 +1,7 @@
+.git
+.factory
+**/dist
+**/node_modules
+coverage
+.env
+.env.*
