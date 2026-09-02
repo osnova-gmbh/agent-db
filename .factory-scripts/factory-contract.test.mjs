@@ -228,6 +228,14 @@ test('the /fix command is authenticated, issue-keyed, and same-reservation only'
   assert.match(factory, /Repair dispatch must come from the Factory App/);
   assert.match(factory, /factory-fix-command\.mjs capture/);
   assert.match(factory, /\.factory\/repair\.json/);
+  assert.match(factory, /Download historical approved source specification/);
+  assert.match(
+    factory,
+    /codex-spec-\$\{\{ steps\.repair_source\.outputs\.run \}\}-\$\{\{ steps\.repair_source\.outputs\.attempt \}\}/,
+  );
+  assert.match(factory, /Reuse approved source specification/);
+  assert.match(factory, /needs\.context\.outputs\.repair_requested != 'true'/);
+  assert.match(factory, /needs\.context\.outputs\.repair_requested == 'true'/);
 });
 
 test('implementation prompt requires a real product diff including manifests', () => {
