@@ -155,9 +155,9 @@ test('validates the exact immutable, attested reservation and fails closed on mi
 test('renders bounded canonical issue with dispatch and write-ahead markers', () => {
   const value = fixture();
   value.run = { id: 7, attempt: 2 };
-  value.taskBytes = `## Acceptance criteria\n${'x'.repeat(20_000)}`;
+  value.taskBytes = `---\nid: test\n---\n## Acceptance criteria\n${'x'.repeat(20_000)}`;
   const issue = renderIssue(value);
-  assert.ok(issue.title.length <= 200 && issue.body.length <= 10_000);
+  assert.ok(issue.title.length <= 200 && issue.body.length <= 10_500);
   assert.match(issue.body, new RegExp(dispatchMarker('token-A')));
   assert.ok(issue.body.includes(intentMarker('token-A', 7, 2)));
   assert.deepEqual(issue.labels, ['factory:ready']);

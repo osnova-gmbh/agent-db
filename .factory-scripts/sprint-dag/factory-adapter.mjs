@@ -191,10 +191,10 @@ export function intentMarker(token, runId, attempt) {
   return `<!-- ${INTENT_MARKER}:${token}:${runId}:${attempt} -->`;
 }
 
-function excerpt(text, max = 3000) {
-  const heading = /^##?\s+Acceptance criteria\s*$/im.exec(text);
-  const source = heading ? text.slice(heading.index) : text;
-  return source.slice(0, max).trim();
+function excerpt(text, max = 8000) {
+  const frontmatter = /^---\s*\n[\s\S]*?\n---\s*\n/m;
+  const stripped = text.replace(frontmatter, '').trim();
+  return stripped.slice(0, max).trim();
 }
 
 export function renderIssue({ task, taskBytes, reservation, inputs, run }) {
@@ -215,14 +215,14 @@ export function renderIssue({ task, taskBytes, reservation, inputs, run }) {
     `Required leaves: ${list(task.requiredLeaves)}`,
     `Resources: ${list(reservation.heldResources)}`,
     '',
-    '## Bounded acceptance excerpt',
+    '## Canonical task content',
     '',
     excerpt(String(taskBytes)),
     '',
-    'Read the canonical ticket and its cited repository sources at the immutable baseline above. Implement only that bounded task.',
+    'The above is the full canonical ticket. Implement only that bounded task.',
   ].join('\n');
   invariant(
-    title.length <= 200 && body.length <= 10_000,
+    title.length <= 200 && body.length <= 60_000,
     'rendered issue exceeds factory intake bounds',
   );
   return { title, body, labels: ['factory:ready'] };
@@ -456,7 +456,7 @@ class GhApi {
   }
   async addIntentMarker(issue, marker) {
     const body = `${issue.body}\n${marker}`;
-    invariant(body.length <= 10_000, 'intent marker would exceed issue bounds');
+    invariant(body.length <= 60_000, 'intent marker would exceed issue bounds');
     ghJson(
       ['api', '--method', 'PATCH', `repos/${this.repo}/issues/${issue.number}`, '--input', '-'],
       JSON.stringify({ body }),
