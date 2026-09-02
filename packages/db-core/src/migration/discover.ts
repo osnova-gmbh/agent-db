@@ -30,6 +30,11 @@ export function parseMigrationFilename(filename: string): { sequence: number; sl
       identity: filename,
     });
   }
+  if (Number(seq) < 1) {
+    throw new MigrationInputError('SEQUENCE', `migration sequence must be positive: ${filename}`, {
+      identity: filename,
+    });
+  }
   return { sequence: Number(seq), slug };
 }
 
@@ -82,20 +87,6 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
     });
   }
   discovered.sort((a, b) => a.sequence - b.sequence || a.filename.localeCompare(b.filename));
-  for (let i = 0; i < discovered.length; i += 1) {
-    const expected = i + 1;
-    const row = discovered[i];
-    if (!row || row.sequence !== expected) {
-      throw new MigrationInputError(
-        'SEQUENCE',
-        `gapped or out-of-order migration: expected ${String(expected).padStart(6, '0')} got ${row?.filename ?? 'missing'}`,
-        {
-          ...(row?.identity ? { identity: row.identity } : {}),
-          ...(row?.digest ? { digest: row.digest } : {}),
-        },
-      );
-    }
-  }
   return discovered;
 }
 

@@ -113,20 +113,83 @@ describe('core migration runner', () => {
       expect(after.stdout).toMatch(/\b0\b/);
 
       const root = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+        '000001__ok.sql':
+          'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\nCREATE TABLE core.component_versions (component text PRIMARY KEY, version text NOT NULL);\n',
       });
       const first = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
       expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok']);
+      await composeQuery(
+        "INSERT INTO core.component_versions (component, version) VALUES ('api', 'seeded');",
+        { paths, env },
+      );
+      const appliedAt = await composeQuery(
+        "SELECT applied_at FROM core.schema_migrations WHERE identity = '000001__ok';",
+        { paths, env },
+      );
       const second = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
       expect(second.applied).toEqual([]);
+      const replayedAt = await composeQuery(
+        "SELECT applied_at FROM core.schema_migrations WHERE identity = '000001__ok';",
+        { paths, env },
+      );
+      expect(replayedAt.stdout).toBe(appliedAt.stdout);
+      const component = await composeQuery(
+        'SELECT component, version FROM core.component_versions ORDER BY component;',
+        { paths, env },
+      );
+      expect(component.stdout).toMatch(/api\s+\| seeded/);
       const owner = await composeQuery(
         `SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
         { paths, env },
       );
       expect(owner.stdout).toMatch(/agentdb_owner/);
+      const columns = await composeQuery(
+        "SELECT column_name, is_nullable, data_type, column_default FROM information_schema.columns WHERE table_schema = 'core' AND table_name = 'schema_migrations' ORDER BY ordinal_position;",
+        { paths, env },
+      );
+      expect(columns.stdout).toMatch(/identity\s+\| NO\s+\| text/);
+      expect(columns.stdout).toMatch(/sequence\s+\| NO\s+\| integer/);
+      expect(columns.stdout).toMatch(/digest\s+\| NO\s+\| text/);
+      expect(columns.stdout).toMatch(
+        /applied_at\s+\| NO\s+\| timestamp with time zone\s+\| now\(\)/,
+      );
+      const constraints = await composeQuery(
+        "SELECT contype, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass ORDER BY contype;",
+        { paths, env },
+      );
+      expect(constraints.stdout).toMatch(/c\s+\| CHECK .*\[0-9a-f\].*64/);
+      expect(constraints.stdout).toMatch(/p\s+\| PRIMARY KEY \(identity\)/);
+      expect(constraints.stdout).toMatch(/u\s+\| UNIQUE \(sequence\)/);
+      const grants = await composeQuery(
+        "SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_schema = 'core' AND table_name = 'schema_migrations' ORDER BY grantee, privilege_type;",
+        { paths, env },
+      );
+      expect(grants.stdout).toMatch(/agentdb_api\s+\| SELECT/);
+      expect(grants.stdout).toMatch(/agentdb_coordinator\s+\| SELECT/);
+      expect(grants.stdout).not.toMatch(/PUBLIC/);
+      expect(grants.stdout).not.toMatch(/agentdb_(api|coordinator)\s+\| (INSERT|UPDATE|DELETE)/);
+      await expect(
+        composeQuery(
+          "SET ROLE agentdb_owner; UPDATE core.schema_migrations SET digest = repeat('0', 64);",
+          {
+            paths,
+            env,
+          },
+        ),
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        composeQuery('SET ROLE agentdb_owner; DELETE FROM core.schema_migrations;', { paths, env }),
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        composeQuery(
+          "SET ROLE agentdb_api; INSERT INTO core.schema_migrations (identity, sequence, digest) VALUES ('runtime', 9, repeat('0', 64));",
+          { paths, env },
+        ),
+      ).rejects.toThrow(/permission denied/);
 
       const failRoot = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+        '000001__ok.sql':
+          'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\nCREATE TABLE core.component_versions (component text PRIMARY KEY, version text NOT NULL);\n',
         '000002__boom.sql': 'THIS IS NOT SQL;\n',
       });
       await expect(
@@ -139,7 +202,8 @@ describe('core migration runner', () => {
       expect(leftover.stdout).toMatch(/\b0\b/);
 
       const tamper = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
+        '000001__ok.sql':
+          'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\nCREATE TABLE core.component_versions (component text PRIMARY KEY, version text NOT NULL);\n-- changed\n',
       });
       try {
         await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
@@ -148,6 +212,22 @@ describe('core migration runner', () => {
         expect(err).toBeInstanceOf(MigrationInputError);
         expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
       }
+      const componentAfterTamper = await composeQuery(
+        'SELECT component, version FROM core.component_versions ORDER BY component;',
+        { paths, env },
+      );
+      expect(componentAfterTamper.stdout).toBe(component.stdout);
+      await composeQuery('DROP TABLE core.component_versions;', { paths, env });
+      await expect(
+        runCoreMigrations(root, migratorConfig(), { mode: 'up' }),
+      ).resolves.toMatchObject({
+        applied: [],
+      });
+      await expect(
+        runCoreMigrations(tamper, migratorConfig(), { mode: 'up' }),
+      ).rejects.toMatchObject({
+        code: 'CHECKSUM',
+      });
 
       const held = await acquireCoreMigrationLock(migratorConfig());
       try {

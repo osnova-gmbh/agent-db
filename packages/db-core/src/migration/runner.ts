@@ -38,6 +38,22 @@ CREATE TABLE IF NOT EXISTS core.schema_migrations (
 );
 ALTER TABLE core.schema_migrations OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.schema_migrations FROM PUBLIC;
+GRANT SELECT ON TABLE core.schema_migrations TO agentdb_api;
+GRANT SELECT ON TABLE core.schema_migrations TO agentdb_coordinator;
+CREATE OR REPLACE FUNCTION core.reject_schema_migration_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'core.schema_migrations is append-only';
+END;
+$function$;
+ALTER FUNCTION core.reject_schema_migration_mutation() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.reject_schema_migration_mutation() FROM PUBLIC;
+DROP TRIGGER IF EXISTS schema_migrations_append_only ON core.schema_migrations;
+CREATE TRIGGER schema_migrations_append_only
+  BEFORE UPDATE OR DELETE ON core.schema_migrations
+  FOR EACH ROW EXECUTE FUNCTION core.reject_schema_migration_mutation();
 `;
 
 export async function withMigratorSession<T>(
@@ -76,7 +92,13 @@ export function verifyAppliedPrefix(
   for (let i = 0; i < applied.length; i += 1) {
     const have = applied[i];
     const want = discovered[i];
-    if (!have || !want || have.identity !== want.identity || have.digest !== want.digest) {
+    if (
+      !have ||
+      !want ||
+      have.identity !== want.identity ||
+      have.sequence !== want.sequence ||
+      have.digest !== want.digest
+    ) {
       throw new MigrationInputError(
         'CHECKSUM',
         `applied migration prefix diverged at ${have?.identity ?? 'missing'}`,
