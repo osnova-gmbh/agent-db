@@ -19,6 +19,7 @@ unlocks:
   - A-083
   - A-086
   - A-106
+  - A-DB-001
   - A-API-001
   - A-API-002
   - A-API-003
