@@ -8,7 +8,9 @@ Filename grammar:
 NNNNNN__slug.sql
 ```
 
-- `NNNNNN` is a six-digit sequence starting at `000001` with no gaps.
+- `NNNNNN` is a positive six-digit slot from `000001` through `999999`.
+  Reserved slots may be sparse; discovery executes present slots in ascending
+  numeric order. Numeric slots must be unique.
 - `slug` is `[a-z][a-z0-9]*(?:_[a-z0-9]+)*`.
 - Discovery normalizes UTF-8 BOM and CRLF/CR to LF only, then hashes SHA-256
   lowercase hex. No other bytes are trimmed.
