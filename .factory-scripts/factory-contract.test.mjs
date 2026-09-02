@@ -87,6 +87,7 @@ test('factory keeps event-specific branch and trusted-actor intake guards', () =
   assert.match(guard, /github\.event\.comment\.user\.login != 'factory-workflows\[bot\]'/);
   assert.match(guard, /factory:needs-info/);
   assert.match(guard, /factory:approve/);
+  assert.match(guard, /factory:wait/);
   assert.match(workflow, /Verify triggering actor has write access/);
   assert.match(workflow, /admin\|maintain\|write/);
 });
