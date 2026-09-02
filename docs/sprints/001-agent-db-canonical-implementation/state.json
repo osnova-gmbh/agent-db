@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
-  "updateCommit": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
+  "baseCommit": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
+  "updateCommit": "435f0bace730fe4de04a2b53692d967e11f683ee",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -292,15 +292,15 @@
       }
     },
     "A-008": {
-      "status": "ready",
+      "status": "dispatched",
       "dispatchReservation": {
-        "token": "ed2df119-067f-4176-9c54-f17132489b40",
+        "token": "0710ecc0-fa94-43bf-ba9b-5f1d4e555468",
         "taskId": "A-008",
         "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-008-build-one-node-22-service-image-containing-agentdb-api-coordinator-migra.md",
         "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
         "authorityVersion": "1.1",
         "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "stateProposalBaseSha": "435f0bace730fe4de04a2b53692d967e11f683ee",
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
@@ -403,15 +403,15 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "ready",
+      "status": "dispatched",
       "dispatchReservation": {
-        "token": "a7ed61bc-348e-49ac-bef7-9a6ed40433ac",
+        "token": "3a1bf40f-8759-4abd-b469-727d44791d24",
         "taskId": "A-084",
         "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-084-define-sdk-owned-json-schema-generation-and-generated-committed-openapi.md",
         "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
         "authorityVersion": "1.1",
         "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-        "stateProposalBaseSha": "a747d5f8d51c58b2f17e3edb4580193f7a29a746",
+        "stateProposalBaseSha": "435f0bace730fe4de04a2b53692d967e11f683ee",
         "selectedProfile": "baseline",
         "heldResources": [
           "contract:json-schema",
@@ -535,15 +535,15 @@
       "status": "blocked"
     },
     "A-DB-001": {
-      "status": "ready",
+      "status": "dispatched",
       "dispatchReservation": {
-        "token": "8a6ee763-61b9-49c5-8745-1a556c1d0bde",
+        "token": "8e0114de-b32b-4d26-8d1b-998949ffdb89",
         "taskId": "A-DB-001",
         "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-001-implement-canonical-schema-object-schema-migrations-applied-migration-ledger.md",
         "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
         "authorityVersion": "1.1",
         "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-        "stateProposalBaseSha": "784782578648395248572cdcfed32bd7e16db208",
+        "stateProposalBaseSha": "435f0bace730fe4de04a2b53692d967e11f683ee",
         "selectedProfile": "baseline",
         "heldResources": [
           "migration-sequence:core",
@@ -701,15 +701,15 @@
       "status": "blocked"
     },
     "A-DB-053": {
-      "status": "ready",
+      "status": "dispatched",
       "dispatchReservation": {
-        "token": "904982dc-2081-415d-8556-c417e0fd4c8a",
+        "token": "8f02160c-519c-4bef-91ed-71a140274746",
         "taskId": "A-DB-053",
         "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md",
         "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
         "authorityVersion": "1.1",
         "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-        "stateProposalBaseSha": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
+        "stateProposalBaseSha": "435f0bace730fe4de04a2b53692d967e11f683ee",
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
@@ -1289,15 +1289,15 @@
       "status": "blocked"
     },
     "B-DB-023": {
-      "status": "ready",
+      "status": "dispatched",
       "dispatchReservation": {
-        "token": "9d816ff7-8269-45ef-a196-95201ed9bce2",
+        "token": "728ff191-399f-4269-88d8-7a228f713700",
         "taskId": "B-DB-023",
         "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-b/b-db-023-implement-publishers-definitions-and-immutable-agent-versions.md",
         "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
         "authorityVersion": "1.1",
         "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-        "stateProposalBaseSha": "4729bdde47ac47364511730239a0fb3e50296278",
+        "stateProposalBaseSha": "435f0bace730fe4de04a2b53692d967e11f683ee",
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
