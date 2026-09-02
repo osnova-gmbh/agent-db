@@ -418,7 +418,7 @@ jobs:
           fi
 
           approval=false
-          if [ "$EVENT_NAME" = "issue_comment" ] && [ "$approve_requested" = "true" ]; then
+          if [ "$EVENT_NAME" = "issue_comment" ]; then
             first_line="$(printf '%s' "$COMMENT_BODY" | head -n 1 | tr -d '\r')"
             case "$first_line" in
               "/approve"|"/approve "*)
@@ -453,6 +453,7 @@ jobs:
         !cancelled() &&
         needs.context.result == 'success' &&
         needs.context.outputs.skip != 'true' &&
+        needs.context.outputs.approval != 'true' &&
         (
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'issues' && github.event.action == 'opened') ||
@@ -573,7 +574,8 @@ jobs:
         needs.context.outputs.skip != 'true' &&
         (
           needs.triage.outputs.state == 'ready-to-implement' ||
-          needs.context.outputs.approve_requested == 'true'
+          needs.context.outputs.approve_requested == 'true' ||
+          needs.context.outputs.approval == 'true'
         )
       }}
     runs-on: ubuntu-latest
@@ -624,6 +626,56 @@ jobs:
 
       - name: Validate specification
         run: node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
+
+      - name: Materialize approved clarification
+        if: needs.context.outputs.approval == 'true'
+        run: |
+          set -euo pipefail
+          if [ "$(jq -r '.readiness' .factory/spec.json)" != "needs-info" ]; then
+            exit 0
+          fi
+
+          clarification="$(
+            jq -r '
+              (.latestMaintainerClarification // "") |
+              gsub("[\r\n]+"; " ") |
+              gsub("[[:space:]]+"; " ") |
+              ltrimstr(" ") |
+              rtrimstr(" ") |
+              .[0:1999]
+            ' .factory/issue.json
+          )"
+          if [ -z "$clarification" ]; then
+            echo "::error::An approved needs-info result requires a maintainer clarification"
+            exit 1
+          fi
+
+          issue_url="$(jq -r '.url' .factory/issue.json)"
+          jq \
+            --arg clarification "$clarification" \
+            --arg issue_url "$issue_url" \
+            '
+              .readiness = "specified" |
+              .intent = $clarification |
+              .in_scope = [$clarification[0:499]] |
+              .out_of_scope = [] |
+              .acceptance_criteria = [
+                "Satisfy every acceptance criterion in the canonical issue body as refined by the approved maintainer clarification."
+              ] |
+              .implementation_plan = [
+                "Read the full canonical issue body, approved maintainer clarification, and cited repository sources.",
+                "Implement the bounded task, including changes to current behavior that the approved clarification explicitly requires.",
+                "Add or update focused tests and run every validation gate required by the canonical issue."
+              ] |
+              .affected_areas = [] |
+              .test_plan = [
+                "Run the canonical issue test plan plus focused tests for the approved clarification."
+              ] |
+              .references = [$issue_url] |
+              .open_questions = []
+            ' .factory/spec.json > .factory/spec-approved.json
+          mv .factory/spec-approved.json .factory/spec.json
+          node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
 
       - name: Resolve specification outcome
         id: decision
