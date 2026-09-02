@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "canonicalAuthorityVersion": "1.1",
   "canonicalAuthorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
-  "sourceDigest": "f3caee87ace2616254b48e0b364eed5a63f2c0b418a805d6cb7e6606bf4b2ffd",
+  "sourceDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
   "stages": [
     { "stage": 0, "name": "authority and bootstrap", "gateId": "A-091", "profiles": ["baseline"] },
     {
@@ -1810,7 +1810,6 @@
         "A-079",
         "A-092",
         "A-106",
-        "A-DB-001",
         "A-DB-002",
         "A-DB-035",
         "A-DB-036",
@@ -3517,7 +3516,6 @@
         "A-API-003",
         "A-API-004",
         "A-API-006",
-        "A-DB-001",
         "B-079",
         "B-API-004",
         "B-CMD-014",
@@ -5206,7 +5204,7 @@
       },
       "executionMode": "agent",
       "dispatchable": true,
-      "dependencies": ["A-006", "A-024", "A-082"],
+      "dependencies": ["A-006"],
       "parent": "A-012",
       "parentScheduling": "informational",
       "requiredLeaves": [],
@@ -32951,7 +32949,6 @@
     { "from": "A-024", "to": "A-092", "type": "dependency" },
     { "from": "A-024", "to": "A-106", "type": "gateMembership" },
     { "from": "A-024", "to": "A-106", "type": "requiredLeaf" },
-    { "from": "A-024", "to": "A-DB-001", "type": "dependency" },
     { "from": "A-024", "to": "A-DB-002", "type": "dependency" },
     { "from": "A-024", "to": "A-DB-035", "type": "dependency" },
     { "from": "A-024", "to": "A-DB-036", "type": "dependency" },
@@ -33413,7 +33410,6 @@
     { "from": "A-082", "to": "A-API-003", "type": "dependency" },
     { "from": "A-082", "to": "A-API-004", "type": "dependency" },
     { "from": "A-082", "to": "A-API-006", "type": "dependency" },
-    { "from": "A-082", "to": "A-DB-001", "type": "dependency" },
     { "from": "A-082", "to": "B-079", "type": "dependency" },
     { "from": "A-082", "to": "B-API-004", "type": "dependency" },
     { "from": "A-082", "to": "B-CMD-014", "type": "dependency" },
@@ -40569,8 +40565,8 @@
   },
   "summary": {
     "taskCount": 1089,
-    "edgeCount": 5721,
-    "dependencyEdgeCount": 3627,
+    "edgeCount": 5719,
+    "dependencyEdgeCount": 3625,
     "gateCount": 8,
     "profileCount": 19
   }
