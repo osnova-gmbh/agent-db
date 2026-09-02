@@ -106,6 +106,7 @@ test('every Codex stage allows the trusted Factory and Scheduler App bots', () =
 test('a bounded specification stage sits between triage and implementation', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
   const prompt = read('.github/codex/prompts/spec.md');
+  const triagePrompt = read('.github/codex/prompts/triage.md');
 
   // The spec stage is Codex-driven with a strict, re-validated output contract.
   assert.match(workflow, /spec:\s+name: Specify feature with Codex\s+needs: \[context, triage\]/);
@@ -129,6 +130,10 @@ test('a bounded specification stage sits between triage and implementation', () 
   assert.match(prompt, /references/);
   assert.match(prompt, /locked pair/);
   assert.match(prompt, /\.github\/workflows\//);
+  assert.match(prompt, /do not ask the same question again/);
+  assert.match(prompt, /implementation gap is\s+not evidence/);
+  assert.match(triagePrompt, /Never repeat a question/);
+  assert.match(triagePrompt, /implementation work, not a reason/);
   for (const consumer of [
     '.github/codex/prompts/implement.md',
     '.github/codex/prompts/evaluate.md',
