@@ -7,6 +7,7 @@ export default defineConfig({
       'tests/workspace/compose-host-ports.test.ts',
       'tests/workspace/gate-manifest.test.ts',
       'tests/workspace/import-smoke.test.ts',
+      'tests/workspace/extension-manifest.test.ts',
       'tests/workspace/literate-readme.test.ts',
       'tests/workspace/pristine-gates.test.ts',
       'tests/workspace/probes.test.ts',
