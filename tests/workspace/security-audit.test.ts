@@ -243,6 +243,13 @@ describe('bootstrap and queue install contracts', () => {
     expect(manifest.core.schema).toBe('core');
     expect(manifest.api.package).toBe('@agentdb/api');
     expect(manifest.postgres.major).toBe(17);
+    expect(
+      manifest.extensions.baseline.map((extension: { name: string }) => extension.name),
+    ).toEqual(['pgcrypto', 'citext', 'pg_trgm', 'btree_gist', 'pg_stat_statements']);
+    expect(manifest.extensions.profiles).toMatchObject({
+      compliance: [{ name: 'pgaudit', version: '1.7' }],
+      'derived/context-search': [{ name: 'vector', version: '0.8.1' }],
+    });
     expect(manifest.pgboss).toEqual({ package: '12.27.0', schema: 37 });
   });
 });

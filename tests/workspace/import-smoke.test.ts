@@ -12,7 +12,7 @@ import {
 import { QUEUE_BOUNDARY_PACKAGE, QUEUE_SCHEMA } from '@agentdb/queue-boundary';
 import { createApi } from '@agentdb/api';
 import { createCoordinator } from '@agentdb/coordinator';
-import { composeMigrator, composeVerifier } from '@agentdb/deployment';
+import { composeMigrator, verifyExtensionCatalog } from '@agentdb/deployment';
 
 describe('compiled package import smoke', () => {
   it('loads workspace package identities', () => {
@@ -30,7 +30,7 @@ describe('compiled package import smoke', () => {
     expect(createApi).toBeTypeOf('function');
     expect(createCoordinator).toBeTypeOf('function');
     expect(composeMigrator().command).toBe('migrate');
-    expect(composeVerifier().command).toBe('verify');
+    expect(typeof verifyExtensionCatalog).toBe('function');
     expect(pathToFileURL(import.meta.filename).protocol).toBe('file:');
   });
 });
