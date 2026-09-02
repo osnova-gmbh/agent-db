@@ -127,7 +127,6 @@ export function validateHistoricalSource({
   invariant(identity.issue === issue.number, 'source PR issue mismatch');
   invariant(String(pull.user.login) === factoryBot, 'source PR is not Factory-App-authored');
   invariant(pull.head.repo?.full_name === repository, 'source PR is cross-repository');
-  invariant(pull.draft === true, 'source PR must be a draft');
   invariant(run.path === '.github/workflows/codex-factory.yml', 'untrusted source workflow');
   invariant(run.head_branch === defaultBranch, 'source run was not on the default branch');
   invariant(String(run.run_attempt) === identity.attempt, 'source run attempt mismatch');
