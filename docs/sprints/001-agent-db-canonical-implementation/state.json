@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "784782578648395248572cdcfed32bd7e16db208",
-  "updateCommit": "a78f9efd38bc44f0ef7ccab8b6401047def4c802",
+  "baseCommit": "a78f9efd38bc44f0ef7ccab8b6401047def4c802",
+  "updateCommit": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -232,7 +232,7 @@
       }
     },
     "A-007": {
-      "status": "in_progress",
+      "status": "completed",
       "dispatchReservation": {
         "token": "7cf36547-5d58-4209-aaf3-0ecc36ec303e",
         "taskId": "A-007",
@@ -244,6 +244,51 @@
         "selectedProfile": "baseline",
         "heldResources": [],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "token": "7cf36547-5d58-4209-aaf3-0ecc36ec303e",
+        "issue": {
+          "number": 202,
+          "token": "7cf36547-5d58-4209-aaf3-0ecc36ec303e"
+        },
+        "adapterRun": {
+          "token": "7cf36547-5d58-4209-aaf3-0ecc36ec303e"
+        },
+        "started": true,
+        "factoryRun": "33649722856",
+        "factoryAttempt": 1,
+        "branch": "codex/issue-202-33649722856-1",
+        "pr": {
+          "merged": true,
+          "sameRepository": true,
+          "author": "factory-workflows[bot]",
+          "headSha": "6cd94a12c73cdffacd62ddc05caf226bea691651",
+          "mergeCommitSha": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
+          "mergeParents": [
+            "2deba5e72cbf727589a3a249fbb59028b29a6c74",
+            "6cd94a12c73cdffacd62ddc05caf226bea691651"
+          ],
+          "number": 209,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/209"
+        },
+        "mergedDefaultBranchSha": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
+        "defaultBranchContainsMerge": true,
+        "factoryAttestation": {
+          "issue": 202,
+          "run": "33649722856",
+          "attempt": "1",
+          "base": "2deba5e72cbf727589a3a249fbb59028b29a6c74",
+          "head": "6cd94a12c73cdffacd62ddc05caf226bea691651",
+          "workflow": "2deba5e72cbf727589a3a249fbb59028b29a6c74",
+          "dispatchToken": "7cf36547-5d58-4209-aaf3-0ecc36ec303e"
+        },
+        "factoryWorkflowSha": "df14fcd3e334a93f0b013592428a77998816e2ca",
+        "validateCheck": {
+          "conclusion": "success",
+          "appId": 15368,
+          "workflowPath": ".github/workflows/pr-validation.yml",
+          "workflowSha": "11045129f81700a89fe340a9fa68651d3ff73962"
+        }
       }
     },
     "A-008": {
