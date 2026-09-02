@@ -337,6 +337,16 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ steps.repair_source.outputs.run }}
 
+      - name: Download historical approved source specification
+        if: steps.repair_source.outputs.requested == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-spec-${{ steps.repair_source.outputs.run }}-${{ steps.repair_source.outputs.attempt }}
+          path: .factory/source-spec
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.repair_source.outputs.run }}
+
       - name: Read immutable source evaluation identity
         id: source_evaluation_identity
         if: steps.repair_source.outputs.requested == 'true'
@@ -464,6 +474,7 @@ jobs:
           path: |
             .factory/issue.json
             .factory/repair.json
+            .factory/source-spec/spec.json
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
@@ -477,6 +488,7 @@ jobs:
         needs.context.result == 'success' &&
         needs.context.outputs.skip != 'true' &&
         needs.context.outputs.approval != 'true' &&
+        needs.context.outputs.repair_requested != 'true' &&
         (
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'issues' && github.event.action == 'opened') ||
@@ -598,7 +610,8 @@ jobs:
         (
           needs.triage.outputs.state == 'ready-to-implement' ||
           needs.context.outputs.approve_requested == 'true' ||
-          needs.context.outputs.approval == 'true'
+          needs.context.outputs.approval == 'true' ||
+          needs.context.outputs.repair_requested == 'true'
         )
       }}
     runs-on: ubuntu-latest
@@ -635,6 +648,7 @@ jobs:
             .factory/issue.json > /dev/null
 
       - name: Specify with Codex
+        if: needs.context.outputs.repair_requested != 'true'
         uses: openai/codex-action@52fe01ec70a42f454c9d2ebd47598f9fd6893d56 # v1.11
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -646,6 +660,10 @@ jobs:
           safety-strategy: drop-sudo
           codex-version: '0.144.1'
           codex-args: '["--ephemeral"]'
+
+      - name: Reuse approved source specification
+        if: needs.context.outputs.repair_requested == 'true'
+        run: cp .factory/source-spec/spec.json .factory/spec.json
 
       - name: Validate specification
         run: node "$RUNNER_TEMP/validate-spec.mjs" --validate .factory/spec.json
