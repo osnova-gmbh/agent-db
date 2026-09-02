@@ -4,7 +4,7 @@
  * Filename grammar (quoted from this Slice A corpus contract; Proposal 012
  * requires immutable checksummed SQL but does not name a regex):
  *   ^(\d{6})__([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$
- * Sequence starts at 000001 and increases by one with no gaps or duplicates.
+ * Sequence is positive (000001..999999), unique, and may contain reserved gaps.
  *
  * Exit mapping used by later migrator CLI (this module is side-effect free):
  *   0 success

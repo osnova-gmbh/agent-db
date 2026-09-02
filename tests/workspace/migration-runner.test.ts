@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -112,34 +112,82 @@ describe('core migration runner', () => {
       );
       expect(after.stdout).toMatch(/\b0\b/);
 
-      const root = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
-      });
-      const first = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
-      expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok']);
-      const second = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
+      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+      ]);
+      const applicationTimes = await composeQuery(
+        'SELECT identity, applied_at FROM core.schema_migrations ORDER BY sequence;',
+        { paths, env },
+      );
+      const second = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(second.applied).toEqual([]);
+      const replayTimes = await composeQuery(
+        'SELECT identity, applied_at FROM core.schema_migrations ORDER BY sequence;',
+        { paths, env },
+      );
+      expect(replayTimes.stdout).toBe(applicationTimes.stdout);
       const owner = await composeQuery(
-        `SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
+        `SELECT tableowner, has_table_privilege('public', 'core.schema_migrations', 'SELECT,INSERT,UPDATE,DELETE') AS public_access FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
         { paths, env },
       );
       expect(owner.stdout).toMatch(/agentdb_owner/);
+      expect(owner.stdout).toMatch(/\bf\b/);
+      const layout = await composeQuery(
+        `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'core' AND table_name = 'schema_migrations' ORDER BY ordinal_position;`,
+        { paths, env },
+      );
+      expect(layout.stdout).toMatch(/identity\s+\| text\s+\| NO/);
+      expect(layout.stdout).toMatch(/sequence\s+\| integer\s+\| NO/);
+      expect(layout.stdout).toMatch(/digest\s+\| text\s+\| NO/);
+      expect(layout.stdout).toMatch(/applied_at\s+\| timestamp with time zone\s+\| NO/);
+      const keys = await composeQuery(
+        `SELECT COUNT(*) FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass AND contype IN ('p', 'u', 'c');`,
+        { paths, env },
+      );
+      expect(keys.stdout).toMatch(/\b3\b/);
+      await expect(
+        composeQuery(`UPDATE core.schema_migrations SET digest = repeat('0', 64);`, { paths, env }),
+      ).rejects.toThrow(/immutable/);
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations WHERE sequence = 1;`, { paths, env }),
+      ).rejects.toThrow(/immutable/);
+      const compatibilityRows = await composeQuery(
+        'SELECT COUNT(*) FROM core.component_versions;',
+        {
+          paths,
+          env,
+        },
+      );
+      expect(compatibilityRows.stdout).toMatch(/\b0\b/);
 
+      const committed = Object.fromEntries(
+        await Promise.all(
+          first.applied.map(async ({ filename }) => [
+            filename,
+            await readFile(join(repoRoot, 'migrations', 'core', filename), 'utf8'),
+          ]),
+        ),
+      );
       const failRoot = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
-        '000002__boom.sql': 'THIS IS NOT SQL;\n',
+        ...committed,
+        '000006__boom.sql': 'THIS IS NOT SQL;\n',
       });
       await expect(
         runCoreMigrations(failRoot, migratorConfig(), { mode: 'up' }),
       ).rejects.toBeInstanceOf(MigrationInputError);
       const leftover = await composeQuery(
-        `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000002__boom';`,
+        `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000006__boom';`,
         { paths, env },
       );
       expect(leftover.stdout).toMatch(/\b0\b/);
 
       const tamper = await fixtureRoot({
-        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
+        ...committed,
+        '000001__core_hardening.sql': `${committed['000001__core_hardening.sql']}-- changed\n`,
+        '000006__must_not_apply.sql': 'CREATE TABLE core.must_not_apply (id int);\n',
       });
       try {
         await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
@@ -148,6 +196,11 @@ describe('core migration runner', () => {
         expect(err).toBeInstanceOf(MigrationInputError);
         expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
       }
+      const notApplied = await composeQuery(
+        `SELECT to_regclass('core.must_not_apply') IS NULL, COUNT(*) FROM core.component_versions;`,
+        { paths, env },
+      );
+      expect(notApplied.stdout).toMatch(/t\s+\|\s+0/);
 
       const held = await acquireCoreMigrationLock(migratorConfig());
       try {
@@ -165,18 +218,18 @@ describe('core migration runner', () => {
         AGENTDB_PASSWORD_agentdb_migrator: CANARY,
         POSTGRES_DB: 'agentdb',
       };
-      const noop = await runCli(['up'], cliEnv, root);
+      const noop = await runCli(['up'], cliEnv, repoRoot);
       expect(noop.code).toBe(MIGRATION_EXIT.success);
       expect(noop.stdout).toMatch(/applied 0/);
-      const status = await runCli(['status'], cliEnv, root);
+      const status = await runCli(['status'], cliEnv, repoRoot);
       expect(status.code).toBe(MIGRATION_EXIT.success);
-      expect(status.stdout).toMatch(/verified 1; pending 0/);
+      expect(status.stdout).toMatch(/verified 3; pending 0/);
       const tamperCli = await runCli(['up'], cliEnv, tamper);
       expect(tamperCli.code).toBe(MIGRATION_EXIT.CHECKSUM);
       expect(tamperCli.stderr).not.toMatch(/CANARY/);
       const contendedLock = await acquireCoreMigrationLock(migratorConfig());
       try {
-        const contended = await runCli(['up'], cliEnv, root);
+        const contended = await runCli(['up'], cliEnv, repoRoot);
         expect(contended.code).toBe(MIGRATION_EXIT.LOCK);
         expect(contended.stderr).not.toMatch(/CANARY/);
       } finally {
