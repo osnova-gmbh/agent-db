@@ -292,7 +292,7 @@
       }
     },
     "A-008": {
-      "status": "in_progress",
+      "status": "ready",
       "dispatchReservation": {
         "token": "ed2df119-067f-4176-9c54-f17132489b40",
         "taskId": "A-008",
@@ -403,7 +403,7 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "in_progress",
+      "status": "ready",
       "dispatchReservation": {
         "token": "a7ed61bc-348e-49ac-bef7-9a6ed40433ac",
         "taskId": "A-084",
@@ -535,7 +535,7 @@
       "status": "blocked"
     },
     "A-DB-001": {
-      "status": "in_progress",
+      "status": "ready",
       "dispatchReservation": {
         "token": "8a6ee763-61b9-49c5-8745-1a556c1d0bde",
         "taskId": "A-DB-001",
@@ -701,7 +701,7 @@
       "status": "blocked"
     },
     "A-DB-053": {
-      "status": "dispatched",
+      "status": "ready",
       "dispatchReservation": {
         "token": "904982dc-2081-415d-8556-c417e0fd4c8a",
         "taskId": "A-DB-053",
@@ -1289,7 +1289,7 @@
       "status": "blocked"
     },
     "B-DB-023": {
-      "status": "in_progress",
+      "status": "ready",
       "dispatchReservation": {
         "token": "9d816ff7-8269-45ef-a196-95201ed9bce2",
         "taskId": "B-DB-023",
