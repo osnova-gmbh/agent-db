@@ -5,7 +5,16 @@ export const RELEASE_MANIFEST = {
       '000001__core_hardening',
       '000002__core_bootstrap_tables',
       '000005__schema_migrations_immutability',
+      '000006__component_versions_compatibility',
     ],
+  },
+  components: {
+    product: '0.0.0',
+    schema: '1.1',
+    api: '0.0.0',
+    queue: '12.27.0/37',
+    openapi: '0.0.0',
+    sdk: '0.0.0',
   },
   api: {
     package: '@agentdb/api',

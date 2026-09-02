@@ -101,6 +101,7 @@ describe('core migration runner', () => {
         '000001__core_hardening',
         '000002__core_bootstrap_tables',
         '000005__schema_migrations_immutability',
+        '000006__component_versions_compatibility',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -112,7 +113,7 @@ describe('core migration runner', () => {
       expect(before.stdout).toMatch(/[0-9a-f]{64}/);
 
       await composeQuery(
-        `INSERT INTO core.component_versions(component, version) VALUES ('sentinel', 'unchanged');`,
+        `INSERT INTO core.component_versions(component, version) VALUES ('product', 'unchanged');`,
         { paths, env },
       );
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
@@ -123,10 +124,54 @@ describe('core migration runner', () => {
       );
       expect(after.stdout).toBe(before.stdout);
       const component = await composeQuery(
-        `SELECT component, version FROM core.component_versions ORDER BY component;`,
+        `UPDATE core.component_versions SET version = 'opaque/value+2', metadata = '{"channel":"test"}'
+          WHERE component = 'product';
+         SELECT component, version, metadata FROM core.component_versions ORDER BY component;`,
         { paths, env },
       );
-      expect(component.stdout).toMatch(/sentinel[\s\S]*unchanged/);
+      expect(component.stdout).toMatch(/product[\s\S]*opaque\/value\+2[\s\S]*channel/);
+      const afterComponentUpdate = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(afterComponentUpdate.stdout).toBe(before.stdout);
+
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('release', '1');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_component_check/);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('sdk', '   ');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_version_check/);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('product', 'duplicate');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_pkey/);
+
+      const componentContract = await composeQuery(
+        `SELECT c.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'agentdb_owner') AS owner_ok,
+                NOT EXISTS (SELECT 1 FROM aclexplode(c.relacl) acl WHERE acl.grantee = 0) AS no_public,
+                has_table_privilege('agentdb_api', 'core.component_versions', 'SELECT') AS api_read,
+                NOT has_table_privilege('agentdb_api', 'core.component_versions', 'INSERT,UPDATE,DELETE') AS api_no_write,
+                has_table_privilege('agentdb_coordinator', 'core.component_versions', 'SELECT') AS coordinator_read,
+                NOT has_table_privilege('agentdb_coordinator', 'core.component_versions', 'INSERT,UPDATE,DELETE') AS coordinator_no_write,
+                NOT has_table_privilege('agentdb_queue_api', 'core.component_versions', 'SELECT,INSERT,UPDATE,DELETE') AS queue_api_none,
+                NOT has_table_privilege('agentdb_queue_coordinator', 'core.component_versions', 'SELECT,INSERT,UPDATE,DELETE') AS queue_coordinator_none
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'core' AND c.relname = 'component_versions';`,
+        { paths, env },
+      );
+      expect(componentContract.stdout).toMatch(
+        /t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t/,
+      );
 
       await expect(
         composeQuery(`UPDATE core.schema_migrations SET applied_at = now();`, { paths, env }),
