@@ -329,6 +329,17 @@ test('closes the source and dispatches one same-reservation repair', async () =>
   });
 });
 
+test('repairs a non-draft Factory pull request after CI failure', async () => {
+  await withFiles(async (paths) => {
+    const client = new MockClient({ draft: false });
+    const result = await executeFix(options(client, paths));
+    assert.equal(result.action, 'dispatched');
+    assert.equal(client.pull.state, 'closed');
+    assert.equal(client.dispatches.length, 1);
+    assert.equal(client.dispatches[0].inputs.repair_pr_number, '204');
+  });
+});
+
 test('definite dispatch rejection reopens the draft and aborts the marker', async () => {
   await withFiles(async (paths) => {
     const client = new MockClient({
