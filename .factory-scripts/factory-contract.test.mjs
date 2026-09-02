@@ -662,6 +662,12 @@ test('candidate dependencies are installed after applying candidate manifests', 
   assert.match(pullRequest, /\.factory-scripts\/prepare-candidate-dependencies\.sh/);
 });
 
+test('CI runs feature branches once through the pull request event', () => {
+  const workflow = read('.github/workflows/ci.yml');
+
+  assert.match(workflow, /push:\s+branches: \[main\]\s+pull_request:/);
+});
+
 test('required PR validation cannot skip non-factory pull requests', () => {
   const factory = read('.github/workflows/codex-factory.yml');
   const workflow = read('.github/workflows/pr-validation.yml');
