@@ -164,6 +164,9 @@ test('the approval gate holds at spec and the conversation re-specs', () => {
   assert.match(workflow, /Materialize approved clarification/);
   assert.match(workflow, /approved needs-info result requires a maintainer clarification/i);
   assert.match(workflow, /\.readiness = "specified"/);
+  assert.match(workflow, /TRIGGER_COMMENT_BODY: \$\{\{ github\.event\.comment\.body \}\}/);
+  assert.match(workflow, /--arg trigger_comment "\$TRIGGER_COMMENT_BODY"/);
+  assert.match(workflow, /if trusted_trigger then\s+\$trigger_comment/);
   assert.match(workflow, /remove-label "factory:approve"/);
   for (const stage of [
     'generate',

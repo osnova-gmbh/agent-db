@@ -167,6 +167,9 @@ jobs:
           REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
           FACTORY_APP_LOGIN: ${{ vars.FACTORY_APP_SLUG }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_COMMENT_BODY: ${{ github.event.comment.body }}
+          TRIGGER_AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
         run: |
           set -euo pipefail
           if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
@@ -178,11 +181,23 @@ jobs:
             --repo "$REPO" \
             --json number,title,body,url,state,author,labels,comments \
             > .factory/issue-raw.json
-          jq --arg factory_app "$FACTORY_APP_LOGIN" '
+          jq \
+            --arg factory_app "$FACTORY_APP_LOGIN" \
+            --arg event_name "$EVENT_NAME" \
+            --arg trigger_comment "$TRIGGER_COMMENT_BODY" \
+            --arg trigger_association "$TRIGGER_AUTHOR_ASSOCIATION" \
+            '
             def is_maintainer:
               .authorAssociation == "OWNER" or
               .authorAssociation == "MEMBER" or
               .authorAssociation == "COLLABORATOR";
+            def trusted_trigger:
+              $event_name == "issue_comment" and
+              (
+                $trigger_association == "OWNER" or
+                $trigger_association == "MEMBER" or
+                $trigger_association == "COLLABORATOR"
+              );
             . as $issue |
             {
             number,
@@ -193,12 +208,18 @@ jobs:
             author: .author.login,
             labels: [.labels[] | .name],
             latestMaintainerClarification: (
-              [
-                $issue.comments[]? |
-                select(is_maintainer) |
-                (.body // "")
-              ] |
-              if length == 0 then "" else .[-1] end |
+              (
+                if trusted_trigger then
+                  $trigger_comment
+                else
+                  [
+                    $issue.comments[]? |
+                    select(is_maintainer) |
+                    (.body // "")
+                  ] |
+                  if length == 0 then "" else .[-1] end
+                end
+              ) |
               sub("^/(approve|fix)[^\r\n]*(\r?\n)?"; "") |
               .[0:3999]
             ),
