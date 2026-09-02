@@ -223,6 +223,7 @@ describe('bootstrap and queue install contracts', () => {
     expect(discovered.map((row) => row.identity)).toEqual([
       '000001__core_hardening',
       '000002__core_bootstrap_tables',
+      '000005__schema_migrations_immutability',
     ]);
   });
 

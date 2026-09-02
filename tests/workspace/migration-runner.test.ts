@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,6 +86,102 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
 }
 
 describe('core migration runner', () => {
+  it('keeps the committed sparse ledger immutable, idempotent, and independent', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.sequence)).toEqual([1, 2, 5]);
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+      ]);
+
+      await composeQuery(
+        `INSERT INTO core.component_versions (component, version) VALUES ('sentinel', 'unchanged');`,
+        { paths, env },
+      );
+      const before = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(replay.applied).toEqual([]);
+      const after = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(after.stdout).toBe(before.stdout);
+
+      const shape = await composeQuery(
+        `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'core' AND table_name = 'schema_migrations' ORDER BY ordinal_position;
+         SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'core.schema_migrations'::regclass ORDER BY contype;
+         SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';
+         SELECT has_table_privilege('public', 'core.schema_migrations', 'SELECT,INSERT,UPDATE,DELETE');`,
+        { paths, env },
+      );
+      expect(shape.stdout).toMatch(/identity\s+\| text\s+\| NO/);
+      expect(shape.stdout).toMatch(/sequence\s+\| integer\s+\| NO/);
+      expect(shape.stdout).toMatch(/digest\s+\| text\s+\| NO/);
+      expect(shape.stdout).toMatch(/applied_at\s+\| timestamp with time zone\s+\| NO/);
+      expect(shape.stdout).toMatch(/PRIMARY KEY \(identity\)/);
+      expect(shape.stdout).toMatch(/UNIQUE \(sequence\)/);
+      expect(shape.stdout).toMatch(/\^\[0-9a-f\]\{64\}\$/);
+      expect(shape.stdout).toMatch(/agentdb_owner/);
+      expect(shape.stdout).toMatch(/f/);
+
+      for (const mutation of [
+        `identity = identity || '_changed'`,
+        `sequence = sequence + 100`,
+        `digest = repeat('0', 64)`,
+        `applied_at = now()`,
+      ]) {
+        await expect(
+          composeQuery(`UPDATE core.schema_migrations SET ${mutation} WHERE sequence = 1;`, {
+            paths,
+            env,
+          }),
+        ).rejects.toThrow(/immutable/);
+      }
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations WHERE sequence = 1;`, { paths, env }),
+      ).rejects.toThrow(/immutable/);
+
+      const tamperedFiles: Record<string, string> = {};
+      for (const filename of [
+        '000001__core_hardening.sql',
+        '000002__core_bootstrap_tables.sql',
+        '000005__schema_migrations_immutability.sql',
+      ]) {
+        tamperedFiles[filename] = await readFile(
+          join(repoRoot, 'migrations', 'core', filename),
+          'utf8',
+        );
+      }
+      tamperedFiles['000001__core_hardening.sql'] += '\n-- tampered\n';
+      tamperedFiles['000006__must_not_apply.sql'] =
+        'CREATE TABLE core.must_not_apply (id integer);\n';
+      const tampered = await fixtureRoot(tamperedFiles);
+      await expect(
+        runCoreMigrations(tampered, migratorConfig(), { mode: 'up' }),
+      ).rejects.toMatchObject({ code: 'CHECKSUM' });
+      const untouched = await composeQuery(
+        `SELECT to_regclass('core.must_not_apply') IS NULL AS pending_untouched, component, version FROM core.component_versions WHERE component = 'sentinel';`,
+        { paths, env },
+      );
+      expect(untouched.stdout).toMatch(/t\s+\|[\s\S]*sentinel\s+\| unchanged/);
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+
   it('applies once, no-ops, rolls back, rejects tamper, and exits typed CLI codes', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);

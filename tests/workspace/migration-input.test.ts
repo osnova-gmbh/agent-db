@@ -39,6 +39,11 @@ describe('migration input', () => {
     });
     expect(() => parseMigrationFilename('1__short.sql')).toThrow(MigrationInputError);
     expect(() => parseMigrationFilename('000001-core.sql')).toThrow(MigrationInputError);
+    expect(() => parseMigrationFilename('000000__reserved.sql')).toThrow(/must be positive/);
+    expect(parseMigrationFilename('999999__last.sql')).toEqual({
+      sequence: 999999,
+      slug: 'last',
+    });
     try {
       parseMigrationFilename('000001-core.sql');
     } catch (err) {
@@ -96,13 +101,18 @@ describe('migration input', () => {
     expect(found.map((row) => row.identity)).toEqual(['000001__first']);
   });
 
-  it('discovers ordered files and rejects duplicates, gaps, and malformed names', async () => {
+  it('discovers sparse slots in order and rejects zero, duplicates, and malformed names', async () => {
     const ok = await corpus({
-      '000002__second.sql': 'SELECT 2;\n',
+      '999999__last.sql': 'SELECT 999999;\n',
       '000001__first.sql': 'SELECT 1;\n',
+      '000005__fifth.sql': 'SELECT 5;\n',
     });
     const found = discoverCoreMigrations(ok);
-    expect(found.map((row) => row.identity)).toEqual(['000001__first', '000002__second']);
+    expect(found.map((row) => row.identity)).toEqual([
+      '000001__first',
+      '000005__fifth',
+      '999999__last',
+    ]);
     expect(found[0]?.digest).toMatch(/^[0-9a-f]{64}$/);
 
     const dup = await corpus({
@@ -111,11 +121,8 @@ describe('migration input', () => {
     });
     expect(() => discoverCoreMigrations(dup)).toThrow(/duplicate migration sequence/);
 
-    const gap = await corpus({
-      '000001__a.sql': 'SELECT 1;\n',
-      '000003__c.sql': 'SELECT 3;\n',
-    });
-    expect(() => discoverCoreMigrations(gap)).toThrow(/gapped or out-of-order/);
+    const zero = await corpus({ '000000__zero.sql': 'SELECT 0;\n' });
+    expect(() => discoverCoreMigrations(zero)).toThrow(/must be positive/);
 
     const bad = await corpus({ 'README.md': '# ok\n', 'oops.sql': 'SELECT 1;\n' });
     expect(() => discoverCoreMigrations(bad)).toThrow(/malformed migration filename/);
