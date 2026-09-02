@@ -17,4 +17,9 @@ open pull request proves work in progress. Bounded review or validation
 feedback in later comments should keep an otherwise actionable issue
 `ready-to-implement`.
 
+Maintainer comments that answer a prior open question define the requested
+product behavior. Never repeat a question that the latest maintainer comment
+already answers. A mismatch between that requested behavior and the current
+code is implementation work, not a reason to return `wait` or `needs-info`.
+
 Do not edit files, run network-changing commands, mutate GitHub, or implement the issue. Your final response must match the supplied JSON schema. Make `comment` concise, user-facing Markdown that explains the decision, cites concrete repository evidence, and gives one next step.
