@@ -8,7 +8,28 @@
     "version": "0.0.0"
   },
   "postgres": {
-    "major": 17
+    "major": 17,
+    "extensions": {
+      "required": [
+        { "name": "pgcrypto", "version": "1.3" },
+        { "name": "citext", "version": "1.6" },
+        { "name": "pg_trgm", "version": "1.6" },
+        { "name": "btree_gist", "version": "1.7" },
+        { "name": "pg_stat_statements", "version": "1.11" }
+      ],
+      "optional": [
+        { "name": "pgaudit", "version": "17.1", "profile": "compliance" },
+        { "name": "vector", "version": "0.8.0", "profile": "derived/context-search" }
+      ],
+      "prohibited": {
+        "names": ["pg_cron"],
+        "categories": [
+          "untrusted-procedural-languages",
+          "arbitrary-foreign-data-wrappers",
+          "routine-runtime-superuser-authority"
+        ]
+      }
+    }
   },
   "pgboss": {
     "package": "12.27.0",
