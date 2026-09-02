@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
-  "updateCommit": "435f0bace730fe4de04a2b53692d967e11f683ee",
+  "baseCommit": "435f0bace730fe4de04a2b53692d967e11f683ee",
+  "updateCommit": "5d9ad6f6522ce761dc46b6a6219496616f3378d4",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -292,7 +292,7 @@
       }
     },
     "A-008": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "0710ecc0-fa94-43bf-ba9b-5f1d4e555468",
         "taskId": "A-008",
@@ -403,7 +403,7 @@
       "status": "blocked"
     },
     "A-084": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "3a1bf40f-8759-4abd-b469-727d44791d24",
         "taskId": "A-084",
@@ -535,7 +535,7 @@
       "status": "blocked"
     },
     "A-DB-001": {
-      "status": "dispatched",
+      "status": "completed",
       "dispatchReservation": {
         "token": "8e0114de-b32b-4d26-8d1b-998949ffdb89",
         "taskId": "A-DB-001",
@@ -551,6 +551,52 @@
           "migration:core/000005"
         ],
         "status": "reserved"
+      },
+      "completionEvidence": {
+        "token": "8e0114de-b32b-4d26-8d1b-998949ffdb89",
+        "issue": {
+          "number": 217,
+          "token": "8e0114de-b32b-4d26-8d1b-998949ffdb89"
+        },
+        "adapterRun": {
+          "token": "8e0114de-b32b-4d26-8d1b-998949ffdb89"
+        },
+        "started": true,
+        "factoryRun": "33676208667",
+        "factoryAttempt": 1,
+        "branch": "codex/issue-217-33676208667-1",
+        "pr": {
+          "merged": true,
+          "sameRepository": true,
+          "author": "factory-workflows[bot]",
+          "headSha": "a26eb2bd21002ad4ecff8ec69ac25adb241bf037",
+          "mergeCommitSha": "5d9ad6f6522ce761dc46b6a6219496616f3378d4",
+          "mergeParents": [
+            "237c933c049e48aba802fc77746b4a419707ea30",
+            "a26eb2bd21002ad4ecff8ec69ac25adb241bf037"
+          ],
+          "number": 241,
+          "url": "https://github.com/osnova-gmbh/agent-db/pull/241"
+        },
+        "mergedDefaultBranchSha": "5d9ad6f6522ce761dc46b6a6219496616f3378d4",
+        "defaultBranchContainsMerge": true,
+        "factoryAttestation": {
+          "issue": 217,
+          "run": "33676208667",
+          "attempt": "1",
+          "base": "237c933c049e48aba802fc77746b4a419707ea30",
+          "head": "a26eb2bd21002ad4ecff8ec69ac25adb241bf037",
+          "workflow": "237c933c049e48aba802fc77746b4a419707ea30",
+          "evaluationAttempt": 1,
+          "dispatchToken": "8e0114de-b32b-4d26-8d1b-998949ffdb89"
+        },
+        "factoryWorkflowSha": "c3948a6476426f5a4364900b368d1b80d403fb88",
+        "validateCheck": {
+          "conclusion": "success",
+          "appId": 15368,
+          "workflowPath": ".github/workflows/pr-validation.yml",
+          "workflowSha": "30ae6aaac515e3d82e7bdfa8e3b79404b6432174"
+        }
       }
     },
     "A-DB-002": {
