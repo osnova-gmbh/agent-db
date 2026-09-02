@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "a78f9efd38bc44f0ef7ccab8b6401047def4c802",
-  "updateCommit": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
+  "baseCommit": "e6df5a577ba5205eb41e72f52d189510b7e3685a",
+  "updateCommit": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -701,7 +701,19 @@
       "status": "blocked"
     },
     "A-DB-053": {
-      "status": "ready"
+      "status": "dispatched",
+      "dispatchReservation": {
+        "token": "904982dc-2081-415d-8556-c417e0fd4c8a",
+        "taskId": "A-DB-053",
+        "taskPath": "docs/sprints/001-agent-db-canonical-implementation/tasks/phase-a/a-db-053-implement-canonical-schema-object-component-versions-release-compatibility.md",
+        "manifestDigest": "c801b38cd21ef4cd8b0d77477e6ea59190785e5b994a38415ce3ef5cbc72f87a",
+        "authorityVersion": "1.1",
+        "authorityChecksum": "48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5",
+        "stateProposalBaseSha": "7266bd364da64391edfc35cd463a8c54d7aab4ea",
+        "selectedProfile": "baseline",
+        "heldResources": [],
+        "status": "reserved"
+      }
     },
     "A-DEC-001": {
       "status": "blocked"
