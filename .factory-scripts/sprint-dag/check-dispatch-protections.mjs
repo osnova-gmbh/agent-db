@@ -121,7 +121,9 @@ function validateApp(app, expected, variables) {
     );
   const maximum = {
     ...required,
-    ...(expected === 'scheduler' ? { checks: 'read', actions_variables: 'read' } : {}),
+    ...(expected === 'scheduler'
+      ? { checks: 'read', actions_variables: 'read' }
+      : { workflows: 'write' }),
   };
   for (const [name, level] of Object.entries(app.installation?.permissions ?? {})) {
     if (!permissionAtLeast(level, 'read')) continue;
