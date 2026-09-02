@@ -176,7 +176,13 @@ jobs:
             --repo "$REPO" \
             --json number,title,body,url,state,author,labels,comments \
             > .factory/issue-raw.json
-          jq --arg factory_app "$FACTORY_APP_LOGIN" '{
+          jq --arg factory_app "$FACTORY_APP_LOGIN" '
+            def is_maintainer:
+              .authorAssociation == "OWNER" or
+              .authorAssociation == "MEMBER" or
+              .authorAssociation == "COLLABORATOR";
+            . as $issue |
+            {
             number,
             title,
             body,
@@ -184,14 +190,22 @@ jobs:
             state,
             author: .author.login,
             labels: [.labels[] | .name],
+            latestMaintainerClarification: (
+              [
+                $issue.comments[]? |
+                select(is_maintainer) |
+                (.body // "")
+              ] |
+              if length == 0 then "" else .[-1] end |
+              sub("^/(approve|fix)[^\r\n]*(\r?\n)?"; "") |
+              .[0:3999]
+            ),
             comments: [
               (
                 .comments |
                 map(
                   select(
-                    .authorAssociation == "OWNER" or
-                    .authorAssociation == "MEMBER" or
-                    .authorAssociation == "COLLABORATOR" or
+                    is_maintainer or
                     .author.login == "github-actions" or
                     .author.login == $factory_app
                   )
@@ -211,6 +225,7 @@ jobs:
             .state == "OPEN" and
             (.title | length <= 200) and
             ((.body // "") | length <= 60000) and
+            ((.latestMaintainerClarification // "") | length <= 4000) and
             ([.comments[].body] | join("\n") | length <= 20000)
           ' .factory/issue.json > /dev/null
           echo "number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"

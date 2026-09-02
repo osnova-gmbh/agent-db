@@ -132,8 +132,13 @@ test('a bounded specification stage sits between triage and implementation', () 
   assert.match(prompt, /\.github\/workflows\//);
   assert.match(prompt, /do not ask the same question again/);
   assert.match(prompt, /implementation gap is\s+not evidence/);
+  assert.match(prompt, /latestMaintainerClarification/);
   assert.match(triagePrompt, /Never repeat a question/);
   assert.match(triagePrompt, /implementation work, not a reason/);
+  assert.match(triagePrompt, /latestMaintainerClarification/);
+  assert.match(workflow, /latestMaintainerClarification/);
+  assert.match(workflow, /select\(is_maintainer\)/);
+  assert.ok(workflow.includes('sub("^/(approve|fix)'));
   for (const consumer of [
     '.github/codex/prompts/implement.md',
     '.github/codex/prompts/evaluate.md',
