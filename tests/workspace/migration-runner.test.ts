@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,6 +86,93 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
 }
 
 describe('core migration runner', () => {
+  it('enforces the committed sparse immutable ledger contract', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+      ]);
+
+      const beforeReplay = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      await composeQuery(
+        `INSERT INTO core.component_versions (component, version) VALUES ('proof', 'unchanged');`,
+        { paths, env },
+      );
+      const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(replay.applied).toEqual([]);
+      const afterReplay = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(afterReplay.stdout).toBe(beforeReplay.stdout);
+
+      const shape = await composeQuery(
+        `SELECT count(*) FILTER (WHERE a.attname = 'identity' AND a.attnotnull),
+                count(*) FILTER (WHERE a.attname = 'sequence' AND a.atttypid = 'integer'::regtype AND a.attnotnull),
+                count(*) FILTER (WHERE a.attname = 'digest' AND a.attnotnull),
+                count(*) FILTER (WHERE a.attname = 'applied_at' AND a.atttypid = 'timestamptz'::regtype AND a.attnotnull)
+           FROM pg_attribute a WHERE a.attrelid = 'core.schema_migrations'::regclass AND a.attnum > 0;`,
+        { paths, env },
+      );
+      expect(shape.stdout).toMatch(/1\s*\|\s*1\s*\|\s*1\s*\|\s*1/);
+      const protections = await composeQuery(
+        `SELECT (SELECT tableowner FROM pg_tables WHERE schemaname='core' AND tablename='schema_migrations'),
+                (SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema='core' AND table_name='schema_migrations' AND grantee='PUBLIC'),
+                (SELECT count(*) FROM pg_constraint WHERE conrelid='core.schema_migrations'::regclass AND contype IN ('p','u','c')),
+                (SELECT count(*) FROM core.component_versions WHERE component='proof' AND version='unchanged');`,
+        { paths, env },
+      );
+      expect(protections.stdout).toMatch(/agentdb_owner\s*\|\s*0\s*\|\s*3\s*\|\s*1/);
+
+      await expect(
+        composeQuery(`UPDATE core.schema_migrations SET applied_at = now();`, { paths, env }),
+      ).rejects.toThrow();
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations;`, { paths, env }),
+      ).rejects.toThrow();
+
+      const files: Record<string, string> = {};
+      for (const filename of [
+        '000001__core_hardening.sql',
+        '000002__core_bootstrap_tables.sql',
+        '000005__schema_migrations_immutability.sql',
+      ]) {
+        files[filename] = await readFile(join(repoRoot, 'migrations', 'core', filename), 'utf8');
+      }
+      files['000001__core_hardening.sql'] += '\n-- checksum tamper\n';
+      files['000006__must_not_run.sql'] = 'CREATE TABLE core.must_not_run (id int);\n';
+      const tampered = await fixtureRoot(files);
+      await expect(runCoreMigrations(tampered, migratorConfig())).rejects.toMatchObject({
+        code: 'CHECKSUM',
+      });
+      const pending = await composeQuery(`SELECT to_regclass('core.must_not_run');`, {
+        paths,
+        env,
+      });
+      expect(pending.stdout).not.toMatch(/must_not_run/);
+      const component = await composeQuery(
+        `SELECT version FROM core.component_versions WHERE component='proof';`,
+        { paths, env },
+      );
+      expect(component.stdout).toMatch(/unchanged/);
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+
   it('applies once, no-ops, rolls back, rejects tamper, and exits typed CLI codes', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);
