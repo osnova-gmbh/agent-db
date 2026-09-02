@@ -1,0 +1,37 @@
+{
+  "RequestIdentity": [
+    {
+      "tenantId": "tenant-1",
+      "principalId": "principal-1",
+      "requestId": "request-1",
+      "correlationId": "correlation-1"
+    },
+    {
+      "tenantId": "tenant-1",
+      "principalId": "principal-1",
+      "requestId": "request-2",
+      "correlationId": "correlation-1",
+      "attemptId": "attempt-1",
+      "attemptToken": "opaque-token"
+    }
+  ],
+  "AgentDbError": [
+    { "code": "not_found", "message": "Not found", "correlationId": "correlation-1" }
+  ],
+  "EventEnvelope": [
+    {
+      "eventId": "event-1",
+      "occurredAt": "2026-01-01T00:00:00Z",
+      "payload": { "any": ["JSON", 1, true] }
+    }
+  ],
+  "ArtifactDescriptor": [
+    {
+      "handle": "artifact-1",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "size": 0,
+      "mediaType": "application/octet-stream",
+      "classification": "internal"
+    }
+  ]
+}

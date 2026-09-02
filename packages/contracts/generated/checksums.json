@@ -1,0 +1,8 @@
+{
+  "versions": { "jsonSchema": "1.0.0", "openapi": "1.0.0", "fixtures": "1.0.0" },
+  "sha256": {
+    "json-schema.json": "bcaf207efdaf6fb4dc4391e4c553906732e43b8c79b20d7eee9f9ce44e577ed0",
+    "openapi.json": "e724483391a9bacbc28b53b16d896b5627f9d9d6f92ac603d2066b618d00e142",
+    "compatibility-fixtures.json": "8f68955218649e467c4f66d11c398211675d97f83dc7dc4d3d6b50a67121fd0e"
+  }
+}

@@ -46,7 +46,15 @@ importers:
         specifier: workspace:*
         version: link:../application
 
-  packages/contracts: {}
+  packages/contracts:
+    dependencies:
+      ajv:
+        specifier: 6.15.0
+        version: 6.15.0
+    devDependencies:
+      prettier:
+        specifier: 3.6.2
+        version: 3.6.2
 
   packages/database:
     dependencies:

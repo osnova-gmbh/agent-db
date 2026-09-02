@@ -9,12 +9,21 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "generated"
   ],
   "scripts": {
     "build": "tsc -b",
-    "format-check": "prettier --check src package.json tsconfig.json",
+    "contracts:generate": "tsc -b && node generate-contracts.mjs",
+    "contracts:check": "tsc -b && node generate-contracts.mjs --check",
+    "format-check": "prettier --check src generated generate-contracts.mjs package.json tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "ajv": "6.15.0"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
   }
 }

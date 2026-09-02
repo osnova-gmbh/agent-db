@@ -1,0 +1,13 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "AgentDb API contracts", "version": "1.0.0" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "RequestIdentity": { "$ref": "./json-schema.json#/$defs/RequestIdentity" },
+      "AgentDbError": { "$ref": "./json-schema.json#/$defs/AgentDbError" },
+      "EventEnvelope": { "$ref": "./json-schema.json#/$defs/EventEnvelope" },
+      "ArtifactDescriptor": { "$ref": "./json-schema.json#/$defs/ArtifactDescriptor" }
+    }
+  }
+}

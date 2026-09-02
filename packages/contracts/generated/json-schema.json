@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentdb.dev/contracts/agentdb-wire-v1.schema.json",
+  "title": "AgentDb wire contracts",
+  "$defs": {
+    "RequestIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1 },
+        "principalId": { "type": "string", "minLength": 1 },
+        "requestId": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string", "minLength": 1 },
+        "attemptId": { "type": "string", "minLength": 1 },
+        "attemptToken": { "type": "string" }
+      },
+      "required": ["tenantId", "principalId", "requestId", "correlationId"]
+    },
+    "AgentDbError": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "correlationId": { "type": "string", "minLength": 1 }
+      },
+      "required": ["code", "message", "correlationId"]
+    },
+    "EventEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "payload": {}
+      },
+      "required": ["eventId", "occurredAt", "payload"]
+    },
+    "ArtifactDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "handle": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size": { "type": "integer", "minimum": 0 },
+        "mediaType": { "type": "string" },
+        "classification": { "type": "string" }
+      },
+      "required": ["handle", "sha256", "size", "mediaType", "classification"]
+    }
+  }
+}
