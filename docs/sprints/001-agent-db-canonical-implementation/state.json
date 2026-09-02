@@ -9,8 +9,8 @@
     "baseline",
     "hosted"
   ],
-  "baseCommit": "435f0bace730fe4de04a2b53692d967e11f683ee",
-  "updateCommit": "5d9ad6f6522ce761dc46b6a6219496616f3378d4",
+  "baseCommit": "5d9ad6f6522ce761dc46b6a6219496616f3378d4",
+  "updateCommit": "e0642c266559fd02524a3ba3a7a63ae8e60f5ce0",
   "maxConcurrent": 5,
   "tasks": {
     "A-001": {
@@ -747,7 +747,7 @@
       "status": "blocked"
     },
     "A-DB-053": {
-      "status": "dispatched",
+      "status": "in_progress",
       "dispatchReservation": {
         "token": "8f02160c-519c-4bef-91ed-71a140274746",
         "taskId": "A-DB-053",
