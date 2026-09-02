@@ -153,10 +153,16 @@ test('the approval gate holds at spec and the conversation re-specs', () => {
 
   // Bot comments never re-trigger the factory (no self-conversation loop).
   assert.match(workflow, /github\.event\.comment\.user\.login != 'github-actions\[bot\]'/);
-  // The approve label gates proceeding; an explicit /approve command releases it.
+  // An authenticated /approve command deterministically releases either
+  // clarification or spec review without letting Codex reopen the same question.
   assert.match(workflow, /approve_requested/);
   assert.match(workflow, /"\/approve"\|"\/approve "\*\)/);
   assert.match(workflow, /needs\.context\.outputs\.approve_requested == 'true'/);
+  assert.match(workflow, /needs\.context\.outputs\.approval == 'true'/);
+  assert.match(workflow, /needs\.context\.outputs\.approval != 'true'/);
+  assert.match(workflow, /Materialize approved clarification/);
+  assert.match(workflow, /approved needs-info result requires a maintainer clarification/i);
+  assert.match(workflow, /\.readiness = "specified"/);
   assert.match(workflow, /remove-label "factory:approve"/);
   for (const stage of [
     'generate',
