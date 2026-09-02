@@ -1,15 +1,18 @@
-# Proposal: `/fix` command for parked Factory drafts
+# Proposal: `/fix` command for active Factory pull requests
 
-Status: proposal
+Status: implemented
 
 Related: `/approve` in `.github/workflows/codex-factory.yml`,
 `docs/proposals/semantic-self-repair.md`
 
+Implementation: `.github/workflows/factory-fix-command.yml`,
+`.factory-scripts/factory-fix-*.mjs`
+
 ## Problem
 
-`/approve` continues a parked specification. After a `needs-human` draft exists,
+`/approve` continues a parked specification. After a Factory pull request exists,
 there is no matching command to send the same issue back into Factory with the
-evaluator findings as repair input.
+evaluator findings and CI failures as repair input.
 
 A human who agrees with the draft findings currently has to close the PR, wait
 for the close handler, relabel the issue, and hope a fresh run notices the
@@ -19,7 +22,7 @@ same gaps.
 
 Add `/fix` as the repair counterpart of `/approve`.
 
-A collaborator comments `/fix` on the Factory issue or its current draft PR.
+A collaborator comments `/fix` on the Factory issue or its current PR.
 Factory retries the same issue and reservation, using the published evaluation
 findings as the repair brief, and publishes one replacement candidate.
 
@@ -31,14 +34,14 @@ Same shape as `/approve`:
 - Optional following lines are extra human constraints. They cannot override
   factory policy, weaken validation, or change trusted controls.
 - Requires write access, the current `factory:pr-open` issue, and exactly one
-  current Factory draft for that reservation.
+  current Factory pull request for that reservation.
 - Does not create a second issue, token, or parallel PR.
 
 ## Behavior
 
 1. Verify the comment author, issue, reservation token, and single current
-   Factory draft.
-2. Close that draft without GitHub "update branch". The attested head SHA must
+   Factory pull request.
+2. Close that pull request without GitHub "update branch". The attested head SHA must
    stay immutable.
 3. Keep the same durable issue and reservation. Do not redispatch a new token.
 4. Start a Factory repair from the last published evaluation findings. If
@@ -49,9 +52,21 @@ Same shape as `/approve`:
 6. `pass` opens or replaces with one ready PR. `needs-human` or exhaustion
    leaves one draft.
 
+The command records a Factory-App-authored authorization marker before closing
+the source pull request. The replacement run revalidates the live collaborator,
+canonical issue, active Scheduler reservation, historical Factory attestation,
+and bounded source-finding IDs. Modern Factory runs bind the exact evaluation
+artifact producer attempt in their attestation. Legacy drafts bind a bounded
+snapshot of the published evaluation and source head at authorization time,
+then undergo the same independent specification evaluation as modern repairs.
+The old draft is repair-only quarantine evidence: PR validation and Scheduler
+completion collection reject it after supersession. The repository's immutable
+pull-request timeline also makes any closed-and-reopened Factory source
+ineligible, so deleting a repair marker cannot restore merge authority.
+
 Until semantic self-repair exists, `/fix` is the human trigger that starts the
 repair. After it exists, in-run repair happens automatically and `/fix` remains
-the cross-run trigger when a draft already exists.
+the cross-run trigger when a pull request already exists.
 
 ## Non-goals
 
@@ -64,7 +79,7 @@ the cross-run trigger when a draft already exists.
 
 ## Acceptance
 
-- `/fix` on a `needs-human` draft of A-007-style work starts one same-issue
+- `/fix` on a current Factory pull request, including one with red CI, starts one same-issue
   Factory repair and does not open a second issue.
 - `/fix` without write access, without `factory:pr-open`, or with two matching
   PRs is rejected and does not mutate state.

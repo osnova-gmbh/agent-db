@@ -1,0 +1,90 @@
+name: Factory Fix Command
+
+run-name: Factory /fix from comment ${{ github.event.comment.id }}
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  resolve:
+    name: Resolve trusted Factory repair
+    if: startsWith(github.event.comment.body, '/fix')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      issue_number: ${{ steps.resolve.outputs.issue_number }}
+      source_pr: ${{ steps.resolve.outputs.source_pr }}
+      source_run: ${{ steps.resolve.outputs.source_run }}
+      source_attempt: ${{ steps.resolve.outputs.source_attempt }}
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Resolve and authorize repair request
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node .factory-scripts/factory-fix-command.mjs resolve
+
+  execute:
+    name: Close source PR and dispatch trusted replacement
+    needs: resolve
+    if: needs.resolve.result == 'success'
+    concurrency:
+      group: factory-fix-${{ github.repository }}-${{ needs.resolve.outputs.issue_number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Create short-lived Factory App repair token
+        id: app_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.FACTORY_APP_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-actions: write
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Download historical Factory attestation
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: codex-attestation-${{ needs.resolve.outputs.source_run }}-${{ needs.resolve.outputs.source_attempt }}
+          path: .factory/source-attestation
+          github-token: ${{ steps.app_token.outputs.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.resolve.outputs.source_run }}
+
+      - name: Execute same-reservation repair
+        env:
+          GITHUB_TOKEN: ${{ steps.app_token.outputs.token }}
+          AUTH_GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          FACTORY_WORKFLOW: codex-factory.yml
+          SOURCE_ATTESTATION: .factory/source-attestation/attestation.json
+        run: node .factory-scripts/factory-fix-command.mjs execute

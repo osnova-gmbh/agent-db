@@ -17,6 +17,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      issues: read
     steps:
       - name: Checkout trusted base
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -127,6 +128,27 @@ jobs:
             echo "run_id=$run_id"
             echo "run_attempt=$run_attempt"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Reject a superseded Factory source
+        if: steps.provenance.outputs.factory == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ISSUE_NUMBER: ${{ steps.provenance.outputs.issue_number }}
+          SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
+          SOURCE_RUN: ${{ steps.provenance.outputs.run_id }}
+          SOURCE_ATTEMPT: ${{ steps.provenance.outputs.run_attempt }}
+        run: node .factory-scripts/factory-fix-command.mjs superseded-check
+
+      - name: Reject a reopened Factory pull request
+        if: steps.provenance.outputs.factory == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .factory-scripts/factory-fix-command.mjs reopened-check
 
       - name: Download immutable scheduler attestation
         if: steps.provenance.outputs.scheduler == 'true'
@@ -363,6 +385,12 @@ jobs:
             echo "run_attempt=${BASH_REMATCH[3]}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Checkout trusted close-state controller
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: Download immutable factory attestation
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -371,6 +399,17 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: ${{ steps.provenance.outputs.run_id }}
+
+      - name: Check for an authorized repair replacement
+        id: repair
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FACTORY_APP_SLUG: ${{ vars.FACTORY_APP_SLUG }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ISSUE_NUMBER: ${{ steps.provenance.outputs.issue_number }}
+          SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
+          SOURCE_ATTESTATION: .factory/attestation/attestation.json
+        run: node .factory-scripts/factory-fix-command.mjs close-check
 
       - name: Apply final factory state
         env:
@@ -384,6 +423,7 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           FACTORY_PR_AUTHOR: app/${{ vars.FACTORY_APP_SLUG }}
+          REPAIR_AUTHORIZED: ${{ steps.repair.outputs.authorized }}
         run: |
           # shellcheck disable=SC2016
           set -euo pipefail
@@ -408,7 +448,12 @@ jobs:
               "repos/$REPO/contents/.github/workflows/codex-factory.yml?ref=$DEFAULT_BRANCH" \
               --jq .sha
           )"
-          test "$run_workflow_blob" = "$current_workflow_blob"
+          if [ "$REPAIR_AUTHORIZED" != "true" ]; then
+            test "$run_workflow_blob" = "$current_workflow_blob"
+          elif [ "$MERGED" = "true" ]; then
+            echo "::error::Repair authorization cannot replace merge evidence"
+            exit 1
+          fi
           current_dispatch_token="$(
             gh api "repos/$REPO/issues/$ISSUE_NUMBER" --jq '.body // ""' |
               jq -Rrs '
@@ -417,21 +462,41 @@ jobs:
                 ) catch ""
               '
           )"
-          jq -e \
-            --argjson issue "$ISSUE_NUMBER" \
-            --arg run "$RUN_ID" \
-            --arg attempt "$RUN_ATTEMPT" \
-            --arg head "$HEAD_SHA" \
-            --arg workflow "$workflow_sha" \
-            --arg dispatch_token "$current_dispatch_token" \
-            '
-              .issue == $issue and
-              .run == $run and
-              .attempt == $attempt and
-              .head == $head and
-              .workflow == $workflow and
-              ((.dispatchToken // "") == $dispatch_token)
-            ' .factory/attestation/attestation.json > /dev/null
+          if [ "$REPAIR_AUTHORIZED" = "true" ]; then
+            jq -e \
+              --argjson issue "$ISSUE_NUMBER" \
+              --arg run "$RUN_ID" \
+              --arg attempt "$RUN_ATTEMPT" \
+              --arg workflow "$workflow_sha" \
+              --arg dispatch_token "$current_dispatch_token" \
+              '
+                .issue == $issue and
+                .run == $run and
+                .attempt == $attempt and
+                .workflow == $workflow and
+                ((.dispatchToken // "") == $dispatch_token)
+              ' .factory/attestation/attestation.json > /dev/null
+          else
+            jq -e \
+              --argjson issue "$ISSUE_NUMBER" \
+              --arg run "$RUN_ID" \
+              --arg attempt "$RUN_ATTEMPT" \
+              --arg head "$HEAD_SHA" \
+              --arg workflow "$workflow_sha" \
+              --arg dispatch_token "$current_dispatch_token" \
+              '
+                .issue == $issue and
+                .run == $run and
+                .attempt == $attempt and
+                .head == $head and
+                .workflow == $workflow and
+                ((.dispatchToken // "") == $dispatch_token)
+              ' .factory/attestation/attestation.json > /dev/null
+          fi
+          if [ "$REPAIR_AUTHORIZED" = "true" ]; then
+            echo "::notice::Authorized /fix owns the replacement label transition"
+            exit 0
+          fi
           issue_number="$ISSUE_NUMBER"
 
           gh label create "factory:pr-open" --repo "$REPO" --color "1D76DB" \
