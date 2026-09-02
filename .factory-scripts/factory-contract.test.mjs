@@ -689,8 +689,10 @@ test('required PR validation cannot skip non-factory pull requests', () => {
 
 test('closing a factory PR advances or releases its issue state', () => {
   const workflow = read('.github/workflows/pr-validation.yml');
+  const jobs = workflowJobs(workflow);
   const close = workflow.slice(workflow.indexOf('  update_issue_state:'));
 
+  assert.equal(jobs.get('validate').permissions['pull-requests'], 'read');
   assert.match(workflow, /pull_request_target:\s+branches: \[main\]\s+types: \[closed\]/);
   assert.match(close, /^  update_issue_state:$/m);
   assert.match(close, /github\.event_name == 'pull_request_target'/);
