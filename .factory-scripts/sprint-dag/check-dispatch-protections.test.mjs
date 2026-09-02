@@ -34,7 +34,7 @@ function fixture() {
           contents: 'write',
           pull_requests: 'write',
           actions: 'write',
-          ...(scheduler ? { administration: 'read' } : { issues: 'write' }),
+          ...(scheduler ? { administration: 'read' } : { issues: 'write', workflows: 'write' }),
         },
       },
       repositories: ['o/r'],
@@ -261,7 +261,7 @@ const failures = [
   ],
   [
     'forbidden Factory permission',
-    (v) => (v.apps.factory.installation.permissions.workflows = 'write'),
+    (v) => (v.apps.factory.installation.permissions.administration = 'read'),
   ],
   ['Factory permission', (v) => delete v.apps.factory.installation.permissions.issues],
   ['bot identity', (v) => (v.apps.factory.bot.login = 'scheduler[bot]')],
