@@ -86,6 +86,92 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
 }
 
 describe('core migration runner', () => {
+  it('protects the committed sparse ledger and keeps compatibility state independent', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+      ]);
+      const before = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(before.stdout).toMatch(
+        /000001__core_hardening[\s\S]*000005__schema_migrations_immutability/,
+      );
+      expect(before.stdout).toMatch(/[0-9a-f]{64}/);
+
+      await composeQuery(
+        `INSERT INTO core.component_versions(component, version) VALUES ('sentinel', 'unchanged');`,
+        { paths, env },
+      );
+      const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(replay.applied).toEqual([]);
+      const after = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(after.stdout).toBe(before.stdout);
+      const component = await composeQuery(
+        `SELECT component, version FROM core.component_versions ORDER BY component;`,
+        { paths, env },
+      );
+      expect(component.stdout).toMatch(/sentinel[\s\S]*unchanged/);
+
+      await expect(
+        composeQuery(`UPDATE core.schema_migrations SET applied_at = now();`, { paths, env }),
+      ).rejects.toThrow(/schema_migrations is immutable/);
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations;`, { paths, env }),
+      ).rejects.toThrow(/schema_migrations is immutable/);
+
+      const contract = await composeQuery(
+        `SELECT c.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'agentdb_owner') AS owner_ok,
+                c.relacl IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM aclexplode(c.relacl) a
+                  WHERE a.grantee = 0
+                ) AS no_public,
+                EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = c.oid AND contype = 'p') AS has_pk,
+                EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = c.oid AND contype = 'u') AS has_unique,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'core' AND table_name = 'schema_migrations'
+                    AND column_name = 'sequence' AND data_type = 'integer' AND is_nullable = 'NO'
+                ) AS sequence_ok,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'core' AND table_name = 'schema_migrations'
+                    AND column_name = 'applied_at' AND data_type = 'timestamp with time zone'
+                    AND is_nullable = 'NO'
+                ) AS applied_at_ok
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'core' AND c.relname = 'schema_migrations';`,
+        { paths, env },
+      );
+      expect(contract.stdout).toMatch(/t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t/);
+      const invalidDigest = 'A'.repeat(64);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.schema_migrations(identity, sequence, digest) VALUES ('999999__invalid', 999999, '${invalidDigest}');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/schema_migrations_digest_check/);
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+
   it('applies once, no-ops, rolls back, rejects tamper, and exits typed CLI codes', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);
@@ -140,6 +226,7 @@ describe('core migration runner', () => {
 
       const tamper = await fixtureRoot({
         '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
+        '000005__later.sql': 'CREATE TABLE core.must_not_apply (id int PRIMARY KEY);\n',
       });
       try {
         await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
@@ -148,6 +235,11 @@ describe('core migration runner', () => {
         expect(err).toBeInstanceOf(MigrationInputError);
         expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
       }
+      const later = await composeQuery(`SELECT to_regclass('core.must_not_apply');`, {
+        paths,
+        env,
+      });
+      expect(later.stdout).not.toMatch(/must_not_apply/);
 
       const held = await acquireCoreMigrationLock(migratorConfig());
       try {

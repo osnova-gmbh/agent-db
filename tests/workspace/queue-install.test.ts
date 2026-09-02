@@ -72,7 +72,7 @@ describe('production queue install and catalog audit', () => {
         },
         { mode: 'up' },
       );
-      expect(first.applied).toHaveLength(2);
+      expect(first.applied).toHaveLength(3);
       const second = await runCoreMigrations(
         repoRoot,
         {
