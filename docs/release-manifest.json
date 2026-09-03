@@ -65,12 +65,13 @@
       "000063__m5_unfreeze_and_reconcile",
       "000064__m5_schema_version",
       "000065__authentication_context_lookup",
-      "000066__attempt_credential_lookup"
+      "000066__attempt_credential_lookup",
+      "000067__coordinator_scheduler_commands"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000066__attempt_credential_lookup",
+    "schema": "000067__coordinator_scheduler_commands",
     "api": "0.1.0",
     "queue": "12.27.0/37",
     "openapi": "d566560adaaf372256edabab67f5a89236781a06ce73ee395e6ff9effa6231dd",

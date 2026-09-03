@@ -17,6 +17,7 @@ export default defineConfig({
       'tests/workspace/m5-tenant-role-matrix.test.ts',
       'tests/workspace/m5-restart-recovery.test.ts',
       'tests/workspace/m5-recovery-freeze.test.ts',
+      'tests/workspace/gate-slice-014-f.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/runtime-pools-pg17.test.ts',
       'tests/workspace/principal-directory.integration.test.ts',

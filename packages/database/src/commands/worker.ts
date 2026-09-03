@@ -125,11 +125,14 @@ export async function claimQueueOutbox(
 export async function finishQueueOutbox(
   client: SqlClient,
   outboxId: string,
+  generation?: number,
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_finish_queue_outbox: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_finish_queue_outbox($1::uuid)`,
-    [outboxId],
+    generation === undefined
+      ? `SELECT core.cmd_finish_queue_outbox($1::uuid)`
+      : `SELECT core.cmd_finish_queue_outbox($1::uuid, $2)`,
+    generation === undefined ? [outboxId] : [outboxId, generation],
   );
   return row?.cmd_finish_queue_outbox ?? {};
 }

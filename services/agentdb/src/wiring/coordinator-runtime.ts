@@ -5,8 +5,12 @@ import {
   createObjectStoreReadinessProbe,
 } from '@agentdb/artifact-store';
 import { createCoordinatorCommandPort } from '@agentdb/database';
-import { createCoordinator } from '@agentdb/coordinator';
-import { createStructuredLogger } from '@agentdb/observability';
+import {
+  createCoordinator,
+  createFakeProviderAdapter,
+  createProviderRegistry,
+} from '@agentdb/coordinator';
+import { createMemoryTelemetry, createStructuredLogger } from '@agentdb/observability';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
@@ -42,6 +46,11 @@ export function buildCoordinatorRuntime(
   });
   const structuredLog =
     logging ?? createStructuredLogger({ service: 'agentdb-coordinator', version: '0.1.0' });
+  const telemetry = createMemoryTelemetry();
+  const providers = createProviderRegistry();
+  if (config.mode === 'test') {
+    providers.register('test', createFakeProviderAdapter());
+  }
   let coordinator: ReturnType<typeof createCoordinator> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
   return {
@@ -59,7 +68,8 @@ export function buildCoordinatorRuntime(
         commands: createCoordinatorCommandPort(pools.core as Pool),
         queue: queue.createCoordinatorQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
-        telemetry: { capability: 'redacted-telemetry', record: () => undefined },
+        telemetry: telemetry.port,
+        providers,
       });
       await coordinator.start();
       void structuredLog.log({

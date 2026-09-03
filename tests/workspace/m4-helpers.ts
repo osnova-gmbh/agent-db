@@ -9,6 +9,7 @@ import {
   type LocalArtifactStore,
 } from '../../packages/artifact-store/src/index.ts';
 import { createFakeProviderAdapter } from '../../services/coordinator/src/provider.ts';
+import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
 import { startM3Stack, type M3Stack } from './m3-helpers.ts';
 import { platformHeaders } from './m2-helpers.ts';
 
@@ -41,6 +42,7 @@ export async function startM4Stack(options: {
 }): Promise<M4Stack> {
   const store = createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-m4-')));
   const provider = createFakeProviderAdapter();
+  const providers = createProviderRegistry({ test: provider });
   const telemetry: M4Stack['telemetry'] = [];
   const stack = await startM3Stack({
     ...options,
@@ -88,7 +90,7 @@ export async function startM4Stack(options: {
         createCoordinatorCommandPort({
           query: (text, values) => stack.ownerQuery(text, values),
         }),
-        provider,
+        providers,
       );
     },
     reconcilePending: async () => {
@@ -100,7 +102,7 @@ export async function startM4Stack(options: {
         createCoordinatorCommandPort({
           query: (text, values) => stack.ownerQuery(text, values),
         }),
-        provider,
+        providers,
       );
     },
     cleanupOrphans: async () => {

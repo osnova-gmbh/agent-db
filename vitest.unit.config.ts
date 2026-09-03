@@ -26,6 +26,7 @@ export default defineConfig({
       'tests/workspace/artifact-store-s3.unit.test.ts',
       'tests/workspace/artifact-store-minio.integration.test.ts',
       'tests/workspace/observability-foundation.test.ts',
+      'tests/workspace/coordinator-scheduler.unit.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,

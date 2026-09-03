@@ -6,6 +6,11 @@ import {
   recordActionReconciliation,
   recordActionResult,
 } from './action-dispatch.js';
+import {
+  claimDueTimers,
+  expireStaleWorkAttempts,
+  readRecoveryMode,
+} from './coordinator-maintenance.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import type { SqlClient } from '../sql.js';
@@ -21,7 +26,18 @@ export function createCoordinatorCommandPort(client: SqlClient): CoordinatorComm
       if (command.name === 'coordinator.outbox.finish') {
         const outboxId = input['outboxId'];
         if (typeof outboxId !== 'string') throw new Error('validation_failed');
-        return finishQueueOutbox(client, outboxId);
+        const generation =
+          typeof input['generation'] === 'number' ? input['generation'] : undefined;
+        return finishQueueOutbox(client, outboxId, generation);
+      }
+      if (command.name === 'coordinator.timers.release') {
+        return claimDueTimers(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.attempts.expire') {
+        return expireStaleWorkAttempts(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.recovery.mode') {
+        return readRecoveryMode(client);
       }
       if (command.name === 'coordinator.actions.claim') {
         return claimActionDispatch(client, Number(input['limit'] ?? 10));
