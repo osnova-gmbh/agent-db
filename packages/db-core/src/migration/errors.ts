@@ -1,8 +1,7 @@
 /**
  * Typed migration-input failures.
  *
- * Filename grammar (quoted from this Slice A corpus contract; Proposal 012
- * requires immutable checksummed SQL but does not name a regex):
+ * Filename grammar for the forward-only checksummed migration corpus:
  *   ^(\d{6})__([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$
  * Sequence is a unique slot from 000001 through 999999. Gaps are reserved and
  * valid; discovery executes populated slots in ascending numeric order.

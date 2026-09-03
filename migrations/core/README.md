@@ -1,6 +1,6 @@
 # `migrations/core`
 
-Canonical Slice A corpus for immutable SQL files.
+Forward-only core migration corpus governed by `docs/agentdb-build-spec.md`.
 
 Filename grammar:
 
@@ -14,7 +14,7 @@ NNNNNN__slug.sql
 - Discovery normalizes UTF-8 BOM and CRLF/CR to LF only, then hashes SHA-256
   lowercase hex. No other bytes are trimmed.
 
-Slice A objects (03-schema.md §3):
+M0 foundation objects:
 
 - `schema_migrations` — runner ledger
 - `component_versions`

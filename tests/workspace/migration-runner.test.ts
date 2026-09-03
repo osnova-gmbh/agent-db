@@ -102,6 +102,7 @@ describe('core migration runner', () => {
         '000002__core_bootstrap_tables',
         '000005__schema_migrations_immutability',
         '000006__component_versions_compatibility',
+        '000007__release_component_versions',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -112,10 +113,23 @@ describe('core migration runner', () => {
       );
       expect(before.stdout).toMatch(/[0-9a-f]{64}/);
 
-      await composeQuery(
-        `INSERT INTO core.component_versions(component, version) VALUES ('product', 'unchanged');`,
+      const seededComponents = await composeQuery(
+        `SELECT component || '=' || version
+           FROM core.component_versions
+          ORDER BY component;`,
         { paths, env },
       );
+      for (const expected of [
+        'api=0.0.0',
+        'openapi=0.0.0',
+        'product=0.0.0',
+        'queue=12.27.0/37',
+        'schema=000007__release_component_versions',
+        'sdk=0.0.0',
+      ]) {
+        expect(seededComponents.stdout).toContain(expected);
+      }
+      expect(seededComponents.stdout).toMatch(/\(6 rows\)/);
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
       const after = await composeQuery(

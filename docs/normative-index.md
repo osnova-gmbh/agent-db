@@ -1,39 +1,39 @@
 # Normative index
 
-The sole semantic authority in this repository is the byte-pinned consolidated
-specification:
+[`agentdb-build-spec.md`](agentdb-build-spec.md) is the active implementation
+authority. It controls current scope and delivery order.
 
-- [`docs/normative/agent.db -- full spec.md`](normative/agent.db%20--%20full%20spec.md),
-  version 1.1, consolidated 2026-08-25;
-- origin:
-  `cogit-core/docs/proposals/012-agent-db/agent.db -- full spec.md`;
-- provenance and checksum: [`docs/normative-manifest.json`](normative-manifest.json).
+The byte-pinned
+[`Specification 1.1`](normative/agent.db%20--%20full%20spec.md) is background
+and adjudicates product meaning only where the active build specification is
+silent. It does not add undeclared release scope. Its origin and checksum remain
+recorded in [`normative-manifest.json`](normative-manifest.json).
 
-The older Proposal 012 root and split documents are historical implementation
-inputs. Their sections remain useful for tracing the already-built Slice A
-bootstrap, but they do not define current semantics.
+The older Proposal 012 files, sprint plans, Factory instructions, and Slice A
+documents are archived implementation and provenance inputs. Their historical
+section maps remain useful, but they do not define current work.
 
-Old Factory sprint plans that invent `agentdb_deploy` or a merged
-`agentdb_queue` are superseded. Use `docs/db/role-matrix.json` and
-`init-slice-a.md` § Normative role names.
+Current role and compatibility decisions come from the active build
+specification, migrations, and release manifest. Historical role artifacts may
+explain provenance but cannot override them.
 
 ## Source files
 
-| In-repo path                                 | Origin                                                                          | Authority                               |
+| In-repo path                                 | Origin                                                                          | Role                                    |
 | -------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------- |
-| `docs/normative/agent.db -- full spec.md`    | `cogit-core/docs/proposals/012-agent-db/agent.db -- full spec.md` at `22f2d479` | Sole semantic authority                 |
-| `docs/normative-manifest.json`               | AgentDb synchronization record                                                  | Version, origin, and SHA-256            |
+| `docs/agentdb-build-spec.md`                 | AgentDb release consolidation                                                   | Active implementation authority         |
+| `docs/normative/agent.db -- full spec.md`    | `cogit-core/docs/proposals/012-agent-db/agent.db -- full spec.md` at `22f2d479` | Background and meaning adjudication     |
+| `docs/normative-manifest.json`               | AgentDb synchronization record                                                  | Version, origin, and SHA-256 provenance |
 | `docs/normative/012-agent-db.md`             | Superseded Proposal 012 root                                                    | Historical input                        |
 | `docs/normative/012-agent-db/01-07*.md`      | Superseded split specification                                                  | Historical implementation input         |
 | `docs/normative/agent-db-factory-slice-a.md` | Factory handoff                                                                 | Historical Slice A execution provenance |
-| `init-slice-a.md`                            | Repository root                                                                 | Locked Stage 0 implementation subset    |
+| `init-slice-a.md`                            | Repository root                                                                 | Historical execution subset             |
 
 ## Slice A capabilities → sections
 
 The citations below preserve the section map used while Slice A was built.
-When a historical citation conflicts with the consolidated specification, the
-consolidated specification wins and release is blocked until the implementation
-contract is reconciled.
+When a historical citation conflicts with the active build specification, the
+active build specification wins.
 
 | Capability                                                   | Cite                                                                                       |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |

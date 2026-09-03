@@ -32,7 +32,7 @@ describe('pristine gate contract', () => {
       'clean',
       'format:check',
       'lint',
-      'check:normative',
+      'check:spec-provenance',
       'check:roles',
       'check:scope',
       'check:antisuppression',
@@ -44,7 +44,7 @@ describe('pristine gate contract', () => {
       'migration-runner-pg17',
       'queue-audit-pg17',
       'runtime-pools-pg17',
-      'gate:slice-a',
+      'foundation-pg17',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -82,6 +82,7 @@ describe('pristine gate contract', () => {
     const sources = [
       'tests/workspace/compose-postgres.test.ts',
       'tests/workspace/compose-host-ports.test.ts',
+      'tests/workspace/component-compatibility.test.ts',
       'tests/workspace/pgboss-spike.test.ts',
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/static-gates.test.ts',
@@ -96,6 +97,7 @@ describe('pristine gate contract', () => {
       'tests/workspace/runtime-pools-pg17.test.ts',
       'tests/workspace/gate-slice-a-pg17.test.ts',
       'tests/workspace/toolchain-versions.test.ts',
+      'tests/workspace/verify-worktree.test.ts',
       'tests/workspace/lockfile.test.ts',
       'tests/workspace/architecture-checks.test.ts',
     ];

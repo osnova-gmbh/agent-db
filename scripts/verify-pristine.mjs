@@ -1,13 +1,14 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Canonical Sprint 1 verification runner. `pnpm verify` and `pnpm verify:pristine`
-// both execute this file. The old hardcoded PRISTINE_STEPS chain is now loaded
-// from scripts/gate-manifest.json so every gate is enumerated, timed, and written
-// to a redacted JSON report. spawn() always uses argument arrays and shell:false.
-// Real Docker gates stay in the success path; mutations inject executable ports.
+// Product verification runner. The shared gate manifest keeps every validation
+// step enumerated, timed, and written to a redacted JSON report. `pnpm verify`
+// preserves any pre-existing tracked/untracked state; `verify:pristine` also
+// requires that the initial snapshot is clean. Child processes always use
+// argument arrays and shell:false so Windows and POSIX execute the same gates.
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const MANIFEST_PATH = join(repoRoot, 'scripts', 'gate-manifest.json');
@@ -45,11 +46,11 @@ function redact(text) {
     .replace(/(password|POSTGRES_PASSWORD|secret)=([^\s]+)/gi, '$1=REDACTED');
 }
 
-function runCaptured(bin, args, env) {
+function runCaptured(bin, args, env, cwd = repoRoot, redactOutput = true) {
   return new Promise((resolve) => {
     const started = Date.now();
     const child = spawn(bin, args, {
-      cwd: repoRoot,
+      cwd,
       env,
       shell: false,
       windowsHide: true,
@@ -67,18 +68,85 @@ function runCaptured(bin, args, env) {
         exit: 1,
         durationMs: Date.now() - started,
         stdout: '',
-        stderr: redact(err.message),
+        stderr: redactOutput ? redact(err.message) : err.message,
       });
     });
     child.on('close', (code) => {
       resolve({
         exit: code ?? 1,
         durationMs: Date.now() - started,
-        stdout: redact(stdout),
-        stderr: redact(stderr),
+        stdout: redactOutput ? redact(stdout) : stdout,
+        stderr: redactOutput ? redact(stderr) : stderr,
       });
     });
   });
+}
+
+function sha256(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function requireSuccessfulGit(result, operation) {
+  if (result.exit !== 0) {
+    throw new Error(`git ${operation} failed: ${result.stderr || `exit ${result.exit}`}`);
+  }
+  return result.stdout;
+}
+
+export async function snapshotWorktree(root = repoRoot, env = process.env) {
+  const [statusResult, unstagedResult, stagedResult, untrackedResult] = await Promise.all([
+    runCaptured(
+      'git',
+      ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+      env,
+      root,
+      false,
+    ),
+    runCaptured('git', ['diff', '--binary', '--no-ext-diff', '--no-renames'], env, root, false),
+    runCaptured(
+      'git',
+      ['diff', '--cached', '--binary', '--no-ext-diff', '--no-renames'],
+      env,
+      root,
+      false,
+    ),
+    runCaptured('git', ['ls-files', '--others', '--exclude-standard', '-z'], env, root, false),
+  ]);
+  const untrackedPaths = requireSuccessfulGit(untrackedResult, 'ls-files')
+    .split('\0')
+    .filter(Boolean)
+    .sort();
+  const untracked = untrackedPaths.map((path) => {
+    const absolute = join(root, path);
+    const stat = lstatSync(absolute);
+    const content = stat.isSymbolicLink()
+      ? Buffer.from(`symlink\0${readlinkSync(absolute)}`)
+      : stat.isFile()
+        ? readFileSync(absolute)
+        : Buffer.from(`other\0${stat.mode}\0${stat.size}`);
+    return { path, sha256: sha256(content) };
+  });
+  return {
+    status: requireSuccessfulGit(statusResult, 'status'),
+    unstaged: requireSuccessfulGit(unstagedResult, 'diff'),
+    staged: requireSuccessfulGit(stagedResult, 'diff --cached'),
+    untracked,
+  };
+}
+
+export function worktreeSnapshotsEqual(before, after) {
+  return (
+    before.status === after.status &&
+    before.unstaged === after.unstaged &&
+    before.staged === after.staged &&
+    JSON.stringify(before.untracked) === JSON.stringify(after.untracked)
+  );
+}
+
+export function assertInitiallyPristine(snapshot) {
+  if (snapshot.status.length > 0) {
+    throw new Error('verify:pristine requires an initially clean worktree');
+  }
 }
 
 export function writeGateReport(report, reportPath) {
@@ -118,6 +186,31 @@ export async function runGateVerification(options = {}) {
     entries: [],
     failedGate: null,
   };
+  const before = only ? undefined : await snapshotWorktree(repoRoot, options.env ?? process.env);
+  if (before && options.requirePristine) {
+    try {
+      assertInitiallyPristine(before);
+    } catch (error) {
+      report.failedGate = 'initial-worktree';
+      report.entries.push({
+        id: 'initial-worktree',
+        class: 'pristine',
+        command: 'git',
+        args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+        exit: 1,
+        durationMs: 0,
+        status: 'failed',
+        skipped: false,
+        docker: false,
+        evidence: {
+          stdoutTail: before.status.replaceAll('\0', '\n').slice(-4000),
+          stderrTail: '',
+        },
+      });
+      writeGateReport(report, options.reportPath);
+      throw error;
+    }
+  }
 
   for (const gate of gates) {
     const entry = await runGate(gate, options.env ?? process.env);
@@ -136,42 +229,46 @@ export async function runGateVerification(options = {}) {
     }
   }
 
-  if (!only) {
-    const dirty = await runCaptured('git', ['status', '--porcelain'], options.env ?? process.env);
-    const dirtyFailed = Boolean(dirty.stdout.trim()) || dirty.exit !== 0;
+  if (before) {
+    const after = await snapshotWorktree(repoRoot, options.env ?? process.env);
+    const changed = !worktreeSnapshotsEqual(before, after);
     report.entries.push({
-      id: 'worktree-clean',
-      class: 'pristine',
+      id: 'worktree-preserved',
+      class: options.requirePristine ? 'pristine' : 'worktree',
       command: 'git',
-      args: ['status', '--porcelain'],
-      exit: dirty.exit,
-      durationMs: dirty.durationMs,
-      status: dirtyFailed ? 'failed' : 'passed',
+      args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+      exit: changed ? 1 : 0,
+      durationMs: 0,
+      status: changed ? 'failed' : 'passed',
       skipped: false,
       docker: false,
-      evidence: { stdoutTail: dirty.stdout, stderrTail: dirty.stderr },
+      evidence: {
+        stdoutTail: after.status.replaceAll('\0', '\n').slice(-4000),
+        stderrTail: '',
+      },
     });
-    if (dirtyFailed) {
-      report.failedGate = 'worktree-clean';
+    if (changed) {
+      report.failedGate = 'worktree-preserved';
       writeGateReport(report, options.reportPath);
-      throw new Error(`verify left a dirty worktree:\n${dirty.stdout}`);
+      throw new Error('validation changed the pre-existing tracked or untracked worktree state');
     }
   }
 
   const dest = writeGateReport(report, options.reportPath);
   if (!options.silent) {
-    console.log(`pristine verification ok (${dest})`);
+    console.log(
+      `${options.requirePristine ? 'pristine verification' : 'verification'} ok (${dest})`,
+    );
   }
   return report;
 }
 
-export const runPristineVerification = runGateVerification;
+export function runPristineVerification(options = {}) {
+  return runGateVerification({ ...options, requirePristine: true });
+}
 
-export async function assertWorktreeClean() {
-  const dirty = await runCaptured('git', ['status', '--porcelain'], process.env);
-  if (dirty.exit !== 0 || dirty.stdout.trim()) {
-    throw new Error(`verify-pristine left a dirty worktree:\n${dirty.stdout}`);
-  }
+export async function assertWorktreeClean(root = repoRoot) {
+  assertInitiallyPristine(await snapshotWorktree(root));
 }
 
 const isMain =
@@ -180,8 +277,10 @@ const isMain =
 if (isMain) {
   const onlyFlag = process.argv.indexOf('--gate');
   const only = onlyFlag >= 0 ? process.argv[onlyFlag + 1] : undefined;
-  runGateVerification({ only }).catch((err) => {
-    process.stderr.write(`${err instanceof Error ? err.message : err}\n`);
-    process.exitCode = 1;
-  });
+  runGateVerification({ only, requirePristine: process.argv.includes('--pristine') }).catch(
+    (err) => {
+      process.stderr.write(`${err instanceof Error ? err.message : err}\n`);
+      process.exitCode = 1;
+    },
+  );
 }

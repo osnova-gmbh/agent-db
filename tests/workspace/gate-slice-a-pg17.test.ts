@@ -48,7 +48,7 @@ function runGate(env: NodeJS.ProcessEnv) {
   });
 }
 
-describe('Slice A live gate on PostgreSQL 17', () => {
+describe('M0 foundation live gate on PostgreSQL 17', () => {
   it('passes all gates without health memberships and diagnoses a PUBLIC violation', async () => {
     const env = {
       ...process.env,
@@ -84,6 +84,7 @@ describe('Slice A live gate on PostgreSQL 17', () => {
         '000002__core_bootstrap_tables',
         '000005__schema_migrations_immutability',
         '000006__component_versions_compatibility',
+        '000007__release_component_versions',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

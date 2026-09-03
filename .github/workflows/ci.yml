@@ -24,7 +24,7 @@ jobs:
       - run: pnpm check:versions
       - run: pnpm format:check
       - run: pnpm lint
-      - run: pnpm check:normative
+      - run: pnpm check:spec-provenance
       - run: pnpm check:scope
       - run: pnpm check:antisuppression
       - run: pnpm typecheck

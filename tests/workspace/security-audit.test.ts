@@ -209,7 +209,7 @@ describe('security snapshot invariants', () => {
 });
 
 describe('bootstrap and queue install contracts', () => {
-  it('lists only Slice A bootstrap tables and owner-safe harden SQL', () => {
+  it('lists only foundation bootstrap tables and owner-safe harden SQL', () => {
     expect(BOOTSTRAP_CORE_TABLES).toEqual([
       'schema_migrations',
       'component_versions',
@@ -225,6 +225,7 @@ describe('bootstrap and queue install contracts', () => {
       '000002__core_bootstrap_tables',
       '000005__schema_migrations_immutability',
       '000006__component_versions_compatibility',
+      '000007__release_component_versions',
     ]);
   });
 

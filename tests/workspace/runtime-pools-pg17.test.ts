@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
-import { createRuntimePools } from '../../packages/platform-runtime/src/index.ts';
+import { RELEASE_MANIFEST, createRuntimePools } from '../../packages/platform-runtime/src/index.ts';
 import {
+  COMPONENT_KEYS,
   ROLE_CANARY_ENV,
   databaseHardenStatements,
   provisionRoleStatements,
@@ -232,6 +233,10 @@ describe('runtime pools on PostgreSQL 17', () => {
           const ready = await fetch(`http://127.0.0.1:${probePort}/ready`);
           expect(ready.status).toBe(200);
           expect(await ready.json()).toEqual({ status: 'ready' });
+          const version = await fetch(`http://127.0.0.1:${probePort}/version`);
+          expect(version.status).toBe(200);
+          expect(await version.json()).toEqual(RELEASE_MANIFEST.components);
+          expect(Object.keys(RELEASE_MANIFEST.components)).toEqual(COMPONENT_KEYS);
           const shutdown = waitForLine(child, /"event":"shutdown"/);
           const closed = waitForClose(child);
           if (index === 0) {

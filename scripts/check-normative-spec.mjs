@@ -10,13 +10,13 @@ export function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export async function validateNormativeSpecification(repoRoot, options = {}) {
+export async function validateSpecificationProvenance(repoRoot, options = {}) {
   const manifestPath = join(repoRoot, 'docs', 'normative-manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const canonical = manifest.canonicalSpecification;
 
   if (!canonical || typeof canonical !== 'object') {
-    throw new Error('normative manifest must define canonicalSpecification');
+    throw new Error('provenance manifest must define canonicalSpecification');
   }
   if (canonical.version !== EXPECTED_VERSION) {
     throw new Error(
@@ -66,14 +66,18 @@ export async function validateNormativeSpecification(repoRoot, options = {}) {
   };
 }
 
+// Compatibility export for archived tooling. Specification 1.1 provenance is
+// verified here, but docs/agentdb-build-spec.md controls implementation scope.
+export const validateNormativeSpecification = validateSpecificationProvenance;
+
 const isMain =
   Boolean(process.argv[1]) &&
   fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase();
 
 if (isMain) {
   const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-  const result = await validateNormativeSpecification(repoRoot, {
+  const result = await validateSpecificationProvenance(repoRoot, {
     compareOrigin: process.argv.includes('--compare-origin'),
   });
-  console.log(`normative specification ok: v${result.version} ${result.sha256} ${result.path}`);
+  console.log(`specification provenance ok: v${result.version} ${result.sha256} ${result.path}`);
 }

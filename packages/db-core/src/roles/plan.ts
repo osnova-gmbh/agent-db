@@ -1,9 +1,8 @@
 /**
- * Exact ten-role plan from docs/db/role-matrix.json and
- * 04-database-contracts-and-security.md §2.
+ * Exact ten-role foundation from docs/agentdb-build-spec.md §9.2.
  *
- * agentdb_health is named for probes. Slice A does not invent GRANT
- * statements for it. LOGIN is set so a probe can connect; no memberships.
+ * agentdb_health is named for probes. LOGIN is set so a probe can connect;
+ * it receives no memberships.
  */
 export const EXACT_ROLE_NAMES = [
   'agentdb_owner',

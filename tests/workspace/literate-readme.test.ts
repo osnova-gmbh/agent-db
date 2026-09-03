@@ -94,6 +94,18 @@ describe('literate first-run README', () => {
     );
     expect(readme).toMatch(/IPC control message `shutdown`/);
     expect(readme).toMatch(/Unsupported engine/);
+    expect(readme).toMatch(
+      /\[`docs\/agentdb-build-spec\.md`\]\(docs\/agentdb-build-spec\.md\) is the active/,
+    );
+    expect(readme).toMatch(/background and adjudicates product meaning only/);
+    expect(readme).toMatch(/It does not add release scope/);
+    expect(readme).not.toMatch(/sole semantic authority|This repository is assembling Slice A/);
+    expect(readme).not.toMatch(/C:\\ai\\_experiments\\agent-db/);
+
+    const authorityIndex = await readFile(join(repoRoot, 'docs', 'normative-index.md'), 'utf8');
+    expect(authorityIndex).toMatch(/agentdb-build-spec\.md.*active implementation/s);
+    expect(authorityIndex).toMatch(/Specification 1\.1.*background.*does not add/s);
+    expect(authorityIndex).not.toMatch(/Sole semantic authority/);
   });
 
   it('executes the documented compose CLI usage without re-running verify', async () => {

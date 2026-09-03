@@ -6,14 +6,16 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
+  COMPONENT_KEYS,
   MIGRATION_EXIT,
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   discoverCoreMigrations,
+  evaluateComponentCompatibility,
   normalizeSecuritySnapshot,
   runCoreMigrations,
 } from '../packages/db-core/dist/index.js';
-import { createRuntimePools } from '../packages/platform-runtime/dist/index.js';
+import { RELEASE_MANIFEST, createRuntimePools } from '../packages/platform-runtime/dist/index.js';
 import {
   PG_BOSS_PACKAGE_VERSION,
   PG_BOSS_SCHEMA_VERSION,
@@ -304,6 +306,16 @@ const checks = {
     const queueVersion = await withClient('agentdb_queue_api', async (client) =>
       Number((await client.query('SELECT version FROM pgboss.version')).rows[0].version),
     );
+    const componentRows = await withClient(
+      'agentdb_api',
+      async (client) =>
+        (
+          await client.query(
+            'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
+          )
+        ).rows,
+    );
+    const compatibility = evaluateComponentCompatibility(manifest.components, componentRows);
     if (
       manifest.core.schema !== 'core' ||
       JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations)
@@ -320,6 +332,12 @@ const checks = {
       queueVersion !== PG_BOSS_SCHEMA_VERSION
     )
       throw new Error('pg-boss manifest mismatch');
+    if (
+      JSON.stringify(Object.keys(manifest.components)) !== JSON.stringify(COMPONENT_KEYS) ||
+      JSON.stringify(manifest.components) !== JSON.stringify(RELEASE_MANIFEST.components) ||
+      !compatibility.compatible
+    )
+      throw new Error('release component manifest mismatch');
   },
 };
 
