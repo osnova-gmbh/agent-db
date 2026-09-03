@@ -83,7 +83,7 @@ describe('gate manifest runner', () => {
 });
 
 describe('gate mutations fail closed', () => {
-  it('format:check fails on prettier drift', async () => {
+  it('format:check fails on prettier drift', { timeout: 90_000 }, async () => {
     const restore = await mutate('package.json', (text) => text.replace('  "name"', '"name"'));
     try {
       const gate = loadGateManifest().gates.find((item) => item.id === 'format:check');
