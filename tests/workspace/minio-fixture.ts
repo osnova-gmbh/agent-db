@@ -33,16 +33,18 @@ async function freePort(): Promise<number> {
 
 async function waitForServer(endpoint: string): Promise<void> {
   const url = `${endpoint}/minio/health/live`;
+  let lastFailure = 'unavailable';
   for (let attempt = 0; attempt < 30; attempt += 1) {
     try {
       const response = await fetch(url);
       if (response.ok) return;
-    } catch {
-      // retry until MinIO serves health checks
+      lastFailure = `http-${response.status}`;
+    } catch (error) {
+      lastFailure = error instanceof Error ? error.name : 'network-error';
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error('MinIO server did not become ready');
+  throw new Error(`MinIO server did not become ready (${lastFailure})`);
 }
 
 async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void> {
@@ -53,6 +55,32 @@ async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void>
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
   throw new Error('MinIO bucket did not become ready');
+}
+
+function missingDockerResource(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /No such container|No such volume/i.test(message);
+}
+
+async function cleanupResources(
+  bin: string,
+  containerName: string,
+  volumeName: string,
+): Promise<void> {
+  const errors: unknown[] = [];
+  try {
+    await runCommand(bin, ['rm', '-f', containerName], { timeoutMs: 60_000 });
+  } catch (error) {
+    if (!missingDockerResource(error)) errors.push(error);
+  }
+  try {
+    await runCommand(bin, ['volume', 'rm', '-f', volumeName], { timeoutMs: 60_000 });
+  } catch (error) {
+    if (!missingDockerResource(error)) errors.push(error);
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'MinIO fixture cleanup failed');
+  }
 }
 
 export async function startMinioFixture(): Promise<MinioFixture> {
@@ -112,12 +140,11 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     await ensureS3Bucket(config);
     await waitForBucket(config);
   } catch (error) {
-    await runCommand(bin, ['rm', '-f', containerName], { timeoutMs: 30_000 }).catch(
-      () => undefined,
-    );
-    await runCommand(bin, ['volume', 'rm', '-f', volumeName], { timeoutMs: 30_000 }).catch(
-      () => undefined,
-    );
+    try {
+      await cleanupResources(bin, containerName, volumeName);
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'MinIO fixture startup and cleanup failed');
+    }
     throw error;
   }
   return {
@@ -133,16 +160,7 @@ export async function startMinioFixture(): Promise<MinioFixture> {
       await waitForBucket(config);
     },
     async cleanup() {
-      try {
-        await runCommand(bin, ['rm', '-f', containerName], { timeoutMs: 60_000 });
-      } catch {
-        // best effort
-      }
-      try {
-        await runCommand(bin, ['volume', 'rm', '-f', volumeName], { timeoutMs: 60_000 });
-      } catch {
-        // best effort
-      }
+      await cleanupResources(bin, containerName, volumeName);
     },
   };
 }
