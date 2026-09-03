@@ -65,10 +65,10 @@ export function operationParameters(operation) {
   }
   if (operation.auth === 'providerCallback') {
     parameters.push({
-      name: 'X-AgentDb-Provider-Delivery-Id',
+      name: 'X-AgentDb-Timestamp',
       in: 'header',
       required: true,
-      schema: { type: 'string', minLength: 1, maxLength: 256 },
+      schema: { type: 'string', pattern: '^[0-9]+$', minLength: 1, maxLength: 16 },
     });
   }
   if (isPaginated(operation)) {
@@ -110,8 +110,8 @@ export const OPENAPI_SECURITY_SCHEMES = {
   providerCallbackSignature: {
     type: 'apiKey',
     in: 'header',
-    name: 'X-AgentDb-Provider-Signature',
-    description: 'Verified provider callback signature.',
+    name: 'X-AgentDb-Signature',
+    description: 'HMAC-SHA256 signature over the timestamp and exact callback body bytes.',
   },
 };
 

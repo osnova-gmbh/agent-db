@@ -65,6 +65,14 @@ describe('Sprint 014 contract generation', () => {
     expect(openapi.paths['/v1/provider-callbacks/{provider}'].post.security).toEqual([
       { providerCallbackSignature: [] },
     ]);
+    expect(openapi.components.securitySchemes.providerCallbackSignature).toMatchObject({
+      name: 'X-AgentDb-Signature',
+    });
+    expect(openapi.paths['/v1/provider-callbacks/{provider}'].post.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'X-AgentDb-Timestamp', in: 'header', required: true }),
+      ]),
+    );
   });
 
   it('preserves typed SDK surface and AgentDbClientError semantics', async () => {
@@ -101,6 +109,23 @@ describe('Sprint 014 contract generation', () => {
     expect(calls[0]?.init.headers).toMatchObject({
       authorization: 'Bearer jwt-token',
       'idempotency-key': 'key-1',
+    });
+    await expect(
+      client.providerCallback(
+        'stripe',
+        {
+          credentialAccount: 'acct',
+          operation: 'charge',
+          idempotencyKey: 'callback-1',
+          deliveryId: 'delivery-1',
+          result: 'succeeded',
+        },
+        { providerSignature: 'signed', providerTimestamp: '1725372000' },
+      ),
+    ).rejects.toMatchObject({ name: 'AgentDbClientError' });
+    expect(calls[1]?.init.headers).toMatchObject({
+      'x-agentdb-signature': 'signed',
+      'x-agentdb-timestamp': '1725372000',
     });
     expect(GENERATED_SDK_SURFACE).toBe(SDK_SURFACE);
     expect(typeof client.getRun).toBe('function');

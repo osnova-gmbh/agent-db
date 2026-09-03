@@ -70,7 +70,7 @@ export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open'
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000064__m5_schema_version'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000065__authentication_context_lookup'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerAttemptRequest = { generation: number };
 export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
@@ -83,7 +83,7 @@ export interface AgentDbRequestOptions {
   attemptToken?: string;
   workerRequestId?: string;
   providerSignature?: string;
-  providerDeliveryId?: string;
+  providerTimestamp?: string;
   idempotencyKey?: string;
 }
 
@@ -125,10 +125,12 @@ function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): R
     if (options.workerRequestId) headers['x-agentdb-worker-request-id'] = options.workerRequestId;
   }
   if (auth === 'providerCallback' && options.providerSignature) {
-    headers['x-agentdb-provider-signature'] = options.providerSignature;
+    headers['x-agentdb-signature'] = options.providerSignature;
+  }
+  if (auth === 'providerCallback' && options.providerTimestamp) {
+    headers['x-agentdb-timestamp'] = options.providerTimestamp;
   }
   if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
-  if (options.providerDeliveryId) headers['x-agentdb-provider-delivery-id'] = options.providerDeliveryId;
   return headers;
 }
 

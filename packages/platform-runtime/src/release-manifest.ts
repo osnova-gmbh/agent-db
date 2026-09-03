@@ -72,7 +72,7 @@ export const RELEASE_MANIFEST = {
     schema: '000065__authentication_context_lookup',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '1ed4d950581dc936b63ea233fffdc65228453c021c216c9a468476faa27d72c0',
+    openapi: '69259d69986a7dfd7057ab90e4e4d5d94b0aeaffcb3e4958997432d853bdf308',
     sdk: '1/0.1.0',
   },
   api: {
@@ -131,7 +131,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '1b2c74fc35f0bf746777cb1e81fc4d9b99a8224477dbfe147a2f2cea9622cb7e',
-    python: 'bae18267f9981df6488322f1d10a1b7413c90579067375907293d67836814b4d',
+    typescript: 'e29c4e9717eaa4632387f46908b372c45f2af5ab1aa32256b000ba20b5e162a4',
+    python: '00c4baab7012762c5fdf657f5f92235c18aec50cd462e67c2c81f74c8f9f567b',
   },
 } as const;

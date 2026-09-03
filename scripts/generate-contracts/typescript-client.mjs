@@ -53,7 +53,7 @@ export interface AgentDbRequestOptions {
   attemptToken?: string;
   workerRequestId?: string;
   providerSignature?: string;
-  providerDeliveryId?: string;
+  providerTimestamp?: string;
   idempotencyKey?: string;
 }
 
@@ -95,10 +95,12 @@ function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): R
     if (options.workerRequestId) headers['x-agentdb-worker-request-id'] = options.workerRequestId;
   }
   if (auth === 'providerCallback' && options.providerSignature) {
-    headers['x-agentdb-provider-signature'] = options.providerSignature;
+    headers['x-agentdb-signature'] = options.providerSignature;
+  }
+  if (auth === 'providerCallback' && options.providerTimestamp) {
+    headers['x-agentdb-timestamp'] = options.providerTimestamp;
   }
   if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
-  if (options.providerDeliveryId) headers['x-agentdb-provider-delivery-id'] = options.providerDeliveryId;
   return headers;
 }
 

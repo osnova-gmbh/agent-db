@@ -24,7 +24,7 @@ class AgentDbRequestOptions:
     attempt_token: str | None = None
     worker_request_id: str | None = None
     provider_signature: str | None = None
-    provider_delivery_id: str | None = None
+    provider_timestamp: str | None = None
     idempotency_key: str | None = None
 
 
@@ -84,11 +84,11 @@ class AgentDbClient:
             if options.worker_request_id:
                 headers['x-agentdb-worker-request-id'] = options.worker_request_id
         if auth == 'providerCallback' and options.provider_signature:
-            headers['x-agentdb-provider-signature'] = options.provider_signature
+            headers['x-agentdb-signature'] = options.provider_signature
+        if auth == 'providerCallback' and options.provider_timestamp:
+            headers['x-agentdb-timestamp'] = options.provider_timestamp
         if options.idempotency_key:
             headers['idempotency-key'] = options.idempotency_key
-        if options.provider_delivery_id:
-            headers['x-agentdb-provider-delivery-id'] = options.provider_delivery_id
         return headers
 
     def _request(

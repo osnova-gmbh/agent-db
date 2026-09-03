@@ -7175,13 +7175,14 @@
             }
           },
           {
-            "name": "X-AgentDb-Provider-Delivery-Id",
+            "name": "X-AgentDb-Timestamp",
             "in": "header",
             "required": true,
             "schema": {
               "type": "string",
+              "pattern": "^[0-9]+$",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 16
             }
           }
         ],
@@ -7449,8 +7450,8 @@
       "providerCallbackSignature": {
         "type": "apiKey",
         "in": "header",
-        "name": "X-AgentDb-Provider-Signature",
-        "description": "Verified provider callback signature."
+        "name": "X-AgentDb-Signature",
+        "description": "HMAC-SHA256 signature over the timestamp and exact callback body bytes."
       }
     },
     "schemas": {
@@ -9954,7 +9955,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000064__m5_schema_version"
+            "const": "000065__authentication_context_lookup"
           },
           "api": {
             "type": "string",
