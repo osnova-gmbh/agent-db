@@ -5,10 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  assertValidDeploymentConfig,
-  loadDeploymentConfig,
-} from '@agentdb/deployment';
+import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import {
   createApiTransfer,
   createLocalArtifactStore,
@@ -135,7 +132,9 @@ describe('runtime boundary hardening', () => {
     const store = createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-finalize-')));
     const transfer = createApiTransfer(store);
     const sha256 = createHash('sha256').update('', 'utf8').digest('hex');
-    await expect(transfer.verifyHandle('missing-handle', { sha256, size: 0 })).rejects.toMatchObject({
+    await expect(
+      transfer.verifyHandle('missing-handle', { sha256, size: 0 }),
+    ).rejects.toMatchObject({
       code: 'not_found',
     });
   });

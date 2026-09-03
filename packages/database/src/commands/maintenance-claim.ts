@@ -77,12 +77,7 @@ export async function claimQueueOutbox(
   const row = await queryOne<{ cmd_claim_queue_outbox: unknown }>(
     client,
     `SELECT core.cmd_claim_queue_outbox($1, $2, $3, $4)`,
-    [
-      input.limit ?? 20,
-      input.claimedBy,
-      hashClaimToken(token),
-      input.leaseSeconds ?? 30,
-    ],
+    [input.limit ?? 20, input.claimedBy, hashClaimToken(token), input.leaseSeconds ?? 30],
   );
   const value = row?.cmd_claim_queue_outbox;
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];

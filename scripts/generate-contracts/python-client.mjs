@@ -1,4 +1,8 @@
-import { buildPythonDecodeBlock, buildPythonMethod, buildPythonTypeAliases } from './schema-to-python.mjs';
+import {
+  buildPythonDecodeBlock,
+  buildPythonMethod,
+  buildPythonTypeAliases,
+} from './schema-to-python.mjs';
 
 export function buildPythonClient({ catalog, schemaRegistry, catalogSchemaNames }) {
   const types = buildPythonTypeAliases(schemaRegistry, catalogSchemaNames);

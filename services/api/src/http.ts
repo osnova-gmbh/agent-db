@@ -56,7 +56,10 @@ async function readBoundedBody(request: IncomingMessage, maxBytes: number): Prom
   return Buffer.concat(chunks);
 }
 
-async function readJsonBody(request: IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES): Promise<unknown> {
+async function readJsonBody(
+  request: IncomingMessage,
+  maxBytes = MAX_JSON_BODY_BYTES,
+): Promise<unknown> {
   const bytes = await readBoundedBody(request, maxBytes);
   if (bytes.length === 0) return {};
   try {
@@ -178,8 +181,7 @@ export function createAdminHttpServer(options: {
             : await readJsonBody(request)
           : {};
       const finalizeMatch =
-        method === 'POST' &&
-        /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/finalize$/.test(path);
+        method === 'POST' && /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/finalize$/.test(path);
       if (finalizeMatch && options.artifacts) {
         if (!idempotencyKey) {
           throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
@@ -267,8 +269,7 @@ export function createAdminHttpServer(options: {
         errorCode ??
         (error instanceof Error ? error.message : 'validation_failed');
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
-      const explicitStatus =
-        httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
+      const explicitStatus = httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
       const status = statusFor(code, frozen ? 503 : explicitStatus);
       sendJson(response, status, errorBody(code, correlationId, status === 503));
       options.logging?.({

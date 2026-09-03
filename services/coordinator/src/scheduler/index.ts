@@ -165,16 +165,18 @@ async function withMaintenanceFence(
     });
     return count;
   } catch (error) {
-    await options.commands.execute({
-      name: 'coordinator.maintenance.fail',
-      input: {
-        claimId: claim.claimId,
-        generation: claim.generation,
-        token: claim.token,
-        error: { message: error instanceof Error ? error.message : 'scheduler failure' },
-      },
-      fence: config.fence,
-    }).catch(() => undefined);
+    await options.commands
+      .execute({
+        name: 'coordinator.maintenance.fail',
+        input: {
+          claimId: claim.claimId,
+          generation: claim.generation,
+          token: claim.token,
+          error: { message: error instanceof Error ? error.message : 'scheduler failure' },
+        },
+        fence: config.fence,
+      })
+      .catch(() => undefined);
     throw error;
   }
 }

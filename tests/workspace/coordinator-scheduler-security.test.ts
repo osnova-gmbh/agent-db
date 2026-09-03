@@ -8,9 +8,7 @@ import {
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
-import {
-  createCoordinatorCommandPort,
-} from '../../packages/database/src/index.ts';
+import { createCoordinatorCommandPort } from '../../packages/database/src/index.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -230,12 +228,7 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
       [tenantId, attemptId, workItemId, dispatchId, workerId, digest],
     );
     const forged = createHash('sha256')
-      .update(
-        Buffer.from(
-          `agentdb.attempt.v1${attemptId}:1:${workerId}`,
-          'utf8',
-        ),
-      )
+      .update(Buffer.from(`agentdb.attempt.v1${attemptId}:1:${workerId}`, 'utf8'))
       .digest('hex');
     await expect(
       ownerQuery(
@@ -276,14 +269,22 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     );
     const tokenA = hashToken(randomBytes(32));
     const tokenB = hashToken(randomBytes(32));
-    const claimA = await coordinatorPool.query<{ cmd_claim_queue_outbox: Array<{ outboxId: string }> }>(
-      `SELECT core.cmd_claim_queue_outbox($1, $2, $3, $4) AS cmd_claim_queue_outbox`,
-      [2, 'coord-a', tokenA, 30],
-    );
-    const claimB = await coordinatorPool.query<{ cmd_claim_queue_outbox: Array<{ outboxId: string }> }>(
-      `SELECT core.cmd_claim_queue_outbox($1, $2, $3, $4) AS cmd_claim_queue_outbox`,
-      [2, 'coord-b', tokenB, 30],
-    );
+    const claimA = await coordinatorPool.query<{
+      cmd_claim_queue_outbox: Array<{ outboxId: string }>;
+    }>(`SELECT core.cmd_claim_queue_outbox($1, $2, $3, $4) AS cmd_claim_queue_outbox`, [
+      2,
+      'coord-a',
+      tokenA,
+      30,
+    ]);
+    const claimB = await coordinatorPool.query<{
+      cmd_claim_queue_outbox: Array<{ outboxId: string }>;
+    }>(`SELECT core.cmd_claim_queue_outbox($1, $2, $3, $4) AS cmd_claim_queue_outbox`, [
+      2,
+      'coord-b',
+      tokenB,
+      30,
+    ]);
     const idsA = (claimA.rows[0]?.cmd_claim_queue_outbox ?? []).map((row) => row.outboxId);
     const idsB = (claimB.rows[0]?.cmd_claim_queue_outbox ?? []).map((row) => row.outboxId);
     expect(idsA.length).toBeGreaterThan(0);

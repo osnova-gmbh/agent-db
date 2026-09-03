@@ -784,3 +784,8 @@ UPDATE core.component_versions
    SET version = '000068__scheduler_security_hardening',
        recorded_at = now()
  WHERE component = 'schema';
+
+UPDATE core.component_versions
+   SET version = '55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd',
+       recorded_at = now()
+ WHERE component = 'openapi';

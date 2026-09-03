@@ -84,7 +84,7 @@ describe('contract generation', () => {
         expect.objectContaining({
           name: 'provider',
           in: 'path',
-          schema: expect.objectContaining({ pattern: expect.stringMatching(/^\^/ ) }),
+          schema: expect.objectContaining({ pattern: expect.stringMatching(/^\^/) }),
         }),
       ]),
     );

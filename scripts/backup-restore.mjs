@@ -290,9 +290,7 @@ export async function backupObjectStore(config) {
     );
     for (const item of page.Contents ?? []) {
       if (!item.Key) continue;
-      const got = await client.send(
-        new GetObjectCommand({ Bucket: config.bucket, Key: item.Key }),
-      );
+      const got = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: item.Key }));
       const bytes = await readBody(got.Body);
       objects.push({
         key: item.Key,
@@ -345,8 +343,7 @@ export async function publishArtifactBytesToObjectStore(config, artifacts) {
   try {
     for (const artifact of artifacts) {
       const bytes = Buffer.from(artifact.bytes);
-      const sha256 =
-        artifact.sha256 ?? createHash('sha256').update(bytes).digest('hex');
+      const sha256 = artifact.sha256 ?? createHash('sha256').update(bytes).digest('hex');
       if (artifact.sha256) {
         const actual = createHash('sha256').update(bytes).digest('hex');
         if (actual !== artifact.sha256) {

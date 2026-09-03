@@ -15,10 +15,7 @@ export function secretValue(env: NodeJS.ProcessEnv, envVar: string): string {
   return value;
 }
 
-function applyCommonRuntimeEnv(
-  merged: NodeJS.ProcessEnv,
-  config: AgentDbDeploymentConfig,
-): void {
+function applyCommonRuntimeEnv(merged: NodeJS.ProcessEnv, config: AgentDbDeploymentConfig): void {
   merged['AGENTDB_DEPLOYMENT_MODE'] = config.mode;
   merged['AGENTDB_PG_HOST'] = config.core.host;
   merged['POSTGRES_HOST_PORT'] = String(config.core.port);

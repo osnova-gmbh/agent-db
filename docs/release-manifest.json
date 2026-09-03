@@ -66,15 +66,16 @@
       "000064__m5_schema_version",
       "000065__authentication_context_lookup",
       "000066__attempt_credential_lookup",
-      "000067__coordinator_scheduler_commands"
+      "000067__coordinator_scheduler_commands",
+      "000068__scheduler_security_hardening"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000067__coordinator_scheduler_commands",
+    "schema": "000068__scheduler_security_hardening",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "8988ef14d1f823556d6eac095897a73228e4ede51363020361882e5d59bd47db",
+    "openapi": "55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -133,7 +134,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "39b6c1b98214cb31ff876e39c703a389f6953dd0db0d1b2e965f8712ff97f43a",
-    "python": "3a4655aad6848daac7fd85fff2bc3b0f104988ee6c0b000fc498c6a4dc8d3be7"
+    "typescript": "1b95e9d08c64af5c7fb13368a6d885c9e3f40fc8a7d10e4b392ee7cce6796724",
+    "python": "db3a2b9ff96d5eda2eaf93784754d2acbb7c76c5aea8fb283df204525121f584"
   }
 }

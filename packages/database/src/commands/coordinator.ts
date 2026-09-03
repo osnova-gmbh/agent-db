@@ -11,11 +11,7 @@ import {
   expireStaleWorkAttempts,
   readRecoveryMode,
 } from './coordinator-maintenance.js';
-import {
-  claimMaintenance,
-  failMaintenance,
-  finishMaintenance,
-} from './maintenance-claim.js';
+import { claimMaintenance, failMaintenance, finishMaintenance } from './maintenance-claim.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import type { SqlClient } from '../sql.js';

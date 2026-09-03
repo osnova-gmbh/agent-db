@@ -138,6 +138,7 @@ describe('production queue install and catalog audit', () => {
         '000065__authentication_context_lookup',
         '000066__attempt_credential_lookup',
         '000067__coordinator_scheduler_commands',
+        '000068__scheduler_security_hardening',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
