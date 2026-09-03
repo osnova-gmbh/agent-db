@@ -57,7 +57,8 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
   const coordinator: Coordinator = {
     kind: 'agentdb-coordinator',
     running: false,
-    publishPending: () => publishPendingOutbox(options.commands, options.queue, options.telemetry),
+    publishPending: () =>
+      publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
     dispatchPending: () => dispatchPendingActions(options.commands, providers, options.telemetry),
     reconcilePending: () => reconcilePendingActions(options.commands, providers, options.telemetry),
     reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),

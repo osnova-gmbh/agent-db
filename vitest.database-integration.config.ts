@@ -18,6 +18,7 @@ export default defineConfig({
       'tests/workspace/m5-restart-recovery.test.ts',
       'tests/workspace/m5-recovery-freeze.test.ts',
       'tests/workspace/coordinator-safety.test.ts',
+      'tests/workspace/coordinator-scheduler-security.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/runtime-pools-pg17.test.ts',
       'tests/workspace/principal-directory.integration.test.ts',

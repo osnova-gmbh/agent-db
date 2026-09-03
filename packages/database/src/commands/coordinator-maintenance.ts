@@ -31,5 +31,8 @@ export async function readRecoveryMode(client: SqlClient): Promise<string> {
     client,
     `SELECT core.cmd_read_recovery_mode()`,
   );
-  return row?.cmd_read_recovery_mode ?? 'active';
+  if (!row?.cmd_read_recovery_mode) {
+    throw new Error('recovery state missing');
+  }
+  return row.cmd_read_recovery_mode;
 }

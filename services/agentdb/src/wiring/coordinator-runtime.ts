@@ -66,7 +66,9 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       });
       await probes.listen();
       coordinator = createCoordinator({
-        commands: createCoordinatorCommandPort(pools.core as Pool),
+        commands: createCoordinatorCommandPort(pools.core as Pool, {
+          instanceId: `coordinator-${process.pid}`,
+        }),
         queue: queue.createCoordinatorQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
         telemetry: telemetryRuntime.telemetry,

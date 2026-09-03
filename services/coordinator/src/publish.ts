@@ -9,10 +9,11 @@ export async function publishPendingOutbox(
   commands: CoordinatorCommandPort,
   queue: CoordinatorQueuePort,
   telemetry?: TelemetryPort,
+  instanceId = 'coordinator',
 ): Promise<number> {
   const claimed = (await commands.execute({
     name: 'coordinator.outbox.claim',
-    input: { limit: 20 },
+    input: { limit: 20, claimedBy: instanceId },
     fence: 'outbox',
   })) as Array<Record<string, unknown>>;
   if (process.env['AGENTDB_FAILPOINT'] === 'after_outbox_claim') {

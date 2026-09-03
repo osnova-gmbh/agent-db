@@ -1,9 +1,27 @@
+import { Buffer } from 'node:buffer';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createBoundedScheduler,
   DEFAULT_SCHEDULER_FAMILIES,
   createProviderRegistry,
 } from '../../services/coordinator/src/main.ts';
+
+function maintenanceStub(
+  handler: (command: { name: string; input: Record<string, unknown> }) => unknown,
+) {
+  return vi.fn(async (command: { name: string; input: Record<string, unknown> }) => {
+    if (command.name === 'coordinator.maintenance.claim') {
+      return { claimId: 'claim-1', generation: 1, token: Buffer.alloc(32), renewed: false };
+    }
+    if (
+      command.name === 'coordinator.maintenance.finish' ||
+      command.name === 'coordinator.maintenance.fail'
+    ) {
+      return {};
+    }
+    return handler(command);
+  });
+}
 
 describe('bounded coordinator scheduler', () => {
   it('covers every coordinator maintenance family', () => {
@@ -24,7 +42,7 @@ describe('bounded coordinator scheduler', () => {
   it('skips dispatch families while recovery freeze applies', async () => {
     const commands = {
       capability: 'coordinator-command' as const,
-      execute: vi.fn(async (command) => {
+      execute: maintenanceStub(async (command) => {
         if (command.name === 'coordinator.recovery.mode') return 'freeze';
         throw new Error(`unexpected ${command.name}`);
       }),
@@ -58,7 +76,7 @@ describe('bounded coordinator scheduler', () => {
     const recorded: unknown[] = [];
     const commands = {
       capability: 'coordinator-command' as const,
-      execute: vi.fn(async (command) => {
+      execute: maintenanceStub(async (command) => {
         if (command.name === 'coordinator.recovery.mode') return 'active';
         if (command.name === 'coordinator.actions.claim') {
           return [
@@ -107,7 +125,7 @@ describe('bounded coordinator scheduler', () => {
     });
     const commands = {
       capability: 'coordinator-command' as const,
-      execute: vi.fn(async (command) => {
+      execute: maintenanceStub(async (command) => {
         if (command.name === 'coordinator.recovery.mode') return 'active';
         if (command.name === 'coordinator.outbox.claim') {
           return [{ outboxId: 'o1', generation: 1, payload: { queueName: 'q', jobId: 'j1' } }];
@@ -146,6 +164,9 @@ describe('bounded coordinator scheduler', () => {
         name: 'coordinator.outbox.finish',
         input: { outboxId: 'o1', generation: 1 },
       }),
+    );
+    expect(commands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.maintenance.finish' }),
     );
   });
 });

@@ -163,6 +163,7 @@ describe('core migration runner', () => {
         '000065__authentication_context_lookup',
         '000066__attempt_credential_lookup',
         '000067__coordinator_scheduler_commands',
+        '000068__scheduler_security_hardening',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -184,7 +185,7 @@ describe('core migration runner', () => {
         'openapi=da95dfd17fd93e485e56e1fa0f223314307d9baf271fc8bb8fa259740f735217',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000067__coordinator_scheduler_commands',
+        'schema=000068__scheduler_security_hardening',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

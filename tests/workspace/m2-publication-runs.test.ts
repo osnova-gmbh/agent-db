@@ -56,6 +56,14 @@ describe('M2 publication, query, run, and worker claim', () => {
     database: 'agentdb',
     max: 8,
   });
+  const coordinatorPool = new pg.Pool({
+    host: '127.0.0.1',
+    port,
+    user: 'agentdb_coordinator',
+    password: CANARY,
+    database: 'agentdb',
+    max: 8,
+  });
   const inspect = new pg.Pool({
     host: '127.0.0.1',
     port,
@@ -79,7 +87,7 @@ describe('M2 publication, query, run, and worker claim', () => {
   const base = `http://127.0.0.1:${adminPort}`;
   const queue = adapters.createCoordinatorQueue();
   const coordinator = createCoordinator({
-    commands: createCoordinatorCommandPort(pool),
+    commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: 'agentdb-m2-http' }),
     queue,
     artifacts: {
       capability: 'coordinator-artifact-retention',
@@ -119,6 +127,7 @@ describe('M2 publication, query, run, and worker claim', () => {
     await adapters.stop().catch(() => undefined);
     await server.close().catch(() => undefined);
     await pool.end().catch(() => undefined);
+    await coordinatorPool.end().catch(() => undefined);
     await inspect.end().catch(() => undefined);
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);

@@ -103,6 +103,14 @@ export async function startM3Stack(options: {
     database: 'agentdb',
     max: 8,
   });
+  const coordinatorPool = new pg.Pool({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_coordinator',
+    password: canary,
+    database: 'agentdb',
+    max: 8,
+  });
   const inspect = new pg.Pool({
     host: '127.0.0.1',
     port: options.port,
@@ -112,6 +120,7 @@ export async function startM3Stack(options: {
     max: 2,
   });
   pool.on('error', () => undefined);
+  coordinatorPool.on('error', () => undefined);
   inspect.on('error', () => undefined);
   const adapters = createPgBossAdapters({
     host: '127.0.0.1',
@@ -145,7 +154,7 @@ export async function startM3Stack(options: {
   });
   const base = `http://127.0.0.1:${options.adminPort}`;
   const coordinator = createCoordinator({
-    commands: createCoordinatorCommandPort(pool),
+    commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: options.project }),
     queue: adapters.createCoordinatorQueue(),
     artifacts: {
       capability: 'coordinator-artifact-retention',
@@ -272,6 +281,7 @@ export async function startM3Stack(options: {
       await adapters.stop().catch(() => undefined);
       await server.close().catch(() => undefined);
       await pool.end().catch(() => undefined);
+      await coordinatorPool.end().catch(() => undefined);
       await inspect.end().catch(() => undefined);
       await composeReset({ paths, env }).catch(() => undefined);
     },
