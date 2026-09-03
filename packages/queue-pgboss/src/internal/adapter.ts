@@ -3,7 +3,7 @@ import type { PgBossAdapterFactories, PgBossConnection } from '../types.js';
 import { definePgBossAdapterFactories } from '../types.js';
 
 function createBoss(connection: PgBossConnection): PgBoss {
-  return new PgBoss({
+  const boss = new PgBoss({
     ...connection,
     schema: 'pgboss',
     migrate: false,
@@ -11,6 +11,8 @@ function createBoss(connection: PgBossConnection): PgBoss {
     supervise: false,
     schedule: false,
   });
+  boss.on('error', () => undefined);
+  return boss;
 }
 
 function asPayload(value: unknown): object {

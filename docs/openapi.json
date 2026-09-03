@@ -1,0 +1,2845 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AgentDb API",
+    "version": "0.1.0",
+    "description": "Generated from @agentdb/contracts HTTP operation catalog."
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "HealthResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "getReady",
+        "tags": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "ReadyResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "getVersion",
+        "tags": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "VersionResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/tenants": {
+      "post": {
+        "operationId": "createTenant",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "TenantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/tenants/{tenantId}/activate": {
+      "post": {
+        "operationId": "activateTenant",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "TenantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateTenantRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/tenants/{tenantId}/suspend": {
+      "post": {
+        "operationId": "suspendTenant",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "TenantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateTenantRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/principals/resolve": {
+      "post": {
+        "operationId": "resolvePrincipal",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "PrincipalResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrincipalResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolvePrincipalRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/memberships": {
+      "post": {
+        "operationId": "createMembership",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "MembershipResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMembershipRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/publishers": {
+      "post": {
+        "operationId": "createPublisher",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "PublisherResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublisherResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePublisherRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/agent-definitions": {
+      "post": {
+        "operationId": "createDefinition",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "DefinitionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDefinitionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/agent-definitions/{definitionId}/versions": {
+      "post": {
+        "operationId": "createVersion",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "VersionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/installations": {
+      "post": {
+        "operationId": "createInstallation",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "InstallationResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstallationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/pools": {
+      "post": {
+        "operationId": "createPool",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "PoolResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePoolRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/pools/{poolId}/workers": {
+      "post": {
+        "operationId": "createPoolWorker",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "PoolWorkerResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolWorkerResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePoolWorkerRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/deployments": {
+      "post": {
+        "operationId": "createDeployment",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "201": {
+            "description": "DeploymentResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeploymentRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queries": {
+      "post": {
+        "operationId": "acceptQuery",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "202": {
+            "description": "QueryAccepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryAccepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptQueryRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}": {
+      "get": {
+        "operationId": "getRun",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "RunResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}/events": {
+      "get": {
+        "operationId": "getRunEvents",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}/result": {
+      "get": {
+        "operationId": "getRunResult",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "RunResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}/cancel": {
+      "post": {
+        "operationId": "cancelRun",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "RunResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRunRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}/grants": {
+      "post": {
+        "operationId": "grantRunAccess",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "RunGrantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunGrantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantRunAccessRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{runId}/grants/{grantId}/revoke": {
+      "post": {
+        "operationId": "revokeRunGrant",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "RunGrantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunGrantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/claims": {
+      "post": {
+        "operationId": "claimWork",
+        "tags": [
+          "poolWorker"
+        ],
+        "responses": {
+          "201": {
+            "description": "ClaimResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimWorkRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/attempts/{attemptId}/heartbeat": {
+      "post": {
+        "operationId": "heartbeatAttempt",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "AttemptResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerAttemptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/attempts/{attemptId}/park": {
+      "post": {
+        "operationId": "parkAttempt",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "AttemptResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerAttemptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/attempts/{attemptId}/complete": {
+      "post": {
+        "operationId": "completeAttempt",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "AttemptResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteAttemptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/attempts/{attemptId}/fail": {
+      "post": {
+        "operationId": "failAttempt",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "AttemptResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerAttemptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/attempts/{attemptId}/executions": {
+      "post": {
+        "operationId": "startExecution",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "201": {
+            "description": "ExecutionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerAttemptRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/executions/{executionId}/evidence": {
+      "post": {
+        "operationId": "recordEvidence",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "EvidenceResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/executions/{executionId}/finish": {
+      "post": {
+        "operationId": "finishExecution",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "200": {
+            "description": "ExecutionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishExecutionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases": {
+      "post": {
+        "operationId": "createCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaseRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}": {
+      "get": {
+        "operationId": "getCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/timeline": {
+      "get": {
+        "operationId": "getCaseTimeline",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/transitions": {
+      "post": {
+        "operationId": "transitionCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionCaseRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/complete": {
+      "post": {
+        "operationId": "completeCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/cancel": {
+      "post": {
+        "operationId": "cancelCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/reopen": {
+      "post": {
+        "operationId": "reopenCase",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "CaseResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/participants": {
+      "post": {
+        "operationId": "mutateParticipant",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "ParticipantResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MutateParticipantRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/tasks": {
+      "post": {
+        "operationId": "createTask",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "TaskResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaskRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{taskId}/transitions": {
+      "post": {
+        "operationId": "transitionTask",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "TaskResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionTaskRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{taskId}/assignments": {
+      "post": {
+        "operationId": "assignTask",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "TaskResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTaskRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{taskId}/dependencies": {
+      "post": {
+        "operationId": "addTaskDependency",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "TaskResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTaskDependencyRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/waits": {
+      "post": {
+        "operationId": "createWait",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "WaitResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWaitRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/waits/{waitId}/satisfy": {
+      "post": {
+        "operationId": "satisfyWait",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "WaitResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/waits/{waitId}/cancel": {
+      "post": {
+        "operationId": "cancelWait",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "WaitResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cases/{caseId}/attention": {
+      "post": {
+        "operationId": "requestAttention",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "AttentionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAttentionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/attention/{attentionId}/resolve": {
+      "post": {
+        "operationId": "resolveAttention",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "AttentionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-uploads": {
+      "post": {
+        "operationId": "allocateArtifactUpload",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "UploadResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocateArtifactUploadRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-uploads/{uploadId}/finalize": {
+      "post": {
+        "operationId": "finalizeArtifactUpload",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ArtifactResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalizeArtifactUploadRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{artifactId}": {
+      "get": {
+        "operationId": "getArtifact",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ArtifactResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{artifactId}/content": {
+      "get": {
+        "operationId": "getArtifactContent",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ArtifactContent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/context-items": {
+      "post": {
+        "operationId": "createContextItem",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "ContextItemResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextItemResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContextItemRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/context-manifests": {
+      "post": {
+        "operationId": "createContextManifest",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "ContextManifestResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextManifestResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContextManifestRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/context-manifests/{manifestId}/compile": {
+      "post": {
+        "operationId": "compileContextManifest",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ContextSnapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextSnapshot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions": {
+      "post": {
+        "operationId": "prepareAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareActionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}": {
+      "get": {
+        "operationId": "getAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}/approve": {
+      "post": {
+        "operationId": "approveAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}/reject": {
+      "post": {
+        "operationId": "rejectAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}/cancel": {
+      "post": {
+        "operationId": "cancelAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}/request-reconciliation": {
+      "post": {
+        "operationId": "requestActionReconciliation",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/actions/{actionId}/compensate": {
+      "post": {
+        "operationId": "compensateAction",
+        "tags": [
+          "client"
+        ],
+        "responses": {
+          "201": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedVersionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/provider-callbacks/{provider}": {
+      "post": {
+        "operationId": "providerCallback",
+        "tags": [
+          "providerCallback"
+        ],
+        "responses": {
+          "200": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderCallbackRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/worker/executions/{executionId}/actions": {
+      "post": {
+        "operationId": "workerPrepareAction",
+        "tags": [
+          "attempt"
+        ],
+        "responses": {
+          "201": {
+            "description": "ActionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerPrepareActionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/recovery/unfreeze": {
+      "post": {
+        "operationId": "unfreezeRecovery",
+        "tags": [
+          "platformAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "RecoveryResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryResource"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentDbError": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadyResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "dispatchFrozen": {
+            "type": "boolean"
+          }
+        }
+      },
+      "VersionResponse": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "product": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "api": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "openapi": {
+            "type": "string"
+          },
+          "sdk": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateTenantRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "TenantResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ActivateTenantRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ResolvePrincipalRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "PrincipalResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateMembershipRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "MembershipResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreatePublisherRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "PublisherResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateDefinitionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "DefinitionResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateVersionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "VersionResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateInstallationRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "InstallationResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreatePoolRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "PoolResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreatePoolWorkerRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "PoolWorkerResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateDeploymentRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "DeploymentResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AcceptQueryRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "QueryAccepted": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "RunResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "EventPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "RunResult": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CancelRunRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "GrantRunAccessRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "RunGrantResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ClaimWorkRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ClaimResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "WorkerAttemptRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AttemptResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CompleteAttemptRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ExecutionResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "EvidenceRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "EvidenceResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "FinishExecutionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateCaseRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CaseResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "TransitionCaseRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ExpectedVersionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "MutateParticipantRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ParticipantResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateTaskRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "TaskResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "TransitionTaskRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AssignTaskRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AddTaskDependencyRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateWaitRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "WaitResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "RequestAttentionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AttentionResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "AllocateArtifactUploadRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "UploadResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "FinalizeArtifactUploadRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ArtifactResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ArtifactContent": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateContextItemRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ContextItemResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "CreateContextManifestRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ContextManifestResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ContextSnapshot": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "PrepareActionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ActionResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "ProviderCallbackRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "WorkerPrepareActionRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      },
+      "RecoveryResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {}
+      }
+    }
+  }
+}

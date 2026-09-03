@@ -105,6 +105,15 @@ export interface EventEnvelope<TPayload = unknown> {
   occurredAt: import('./ids.js').IsoTimestamp;
   payload: TPayload;
 }
+export {
+  HTTP_OPERATIONS,
+  PRODUCT_VERSION,
+  API_VERSION,
+  SDK_SURFACE,
+  SCHEMA_SURFACE,
+  QUEUE_SURFACE,
+  type HttpOperation,
+} from './catalog.js';
 export interface ArtifactDescriptor {
   handle: string;
   sha256: string;

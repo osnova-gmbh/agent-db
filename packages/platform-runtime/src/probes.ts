@@ -112,14 +112,24 @@ export function createProbeServer(options: {
           Promise.all([
             options.pools.core.query('SELECT 1'),
             assertComponentCompatibility(options.pools.core),
+            options.pools.core.query(
+              "SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'",
+            ),
           ]),
           readinessTimeoutMs,
         ),
         withTimeout(options.pools.queue.query('SELECT 1'), readinessTimeoutMs),
       ]);
       const ready = checks.every((check) => check.status === 'fulfilled');
+      let dispatchFrozen = process.env['AGENTDB_RECOVERY_MODE'] === 'freeze';
+      const coreCheck = checks[0];
+      if (coreCheck && coreCheck.status === 'fulfilled') {
+        const recovery = coreCheck.value[2] as { rows: Array<{ mode: string }> };
+        dispatchFrozen = recovery.rows[0]?.mode === 'freeze';
+      }
       sendJson(request.method, response, ready ? 200 : 503, {
         status: ready ? 'ready' : 'unavailable',
+        dispatchFrozen,
       });
       return;
     }

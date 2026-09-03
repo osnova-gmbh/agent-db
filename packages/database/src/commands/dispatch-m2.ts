@@ -18,6 +18,7 @@ import {
   recordEvidence,
   startExecution,
 } from './worker.js';
+import { assertRecoveryActive } from './recovery.js';
 import type { SqlClient } from '../sql.js';
 
 function text(record: Record<string, unknown>, key: string): string {
@@ -115,7 +116,7 @@ export function dispatchM2Command(
       const taskId = optionalText(input, 'taskId');
       if (caseId) query.caseId = caseId;
       if (taskId) query.taskId = taskId;
-      return acceptQuery(client, query);
+      return assertRecoveryActive(client).then(() => acceptQuery(client, query));
     }
     case 'runs.cancel':
       return cancelRun(client, {
@@ -146,7 +147,7 @@ export function dispatchM2Command(
       };
       const dispatchId = optionalText(input, 'dispatchId');
       if (dispatchId) claim.dispatchId = dispatchId;
-      return claimWork(client, claim);
+      return assertRecoveryActive(client).then(() => claimWork(client, claim));
     }
     case 'worker.heartbeat':
       return heartbeatAttempt(client, {

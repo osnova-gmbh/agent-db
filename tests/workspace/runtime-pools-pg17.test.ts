@@ -232,7 +232,7 @@ describe('runtime pools on PostgreSQL 17', () => {
           const probePort = service.name === 'api' ? 15501 : 15502;
           const ready = await fetch(`http://127.0.0.1:${probePort}/ready`);
           expect(ready.status).toBe(200);
-          expect(await ready.json()).toEqual({ status: 'ready' });
+          expect(await ready.json()).toEqual({ status: 'ready', dispatchFrozen: false });
           const version = await fetch(`http://127.0.0.1:${probePort}/version`);
           expect(version.status).toBe(200);
           expect(await version.json()).toEqual(RELEASE_MANIFEST.components);
@@ -317,7 +317,10 @@ describe('runtime pools on PostgreSQL 17', () => {
         await composeStopService('postgres', { paths, env });
 
         const unavailable = await waitForProbeStatus('http://127.0.0.1:15501/ready', 503);
-        expect(await unavailable.json()).toEqual({ status: 'unavailable' });
+        expect(await unavailable.json()).toEqual({
+          status: 'unavailable',
+          dispatchFrozen: false,
+        });
         expect((await fetch('http://127.0.0.1:15501/health')).status).toBe(200);
         expect(resilient.exitCode).toBeNull();
 

@@ -16,6 +16,7 @@ import {
 import { publishPendingOutbox } from './publish.js';
 import type { ActionProviderAdapter } from './provider.js';
 import { dispatchPendingActions, reconcilePendingActions } from './actions.js';
+import { reconcileQueueDispatches } from './reconcile.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -33,6 +34,7 @@ export interface Coordinator {
   publishPending(): Promise<number>;
   dispatchPending(): Promise<number>;
   reconcilePending(): Promise<number>;
+  reconcileQueue(): Promise<number>;
   cleanupOrphans(): Promise<number>;
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -46,6 +48,7 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
     publishPending: () => publishPendingOutbox(options.commands, options.queue),
     dispatchPending: () => dispatchPendingActions(options.commands, options.provider),
     reconcilePending: () => reconcilePendingActions(options.commands, options.provider),
+    reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),
     async cleanupOrphans() {
       const claimed = (await options.commands.execute({
         name: 'coordinator.artifacts.claim_orphans',

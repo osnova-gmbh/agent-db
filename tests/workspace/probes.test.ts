@@ -68,7 +68,7 @@ describe('HTTP probes', () => {
 
       const ready = await fetch(`http://127.0.0.1:${port}/ready`);
       expect(ready.status).toBe(200);
-      expect(await ready.json()).toEqual({ status: 'ready' });
+      expect(await ready.json()).toEqual({ status: 'ready', dispatchFrozen: false });
       expect(core.query).toHaveBeenCalledWith('SELECT 1');
       expect(core.query).toHaveBeenCalledWith(
         'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
@@ -138,7 +138,7 @@ describe('HTTP probes', () => {
       try {
         const response = await fetch(`http://127.0.0.1:${port}/ready`);
         expect(response.status).toBe(503);
-        expect(await response.json()).toEqual({ status: 'unavailable' });
+        expect(await response.json()).toEqual({ status: 'unavailable', dispatchFrozen: false });
       } finally {
         await probes.close();
       }
@@ -158,7 +158,7 @@ describe('HTTP probes', () => {
     try {
       const unavailable = await fetch(`http://127.0.0.1:${port}/ready`);
       expect(unavailable.status).toBe(503);
-      expect(await unavailable.text()).toBe('{"status":"unavailable"}');
+      expect(await unavailable.text()).toBe('{"status":"unavailable","dispatchFrozen":false}');
       expect(queue.query).toHaveBeenCalledOnce();
       expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
     } finally {
@@ -202,7 +202,7 @@ describe('HTTP probes', () => {
     });
     await probes.listen();
     const request = fetch(`http://127.0.0.1:${port}/ready`);
-    await vi.waitFor(() => expect(core.query).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(core.query).toHaveBeenCalledTimes(3));
 
     const started = Date.now();
     await probes.close();

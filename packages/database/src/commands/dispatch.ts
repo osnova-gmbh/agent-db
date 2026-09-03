@@ -8,6 +8,7 @@ import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
+import { readRecoveryMode } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
@@ -163,6 +164,10 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'runs.result') return getRunResult(client, text(input, 'runId'));
       if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
       if (query.name === 'cases.timeline') return getCaseTimeline(client, text(input, 'caseId'));
+      if (query.name === 'recovery.status') {
+        const mode = await readRecoveryMode(client);
+        return { mode, dispatchFrozen: mode === 'freeze' };
+      }
       const m4 = await dispatchM4Query(client, query.name, input);
       if (m4) return m4;
       throw new Error('route_not_found');

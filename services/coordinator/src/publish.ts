@@ -10,6 +10,9 @@ export async function publishPendingOutbox(
       input: { limit: 20 },
       fence: 'm2',
     })) as Array<Record<string, unknown>>;
+    if (process.env['AGENTDB_FAILPOINT'] === 'after_outbox_claim') {
+      throw new Error('failpoint');
+    }
     let published = 0;
     for (const row of claimed) {
       const payload = row['payload'] as Record<string, unknown> | undefined;
@@ -18,6 +21,9 @@ export async function publishPendingOutbox(
       const outboxId = typeof row['outboxId'] === 'string' ? row['outboxId'] : '';
       if (!queueName || !jobId || !outboxId) continue;
       await queue.publish({ queue: queueName, jobId, payload });
+      if (process.env['AGENTDB_FAILPOINT'] === 'after_queue_publish') {
+        throw new Error('failpoint');
+      }
       await commands.execute({
         name: 'coordinator.outbox.finish',
         input: { outboxId },

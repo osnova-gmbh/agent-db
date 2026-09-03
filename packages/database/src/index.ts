@@ -31,5 +31,10 @@ export {
 } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
 export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
+export {
+  assertRecoveryActive,
+  enterRecoveryFreeze,
+  readRecoveryMode,
+} from './commands/recovery.js';
 export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';

@@ -7,6 +7,7 @@ import {
   recordActionResult,
 } from './action-dispatch.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
+import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import type { SqlClient } from '../sql.js';
 
 export function createCoordinatorCommandPort(client: SqlClient): CoordinatorCommandPort {
@@ -54,6 +55,33 @@ export function createCoordinatorCommandPort(client: SqlClient): CoordinatorComm
       }
       if (command.name === 'coordinator.artifacts.claim_orphans') {
         return claimOrphanArtifacts(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.dispatches.list') {
+        return listPendingDispatches(client);
+      }
+      if (command.name === 'coordinator.dispatches.observe') {
+        return observeDispatchJobs(
+          client,
+          String(input['dispatchId']),
+          Number(input['liveJobCount'] ?? 0),
+        );
+      }
+      if (command.name === 'coordinator.dispatches.replace') {
+        return replaceDispatch(client, String(input['dispatchId']));
+      }
+      if (command.name === 'coordinator.dispatches.job_counts') {
+        try {
+          const result = await client.query<{ jobId: string; liveJobCount: number }>(
+            `SELECT COALESCE(j.singletonkey, '') AS "jobId", count(*)::int AS "liveJobCount"
+               FROM pgboss.job j
+              WHERE j.name = 'agentdb.work'
+                AND j.state IN ('created', 'active', 'retry')
+              GROUP BY j.singletonkey`,
+          );
+          return result.rows;
+        } catch {
+          return [];
+        }
       }
       throw new Error('route_not_found');
     },
