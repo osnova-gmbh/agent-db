@@ -7583,7 +7583,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/AgentDbId"
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "minLength": 2,
+              "maxLength": 63
             }
           },
           {
@@ -7615,7 +7618,10 @@
           "in": "path",
           "required": true,
           "schema": {
-            "$ref": "#/components/schemas/AgentDbId"
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "minLength": 2,
+            "maxLength": 63
           }
         }
       ]

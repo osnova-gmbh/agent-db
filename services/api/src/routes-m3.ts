@@ -15,6 +15,13 @@ import { HttpCommandError } from './errors.js';
 
 const UUID = '[0-9a-f-]{36}';
 
+function listQueryInput(listQuery?: { limit?: number; after?: string }): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  if (listQuery?.limit !== undefined) input['limit'] = listQuery.limit;
+  if (listQuery?.after !== undefined) input['after'] = listQuery.after;
+  return input;
+}
+
 type CommandFn = (
   name: string,
   input: object,
@@ -32,6 +39,7 @@ export async function dispatchM3Http(
   body: unknown,
   command: CommandFn,
   query: QueryFn,
+  listQuery?: { limit?: number; after?: string },
 ): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'POST' && path === '/v1/cases') {
     return command('cases.create', parseCreateCaseRequest(body), 201);
@@ -39,7 +47,9 @@ export async function dispatchM3Http(
   const caseGet = new RegExp(`^/v1/cases/(${UUID})$`).exec(path);
   if (method === 'GET' && caseGet) return query('cases.get', { caseId: caseGet[1] });
   const timeline = new RegExp(`^/v1/cases/(${UUID})/timeline$`).exec(path);
-  if (method === 'GET' && timeline) return query('cases.timeline', { caseId: timeline[1] });
+  if (method === 'GET' && timeline) {
+    return query('cases.timeline', { caseId: timeline[1], ...listQueryInput(listQuery) });
+  }
   const transition = new RegExp(`^/v1/cases/(${UUID})/transitions$`).exec(path);
   if (method === 'POST' && transition) {
     return command(

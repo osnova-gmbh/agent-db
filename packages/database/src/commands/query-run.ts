@@ -45,11 +45,12 @@ export async function getRun(client: SqlClient, runId: string): Promise<Record<s
 export async function getRunEvents(
   client: SqlClient,
   runId: string,
+  pagination?: { limit?: number; after?: string },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_get_run_events: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_get_run_events($1::uuid)`,
-    [runId],
+    `SELECT core.cmd_get_run_events($1::uuid, $2, $3)`,
+    [runId, pagination?.limit ?? null, pagination?.after ?? null],
   );
   return row?.cmd_get_run_events ?? {};
 }

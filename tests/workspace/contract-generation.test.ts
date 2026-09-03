@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +22,16 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 function sha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function runPythonProbe(name: string, script: string): string {
+  const path = join(repoRoot, `.tmp-${name}.py`);
+  writeFileSync(path, script, 'utf8');
+  try {
+    return execSync(`python ${path}`, { cwd: repoRoot, encoding: 'utf8' });
+  } finally {
+    unlinkSync(path);
+  }
 }
 
 describe('contract generation', () => {
@@ -71,8 +81,18 @@ describe('contract generation', () => {
     expect(openapi.paths['/v1/provider-callbacks/{provider}'].post.parameters).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: 'X-AgentDb-Timestamp', in: 'header', required: true }),
+        expect.objectContaining({
+          name: 'provider',
+          in: 'path',
+          schema: expect.objectContaining({ pattern: expect.stringMatching(/^\^/ ) }),
+        }),
       ]),
     );
+    expect(
+      openapi.paths['/v1/provider-callbacks/{provider}'].post.parameters?.find(
+        (param: { name?: string; schema?: { format?: string } }) => param.name === 'provider',
+      )?.schema?.format,
+    ).not.toBe('uuid');
   });
 
   it('preserves typed SDK surface and AgentDbClientError semantics', async () => {
@@ -134,7 +154,9 @@ describe('contract generation', () => {
   it('generates importable Python client with AgentDbError semantics', () => {
     const generated = readFileSync(join(repoRoot, 'clients/python/agentdb/generated.py'), 'utf8');
     expect(generated).toContain('class AgentDbClient');
-    expect(generated).toContain('class AgentDbError');
+    expect(generated).toContain('class AgentDbError(Exception)');
+    expect(generated).not.toMatch(/^@dataclass\(frozen=True\)\nclass AgentDbError:/m);
+    expect(generated).toContain('def _decode(');
     execSync(
       'python -m py_compile clients/python/agentdb/generated.py clients/python/agentdb/__init__.py',
       {
@@ -143,10 +165,75 @@ describe('contract generation', () => {
       },
     );
     const probe = execSync(
-      `python -c "import sys; sys.path.insert(0, 'clients/python'); from agentdb import AgentDbClient, AgentDbError; print(AgentDbError.__name__)"`,
+      `python -c "import sys; sys.path.insert(0, 'clients/python'); from agentdb import AgentDbClient, AgentDbError; print(AgentDbError.__name__, issubclass(AgentDbError, Exception))"`,
       { cwd: repoRoot, encoding: 'utf8' },
     );
-    expect(probe.trim()).toBe('AgentDbError');
+    expect(probe.trim()).toBe('AgentDbError True');
+    const errorProbe = runPythonProbe(
+      'agentdb-error',
+      `import json
+import sys
+from io import BytesIO
+from urllib.error import HTTPError
+
+sys.path.insert(0, 'clients/python')
+import agentdb.generated as generated
+from agentdb import AgentDbClient, AgentDbError, AgentDbRequestOptions
+
+client = AgentDbClient('http://127.0.0.1:9')
+payload = json.dumps({
+    'code': 'not_found',
+    'message': 'missing',
+    'correlationId': '00000000-0000-4000-8000-000000000000',
+    'retryable': False,
+    'details': {},
+}).encode()
+
+def fail(*args, **kwargs):
+    raise HTTPError('http://127.0.0.1:9/v1/admin/tenants', 404, 'missing', {}, BytesIO(payload))
+
+generated.urlopen = fail
+exc = None
+try:
+    client.createTenant(
+        {'slug': 'acme', 'displayName': 'Acme'},
+        AgentDbRequestOptions(bearer_token='t', idempotency_key='k'),
+    )
+except AgentDbError as err:
+    exc = err
+print(type(exc).__name__, exc.code if exc else None)
+`,
+    );
+    expect(errorProbe.trim()).toBe('AgentDbError not_found');
+    const typedProbe = runPythonProbe(
+      'agentdb-typed',
+      `import json
+import sys
+
+sys.path.insert(0, 'clients/python')
+import agentdb.generated as generated
+from agentdb import AgentDbClient
+
+client = AgentDbClient('http://127.0.0.1:9')
+
+class FakeResp:
+    def __init__(self, payload):
+        self._payload = payload.encode('utf-8')
+    def read(self):
+        return self._payload
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+
+generated.urlopen = lambda *a, **k: FakeResp(
+    json.dumps({'status': 'alive', 'service': 'api'})
+)
+result = client.getHealth()
+print(type(result).__name__, result.status, result.service)
+`,
+    );
+    expect(typedProbe.trim()).toBe('HealthResponse alive api');
   });
 
   it('passes drift checks across OpenAPI, SDK, Python, and release manifest', async () => {

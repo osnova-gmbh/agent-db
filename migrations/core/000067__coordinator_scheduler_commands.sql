@@ -335,6 +335,148 @@ ALTER FUNCTION core.cmd_read_recovery_mode() OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.cmd_read_recovery_mode() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.cmd_read_recovery_mode() TO agentdb_api, agentdb_coordinator;
 
+DROP FUNCTION IF EXISTS core.cmd_get_run_events(uuid);
+DROP FUNCTION IF EXISTS core.cmd_get_case_timeline(uuid);
+
+CREATE OR REPLACE FUNCTION core.cmd_get_run_events(
+  p_run_id uuid,
+  p_limit integer DEFAULT NULL,
+  p_after text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_tenant uuid;
+  v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 4096), 1), 4096);
+  v_after_pos bigint;
+  v_items jsonb;
+  v_cursor bigint;
+  v_fetched integer;
+BEGIN
+  PERFORM core.require_scope('tenant');
+  v_tenant := core.require_run_permission(p_run_id, 'run.events');
+  IF p_after IS NOT NULL AND p_after <> '' THEN
+    BEGIN
+      v_after_pos := p_after::bigint;
+    EXCEPTION
+      WHEN others THEN
+        PERFORM core.fail_closed('validation_failed', 'after');
+    END;
+    IF v_after_pos < 0 THEN
+      PERFORM core.fail_closed('validation_failed', 'after');
+    END IF;
+  END IF;
+  SELECT COALESCE(jsonb_agg(row_payload ORDER BY position), '[]'::jsonb),
+         COUNT(*)
+    INTO v_items, v_fetched
+    FROM (
+      SELECT jsonb_build_object(
+               'eventId', e.event_id,
+               'typeKey', e.type_key,
+               'occurredAt', e.occurred_at,
+               'payload', e.payload,
+               'position', en.position
+             ) AS row_payload,
+             en.position
+        FROM core.event_stream_entries en
+        JOIN core.events e ON e.event_id = en.event_id
+       WHERE en.stream_id = p_run_id
+         AND en.tenant_id = v_tenant
+         AND (v_after_pos IS NULL OR en.position > v_after_pos)
+       ORDER BY en.position
+       LIMIT v_limit + 1
+    ) page;
+  IF v_fetched > v_limit THEN
+    SELECT COALESCE(jsonb_agg(elem ORDER BY ord), '[]'::jsonb),
+           MAX((elem->>'position')::bigint)
+      INTO v_items, v_cursor
+      FROM jsonb_array_elements(v_items) WITH ORDINALITY AS t(elem, ord)
+     WHERE ord <= v_limit;
+    RETURN jsonb_build_object('items', v_items, 'after', v_cursor::text);
+  END IF;
+  RETURN jsonb_build_object('items', COALESCE(v_items, '[]'::jsonb));
+END;
+$$;
+ALTER FUNCTION core.cmd_get_run_events(uuid, integer, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_get_run_events(uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_get_run_events(uuid, integer, text)
+  TO agentdb_api, agentdb_coordinator;
+
+CREATE OR REPLACE FUNCTION core.cmd_get_case_timeline(
+  p_case_id uuid,
+  p_limit integer DEFAULT NULL,
+  p_after text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 4096), 1), 4096);
+  v_after_pos bigint;
+  v_items jsonb;
+  v_cursor bigint;
+  v_fetched integer;
+BEGIN
+  PERFORM core.require_scope('tenant');
+  PERFORM core.require_case_participant(p_case_id);
+  IF p_after IS NOT NULL AND p_after <> '' THEN
+    BEGIN
+      v_after_pos := p_after::bigint;
+    EXCEPTION
+      WHEN others THEN
+        PERFORM core.fail_closed('validation_failed', 'after');
+    END;
+    IF v_after_pos < 0 THEN
+      PERFORM core.fail_closed('validation_failed', 'after');
+    END IF;
+  END IF;
+  SELECT COALESCE(jsonb_agg(row_payload ORDER BY position), '[]'::jsonb),
+         COUNT(*)
+    INTO v_items, v_fetched
+    FROM (
+      SELECT jsonb_build_object(
+               'eventId', e.event_id,
+               'typeKey', e.type_key,
+               'payload', e.payload,
+               'position', se.position
+             ) AS row_payload,
+             se.position
+        FROM core.event_stream_entries se
+        JOIN core.events e ON e.tenant_id = se.tenant_id AND e.event_id = se.event_id
+       WHERE se.tenant_id = core.current_tenant_id()
+         AND se.stream_id = p_case_id
+         AND (v_after_pos IS NULL OR se.position > v_after_pos)
+       ORDER BY se.position
+       LIMIT v_limit + 1
+    ) page;
+  IF v_fetched > v_limit THEN
+    SELECT COALESCE(jsonb_agg(elem ORDER BY ord), '[]'::jsonb),
+           MAX((elem->>'position')::bigint)
+      INTO v_items, v_cursor
+      FROM jsonb_array_elements(v_items) WITH ORDINALITY AS t(elem, ord)
+     WHERE ord <= v_limit;
+    RETURN jsonb_build_object(
+      'caseId', p_case_id,
+      'items', v_items,
+      'after', v_cursor::text
+    );
+  END IF;
+  RETURN jsonb_build_object(
+    'caseId', p_case_id,
+    'items', COALESCE(v_items, '[]'::jsonb)
+  );
+END;
+$$;
+ALTER FUNCTION core.cmd_get_case_timeline(uuid, integer, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_get_case_timeline(uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_get_case_timeline(uuid, integer, text)
+  TO agentdb_api, agentdb_coordinator;
+
 UPDATE core.component_versions
    SET version = '000067__coordinator_scheduler_commands',
        recorded_at = now()

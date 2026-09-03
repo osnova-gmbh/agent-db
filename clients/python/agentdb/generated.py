@@ -77,15 +77,6 @@ class AddTaskDependencyRequest:
 
 
 @dataclass(frozen=True)
-class AgentDbError:
-    code: 'authentication_required' | 'permission_denied' | 'tenant_scope_violation' | 'not_found' | 'version_conflict' | 'idempotency_conflict' | 'stale_attempt' | 'invalid_transition' | 'policy_denied' | 'approval_required' | 'validation_failed' | 'route_not_found' | 'ambiguous_route' | 'completion_requirements_unmet' | 'action_reconciliation_required' | 'capability_not_installed'
-    message: str
-    correlationId: str
-    retryable: bool
-    details: dict[str, Any]
-
-
-@dataclass(frozen=True)
 class AllocateArtifactUploadRequest:
     mediaType: str
     classification: 'public' | 'internal' | 'confidential' | 'restricted'
@@ -656,6 +647,113 @@ class WorkerPrepareActionRequest:
     caseId: str | None = None
 
 
+_DATACLASS_BY_NAME: dict[str, type] = {
+    'AcceptQueryRequest': AcceptQueryRequest,
+    'ActionResource': ActionResource,
+    'ActivateTenantRequest': ActivateTenantRequest,
+    'AddTaskDependencyRequest': AddTaskDependencyRequest,
+    'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
+    'ArtifactContent': ArtifactContent,
+    'ArtifactResource': ArtifactResource,
+    'ArtifactUploadContentResult': ArtifactUploadContentResult,
+    'AssignTaskRequest': AssignTaskRequest,
+    'AttemptResource': AttemptResource,
+    'AttentionResource': AttentionResource,
+    'CancelRunRequest': CancelRunRequest,
+    'CaseResource': CaseResource,
+    'CheckpointResource': CheckpointResource,
+    'ClaimResource': ClaimResource,
+    'ClaimWorkRequest': ClaimWorkRequest,
+    'CompensateActionRequest': CompensateActionRequest,
+    'CompleteAttemptRequest': CompleteAttemptRequest,
+    'ContextItemResource': ContextItemResource,
+    'ContextManifestResource': ContextManifestResource,
+    'ContextSnapshot': ContextSnapshot,
+    'CreateCaseRequest': CreateCaseRequest,
+    'CreateCheckpointRequest': CreateCheckpointRequest,
+    'CreateContextItemRequest': CreateContextItemRequest,
+    'CreateContextManifestRequest': CreateContextManifestRequest,
+    'CreateDefinitionRequest': CreateDefinitionRequest,
+    'CreateDeploymentRequest': CreateDeploymentRequest,
+    'CreateInstallationRequest': CreateInstallationRequest,
+    'CreateMembershipRequest': CreateMembershipRequest,
+    'CreatePoolRequest': CreatePoolRequest,
+    'CreatePoolWorkerRequest': CreatePoolWorkerRequest,
+    'CreatePublisherRequest': CreatePublisherRequest,
+    'CreateTaskRequest': CreateTaskRequest,
+    'CreateTenantRequest': CreateTenantRequest,
+    'CreateVersionRequest': CreateVersionRequest,
+    'CreateWaitRequest': CreateWaitRequest,
+    'DefinitionResource': DefinitionResource,
+    'DeploymentResource': DeploymentResource,
+    'EventPage': EventPage,
+    'EvidenceRequest': EvidenceRequest,
+    'EvidenceResource': EvidenceResource,
+    'ExecutionResource': ExecutionResource,
+    'ExpectedVersionRequest': ExpectedVersionRequest,
+    'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
+    'FinishExecutionRequest': FinishExecutionRequest,
+    'GrantRunAccessRequest': GrantRunAccessRequest,
+    'HealthResponse': HealthResponse,
+    'InstallationResource': InstallationResource,
+    'MembershipResource': MembershipResource,
+    'MutateParticipantRequest': MutateParticipantRequest,
+    'ParticipantResource': ParticipantResource,
+    'PoolResource': PoolResource,
+    'PoolWorkerResource': PoolWorkerResource,
+    'PrepareActionRequest': PrepareActionRequest,
+    'PrincipalResource': PrincipalResource,
+    'ProviderCallbackRequest': ProviderCallbackRequest,
+    'PublisherResource': PublisherResource,
+    'QueryAccepted': QueryAccepted,
+    'ReadyResponse': ReadyResponse,
+    'RecoveryResource': RecoveryResource,
+    'RequestAttentionRequest': RequestAttentionRequest,
+    'ResolvePrincipalRequest': ResolvePrincipalRequest,
+    'ResumedTaskResource': ResumedTaskResource,
+    'RunGrantResource': RunGrantResource,
+    'RunResource': RunResource,
+    'RunResult': RunResult,
+    'TaskResource': TaskResource,
+    'TenantResource': TenantResource,
+    'TransitionCaseRequest': TransitionCaseRequest,
+    'TransitionTaskRequest': TransitionTaskRequest,
+    'UploadResource': UploadResource,
+    'VersionResource': VersionResource,
+    'VersionResponse': VersionResponse,
+    'WaitResource': WaitResource,
+    'WorkerAttemptRequest': WorkerAttemptRequest,
+    'WorkerPrepareActionRequest': WorkerPrepareActionRequest,
+}
+
+
+def _decode(value: Any, type_name: str) -> Any:
+    if value is None:
+        return None
+    cls = _DATACLASS_BY_NAME.get(type_name)
+    if cls is None:
+        return value
+    if not isinstance(value, dict):
+        return value
+    decoded: dict[str, Any] = {}
+    for key, field_type in cls.__annotations__.items():
+        if key not in value:
+            continue
+        raw = value[key]
+        inner = field_type.replace(' | None', '')
+        if inner.startswith('list['):
+            item_type = inner[5:-1]
+            if isinstance(raw, list):
+                decoded[key] = [_decode(item, item_type) for item in raw]
+            else:
+                decoded[key] = raw
+        elif inner in _DATACLASS_BY_NAME:
+            decoded[key] = _decode(raw, inner)
+        else:
+            decoded[key] = raw
+    return cls(**decoded)
+
+
 class AgentDbClient:
     def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip('/')
@@ -743,55 +841,55 @@ class AgentDbClient:
             ) from error
 
     def getHealth(self) -> HealthResponse:
-        return self._request('GET', "/health", None, 'public', None)
+        return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')
 
     def getReady(self) -> ReadyResponse:
-        return self._request('GET', "/ready", None, 'public', None)
+        return _decode(self._request('GET', "/ready", None, 'public', None), 'ReadyResponse')
 
     def getVersion(self) -> VersionResponse:
-        return self._request('GET', "/version", None, 'public', None)
+        return _decode(self._request('GET', "/version", None, 'public', None), 'VersionResponse')
 
     def createTenant(self, body: CreateTenantRequest, options: AgentDbRequestOptions | None = None) -> TenantResource:
-        return self._request('POST', "/v1/admin/tenants", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/tenants", body, 'platformAdmin', options), 'TenantResource')
 
     def activateTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantResource:
-        return self._request('POST', self._path("/v1/admin/tenants/{tenantId}/activate", tenantId=tenantId), body, 'platformAdmin', options)
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/activate", tenantId=tenantId), body, 'platformAdmin', options), 'TenantResource')
 
     def suspendTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantResource:
-        return self._request('POST', self._path("/v1/admin/tenants/{tenantId}/suspend", tenantId=tenantId), body, 'platformAdmin', options)
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/suspend", tenantId=tenantId), body, 'platformAdmin', options), 'TenantResource')
 
     def resolvePrincipal(self, body: ResolvePrincipalRequest, options: AgentDbRequestOptions | None = None) -> PrincipalResource:
-        return self._request('POST', "/v1/admin/principals/resolve", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/principals/resolve", body, 'platformAdmin', options), 'PrincipalResource')
 
     def createMembership(self, body: CreateMembershipRequest, options: AgentDbRequestOptions | None = None) -> MembershipResource:
-        return self._request('POST', "/v1/admin/memberships", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/memberships", body, 'platformAdmin', options), 'MembershipResource')
 
     def createPublisher(self, body: CreatePublisherRequest, options: AgentDbRequestOptions | None = None) -> PublisherResource:
-        return self._request('POST', "/v1/admin/publishers", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/publishers", body, 'platformAdmin', options), 'PublisherResource')
 
     def createDefinition(self, body: CreateDefinitionRequest, options: AgentDbRequestOptions | None = None) -> DefinitionResource:
-        return self._request('POST', "/v1/admin/agent-definitions", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/agent-definitions", body, 'platformAdmin', options), 'DefinitionResource')
 
     def createVersion(self, body: CreateVersionRequest, definitionId: str, options: AgentDbRequestOptions | None = None) -> VersionResource:
-        return self._request('POST', self._path("/v1/admin/agent-definitions/{definitionId}/versions", definitionId=definitionId), body, 'platformAdmin', options)
+        return _decode(self._request('POST', self._path("/v1/admin/agent-definitions/{definitionId}/versions", definitionId=definitionId), body, 'platformAdmin', options), 'VersionResource')
 
     def createInstallation(self, body: CreateInstallationRequest, options: AgentDbRequestOptions | None = None) -> InstallationResource:
-        return self._request('POST', "/v1/admin/installations", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/installations", body, 'platformAdmin', options), 'InstallationResource')
 
     def createPool(self, body: CreatePoolRequest, options: AgentDbRequestOptions | None = None) -> PoolResource:
-        return self._request('POST', "/v1/admin/pools", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/pools", body, 'platformAdmin', options), 'PoolResource')
 
     def createPoolWorker(self, body: CreatePoolWorkerRequest, poolId: str, options: AgentDbRequestOptions | None = None) -> PoolWorkerResource:
-        return self._request('POST', self._path("/v1/admin/pools/{poolId}/workers", poolId=poolId), body, 'platformAdmin', options)
+        return _decode(self._request('POST', self._path("/v1/admin/pools/{poolId}/workers", poolId=poolId), body, 'platformAdmin', options), 'PoolWorkerResource')
 
     def createDeployment(self, body: CreateDeploymentRequest, options: AgentDbRequestOptions | None = None) -> DeploymentResource:
-        return self._request('POST', "/v1/admin/deployments", body, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/deployments", body, 'platformAdmin', options), 'DeploymentResource')
 
     def acceptQuery(self, body: AcceptQueryRequest, options: AgentDbRequestOptions | None = None) -> QueryAccepted:
-        return self._request('POST', "/v1/queries", body, 'client', options)
+        return _decode(self._request('POST', "/v1/queries", body, 'client', options), 'QueryAccepted')
 
     def getRun(self, runId: str, options: AgentDbRequestOptions | None = None) -> RunResource:
-        return self._request('GET', self._path("/v1/runs/{runId}", runId=runId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/runs/{runId}", runId=runId), None, 'client', options), 'RunResource')
 
     def getRunEvents(self, runId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
         params: dict[str, str] = {}
@@ -799,52 +897,52 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
-        return self._request('GET', self._path("/v1/runs/{runId}/events", runId=runId), None, 'client', options, params=params)
+        return _decode(self._request('GET', self._path("/v1/runs/{runId}/events", runId=runId), None, 'client', options, params=params), 'EventPage')
 
     def getRunResult(self, runId: str, options: AgentDbRequestOptions | None = None) -> RunResult:
-        return self._request('GET', self._path("/v1/runs/{runId}/result", runId=runId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/runs/{runId}/result", runId=runId), None, 'client', options), 'RunResult')
 
     def cancelRun(self, body: CancelRunRequest, runId: str, options: AgentDbRequestOptions | None = None) -> RunResource:
-        return self._request('POST', self._path("/v1/runs/{runId}/cancel", runId=runId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/runs/{runId}/cancel", runId=runId), body, 'client', options), 'RunResource')
 
     def grantRunAccess(self, body: GrantRunAccessRequest, runId: str, options: AgentDbRequestOptions | None = None) -> RunGrantResource:
-        return self._request('POST', self._path("/v1/runs/{runId}/grants", runId=runId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/runs/{runId}/grants", runId=runId), body, 'client', options), 'RunGrantResource')
 
     def revokeRunGrant(self, runId: str, grantId: str, options: AgentDbRequestOptions | None = None) -> RunGrantResource:
-        return self._request('POST', self._path("/v1/runs/{runId}/grants/{grantId}/revoke", runId=runId, grantId=grantId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/runs/{runId}/grants/{grantId}/revoke", runId=runId, grantId=grantId), None, 'client', options), 'RunGrantResource')
 
     def claimWork(self, body: ClaimWorkRequest, options: AgentDbRequestOptions | None = None) -> ClaimResource:
-        return self._request('POST', "/v1/worker/claims", body, 'poolWorker', options)
+        return _decode(self._request('POST', "/v1/worker/claims", body, 'poolWorker', options), 'ClaimResource')
 
     def heartbeatAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def parkAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def failAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/fail", attemptId=attemptId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/fail", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def startExecution(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:
-        return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/executions", attemptId=attemptId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/executions", attemptId=attemptId), body, 'attempt', options), 'ExecutionResource')
 
     def createCheckpoint(self, body: CreateCheckpointRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> CheckpointResource:
-        return self._request('POST', self._path("/v1/worker/executions/{executionId}/checkpoints", executionId=executionId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/checkpoints", executionId=executionId), body, 'attempt', options), 'CheckpointResource')
 
     def recordEvidence(self, body: EvidenceRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> EvidenceResource:
-        return self._request('POST', self._path("/v1/worker/executions/{executionId}/evidence", executionId=executionId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/evidence", executionId=executionId), body, 'attempt', options), 'EvidenceResource')
 
     def finishExecution(self, body: FinishExecutionRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:
-        return self._request('POST', self._path("/v1/worker/executions/{executionId}/finish", executionId=executionId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/finish", executionId=executionId), body, 'attempt', options), 'ExecutionResource')
 
     def createCase(self, body: CreateCaseRequest, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('POST', "/v1/cases", body, 'client', options)
+        return _decode(self._request('POST', "/v1/cases", body, 'client', options), 'CaseResource')
 
     def getCase(self, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('GET', self._path("/v1/cases/{caseId}", caseId=caseId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/cases/{caseId}", caseId=caseId), None, 'client', options), 'CaseResource')
 
     def getCaseTimeline(self, caseId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
         params: dict[str, str] = {}
@@ -852,103 +950,103 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
-        return self._request('GET', self._path("/v1/cases/{caseId}/timeline", caseId=caseId), None, 'client', options, params=params)
+        return _decode(self._request('GET', self._path("/v1/cases/{caseId}/timeline", caseId=caseId), None, 'client', options, params=params), 'EventPage')
 
     def transitionCase(self, body: TransitionCaseRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/transitions", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/transitions", caseId=caseId), body, 'client', options), 'CaseResource')
 
     def completeCase(self, body: ExpectedVersionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/complete", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/complete", caseId=caseId), body, 'client', options), 'CaseResource')
 
     def cancelCase(self, body: ExpectedVersionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/cancel", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/cancel", caseId=caseId), body, 'client', options), 'CaseResource')
 
     def reopenCase(self, body: ExpectedVersionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/reopen", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/reopen", caseId=caseId), body, 'client', options), 'CaseResource')
 
     def mutateParticipant(self, body: MutateParticipantRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> ParticipantResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/participants", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/participants", caseId=caseId), body, 'client', options), 'ParticipantResource')
 
     def createTask(self, body: CreateTaskRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/tasks", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/tasks", caseId=caseId), body, 'client', options), 'TaskResource')
 
     def transitionTask(self, body: TransitionTaskRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
-        return self._request('POST', self._path("/v1/tasks/{taskId}/transitions", taskId=taskId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/transitions", taskId=taskId), body, 'client', options), 'TaskResource')
 
     def assignTask(self, body: AssignTaskRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
-        return self._request('POST', self._path("/v1/tasks/{taskId}/assignments", taskId=taskId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/assignments", taskId=taskId), body, 'client', options), 'TaskResource')
 
     def addTaskDependency(self, body: AddTaskDependencyRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
-        return self._request('POST', self._path("/v1/tasks/{taskId}/dependencies", taskId=taskId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/dependencies", taskId=taskId), body, 'client', options), 'TaskResource')
 
     def resumeTask(self, taskId: str, options: AgentDbRequestOptions | None = None) -> ResumedTaskResource:
-        return self._request('POST', self._path("/v1/tasks/{taskId}/resume", taskId=taskId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/resume", taskId=taskId), None, 'client', options), 'ResumedTaskResource')
 
     def createWait(self, body: CreateWaitRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'client', options), 'WaitResource')
 
     def satisfyWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), None, 'client', options), 'WaitResource')
 
     def cancelWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return self._request('POST', self._path("/v1/waits/{waitId}/cancel", waitId=waitId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/waits/{waitId}/cancel", waitId=waitId), None, 'client', options), 'WaitResource')
 
     def requestAttention(self, body: RequestAttentionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
-        return self._request('POST', self._path("/v1/cases/{caseId}/attention", caseId=caseId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/attention", caseId=caseId), body, 'client', options), 'AttentionResource')
 
     def resolveAttention(self, attentionId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
-        return self._request('POST', self._path("/v1/attention/{attentionId}/resolve", attentionId=attentionId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/attention/{attentionId}/resolve", attentionId=attentionId), None, 'client', options), 'AttentionResource')
 
     def allocateArtifactUpload(self, body: AllocateArtifactUploadRequest, options: AgentDbRequestOptions | None = None) -> UploadResource:
-        return self._request('POST', "/v1/artifact-uploads", body, 'client', options)
+        return _decode(self._request('POST', "/v1/artifact-uploads", body, 'client', options), 'UploadResource')
 
     def putArtifactUploadContent(self, body: bytes, uploadId, options: AgentDbRequestOptions | None = None) -> ArtifactUploadContentResult:
-        return self._request('PUT', self._path("/v1/artifact-uploads/{uploadId}/content", uploadId=uploadId), body, 'client', options, content_type='application/octet-stream')
+        return _decode(self._request('PUT', self._path("/v1/artifact-uploads/{uploadId}/content", uploadId=uploadId), body, 'client', options, content_type='application/octet-stream'), 'ArtifactUploadContentResult')
 
     def finalizeArtifactUpload(self, body: FinalizeArtifactUploadRequest, uploadId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
-        return self._request('POST', self._path("/v1/artifact-uploads/{uploadId}/finalize", uploadId=uploadId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/artifact-uploads/{uploadId}/finalize", uploadId=uploadId), body, 'client', options), 'ArtifactResource')
 
     def getArtifact(self, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
-        return self._request('GET', self._path("/v1/artifacts/{artifactId}", artifactId=artifactId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/artifacts/{artifactId}", artifactId=artifactId), None, 'client', options), 'ArtifactResource')
 
     def getArtifactContent(self, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactContent:
-        return self._request('GET', self._path("/v1/artifacts/{artifactId}/content", artifactId=artifactId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/artifacts/{artifactId}/content", artifactId=artifactId), None, 'client', options), 'ArtifactContent')
 
     def createContextItem(self, body: CreateContextItemRequest, options: AgentDbRequestOptions | None = None) -> ContextItemResource:
-        return self._request('POST', "/v1/context-items", body, 'client', options)
+        return _decode(self._request('POST', "/v1/context-items", body, 'client', options), 'ContextItemResource')
 
     def createContextManifest(self, body: CreateContextManifestRequest, options: AgentDbRequestOptions | None = None) -> ContextManifestResource:
-        return self._request('POST', "/v1/context-manifests", body, 'client', options)
+        return _decode(self._request('POST', "/v1/context-manifests", body, 'client', options), 'ContextManifestResource')
 
     def compileContextManifest(self, manifestId: str, options: AgentDbRequestOptions | None = None) -> ContextSnapshot:
-        return self._request('POST', self._path("/v1/context-manifests/{manifestId}/compile", manifestId=manifestId), None, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/context-manifests/{manifestId}/compile", manifestId=manifestId), None, 'client', options), 'ContextSnapshot')
 
     def prepareAction(self, body: PrepareActionRequest, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', "/v1/actions", body, 'client', options)
+        return _decode(self._request('POST', "/v1/actions", body, 'client', options), 'ActionResource')
 
     def getAction(self, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('GET', self._path("/v1/actions/{actionId}", actionId=actionId), None, 'client', options)
+        return _decode(self._request('GET', self._path("/v1/actions/{actionId}", actionId=actionId), None, 'client', options), 'ActionResource')
 
     def approveAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/actions/{actionId}/approve", actionId=actionId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/actions/{actionId}/approve", actionId=actionId), body, 'client', options), 'ActionResource')
 
     def rejectAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/actions/{actionId}/reject", actionId=actionId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/actions/{actionId}/reject", actionId=actionId), body, 'client', options), 'ActionResource')
 
     def cancelAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/actions/{actionId}/cancel", actionId=actionId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/actions/{actionId}/cancel", actionId=actionId), body, 'client', options), 'ActionResource')
 
     def requestActionReconciliation(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/actions/{actionId}/request-reconciliation", actionId=actionId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/actions/{actionId}/request-reconciliation", actionId=actionId), body, 'client', options), 'ActionResource')
 
     def compensateAction(self, body: CompensateActionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/actions/{actionId}/compensate", actionId=actionId), body, 'client', options)
+        return _decode(self._request('POST', self._path("/v1/actions/{actionId}/compensate", actionId=actionId), body, 'client', options), 'ActionResource')
 
     def providerCallback(self, body: ProviderCallbackRequest, provider: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/provider-callbacks/{provider}", provider=provider), body, 'providerCallback', options)
+        return _decode(self._request('POST', self._path("/v1/provider-callbacks/{provider}", provider=provider), body, 'providerCallback', options), 'ActionResource')
 
     def workerPrepareAction(self, body: WorkerPrepareActionRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return self._request('POST', self._path("/v1/worker/executions/{executionId}/actions", executionId=executionId), body, 'attempt', options)
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/actions", executionId=executionId), body, 'attempt', options), 'ActionResource')
 
     def unfreezeRecovery(self, options: AgentDbRequestOptions | None = None) -> RecoveryResource:
-        return self._request('POST', "/v1/admin/recovery/unfreeze", None, 'platformAdmin', options)
+        return _decode(self._request('POST', "/v1/admin/recovery/unfreeze", None, 'platformAdmin', options), 'RecoveryResource')

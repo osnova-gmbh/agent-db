@@ -41,7 +41,7 @@ export function operationParameters(operation) {
     name,
     in: 'path',
     required: true,
-    schema: { $ref: '#/components/schemas/AgentDbId' },
+    schema: pathParamSchema(name),
   }));
   if (requiresIdempotencyKey(operation)) {
     parameters.push({
@@ -129,3 +129,15 @@ export const AGENTDB_ID_SCHEMA = {
   minLength: 36,
   maxLength: 36,
 };
+
+export const PROVIDER_SLUG_SCHEMA = {
+  type: 'string',
+  pattern: '^[a-z][a-z0-9-]{1,62}$',
+  minLength: 2,
+  maxLength: 63,
+};
+
+export function pathParamSchema(name) {
+  if (name === 'provider') return PROVIDER_SLUG_SCHEMA;
+  return { $ref: '#/components/schemas/AgentDbId' };
+}

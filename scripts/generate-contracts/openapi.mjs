@@ -4,6 +4,7 @@ import {
   isPaginated,
   OPENAPI_SECURITY_SCHEMES,
   operationParameters,
+  pathParamSchema,
   securityForAuth,
 } from './operation-rules.mjs';
 
@@ -96,7 +97,7 @@ export function buildOpenApiDocument({ catalog, schemaRegistry, catalogSchemaNam
             name,
             in: 'path',
             required: true,
-            schema: { $ref: '#/components/schemas/AgentDbId' },
+            schema: pathParamSchema(name),
           },
         ];
       }

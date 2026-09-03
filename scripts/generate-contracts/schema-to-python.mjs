@@ -36,6 +36,7 @@ function schemaToPyType(schema, registry, stack = new Set()) {
 
 export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
   return schemaNames
+    .filter((name) => name !== 'AgentDbError')
     .sort()
     .map((name) => {
       const schema = schemaRegistry[name];
@@ -56,6 +57,47 @@ export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
       return `${name} = ${schemaToPyType(schema, schemaRegistry)}`;
     })
     .join('\n\n');
+}
+
+export function buildPythonDecodeBlock(schemaRegistry, schemaNames) {
+  const dataclassNames = schemaNames
+    .filter((name) => name !== 'AgentDbError')
+    .filter((name) => {
+      const schema = schemaRegistry[name];
+      return schema.type === 'object' && schema.properties;
+    })
+    .sort();
+  return `_DATACLASS_BY_NAME: dict[str, type] = {
+${dataclassNames.map((name) => `    '${name}': ${name},`).join('\n')}
+}
+
+
+def _decode(value: Any, type_name: str) -> Any:
+    if value is None:
+        return None
+    cls = _DATACLASS_BY_NAME.get(type_name)
+    if cls is None:
+        return value
+    if not isinstance(value, dict):
+        return value
+    decoded: dict[str, Any] = {}
+    for key, field_type in cls.__annotations__.items():
+        if key not in value:
+            continue
+        raw = value[key]
+        inner = field_type.replace(' | None', '')
+        if inner.startswith('list['):
+            item_type = inner[5:-1]
+            if isinstance(raw, list):
+                decoded[key] = [_decode(item, item_type) for item in raw]
+            else:
+                decoded[key] = raw
+        elif inner in _DATACLASS_BY_NAME:
+            decoded[key] = _decode(raw, inner)
+        else:
+            decoded[key] = raw
+    return cls(**decoded)
+`;
 }
 
 export function pythonMethodSignature(operation) {
@@ -85,7 +127,7 @@ export function buildPythonMethod(operation) {
     const args = ['self', 'body: bytes', ...pathParams];
     if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
     return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:
-        return self._request('${operation.method}', ${pathExpr}, body, '${operation.auth}', ${operation.auth === 'public' ? 'None' : 'options'}, content_type='application/octet-stream')`;
+        return _decode(self._request('${operation.method}', ${pathExpr}, body, '${operation.auth}', ${operation.auth === 'public' ? 'None' : 'options'}, content_type='application/octet-stream'), '${operation.response}')`;
   }
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');
@@ -102,8 +144,8 @@ export function buildPythonMethod(operation) {
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
-        return self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params)`
-      : `        return self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg})`;
+        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
+      : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
   const baseArgs = [];
   if (operation.request) baseArgs.push('body');
   baseArgs.push(...pathParams);

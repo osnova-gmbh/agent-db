@@ -74,7 +74,7 @@ export const RELEASE_MANIFEST = {
     schema: '000067__coordinator_scheduler_commands',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'da95dfd17fd93e485e56e1fa0f223314307d9baf271fc8bb8fa259740f735217',
+    openapi: '8041bde4841c1ea6ecb7ce61324c6abf142749bb585227aac20011cee19ff52f',
     sdk: '1/0.1.0',
   },
   api: {
@@ -134,6 +134,6 @@ export const RELEASE_MANIFEST = {
   },
   generatedClients: {
     typescript: '39b6c1b98214cb31ff876e39c703a389f6953dd0db0d1b2e965f8712ff97f43a',
-    python: '6595ed2a2de23f5768cac5eadbf00bfaab42deb7f7ff68e1703b7ca607f87e2b',
+    python: '3a4655aad6848daac7fd85fff2bc3b0f104988ee6c0b000fc498c6a4dc8d3be7',
   },
 } as const;

@@ -28,6 +28,33 @@ function text(record: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function optionalLimit(record: Record<string, unknown>): number | undefined {
+  const value = record['limit'];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 4096) {
+    throw new Error('validation_failed');
+  }
+  return value;
+}
+
+function optionalAfter(record: Record<string, unknown>): string | undefined {
+  const value = record['after'];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.length === 0 || value.length > 512) {
+    throw new Error('validation_failed');
+  }
+  return value;
+}
+
+function listPagination(input: Record<string, unknown>): { limit?: number; after?: string } {
+  const pagination: { limit?: number; after?: string } = {};
+  const limit = optionalLimit(input);
+  const after = optionalAfter(input);
+  if (limit !== undefined) pagination.limit = limit;
+  if (after !== undefined) pagination.after = after;
+  return pagination;
+}
+
 export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
   return {
     capability: 'api-core-command',
@@ -160,10 +187,14 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
         return { items: result.rows };
       }
       if (query.name === 'runs.get') return getRun(client, text(input, 'runId'));
-      if (query.name === 'runs.events') return getRunEvents(client, text(input, 'runId'));
+      if (query.name === 'runs.events') {
+        return getRunEvents(client, text(input, 'runId'), listPagination(input));
+      }
       if (query.name === 'runs.result') return getRunResult(client, text(input, 'runId'));
       if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
-      if (query.name === 'cases.timeline') return getCaseTimeline(client, text(input, 'caseId'));
+      if (query.name === 'cases.timeline') {
+        return getCaseTimeline(client, text(input, 'caseId'), listPagination(input));
+      }
       if (query.name === 'recovery.status') {
         const mode = await readRecoveryMode(client);
         return { mode, dispatchFrozen: mode === 'freeze' };

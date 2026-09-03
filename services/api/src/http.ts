@@ -52,6 +52,26 @@ function header(request: IncomingMessage, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+export function parseListQuery(url: URL): { limit?: number; after?: string } {
+  const listQuery: { limit?: number; after?: string } = {};
+  const limitRaw = url.searchParams.get('limit');
+  if (limitRaw !== null) {
+    const limit = Number(limitRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 4096) {
+      throw new HttpCommandError('validation_failed', 'limit');
+    }
+    listQuery.limit = limit;
+  }
+  const after = url.searchParams.get('after');
+  if (after !== null) {
+    if (after.length === 0 || after.length > 512) {
+      throw new HttpCommandError('validation_failed', 'after');
+    }
+    listQuery.after = after;
+  }
+  return listQuery;
+}
+
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
   auth: HttpAuthPorts;
@@ -134,7 +154,11 @@ export function createAdminHttpServer(options: {
             throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
           }
         }
-        return dispatchHttp(method, path, identity, idempotencyKey, body, scope);
+        const listQuery =
+          method === 'GET' && (path.endsWith('/events') || path.endsWith('/timeline'))
+            ? parseListQuery(url)
+            : undefined;
+        return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);
       });
       if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(path)) {
         const record = result.body as Record<string, unknown>;
