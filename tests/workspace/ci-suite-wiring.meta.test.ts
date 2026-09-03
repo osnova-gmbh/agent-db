@@ -53,11 +53,18 @@ describe('verification and CI wiring contract', () => {
 
   it('wires canonical execution tiers and architecture gating into CI', async () => {
     const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
-    const suites = ['unit', 'contract', 'architecture', 'postgres', 'object-store', 'stack'];
-    for (const suite of suites) {
-      expect(ci).toContain(`name: ${suite}`);
-      expect(ci).toContain(`pnpm test:${suite}`);
-      expect(ci).toContain(`- ${suite}`);
+    const suites = [
+      { project: 'unit', check: 'unit' },
+      { project: 'contract', check: 'contract' },
+      { project: 'architecture', check: 'architecture' },
+      { project: 'postgres', check: 'database-integration' },
+      { project: 'object-store', check: 'object-store' },
+      { project: 'stack', check: 'end-to-end' },
+    ];
+    for (const { project, check } of suites) {
+      expect(ci).toContain(`name: ${check}`);
+      expect(ci).toContain(`pnpm test:${project}`);
+      expect(ci).toContain(`- ${check}`);
     }
     expect(ci).toContain('name: backup-restore');
     expect(ci).toContain('recovery-freeze-backup.postgres.test.ts');
