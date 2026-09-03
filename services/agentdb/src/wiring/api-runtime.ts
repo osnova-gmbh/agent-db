@@ -4,7 +4,11 @@ import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
 } from '@agentdb/artifact-store';
-import { createApiRequestUnitOfWork, createPrincipalMembershipDirectory } from '@agentdb/database';
+import {
+  createApiRequestUnitOfWork,
+  createPrincipalMembershipDirectory,
+  createAttemptCredentialVerifier,
+} from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createStructuredLogger } from '@agentdb/observability';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
@@ -92,6 +96,7 @@ export function buildApiRuntime(
   const auth = {
     requestAuthentication,
     poolWorkerCredential: productionAuth.poolWorkerCredential,
+    attemptCredential: createAttemptCredentialVerifier(pools.core as Pool),
     providerCallbackVerification: productionAuth.providerCallbackVerification,
     providerCallbackPrincipalId,
   };

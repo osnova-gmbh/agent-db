@@ -135,6 +135,8 @@ describe('production queue install and catalog audit', () => {
         '000062__m5_recovery_and_schema_version',
         '000063__m5_unfreeze_and_reconcile',
         '000064__m5_schema_version',
+        '000065__authentication_context_lookup',
+        '000066__attempt_credential_lookup',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

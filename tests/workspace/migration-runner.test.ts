@@ -160,6 +160,8 @@ describe('core migration runner', () => {
         '000062__m5_recovery_and_schema_version',
         '000063__m5_unfreeze_and_reconcile',
         '000064__m5_schema_version',
+        '000065__authentication_context_lookup',
+        '000066__attempt_credential_lookup',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -178,10 +180,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=b5e9d1c310a53c7ecc891539a12c1e9581bc8d83d994ac538f18e3cb45c70b03',
+        'openapi=d566560adaaf372256edabab67f5a89236781a06ce73ee395e6ff9effa6231dd',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000064__m5_schema_version',
+        'schema=000066__attempt_credential_lookup',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

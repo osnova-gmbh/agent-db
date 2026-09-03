@@ -99,15 +99,16 @@ class AgentDbClient:
         auth: str,
         options: AgentDbRequestOptions | None,
         params: dict[str, str] | None = None,
+        content_type: str = 'application/json',
     ) -> Any:
         query = ''
         if params:
             query = '?' + '&'.join(f'{quote(key)}={quote(value)}' for key, value in params.items())
         url = f'{self._base_url}{path}{query}'
-        payload = self._serialize(body)
+        payload = body if content_type != 'application/json' else self._serialize(body)
         headers = self._headers(auth, options)
         if method != 'GET':
-            headers['content-type'] = 'application/json'
+            headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with urlopen(request) as response:

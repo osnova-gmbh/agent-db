@@ -56,3 +56,25 @@ export interface ProviderCallbackVerificationPort {
     correlationId: string;
   }): Promise<VerifiedProviderCallbackContext>;
 }
+
+/** Verified attempt context bound to worker principal, token, and generation. */
+export interface VerifiedAttemptCredentialContext {
+  readonly attemptId: AgentDbId;
+  readonly generation: number;
+  readonly workerPrincipalId: AgentDbId;
+  readonly requestId: AgentDbId;
+  readonly correlationId: AgentDbId;
+}
+
+/** Verifies opaque attempt tokens for worker write routes, including execution-keyed paths. */
+export interface AttemptCredentialPort {
+  readonly capability: 'attempt-credential';
+  verify(input: {
+    workerPrincipalId: AgentDbId;
+    attemptTokenHeader: string | undefined;
+    attemptId?: AgentDbId;
+    executionId?: AgentDbId;
+    requestId: string;
+    correlationId: string;
+  }): Promise<VerifiedAttemptCredentialContext>;
+}

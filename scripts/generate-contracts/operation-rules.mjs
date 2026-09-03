@@ -56,12 +56,20 @@ export function operationParameters(operation) {
     });
   }
   if (operation.auth === 'attempt') {
-    parameters.push({
-      name: 'X-AgentDb-Worker-Request-Id',
-      in: 'header',
-      required: true,
-      schema: { $ref: '#/components/schemas/AgentDbId' },
-    });
+    parameters.push(
+      {
+        name: 'X-AgentDb-Attempt-Token',
+        in: 'header',
+        required: true,
+        schema: { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 },
+      },
+      {
+        name: 'X-AgentDb-Worker-Request-Id',
+        in: 'header',
+        required: false,
+        schema: { $ref: '#/components/schemas/AgentDbId' },
+      },
+    );
   }
   if (operation.auth === 'providerCallback') {
     parameters.push({

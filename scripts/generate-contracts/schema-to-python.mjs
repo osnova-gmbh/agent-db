@@ -75,6 +75,18 @@ function pythonPathFormat(path) {
 }
 
 export function buildPythonMethod(operation) {
+  if (operation.requestContentType === 'application/octet-stream') {
+    const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+    const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');
+    const pathExpr =
+      pathParams.length > 0
+        ? `self._path(${JSON.stringify(pythonPathFormat(operation.path))}${formatArgs ? `, ${formatArgs}` : ''})`
+        : JSON.stringify(operation.path);
+    const args = ['self', 'body: bytes', ...pathParams];
+    if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
+    return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:
+        return self._request('${operation.method}', ${pathExpr}, body, '${operation.auth}', ${operation.auth === 'public' ? 'None' : 'options'}, content_type='application/octet-stream')`;
+  }
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');
   const pathExpr =

@@ -64,15 +64,16 @@
       "000062__m5_recovery_and_schema_version",
       "000063__m5_unfreeze_and_reconcile",
       "000064__m5_schema_version",
-      "000065__authentication_context_lookup"
+      "000065__authentication_context_lookup",
+      "000066__attempt_credential_lookup"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000065__authentication_context_lookup",
+    "schema": "000066__attempt_credential_lookup",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "69259d69986a7dfd7057ab90e4e4d5d94b0aeaffcb3e4958997432d853bdf308",
+    "openapi": "d566560adaaf372256edabab67f5a89236781a06ce73ee395e6ff9effa6231dd",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -131,7 +132,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "e29c4e9717eaa4632387f46908b372c45f2af5ab1aa32256b000ba20b5e162a4",
-    "python": "00c4baab7012762c5fdf657f5f92235c18aec50cd462e67c2c81f74c8f9f567b"
+    "typescript": "3a3797fd3dd2eb1e01638140b388a666a3596dbc170e8925f0f7edc80d2b4398",
+    "python": "0a1f3337cab95436ea841fa4a0807fb1df9b63dfd647158276e677fe2966a2ff"
   }
 }

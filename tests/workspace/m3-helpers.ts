@@ -29,7 +29,13 @@ import {
   composeUp,
 } from '../../scripts/compose.mjs';
 import type { TelemetryPort } from '../../packages/application/src/index.ts';
-import { httpJson, httpPutContent, tenantHeaders, workerHeaders } from './m2-helpers.ts';
+import {
+  httpJson,
+  httpPutContent,
+  tenantHeaders,
+  workerHeaders,
+  attemptWorkerHeaders,
+} from './m2-helpers.ts';
 import { seedPublication } from './m3-seed.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -62,6 +68,7 @@ export async function startM3Stack(options: {
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
+  workerAttempt: (attemptToken: string, key: string) => Record<string, string>;
   stop: () => Promise<void>;
   publishPending: () => Promise<number>;
   reconcileQueue: () => Promise<number>;
@@ -188,6 +195,7 @@ export async function startM3Stack(options: {
     ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
     bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
     worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
+    workerAttempt: (attemptToken, key) => attemptWorkerHeaders(String(attemptToken), key),
     publishPending: () => coordinator.publishPending(),
     reconcileQueue: () => coordinator.reconcileQueue(),
     tenantCommand: (principalId, tenantId, name, input) =>

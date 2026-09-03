@@ -28,14 +28,23 @@ export function tenantHeaders(
 
 export function workerHeaders(
   _issuer: string,
-  subject: string,
+  _subject: string,
   key: string,
+  attemptToken?: string,
 ): Record<string, string> {
-  return {
+  const headers: Record<string, string> = {
     authorization: `Bearer ${process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret'}`,
     'x-agentdb-correlation-id': randomUUID(),
     'idempotency-key': key,
   };
+  if (attemptToken) {
+    headers['x-agentdb-attempt-token'] = attemptToken;
+  }
+  return headers;
+}
+
+export function attemptWorkerHeaders(attemptToken: string, key: string): Record<string, string> {
+  return workerHeaders('', '', key, attemptToken);
 }
 
 export async function httpJson(

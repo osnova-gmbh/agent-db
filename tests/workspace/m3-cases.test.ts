@@ -46,20 +46,21 @@ describe('M3 cases, completion, and tenancy', () => {
       { dispatchId: dispatch.rows[0]?.['dispatch_id'] },
       stack.worker('worker-1', 'm3-19-claim'),
     );
+    const attemptToken = String(claim.body['token']);
     const exec = await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/executions`,
       { generation: claim.body['generation'] },
-      stack.worker('worker-1', 'm3-19-exec'),
+      stack.workerAttempt(attemptToken, 'm3-19-exec'),
     );
     await stack.post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/finish`,
       { generation: claim.body['generation'], lifecycle: 'succeeded' },
-      stack.worker('worker-1', 'm3-19-fin'),
+      stack.workerAttempt(attemptToken, 'm3-19-fin'),
     );
     await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/complete`,
       { generation: claim.body['generation'], resultSha256: RESULT_SHA },
-      stack.worker('worker-1', 'm3-19-done'),
+      stack.workerAttempt(attemptToken, 'm3-19-done'),
     );
     await stack.post(
       `/v1/tasks/${String(task.body['taskId'])}/transitions`,

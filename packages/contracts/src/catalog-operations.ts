@@ -49,6 +49,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/cases/{caseId}/attention","operationId":"requestAttention","response":"AttentionResource","status":201,"auth":"client","request":"RequestAttentionRequest"},
   {"method":"POST","path":"/v1/attention/{attentionId}/resolve","operationId":"resolveAttention","response":"AttentionResource","status":200,"auth":"client","request":"ExpectedVersionRequest"},
   {"method":"POST","path":"/v1/artifact-uploads","operationId":"allocateArtifactUpload","response":"UploadResource","status":201,"auth":"client","request":"AllocateArtifactUploadRequest"},
+  {"method":"PUT","path":"/v1/artifact-uploads/{uploadId}/content","operationId":"putArtifactUploadContent","response":"ArtifactUploadContentResult","status":200,"auth":"client","requestContentType":"application/octet-stream"},
   {"method":"POST","path":"/v1/artifact-uploads/{uploadId}/finalize","operationId":"finalizeArtifactUpload","response":"ArtifactResource","status":200,"auth":"client","request":"FinalizeArtifactUploadRequest"},
   {"method":"GET","path":"/v1/artifacts/{artifactId}","operationId":"getArtifact","response":"ArtifactResource","status":200,"auth":"client"},
   {"method":"GET","path":"/v1/artifacts/{artifactId}/content","operationId":"getArtifactContent","response":"ArtifactContent","status":200,"auth":"client"},

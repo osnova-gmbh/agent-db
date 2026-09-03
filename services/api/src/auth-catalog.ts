@@ -37,9 +37,6 @@ export function resolveHttpAuthClass(
     if (entry.operation.method !== method) continue;
     if (entry.pattern.test(path)) return entry.operation.auth;
   }
-  if (method === 'PUT' && /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/content$/.test(path)) {
-    return 'client';
-  }
   return undefined;
 }
 
@@ -47,6 +44,8 @@ export function extractPathIds(path: string): Record<string, string> {
   const ids: Record<string, string> = {};
   const attempt = /^\/v1\/worker\/attempts\/([0-9a-f-]{36})\//.exec(path);
   if (attempt) ids.attemptId = attempt[1] ?? '';
+  const execution = /^\/v1\/worker\/executions\/([0-9a-f-]{36})\//.exec(path);
+  if (execution) ids.executionId = execution[1] ?? '';
   const upload = /^\/v1\/artifact-uploads\/([0-9a-f-]{36})\//.exec(path);
   if (upload) ids.uploadId = upload[1] ?? '';
   const provider = /^\/v1\/provider-callbacks\/([a-z][a-z0-9_-]{0,63})$/.exec(path);

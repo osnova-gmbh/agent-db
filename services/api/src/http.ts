@@ -7,6 +7,7 @@ import type {
 } from '@agentdb/application';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
+import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
@@ -92,12 +93,11 @@ export function createAdminHttpServer(options: {
       const rawBody =
         method === 'POST' && isProviderCallback ? await readRawBody(request) : undefined;
       const identity = await authenticateHttpRequest(request, path, method, rawBody, options.auth);
-      if (
+      const uploadContent =
         method === 'PUT' &&
-        /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/content$/.test(path) &&
-        identity &&
-        options.artifacts
-      ) {
+        resolveHttpAuthClass(method, path) === 'client' &&
+        /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/content$/.test(path);
+      if (uploadContent && identity && options.artifacts) {
         const uploadId = path.split('/')[3] ?? '';
         const result = await handleArtifactUploadPut({
           uploadId,

@@ -5,7 +5,10 @@ import {
   createTestRequestAuthenticator,
   defaultProviderIdResolver,
 } from '@agentdb/deployment/auth';
-import { createPrincipalMembershipDirectory } from '../../packages/database/src/index.ts';
+import {
+  createPrincipalMembershipDirectory,
+  createAttemptCredentialVerifier,
+} from '../../packages/database/src/index.ts';
 import type { HttpAuthPorts } from '../../services/api/src/auth-edge.ts';
 
 const WORKER_PRINCIPAL = '44444444-4444-4444-4444-444444444444';
@@ -26,6 +29,7 @@ export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
       credential: process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret',
       workerPrincipalId: WORKER_PRINCIPAL,
     }),
+    attemptCredential: createAttemptCredentialVerifier(pool),
     providerCallbackVerification: createProviderCallbackVerifier({
       signingSecret: process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
       replayWindowSeconds: 300,

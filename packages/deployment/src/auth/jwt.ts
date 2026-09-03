@@ -44,9 +44,7 @@ export function decodeJwt(token: string): {
   if (
     parts.some(
       (part) =>
-        part.length > MAX_JWT_SEGMENT_LENGTH ||
-        part.length % 4 === 1 ||
-        !BASE64URL.test(part),
+        part.length > MAX_JWT_SEGMENT_LENGTH || part.length % 4 === 1 || !BASE64URL.test(part),
     )
   ) {
     throw authenticationRequired('malformed jwt');

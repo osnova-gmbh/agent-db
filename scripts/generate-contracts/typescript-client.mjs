@@ -6,6 +6,19 @@ function pathTemplate(template) {
 }
 
 function buildMethod(operation) {
+  if (operation.requestContentType === 'application/octet-stream') {
+    const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+    const args = ['body: Uint8Array | ArrayBuffer | string'];
+    if (pathParams.length > 0) {
+      args.push(`path: { ${pathParams.map((param) => `${param}: string`).join('; ')} }`);
+    }
+    if (operation.auth !== 'public') args.push('options?: AgentDbRequestOptions');
+    const pathExpr =
+      pathParams.length > 0 ? `\`${pathTemplate(operation.path)}\`` : `'${operation.path}'`;
+    return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
+    return this.requestBinary('${operation.method}', ${pathExpr}, body, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
+  }`;
+  }
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   const args = [];
   if (operation.request) args.push(`input: ${operation.request}`);
@@ -148,6 +161,46 @@ export class AgentDbClient {
     }
     if (isAgentDbError(body)) {
       throw new AgentDbClientError(response.status, body);
+    }
+    throw new AgentDbClientError(response.status, {
+      code: 'validation_failed',
+      message: 'unexpected error response',
+      correlationId: '00000000-0000-4000-8000-000000000000',
+      retryable: false,
+      details: {},
+    });
+  }
+
+  async requestBinary<T>(
+    method: string,
+    path: string,
+    body: Uint8Array | ArrayBuffer | string,
+    auth: AgentDbAuthClass,
+    requestOptions?: AgentDbRequestOptions,
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      'content-type': 'application/octet-stream',
+      ...authHeaders(auth, requestOptions),
+    };
+    const payload =
+      typeof body === 'string'
+        ? body
+        : body instanceof Uint8Array
+          ? body
+          : new Uint8Array(body);
+    const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, {
+      method,
+      headers,
+      body: payload,
+    });
+    const text = await response.text();
+    const parsed = text.length > 0 ? (JSON.parse(text) as unknown) : undefined;
+    if (response.status >= 200 && response.status < 300) {
+      return parsed as T;
+    }
+    if (isAgentDbError(parsed)) {
+      throw new AgentDbClientError(response.status, parsed);
     }
     throw new AgentDbClientError(response.status, {
       code: 'validation_failed',

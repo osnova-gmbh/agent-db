@@ -10,6 +10,7 @@ export type AddTaskDependencyRequest = { predecessorTaskId: string };
 export type AllocateArtifactUploadRequest = { mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256?: string; byteLength?: number };
 export type ArtifactContent = { artifactId: string; sha256: string; byteLength?: number; mediaType?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number; content: string };
 export type ArtifactResource = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number };
+export type ArtifactUploadContentResult = { uploadId: string; sha256: string; size: number };
 export type AssignTaskRequest = { principalId: string };
 export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'failed' | 'parked'; alive?: boolean };
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
@@ -70,7 +71,7 @@ export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open'
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000065__authentication_context_lookup'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000066__attempt_credential_lookup'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerAttemptRequest = { generation: number };
 export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
@@ -178,6 +179,46 @@ export class AgentDbClient {
     }
     if (isAgentDbError(body)) {
       throw new AgentDbClientError(response.status, body);
+    }
+    throw new AgentDbClientError(response.status, {
+      code: 'validation_failed',
+      message: 'unexpected error response',
+      correlationId: '00000000-0000-4000-8000-000000000000',
+      retryable: false,
+      details: {},
+    });
+  }
+
+  async requestBinary<T>(
+    method: string,
+    path: string,
+    body: Uint8Array | ArrayBuffer | string,
+    auth: AgentDbAuthClass,
+    requestOptions?: AgentDbRequestOptions,
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      'content-type': 'application/octet-stream',
+      ...authHeaders(auth, requestOptions),
+    };
+    const payload =
+      typeof body === 'string'
+        ? body
+        : body instanceof Uint8Array
+          ? body
+          : new Uint8Array(body);
+    const response = await this.fetchImpl(`${this.options.baseUrl}${path}`, {
+      method,
+      headers,
+      body: payload,
+    });
+    const text = await response.text();
+    const parsed = text.length > 0 ? (JSON.parse(text) as unknown) : undefined;
+    if (response.status >= 200 && response.status < 300) {
+      return parsed as T;
+    }
+    if (isAgentDbError(parsed)) {
+      throw new AgentDbClientError(response.status, parsed);
     }
     throw new AgentDbClientError(response.status, {
       code: 'validation_failed',
@@ -388,6 +429,10 @@ export class AgentDbClient {
 
   async allocateArtifactUpload(input: AllocateArtifactUploadRequest, options?: AgentDbRequestOptions): Promise<UploadResource> {
     return this.request('POST', '/v1/artifact-uploads', input, 'client', options);
+  }
+
+  async putArtifactUploadContent(body: Uint8Array | ArrayBuffer | string, path: { uploadId: string }, options?: AgentDbRequestOptions): Promise<ArtifactUploadContentResult> {
+    return this.requestBinary('PUT', `/v1/artifact-uploads/${encodeURIComponent(path.uploadId)}/content`, body, 'client', options);
   }
 
   async finalizeArtifactUpload(input: FinalizeArtifactUploadRequest, path: { uploadId: string }, options?: AgentDbRequestOptions): Promise<ArtifactResource> {

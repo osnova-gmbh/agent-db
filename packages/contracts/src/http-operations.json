@@ -423,6 +423,15 @@
     "request": "AllocateArtifactUploadRequest"
   },
   {
+    "method": "PUT",
+    "path": "/v1/artifact-uploads/{uploadId}/content",
+    "operationId": "putArtifactUploadContent",
+    "response": "ArtifactUploadContentResult",
+    "status": 200,
+    "auth": "client",
+    "requestContentType": "application/octet-stream"
+  },
+  {
     "method": "POST",
     "path": "/v1/artifact-uploads/{uploadId}/finalize",
     "operationId": "finalizeArtifactUpload",

@@ -2618,9 +2618,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -2741,9 +2752,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -2864,9 +2886,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -2987,9 +3020,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -3110,9 +3154,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -3233,9 +3288,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -3356,9 +3422,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -5581,6 +5658,122 @@
         }
       }
     },
+    "/v1/artifact-uploads/{uploadId}/content": {
+      "put": {
+        "operationId": "putArtifactUploadContent",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ArtifactUploadContentResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactUploadContentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "uploadId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/artifact-uploads/{uploadId}/finalize": {
       "post": {
         "operationId": "finalizeArtifactUpload",
@@ -7301,9 +7494,20 @@
             }
           },
           {
-            "name": "X-AgentDb-Worker-Request-Id",
+            "name": "X-AgentDb-Attempt-Token",
             "in": "header",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
             }
@@ -7822,6 +8026,33 @@
           "byteLength",
           "mediaType",
           "classification"
+        ]
+      },
+      "ArtifactUploadContentResult": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "uploadId",
+          "sha256",
+          "size"
         ]
       },
       "AssignTaskRequest": {
@@ -9955,7 +10186,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000065__authentication_context_lookup"
+            "const": "000066__attempt_credential_lookup"
           },
           "api": {
             "type": "string",

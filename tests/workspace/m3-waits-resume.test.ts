@@ -42,15 +42,16 @@ describe('M3 waits, resume, and replacement', () => {
       { dispatchId: work.rows[0]?.['dispatch_id'] },
       stack.worker('worker-1', 'm3-22-claim'),
     );
+    const attemptToken = String(claim.body['token']);
     const exec = await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/executions`,
       { generation: claim.body['generation'] },
-      stack.worker('worker-1', 'm3-22-exec'),
+      stack.workerAttempt(attemptToken, 'm3-22-exec'),
     );
     const checkpoint = await stack.post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
       { generation: claim.body['generation'], payload: { format: 'agentdb.checkpoint.v1' } },
-      stack.worker('worker-1', 'm3-22-cp'),
+      stack.workerAttempt(attemptToken, 'm3-22-cp'),
     );
     expect(checkpoint.status).toBe(201);
     const dueAt = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
@@ -62,7 +63,7 @@ describe('M3 waits, resume, and replacement', () => {
     const parked = await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/park`,
       { generation: claim.body['generation'] },
-      stack.worker('worker-1', 'm3-22-park'),
+      stack.workerAttempt(attemptToken, 'm3-22-park'),
     );
     expect(parked.status).toBe(200);
     expect(parked.body['waiting']).toBe(true);
@@ -95,7 +96,7 @@ describe('M3 waits, resume, and replacement', () => {
     const stale = await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/heartbeat`,
       { generation: claim.body['generation'] },
-      stack.worker('worker-1', 'm3-22-stale'),
+      stack.workerAttempt(attemptToken, 'm3-22-stale'),
     );
     expect(stale.status).toBe(409);
     const next = await stack.post(
@@ -104,10 +105,11 @@ describe('M3 waits, resume, and replacement', () => {
       stack.worker('worker-2', 'm3-22-replace'),
     );
     expect(next.status).toBe(201);
+    const nextToken = String(next.body['token']);
     const nextExec = await stack.post(
       `/v1/worker/attempts/${String(next.body['attemptId'])}/executions`,
       { generation: next.body['generation'] },
-      stack.worker('worker-2', 'm3-22-rexec'),
+      stack.workerAttempt(nextToken, 'm3-22-rexec'),
     );
     expect(nextExec.status).toBe(201);
     expect(nextExec.body['checkpointId']).toBeTruthy();

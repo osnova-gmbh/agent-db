@@ -117,6 +117,13 @@ class ArtifactResource:
 
 
 @dataclass(frozen=True)
+class ArtifactUploadContentResult:
+    uploadId: str
+    sha256: str
+    size: int
+
+
+@dataclass(frozen=True)
 class AssignTaskRequest:
     principalId: str
 
@@ -584,7 +591,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000065__authentication_context_lookup'
+    schema: '000066__attempt_credential_lookup'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -668,15 +675,16 @@ class AgentDbClient:
         auth: str,
         options: AgentDbRequestOptions | None,
         params: dict[str, str] | None = None,
+        content_type: str = 'application/json',
     ) -> Any:
         query = ''
         if params:
             query = '?' + '&'.join(f'{quote(key)}={quote(value)}' for key, value in params.items())
         url = f'{self._base_url}{path}{query}'
-        payload = self._serialize(body)
+        payload = body if content_type != 'application/json' else self._serialize(body)
         headers = self._headers(auth, options)
         if method != 'GET':
-            headers['content-type'] = 'application/json'
+            headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with urlopen(request) as response:
@@ -856,6 +864,9 @@ class AgentDbClient:
 
     def allocateArtifactUpload(self, body: AllocateArtifactUploadRequest, options: AgentDbRequestOptions | None = None) -> UploadResource:
         return self._request('POST', "/v1/artifact-uploads", body, 'client', options)
+
+    def putArtifactUploadContent(self, body: bytes, uploadId, options: AgentDbRequestOptions | None = None) -> ArtifactUploadContentResult:
+        return self._request('PUT', self._path("/v1/artifact-uploads/{uploadId}/content", uploadId=uploadId), body, 'client', options, content_type='application/octet-stream')
 
     def finalizeArtifactUpload(self, body: FinalizeArtifactUploadRequest, uploadId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
         return self._request('POST', self._path("/v1/artifact-uploads/{uploadId}/finalize", uploadId=uploadId), body, 'client', options)

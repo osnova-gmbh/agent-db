@@ -29,6 +29,7 @@ import {
   httpJson,
   platformHeaders,
   tenantHeaders,
+  attemptWorkerHeaders,
   workerHeaders,
 } from './m2-helpers.ts';
 
@@ -383,21 +384,22 @@ describe('M2 publication, query, run, and worker claim', () => {
     expect([409, 404]).toContain(loser.status);
     const attemptId = String(winner.body['attemptId']);
     const generation = Number(winner.body['generation']);
-    const winnerHeaders = c1.status === 201 ? w1 : w2;
-    const staleHeaders = c1.status === 201 ? w2 : w1;
+    const winnerToken = String(winner.body['token']);
+    const staleWorker = c1.status === 201 ? w2 : w1;
+    const winnerAttempt = (key: string) => attemptWorkerHeaders(winnerToken, key);
     expect(
       (
         await post(
           `/v1/worker/attempts/${attemptId}/heartbeat`,
           { generation },
-          { ...winnerHeaders, 'idempotency-key': 'm2-hb-ok' },
+          winnerAttempt('m2-hb-ok'),
         )
       ).status,
     ).toBe(200);
     const staleExec = await post(
       `/v1/worker/attempts/${attemptId}/executions`,
       { generation },
-      { ...winnerHeaders, 'idempotency-key': 'm2-exec-stale' },
+      winnerAttempt('m2-exec-stale'),
     );
     expect(staleExec.status).toBe(201);
     expect(
@@ -405,24 +407,26 @@ describe('M2 publication, query, run, and worker claim', () => {
         await post(
           `/v1/worker/attempts/${attemptId}/park`,
           { generation },
-          { ...winnerHeaders, 'idempotency-key': 'm2-park' },
+          winnerAttempt('m2-park'),
         )
       ).status,
     ).toBe(200);
     const replacement = await post(
       '/v1/worker/claims',
       { dispatchId },
-      { ...staleHeaders, 'idempotency-key': 'm2-claim-replace' },
+      { ...staleWorker, 'idempotency-key': 'm2-claim-replace' },
     );
     expect(replacement.status).toBe(201);
     const newAttempt = String(replacement.body['attemptId']);
     const newGen = Number(replacement.body['generation']);
+    const newToken = String(replacement.body['token']);
+    const currentAttempt = (key: string) => attemptWorkerHeaders(newToken, key);
     expect(
       (
         await post(
           `/v1/worker/attempts/${attemptId}/heartbeat`,
           { generation },
-          { ...winnerHeaders, 'idempotency-key': 'm2-hb-stale' },
+          winnerAttempt('m2-hb-stale'),
         )
       ).status,
     ).toBe(409);
@@ -431,7 +435,7 @@ describe('M2 publication, query, run, and worker claim', () => {
         await post(
           `/v1/worker/attempts/${attemptId}/park`,
           { generation },
-          { ...winnerHeaders, 'idempotency-key': 'm2-park-stale' },
+          winnerAttempt('m2-park-stale'),
         )
       ).status,
     ).toBe(409);
@@ -440,7 +444,7 @@ describe('M2 publication, query, run, and worker claim', () => {
         await post(
           `/v1/worker/executions/${String(staleExec.body['executionId'])}/evidence`,
           { generation, sha256: EVIDENCE_SHA },
-          { ...winnerHeaders, 'idempotency-key': 'm2-ev-stale' },
+          winnerAttempt('m2-ev-stale'),
         )
       ).status,
     ).toBe(409);
@@ -449,36 +453,36 @@ describe('M2 publication, query, run, and worker claim', () => {
         await post(
           `/v1/worker/attempts/${attemptId}/complete`,
           { generation, resultSha256: RESULT_SHA },
-          { ...winnerHeaders, 'idempotency-key': 'm2-complete-stale' },
+          winnerAttempt('m2-complete-stale'),
         )
       ).status,
     ).toBe(409);
     const exec = await post(
       `/v1/worker/attempts/${newAttempt}/executions`,
       { generation: newGen },
-      { ...staleHeaders, 'idempotency-key': 'm2-exec' },
+      currentAttempt('m2-exec'),
     );
     expect(exec.status).toBe(201);
     await post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/evidence`,
       { generation: newGen, sha256: EVIDENCE_SHA },
-      { ...staleHeaders, 'idempotency-key': 'm2-ev' },
+      currentAttempt('m2-ev'),
     );
     await post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/finish`,
       { generation: newGen, lifecycle: 'succeeded' },
-      { ...staleHeaders, 'idempotency-key': 'm2-fin' },
+      currentAttempt('m2-fin'),
     );
     const done = await post(
       `/v1/worker/attempts/${newAttempt}/complete`,
       { generation: newGen, resultSha256: RESULT_SHA },
-      { ...staleHeaders, 'idempotency-key': 'm2-complete' },
+      currentAttempt('m2-complete'),
     );
     expect(done.status).toBe(200);
     const replay = await post(
       `/v1/worker/attempts/${newAttempt}/complete`,
       { generation: newGen, resultSha256: RESULT_SHA },
-      { ...staleHeaders, 'idempotency-key': 'm2-complete' },
+      currentAttempt('m2-complete'),
     );
     expect(replay.status).toBe(200);
     expect(replay.body['resultArtifactId']).toBe(done.body['resultArtifactId']);

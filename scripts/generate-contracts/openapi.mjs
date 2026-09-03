@@ -55,7 +55,16 @@ function buildOperation(operation) {
     },
   };
   if (parameters.length > 0) item.parameters = parameters;
-  if (operation.request) {
+  if (operation.requestContentType === 'application/octet-stream') {
+    item.requestBody = {
+      required: true,
+      content: {
+        'application/octet-stream': {
+          schema: { type: 'string', format: 'binary' },
+        },
+      },
+    };
+  } else if (operation.request) {
     item.requestBody = {
       required: true,
       content: {

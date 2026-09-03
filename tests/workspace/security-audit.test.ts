@@ -284,6 +284,7 @@ describe('bootstrap and queue install contracts', () => {
       '000063__m5_unfreeze_and_reconcile',
       '000064__m5_schema_version',
       '000065__authentication_context_lookup',
+      '000066__attempt_credential_lookup',
     ]);
   });
 

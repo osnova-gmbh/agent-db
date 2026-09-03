@@ -97,6 +97,14 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
     },
     ['uploadId', 'handle', 'generation', 'expiresAt'],
   ),
+  ArtifactUploadContentResult: responseObject(
+    {
+      uploadId: AGENTDB_ID,
+      sha256: SHA256_SCHEMA,
+      size: NON_NEGATIVE_INT,
+    },
+    ['uploadId', 'sha256', 'size'],
+  ),
   ArtifactResource: responseObject(
     {
       artifactId: AGENTDB_ID,

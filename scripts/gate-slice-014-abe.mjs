@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
@@ -27,6 +27,16 @@ async function expectDenied(client, sql) {
     throw error;
   }
   throw new Error(`unexpected success for ${sql}`);
+}
+
+async function expectStatus(url, init, allowed) {
+  const response = await fetch(url, init);
+  if (!allowed.includes(response.status)) {
+    throw new Error(
+      `expected ${allowed.join('|')} for ${init.method ?? 'GET'} ${url}, got ${response.status}`,
+    );
+  }
+  return response;
 }
 
 async function createTenantMembership(apiBaseUrl, subject) {
@@ -85,24 +95,163 @@ function sha256Hex(value) {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+function createHmacHex(secret, timestamp, body) {
+  const payload = Buffer.concat([Buffer.from(timestamp, 'utf8'), Buffer.from(body)]);
+  return createHmac('sha256', secret).update(payload).digest('hex');
+}
+
 const checks = {
   async 'trusted-edge'(env) {
     const base = apiBase(env);
-    const forged = await fetch(`${base}/v1/tenants`, {
-      headers: {
-        'x-agentdb-issuer': 'https://evil.example',
-        'x-agentdb-subject': 'ada',
-        'x-agentdb-tenant-id': randomUUID(),
+    const workerSecret = env.AGENTDB_WORKER_CREDENTIAL ?? 'worker-secret';
+    const callbackSecret = env.AGENTDB_PROVIDER_CALLBACK_SECRET ?? 'callback-secret';
+
+    await expectStatus(
+      `${base}/v1/tenants`,
+      {
+        headers: {
+          'x-agentdb-issuer': 'https://evil.example',
+          'x-agentdb-subject': 'ada',
+          'x-agentdb-tenant-id': randomUUID(),
+        },
       },
-    });
-    if (forged.status !== 401 && forged.status !== 403) {
-      throw new Error(`forged identity headers were not rejected (${forged.status})`);
-    }
-    const unauthenticated = await fetch(`${base}/v1/tenants`);
-    if (unauthenticated.status !== 401 && unauthenticated.status !== 403) {
-      throw new Error(`missing bearer was not rejected (${unauthenticated.status})`);
-    }
+      [401, 403],
+    );
+    await expectStatus(`${base}/v1/tenants`, {}, [401, 403]);
+    await expectStatus(
+      `${base}/v1/tenants`,
+      { headers: { authorization: 'Bearer unknown-token' } },
+      [401, 403],
+    );
+
     await seedTenant(base);
+
+    await expectStatus(
+      `${base}/v1/worker/claims`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      [401, 403],
+    );
+    await expectStatus(
+      `${base}/v1/worker/claims`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer wrong-worker-secret',
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({}),
+      },
+      [401, 403],
+    );
+
+    const fakeAttempt = randomUUID();
+    await expectStatus(
+      `${base}/v1/worker/attempts/${fakeAttempt}/heartbeat`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${workerSecret}`,
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({ generation: 1 }),
+      },
+      [401, 403],
+    );
+    await expectStatus(
+      `${base}/v1/worker/attempts/${fakeAttempt}/heartbeat`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${workerSecret}`,
+          'x-agentdb-attempt-token': 'a'.repeat(64),
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({ generation: 1 }),
+      },
+      [401, 403],
+    );
+
+    const callbackBody = JSON.stringify({
+      credentialAccount: 'acct',
+      operation: 'charge',
+      idempotencyKey: 'cb-1',
+      deliveryId: randomUUID(),
+      result: 'succeeded',
+    });
+    await expectStatus(
+      `${base}/v1/provider-callbacks/test`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: callbackBody,
+      },
+      [401, 403],
+    );
+    const staleTs = String(Math.floor(Date.now() / 1000) - 86_400);
+    await expectStatus(
+      `${base}/v1/provider-callbacks/test`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-agentdb-signature': createHmacHex(callbackSecret, staleTs, callbackBody),
+          'x-agentdb-timestamp': staleTs,
+        },
+        body: callbackBody,
+      },
+      [401, 403],
+    );
+    await expectStatus(
+      `${base}/v1/provider-callbacks/test`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-agentdb-signature': createHmacHex(callbackSecret, staleTs, callbackBody).replace(
+            /a/g,
+            'b',
+          ),
+          'x-agentdb-timestamp': String(Math.floor(Date.now() / 1000)),
+        },
+        body: callbackBody,
+      },
+      [401, 403],
+    );
+    const validTs = String(Math.floor(Date.now() / 1000));
+    const validSig = createHmacHex(callbackSecret, validTs, callbackBody);
+    const validCallback = await fetch(`${base}/v1/provider-callbacks/test`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-agentdb-signature': validSig,
+        'x-agentdb-timestamp': validTs,
+        'idempotency-key': randomUUID(),
+      },
+      body: callbackBody,
+    });
+    if (
+      validCallback.status !== 404 &&
+      validCallback.status !== 200 &&
+      validCallback.status !== 409
+    ) {
+      throw new Error(`valid callback signature was not accepted (${validCallback.status})`);
+    }
+    const duplicate = await fetch(`${base}/v1/provider-callbacks/test`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-agentdb-signature': validSig,
+        'x-agentdb-timestamp': validTs,
+        'idempotency-key': randomUUID(),
+      },
+      body: callbackBody,
+    });
+    if (duplicate.status !== 401 && duplicate.status !== 403 && duplicate.status !== 409) {
+      throw new Error(`duplicate callback was not rejected (${duplicate.status})`);
+    }
   },
   async 'runtime-ddl-denial'(env) {
     const host = env.AGENTDB_PG_HOST ?? '127.0.0.1';

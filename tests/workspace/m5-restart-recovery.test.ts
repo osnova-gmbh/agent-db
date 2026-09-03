@@ -49,29 +49,30 @@ describe.sequential('M5 process restart recovery', () => {
     expect(claimed.status, JSON.stringify(claimed.body)).toBe(201);
     const attemptId = String(claimed.body['attemptId']);
     const generation = Number(claimed.body['generation']);
+    const attemptToken = String(claimed.body['token']);
     const started = await stack.post(
       `/v1/worker/attempts/${attemptId}/executions`,
       { generation },
-      stack.worker('worker-1', `m5-ex-${key}-${nonce}`),
+      stack.workerAttempt(attemptToken, `m5-ex-${key}-${nonce}`),
     );
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     const executionId = String(started.body['executionId']);
     const evidence = await stack.post(
       `/v1/worker/executions/${executionId}/evidence`,
       { generation, sha256: evidenceSha },
-      stack.worker('worker-1', `m5-ev-${key}-${nonce}`),
+      stack.workerAttempt(attemptToken, `m5-ev-${key}-${nonce}`),
     );
     expect(evidence.status, JSON.stringify(evidence.body)).toBe(200);
     const finished = await stack.post(
       `/v1/worker/executions/${executionId}/finish`,
       { generation, lifecycle: 'succeeded' },
-      stack.worker('worker-1', `m5-fn-${key}-${nonce}`),
+      stack.workerAttempt(attemptToken, `m5-fn-${key}-${nonce}`),
     );
     expect(finished.status, JSON.stringify(finished.body)).toBe(200);
     const complete = await stack.post(
       `/v1/worker/attempts/${attemptId}/complete`,
       { generation, resultSha256: resultSha },
-      stack.worker('worker-1', `m5-cp-${key}-${nonce}`),
+      stack.workerAttempt(attemptToken, `m5-cp-${key}-${nonce}`),
     );
     expect(complete.status, JSON.stringify(complete.body)).toBe(200);
     return { runId, resultSha };

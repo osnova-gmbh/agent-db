@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type {
+  AttemptCredentialPort,
   PoolWorkerCredentialPort,
   ProviderCallbackVerificationPort,
   RequestAuthenticationPort,
@@ -21,13 +22,10 @@ function requestIds(request: IncomingMessage): { requestId: string; correlationI
   };
 }
 
-function attemptIdFromPath(path: string): string | undefined {
-  return extractPathIds(path).attemptId;
-}
-
 export interface HttpAuthPorts {
   readonly requestAuthentication: RequestAuthenticationPort;
   readonly poolWorkerCredential: PoolWorkerCredentialPort;
+  readonly attemptCredential: AttemptCredentialPort;
   readonly providerCallbackVerification: ProviderCallbackVerificationPort;
   readonly providerCallbackPrincipalId: string;
 }
@@ -68,20 +66,33 @@ export async function authenticateHttpRequest(
       requestId: ids.requestId,
       correlationId: ids.correlationId,
     });
-    const identity: RequestIdentity = {
+    if (authClass === 'poolWorker') {
+      return {
+        scope: 'worker',
+        principalId: worker.workerPrincipalId,
+        requestId: ids.requestId,
+        correlationId: ids.correlationId,
+      };
+    }
+    const pathIds = extractPathIds(path);
+    const attemptToken = header(request, 'x-agentdb-attempt-token');
+    const verified = await ports.attemptCredential.verify({
+      workerPrincipalId: worker.workerPrincipalId,
+      attemptTokenHeader: attemptToken,
+      ...(pathIds.attemptId ? { attemptId: pathIds.attemptId } : {}),
+      ...(pathIds.executionId ? { executionId: pathIds.executionId } : {}),
+      requestId: ids.requestId,
+      correlationId: ids.correlationId,
+    });
+    const trimmedToken = attemptToken?.trim();
+    return {
       scope: 'worker',
       principalId: worker.workerPrincipalId,
       requestId: ids.requestId,
       correlationId: ids.correlationId,
+      attemptId: verified.attemptId,
+      ...(trimmedToken ? { attemptToken: trimmedToken } : {}),
     };
-    if (authClass === 'attempt') {
-      const attemptId = attemptIdFromPath(path);
-      if (!attemptId) {
-        throw new HttpCommandError('authentication_required', 'attempt route required');
-      }
-      return { ...identity, attemptId };
-    }
-    return identity;
   }
   const authenticated = await ports.requestAuthentication.authenticate({
     authorizationHeader: header(request, 'authorization'),

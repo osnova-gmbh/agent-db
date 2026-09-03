@@ -1,8 +1,10 @@
 export type {
+  AttemptCredentialPort,
   AuthenticatedRequestContext,
   PoolWorkerCredentialPort,
   ProviderCallbackVerificationPort,
   RequestAuthenticationPort,
+  VerifiedAttemptCredentialContext,
   VerifiedPoolWorkerContext,
   VerifiedProviderCallbackContext,
 } from './auth-ports.js';
