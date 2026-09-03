@@ -8,6 +8,9 @@ import {
 } from '../../packages/artifact-store/src/index.ts';
 import { dockerBin, runCommand } from '../../scripts/compose.mjs';
 
+const MINIO_IMAGE =
+  'minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e';
+
 export interface MinioFixture {
   readonly config: ObjectStoreConnectionConfig;
   readonly containerName: string;
@@ -71,28 +74,6 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     `${key}=${value}`,
   ]);
   const bin = dockerBin();
-  await runCommand(
-    bin,
-    [
-      'run',
-      '-d',
-      '--name',
-      containerName,
-      '-p',
-      `${port}:9000`,
-      '-v',
-      `${volumeName}:/data`,
-      ...labelArgs,
-      '-e',
-      'MINIO_ROOT_USER=test-access-key',
-      '-e',
-      'MINIO_ROOT_PASSWORD=test-secret-key-value',
-      'minio/minio:latest',
-      'server',
-      '/data',
-    ],
-    { timeoutMs: 120_000 },
-  );
   const config: ObjectStoreConnectionConfig = {
     endpoint: `http://127.0.0.1:${port}`,
     bucket: `hndb-test-artifacts-${uniqueId}`,
@@ -101,9 +82,44 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     secretAccessKey: 'test-secret-key-value',
     forcePathStyle: true,
   };
-  await waitForServer(config.endpoint);
-  await ensureS3Bucket(config);
-  await waitForBucket(config);
+  try {
+    await runCommand(bin, ['volume', 'create', '--name', volumeName, ...labelArgs], {
+      timeoutMs: 30_000,
+    });
+    await runCommand(
+      bin,
+      [
+        'run',
+        '-d',
+        '--name',
+        containerName,
+        '-p',
+        `${port}:9000`,
+        '-v',
+        `${volumeName}:/data`,
+        ...labelArgs,
+        '-e',
+        'MINIO_ROOT_USER=test-access-key',
+        '-e',
+        'MINIO_ROOT_PASSWORD=test-secret-key-value',
+        MINIO_IMAGE,
+        'server',
+        '/data',
+      ],
+      { timeoutMs: 120_000 },
+    );
+    await waitForServer(config.endpoint);
+    await ensureS3Bucket(config);
+    await waitForBucket(config);
+  } catch (error) {
+    await runCommand(bin, ['rm', '-f', containerName], { timeoutMs: 30_000 }).catch(
+      () => undefined,
+    );
+    await runCommand(bin, ['volume', 'rm', '-f', volumeName], { timeoutMs: 30_000 }).catch(
+      () => undefined,
+    );
+    throw error;
+  }
   return {
     config,
     containerName,
