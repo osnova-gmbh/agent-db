@@ -6,22 +6,82 @@ import {
   recordActionReconciliation,
   recordActionResult,
 } from './action-dispatch.js';
+import {
+  claimDueTimers,
+  expireStaleWorkAttempts,
+  readRecoveryMode,
+} from './coordinator-maintenance.js';
+import { claimMaintenance, failMaintenance, finishMaintenance } from './maintenance-claim.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import type { SqlClient } from '../sql.js';
 
-export function createCoordinatorCommandPort(client: SqlClient): CoordinatorCommandPort {
+export function createCoordinatorCommandPort(
+  client: SqlClient,
+  options?: { readonly instanceId?: string },
+): CoordinatorCommandPort {
+  const instanceId = options?.instanceId ?? 'coordinator';
   return {
     capability: 'coordinator-command',
     async execute(command) {
       const input = command.input as Record<string, unknown>;
+      if (command.name === 'coordinator.maintenance.claim') {
+        const claimInput = {
+          jobKind: String(input['jobKind']),
+          resourceType: String(input['resourceType']),
+          resourceId: String(input['resourceId']),
+          claimedBy: String(input['claimedBy'] ?? instanceId),
+          ...(typeof input['leaseSeconds'] === 'number'
+            ? { leaseSeconds: input['leaseSeconds'] }
+            : {}),
+        };
+        return claimMaintenance(client, claimInput);
+      }
+      if (command.name === 'coordinator.maintenance.finish') {
+        return finishMaintenance(client, {
+          claimId: String(input['claimId']),
+          generation: Number(input['generation']),
+          token: input['token'] as Buffer,
+        });
+      }
+      if (command.name === 'coordinator.maintenance.fail') {
+        return failMaintenance(
+          client,
+          {
+            claimId: String(input['claimId']),
+            generation: Number(input['generation']),
+            token: input['token'] as Buffer,
+          },
+          typeof input['error'] === 'object' && input['error'] !== null
+            ? (input['error'] as Record<string, unknown>)
+            : {},
+        );
+      }
       if (command.name === 'coordinator.outbox.claim') {
-        return claimQueueOutbox(client, Number(input['limit'] ?? 20));
+        const outboxInput = {
+          limit: Number(input['limit'] ?? 20),
+          claimedBy: String(input['claimedBy'] ?? instanceId),
+          ...(typeof input['leaseSeconds'] === 'number'
+            ? { leaseSeconds: input['leaseSeconds'] }
+            : {}),
+        };
+        return claimQueueOutbox(client, outboxInput);
       }
       if (command.name === 'coordinator.outbox.finish') {
         const outboxId = input['outboxId'];
         if (typeof outboxId !== 'string') throw new Error('validation_failed');
-        return finishQueueOutbox(client, outboxId);
+        const generation = Number(input['generation']);
+        if (!Number.isFinite(generation)) throw new Error('validation_failed');
+        return finishQueueOutbox(client, outboxId, generation);
+      }
+      if (command.name === 'coordinator.timers.release') {
+        return claimDueTimers(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.attempts.expire') {
+        return expireStaleWorkAttempts(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.recovery.mode') {
+        return readRecoveryMode(client);
       }
       if (command.name === 'coordinator.actions.claim') {
         return claimActionDispatch(client, Number(input['limit'] ?? 10));

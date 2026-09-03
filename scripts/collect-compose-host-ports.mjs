@@ -73,7 +73,7 @@ export async function collectIsolatedComposeHostPorts(root) {
   const entries = [];
   for (const absolute of files) {
     const file = toPosix(relative(root, absolute));
-    if (file.endsWith('compose-host-ports.test.ts')) continue;
+    if (file.endsWith('compose-host-ports.static.test.ts')) continue;
     const text = await readFile(absolute, 'utf8');
     const ports = file.startsWith('infra/compose/')
       ? extractComposePublishPorts(text)

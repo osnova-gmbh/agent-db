@@ -11,8 +11,9 @@ existing Compose PostgreSQL 17 gate. CI selects Node.js 22 and runs the same
 command before `pnpm verify`.
 
 Changed files: `.nvmrc`, `package.json`, `scripts/check-toolchain-versions.mjs`,
-`.github/workflows/ci.yml`, `tests/workspace/toolchain-versions.test.ts`,
-`tests/workspace/compose-postgres.test.ts`, `tests/workspace/pristine-gates.test.ts`,
+`.github/workflows/ci.yml`, `tests/workspace/toolchain-versions.contract.test.ts`,
+`tests/workspace/compose-foundation.postgres.test.ts`,
+`tests/workspace/ci-suite-wiring.meta.test.ts`,
 `README.md`, and this handoff.
 
 The A-001 package map and service process shells (`dist/bin.js`) are unchanged.

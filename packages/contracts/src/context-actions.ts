@@ -4,6 +4,7 @@ import {
   optionalString,
   rejectCallerIdentity,
   requireInteger,
+  requireNonNegativeInteger,
   requireString,
   SHA256,
 } from './parse.js';
@@ -105,7 +106,10 @@ export function parseAllocateArtifactUploadRequest(value: unknown): AllocateArti
 export function parseFinalizeArtifactUploadRequest(value: unknown): FinalizeArtifactUploadRequest {
   const record = asRecord(value);
   rejectCallerIdentity(record);
-  return { sha256: requireSha(record, 'sha256'), byteLength: requireInteger(record, 'byteLength') };
+  return {
+    sha256: requireSha(record, 'sha256'),
+    byteLength: requireNonNegativeInteger(record, 'byteLength'),
+  };
 }
 
 export function parseCreateContextItemRequest(value: unknown): CreateContextItemRequest {

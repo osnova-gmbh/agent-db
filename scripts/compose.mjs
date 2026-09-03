@@ -23,7 +23,7 @@ export function dockerBin(env = process.env) {
 }
 
 export function runCommand(bin, args, options = {}) {
-  const { cwd, env = process.env, timeoutMs = 180_000 } = options;
+  const { cwd, env = process.env, timeoutMs = 180_000, stdin } = options;
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
       cwd,
@@ -37,6 +37,10 @@ export function runCommand(bin, args, options = {}) {
       child.kill();
       reject(new Error(`timed out: ${bin} ${args.join(' ')}`));
     }, timeoutMs);
+    if (stdin !== undefined) {
+      child.stdin?.write(stdin);
+      child.stdin?.end();
+    }
     child.stdout?.on('data', (chunk) => {
       stdout += chunk;
     });

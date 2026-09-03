@@ -5,45 +5,26 @@ import type {
   ApiArtifactTransferPort,
   CoordinatorArtifactRetentionPort,
 } from '@agentdb/application';
+import { ArtifactStoreError } from './errors.js';
+import { bytesToAsyncIterable, collectBoundedBody } from './streaming.js';
+import {
+  DEFAULT_MAX_ARTIFACT_BYTES,
+  type ArtifactStoreBackend,
+  type LocalArtifactStore,
+} from './types.js';
 
-type ArtifactMetadata = {
-  sha256: string;
-  size: number;
-  mediaType: string;
-  classification: string;
-};
-
-export interface LocalArtifactStore {
-  readonly root: string;
-  write(handle: string, bytes: Uint8Array): Promise<void>;
-  read(handle: string): Promise<Uint8Array>;
-  put(
-    body: AsyncIterable<Uint8Array>,
-    metadata: Omit<ArtifactMetadata, 'handle'>,
-  ): Promise<ArtifactMetadata & { handle: string }>;
-  get(handle: string): Promise<AsyncIterable<Uint8Array>>;
-  deleteClaimed(input: {
-    handle: string;
-    retentionClaimId: string;
-    auditId: string;
-  }): Promise<void>;
-  reconcile(): Promise<void>;
+function sanitizeHandle(handle: string): string {
+  return handle.replace(/[^a-zA-Z0-9/_-]/g, '_');
 }
 
-async function collect(body: AsyncIterable<Uint8Array>): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  try {
-    for await (const chunk of body) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : 'artifact read failed');
+export function createLocalArtifactStore(
+  root: string,
+  maxArtifactBytes = DEFAULT_MAX_ARTIFACT_BYTES,
+): LocalArtifactStore {
+  if (!root.trim()) {
+    throw new ArtifactStoreError('invalid_config', 'local artifact root is required');
   }
-  return Buffer.concat(chunks);
-}
-
-export function createLocalArtifactStore(root: string): LocalArtifactStore {
-  const fileFor = (handle: string) => join(root, handle.replace(/[^a-zA-Z0-9/_-]/g, '_'));
+  const fileFor = (handle: string) => join(root, sanitizeHandle(handle));
   const store: LocalArtifactStore = {
     root,
     async write(handle, bytes) {
@@ -52,59 +33,95 @@ export function createLocalArtifactStore(root: string): LocalArtifactStore {
         await mkdir(dirname(path), { recursive: true });
         await writeFile(path, Buffer.from(bytes));
       } catch (error) {
-        throw new Error(error instanceof Error ? error.message : 'artifact write failed');
+        throw new ArtifactStoreError(
+          'unavailable',
+          error instanceof Error ? error.message : 'artifact write failed',
+        );
       }
     },
     async read(handle) {
       try {
         return await readFile(fileFor(handle));
       } catch (error) {
-        throw new Error(error instanceof Error ? error.message : 'artifact missing');
+        throw new ArtifactStoreError(
+          'not_found',
+          error instanceof Error ? error.message : 'artifact missing',
+        );
       }
     },
     async put(body, metadata) {
-      const bytes = await collect(body);
-      const sha256 = createHash('sha256').update(bytes).digest('hex');
-      const handle = metadata.sha256 || sha256;
-      await store.write(handle, bytes);
+      const collected = await collectBoundedBody(body, maxArtifactBytes);
+      if (metadata.sha256 && metadata.sha256 !== collected.sha256) {
+        throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
+      }
+      if (metadata.size > 0 && metadata.size !== collected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
+      const handle = metadata.sha256 || collected.sha256;
+      await store.write(handle, collected.bytes);
       return {
         handle,
-        sha256,
-        size: bytes.byteLength,
+        sha256: collected.sha256,
+        size: collected.size,
         mediaType: metadata.mediaType,
         classification: metadata.classification,
       };
     },
     async get(handle) {
+      return bytesToAsyncIterable(await store.read(handle));
+    },
+    async verify(handle, expected) {
       const bytes = await store.read(handle);
-      return (async function* () {
-        yield bytes;
-      })();
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      if (sha256 !== expected.sha256) {
+        throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
+      }
+      if (bytes.byteLength !== expected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
     },
     async deleteClaimed(input) {
       try {
         await rm(fileFor(input.handle), { force: true });
       } catch (error) {
-        throw new Error(error instanceof Error ? error.message : 'artifact delete failed');
+        throw new ArtifactStoreError(
+          'unavailable',
+          error instanceof Error ? error.message : 'artifact delete failed',
+        );
       }
     },
     async reconcile() {
+      return;
+    },
+    async close() {
       return;
     },
   };
   return store;
 }
 
-export function createApiTransfer(store: LocalArtifactStore): ApiArtifactTransferPort {
+export function createApiTransfer(store: ArtifactStoreBackend): ApiArtifactTransferPort {
   return {
     capability: 'api-artifact-transfer',
     put: (body, metadata) => store.put(body, metadata),
     get: (handle) => store.get(handle),
+    writeHandle: async (handle, body, expected) => {
+      const collected = await collectBoundedBody(body, DEFAULT_MAX_ARTIFACT_BYTES);
+      if (expected.sha256 && expected.sha256 !== collected.sha256) {
+        throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
+      }
+      if (expected.size && expected.size > 0 && expected.size !== collected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
+      await store.write(handle, collected.bytes);
+      return { sha256: collected.sha256, size: collected.size };
+    },
+    verifyHandle: (handle, expected) => store.verify(handle, expected),
   };
 }
 
 export function createCoordinatorRetention(
-  store: LocalArtifactStore,
+  store: ArtifactStoreBackend,
 ): CoordinatorArtifactRetentionPort {
   return {
     capability: 'coordinator-artifact-retention',

@@ -75,7 +75,7 @@ scanned.
 ## Implementation
 
 - `scripts/check-antisuppression.mjs` — AST scanner + policy baseline checks.
-- `tests/workspace/antisuppression.test.ts` — behavioral fixtures: bad
+- `tests/workspace/antisuppression.meta.test.ts` — behavioral fixtures: bad
   fixtures for every rule fail, legitimate `finally` cleanup and negative
   assertions pass, suppression words in normative prose under `docs/` are
   not flagged, a bounded allowlist entry is honored, and removal of a
@@ -84,8 +84,8 @@ scanned.
   and added the scanner test to the `test` gate.
 - `package.json` — added the `check:antisuppression` script.
 - `.github/workflows/ci.yml` — added the `pnpm check:antisuppression` step.
-- `tests/workspace/gate-manifest.test.ts`,
-  `tests/workspace/pristine-gates.test.ts` — asserted the new gate is
+- `tests/workspace/verification-gates.meta.test.ts`,
+  `tests/workspace/ci-suite-wiring.meta.test.ts` — asserted the new gate is
   enumerated in the manifest and pristine chain.
 - `docs/db/antisuppression-allowlist.json` — empty allowlist (schema
   contract).

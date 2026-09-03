@@ -1,3 +1,5 @@
+import { hostname } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import type {
   CoordinatorArtifactRetentionPort,
   CoordinatorCommandPort,
@@ -14,9 +16,14 @@ import {
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
 import { publishPendingOutbox } from './publish.js';
-import type { ActionProviderAdapter } from './provider.js';
 import { dispatchPendingActions, reconcilePendingActions } from './actions.js';
 import { reconcileQueueDispatches } from './reconcile.js';
+import { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
+import {
+  createBoundedScheduler,
+  type BoundedScheduler,
+  type SchedulerFamily,
+} from './scheduler/index.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -26,7 +33,8 @@ export interface CoordinatorFactoryOptions {
   queue: CoordinatorQueuePort;
   artifacts: CoordinatorArtifactRetentionPort;
   telemetry: TelemetryPort;
-  provider?: ActionProviderAdapter;
+  providers?: ProviderRegistry;
+  instanceId?: string;
 }
 export interface Coordinator {
   readonly kind: 'agentdb-coordinator';
@@ -36,19 +44,25 @@ export interface Coordinator {
   reconcilePending(): Promise<number>;
   reconcileQueue(): Promise<number>;
   cleanupOrphans(): Promise<number>;
+  runSchedulerFamily(family: SchedulerFamily): Promise<number>;
   start(): Promise<void>;
   stop(): Promise<void>;
 }
 
 export function createCoordinator(options: CoordinatorFactoryOptions): Coordinator {
-  let timer: ReturnType<typeof setInterval> | undefined;
+  const providers = options.providers ?? createProviderRegistry();
+  const instanceId =
+    options.instanceId ?? `${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
+  let scheduler: BoundedScheduler | undefined;
   const coordinator: Coordinator = {
     kind: 'agentdb-coordinator',
     running: false,
-    publishPending: () => publishPendingOutbox(options.commands, options.queue),
-    dispatchPending: () => dispatchPendingActions(options.commands, options.provider),
-    reconcilePending: () => reconcilePendingActions(options.commands, options.provider),
+    publishPending: () =>
+      publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
+    dispatchPending: () => dispatchPendingActions(options.commands, providers, options.telemetry),
+    reconcilePending: () => reconcilePendingActions(options.commands, providers, options.telemetry),
     reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),
+    runSchedulerFamily: (family) => scheduler?.runOnce(family) ?? Promise.resolve(0),
     async cleanupOrphans() {
       const claimed = (await options.commands.execute({
         name: 'coordinator.artifacts.claim_orphans',
@@ -61,19 +75,21 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       return claimed.length;
     },
     async start() {
-      try {
-        await options.queue.start();
-        coordinator.running = true;
-        timer = setInterval(() => {
-          void publishPendingOutbox(options.commands, options.queue).catch(() => undefined);
-        }, 1000);
-      } catch (error) {
-        throw new Error(error instanceof Error ? error.message : 'coordinator start failed');
-      }
+      scheduler = createBoundedScheduler({
+        instanceId,
+        commands: options.commands,
+        queue: options.queue,
+        artifacts: options.artifacts,
+        providers,
+        telemetry: options.telemetry,
+      });
+      await scheduler.start();
+      coordinator.running = true;
     },
     async stop() {
-      if (timer) clearInterval(timer);
       coordinator.running = false;
+      await scheduler?.stop();
+      scheduler = undefined;
     },
   };
   return coordinator;
@@ -81,6 +97,12 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
 
 export { publishPendingOutbox } from './publish.js';
 export { createFakeProviderAdapter, type ActionProviderAdapter } from './provider.js';
+export { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
+export {
+  createBoundedScheduler,
+  DEFAULT_SCHEDULER_FAMILIES,
+  type SchedulerFamily,
+} from './scheduler/index.js';
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(

@@ -9,6 +9,7 @@
 .factory-library/
 .factory-tmp/
 .factory-plan.md
+.tmp-factory/
 node_modules/
 dist/
 *.tsbuildinfo
@@ -33,6 +34,7 @@ scripts/tmp-*.mjs
 # ── General ─────────────────────────────────────────────────────────────────
 .DS_Store
 .env.local
+**/__pycache__/
 
 # ── Node.js ───────────────────────────────────────────────────────────────────
 .next/

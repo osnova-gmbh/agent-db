@@ -51,7 +51,7 @@ cannot directly or transitively assume owner/migrator authority.
 - `AGENTDB_COMPOSE_PROJECT`, `AGENTDB_PG_VOLUME` — isolated Compose project /
   volume for the real PG17 test.
 - `scripts/gate-manifest.json` — new `roles-pg17` gate (class `docker-pg17`)
-  runs `tests/workspace/roles-provision.test.ts`.
+  runs `tests/workspace/roles-provision.postgres.test.ts`.
 
 ## Limitations
 
@@ -71,10 +71,10 @@ cannot directly or transitively assume owner/migrator authority.
 - `scripts/check-role-contract.mjs` — excludes the canonical role-contract
   files from the alias scan (they are the source of truth for the forbidden
   aliases) and keeps the exact-ten assertion.
-- `tests/workspace/roles-provision.test.ts` — real PG17 catalog test:
+- `tests/workspace/roles-provision.postgres.test.ts` — real PG17 catalog test:
   provisions twice, asserts the exact ten roles and attributes, asserts
   memberships, asserts cross-owner assumption is denied, and asserts the
   canary never appears in stdout/stderr.
-- `scripts/gate-manifest.json`, `tests/workspace/gate-manifest.test.ts`,
-  `tests/workspace/pristine-gates.test.ts` — registered the `roles-pg17`
+- `scripts/gate-manifest.json`, `tests/workspace/verification-gates.meta.test.ts`,
+  `tests/workspace/ci-suite-wiring.meta.test.ts` — registered the `roles-pg17`
   gate in the manifest and pristine chain.

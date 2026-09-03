@@ -64,14 +64,18 @@ export const RELEASE_MANIFEST = {
       '000062__m5_recovery_and_schema_version',
       '000063__m5_unfreeze_and_reconcile',
       '000064__m5_schema_version',
+      '000065__authentication_context_lookup',
+      '000066__attempt_credential_lookup',
+      '000067__coordinator_scheduler_commands',
+      '000068__scheduler_security_hardening',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000064__m5_schema_version',
+    schema: '000068__scheduler_security_hardening',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'b5e9d1c310a53c7ecc891539a12c1e9581bc8d83d994ac538f18e3cb45c70b03',
+    openapi: '55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd',
     sdk: '1/0.1.0',
   },
   api: {
@@ -82,15 +86,38 @@ export const RELEASE_MANIFEST = {
     major: 17,
     extensions: {
       required: [
-        { name: 'pgcrypto', version: '1.3' },
-        { name: 'citext', version: '1.6' },
-        { name: 'pg_trgm', version: '1.6' },
-        { name: 'btree_gist', version: '1.7' },
-        { name: 'pg_stat_statements', version: '1.11' },
+        {
+          name: 'pgcrypto',
+          version: '1.3',
+        },
+        {
+          name: 'citext',
+          version: '1.6',
+        },
+        {
+          name: 'pg_trgm',
+          version: '1.6',
+        },
+        {
+          name: 'btree_gist',
+          version: '1.7',
+        },
+        {
+          name: 'pg_stat_statements',
+          version: '1.11',
+        },
       ],
       optional: [
-        { name: 'pgaudit', version: '17.1', profile: 'compliance' },
-        { name: 'vector', version: '0.8.0', profile: 'derived/context-search' },
+        {
+          name: 'pgaudit',
+          version: '17.1',
+          profile: 'compliance',
+        },
+        {
+          name: 'vector',
+          version: '0.8.0',
+          profile: 'derived/context-search',
+        },
       ],
       prohibited: {
         names: ['pg_cron'],
@@ -105,5 +132,9 @@ export const RELEASE_MANIFEST = {
   pgboss: {
     package: '12.27.0',
     schema: 37,
+  },
+  generatedClients: {
+    typescript: '1b95e9d08c64af5c7fb13368a6d885c9e3f40fc8a7d10e4b392ee7cce6796724',
+    python: 'db3a2b9ff96d5eda2eaf93784754d2acbb7c76c5aea8fb283df204525121f584',
   },
 } as const;

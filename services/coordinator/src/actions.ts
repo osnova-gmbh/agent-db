@@ -1,5 +1,7 @@
-import type { CoordinatorCommandPort } from '@agentdb/application';
-import type { ActionProviderAdapter, ProviderDispatchRequest } from './provider.js';
+import type { CoordinatorCommandPort, TelemetryPort } from '@agentdb/application';
+import type { ProviderDispatchRequest } from './provider.js';
+import type { ProviderRegistry } from './provider-registry.js';
+import { COORDINATOR_METRICS, recordCoordinatorMetric } from './telemetry.js';
 
 function asRows(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
@@ -17,7 +19,8 @@ function requestFrom(row: Record<string, unknown>): ProviderDispatchRequest {
 
 export async function dispatchPendingActions(
   commands: CoordinatorCommandPort,
-  provider?: ActionProviderAdapter,
+  providers: ProviderRegistry,
+  telemetry?: TelemetryPort,
 ): Promise<number> {
   const claimed = asRows(
     await commands.execute({
@@ -27,14 +30,32 @@ export async function dispatchPendingActions(
     }),
   );
   for (const row of claimed) {
-    let lifecycle = 'unknown';
-    try {
-      const result = provider
-        ? await provider.dispatch(requestFrom(row))
-        : { status: 'succeeded' as const };
-      lifecycle = result.status === 'timeout' ? 'unknown' : result.status;
-    } catch {
-      lifecycle = 'unknown';
+    const request = requestFrom(row);
+    let lifecycle = 'failed';
+    const adapter = providers.resolve(request.provider);
+    if (!adapter) {
+      recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
+        provider: request.provider,
+        reason: 'unregistered',
+      });
+      lifecycle = 'failed';
+    } else {
+      try {
+        const result = await adapter.dispatch(request);
+        lifecycle = result.status === 'timeout' ? 'unknown' : result.status;
+        if (lifecycle === 'unknown') {
+          recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
+            provider: request.provider,
+            reason: 'timeout',
+          });
+        }
+      } catch {
+        lifecycle = 'unknown';
+        recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
+          provider: request.provider,
+          reason: 'error',
+        });
+      }
     }
     await commands.execute({
       name: 'coordinator.actions.record',
@@ -52,7 +73,8 @@ export async function dispatchPendingActions(
 
 export async function reconcilePendingActions(
   commands: CoordinatorCommandPort,
-  provider?: ActionProviderAdapter,
+  providers: ProviderRegistry,
+  telemetry?: TelemetryPort,
 ): Promise<number> {
   const claimed = asRows(
     await commands.execute({
@@ -62,11 +84,17 @@ export async function reconcilePendingActions(
     }),
   );
   for (const row of claimed) {
+    const request = requestFrom(row);
     let outcome: 'applied' | 'not_applied' | 'unknown' = 'unknown';
-    try {
-      outcome = provider ? await provider.lookupStatus(requestFrom(row)) : 'unknown';
-    } catch {
+    const adapter = providers.resolve(request.provider);
+    if (!adapter) {
       outcome = 'unknown';
+    } else {
+      try {
+        outcome = await adapter.lookupStatus(request);
+      } catch {
+        outcome = 'unknown';
+      }
     }
     await commands.execute({
       name: 'coordinator.actions.record_reconcile',
@@ -77,6 +105,10 @@ export async function reconcilePendingActions(
         outcome,
       },
       fence: 'reconcile',
+    });
+    recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.actionReconciliation, {
+      provider: request.provider,
+      outcome,
     });
   }
   return claimed.length;

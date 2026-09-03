@@ -52,9 +52,9 @@ mistaking it for the final product.
   surface.
 - `services/api/src/main.ts`, `services/coordinator/src/main.ts` — boot shells
   via `runProcessShell({ hold: true })`.
-- `tests/workspace/shell-lifecycle.test.ts` — behavioral tests that spawn each
+- `tests/workspace/shell-lifecycle.unit.test.ts` — behavioral tests that spawn each
   compiled `dist/main.js` as a real subprocess, wait for the startup JSON,
   send SIGINT, and assert the shutdown JSON, exit 0, and no leaked process.
-- `tests/workspace/pristine-gates.test.ts` — updated CI wiring assertion to
+- `tests/workspace/ci-suite-wiring.meta.test.ts` — updated CI wiring assertion to
   `pnpm verify` and added the shell-lifecycle test to the no-skip scan.
 - `.github/workflows/ci.yml` — `pnpm verify` in CI.

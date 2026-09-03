@@ -246,6 +246,15 @@
   },
   {
     "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/checkpoints",
+    "operationId": "createCheckpoint",
+    "response": "CheckpointResource",
+    "status": 201,
+    "auth": "attempt",
+    "request": "CreateCheckpointRequest"
+  },
+  {
+    "method": "POST",
     "path": "/v1/worker/executions/{executionId}/evidence",
     "operationId": "recordEvidence",
     "response": "EvidenceResource",
@@ -355,7 +364,7 @@
     "path": "/v1/tasks/{taskId}/assignments",
     "operationId": "assignTask",
     "response": "TaskResource",
-    "status": 200,
+    "status": 201,
     "auth": "client",
     "request": "AssignTaskRequest"
   },
@@ -364,9 +373,17 @@
     "path": "/v1/tasks/{taskId}/dependencies",
     "operationId": "addTaskDependency",
     "response": "TaskResource",
-    "status": 200,
+    "status": 201,
     "auth": "client",
     "request": "AddTaskDependencyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/tasks/{taskId}/resume",
+    "operationId": "resumeTask",
+    "response": "ResumedTaskResource",
+    "status": 200,
+    "auth": "client"
   },
   {
     "method": "POST",
@@ -383,8 +400,7 @@
     "operationId": "satisfyWait",
     "response": "WaitResource",
     "status": 200,
-    "auth": "client",
-    "request": "ExpectedVersionRequest"
+    "auth": "client"
   },
   {
     "method": "POST",
@@ -392,8 +408,7 @@
     "operationId": "cancelWait",
     "response": "WaitResource",
     "status": 200,
-    "auth": "client",
-    "request": "ExpectedVersionRequest"
+    "auth": "client"
   },
   {
     "method": "POST",
@@ -410,8 +425,7 @@
     "operationId": "resolveAttention",
     "response": "AttentionResource",
     "status": 200,
-    "auth": "client",
-    "request": "ExpectedVersionRequest"
+    "auth": "client"
   },
   {
     "method": "POST",
@@ -421,6 +435,15 @@
     "status": 201,
     "auth": "client",
     "request": "AllocateArtifactUploadRequest"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/artifact-uploads/{uploadId}/content",
+    "operationId": "putArtifactUploadContent",
+    "response": "ArtifactUploadContentResult",
+    "status": 200,
+    "auth": "client",
+    "requestContentType": "application/octet-stream"
   },
   {
     "method": "POST",
@@ -533,7 +556,7 @@
     "response": "ActionResource",
     "status": 201,
     "auth": "client",
-    "request": "ExpectedVersionRequest"
+    "request": "CompensateActionRequest"
   },
   {
     "method": "POST",

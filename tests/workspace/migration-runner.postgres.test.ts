@@ -1,0 +1,401 @@
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  ROLE_CANARY_ENV,
+  provisionRoleStatements,
+} from '../../packages/db-core/src/roles/index.ts';
+import {
+  CORE_MIGRATION_LOCK_KEYS,
+  MIGRATION_EXIT,
+  MigrationInputError,
+  acquireCoreMigrationLock,
+  runCoreMigrations,
+} from '../../packages/db-core/src/migration/index.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const paths = composePaths(repoRoot);
+const CANARY = 'CANARY_s2t2_do_not_print';
+const fixtures = new Set<string>();
+
+afterEach(async () => {
+  for (const dir of fixtures) {
+    await rm(dir, { recursive: true, force: true });
+  }
+  fixtures.clear();
+});
+
+function isolatedEnv() {
+  return {
+    ...process.env,
+    [ROLE_CANARY_ENV]: CANARY,
+    AGENTDB_COMPOSE_PROJECT: 'agentdb-s2-runner',
+    POSTGRES_HOST_PORT: '55435',
+    AGENTDB_PG_VOLUME: 'agentdb_s2_runner_pg',
+    AGENTDB_PG_NETWORK: 'agentdb_s2_runner_net',
+  };
+}
+
+function migratorConfig() {
+  return {
+    host: '127.0.0.1',
+    port: 55435,
+    user: 'agentdb_migrator',
+    password: CANARY,
+    database: 'agentdb',
+  };
+}
+
+async function fixtureRoot(files: Record<string, string>) {
+  const root = await mkdtemp(join(tmpdir(), 'agentdb-runner-'));
+  fixtures.add(root);
+  await mkdir(join(root, 'migrations', 'core'), { recursive: true });
+  for (const [name, body] of Object.entries(files)) {
+    await writeFile(join(root, 'migrations', 'core', name), body);
+  }
+  return root;
+}
+
+function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      [join(repoRoot, 'scripts', 'migrate-core.mjs'), ...args],
+      {
+        cwd,
+        env,
+        shell: false,
+        windowsHide: true,
+      },
+    );
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+describe('core migration runner', () => {
+  it('protects the committed sparse ledger and keeps compatibility state independent', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+        '000006__component_versions_compatibility',
+        '000007__release_component_versions',
+        '000008__identity_and_context',
+        '000009__begin_request',
+        '000010__object_model',
+        '000011__event_model',
+        '000012__event_hashes',
+        '000013__reliability_and_rls',
+        '000014__command_helpers',
+        '000015__identity_commands',
+        '000016__object_event_commands',
+        '000017__m1_schema_version',
+        '000018__artifacts',
+        '000019__publication',
+        '000020__routing',
+        '000021__runs_and_work',
+        '000022__m2_events_and_rls',
+        '000023__m2_helpers',
+        '000024__publication_commands',
+        '000025__routing_commands',
+        '000026__query_commands',
+        '000027__run_commands',
+        '000028__worker_claim_commands',
+        '000029__worker_settle_commands',
+        '000030__outbox_queue_commands',
+        '000031__m2_schema_version',
+        '000032__cases',
+        '000033__tasks',
+        '000034__waits_attention_timers',
+        '000035__work_parent_shapes',
+        '000036__m3_clock',
+        '000037__m3_events_and_rls',
+        '000038__m3_helpers',
+        '000039__case_commands',
+        '000040__case_lifecycle_commands',
+        '000041__participant_task_commands',
+        '000042__task_relate_commands',
+        '000043__wait_attention_commands',
+        '000044__checkpoint_park_commands',
+        '000045__resume_and_query',
+        '000046__query_and_claim_m3',
+        '000047__claim_execution_m3',
+        '000048__m3_schema_version',
+        '000049__classification_and_types',
+        '000050__artifact_uploads',
+        '000051__context',
+        '000052__actions',
+        '000053__m4_events_and_rls',
+        '000054__m4_helpers',
+        '000055__artifact_commands',
+        '000056__context_commands',
+        '000057__action_prepare_commands',
+        '000058__action_lifecycle_commands',
+        '000059__action_dispatch_commands',
+        '000060__m4_resume_and_recovery',
+        '000061__m4_schema_version',
+        '000062__m5_recovery_and_schema_version',
+        '000063__m5_unfreeze_and_reconcile',
+        '000064__m5_schema_version',
+        '000065__authentication_context_lookup',
+        '000066__attempt_credential_lookup',
+        '000067__coordinator_scheduler_commands',
+        '000068__scheduler_security_hardening',
+      ]);
+      const before = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(before.stdout).toMatch(
+        /000001__core_hardening[\s\S]*000005__schema_migrations_immutability/,
+      );
+      expect(before.stdout).toMatch(/[0-9a-f]{64}/);
+
+      const seededComponents = await composeQuery(
+        `SELECT component || '=' || version
+           FROM core.component_versions
+          ORDER BY component;`,
+        { paths, env },
+      );
+      for (const expected of [
+        'api=0.1.0',
+        'openapi=55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd',
+        'product=0.1.0',
+        'queue=12.27.0/37',
+        'schema=000068__scheduler_security_hardening',
+        'sdk=1/0.1.0',
+      ]) {
+        expect(seededComponents.stdout).toContain(expected);
+      }
+      expect(seededComponents.stdout).toMatch(/\(6 rows\)/);
+      const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(replay.applied).toEqual([]);
+      const after = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(after.stdout).toBe(before.stdout);
+      const component = await composeQuery(
+        `UPDATE core.component_versions SET version = 'opaque/value+2', metadata = '{"channel":"test"}'
+          WHERE component = 'product';
+         SELECT component, version, metadata FROM core.component_versions ORDER BY component;`,
+        { paths, env },
+      );
+      expect(component.stdout).toMatch(/product[\s\S]*opaque\/value\+2[\s\S]*channel/);
+      const afterComponentUpdate = await composeQuery(
+        `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
+        { paths, env },
+      );
+      expect(afterComponentUpdate.stdout).toBe(before.stdout);
+
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('release', '1');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_component_check/);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('sdk', '   ');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_version_check/);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.component_versions(component, version) VALUES ('product', 'duplicate');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/component_versions_pkey/);
+
+      const componentContract = await composeQuery(
+        `SELECT c.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'agentdb_owner') AS owner_ok,
+                NOT EXISTS (SELECT 1 FROM aclexplode(c.relacl) acl WHERE acl.grantee = 0) AS no_public,
+                has_table_privilege('agentdb_api', 'core.component_versions', 'SELECT') AS api_read,
+                NOT has_table_privilege('agentdb_api', 'core.component_versions', 'INSERT,UPDATE,DELETE') AS api_no_write,
+                has_table_privilege('agentdb_coordinator', 'core.component_versions', 'SELECT') AS coordinator_read,
+                NOT has_table_privilege('agentdb_coordinator', 'core.component_versions', 'INSERT,UPDATE,DELETE') AS coordinator_no_write,
+                NOT has_table_privilege('agentdb_queue_api', 'core.component_versions', 'SELECT,INSERT,UPDATE,DELETE') AS queue_api_none,
+                NOT has_table_privilege('agentdb_queue_coordinator', 'core.component_versions', 'SELECT,INSERT,UPDATE,DELETE') AS queue_coordinator_none
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'core' AND c.relname = 'component_versions';`,
+        { paths, env },
+      );
+      expect(componentContract.stdout).toMatch(
+        /t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t/,
+      );
+
+      await expect(
+        composeQuery(`UPDATE core.schema_migrations SET applied_at = now();`, { paths, env }),
+      ).rejects.toThrow(/schema_migrations is immutable/);
+      await expect(
+        composeQuery(`DELETE FROM core.schema_migrations;`, { paths, env }),
+      ).rejects.toThrow(/schema_migrations is immutable/);
+
+      const contract = await composeQuery(
+        `SELECT c.relowner = (SELECT oid FROM pg_roles WHERE rolname = 'agentdb_owner') AS owner_ok,
+                c.relacl IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM aclexplode(c.relacl) a
+                  WHERE a.grantee = 0
+                ) AS no_public,
+                EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = c.oid AND contype = 'p') AS has_pk,
+                EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = c.oid AND contype = 'u') AS has_unique,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'core' AND table_name = 'schema_migrations'
+                    AND column_name = 'sequence' AND data_type = 'integer' AND is_nullable = 'NO'
+                ) AS sequence_ok,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'core' AND table_name = 'schema_migrations'
+                    AND column_name = 'applied_at' AND data_type = 'timestamp with time zone'
+                    AND is_nullable = 'NO'
+                ) AS applied_at_ok
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'core' AND c.relname = 'schema_migrations';`,
+        { paths, env },
+      );
+      expect(contract.stdout).toMatch(/t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t\s*\|\s*t/);
+      const invalidDigest = 'A'.repeat(64);
+      await expect(
+        composeQuery(
+          `INSERT INTO core.schema_migrations(identity, sequence, digest) VALUES ('999999__invalid', 999999, '${invalidDigest}');`,
+          { paths, env },
+        ),
+      ).rejects.toThrow(/schema_migrations_digest_check/);
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+
+  it('applies once, no-ops, rolls back, rejects tamper, and exits typed CLI codes', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+
+      const heldLock = await acquireCoreMigrationLock(migratorConfig());
+      try {
+        const locks = await composeQuery(
+          `SELECT classid, objid, granted FROM pg_locks WHERE locktype = 'advisory' AND classid = ${CORE_MIGRATION_LOCK_KEYS[0]} AND objid = ${CORE_MIGRATION_LOCK_KEYS[1]};`,
+          { paths, env },
+        );
+        expect(locks.stdout).toMatch(/t/);
+      } finally {
+        await heldLock.release();
+      }
+      const after = await composeQuery(
+        `SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = ${CORE_MIGRATION_LOCK_KEYS[0]} AND objid = ${CORE_MIGRATION_LOCK_KEYS[1]};`,
+        { paths, env },
+      );
+      expect(after.stdout).toMatch(/\b0\b/);
+
+      const root = await fixtureRoot({
+        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+      });
+      const first = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
+      expect(first.applied.map((row) => row.identity)).toEqual(['000001__ok']);
+      const second = await runCoreMigrations(root, migratorConfig(), { mode: 'up' });
+      expect(second.applied).toEqual([]);
+      const owner = await composeQuery(
+        `SELECT tableowner FROM pg_tables WHERE schemaname = 'core' AND tablename = 'schema_migrations';`,
+        { paths, env },
+      );
+      expect(owner.stdout).toMatch(/agentdb_owner/);
+
+      const failRoot = await fixtureRoot({
+        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n',
+        '000002__boom.sql': 'THIS IS NOT SQL;\n',
+      });
+      await expect(
+        runCoreMigrations(failRoot, migratorConfig(), { mode: 'up' }),
+      ).rejects.toBeInstanceOf(MigrationInputError);
+      const leftover = await composeQuery(
+        `SELECT COUNT(*) FROM core.schema_migrations WHERE identity = '000002__boom';`,
+        { paths, env },
+      );
+      expect(leftover.stdout).toMatch(/\b0\b/);
+
+      const tamper = await fixtureRoot({
+        '000001__ok.sql': 'CREATE TABLE core.runner_ok (id int PRIMARY KEY);\n-- changed\n',
+        '000005__later.sql': 'CREATE TABLE core.must_not_apply (id int PRIMARY KEY);\n',
+      });
+      try {
+        await runCoreMigrations(tamper, migratorConfig(), { mode: 'up' });
+        throw new Error('expected checksum failure');
+      } catch (err) {
+        expect(err).toBeInstanceOf(MigrationInputError);
+        expect((err as MigrationInputError).exitCode).toBe(MIGRATION_EXIT.CHECKSUM);
+      }
+      const later = await composeQuery(`SELECT to_regclass('core.must_not_apply');`, {
+        paths,
+        env,
+      });
+      expect(later.stdout).not.toMatch(/must_not_apply/);
+
+      const held = await acquireCoreMigrationLock(migratorConfig());
+      try {
+        await expect(
+          acquireCoreMigrationLock(migratorConfig(), { timeoutMs: 1000 }),
+        ).rejects.toMatchObject({ code: 'LOCK' });
+      } finally {
+        await held.release();
+      }
+
+      const cliEnv = {
+        ...env,
+        AGENTDB_PG_HOST: '127.0.0.1',
+        POSTGRES_HOST_PORT: '55435',
+        AGENTDB_PASSWORD_agentdb_migrator: CANARY,
+        POSTGRES_DB: 'agentdb',
+      };
+      const noop = await runCli(['up'], cliEnv, root);
+      expect(noop.code).toBe(MIGRATION_EXIT.success);
+      expect(noop.stdout).toMatch(/applied 0/);
+      const status = await runCli(['status'], cliEnv, root);
+      expect(status.code).toBe(MIGRATION_EXIT.success);
+      expect(status.stdout).toMatch(/verified 1; pending 0/);
+      const tamperCli = await runCli(['up'], cliEnv, tamper);
+      expect(tamperCli.code).toBe(MIGRATION_EXIT.CHECKSUM);
+      expect(tamperCli.stderr).not.toMatch(/CANARY/);
+      const contendedLock = await acquireCoreMigrationLock(migratorConfig());
+      try {
+        const contended = await runCli(['up'], cliEnv, root);
+        expect(contended.code).toBe(MIGRATION_EXIT.LOCK);
+        expect(contended.stderr).not.toMatch(/CANARY/);
+      } finally {
+        await contendedLock.release();
+      }
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+});

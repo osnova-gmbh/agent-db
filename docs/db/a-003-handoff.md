@@ -11,8 +11,8 @@ modified. CI runs the check after `pnpm install --frozen-lockfile` and
 before `pnpm verify`.
 
 Changed files: `package.json`, `.github/workflows/ci.yml`,
-`scripts/check-lockfile.mjs`, `tests/workspace/lockfile.test.ts`,
-`tests/workspace/pristine-gates.test.ts`, `scripts/gate-manifest.json`,
+`scripts/check-lockfile.mjs`, `tests/workspace/lockfile.contract.test.ts`,
+`tests/workspace/ci-suite-wiring.meta.test.ts`, `scripts/gate-manifest.json`,
 and this handoff. The lockfile contents and `packageManager` pin were already
 correct and were not rewritten.
 

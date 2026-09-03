@@ -1,4 +1,9 @@
-import { allocateArtifactUpload, finalizeArtifactUpload, getArtifact } from './artifacts.js';
+import {
+  allocateArtifactUpload,
+  finalizeArtifactUpload,
+  getArtifact,
+  getArtifactUpload,
+} from './artifacts.js';
 import { compileContextManifest, createContextItem, createContextManifest } from './context.js';
 import {
   compensateAction,
@@ -195,6 +200,7 @@ export async function dispatchM4Query(
   input: Record<string, unknown>,
 ): Promise<unknown | undefined> {
   if (name === 'artifacts.get') return getArtifact(client, text(input, 'artifactId'));
+  if (name === 'artifacts.upload.get') return getArtifactUpload(client, text(input, 'uploadId'));
   if (name === 'actions.get') return getAction(client, text(input, 'actionId'));
   return undefined;
 }

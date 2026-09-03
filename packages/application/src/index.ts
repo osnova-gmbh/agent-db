@@ -1,3 +1,20 @@
+export type {
+  AttemptCredentialPort,
+  AuthenticatedRequestContext,
+  PoolWorkerCredentialPort,
+  ProviderCallbackVerificationPort,
+  RequestAuthenticationPort,
+  VerifiedAttemptCredentialContext,
+  VerifiedPoolWorkerContext,
+  VerifiedProviderCallbackContext,
+} from './auth-ports.js';
+export type {
+  StructuredLogAttributes,
+  StructuredLogEvent,
+  StructuredLogLevel,
+  StructuredLogValue,
+  StructuredLoggingPort,
+} from './logging-ports.js';
 export type { AgentDbError, AgentDbId, RequestIdentity, RequestScope } from '@agentdb/contracts';
 export type {
   ApiArtifactTransferPort,

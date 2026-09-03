@@ -20,7 +20,7 @@ node scripts/compose.mjs config
 node scripts/compose.mjs up
 node scripts/compose.mjs query "SHOW server_version;"
 node scripts/compose.mjs reset
-pnpm exec vitest run tests/workspace/compose-postgres.test.ts
+pnpm exec vitest run --project postgres tests/workspace/compose-foundation.postgres.test.ts
 ```
 
 `up` builds `infra/postgres/Dockerfile` and waits for healthy. `query` runs

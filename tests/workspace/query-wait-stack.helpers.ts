@@ -1,0 +1,289 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { fileURLToPath } from 'node:url';
+import {
+  ROLE_CANARY_ENV,
+  databaseHardenStatements,
+  provisionRoleStatements,
+  runCoreMigrations,
+} from '../../packages/db-core/src/index.ts';
+import {
+  createApiRequestUnitOfWork,
+  createCoordinatorCommandPort,
+} from '../../packages/database/src/index.ts';
+import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
+import {
+  installQueueSchema,
+  queueInstallPreludeStatements,
+  queueOwnershipAndGrantStatements,
+} from '../../packages/queue-boundary/src/install.ts';
+import { createCoordinator } from '../../services/coordinator/src/main.ts';
+import type { ApiArtifactTransferPort } from '../../packages/application/src/index.ts';
+import { createAdminHttpServer } from '../../services/api/src/main.ts';
+import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeStopService,
+  composeUp,
+} from '../../scripts/compose.mjs';
+import type { TelemetryPort } from '../../packages/application/src/index.ts';
+import {
+  httpJson,
+  httpPutContent,
+  tenantHeaders,
+  workerHeaders,
+  attemptWorkerHeaders,
+} from './publication-stack.helpers.ts';
+import { seedPublication } from './query-wait.seed.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+export type QueryWaitStack = Awaited<ReturnType<typeof startQueryWaitStack>>;
+
+export async function startQueryWaitStack(options: {
+  project: string;
+  port: number;
+  adminPort: number;
+  artifacts?: ApiArtifactTransferPort;
+  telemetry?: TelemetryPort;
+}): Promise<{
+  ids: Record<string, string>;
+  post: (
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ) => Promise<{ status: number; body: Record<string, unknown> }>;
+  get: (
+    path: string,
+    headers: Record<string, string>,
+  ) => Promise<{ status: number; body: Record<string, unknown> }>;
+  putContent: (
+    path: string,
+    body: string | Buffer,
+    headers: Record<string, string>,
+  ) => Promise<{ status: number; body: Record<string, unknown> }>;
+  ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
+  ada: (key: string) => Record<string, string>;
+  bev: (key: string) => Record<string, string>;
+  worker: (subject: string, key: string) => Record<string, string>;
+  workerAttempt: (attemptToken: string, key: string, subject?: string) => Record<string, string>;
+  stop: () => Promise<void>;
+  publishPending: () => Promise<number>;
+  reconcileQueue: () => Promise<number>;
+  tenantCommand: (
+    principalId: string,
+    tenantId: string,
+    name: string,
+    input: object,
+  ) => Promise<unknown>;
+  restartApi: () => Promise<void>;
+  restartCoordinator: () => Promise<void>;
+  restartPostgres: () => Promise<void>;
+  applyRecoveryStartup: () => Promise<void>;
+}> {
+  const canary = `CANARY_${options.project}_do_not_print`;
+  const paths = composePaths(repoRoot);
+  const env = {
+    ...process.env,
+    [ROLE_CANARY_ENV]: canary,
+    AGENTDB_COMPOSE_PROJECT: options.project,
+    POSTGRES_HOST_PORT: String(options.port),
+    AGENTDB_PG_VOLUME: `${options.project}_pg`,
+    AGENTDB_PG_NETWORK: `${options.project}_net`,
+    AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
+    AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
+  };
+  const pool = new pg.Pool({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_api',
+    password: canary,
+    database: 'agentdb',
+    max: 8,
+  });
+  const coordinatorPool = new pg.Pool({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_coordinator',
+    password: canary,
+    database: 'agentdb',
+    max: 8,
+  });
+  const inspect = new pg.Pool({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_migrator',
+    password: canary,
+    database: 'agentdb',
+    max: 2,
+  });
+  pool.on('error', () => undefined);
+  coordinatorPool.on('error', () => undefined);
+  inspect.on('error', () => undefined);
+  const adapters = createPgBossAdapters({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_queue_coordinator',
+    password: canary,
+    database: 'agentdb',
+  });
+  const telemetry = options.telemetry ?? {
+    capability: 'redacted-telemetry',
+    record: () => undefined,
+  };
+  const server = createAdminHttpServer({
+    unitOfWork: createApiRequestUnitOfWork(pool),
+    auth: createIntegrationTestAuthPorts(pool),
+    port: options.adminPort,
+    artifacts: options.artifacts,
+    telemetry,
+    readiness: async () => {
+      const client = await inspect.connect();
+      try {
+        await client.query('SET ROLE agentdb_owner');
+        const row = await client.query<{ mode: string }>(
+          "SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'",
+        );
+        return { dispatchFrozen: row.rows[0]?.mode === 'freeze' };
+      } finally {
+        client.release();
+      }
+    },
+  });
+  const base = `http://127.0.0.1:${options.adminPort}`;
+  const coordinator = createCoordinator({
+    commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: options.project }),
+    queue: adapters.createCoordinatorQueue(),
+    artifacts: {
+      capability: 'coordinator-artifact-retention',
+      deleteClaimed: async () => undefined,
+      reconcile: async () => undefined,
+    },
+    telemetry,
+  });
+  await composeReset({ paths, env }).catch(() => undefined);
+  await composeUp({ paths, env });
+  for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+  for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+  await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+  await runCoreMigrations(
+    repoRoot,
+    {
+      host: '127.0.0.1',
+      port: options.port,
+      user: 'agentdb_migrator',
+      password: canary,
+      database: 'agentdb',
+    },
+    { mode: 'up' },
+  );
+  for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
+  await installQueueSchema({
+    host: '127.0.0.1',
+    port: options.port,
+    database: 'agentdb',
+    user: 'agentdb_queue_migrator',
+    password: canary,
+  });
+  for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+  if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
+    const { applyStartupRecoveryMode } = await import(
+      '../../services/agentdb/src/wiring/recovery-startup.ts'
+    );
+    await applyStartupRecoveryMode(pool, 'freeze');
+  }
+  await server.listen();
+  const ids: Record<string, string> = {};
+  const post = (path: string, body: unknown, headers: Record<string, string>) =>
+    httpJson(base, 'POST', path, body, headers);
+  const get = (path: string, headers: Record<string, string>) =>
+    httpJson(base, 'GET', path, {}, headers);
+  const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>
+    httpPutContent(base, path, body, headers);
+  await seedPublication(post, ids);
+  return {
+    ids,
+    post,
+    get,
+    putContent,
+    ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
+    bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
+    worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
+    workerAttempt: (attemptToken, key, subject) =>
+      attemptWorkerHeaders(String(attemptToken), key, subject),
+    publishPending: () => coordinator.publishPending(),
+    reconcileQueue: () => coordinator.reconcileQueue(),
+    tenantCommand: (principalId, tenantId, name, input) =>
+      createApiRequestUnitOfWork(pool).run(
+        {
+          scope: 'tenant',
+          tenantId,
+          principalId,
+          requestId: randomUUID(),
+          correlationId: randomUUID(),
+        },
+        (scope) =>
+          scope.commands.execute({
+            name,
+            input: { idempotencyKey: randomUUID(), ...input },
+          }),
+      ),
+    async restartApi() {
+      await server.close();
+      await server.listen();
+    },
+    async restartCoordinator() {
+      await coordinator.stop();
+      await coordinator.start();
+    },
+    async applyRecoveryStartup() {
+      await coordinator.stop();
+      await server.close();
+      if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
+        const { applyStartupRecoveryMode } = await import(
+          '../../services/agentdb/src/wiring/recovery-startup.ts'
+        );
+        await applyStartupRecoveryMode(pool, 'freeze');
+      }
+      await server.listen();
+      await coordinator.start();
+    },
+    async restartPostgres() {
+      await coordinator.stop().catch(() => undefined);
+      await adapters.stop().catch(() => undefined);
+      await composeStopService('postgres', { paths, env });
+      await composeUp({ paths, env });
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        try {
+          await pool.query('SELECT 1');
+          await inspect.query('SELECT 1');
+          await coordinator.start();
+          return;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+      }
+      throw new Error('postgres did not accept connections after restart');
+    },
+    async ownerQuery(text, values = []) {
+      const client = await inspect.connect();
+      try {
+        await client.query('SET ROLE agentdb_owner');
+        return await client.query(text, values);
+      } finally {
+        client.release();
+      }
+    },
+    async stop() {
+      await coordinator.stop().catch(() => undefined);
+      await adapters.stop().catch(() => undefined);
+      await server.close().catch(() => undefined);
+      await pool.end().catch(() => undefined);
+      await coordinatorPool.end().catch(() => undefined);
+      await inspect.end().catch(() => undefined);
+      await composeReset({ paths, env }).catch(() => undefined);
+    },
+  };
+}

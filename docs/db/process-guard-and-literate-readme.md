@@ -26,7 +26,7 @@ could drift silently.
     `com.docker.compose.project=agentdb-slice-a` label, so leak checks are
     scoped to this Compose project rather than comparing all host containers.
   - `SHUTDOWN_TIMEOUT_MS` — the hard shutdown timeout (10s).
-- Extended `tests/workspace/shell-lifecycle.test.ts`:
+- Extended `tests/workspace/shell-lifecycle.unit.test.ts`:
   - Repeated start/stop cycles for both shells assert no leaked pids and no
     leaked Compose containers after every cycle.
   - A negative case proves the leak detector fails when an intentional leaked
@@ -35,7 +35,7 @@ could drift silently.
     the parent.
   - `afterEach` runs `killTree` on every tracked pid, so cleanup always runs
     even when an assertion throws (the `finally`-equivalent guarantee).
-- Added `tests/workspace/literate-readme.test.ts`:
+- Added `tests/workspace/literate-readme.static.test.ts`:
   - Extracts every fenced block from the README and asserts each executable
     `text` fence is covered; the non-runnable success line is explicitly
     marked `illustrative`.
@@ -51,7 +51,7 @@ could drift silently.
     `.npmrc` `engine-strict=false`.
   - Keeps the honest claim: shells are non-serving, no HTTP, pools, probes,
     migrations, or final readiness.
-- Registered `tests/workspace/literate-readme.test.ts` in
+- Registered `tests/workspace/literate-readme.static.test.ts` in
   `scripts/gate-manifest.json` under the `test` gate, preserving the single
   root `pnpm verify` owner.
 
@@ -60,7 +60,7 @@ could drift silently.
 - `scripts/process-guard.mjs` — `COMPOSE_PROJECT = 'agentdb-slice-a'`,
   `SHUTDOWN_TIMEOUT_MS = 10_000`.
 - `scripts/gate-manifest.json` — `test` gate now includes
-  `tests/workspace/literate-readme.test.ts`.
+  `tests/workspace/literate-readme.static.test.ts`.
 
 ## Limitations
 
@@ -75,9 +75,9 @@ could drift silently.
 ## Implementation
 
 - `scripts/process-guard.mjs` — new portable PID/container guard helpers.
-- `tests/workspace/shell-lifecycle.test.ts` — repeated-cycle, negative, and
+- `tests/workspace/shell-lifecycle.unit.test.ts` — repeated-cycle, negative, and
   descendant-tree leak tests.
-- `tests/workspace/literate-readme.test.ts` — README fence coverage and
+- `tests/workspace/literate-readme.static.test.ts` — README fence coverage and
   executable compose usage check.
 - `README.md` — IPC stop path, Compose usage, engine warning, honest claims.
 - `scripts/gate-manifest.json` — registered the literate-readme test.

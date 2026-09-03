@@ -1,0 +1,107 @@
+import { spawn } from 'node:child_process';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { EXACT_ROLE_NAMES } from '../../scripts/check-role-contract.mjs';
+import { PREFLIGHT_ERROR, preflightDocker } from '../../scripts/compose.mjs';
+import { PRISTINE_STEPS } from '../../scripts/verify-pristine.mjs';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+function run(bin: string, args: string[]) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn(bin, args, {
+      cwd: repoRoot,
+      env: process.env,
+      shell: false,
+      windowsHide: true,
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+describe('verification and CI wiring contract', () => {
+  it('lists every blocking step including roles and the real test suite', () => {
+    expect(PRISTINE_STEPS.map((step) => step.name)).toEqual([
+      'clean',
+      'format:check',
+      'lint',
+      'check:spec-provenance',
+      'check:roles',
+      'check:scope',
+      'check:antisuppression',
+      'typecheck',
+      'build',
+      'compose-pg17',
+      'pgboss-spike',
+      'roles-pg17',
+      'migration-runner-pg17',
+      'queue-audit-pg17',
+      'runtime-pools-pg17',
+      'foundation-pg17',
+      'test',
+      'import-smoke',
+      'verify:clean-build',
+    ]);
+  });
+
+  it('wires canonical execution tiers and architecture gating into CI', async () => {
+    const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    const suites = [
+      { project: 'unit', check: 'unit' },
+      { project: 'contract', check: 'contract' },
+      { project: 'architecture', check: 'architecture' },
+      { project: 'postgres', check: 'database-integration' },
+      { project: 'object-store', check: 'object-store' },
+      { project: 'stack', check: 'end-to-end' },
+    ];
+    for (const { project, check } of suites) {
+      expect(ci).toContain(`name: ${check}`);
+      expect(ci).toContain(`pnpm test:${project}`);
+      expect(ci).toContain(`- ${check}`);
+    }
+    expect(ci).toContain('name: backup-restore');
+    expect(ci).toContain('recovery-freeze-backup.postgres.test.ts');
+    expect(ci).toContain('- backup-restore');
+    expect(ci).toContain('name: validate');
+    expect(ci).toContain('name: Require every product CI suite');
+    expect(ci.match(/needs: architecture/g)).toHaveLength(4);
+    expect(ci.match(/if: always\(\)/g)).toHaveLength(5);
+  });
+
+  it('runs the public role scanner command against the committed matrix', async () => {
+    const result = await run(process.execPath, [join(repoRoot, 'scripts/check-role-contract.mjs')]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/role contract ok/);
+    expect(EXACT_ROLE_NAMES).toHaveLength(10);
+  });
+
+  it('fails closed when the Docker executable exists but the daemon command fails', async () => {
+    await expect(
+      preflightDocker({ ...process.env, AGENTDB_DOCKER_BIN: process.execPath }),
+    ).rejects.toThrow(PREFLIGHT_ERROR);
+  });
+
+  it('does not suppress tests with skip, todo, or only', async () => {
+    const workspace = join(repoRoot, 'tests', 'workspace');
+    const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
+    expect(sources).toHaveLength(64);
+    expect(
+      sources.every((name) =>
+        /\.(unit|static|meta|contract|arch|postgres|object-store|stack)\.test\.ts$/.test(name),
+      ),
+    ).toBe(true);
+    expect(sources.join('\n')).not.toMatch(/(?:^|\n)(?:m\d|gate-slice|sprint-)/i);
+    // This scanner fixture intentionally contains literal skip/only/todo examples.
+    for (const name of sources.filter((name) => name !== 'antisuppression.meta.test.ts')) {
+      const text = await readFile(join(workspace, name), 'utf8');
+      expect(text).not.toMatch(/\b(it|describe|test)\.(skip|todo|only)\s*\(/);
+    }
+  });
+});

@@ -41,5 +41,6 @@ export function statusFor(code: string, status?: number): number {
     return 409;
   }
   if (code === 'capability_not_installed' || code === 'approval_required') return 403;
+  if (code === 'validation_failed' && status === 413) return 413;
   return 400;
 }

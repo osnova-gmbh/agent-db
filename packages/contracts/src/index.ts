@@ -114,6 +114,16 @@ export {
   QUEUE_SURFACE,
   type HttpOperation,
 } from './catalog.js';
+export {
+  CONTRACT_SCHEMA_REGISTRY,
+  collectCatalogSchemaNames,
+  getContractSchema,
+  listContractSchemaNames,
+  type CatalogSchemaName,
+  type ContractSchemaName,
+  type ContractSchemaRegistry,
+  type JsonSchema,
+} from './schema/index.js';
 export interface ArtifactDescriptor {
   handle: string;
   sha256: string;

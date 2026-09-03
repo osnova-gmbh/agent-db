@@ -1,0 +1,62 @@
+import { HTTP_OPERATIONS } from '../catalog.js';
+import { ADMIN_SCHEMAS } from './admin-schemas.js';
+import { ARTIFACTS_ACTIONS_SCHEMAS } from './artifacts-actions-schemas.js';
+import { CASES_SCHEMAS } from './cases-schemas.js';
+import { INFRA_SCHEMAS } from './infra-schemas.js';
+import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
+import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
+import type { ContractSchemaRegistry, JsonSchema } from './types.js';
+
+const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
+  INFRA_SCHEMAS,
+  ADMIN_SCHEMAS,
+  PUBLICATION_SCHEMAS,
+  QUERY_RUN_SCHEMAS,
+  CASES_SCHEMAS,
+  ARTIFACTS_ACTIONS_SCHEMAS,
+];
+
+function mergeRegistries(registries: readonly ContractSchemaRegistry[]): ContractSchemaRegistry {
+  const merged: Record<string, JsonSchema> = {};
+  for (const registry of registries) {
+    for (const [name, schema] of Object.entries(registry)) {
+      if (merged[name] !== undefined) {
+        throw new Error(`duplicate contract schema: ${name}`);
+      }
+      merged[name] = schema;
+    }
+  }
+  return Object.freeze(merged);
+}
+
+/** Canonical typed schema registry for every shipped HTTP operation body. */
+export const CONTRACT_SCHEMA_REGISTRY: ContractSchemaRegistry = mergeRegistries(DOMAIN_REGISTRIES);
+
+export function getContractSchema(name: string): JsonSchema | undefined {
+  return CONTRACT_SCHEMA_REGISTRY[name];
+}
+
+export function listContractSchemaNames(): string[] {
+  return Object.keys(CONTRACT_SCHEMA_REGISTRY).sort();
+}
+
+const INFRA_SCHEMA_NAMES = [
+  'AgentDbError',
+  'HealthResponse',
+  'ReadyResponse',
+  'VersionResponse',
+] as const;
+
+/** Every schema name referenced by the HTTP operation catalog plus infra/error types. */
+export function collectCatalogSchemaNames(): string[] {
+  const names = new Set<string>(INFRA_SCHEMA_NAMES);
+  for (const operation of HTTP_OPERATIONS) {
+    names.add(operation.response);
+    if (operation.request) names.add(operation.request);
+  }
+  return [...names].sort();
+}
+
+export type CatalogSchemaName = ReturnType<typeof collectCatalogSchemaNames>[number];
+
+export type ContractSchemaName = string;

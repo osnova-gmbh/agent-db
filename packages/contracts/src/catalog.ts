@@ -1,8 +1,9 @@
 export interface HttpOperation {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT';
   path: string;
   operationId: string;
   request?: string;
+  requestContentType?: 'application/octet-stream';
   response: string;
   status: number;
   auth:
@@ -21,5 +22,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.0';
 export const SDK_SURFACE = '1/0.1.0';
-export const SCHEMA_SURFACE = '000064__m5_schema_version';
+export const SCHEMA_SURFACE = '000068__scheduler_security_hardening';
 export const QUEUE_SURFACE = '12.27.0/37';

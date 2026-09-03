@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-const suites = ['unit', 'contract', 'architecture', 'database-integration', 'end-to-end'];
+const suites = ['unit', 'contract', 'architecture', 'postgres', 'object-store', 'stack'];
 const pnpmCli = process.env.npm_execpath;
 
 if (!pnpmCli) throw new Error('pnpm CLI path is unavailable');

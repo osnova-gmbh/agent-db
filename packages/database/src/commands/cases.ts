@@ -25,11 +25,12 @@ export async function getCase(client: SqlClient, caseId: string): Promise<Record
 export async function getCaseTimeline(
   client: SqlClient,
   caseId: string,
+  pagination?: { limit?: number; after?: string },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_get_case_timeline: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_get_case_timeline($1::uuid)`,
-    [caseId],
+    `SELECT core.cmd_get_case_timeline($1::uuid, $2, $3)`,
+    [caseId, pagination?.limit ?? null, pagination?.after ?? null],
   );
   return row?.cmd_get_case_timeline ?? {};
 }

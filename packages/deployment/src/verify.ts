@@ -1,6 +1,37 @@
-export interface VerifierComposition {
+import type { AgentDbDeploymentConfig } from './config/load.js';
+import { type CompositionResult, unconfiguredComposition } from './composition.js';
+import { runDeploymentVerify } from './wiring/verify-run.js';
+
+export interface ConfiguredVerifierComposition {
+  readonly state: 'configured';
   readonly command: 'verify';
-  readonly configured: false;
+  readonly config: AgentDbDeploymentConfig;
+  readonly run: () => Promise<void>;
+}
+
+export type VerifierComposition = CompositionResult<ConfiguredVerifierComposition>;
+
+export interface ComposeVerifierInput {
+  readonly config?: AgentDbDeploymentConfig;
+}
+
+/** Composition root for the verify command. */
+export function composeVerifier(input: ComposeVerifierInput = {}): VerifierComposition {
+  if (!input.config) {
+    return unconfiguredComposition([
+      {
+        path: 'config',
+        code: 'missing-required',
+        message: 'deployment configuration is required before verify composition',
+      },
+    ]);
+  }
+  return {
+    state: 'configured',
+    command: 'verify',
+    config: input.config,
+    run: () => runDeploymentVerify(input.config!),
+  };
 }
 
 export interface ExtensionManifestEntry {
@@ -131,8 +162,4 @@ export function verifyInstalledExtensions({
       : left.extension.localeCompare(right.extension),
   );
   return { ok: diagnostics.length === 0, diagnostics };
-}
-
-export function composeVerifier(): VerifierComposition {
-  return { command: 'verify', configured: false };
 }

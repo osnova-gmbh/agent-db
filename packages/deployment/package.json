@@ -22,6 +22,18 @@
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
+    },
+    "./config": {
+      "types": "./dist/config/load.d.ts",
+      "import": "./dist/config/load.js"
+    },
+    "./docker": {
+      "types": "./dist/docker/naming.d.ts",
+      "import": "./dist/docker/naming.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "import": "./dist/auth/index.js"
     }
   },
   "files": [
@@ -34,10 +46,15 @@
     "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@agentdb/application": "workspace:*",
     "@agentdb/artifact-store": "workspace:*",
-    "@agentdb/database": "workspace:*",
+    "@agentdb/db-core": "workspace:*",
     "@agentdb/module-kit": "workspace:*",
-    "@agentdb/observability": "workspace:*",
-    "@agentdb/queue-pgboss": "workspace:*"
+    "@agentdb/platform-runtime": "workspace:*",
+    "@agentdb/queue-boundary": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }

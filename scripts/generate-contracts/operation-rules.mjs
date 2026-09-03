@@ -1,0 +1,143 @@
+const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client']);
+const PAGINATED_RESPONSES = new Set(['EventPage']);
+
+export function extractPathParams(path) {
+  const params = [];
+  for (const match of path.matchAll(/\{([a-zA-Z]+)\}/g)) {
+    params.push(match[1]);
+  }
+  return params;
+}
+
+export function requiresIdempotencyKey(operation) {
+  return operation.method === 'POST' && OIDC_AUTH.has(operation.auth);
+}
+
+export function isPaginated(operation) {
+  return operation.method === 'GET' && PAGINATED_RESPONSES.has(operation.response);
+}
+
+export function securityForAuth(auth) {
+  switch (auth) {
+    case 'public':
+      return [];
+    case 'platformAdmin':
+    case 'tenantAdmin':
+    case 'client':
+      return [{ oidcBearer: [] }];
+    case 'poolWorker':
+      return [{ poolWorkerCredential: [] }];
+    case 'attempt':
+      return [{ attemptAuth: [] }];
+    case 'providerCallback':
+      return [{ providerCallbackSignature: [] }];
+    default:
+      throw new Error(`unknown auth class ${auth}`);
+  }
+}
+
+export function operationParameters(operation) {
+  const parameters = extractPathParams(operation.path).map((name) => ({
+    name,
+    in: 'path',
+    required: true,
+    schema: pathParamSchema(name),
+  }));
+  if (requiresIdempotencyKey(operation)) {
+    parameters.push({
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: true,
+      schema: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 256,
+      },
+    });
+  }
+  if (operation.auth === 'attempt') {
+    parameters.push(
+      {
+        name: 'X-AgentDb-Attempt-Token',
+        in: 'header',
+        required: true,
+        schema: { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 },
+      },
+      {
+        name: 'X-AgentDb-Worker-Request-Id',
+        in: 'header',
+        required: false,
+        schema: { $ref: '#/components/schemas/AgentDbId' },
+      },
+    );
+  }
+  if (operation.auth === 'providerCallback') {
+    parameters.push({
+      name: 'X-AgentDb-Timestamp',
+      in: 'header',
+      required: true,
+      schema: { type: 'string', pattern: '^[0-9]+$', minLength: 1, maxLength: 16 },
+    });
+  }
+  if (isPaginated(operation)) {
+    parameters.push(
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        schema: { type: 'integer', minimum: 1, maximum: 4096 },
+      },
+      {
+        name: 'after',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', minLength: 1, maxLength: 512 },
+      },
+    );
+  }
+  return parameters;
+}
+
+export const OPENAPI_SECURITY_SCHEMES = {
+  oidcBearer: {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+    description: 'OIDC bearer token for platform, tenant-admin, or client callers.',
+  },
+  poolWorkerCredential: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Configured pool-worker service credential.',
+  },
+  attemptAuth: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Pool-worker credential plus current attempt bearer token.',
+  },
+  providerCallbackSignature: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-AgentDb-Signature',
+    description: 'HMAC-SHA256 signature over the timestamp and exact callback body bytes.',
+  },
+};
+
+export const AGENTDB_ID_SCHEMA = {
+  type: 'string',
+  format: 'uuid',
+  minLength: 36,
+  maxLength: 36,
+};
+
+export const PROVIDER_SLUG_SCHEMA = {
+  type: 'string',
+  pattern: '^[a-z][a-z0-9-]{1,62}$',
+  minLength: 2,
+  maxLength: 63,
+};
+
+export function pathParamSchema(name) {
+  if (name === 'provider') return PROVIDER_SLUG_SCHEMA;
+  return { $ref: '#/components/schemas/AgentDbId' };
+}

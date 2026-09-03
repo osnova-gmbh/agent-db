@@ -3,11 +3,11 @@
 ## Suite boundaries
 
 The root exposes `test:unit`, `test:contract`, `test:architecture`,
-`test:database-integration`, and `test:end-to-end`. Each focused Vitest
-configuration names its files explicitly, so membership is deterministic and
-non-overlapping. The end-to-end suite owns the complete Slice A live gate;
-lower-level PostgreSQL lifecycle, role, migration, queue, and runtime-pool tests
-belong to database integration.
+`test:postgres`, `test:object-store`, and `test:stack`. One Vitest projects
+configuration assigns files by execution-tier suffix, so membership is
+deterministic and non-overlapping. The stack suite owns packaged runtime
+acceptance; lower-level PostgreSQL lifecycle, role, migration, queue, and
+runtime-pool tests belong to the PostgreSQL suite.
 
 The architecture command reuses `tests/architecture/package-graph.json`, all
 three A-004 check scripts, the ten negative fixtures, the architecture Vitest
@@ -18,8 +18,8 @@ assertions. CI does not carry a second boundary definition.
 
 `pnpm test:suite-failures` selects a deliberate fail-fast fixture for each root
 suite and requires every command to return nonzero for that fixture. Normal
-suite execution never selects a failure. Database integration and end-to-end
-depend on architecture in CI. Their tests use the PostgreSQL 17 image pinned in
+suite execution never selects a failure. PostgreSQL, object-store, and stack
+tests depend on architecture in CI. Their tests use the PostgreSQL 17 image pinned in
 `infra/compose/compose.yaml`; test `finally` blocks and unconditional CI cleanup
 run Compose down with volumes and orphans removed.
 

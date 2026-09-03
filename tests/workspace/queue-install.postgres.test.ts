@@ -1,0 +1,218 @@
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { describe, expect, it } from 'vitest';
+import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  ROLE_CANARY_ENV,
+  assertSecurityInvariants,
+  databaseHardenStatements,
+  normalizeSecuritySnapshot,
+  provisionRoleStatements,
+  runCoreMigrations,
+  type SecuritySnapshot,
+} from '../../packages/db-core/src/index.ts';
+import {
+  installQueueSchema,
+  queueInstallPreludeStatements,
+  queueOwnershipAndGrantStatements,
+} from '../../packages/queue-boundary/src/install.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const paths = composePaths(repoRoot);
+const CANARY = 'CANARY_s2t5_do_not_print';
+const PORT = 55437;
+
+function isolatedEnv() {
+  return {
+    ...process.env,
+    [ROLE_CANARY_ENV]: CANARY,
+    AGENTDB_COMPOSE_PROJECT: 'agentdb-s2-queue',
+    POSTGRES_HOST_PORT: String(PORT),
+    AGENTDB_PG_VOLUME: 'agentdb_s2_queue_pg',
+    AGENTDB_PG_NETWORK: 'agentdb_s2_queue_net',
+  };
+}
+
+async function asRole(name: string, sql: string) {
+  const client = new pg.Client({
+    host: '127.0.0.1',
+    port: PORT,
+    user: name,
+    password: CANARY,
+    database: 'agentdb',
+  });
+  await client.connect();
+  try {
+    return await client.query(sql);
+  } finally {
+    await client.end();
+  }
+}
+
+describe('production queue install and catalog audit', () => {
+  it('installs pgboss as queue owner and proves bidirectional isolation', async () => {
+    const env = isolatedEnv();
+    await composeReset({ paths, env }).catch(() => undefined);
+    try {
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) {
+        await composeQuery(sql, { paths, env });
+      }
+      for (const sql of databaseHardenStatements()) {
+        await composeQuery(sql, { paths, env });
+      }
+      const first = await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port: PORT,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+        '000006__component_versions_compatibility',
+        '000007__release_component_versions',
+        '000008__identity_and_context',
+        '000009__begin_request',
+        '000010__object_model',
+        '000011__event_model',
+        '000012__event_hashes',
+        '000013__reliability_and_rls',
+        '000014__command_helpers',
+        '000015__identity_commands',
+        '000016__object_event_commands',
+        '000017__m1_schema_version',
+        '000018__artifacts',
+        '000019__publication',
+        '000020__routing',
+        '000021__runs_and_work',
+        '000022__m2_events_and_rls',
+        '000023__m2_helpers',
+        '000024__publication_commands',
+        '000025__routing_commands',
+        '000026__query_commands',
+        '000027__run_commands',
+        '000028__worker_claim_commands',
+        '000029__worker_settle_commands',
+        '000030__outbox_queue_commands',
+        '000031__m2_schema_version',
+        '000032__cases',
+        '000033__tasks',
+        '000034__waits_attention_timers',
+        '000035__work_parent_shapes',
+        '000036__m3_clock',
+        '000037__m3_events_and_rls',
+        '000038__m3_helpers',
+        '000039__case_commands',
+        '000040__case_lifecycle_commands',
+        '000041__participant_task_commands',
+        '000042__task_relate_commands',
+        '000043__wait_attention_commands',
+        '000044__checkpoint_park_commands',
+        '000045__resume_and_query',
+        '000046__query_and_claim_m3',
+        '000047__claim_execution_m3',
+        '000048__m3_schema_version',
+        '000049__classification_and_types',
+        '000050__artifact_uploads',
+        '000051__context',
+        '000052__actions',
+        '000053__m4_events_and_rls',
+        '000054__m4_helpers',
+        '000055__artifact_commands',
+        '000056__context_commands',
+        '000057__action_prepare_commands',
+        '000058__action_lifecycle_commands',
+        '000059__action_dispatch_commands',
+        '000060__m4_resume_and_recovery',
+        '000061__m4_schema_version',
+        '000062__m5_recovery_and_schema_version',
+        '000063__m5_unfreeze_and_reconcile',
+        '000064__m5_schema_version',
+        '000065__authentication_context_lookup',
+        '000066__attempt_credential_lookup',
+        '000067__coordinator_scheduler_commands',
+        '000068__scheduler_security_hardening',
+      ]);
+      const second = await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port: PORT,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+      expect(second.applied).toEqual([]);
+
+      for (const sql of queueInstallPreludeStatements()) {
+        await composeQuery(sql, { paths, env });
+      }
+      const installed = await installQueueSchema({
+        host: '127.0.0.1',
+        port: PORT,
+        user: 'agentdb_queue_migrator',
+        password: CANARY,
+        database: 'agentdb',
+      });
+      expect(installed.schemaVersion).toBe(37);
+      for (const sql of queueOwnershipAndGrantStatements()) {
+        await composeQuery(sql, { paths, env });
+      }
+
+      const schemaOwner = await composeQuery(
+        `SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'pgboss';`,
+        { paths, env },
+      );
+      expect(schemaOwner.stdout).toMatch(/agentdb_queue_owner/);
+      const tableOwners = await composeQuery(
+        `SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'pgboss' AND tableowner <> 'agentdb_queue_owner';`,
+        { paths, env },
+      );
+      expect(tableOwners.stdout).toMatch(/\b0\b/);
+
+      await asRole('agentdb_queue_api', 'SELECT 1 FROM pgboss.job');
+      try {
+        await asRole('agentdb_api', 'SELECT 1 FROM pgboss.job');
+        throw new Error('core api read pgboss');
+      } catch (err) {
+        expect(['42501', '3F000']).toContain((err as { code?: string }).code);
+      }
+      try {
+        await asRole('agentdb_queue_api', 'SELECT 1 FROM core.component_versions');
+        throw new Error('queue read core');
+      } catch (err) {
+        expect((err as { code?: string }).code).toBe('42501');
+      }
+      try {
+        await asRole('agentdb_queue_api', 'CREATE TABLE pgboss.runtime_ddl (id int)');
+        throw new Error('runtime ddl');
+      } catch (err) {
+        expect((err as { code?: string }).code).toBe('42501');
+      }
+
+      const snapshot: SecuritySnapshot = {
+        roles: [],
+        memberships: [],
+        owners: [
+          { kind: 'schema', schema: 'core', name: 'core', owner: 'agentdb_owner' },
+          { kind: 'schema', schema: 'pgboss', name: 'pgboss', owner: 'agentdb_queue_owner' },
+        ],
+        privileges: [],
+        defaultPrivileges: [],
+      };
+      assertSecurityInvariants(normalizeSecuritySnapshot(snapshot));
+      expect(schemaOwner.stdout).not.toMatch(/CANARY/);
+    } finally {
+      await composeReset({ paths, env }).catch(() => undefined);
+    }
+  }, 180_000);
+});

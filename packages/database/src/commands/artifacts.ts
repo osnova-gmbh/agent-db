@@ -65,6 +65,35 @@ export async function getArtifact(
   return row?.cmd_get_artifact ?? {};
 }
 
+export async function getArtifactUpload(
+  client: SqlClient,
+  uploadId: string,
+): Promise<Record<string, unknown>> {
+  const row = await queryOne<{
+    handle: string;
+    sha256: string | null;
+    byteLength: string | number | null;
+    lifecycle: string;
+    expiresAt: Date | string;
+  }>(
+    client,
+    `SELECT handle,
+            encode(sha256, 'hex') AS sha256,
+            byte_length AS "byteLength",
+            lifecycle,
+            expires_at AS "expiresAt"
+       FROM core.artifact_uploads
+      WHERE upload_id = $1::uuid`,
+    [uploadId],
+  );
+  if (!row) return {};
+  return {
+    ...row,
+    byteLength: row.byteLength === null ? null : Number(row.byteLength),
+    expiresAt: row.expiresAt instanceof Date ? row.expiresAt.toISOString() : row.expiresAt,
+  };
+}
+
 export async function claimOrphanArtifacts(
   client: SqlClient,
   limit = 20,

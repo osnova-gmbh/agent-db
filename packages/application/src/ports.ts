@@ -34,6 +34,12 @@ export interface ApiArtifactTransferPort {
     metadata: Omit<ArtifactDescriptor, 'handle'>,
   ): Promise<ArtifactDescriptor>;
   get(handle: string): Promise<AsyncIterable<Uint8Array>>;
+  writeHandle(
+    handle: string,
+    body: AsyncIterable<Uint8Array>,
+    expected: { sha256?: string; size?: number },
+  ): Promise<{ sha256: string; size: number }>;
+  verifyHandle(handle: string, expected: { sha256: string; size: number }): Promise<void>;
 }
 export interface CoordinatorArtifactRetentionPort {
   readonly capability: 'coordinator-artifact-retention';

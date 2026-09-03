@@ -1,0 +1,164 @@
+function pyLiteral(value) {
+  if (typeof value === 'string') return `'${value.replace(/'/g, "\\'")}'`;
+  if (value === null) return 'None';
+  return String(value);
+}
+
+function schemaToPyType(schema, registry, stack = new Set()) {
+  if (!schema) return 'Any';
+  if (schema.$ref) return schema.$ref.replace('#/components/schemas/', '');
+  if (schema.const !== undefined) return pyLiteral(schema.const);
+  if (schema.enum?.length) {
+    return schema.enum.map((value) => pyLiteral(value)).join(' | ');
+  }
+  if (schema.oneOf?.length) {
+    return schema.oneOf.map((entry) => schemaToPyType(entry, registry, stack)).join(' | ');
+  }
+  if (schema.type === 'array') {
+    const item = schema.items ? schemaToPyType(schema.items, registry, stack) : 'Any';
+    return `list[${item}]`;
+  }
+  if (schema.type === 'object' || schema.properties) {
+    return 'dict[str, Any]';
+  }
+  switch (schema.type) {
+    case 'string':
+      return 'str';
+    case 'integer':
+    case 'number':
+      return 'int';
+    case 'boolean':
+      return 'bool';
+    default:
+      return 'Any';
+  }
+}
+
+export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
+  return schemaNames
+    .filter((name) => name !== 'AgentDbError')
+    .sort()
+    .map((name) => {
+      const schema = schemaRegistry[name];
+      if (schema.type === 'object' && schema.properties) {
+        const required = new Set(schema.required ?? []);
+        const requiredFields = [];
+        const optionalFields = [];
+        for (const [field, value] of Object.entries(schema.properties)) {
+          const pyType = schemaToPyType(value, schemaRegistry);
+          if (required.has(field)) {
+            requiredFields.push(`    ${field}: ${pyType}`);
+          } else {
+            optionalFields.push(`    ${field}: ${pyType} | None = None`);
+          }
+        }
+        return `@dataclass(frozen=True)\nclass ${name}:\n${[...requiredFields, ...optionalFields].join('\n')}\n`;
+      }
+      return `${name} = ${schemaToPyType(schema, schemaRegistry)}`;
+    })
+    .join('\n\n');
+}
+
+export function buildPythonDecodeBlock(schemaRegistry, schemaNames) {
+  const dataclassNames = schemaNames
+    .filter((name) => name !== 'AgentDbError')
+    .filter((name) => {
+      const schema = schemaRegistry[name];
+      return schema.type === 'object' && schema.properties;
+    })
+    .sort();
+  return `_DATACLASS_BY_NAME: dict[str, type] = {
+${dataclassNames.map((name) => `    '${name}': ${name},`).join('\n')}
+}
+
+
+def _decode(value: Any, type_name: str) -> Any:
+    if value is None:
+        return None
+    cls = _DATACLASS_BY_NAME.get(type_name)
+    if cls is None:
+        return value
+    if not isinstance(value, dict):
+        return value
+    decoded: dict[str, Any] = {}
+    for key, field_type in cls.__annotations__.items():
+        if key not in value:
+            continue
+        raw = value[key]
+        inner = field_type.replace(' | None', '')
+        if inner.startswith('list['):
+            item_type = inner[5:-1]
+            if isinstance(raw, list):
+                decoded[key] = [_decode(item, item_type) for item in raw]
+            else:
+                decoded[key] = raw
+        elif inner in _DATACLASS_BY_NAME:
+            decoded[key] = _decode(raw, inner)
+        else:
+            decoded[key] = raw
+    return cls(**decoded)
+`;
+}
+
+export function pythonMethodSignature(operation) {
+  const args = ['self'];
+  if (operation.request) args.push(`body: ${operation.request}`);
+  const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+  for (const param of pathParams) args.push(`${param}: str`);
+  if (operation.method === 'GET' && operation.response === 'EventPage') {
+    args.push('limit: int | None = None', 'after: str | None = None');
+  }
+  if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
+  return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:`;
+}
+
+function pythonPathFormat(path) {
+  return path.replace(/\{([a-zA-Z]+)\}/g, '{$1}');
+}
+
+export function buildPythonMethod(operation) {
+  if (operation.requestContentType === 'application/octet-stream') {
+    const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+    const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');
+    const pathExpr =
+      pathParams.length > 0
+        ? `self._path(${JSON.stringify(pythonPathFormat(operation.path))}${formatArgs ? `, ${formatArgs}` : ''})`
+        : JSON.stringify(operation.path);
+    const args = ['self', 'body: bytes', ...pathParams];
+    if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
+    return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:
+        return _decode(self._request('${operation.method}', ${pathExpr}, body, '${operation.auth}', ${operation.auth === 'public' ? 'None' : 'options'}, content_type='application/octet-stream'), '${operation.response}')`;
+  }
+  const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+  const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');
+  const pathExpr =
+    pathParams.length > 0
+      ? `self._path(${JSON.stringify(pythonPathFormat(operation.path))}${formatArgs ? `, ${formatArgs}` : ''})`
+      : JSON.stringify(operation.path);
+  const bodyArg = operation.request ? 'body' : 'None';
+  const optionsArg = operation.auth === 'public' ? 'None' : 'options';
+  const queryBlock =
+    operation.response === 'EventPage' && operation.method === 'GET'
+      ? `        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
+      : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
+  const baseArgs = [];
+  if (operation.request) baseArgs.push('body');
+  baseArgs.push(...pathParams);
+  if (operation.auth !== 'public') baseArgs.push('options');
+  return `    def ${operation.operationId}(self${baseArgs.length ? ', ' : ''}${[
+    operation.request ? `body: ${operation.request}` : null,
+    ...pathParams.map((param) => `${param}: str`),
+    operation.response === 'EventPage' && operation.method === 'GET'
+      ? 'limit: int | None = None, after: str | None = None'
+      : null,
+    operation.auth !== 'public' ? 'options: AgentDbRequestOptions | None = None' : null,
+  ]
+    .filter(Boolean)
+    .join(', ')}) -> ${operation.response}:
+${queryBlock}`;
+}

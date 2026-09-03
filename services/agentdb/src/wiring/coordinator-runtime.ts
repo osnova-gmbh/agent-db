@@ -1,0 +1,95 @@
+import { Pool } from 'pg';
+import {
+  createProductionArtifactStoreAdapters,
+  createObjectStoreReadinessProbe,
+} from '@agentdb/artifact-store';
+import { createCoordinatorCommandPort } from '@agentdb/database';
+import {
+  createCoordinator,
+  createFakeProviderAdapter,
+  createProviderRegistry,
+} from '@agentdb/coordinator';
+import { createPgBossAdapters } from '@agentdb/queue-pgboss';
+import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
+import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import { runtimeEnvFromConfig } from './env.js';
+import { applyStartupRecoveryMode } from './recovery-startup.js';
+import {
+  buildServiceTelemetry,
+  startServiceTelemetry,
+  stopServiceTelemetry,
+} from './telemetry-runtime.js';
+
+export interface CoordinatorRuntimeHandle {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): CoordinatorRuntimeHandle {
+  const env = runtimeEnvFromConfig(config, process.env, 'coordinator');
+  const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
+  const pools = createRuntimePools({ service: 'coordinator', env });
+  const storeConfig = {
+    endpoint: config.objectStore.endpoint,
+    bucket: config.objectStore.bucket,
+    region: config.objectStore.region,
+    accessKeyId: env[config.objectStore.accessKey.envVar] ?? '',
+    secretAccessKey: env[config.objectStore.secretKey.envVar] ?? '',
+    forcePathStyle: true,
+  };
+  const artifacts = createProductionArtifactStoreAdapters(storeConfig);
+  const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
+  const queue = createPgBossAdapters({
+    host: config.core.host,
+    port: config.core.port,
+    database: config.core.database,
+    user: config.coordinator.queueRole,
+    password: env[config.coordinator.queuePassword.envVar] ?? '',
+  });
+  const providers = createProviderRegistry();
+  if (config.mode === 'test') {
+    providers.register('test', createFakeProviderAdapter());
+  }
+  let coordinator: ReturnType<typeof createCoordinator> | undefined;
+  let probes: ReturnType<typeof createProbeServer> | undefined;
+  return {
+    async start() {
+      await startServiceTelemetry(telemetryRuntime);
+      await pools.connect();
+      await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
+      const storeReady = await objectStoreProbe.check();
+      if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
+      probes = createProbeServer({
+        service: 'coordinator',
+        pools,
+        port: config.coordinator.probePort,
+      });
+      await probes.listen();
+      coordinator = createCoordinator({
+        commands: createCoordinatorCommandPort(pools.core as Pool, {
+          instanceId: `coordinator-${process.pid}`,
+        }),
+        queue: queue.createCoordinatorQueue(),
+        artifacts: artifacts.createCoordinatorRetention(),
+        telemetry: telemetryRuntime.telemetry,
+        providers,
+      });
+      await coordinator.start();
+      telemetryRuntime.logging.log({
+        level: 'info',
+        message: 'coordinator started',
+        service: 'agentdb-coordinator',
+        operation: 'coordinator.start',
+        outcome: 'success',
+      });
+    },
+    async stop() {
+      await coordinator?.stop().catch(() => undefined);
+      await queue.stop().catch(() => undefined);
+      await probes?.close().catch(() => undefined);
+      await artifacts.close?.().catch(() => undefined);
+      await pools.close().catch(() => undefined);
+      await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
+    },
+  };
+}

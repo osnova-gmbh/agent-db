@@ -13,7 +13,7 @@ The deterministic lint, test, and build gate runs separately after this evaluati
 2. Identify missing behavior, unrelated scope, regressions, unsafe assumptions, and inadequate tests.
 3. Use `pass` only when the change is cohesive, evidence supports the requested behavior, and no material concern remains.
 4. Use `needs-human` when behavior is ambiguous, visual or external-system verification is required, tests do not exercise the important outcome, or any material concern remains.
-5. If the diff changes `scripts/gate-manifest.json` without the matching `tests/workspace/pristine-gates.test.ts` list, or invents a `contracts:check` synonym for `check:scope`, report that as a finding. Those two files are a locked pair.
+5. If the diff changes `scripts/gate-manifest.json` without the matching `tests/workspace/ci-suite-wiring.meta.test.ts` assertion, or invents a `contracts:check` synonym for `check:scope`, report that as a finding. Those two files are a locked pair.
 6. When `.factory/repair.json` has `requested: true`, return exactly one
    `repair_resolutions` entry for every source finding ID. Mark it `resolved`
    only when concrete diff or test evidence proves the correction; otherwise

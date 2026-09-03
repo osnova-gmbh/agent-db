@@ -4,16 +4,19 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@agentdb/application": "workspace:*",
     "@agentdb/api": "workspace:*",
-    "@agentdb/coordinator": "workspace:*",
+    "@agentdb/application": "workspace:*",
     "@agentdb/contracts": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
     "@agentdb/database": "workspace:*",
-    "@agentdb/deployment": "workspace:*",
     "@agentdb/db-core": "workspace:*",
+    "@agentdb/deployment": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*",
     "@agentdb/queue-boundary": "workspace:*",
     "@agentdb/test-support": "workspace:*",
     "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1125.0"
   }
 }

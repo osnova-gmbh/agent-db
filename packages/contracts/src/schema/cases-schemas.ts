@@ -1,0 +1,133 @@
+import {
+  AGENTDB_ID,
+  CASE_LIFECYCLE_TRANSITION,
+  ISO_TIMESTAMP,
+  NON_EMPTY_STRING,
+  PARTICIPANT_ROLE,
+  SHA256_SCHEMA,
+  TASK_LIFECYCLE,
+  VERSION_INT,
+  WAIT_KIND,
+} from './primitives.js';
+import type { ContractSchemaRegistry } from './types.js';
+import { responseObject, strictRequest, strictRequestOptional } from './types.js';
+
+export const CASES_SCHEMAS: ContractSchemaRegistry = {
+  CreateCaseRequest: strictRequest({ title: NON_EMPTY_STRING(256) }, ['title']),
+  TransitionCaseRequest: strictRequest(
+    {
+      expectedVersion: VERSION_INT,
+      lifecycle: CASE_LIFECYCLE_TRANSITION,
+    },
+    ['expectedVersion', 'lifecycle'],
+  ),
+  ExpectedVersionRequest: strictRequest({ expectedVersion: VERSION_INT }, ['expectedVersion']),
+  MutateParticipantRequest: strictRequestOptional(
+    {
+      principalId: AGENTDB_ID,
+      role: PARTICIPANT_ROLE,
+      remove: { type: 'boolean' },
+    },
+    ['principalId'],
+  ),
+  CreateTaskRequest: strictRequestOptional(
+    {
+      title: NON_EMPTY_STRING(256),
+      required: { type: 'boolean' },
+    },
+    ['title'],
+  ),
+  TransitionTaskRequest: strictRequest(
+    {
+      expectedVersion: VERSION_INT,
+      lifecycle: TASK_LIFECYCLE,
+    },
+    ['expectedVersion', 'lifecycle'],
+  ),
+  AssignTaskRequest: strictRequest({ principalId: AGENTDB_ID }, ['principalId']),
+  AddTaskDependencyRequest: strictRequest({ predecessorTaskId: AGENTDB_ID }, ['predecessorTaskId']),
+  CreateWaitRequest: strictRequest(
+    {
+      kind: WAIT_KIND,
+      dueAt: ISO_TIMESTAMP,
+      mandatory: { type: 'boolean' },
+      taskId: AGENTDB_ID,
+    },
+    ['kind'],
+  ),
+  RequestAttentionRequest: strictRequest({ reason: NON_EMPTY_STRING(512) }, ['reason']),
+  CaseResource: responseObject(
+    {
+      caseId: AGENTDB_ID,
+      title: NON_EMPTY_STRING(256),
+      lifecycle: {
+        type: 'string',
+        enum: ['open', 'waiting', 'completed', 'cancelled'],
+      },
+      completionPolicyVersion: VERSION_INT,
+      outcome: { type: 'string', maxLength: 128 },
+      priorOutcome: { type: 'string', maxLength: 128 },
+      version: VERSION_INT,
+    },
+    ['caseId', 'title', 'lifecycle', 'version'],
+  ),
+  ParticipantResource: responseObject(
+    {
+      participantId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      principalId: AGENTDB_ID,
+      role: PARTICIPANT_ROLE,
+      removed: { type: 'boolean' },
+    },
+    ['caseId', 'principalId'],
+  ),
+  TaskResource: responseObject(
+    {
+      taskId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      title: NON_EMPTY_STRING(256),
+      required: { type: 'boolean' },
+      lifecycle: TASK_LIFECYCLE,
+      version: VERSION_INT,
+    },
+    ['taskId', 'caseId', 'title', 'lifecycle', 'version'],
+  ),
+  ResumedTaskResource: responseObject(
+    {
+      taskId: AGENTDB_ID,
+      workItemId: AGENTDB_ID,
+      dispatchId: AGENTDB_ID,
+      checkpointId: AGENTDB_ID,
+      parentShape: { type: 'string', enum: ['task'] },
+      manifestId: AGENTDB_ID,
+      snapshotId: AGENTDB_ID,
+      contextSha256: SHA256_SCHEMA,
+    },
+    ['taskId', 'workItemId', 'dispatchId', 'checkpointId', 'parentShape'],
+  ),
+  WaitResource: responseObject(
+    {
+      waitId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      kind: WAIT_KIND,
+      dueAt: ISO_TIMESTAMP,
+      mandatory: { type: 'boolean' },
+      lifecycle: {
+        type: 'string',
+        enum: ['pending', 'satisfied', 'expired', 'cancelled'],
+      },
+      version: VERSION_INT,
+    },
+    ['waitId', 'caseId', 'kind', 'lifecycle'],
+  ),
+  AttentionResource: responseObject(
+    {
+      attentionId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      reason: NON_EMPTY_STRING(512),
+      lifecycle: { type: 'string', enum: ['open', 'resolved'] },
+      version: VERSION_INT,
+    },
+    ['attentionId', 'caseId', 'reason', 'lifecycle'],
+  ),
+};

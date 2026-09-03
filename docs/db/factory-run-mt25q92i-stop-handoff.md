@@ -103,7 +103,7 @@ The committed branch contains:
   `scripts/migrate-queue.mjs`;
 - security snapshot normalization/invariant checks;
 - `docs/release-manifest.json`;
-- `scripts/gate-slice-a.mjs`;
+- `scripts/validate-foundation.mjs`;
 - queue-install and security-audit tests;
 - gate-manifest and Vitest configuration updates.
 

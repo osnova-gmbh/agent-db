@@ -27,6 +27,13 @@ import { dispatchM4Http } from './routes-m4.js';
 
 const UUID = '[0-9a-f-]{36}';
 
+function listQueryInput(listQuery?: { limit?: number; after?: string }): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  if (listQuery?.limit !== undefined) input['limit'] = listQuery.limit;
+  if (listQuery?.after !== undefined) input['after'] = listQuery.after;
+  return input;
+}
+
 export async function dispatchHttp(
   method: string,
   path: string,
@@ -34,6 +41,7 @@ export async function dispatchHttp(
   idempotencyKey: string | undefined,
   body: unknown,
   scope: ApiRequestScope,
+  listQuery?: { limit?: number; after?: string },
 ): Promise<{ status: number; body: unknown }> {
   const command = async (name: string, input: object, status: number) => {
     if (!idempotencyKey)
@@ -58,12 +66,7 @@ export async function dispatchHttp(
     return command(name, { tenantId: activate[1], expectedVersion: input.expectedVersion }, 200);
   }
   if (method === 'POST' && path === '/v1/admin/principals/resolve') {
-    const resolved = (await command(
-      'admin.principals.resolve',
-      parseResolvePrincipalRequest(body),
-      200,
-    )) as { status: number; body: { created?: boolean } };
-    return { status: resolved.body.created ? 201 : 200, body: resolved.body };
+    return command('admin.principals.resolve', parseResolvePrincipalRequest(body), 200);
   }
   if (method === 'POST' && path === '/v1/admin/memberships') {
     return command('admin.memberships.create', parseCreateMembershipRequest(body), 201);
@@ -116,7 +119,9 @@ export async function dispatchHttp(
   const run = new RegExp(`^/v1/runs/(${UUID})$`).exec(path);
   if (method === 'GET' && run) return query('runs.get', { runId: run[1] });
   const events = new RegExp(`^/v1/runs/(${UUID})/events$`).exec(path);
-  if (method === 'GET' && events) return query('runs.events', { runId: events[1] });
+  if (method === 'GET' && events) {
+    return query('runs.events', { runId: events[1], ...listQueryInput(listQuery) });
+  }
   const result = new RegExp(`^/v1/runs/(${UUID})/result$`).exec(path);
   if (method === 'GET' && result) return query('runs.result', { runId: result[1] });
   const cancel = new RegExp(`^/v1/runs/(${UUID})/cancel$`).exec(path);
@@ -183,7 +188,7 @@ export async function dispatchHttp(
       200,
     );
   }
-  const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query);
+  const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);
   if (m4) return m4;

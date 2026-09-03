@@ -1,0 +1,206 @@
+name: ${COMPOSE_PROJECT_NAME:-hndb}
+
+# Digest-pinned PostgreSQL 17 and MinIO. Service image built from infra/service/Dockerfile.
+
+x-agentdb-labels: &agentdb-labels
+  agentdb.repository: agent-db
+  agentdb.purpose: standalone-runtime
+  agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
+  agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
+  agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
+
+x-agentdb-core-env: &agentdb-core-env
+  AGENTDB_DEPLOYMENT_MODE: ${AGENTDB_DEPLOYMENT_MODE}
+  AGENTDB_PG_HOST: postgres
+  POSTGRES_HOST_PORT: '5432'
+  POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+  AGENTDB_OIDC_ISSUER: ${AGENTDB_OIDC_ISSUER}
+  AGENTDB_OIDC_AUDIENCE: ${AGENTDB_OIDC_AUDIENCE}
+  AGENTDB_OIDC_ALGORITHMS: ${AGENTDB_OIDC_ALGORITHMS}
+  AGENTDB_OIDC_JWKS_URI: ${AGENTDB_OIDC_JWKS_URI}
+  AGENTDB_OIDC_CLOCK_SKEW_SECONDS: ${AGENTDB_OIDC_CLOCK_SKEW_SECONDS:-30}
+  AGENTDB_API_PRODUCT_PORT: ${AGENTDB_API_PRODUCT_PORT:-8080}
+  AGENTDB_API_PROBE_PORT: ${AGENTDB_API_PROBE_PORT:-8081}
+  AGENTDB_COORDINATOR_PRODUCT_PORT: ${AGENTDB_COORDINATOR_PRODUCT_PORT:-8082}
+  AGENTDB_COORDINATOR_PROBE_PORT: ${AGENTDB_COORDINATOR_PROBE_PORT:-8083}
+  AGENTDB_OBJECT_STORE_ENDPOINT: http://minio:9000
+  AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-agentdb-artifacts}
+  AGENTDB_OBJECT_STORE_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
+  AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+  AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-}
+  AGENTDB_RECOVERY_MODE: ${AGENTDB_RECOVERY_MODE:-active}
+  AGENTDB_ROLE_CANARY: ${AGENTDB_ROLE_CANARY}
+
+x-agentdb-migrator-env: &agentdb-migrator-env
+  <<: *agentdb-core-env
+  POSTGRES_USER: ${POSTGRES_USER:-postgres}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  AGENTDB_PASSWORD_agentdb_migrator: ${AGENTDB_PASSWORD_agentdb_migrator}
+  AGENTDB_PASSWORD_agentdb_queue_migrator: ${AGENTDB_PASSWORD_agentdb_queue_migrator}
+  AGENTDB_PASSWORD_agentdb_api: ${AGENTDB_PASSWORD_agentdb_api}
+  AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api}
+  AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
+  AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+
+x-agentdb-api-env: &agentdb-api-env
+  <<: *agentdb-core-env
+  AGENTDB_TEST_IDENTITY_TOKENS: ${AGENTDB_TEST_IDENTITY_TOKENS:-}
+  AGENTDB_PASSWORD_agentdb_api: ${AGENTDB_PASSWORD_agentdb_api}
+  AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api}
+  AGENTDB_WORKER_CREDENTIAL: ${AGENTDB_WORKER_CREDENTIAL}
+  AGENTDB_PROVIDER_CALLBACK_SECRET: ${AGENTDB_PROVIDER_CALLBACK_SECRET}
+  AGENTDB_PROVIDER_CALLBACK_REPLAY_WINDOW_SECONDS: ${AGENTDB_PROVIDER_CALLBACK_REPLAY_WINDOW_SECONDS:-300}
+  AGENTDB_WORKER_PRINCIPAL_ID: ${AGENTDB_WORKER_PRINCIPAL_ID:-44444444-4444-4444-4444-444444444444}
+  AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID: ${AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID:-11111111-1111-1111-1111-111111111111}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+
+x-agentdb-coordinator-env: &agentdb-coordinator-env
+  <<: *agentdb-core-env
+  AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
+  AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+
+services:
+  postgres:
+    image: agentdb-postgres:17
+    build:
+      context: ../postgres
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - agentdb
+    ports:
+      - '${POSTGRES_HOST_PORT}:5432'
+    labels:
+      <<: *agentdb-labels
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: 'no'
+
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: ['server', '/data']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - object_data:/data
+    networks:
+      - agentdb
+    labels:
+      <<: *agentdb-labels
+    restart: 'no'
+
+  migrator:
+    image: agentdb-service:local
+    build:
+      context: ../..
+      dockerfile: infra/service/Dockerfile
+    command: ['migrate']
+    environment:
+      <<: *agentdb-migrator-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    networks:
+      - agentdb
+    labels:
+      <<: *agentdb-labels
+      agentdb.purpose: standalone-migrator
+    restart: 'no'
+
+  api:
+    image: agentdb-service:local
+    command: ['api']
+    environment:
+      <<: *agentdb-api-env
+      AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+      AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-127.0.0.1:9090}
+    ports:
+      - '${AGENTDB_API_HOST_PORT:-18080}:${AGENTDB_API_PRODUCT_PORT:-8080}'
+      - '${AGENTDB_API_PROBE_HOST_PORT:-18081}:${AGENTDB_API_PROBE_PORT:-8081}'
+      - '${AGENTDB_API_METRICS_HOST_PORT:-18084}:9090'
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    networks:
+      - agentdb
+    labels:
+      <<: *agentdb-labels
+      agentdb.purpose: standalone-api
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "fetch(''http://127.0.0.1:''+process.env.AGENTDB_API_PROBE_PORT+''/ready'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: 'no'
+
+  coordinator:
+    image: agentdb-service:local
+    command: ['coordinator']
+    environment:
+      <<: *agentdb-coordinator-env
+      AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+      AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-127.0.0.1:9091}
+    ports:
+      - '${AGENTDB_COORDINATOR_PROBE_HOST_PORT:-18083}:${AGENTDB_COORDINATOR_PROBE_PORT:-8083}'
+      - '${AGENTDB_COORDINATOR_METRICS_HOST_PORT:-18085}:9091'
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    networks:
+      - agentdb
+    labels:
+      <<: *agentdb-labels
+      agentdb.purpose: standalone-coordinator
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "fetch(''http://127.0.0.1:''+process.env.AGENTDB_COORDINATOR_PROBE_PORT+''/ready'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: 'no'
+
+volumes:
+  pg_data:
+    name: ${AGENTDB_PG_VOLUME:-hndb_pg_data}
+    labels:
+      <<: *agentdb-labels
+  object_data:
+    name: ${AGENTDB_OBJECT_VOLUME:-hndb_object_data}
+    labels:
+      <<: *agentdb-labels
+
+networks:
+  agentdb:
+    name: ${AGENTDB_PG_NETWORK:-hndb_local}
+    driver: bridge
+    labels:
+      <<: *agentdb-labels

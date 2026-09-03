@@ -52,7 +52,7 @@ At execution time:
 2. Inspect the current implementations and focused tests for:
    - API and coordinator pool separation;
    - `/health`, `/ready`, and `/version` probes;
-   - `scripts/gate-slice-a.mjs` and the checks it actually executes against
+   - `scripts/validate-foundation.mjs` and the checks it actually executes against
      PostgreSQL.
 3. Inspect the tracked Sprint 013 tickets, evidence files, dependency links,
    merged history, and current test output before assigning queue statuses.

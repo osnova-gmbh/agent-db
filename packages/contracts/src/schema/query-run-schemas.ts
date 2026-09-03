@@ -1,0 +1,216 @@
+import {
+  AGENTDB_ID,
+  ISO_TIMESTAMP,
+  NON_EMPTY_STRING,
+  POSITIVE_INT,
+  RUN_PERMISSION,
+  SHA256_SCHEMA,
+  VERSION_INT,
+  EXECUTION_LIFECYCLE,
+} from './primitives.js';
+import type { ContractSchemaRegistry, JsonSchema } from './types.js';
+import { responseObject, strictRequest, strictRequestOptional } from './types.js';
+
+const QUERY_INPUT: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    text: { type: 'string', minLength: 1, maxLength: 65536 },
+    sha256: SHA256_SCHEMA,
+  },
+};
+
+export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
+  AcceptQueryRequest: strictRequestOptional({
+    installationId: AGENTDB_ID,
+    caseId: AGENTDB_ID,
+    taskId: AGENTDB_ID,
+    input: QUERY_INPUT,
+  }),
+  CancelRunRequest: strictRequest({ expectedVersion: VERSION_INT }, ['expectedVersion']),
+  GrantRunAccessRequest: strictRequest(
+    {
+      principalId: AGENTDB_ID,
+      permissions: {
+        type: 'array',
+        items: RUN_PERMISSION,
+        minItems: 1,
+        maxItems: 8,
+        uniqueItems: true,
+      },
+    },
+    ['principalId', 'permissions'],
+  ),
+  ClaimWorkRequest: strictRequestOptional({ dispatchId: AGENTDB_ID }),
+  WorkerAttemptRequest: strictRequest({ generation: POSITIVE_INT }, ['generation']),
+  CompleteAttemptRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      resultSha256: SHA256_SCHEMA,
+    },
+    ['generation', 'resultSha256'],
+  ),
+  EvidenceRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      sha256: SHA256_SCHEMA,
+    },
+    ['generation', 'sha256'],
+  ),
+  FinishExecutionRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      lifecycle: EXECUTION_LIFECYCLE,
+    },
+    ['generation', 'lifecycle'],
+  ),
+  CreateCheckpointRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      payload: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
+        },
+        required: ['format'],
+      },
+    },
+    ['generation', 'payload'],
+  ),
+  QueryAccepted: responseObject(
+    {
+      runId: AGENTDB_ID,
+      status: { type: 'string', enum: ['queued'] },
+      version: VERSION_INT,
+      parentShape: { type: 'string', enum: ['run', 'case_task'] },
+      workItemId: AGENTDB_ID,
+      dispatchId: AGENTDB_ID,
+      links: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          self: NON_EMPTY_STRING(256),
+          events: NON_EMPTY_STRING(256),
+          result: NON_EMPTY_STRING(256),
+        },
+        required: ['self', 'events', 'result'],
+      },
+    },
+    ['runId', 'status', 'version'],
+  ),
+  RunResource: responseObject(
+    {
+      runId: AGENTDB_ID,
+      lifecycle: {
+        type: 'string',
+        enum: ['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled'],
+      },
+      version: VERSION_INT,
+      installationId: AGENTDB_ID,
+      versionId: AGENTDB_ID,
+    },
+    ['runId', 'lifecycle', 'version'],
+  ),
+  RunResult: responseObject(
+    {
+      runId: AGENTDB_ID,
+      lifecycle: {
+        type: 'string',
+        enum: ['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled'],
+      },
+      resultArtifactId: AGENTDB_ID,
+      sha256: SHA256_SCHEMA,
+    },
+    ['runId', 'lifecycle', 'resultArtifactId', 'sha256'],
+  ),
+  RunGrantResource: responseObject(
+    {
+      grantId: AGENTDB_ID,
+      principalId: AGENTDB_ID,
+      permissions: {
+        type: 'array',
+        items: RUN_PERMISSION,
+        minItems: 1,
+        maxItems: 8,
+      },
+      revoked: { type: 'boolean' },
+    },
+    ['grantId'],
+  ),
+  ClaimResource: responseObject(
+    {
+      attemptId: AGENTDB_ID,
+      generation: POSITIVE_INT,
+      token: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' },
+      dispatchId: AGENTDB_ID,
+      runId: AGENTDB_ID,
+      tenantDerived: { type: 'boolean' },
+    },
+    ['attemptId', 'generation', 'token', 'dispatchId', 'runId'],
+  ),
+  AttemptResource: responseObject(
+    {
+      attemptId: AGENTDB_ID,
+      generation: POSITIVE_INT,
+      lifecycle: {
+        type: 'string',
+        enum: ['active', 'completed', 'failed', 'parked'],
+      },
+      alive: { type: 'boolean' },
+    },
+    ['attemptId'],
+  ),
+  ExecutionResource: responseObject(
+    {
+      executionId: AGENTDB_ID,
+      attemptId: AGENTDB_ID,
+      lifecycle: {
+        type: 'string',
+        enum: ['running', 'succeeded', 'failed', 'interrupted'],
+      },
+      checkpointId: AGENTDB_ID,
+      priorExecutionId: AGENTDB_ID,
+    },
+    ['executionId', 'attemptId', 'lifecycle'],
+  ),
+  EvidenceResource: responseObject(
+    {
+      executionId: AGENTDB_ID,
+      artifactId: AGENTDB_ID,
+      sha256: SHA256_SCHEMA,
+    },
+    ['executionId', 'artifactId', 'sha256'],
+  ),
+  CheckpointResource: responseObject(
+    {
+      checkpointId: AGENTDB_ID,
+      executionId: AGENTDB_ID,
+      format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
+    },
+    ['checkpointId', 'executionId', 'format'],
+  ),
+  EventPage: responseObject(
+    {
+      caseId: AGENTDB_ID,
+      items: {
+        type: 'array',
+        maxItems: 4096,
+        items: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            eventId: AGENTDB_ID,
+            typeKey: NON_EMPTY_STRING(128),
+            occurredAt: ISO_TIMESTAMP,
+            payload: { type: 'object', additionalProperties: true, maxProperties: 64 },
+            position: { type: 'integer', minimum: 0 },
+          },
+          required: ['eventId', 'typeKey'],
+        },
+      },
+      after: { type: 'string', minLength: 1, maxLength: 512 },
+    },
+    ['items'],
+  ),
+};

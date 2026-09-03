@@ -1,0 +1,286 @@
+import {
+  parseCsv,
+  parseDeploymentMode,
+  parsePort,
+  parsePositiveInt,
+  parseRecoveryMode,
+  parseTelemetryExporter,
+  readEnv,
+  rejectTestIdentityInProduction,
+  requireEnv,
+  secretReference,
+} from './parse.js';
+import { formatConfigDiagnostics, redactDeploymentConfig } from './redact.js';
+import type {
+  AgentDbDeploymentConfig,
+  ConfigValidationIssue,
+  DeploymentConfigScope,
+  LoadedDeploymentConfig,
+} from './types.js';
+
+export interface LoadDeploymentConfigOptions {
+  readonly env?: NodeJS.ProcessEnv;
+  readonly scope?: DeploymentConfigScope;
+}
+
+const COMMON_SCOPE_PATHS = ['mode', 'core', 'objectStore'] as const;
+const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
+  api: [
+    ...COMMON_SCOPE_PATHS,
+    'api',
+    'oidc',
+    'workerAuth',
+    'providerCallback',
+    'telemetry',
+    'recoveryMode',
+  ],
+  coordinator: [...COMMON_SCOPE_PATHS, 'queue', 'coordinator', 'telemetry', 'recoveryMode'],
+  migrate: [...COMMON_SCOPE_PATHS, 'queue', 'migrator'],
+  verify: [...COMMON_SCOPE_PATHS, 'queue', 'migrator', 'verifier'],
+};
+
+function appliesToScope(issue: ConfigValidationIssue, scope: DeploymentConfigScope): boolean {
+  if (scope === 'all') return true;
+  return SCOPE_PATHS[scope].some(
+    (path) => issue.path === path || issue.path.startsWith(`${path}.`),
+  );
+}
+
+function buildConfig(
+  env: NodeJS.ProcessEnv,
+  issues: ConfigValidationIssue[],
+): AgentDbDeploymentConfig {
+  const mode = parseDeploymentMode(readEnv(env, 'AGENTDB_DEPLOYMENT_MODE'), 'mode', issues);
+  const host = readEnv(env, 'AGENTDB_PG_HOST') ?? '127.0.0.1';
+  const port =
+    parsePort(readEnv(env, 'POSTGRES_HOST_PORT') ?? '55432', 'core.port', issues) ?? 55432;
+  const database = readEnv(env, 'POSTGRES_DB') ?? 'agentdb';
+
+  const oidcIssuer = requireEnv(env, 'AGENTDB_OIDC_ISSUER', 'oidc.issuer', issues);
+  rejectTestIdentityInProduction(mode, oidcIssuer, issues);
+  const audiences = parseCsv(requireEnv(env, 'AGENTDB_OIDC_AUDIENCE', 'oidc.audiences', issues));
+  if (audiences.length === 0) {
+    issues.push({
+      path: 'oidc.audiences',
+      code: 'missing-required',
+      message: 'AGENTDB_OIDC_AUDIENCE must contain at least one audience',
+    });
+  }
+  const algorithms = parseCsv(
+    requireEnv(env, 'AGENTDB_OIDC_ALGORITHMS', 'oidc.algorithms', issues),
+  );
+  if (algorithms.length === 0) {
+    issues.push({
+      path: 'oidc.algorithms',
+      code: 'missing-required',
+      message: 'AGENTDB_OIDC_ALGORITHMS must contain at least one algorithm',
+    });
+  }
+
+  const telemetryExporter = parseTelemetryExporter(
+    readEnv(env, 'AGENTDB_TELEMETRY_EXPORTER'),
+    'telemetry.exporter',
+    issues,
+  );
+  const telemetryEndpoint = readEnv(env, 'AGENTDB_TELEMETRY_ENDPOINT');
+  if (telemetryExporter && telemetryExporter !== 'none' && !telemetryEndpoint) {
+    issues.push({
+      path: 'telemetry.endpoint',
+      code: 'missing-required',
+      message: 'AGENTDB_TELEMETRY_ENDPOINT is required when telemetry exporter is enabled',
+    });
+  }
+
+  const objectStoreEndpoint = requireEnv(
+    env,
+    'AGENTDB_OBJECT_STORE_ENDPOINT',
+    'objectStore.endpoint',
+    issues,
+  );
+  const objectStoreBucket = requireEnv(
+    env,
+    'AGENTDB_OBJECT_STORE_BUCKET',
+    'objectStore.bucket',
+    issues,
+  );
+
+  return {
+    mode: mode ?? 'production',
+    core: {
+      host,
+      port,
+      database,
+      password: secretReference(env, 'AGENTDB_PASSWORD_agentdb_migrator'),
+    },
+    queue: {
+      host,
+      port,
+      database,
+      password: secretReference(env, 'AGENTDB_PASSWORD_agentdb_queue_migrator'),
+    },
+    api: {
+      coreRole: 'agentdb_api',
+      queueRole: 'agentdb_queue_api',
+      productPort:
+        parsePort(readEnv(env, 'AGENTDB_API_PRODUCT_PORT'), 'api.productPort', issues) ?? 0,
+      probePort: parsePort(readEnv(env, 'AGENTDB_API_PROBE_PORT'), 'api.probePort', issues) ?? 0,
+      corePassword: secretReference(env, 'AGENTDB_PASSWORD_agentdb_api'),
+      queuePassword: secretReference(env, 'AGENTDB_PASSWORD_agentdb_queue_api'),
+    },
+    coordinator: {
+      coreRole: 'agentdb_coordinator',
+      queueRole: 'agentdb_queue_coordinator',
+      productPort:
+        parsePort(
+          readEnv(env, 'AGENTDB_COORDINATOR_PRODUCT_PORT'),
+          'coordinator.productPort',
+          issues,
+        ) ?? 0,
+      probePort:
+        parsePort(
+          readEnv(env, 'AGENTDB_COORDINATOR_PROBE_PORT'),
+          'coordinator.probePort',
+          issues,
+        ) ?? 0,
+      corePassword: secretReference(env, 'AGENTDB_PASSWORD_agentdb_coordinator'),
+      queuePassword: secretReference(env, 'AGENTDB_PASSWORD_agentdb_queue_coordinator'),
+    },
+    migrator: {
+      role: 'agentdb_migrator',
+      password: secretReference(env, 'AGENTDB_PASSWORD_agentdb_migrator'),
+    },
+    verifier: {
+      role: 'agentdb_migrator',
+      password: secretReference(env, 'AGENTDB_PASSWORD_agentdb_migrator'),
+    },
+    oidc: {
+      issuer: oidcIssuer ?? '',
+      audiences,
+      algorithms,
+      jwksUri: requireEnv(env, 'AGENTDB_OIDC_JWKS_URI', 'oidc.jwksUri', issues) ?? '',
+      clockSkewSeconds:
+        parsePositiveInt(
+          readEnv(env, 'AGENTDB_OIDC_CLOCK_SKEW_SECONDS'),
+          'oidc.clockSkewSeconds',
+          issues,
+        ) ?? 30,
+    },
+    workerAuth: {
+      credential: secretReference(env, 'AGENTDB_WORKER_CREDENTIAL'),
+    },
+    providerCallback: {
+      signingSecret: secretReference(env, 'AGENTDB_PROVIDER_CALLBACK_SECRET'),
+      replayWindowSeconds:
+        parsePositiveInt(
+          readEnv(env, 'AGENTDB_PROVIDER_CALLBACK_REPLAY_WINDOW_SECONDS'),
+          'providerCallback.replayWindowSeconds',
+          issues,
+        ) ?? 300,
+    },
+    objectStore: {
+      endpoint: objectStoreEndpoint ?? '',
+      bucket: objectStoreBucket ?? '',
+      region: readEnv(env, 'AGENTDB_OBJECT_STORE_REGION') ?? 'us-east-1',
+      accessKey: secretReference(env, 'AGENTDB_OBJECT_STORE_ACCESS_KEY'),
+      secretKey: secretReference(env, 'AGENTDB_OBJECT_STORE_SECRET_KEY'),
+    },
+    telemetry: {
+      exporter: telemetryExporter ?? 'none',
+      ...(telemetryEndpoint ? { endpoint: telemetryEndpoint } : {}),
+    },
+    recoveryMode:
+      parseRecoveryMode(readEnv(env, 'AGENTDB_RECOVERY_MODE'), 'recoveryMode', issues) ?? 'active',
+  };
+}
+
+function validateRequiredSecrets(
+  config: AgentDbDeploymentConfig,
+  issues: ConfigValidationIssue[],
+): void {
+  const checks: Array<{ path: string; reference: { configured: boolean; envVar: string } }> = [
+    { path: 'api.corePassword', reference: config.api.corePassword },
+    { path: 'api.queuePassword', reference: config.api.queuePassword },
+    { path: 'coordinator.corePassword', reference: config.coordinator.corePassword },
+    { path: 'coordinator.queuePassword', reference: config.coordinator.queuePassword },
+    { path: 'migrator.password', reference: config.migrator.password },
+    { path: 'workerAuth.credential', reference: config.workerAuth.credential },
+    { path: 'providerCallback.signingSecret', reference: config.providerCallback.signingSecret },
+    { path: 'objectStore.accessKey', reference: config.objectStore.accessKey },
+    { path: 'objectStore.secretKey', reference: config.objectStore.secretKey },
+  ];
+  for (const check of checks) {
+    if (!check.reference.configured) {
+      issues.push({
+        path: check.path,
+        code: 'missing-required',
+        message: `missing required secret environment variable ${check.reference.envVar}`,
+      });
+    }
+  }
+}
+
+/** Loads and validates deployment configuration with redacted diagnostics on failure. */
+export function loadDeploymentConfig(
+  options: LoadDeploymentConfigOptions = {},
+): LoadedDeploymentConfig {
+  const env = options.env ?? process.env;
+  const scope = options.scope ?? 'all';
+  const issues: ConfigValidationIssue[] = [];
+  const config = buildConfig(env, issues);
+  validateRequiredSecrets(config, issues);
+  if (config.api.productPort === 0) {
+    issues.push({
+      path: 'api.productPort',
+      code: 'missing-required',
+      message: 'AGENTDB_API_PRODUCT_PORT is required',
+    });
+  }
+  if (config.api.probePort === 0) {
+    issues.push({
+      path: 'api.probePort',
+      code: 'missing-required',
+      message: 'AGENTDB_API_PROBE_PORT is required',
+    });
+  }
+  if (config.coordinator.productPort === 0) {
+    issues.push({
+      path: 'coordinator.productPort',
+      code: 'missing-required',
+      message: 'AGENTDB_COORDINATOR_PRODUCT_PORT is required',
+    });
+  }
+  if (config.coordinator.probePort === 0) {
+    issues.push({
+      path: 'coordinator.probePort',
+      code: 'missing-required',
+      message: 'AGENTDB_COORDINATOR_PROBE_PORT is required',
+    });
+  }
+  const diagnostics = formatConfigDiagnostics(
+    issues.filter((issue) => appliesToScope(issue, scope)),
+  );
+  if (diagnostics.length > 0) {
+    void redactDeploymentConfig(config);
+  }
+  return { config, diagnostics };
+}
+
+export function assertValidDeploymentConfig(
+  loaded: LoadedDeploymentConfig,
+): AgentDbDeploymentConfig {
+  if (loaded.diagnostics.length > 0) {
+    const summary = loaded.diagnostics.map((issue) => `${issue.path}: ${issue.message}`).join('; ');
+    throw new Error(`invalid deployment configuration: ${summary}`);
+  }
+  return loaded.config;
+}
+
+export { redactDeploymentConfig, formatConfigDiagnostics } from './redact.js';
+export type {
+  AgentDbDeploymentConfig,
+  ConfigValidationIssue,
+  DeploymentConfigScope,
+  DeploymentMode,
+  LoadedDeploymentConfig,
+  RecoveryMode,
+} from './types.js';

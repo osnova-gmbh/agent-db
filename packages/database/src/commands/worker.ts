@@ -109,27 +109,17 @@ export async function finishExecution(
   return row?.cmd_finish_execution ?? {};
 }
 
-export async function claimQueueOutbox(
-  client: SqlClient,
-  limit = 20,
-): Promise<Record<string, unknown>[]> {
-  const row = await queryOne<{ cmd_claim_queue_outbox: unknown }>(
-    client,
-    `SELECT core.cmd_claim_queue_outbox($1)`,
-    [limit],
-  );
-  const value = row?.cmd_claim_queue_outbox;
-  return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-}
+export { claimQueueOutbox } from './maintenance-claim.js';
 
 export async function finishQueueOutbox(
   client: SqlClient,
   outboxId: string,
+  generation: number,
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_finish_queue_outbox: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_finish_queue_outbox($1::uuid)`,
-    [outboxId],
+    `SELECT core.cmd_finish_queue_outbox($1::uuid, $2)`,
+    [outboxId, generation],
   );
   return row?.cmd_finish_queue_outbox ?? {};
 }

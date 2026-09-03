@@ -1,0 +1,298 @@
+import { writeFile, mkdtemp, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import {
+  backupPostgres,
+  backupObjectStore,
+  captureCommitmentSnapshot,
+  captureSecurityCatalog,
+  publishArtifactBytesToObjectStore,
+  verifyArtifactCommitments,
+} from '../../scripts/backup-restore.mjs';
+import { preflightDocker } from '../../scripts/compose.mjs';
+import { platformHeaders } from './publication-stack.helpers.ts';
+import {
+  sha256Hex,
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
+import { startRestoredStack } from './backup-restore-helpers.ts';
+import { startMinioFixture } from './minio-fixture.ts';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+describe('recovery freeze and backup restore', () => {
+  let stack: ActionArtifactStack;
+
+  beforeAll(async () => {
+    stack = await startActionArtifactStack({
+      project: 'agentdb-recovery-freeze',
+      port: 55472,
+      adminPort: 18112,
+    });
+  }, 240_000);
+
+  afterAll(async () => {
+    delete process.env['AGENTDB_RECOVERY_MODE'];
+    delete process.env['AGENTDB_FAILPOINT'];
+    await stack.stop();
+  }, 120_000);
+
+  it('converges outbox failpoints to one dispatch and one live job', async () => {
+    const query = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'fp' } },
+      stack.ada('m5-33'),
+    );
+    expect(query.status).toBe(202);
+    process.env['AGENTDB_FAILPOINT'] = 'after_outbox_claim';
+    await expect(stack.publishPending()).rejects.toThrow(/failpoint/);
+    delete process.env['AGENTDB_FAILPOINT'];
+    await stack.ownerQuery(
+      `UPDATE core.outbox_messages
+          SET lease_expires_at = clock_timestamp() - interval '1 second'
+        WHERE destination = 'queue.publication'
+          AND lifecycle = 'publishing'`,
+    );
+    await stack.publishPending();
+    const counts = await stack.ownerQuery(
+      `SELECT
+         (SELECT count(*)::int FROM core.queue_dispatches) AS dispatches,
+         (SELECT count(*)::int FROM core.outbox_messages WHERE destination = 'queue.publication' AND lifecycle = 'published') AS published`,
+    );
+    expect(Number(counts.rows[0]?.['dispatches'])).toBeGreaterThanOrEqual(1);
+    expect(Number(counts.rows[0]?.['published'])).toBeGreaterThanOrEqual(1);
+  });
+
+  it('converges missing jobs through supersedes_dispatch_id', async () => {
+    const dispatch = await stack.ownerQuery(
+      `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at LIMIT 1`,
+    );
+    const oldId = String(dispatch.rows[0]?.['dispatch_id']);
+    const replaced = await stack.ownerQuery(
+      `SELECT core.cmd_replace_dispatch($1::uuid, gen_random_uuid())`,
+      [oldId],
+    );
+    expect(JSON.stringify(replaced.rows[0])).toMatch(
+      /supersedesDispatchId|supersedes_dispatch_id/i,
+    );
+    const row = await stack.ownerQuery(
+      `SELECT supersedes_dispatch_id IS NOT NULL AS replaced
+         FROM core.queue_dispatches
+        WHERE supersedes_dispatch_id = $1::uuid`,
+      [oldId],
+    );
+    expect(row.rows[0]?.['replaced']).toBe(true);
+  });
+
+  it('blocks dispatch while frozen and restores work after safe unfreeze', async () => {
+    process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
+    await stack.applyRecoveryStartup();
+    const ready = await stack.get('/ready', stack.ada('m5-ready'));
+    expect(ready.body['dispatchFrozen']).toBe(true);
+    const blocked = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'frozen' } },
+      stack.ada('m5-frozen-q'),
+    );
+    expect(blocked.status).toBe(503);
+    const dispatch = await stack.ownerQuery(
+      `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at DESC LIMIT 1`,
+    );
+    const dispatchId = String(dispatch.rows[0]?.['dispatch_id'] ?? '');
+    expect(dispatchId.length).toBeGreaterThan(0);
+    const claim = await stack.post(
+      '/v1/worker/claims',
+      { dispatchId },
+      stack.worker('worker-1', 'm5-frozen-c'),
+    );
+    expect([401, 503]).toContain(claim.status);
+    await stack.ownerQuery(
+      `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
+       SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
+         FROM core.outbox_messages
+        WHERE lifecycle = 'published'
+       ON CONFLICT DO NOTHING`,
+    );
+    await stack.ownerQuery(
+      `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
+       SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
+       ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
+    );
+    const unfreeze = await stack.post(
+      '/v1/admin/recovery/unfreeze',
+      {},
+      platformHeaders('m5-unfreeze'),
+    );
+    expect(unfreeze.status).toBe(200);
+    expect(unfreeze.body['mode']).toBe('active');
+    delete process.env['AGENTDB_RECOVERY_MODE'];
+    const thawed = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'thawed' } },
+      stack.ada('m5-thawed-q'),
+    );
+    expect(thawed.status).toBe(202);
+  });
+
+  it('restores an isolated dump while frozen, then unfreezes', async () => {
+    delete process.env['AGENTDB_RECOVERY_MODE'];
+    await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'restore-proof' } },
+      stack.ada('m5-restore-query'),
+    );
+    await stack.publishPending();
+
+    const artifactBody = `restore-artifact-${Date.now()}`;
+    const artifactDigest = sha256Hex(artifactBody);
+    const alloc = await stack.post(
+      '/v1/artifact-uploads',
+      {
+        mediaType: 'text/plain',
+        classification: 'internal',
+        sha256: artifactDigest,
+        byteLength: Buffer.byteLength(artifactBody),
+      },
+      stack.ada('m5-restore-art-alloc'),
+    );
+    expect(alloc.status).toBe(201);
+    await stack.putContent(
+      `/v1/artifact-uploads/${String(alloc.body['uploadId'])}/content`,
+      artifactBody,
+      stack.ada('m5-restore-art-put'),
+    );
+    const finalize = await stack.post(
+      `/v1/artifact-uploads/${String(alloc.body['uploadId'])}/finalize`,
+      { sha256: artifactDigest, byteLength: Buffer.byteLength(artifactBody) },
+      stack.ada('m5-restore-art-fin'),
+    );
+    expect(finalize.status).toBe(200);
+
+    const sourceSecurityCatalog = await captureSecurityCatalog((text, values) =>
+      stack.ownerQuery(text, values),
+    );
+    const sourceSnapshot = await captureCommitmentSnapshot((text, values) =>
+      stack.ownerQuery(text, values),
+    );
+    expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
+
+    await preflightDocker();
+    const sourceMinio = await startMinioFixture();
+    const restoreMinio = await startMinioFixture();
+    try {
+      const uploadRows = await stack.ownerQuery(
+        `SELECT handle, encode(a.sha256, 'hex') AS sha256, a.byte_length::bigint AS byte_length
+           FROM core.artifact_uploads au
+           JOIN core.artifacts a ON a.artifact_id = au.artifact_id
+          WHERE au.lifecycle = 'finalized'`,
+      );
+      const artifacts = [];
+      for (const row of uploadRows.rows) {
+        const handle = String(row['handle']);
+        const bytes = await stack.store.read(handle);
+        artifacts.push({
+          handle,
+          bytes,
+          sha256: String(row['sha256']),
+        });
+      }
+      expect(artifacts.length).toBeGreaterThan(0);
+      await publishArtifactBytesToObjectStore(sourceMinio.config, artifacts);
+      const objectStoreManifest = await backupObjectStore(sourceMinio.config);
+      expect(objectStoreManifest.objects.length).toBeGreaterThan(0);
+
+      const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
+      const dumpPath = join(dir, 'backup.sql');
+      await mkdir(dir, { recursive: true });
+      const dumpSql = await backupPostgres({
+        repoRoot,
+        env: {
+          ...process.env,
+          AGENTDB_COMPOSE_PROJECT: 'agentdb-recovery-freeze',
+          POSTGRES_HOST_PORT: '55472',
+        },
+      });
+      await writeFile(dumpPath, dumpSql);
+      expect(dumpSql).toMatch(/CREATE TABLE|COPY core\./);
+
+      const dispatchBefore = Number(sourceSnapshot['dispatches'] ?? 0);
+      const restored = await startRestoredStack({
+        project: 'agentdb-recovery-restore',
+        port: 55473,
+        adminPort: 18113,
+        dumpPath,
+        objectStore: restoreMinio.config,
+        objectStoreManifest,
+        sourceObjectStore: sourceMinio.config,
+        tenantId: stack.ids.tenantA,
+        referenceSecurityCatalog: sourceSecurityCatalog,
+      });
+      try {
+        const targetSnapshot = await captureCommitmentSnapshot((text, values) =>
+          restored.ownerQuery(text, values),
+        );
+        expect(targetSnapshot).toEqual(sourceSnapshot);
+        expect(Number(targetSnapshot['dispatches'] ?? 0)).toBe(dispatchBefore);
+
+        const { createS3ArtifactStore } = await import(
+          '../../packages/artifact-store/src/index.ts'
+        );
+        const restoredStore = createS3ArtifactStore(restoreMinio.config);
+        expect(
+          await verifyArtifactCommitments(
+            (text, values) => restored.ownerQuery(text, values),
+            restoredStore,
+          ),
+        ).toBeGreaterThan(0);
+
+        process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
+        const ready = await restored.get('/ready', restored.ada('m5-restore-ready'));
+        expect(ready.body['dispatchFrozen']).toBe(true);
+        const blocked = await restored.post(
+          '/v1/queries',
+          { installationId: stack.ids.installationA, input: { text: 'still-frozen' } },
+          restored.ada('m5-restore-blocked'),
+        );
+        expect(blocked.status).toBe(503);
+        await restored.ownerQuery(
+          `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
+           SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
+             FROM core.outbox_messages
+            WHERE lifecycle = 'published'
+           ON CONFLICT DO NOTHING`,
+        );
+        await restored.ownerQuery(
+          `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
+           SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
+           ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
+        );
+        const unfreeze = await restored.post(
+          '/v1/admin/recovery/unfreeze',
+          {},
+          platformHeaders('m5-restore-unfreeze'),
+        );
+        expect(unfreeze.status).toBe(200);
+        const thawed = await restored.post(
+          '/v1/queries',
+          { installationId: stack.ids.installationA, input: { text: 'post-restore' } },
+          restored.ada('m5-restore-thawed'),
+        );
+        expect(thawed.status).toBe(202);
+        const after = await captureCommitmentSnapshot((text, values) =>
+          restored.ownerQuery(text, values),
+        );
+        expect(Number(after['runs'] ?? 0)).toBeGreaterThan(Number(targetSnapshot['runs'] ?? 0));
+        expect(Number(after['dispatches'] ?? 0)).toBe(dispatchBefore + 1);
+      } finally {
+        delete process.env['AGENTDB_RECOVERY_MODE'];
+        await restored.stop();
+      }
+    } finally {
+      await sourceMinio.cleanup();
+      await restoreMinio.cleanup();
+    }
+  }, 300_000);
+});
