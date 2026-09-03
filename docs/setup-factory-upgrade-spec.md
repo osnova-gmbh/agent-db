@@ -439,13 +439,7 @@ Create `.github/codex/repository-profile.json` with this conceptual structure:
       "image": "node@sha256:<digest>",
       "prepare": [
         {
-          "argv": [
-            "npm",
-            "ci",
-            "--prefix",
-            "presentation",
-            "--ignore-scripts"
-          ]
+          "argv": ["npm", "ci", "--prefix", "presentation", "--ignore-scripts"]
         }
       ],
       "validation": [
@@ -478,10 +472,7 @@ Create `.github/codex/repository-profile.json` with this conceptual structure:
   ],
   "candidatePolicy": {
     "protectedPaths": [],
-    "protectedTrees": [
-      ".github",
-      "scripts/factory"
-    ],
+    "protectedTrees": [".github", "scripts/factory"],
     "maxChangedFiles": 50,
     "maxFileBytes": 5242880,
     "maxTotalBytes": 10485760
@@ -491,16 +482,7 @@ Create `.github/codex/repository-profile.json` with this conceptual structure:
     "project": "presentation",
     "workingDirectory": "presentation",
     "build": ["npm", "run", "build"],
-    "start": [
-      "npm",
-      "run",
-      "preview",
-      "--",
-      "--host",
-      "0.0.0.0",
-      "--port",
-      "4173"
-    ],
+    "start": ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "4173"],
     "port": 4173,
     "readinessPath": "/"
   },
