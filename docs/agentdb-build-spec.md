@@ -1,7 +1,7 @@
 # AgentDb Build Specification
 
 **Status:** Active implementation specification
-**Version:** 2.0
+**Version:** 2.1
 **Execution model:** Direct development with normal CI
 **Replaces:** The Sprint 001 ticket graph as an execution plan
 
@@ -30,6 +30,64 @@ When code, old tickets, or older documents disagree with this specification:
 3. record a short decision in this document if the choice changes public
    behavior;
 4. do not create another planning system or ticket expansion.
+
+### 1.1 Cogit integration scope (accepted)
+
+On 2026-09-04, `docs/proposals/agentdb-cogit-integration-sprint.md` was
+accepted as the execution plan for additional release scope required to make
+AgentDb the durable coordination store for Cogit agents. That proposal
+supplements this specification; it does not replace it and does not restore the
+archived Sprint 001 factory execution graph, ticket corpus, scheduler, or repair
+workflow.
+
+Authority order for implementation work:
+
+1. this build specification controls release scope, locked decisions, and
+   delivery order;
+2. `docs/sprints/014-agentdb-production-readiness/014-agentdb-production-readiness.md`
+   controls standalone packaging, authentication, object storage, process
+   composition, observability, restore, and release reproducibility;
+3. the accepted Cogit integration proposal controls task decomposition and
+   cross-repository cutover sequencing for the admitted scope in §1.2;
+4. Specification 1.1 adjudicates product meaning only when this document is
+   silent.
+
+Sprint 014 remains a prerequisite for Cogit integration production gates. Do
+not duplicate Sprint 014 deliverables inside the Cogit integration workstreams.
+
+### 1.2 Admitted Cogit integration scope
+
+The following capabilities are required for this release and are no longer
+deferred:
+
+1. **Case intake** — durable inbox receipt, typed case intake, pre-case
+   triage, resolution, linking, and compound case-start commands; not
+   channel-specific ingress adapters or resolution pipelines.
+2. **Normalized signals** — immutable signal-type versions, normalized signal
+   instances, typed ingestion with deduplication, recoverability mapping, and
+   wait-matching signals including external-status and event/signal predicates;
+   not a general decisions, handoffs, communications, recurring-schedule, or
+   evaluation registry.
+3. **Model and tool trace evidence** — durable model-call and tool-call trace
+   records, exact prompt, response, tool-argument, and result artifact
+   commitments, checkpoint format v2, and reasoning capture governed by
+   explicit policy; not quota, occupancy, entitlement, or model-budget
+   reservations.
+4. **Complete claim context** — worker claim responses that return authorized
+   routing identity, exact input, compiled context snapshot with provenance,
+   resumable checkpoint data, and attempt-scoped bearer tokens suitable for
+   generic Cogit workers.
+5. **Cogit runtime integration** — refactor `cogit-runtime` and portable
+   coordination seams in `cogit-agent-sdk` to consume the released AgentDb
+   generated clients and become the sole production writer for cases, work,
+   attempts, executions, waits, checkpoints, canonical events, context, and
+   artifacts; not legacy Cogit backfill, dual-system cutover, or provisional
+   `QueueItem` compatibility projections.
+
+Every admitted feature must preserve the locked decisions in §4, the simplicity
+rules in §5, and vertical-delivery discipline. Admitted scope does not
+authorize arbitrary client event append, autonomous schema mutation, or a
+second production contract authority.
 
 ## 2. Product
 
@@ -984,12 +1042,14 @@ Do not implement these in the first release:
 - external stream integrity anchors;
 - arbitrary cross-case dependency graphs;
 - plural-owner policy engine;
-- full classification and retention profile engines.
-- case-intake/ingress resolution and channel-specific adapters;
-- event-pattern and external-status wait matching;
-- signals, decisions, handoffs, communications, recurring schedules, and
-  evaluation registries;
+- full classification and retention profile engines;
+- channel-specific intake adapters and ingress resolution pipelines;
+- decisions, handoffs, communications, recurring schedules, and evaluation
+  registries;
 - Cogit legacy SDK routes and `QueueItem` compatibility projections.
+
+Admitted Cogit integration scope is defined in §1.2 and executed through the
+accepted proposal. Do not list admitted features here.
 
 Deferred features have no migrations, routes, SDK methods, jobs, configuration,
 Compose services, or release-manifest advertisement. Unknown unadvertised
@@ -1079,6 +1139,21 @@ provider timeout cannot cause an automatic duplicate effect.
 Exit: all acceptance scenarios below pass in CI and `pnpm verify` does not
 modify the pre-existing working tree. Clean CI additionally runs
 `pnpm verify:pristine`.
+
+### M6 — Cogit integration (after Sprint 014 prerequisite)
+
+Execute the admitted scope in §1.2 through the accepted Cogit integration
+proposal. Sprint 014 packaging, authentication, object storage, coordinator
+scheduling, observability, and restore gates must pass first.
+
+- [ ] Deliver intake, normalized signals, model/tool trace evidence, complete
+      claim context, and Cogit runtime integration as vertical behavior.
+- [ ] Reconcile one contract authority and generated Python and TypeScript
+      clients.
+- [ ] Prove real-stack restart, replay, tenant isolation, and cutover gates.
+
+Exit: the proposal definition of done and Wave 5 cutover gates pass without
+partial installation of deferred subsystems.
 
 ## 22. Acceptance suite
 
@@ -1197,13 +1272,15 @@ queue, restart, or end-to-end validation is not release evidence.
 
 AgentDb is done for this specification when:
 
-- milestones M0 through M5 are complete;
+- milestones M0 through M6 are complete;
 - all 35 acceptance scenarios pass;
 - the standalone deployment starts from an empty volume;
 - generated contracts match implementation;
 - tenant and role negative tests pass;
 - query, run, case, work, context, artifact, and action verticals survive
   restart;
+- admitted Cogit integration scope in §1.2 is complete per the accepted
+  proposal;
 - no deferred subsystem has been partially installed;
 - normal CI and `pnpm verify` pass;
 - the implementation can be understood from this document, the generated API
