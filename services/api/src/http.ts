@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import type { ApiRequestUnitOfWorkPort } from '@agentdb/application';
+import type { ApiArtifactTransferPort, ApiRequestUnitOfWorkPort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/contracts';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
@@ -51,6 +51,7 @@ export function createAdminHttpServer(options: {
   directory: CallerDirectory;
   port: number;
   host?: string;
+  artifacts?: ApiArtifactTransferPort;
 }): AdminHttpServer {
   const host = options.host ?? '127.0.0.1';
   const serverImpl = createServer((request, response) => {
@@ -103,6 +104,21 @@ export function createAdminHttpServer(options: {
       const result = await options.unitOfWork.run(identity, async (scope) =>
         dispatchHttp(method, url.pathname, identity, idempotencyKey, body, scope),
       );
+      if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(url.pathname)) {
+        const record = result.body as Record<string, unknown>;
+        const handle = typeof record['handle'] === 'string' ? record['handle'] : '';
+        if (options.artifacts && handle) {
+          const chunks: Uint8Array[] = [];
+          for await (const chunk of await options.artifacts.get(handle)) chunks.push(chunk);
+          const bytes = Buffer.concat(chunks);
+          sendJson(response, 200, {
+            ...record,
+            content: bytes.toString('utf8'),
+            sha256: record['sha256'],
+          });
+          return;
+        }
+      }
       sendJson(response, result.status, result.body);
     } catch (error) {
       const code =

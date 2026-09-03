@@ -23,6 +23,7 @@ import {
 import type { ApiRequestScope } from '@agentdb/application';
 import { HttpCommandError } from './errors.js';
 import { dispatchM3Http } from './routes-m3.js';
+import { dispatchM4Http } from './routes-m4.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -184,5 +185,7 @@ export async function dispatchHttp(
   }
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query);
   if (m3) return m3;
+  const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);
+  if (m4) return m4;
   throw new HttpCommandError('route_not_found', path);
 }

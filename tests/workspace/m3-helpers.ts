@@ -18,6 +18,7 @@ import {
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
+import type { ApiArtifactTransferPort } from '../../packages/application/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
@@ -37,6 +38,7 @@ export async function startM3Stack(options: {
   project: string;
   port: number;
   adminPort: number;
+  artifacts?: ApiArtifactTransferPort;
 }): Promise<{
   ids: Record<string, string>;
   post: (
@@ -92,6 +94,7 @@ export async function startM3Stack(options: {
     unitOfWork: createApiRequestUnitOfWork(pool),
     directory: { lookup: (issuer, subject) => lookupPrincipalIdentity(pool, issuer, subject) },
     port: options.adminPort,
+    artifacts: options.artifacts,
   });
   const base = `http://127.0.0.1:${options.adminPort}`;
   const coordinator = createCoordinator({
