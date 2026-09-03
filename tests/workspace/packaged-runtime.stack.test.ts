@@ -16,8 +16,8 @@ import {
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const uniqueId = randomBytes(4).toString('hex');
-const project = disposableComposeProjectName('gate-014-abe', uniqueId);
-const owner = `gate-014-abe-${uniqueId}`;
+const project = disposableComposeProjectName('packaged-runtime', uniqueId);
+const owner = `packaged-runtime-${uniqueId}`;
 const envFile = join(composeDir, '.env.standalone');
 
 function gateEnv(base: Record<string, string>) {
@@ -44,7 +44,19 @@ describe('packaged runtime acceptance', () => {
     const baseEnv = readEnvFile(envFile);
     const env = gateEnv(baseEnv);
     try {
-      await runCompose(['up', '-d', '--build', '--wait'], false, env);
+      try {
+        await runCompose(['up', '-d', '--build', '--wait'], false, env);
+      } catch (error) {
+        const logs = await runCompose(['logs', '--no-color'], false, env).catch(
+          (logError) => ({
+            stdout: '',
+            stderr: logError instanceof Error ? logError.message : String(logError),
+          }),
+        );
+        throw new Error(`packaged runtime startup failed:\n${logs.stdout}\n${logs.stderr}`, {
+          cause: error,
+        });
+      }
       const child = spawn(process.execPath, ['scripts/validate-packaged-runtime.mjs'], {
         cwd: repoRoot,
         env,

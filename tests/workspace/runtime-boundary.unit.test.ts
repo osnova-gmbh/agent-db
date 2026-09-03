@@ -67,10 +67,10 @@ describe('runtime boundary hardening', () => {
       compose.indexOf('services:'),
     );
     expect(migratorEnv).toMatch(/AGENTDB_PASSWORD_agentdb_migrator/);
+    expect(migratorEnv).toMatch(/AGENTDB_PASSWORD_agentdb_api/);
+    expect(migratorEnv).toMatch(/AGENTDB_PASSWORD_agentdb_coordinator/);
     expect(migratorEnv).not.toMatch(/AGENTDB_WORKER_CREDENTIAL/);
     expect(migratorEnv).not.toMatch(/AGENTDB_PROVIDER_CALLBACK_SECRET/);
-    expect(migratorEnv).not.toMatch(/AGENTDB_PASSWORD_agentdb_api/);
-    expect(migratorEnv).not.toMatch(/AGENTDB_PASSWORD_agentdb_coordinator/);
     expect(apiEnv).toMatch(/AGENTDB_PASSWORD_agentdb_api/);
     expect(apiEnv).not.toMatch(/POSTGRES_PASSWORD/);
     expect(apiEnv).not.toMatch(/AGENTDB_PASSWORD_agentdb_migrator/);

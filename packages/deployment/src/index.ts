@@ -38,6 +38,7 @@ export {
   redactDeploymentConfig,
   type AgentDbDeploymentConfig,
   type ConfigValidationIssue,
+  type DeploymentConfigScope,
   type DeploymentMode,
   type LoadedDeploymentConfig,
   type RecoveryMode,

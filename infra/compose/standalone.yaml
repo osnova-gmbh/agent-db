@@ -37,6 +37,10 @@ x-agentdb-migrator-env: &agentdb-migrator-env
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
   AGENTDB_PASSWORD_agentdb_migrator: ${AGENTDB_PASSWORD_agentdb_migrator}
   AGENTDB_PASSWORD_agentdb_queue_migrator: ${AGENTDB_PASSWORD_agentdb_queue_migrator}
+  AGENTDB_PASSWORD_agentdb_api: ${AGENTDB_PASSWORD_agentdb_api}
+  AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api}
+  AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
+  AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
   AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
   AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
 

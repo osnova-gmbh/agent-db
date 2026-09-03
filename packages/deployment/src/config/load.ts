@@ -14,11 +14,36 @@ import { formatConfigDiagnostics, redactDeploymentConfig } from './redact.js';
 import type {
   AgentDbDeploymentConfig,
   ConfigValidationIssue,
+  DeploymentConfigScope,
   LoadedDeploymentConfig,
 } from './types.js';
 
 export interface LoadDeploymentConfigOptions {
   readonly env?: NodeJS.ProcessEnv;
+  readonly scope?: DeploymentConfigScope;
+}
+
+const COMMON_SCOPE_PATHS = ['mode', 'core', 'objectStore'] as const;
+const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
+  api: [
+    ...COMMON_SCOPE_PATHS,
+    'api',
+    'oidc',
+    'workerAuth',
+    'providerCallback',
+    'telemetry',
+    'recoveryMode',
+  ],
+  coordinator: [...COMMON_SCOPE_PATHS, 'queue', 'coordinator', 'telemetry', 'recoveryMode'],
+  migrate: [...COMMON_SCOPE_PATHS, 'queue', 'migrator'],
+  verify: [...COMMON_SCOPE_PATHS, 'queue', 'migrator', 'verifier'],
+};
+
+function appliesToScope(issue: ConfigValidationIssue, scope: DeploymentConfigScope): boolean {
+  if (scope === 'all') return true;
+  return SCOPE_PATHS[scope].some(
+    (path) => issue.path === path || issue.path.startsWith(`${path}.`),
+  );
 }
 
 function buildConfig(
@@ -199,6 +224,7 @@ export function loadDeploymentConfig(
   options: LoadDeploymentConfigOptions = {},
 ): LoadedDeploymentConfig {
   const env = options.env ?? process.env;
+  const scope = options.scope ?? 'all';
   const issues: ConfigValidationIssue[] = [];
   const config = buildConfig(env, issues);
   validateRequiredSecrets(config, issues);
@@ -230,7 +256,9 @@ export function loadDeploymentConfig(
       message: 'AGENTDB_COORDINATOR_PROBE_PORT is required',
     });
   }
-  const diagnostics = formatConfigDiagnostics(issues);
+  const diagnostics = formatConfigDiagnostics(
+    issues.filter((issue) => appliesToScope(issue, scope)),
+  );
   if (diagnostics.length > 0) {
     void redactDeploymentConfig(config);
   }
@@ -251,6 +279,7 @@ export { redactDeploymentConfig, formatConfigDiagnostics } from './redact.js';
 export type {
   AgentDbDeploymentConfig,
   ConfigValidationIssue,
+  DeploymentConfigScope,
   DeploymentMode,
   LoadedDeploymentConfig,
   RecoveryMode,

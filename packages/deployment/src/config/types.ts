@@ -4,6 +4,8 @@ export type RecoveryMode = 'active' | 'freeze';
 
 export type TelemetryExporterKind = 'none' | 'otlp' | 'prometheus';
 
+export type DeploymentConfigScope = 'all' | 'api' | 'coordinator' | 'migrate' | 'verify';
+
 /** Secret values remain in environment variables; config stores references only. */
 export interface SecretReference {
   readonly envVar: string;

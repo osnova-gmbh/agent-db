@@ -6,19 +6,21 @@ import {
   composeMigrator,
   composeVerifier,
   loadDeploymentConfig,
+  type DeploymentConfigScope,
 } from '@agentdb/deployment';
 import { runProcessShell } from '@agentdb/platform-runtime';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import { buildCoordinatorRuntime } from './wiring/coordinator-runtime.js';
 
 async function main(): Promise<void> {
-  const command = process.argv[2];
+  type AgentDbCommand = Exclude<DeploymentConfigScope, 'all'>;
+  const command = process.argv[2] as AgentDbCommand | undefined;
   if (!command || !['api', 'coordinator', 'migrate', 'verify'].includes(command)) {
     process.stderr.write('usage: agentdb <api|coordinator|migrate|verify>\n');
     process.exitCode = 1;
     return;
   }
-  const loaded = loadDeploymentConfig();
+  const loaded = loadDeploymentConfig({ scope: command });
   const config = assertValidDeploymentConfig(loaded);
   if (command === 'migrate') {
     const migrator = composeMigrator({ config });

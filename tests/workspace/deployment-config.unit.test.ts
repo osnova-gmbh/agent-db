@@ -55,6 +55,46 @@ describe('deployment configuration loader', () => {
     expect(config.recoveryMode).toBe('active');
   });
 
+  it('validates only the credentials required by the selected command', () => {
+    const migratorEnv = validEnv({
+      AGENTDB_PASSWORD_agentdb_api: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_api: undefined,
+      AGENTDB_PASSWORD_agentdb_coordinator: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_coordinator: undefined,
+      AGENTDB_WORKER_CREDENTIAL: undefined,
+      AGENTDB_PROVIDER_CALLBACK_SECRET: undefined,
+    });
+    expect(loadDeploymentConfig({ env: migratorEnv, scope: 'migrate' }).diagnostics).toEqual([]);
+    expect(loadDeploymentConfig({ env: migratorEnv }).diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'api.corePassword' }),
+        expect.objectContaining({ path: 'coordinator.corePassword' }),
+        expect.objectContaining({ path: 'workerAuth.credential' }),
+        expect.objectContaining({ path: 'providerCallback.signingSecret' }),
+      ]),
+    );
+
+    const apiEnv = validEnv({
+      AGENTDB_PASSWORD_agentdb_coordinator: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_coordinator: undefined,
+      AGENTDB_PASSWORD_agentdb_migrator: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_migrator: undefined,
+    });
+    expect(loadDeploymentConfig({ env: apiEnv, scope: 'api' }).diagnostics).toEqual([]);
+
+    const coordinatorEnv = validEnv({
+      AGENTDB_PASSWORD_agentdb_api: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_api: undefined,
+      AGENTDB_PASSWORD_agentdb_migrator: undefined,
+      AGENTDB_PASSWORD_agentdb_queue_migrator: undefined,
+      AGENTDB_WORKER_CREDENTIAL: undefined,
+      AGENTDB_PROVIDER_CALLBACK_SECRET: undefined,
+    });
+    expect(loadDeploymentConfig({ env: coordinatorEnv, scope: 'coordinator' }).diagnostics).toEqual(
+      [],
+    );
+  });
+
   it('reports missing required values with redacted secret references only', () => {
     const loaded = loadDeploymentConfig({ env: { AGENTDB_DEPLOYMENT_MODE: 'production' } });
     expect(loaded.diagnostics.length).toBeGreaterThan(0);
