@@ -1,0 +1,183 @@
+import {
+  parseAcceptQueryRequest,
+  parseActivateTenantRequest,
+  parseCancelRunRequest,
+  parseClaimWorkRequest,
+  parseCompleteAttemptRequest,
+  parseCreateDefinitionRequest,
+  parseCreateDeploymentRequest,
+  parseCreateInstallationRequest,
+  parseCreateMembershipRequest,
+  parseCreatePoolRequest,
+  parseCreatePoolWorkerRequest,
+  parseCreatePublisherRequest,
+  parseCreateTenantRequest,
+  parseCreateVersionRequest,
+  parseEvidenceRequest,
+  parseFinishExecutionRequest,
+  parseGrantRunAccessRequest,
+  parseResolvePrincipalRequest,
+  parseWorkerAttemptRequest,
+  type RequestIdentity,
+} from '@agentdb/contracts';
+import type { ApiRequestScope } from '@agentdb/application';
+import { HttpCommandError } from './errors.js';
+
+const UUID = '[0-9a-f-]{36}';
+
+export async function dispatchHttp(
+  method: string,
+  path: string,
+  identity: RequestIdentity,
+  idempotencyKey: string | undefined,
+  body: unknown,
+  scope: ApiRequestScope,
+): Promise<{ status: number; body: unknown }> {
+  const command = async (name: string, input: object, status: number) => {
+    if (!idempotencyKey)
+      throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+    return {
+      status,
+      body: await scope.commands.execute({ name, input: { ...input, idempotencyKey } }),
+    };
+  };
+  const query = async (name: string, input: Record<string, unknown>) => ({
+    status: 200,
+    body: await scope.queries.execute({ name, input }),
+  });
+
+  if (method === 'POST' && path === '/v1/admin/tenants') {
+    return command('admin.tenants.create', parseCreateTenantRequest(body), 201);
+  }
+  const activate = new RegExp(`^/v1/admin/tenants/(${UUID})/(activate|suspend)$`).exec(path);
+  if (method === 'POST' && activate) {
+    const input = parseActivateTenantRequest(body);
+    const name = activate[2] === 'suspend' ? 'admin.tenants.suspend' : 'admin.tenants.activate';
+    return command(name, { tenantId: activate[1], expectedVersion: input.expectedVersion }, 200);
+  }
+  if (method === 'POST' && path === '/v1/admin/principals/resolve') {
+    const resolved = (await command(
+      'admin.principals.resolve',
+      parseResolvePrincipalRequest(body),
+      200,
+    )) as { status: number; body: { created?: boolean } };
+    return { status: resolved.body.created ? 201 : 200, body: resolved.body };
+  }
+  if (method === 'POST' && path === '/v1/admin/memberships') {
+    return command('admin.memberships.create', parseCreateMembershipRequest(body), 201);
+  }
+  if (method === 'POST' && path === '/v1/admin/publishers') {
+    return command('admin.publishers.create', parseCreatePublisherRequest(body), 201);
+  }
+  if (method === 'POST' && path === '/v1/admin/agent-definitions') {
+    return command('admin.definitions.create', parseCreateDefinitionRequest(body), 201);
+  }
+  const versions = new RegExp(`^/v1/admin/agent-definitions/(${UUID})/versions$`).exec(path);
+  if (method === 'POST' && versions) {
+    return command(
+      'admin.versions.create',
+      { definitionId: versions[1], ...parseCreateVersionRequest(body) },
+      201,
+    );
+  }
+  if (method === 'POST' && path === '/v1/admin/installations') {
+    return command('admin.installations.create', parseCreateInstallationRequest(body), 201);
+  }
+  if (method === 'POST' && path === '/v1/admin/pools') {
+    return command('admin.pools.create', parseCreatePoolRequest(body), 201);
+  }
+  const workers = new RegExp(`^/v1/admin/pools/(${UUID})/workers$`).exec(path);
+  if (method === 'POST' && workers) {
+    return command(
+      'admin.pool_workers.create',
+      { poolId: workers[1], ...parseCreatePoolWorkerRequest(body) },
+      201,
+    );
+  }
+  if (method === 'POST' && path === '/v1/admin/deployments') {
+    return command('admin.deployments.create', parseCreateDeploymentRequest(body), 201);
+  }
+  if (method === 'POST' && path === '/v1/queries') {
+    const parsed = parseAcceptQueryRequest(body);
+    return command(
+      'queries.accept',
+      {
+        installationId: parsed.installationId,
+        inputSha256: parsed.input?.sha256,
+        inputText: parsed.input?.text,
+      },
+      202,
+    );
+  }
+  const run = new RegExp(`^/v1/runs/(${UUID})$`).exec(path);
+  if (method === 'GET' && run) return query('runs.get', { runId: run[1] });
+  const events = new RegExp(`^/v1/runs/(${UUID})/events$`).exec(path);
+  if (method === 'GET' && events) return query('runs.events', { runId: events[1] });
+  const result = new RegExp(`^/v1/runs/(${UUID})/result$`).exec(path);
+  if (method === 'GET' && result) return query('runs.result', { runId: result[1] });
+  const cancel = new RegExp(`^/v1/runs/(${UUID})/cancel$`).exec(path);
+  if (method === 'POST' && cancel) {
+    return command('runs.cancel', { runId: cancel[1], ...parseCancelRunRequest(body) }, 200);
+  }
+  const grants = new RegExp(`^/v1/runs/(${UUID})/grants$`).exec(path);
+  if (method === 'POST' && grants) {
+    return command(
+      'runs.grants.create',
+      { runId: grants[1], ...parseGrantRunAccessRequest(body) },
+      201,
+    );
+  }
+  const revoke = new RegExp(`^/v1/runs/(${UUID})/grants/(${UUID})/revoke$`).exec(path);
+  if (method === 'POST' && revoke) {
+    return command('runs.grants.revoke', { runId: revoke[1], grantId: revoke[2] }, 200);
+  }
+  if (method === 'POST' && path === '/v1/worker/claims') {
+    return command('worker.claims', parseClaimWorkRequest(body), 201);
+  }
+  const attempt = new RegExp(`^/v1/worker/attempts/(${UUID})/(heartbeat|park|complete|fail)$`).exec(
+    path,
+  );
+  if (method === 'POST' && attempt) {
+    const action = attempt[2];
+    if (action === 'complete') {
+      return command(
+        'worker.complete',
+        { attemptId: attempt[1], ...parseCompleteAttemptRequest(body) },
+        200,
+      );
+    }
+    const parsed = parseWorkerAttemptRequest(body);
+    const name =
+      action === 'heartbeat'
+        ? 'worker.heartbeat'
+        : action === 'park'
+          ? 'worker.park'
+          : 'worker.fail';
+    return command(name, { attemptId: attempt[1], ...parsed }, 200);
+  }
+  const execStart = new RegExp(`^/v1/worker/attempts/(${UUID})/executions$`).exec(path);
+  if (method === 'POST' && execStart) {
+    return command(
+      'worker.executions.start',
+      { attemptId: execStart[1], ...parseWorkerAttemptRequest(body) },
+      201,
+    );
+  }
+  const evidence = new RegExp(`^/v1/worker/executions/(${UUID})/evidence$`).exec(path);
+  if (method === 'POST' && evidence) {
+    return command(
+      'worker.evidence',
+      { executionId: evidence[1], ...parseEvidenceRequest(body) },
+      200,
+    );
+  }
+  const finish = new RegExp(`^/v1/worker/executions/(${UUID})/finish$`).exec(path);
+  if (method === 'POST' && finish) {
+    return command(
+      'worker.executions.finish',
+      { executionId: finish[1], ...parseFinishExecutionRequest(body) },
+      200,
+    );
+  }
+  throw new HttpCommandError('route_not_found', path);
+}

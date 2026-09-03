@@ -16,12 +16,26 @@
       "000014__command_helpers",
       "000015__identity_commands",
       "000016__object_event_commands",
-      "000017__m1_schema_version"
+      "000017__m1_schema_version",
+      "000018__artifacts",
+      "000019__publication",
+      "000020__routing",
+      "000021__runs_and_work",
+      "000022__m2_events_and_rls",
+      "000023__m2_helpers",
+      "000024__publication_commands",
+      "000025__routing_commands",
+      "000026__query_commands",
+      "000027__run_commands",
+      "000028__worker_claim_commands",
+      "000029__worker_settle_commands",
+      "000030__outbox_queue_commands",
+      "000031__m2_schema_version"
     ]
   },
   "components": {
     "product": "0.0.0",
-    "schema": "000017__m1_schema_version",
+    "schema": "000031__m2_schema_version",
     "api": "0.0.0",
     "queue": "12.27.0/37",
     "openapi": "0.0.0",

@@ -21,3 +21,4 @@ M0 foundation objects:
 - `idempotency_records`
 
 M1 identity, objects, and events occupy slots `000008` through `000017`.
+M2 publication, query, run, and worker claim occupy slots `000018` through `000031`.

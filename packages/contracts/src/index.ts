@@ -13,6 +13,40 @@ export {
   type ResolvePrincipalRequest,
   type TenantResource,
 } from './admin.js';
+export {
+  parseCreateDefinitionRequest,
+  parseCreateDeploymentRequest,
+  parseCreateInstallationRequest,
+  parseCreatePoolRequest,
+  parseCreatePoolWorkerRequest,
+  parseCreatePublisherRequest,
+  parseCreateVersionRequest,
+  type CreateDefinitionRequest,
+  type CreateDeploymentRequest,
+  type CreateInstallationRequest,
+  type CreatePoolRequest,
+  type CreatePoolWorkerRequest,
+  type CreatePublisherRequest,
+  type CreateVersionRequest,
+} from './publication.js';
+export {
+  parseAcceptQueryRequest,
+  parseCancelRunRequest,
+  parseClaimWorkRequest,
+  parseCompleteAttemptRequest,
+  parseEvidenceRequest,
+  parseFinishExecutionRequest,
+  parseGrantRunAccessRequest,
+  parseWorkerAttemptRequest,
+  type AcceptQueryRequest,
+  type CancelRunRequest,
+  type ClaimWorkRequest,
+  type CompleteAttemptRequest,
+  type EvidenceRequest,
+  type FinishExecutionRequest,
+  type GrantRunAccessRequest,
+  type WorkerAttemptRequest,
+} from './query-run.js';
 export { GOLDEN_EVENT_RECORD, GOLDEN_STREAM_ID, GOLDEN_STREAM_POSITION } from './event-fixtures.js';
 export {
   EVENT_CANONICALIZATION,

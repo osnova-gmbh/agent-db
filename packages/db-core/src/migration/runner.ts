@@ -113,7 +113,9 @@ export async function applyPending(
       }
       throw new MigrationInputError(
         'UNEXPECTED',
-        `migration ${migration.identity} failed and was rolled back`,
+        `migration ${migration.identity} failed and was rolled back: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
         { identity: migration.identity, digest: migration.digest },
       );
     }

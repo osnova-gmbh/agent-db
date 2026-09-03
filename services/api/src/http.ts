@@ -1,14 +1,11 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { ApiRequestUnitOfWorkPort } from '@agentdb/application';
-import {
-  isErrorCode,
-  parseActivateTenantRequest,
-  parseCreateMembershipRequest,
-  parseCreateTenantRequest,
-  parseResolvePrincipalRequest,
-  type RequestIdentity,
-} from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/contracts';
+import { errorBody, HttpCommandError, statusFor } from './errors.js';
+import { dispatchHttp } from './routes.js';
+
+export { HttpCommandError } from './errors.js';
 
 export interface CallerIdentity {
   principalId: string;
@@ -18,14 +15,6 @@ export interface CallerIdentity {
 
 export interface CallerDirectory {
   lookup(issuer: string, subject: string): Promise<CallerIdentity | undefined>;
-}
-
-export class HttpCommandError extends Error {
-  readonly code: string;
-  constructor(code: string, message?: string) {
-    super(message ?? code);
-    this.code = code;
-  }
 }
 
 export interface AdminHttpServer {
@@ -57,30 +46,6 @@ function header(request: IncomingMessage, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function errorBody(code: string, correlationId: string): Record<string, unknown> {
-  return {
-    code: isErrorCode(code) ? code : 'validation_failed',
-    message: 'request failed',
-    correlationId,
-    retryable: false,
-    details: {},
-  };
-}
-
-function statusFor(code: string): number {
-  if (code === 'authentication_required') return 401;
-  if (code === 'permission_denied' || code === 'tenant_scope_violation') return 403;
-  if (code === 'not_found' || code === 'route_not_found') return 404;
-  if (
-    code === 'version_conflict' ||
-    code === 'idempotency_conflict' ||
-    code === 'invalid_transition'
-  ) {
-    return 409;
-  }
-  return 400;
-}
-
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
   directory: CallerDirectory;
@@ -92,7 +57,7 @@ export function createAdminHttpServer(options: {
     void handle(request, response);
   });
 
-  async function authenticate(request: IncomingMessage): Promise<RequestIdentity> {
+  async function authenticate(request: IncomingMessage, path: string): Promise<RequestIdentity> {
     const issuer = header(request, 'x-agentdb-issuer');
     const subject = header(request, 'x-agentdb-subject');
     const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
@@ -104,14 +69,22 @@ export function createAdminHttpServer(options: {
       throw new HttpCommandError('authentication_required', 'unknown identity');
     }
     const tenantHeader = header(request, 'x-agentdb-tenant-id');
-    const scope = identity.kind === 'platform_admin' && !tenantHeader ? 'platform' : 'tenant';
+    const workerPath = path.startsWith('/v1/worker/');
+    const scope = workerPath
+      ? 'worker'
+      : identity.kind === 'platform_admin' && !tenantHeader
+        ? 'platform'
+        : 'tenant';
+    if (scope === 'tenant' && !tenantHeader) {
+      throw new HttpCommandError('authentication_required', 'tenant required');
+    }
     const resolved: RequestIdentity = {
       scope,
       principalId: identity.principalId,
       requestId: header(request, 'x-agentdb-request-id') ?? randomUUID(),
       correlationId,
     };
-    if (tenantHeader) resolved.tenantId = tenantHeader;
+    if (scope === 'tenant' && tenantHeader) resolved.tenantId = tenantHeader;
     return resolved;
   }
 
@@ -119,18 +92,17 @@ export function createAdminHttpServer(options: {
     const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
     try {
       const url = new URL(request.url ?? '/', 'http://api.local');
-      if (request.method !== 'POST') {
+      const method = request.method ?? 'GET';
+      if (method !== 'POST' && method !== 'GET') {
         sendJson(response, 404, errorBody('route_not_found', correlationId));
         return;
       }
-      const identity = await authenticate(request);
+      const identity = await authenticate(request, url.pathname);
       const idempotencyKey = header(request, 'idempotency-key');
-      if (!idempotencyKey) {
-        sendJson(response, 400, errorBody('validation_failed', identity.correlationId));
-        return;
-      }
-      const body = await readBody(request);
-      const result = await dispatch(url.pathname, identity, idempotencyKey, body);
+      const body = method === 'POST' ? await readBody(request) : {};
+      const result = await options.unitOfWork.run(identity, async (scope) =>
+        dispatchHttp(method, url.pathname, identity, idempotencyKey, body, scope),
+      );
       sendJson(response, result.status, result.body);
     } catch (error) {
       const code =
@@ -141,60 +113,6 @@ export function createAdminHttpServer(options: {
             : 'validation_failed';
       sendJson(response, statusFor(code), errorBody(code, correlationId));
     }
-  }
-
-  async function dispatch(
-    path: string,
-    identity: RequestIdentity,
-    idempotencyKey: string,
-    body: unknown,
-  ): Promise<{ status: number; body: unknown }> {
-    const activate = /^\/v1\/admin\/tenants\/([0-9a-f-]{36})\/activate$/.exec(path);
-    return options.unitOfWork.run(identity, async (scope) => {
-      if (path === '/v1/admin/tenants') {
-        const input = parseCreateTenantRequest(body);
-        return {
-          status: 201,
-          body: await scope.commands.execute({
-            name: 'admin.tenants.create',
-            input: { ...input, idempotencyKey },
-          }),
-        };
-      }
-      if (activate) {
-        const input = parseActivateTenantRequest(body);
-        return {
-          status: 200,
-          body: await scope.commands.execute({
-            name: 'admin.tenants.activate',
-            input: {
-              tenantId: activate[1],
-              expectedVersion: input.expectedVersion,
-              idempotencyKey,
-            },
-          }),
-        };
-      }
-      if (path === '/v1/admin/principals/resolve') {
-        const input = parseResolvePrincipalRequest(body);
-        const resolved = (await scope.commands.execute({
-          name: 'admin.principals.resolve',
-          input: { ...input, idempotencyKey },
-        })) as { created?: boolean };
-        return { status: resolved.created ? 201 : 200, body: resolved };
-      }
-      if (path === '/v1/admin/memberships') {
-        const input = parseCreateMembershipRequest(body);
-        return {
-          status: 201,
-          body: await scope.commands.execute({
-            name: 'admin.memberships.create',
-            input: { ...input, idempotencyKey },
-          }),
-        };
-      }
-      throw new HttpCommandError('route_not_found', path);
-    });
   }
 
   return {
