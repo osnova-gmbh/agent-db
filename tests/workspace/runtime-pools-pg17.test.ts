@@ -317,7 +317,10 @@ describe('runtime pools on PostgreSQL 17', () => {
         await composeStopService('postgres', { paths, env });
 
         const unavailable = await waitForProbeStatus('http://127.0.0.1:15501/ready', 503);
-        expect(await unavailable.json()).toEqual({ status: 'unavailable' });
+        expect(await unavailable.json()).toEqual({
+          status: 'unavailable',
+          dispatchFrozen: false,
+        });
         expect((await fetch('http://127.0.0.1:15501/health')).status).toBe(200);
         expect(resilient.exitCode).toBeNull();
 
