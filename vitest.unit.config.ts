@@ -22,6 +22,8 @@ export default defineConfig({
       'tests/workspace/verify-worktree.test.ts',
       'tests/workspace/workspace-layout.test.ts',
       'tests/workspace/m5-metrics.test.ts',
+      'tests/workspace/artifact-store-s3.unit.test.ts',
+      'tests/workspace/artifact-store-minio.integration.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,

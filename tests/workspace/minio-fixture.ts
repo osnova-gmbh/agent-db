@@ -1,0 +1,136 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:net';
+import { createDockerResourceLabels, disposableComposeProjectName } from '@agentdb/deployment';
+import {
+  createObjectStoreReadinessProbe,
+  ensureS3Bucket,
+  type ObjectStoreConnectionConfig,
+} from '../../packages/artifact-store/src/index.ts';
+import { dockerBin, runCommand } from '../../scripts/compose.mjs';
+
+export interface MinioFixture {
+  readonly config: ObjectStoreConnectionConfig;
+  readonly containerName: string;
+  readonly volumeName: string;
+  stopContainer(): Promise<void>;
+  startContainer(): Promise<void>;
+  cleanup(): Promise<void>;
+}
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('missing test port');
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  return address.port;
+}
+
+async function waitForServer(endpoint: string): Promise<void> {
+  const url = `${endpoint}/minio/health/live`;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+    } catch {
+      // retry until MinIO serves health checks
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error('MinIO server did not become ready');
+}
+
+async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void> {
+  const probe = createObjectStoreReadinessProbe(config);
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const result = await probe.check();
+    if (result.ready) return;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error('MinIO bucket did not become ready');
+}
+
+export async function startMinioFixture(): Promise<MinioFixture> {
+  const uniqueId = randomBytes(4).toString('hex');
+  const project = disposableComposeProjectName('artifact-store', uniqueId);
+  const containerName = `${project}-minio`;
+  const volumeName = `${containerName}-data`;
+  const port = await freePort();
+  const createdAt = new Date().toISOString();
+  const labels = createDockerResourceLabels({
+    repository: 'agent-db',
+    purpose: 'artifact-store-integration',
+    owner: 'artifact-store-minio',
+    createdAt,
+    cleanupPermitted: true,
+  });
+  const labelArgs = Object.entries(labels).flatMap(([key, value]) => [
+    '--label',
+    `${key}=${value}`,
+  ]);
+  const bin = dockerBin();
+  await runCommand(
+    bin,
+    [
+      'run',
+      '-d',
+      '--name',
+      containerName,
+      '-p',
+      `${port}:9000`,
+      '-v',
+      `${volumeName}:/data`,
+      ...labelArgs,
+      '-e',
+      'MINIO_ROOT_USER=test-access-key',
+      '-e',
+      'MINIO_ROOT_PASSWORD=test-secret-key-value',
+      'minio/minio:latest',
+      'server',
+      '/data',
+    ],
+    { timeoutMs: 120_000 },
+  );
+  const config: ObjectStoreConnectionConfig = {
+    endpoint: `http://127.0.0.1:${port}`,
+    bucket: `hndb-test-artifacts-${uniqueId}`,
+    region: 'us-east-1',
+    accessKeyId: 'test-access-key',
+    secretAccessKey: 'test-secret-key-value',
+    forcePathStyle: true,
+  };
+  await waitForServer(config.endpoint);
+  await ensureS3Bucket(config);
+  await waitForBucket(config);
+  return {
+    config,
+    containerName,
+    volumeName,
+    async stopContainer() {
+      await runCommand(bin, ['stop', containerName], { timeoutMs: 60_000 });
+    },
+    async startContainer() {
+      await runCommand(bin, ['start', containerName], { timeoutMs: 60_000 });
+      await waitForServer(config.endpoint);
+      await waitForBucket(config);
+    },
+    async cleanup() {
+      try {
+        await runCommand(bin, ['rm', '-f', containerName], { timeoutMs: 60_000 });
+      } catch {
+        // best effort
+      }
+      try {
+        await runCommand(bin, ['volume', 'rm', '-f', volumeName], { timeoutMs: 60_000 });
+      } catch {
+        // best effort
+      }
+    },
+  };
+}
+
+export function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}

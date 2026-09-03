@@ -46,14 +46,11 @@ describe('Sprint 014 release gaps', () => {
     },
   );
 
-  it.fails(
-    'artifact adapter defaults to configured object storage instead of os tmpdir',
-    async () => {
+  it('artifact adapter defaults to configured object storage instead of os tmpdir', async () => {
       const source = await readSource('packages/artifact-store/src/index.ts');
       expect(source).not.toMatch(/\btmpdir\b/);
       expect(source).toMatch(/objectStore|S3|configured/i);
-    },
-  );
+  });
 
   it.fails('backup gate restores dump into isolated empty installation', async () => {
     const source = await readSource('tests/workspace/m5-recovery-freeze.test.ts');
