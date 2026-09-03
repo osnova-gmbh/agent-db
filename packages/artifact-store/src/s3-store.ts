@@ -164,6 +164,14 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
       if (recorded.size !== expected.size) {
         throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
       }
+      const bytes = await store.read(handle);
+      const actualSha256 = createHash('sha256').update(bytes).digest('hex');
+      if (actualSha256 !== expected.sha256) {
+        throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
+      }
+      if (bytes.byteLength !== expected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
     },
     async deleteClaimed(input) {
       let etag: string | undefined;

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   createApiTransfer,
   createCoordinatorRetention,
@@ -88,6 +89,36 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
     await expect(
       store.verify(handle, { sha256: digest, size: Buffer.byteLength(body) + 1 }),
     ).rejects.toMatchObject({ code: 'size_mismatch' });
+
+    const client = new S3Client({
+      endpoint: fixture.config.endpoint,
+      region: fixture.config.region,
+      forcePathStyle: fixture.config.forcePathStyle,
+      credentials: {
+        accessKeyId: fixture.config.accessKeyId,
+        secretAccessKey: fixture.config.secretAccessKey,
+      },
+    });
+    try {
+      const corruptBody = 'x'.repeat(Buffer.byteLength(body));
+      await client.send(
+        new PutObjectCommand({
+          Bucket: fixture.config.bucket,
+          Key: handle,
+          Body: corruptBody,
+          Metadata: {
+            'agentdb-sha256': digest,
+            'agentdb-size': String(Buffer.byteLength(body)),
+          },
+        }),
+      );
+      await expect(
+        store.verify(handle, { sha256: digest, size: Buffer.byteLength(body) }),
+      ).rejects.toMatchObject({ code: 'hash_mismatch' });
+    } finally {
+      client.destroy();
+    }
+
     await expect(store.read('missing/object/key')).rejects.toMatchObject({ code: 'not_found' });
   }, 60_000);
 });
