@@ -84,6 +84,25 @@ jobs:
       - if: always()
         run: pnpm compose reset
 
+  backup-restore:
+    name: backup-restore
+    needs: architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm vitest run --config vitest.database-integration.config.ts tests/workspace/m5-recovery-freeze.test.ts
+      - if: always()
+        run: pnpm compose reset
+
   end-to-end:
     name: end-to-end
     needs: architecture
@@ -110,6 +129,7 @@ jobs:
       - contract
       - architecture
       - database-integration
+      - backup-restore
       - end-to-end
     runs-on: ubuntu-latest
     steps:
@@ -119,10 +139,12 @@ jobs:
           CONTRACT_RESULT: ${{ needs.contract.result }}
           ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
           DATABASE_RESULT: ${{ needs.database-integration.result }}
+          BACKUP_RESTORE_RESULT: ${{ needs.backup-restore.result }}
           END_TO_END_RESULT: ${{ needs.end-to-end.result }}
         run: |
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
           test "$DATABASE_RESULT" = success
+          test "$BACKUP_RESTORE_RESULT" = success
           test "$END_TO_END_RESULT" = success

@@ -4,7 +4,13 @@ Clean CI checkouts are the `pnpm verify:pristine` precondition. Product CI does 
 
 ## Backup
 
-Dump the isolated PostgreSQL 17 volume while API and coordinator are stopped or frozen:
+Use the repository helper or raw Compose exec:
+
+```text
+node -e "import('./scripts/backup-restore.mjs').then(m => m.backupPostgres({ outputPath: 'backup.sql' }))"
+```
+
+Or manually:
 
 ```text
 docker compose -p <project> exec -T postgres pg_dump -U agentdb_local -d agentdb --no-owner --no-acl > backup.sql
@@ -14,8 +20,14 @@ Store the dump with the matching object-store directory. Record `docs/release-ma
 
 ## Restore
 
-1. Start a new empty volume and apply roles/hardening, or restore onto an isolated clone.
+1. Start a new empty volume and provision roles, or use `startRestoredStack` / `restoreIntoEmpty` from `scripts/backup-restore.mjs` in automation.
 2. Replay the dump as the Postgres superuser:
+
+```text
+node -e "import('./scripts/backup-restore.mjs').then(m => m.restoreDump({ dumpPath: 'backup.sql' }))"
+```
+
+Or manually:
 
 ```text
 docker compose -p <project> exec -T postgres psql -U agentdb_local -d agentdb -v ON_ERROR_STOP=1 < backup.sql

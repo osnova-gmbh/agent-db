@@ -53,16 +53,27 @@ describe('pristine gate contract', () => {
 
   it('wires five independently named suites and architecture gating into CI', async () => {
     const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
-    const suites = ['unit', 'contract', 'architecture', 'database-integration', 'end-to-end'];
+    const suites = [
+      'unit',
+      'contract',
+      'architecture',
+      'database-integration',
+      'backup-restore',
+      'end-to-end',
+    ];
     for (const suite of suites) {
       expect(ci).toContain(`name: ${suite}`);
-      expect(ci).toContain(`pnpm test:${suite}`);
+      if (suite !== 'backup-restore') {
+        expect(ci).toContain(`pnpm test:${suite}`);
+      } else {
+        expect(ci).toContain('m5-recovery-freeze.test.ts');
+      }
       expect(ci).toContain(`- ${suite}`);
     }
     expect(ci).toContain('name: validate');
     expect(ci).toContain('name: Require every product CI suite');
-    expect(ci.match(/needs: architecture/g)).toHaveLength(2);
-    expect(ci.match(/if: always\(\)/g)).toHaveLength(3);
+    expect(ci.match(/needs: architecture/g)).toHaveLength(3);
+    expect(ci.match(/if: always\(\)/g)).toHaveLength(4);
   });
 
   it('runs the public role scanner command against the committed matrix', async () => {

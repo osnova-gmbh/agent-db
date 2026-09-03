@@ -1,5 +1,4 @@
 import { Pool } from 'pg';
-import type { StructuredLoggingPort } from '@agentdb/application';
 import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
@@ -10,7 +9,6 @@ import {
   createAttemptCredentialVerifier,
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
-import { createStructuredLogger } from '@agentdb/observability';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
@@ -19,6 +17,11 @@ import {
   type PlatformAdminBinding,
 } from '@agentdb/deployment/auth';
 import { runtimeEnvFromConfig } from './env.js';
+import {
+  buildServiceTelemetry,
+  startServiceTelemetry,
+  stopServiceTelemetry,
+} from './telemetry-runtime.js';
 
 function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
   const value = env[key];
@@ -64,11 +67,9 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
   return { issuer, subject };
 }
 
-export function buildApiRuntime(
-  config: AgentDbDeploymentConfig,
-  logging?: StructuredLoggingPort,
-): ApiRuntimeHandle {
+export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHandle {
   const env = runtimeEnvFromConfig(config);
+  const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
   const pools = createRuntimePools({ service: 'api', env });
   const directory = createPrincipalMembershipDirectory(pools.core as Pool);
   const workerPrincipalId =
@@ -103,8 +104,6 @@ export function buildApiRuntime(
   const storeConfig = objectStoreConfig(config, env);
   const artifacts = createProductionArtifactStoreAdapters(storeConfig);
   const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
-  const structuredLog =
-    logging ?? createStructuredLogger({ service: 'agentdb-api', version: '0.1.0' });
   let apiServer: ReturnType<typeof createApi> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
   const noopQueue = {
@@ -116,6 +115,7 @@ export function buildApiRuntime(
   };
   return {
     async start() {
+      await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
@@ -125,11 +125,11 @@ export function buildApiRuntime(
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool),
         queue: noopQueue,
         artifacts: artifacts.createApiTransfer(),
-        telemetry: { capability: 'redacted-telemetry', record: () => undefined },
+        telemetry: telemetryRuntime.telemetry,
         auth,
         adminPort: config.api.productPort,
         host: readEnv(env, 'AGENTDB_API_HOST') ?? '0.0.0.0',
-        logging: structuredLog,
+        logging: telemetryRuntime.logging,
         readiness: async () => {
           const ready = productionAuth.readiness();
           if (!ready.worker.configured || !ready.providerCallback.configured) {
@@ -141,11 +141,19 @@ export function buildApiRuntime(
         },
       });
       await apiServer.listen();
+      telemetryRuntime.logging.log({
+        level: 'info',
+        message: 'api started',
+        service: 'agentdb-api',
+        operation: 'api.start',
+        outcome: 'success',
+      });
     },
     async stop() {
       await apiServer?.close().catch(() => undefined);
       await probes?.close().catch(() => undefined);
       await pools.close().catch(() => undefined);
+      await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
     },
   };
 }

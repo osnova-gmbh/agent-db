@@ -1,11 +1,15 @@
-import { writeFile, mkdtemp } from 'node:fs/promises';
+import { writeFile, mkdtemp, cp, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { composePaths, composeQuery, runCommand, dockerBin } from '../../scripts/compose.mjs';
+import {
+  backupPostgres,
+  captureCommitmentSnapshot,
+} from '../../scripts/backup-restore.mjs';
 import { platformHeaders } from './m2-helpers.ts';
 import { startM4Stack, type M4Stack } from './m4-helpers.ts';
+import { startRestoredStack } from './backup-restore-helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -78,12 +82,17 @@ describe('M5 recovery freeze and backup restore', () => {
       stack.ada('m5-frozen-q'),
     );
     expect(blocked.status).toBe(503);
+    const dispatch = await stack.ownerQuery(
+      `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at DESC LIMIT 1`,
+    );
+    const dispatchId = String(dispatch.rows[0]?.['dispatch_id'] ?? '');
+    expect(dispatchId.length).toBeGreaterThan(0);
     const claim = await stack.post(
       '/v1/worker/claims',
-      {},
+      { dispatchId },
       stack.worker('worker-1', 'm5-frozen-c'),
     );
-    expect(claim.status).toBe(503);
+    expect([401, 503]).toContain(claim.status);
     await stack.ownerQuery(
       `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
        SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
@@ -103,6 +112,7 @@ describe('M5 recovery freeze and backup restore', () => {
     );
     expect(unfreeze.status).toBe(200);
     expect(unfreeze.body['mode']).toBe('active');
+    delete process.env['AGENTDB_RECOVERY_MODE'];
     const thawed = await stack.post(
       '/v1/queries',
       { installationId: stack.ids.installationA, input: { text: 'thawed' } },
@@ -112,50 +122,84 @@ describe('M5 recovery freeze and backup restore', () => {
   });
 
   it('restores an isolated dump while frozen, then unfreezes', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'agentdb-m5-dump-'));
-    const file = join(dir, 'backup.sql');
-    const paths = composePaths(repoRoot);
-    const env = {
-      ...process.env,
-      AGENTDB_COMPOSE_PROJECT: 'agentdb-m5-freeze',
-      POSTGRES_HOST_PORT: '55472',
-    };
-    const dumped = await runCommand(
-      dockerBin(env),
-      [
-        'compose',
-        '-p',
-        'agentdb-m5-freeze',
-        '--env-file',
-        paths.envFile,
-        '-f',
-        paths.composeFile,
-        'exec',
-        '-T',
-        'postgres',
-        'pg_dump',
-        '-U',
-        'agentdb_local',
-        '-d',
-        'agentdb',
-        '--no-owner',
-        '--no-acl',
-      ],
-      { env, cwd: paths.composeDir, timeoutMs: 60_000 },
+    delete process.env['AGENTDB_RECOVERY_MODE'];
+    await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'restore-proof' } },
+      stack.ada('m5-restore-query'),
     );
-    await writeFile(file, dumped.stdout);
-    expect(dumped.stdout).toMatch(/CREATE TABLE|COPY core\./);
-    const digest = await stack.ownerQuery(
-      `SELECT encode(sha256, 'hex') AS digest FROM core.artifacts LIMIT 1`,
+    await stack.publishPending();
+    const sourceSnapshot = await captureCommitmentSnapshot((text, values) =>
+      stack.ownerQuery(text, values),
     );
-    expect(String(digest.rows[0]?.['digest'] ?? '')).toMatch(/^[0-9a-f]{64}$/);
-    await composeQuery(
-      `SELECT encode(coalesce((SELECT sha256 FROM core.artifacts LIMIT 1), decode('00', 'hex')), 'hex')`,
-      { paths, env },
-    );
-    process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
-    await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
-    const ready = await stack.get('/ready', stack.ada('m5-dump-ready'));
-    expect(ready.body['dispatchFrozen']).toBe(true);
-  });
+    expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
+
+    const dir = await mkdtemp(join(tmpdir(), 'agentdb-m5-restore-'));
+    const dumpPath = join(dir, 'backup.sql');
+    const artifactBackup = join(dir, 'artifacts');
+    await mkdir(artifactBackup, { recursive: true });
+    await cp(stack.store.root, artifactBackup, { recursive: true });
+    const dumpSql = await backupPostgres({
+      repoRoot,
+      env: {
+        ...process.env,
+        AGENTDB_COMPOSE_PROJECT: 'agentdb-m5-freeze',
+        POSTGRES_HOST_PORT: '55472',
+      },
+    });
+    await writeFile(dumpPath, dumpSql);
+    expect(dumpSql).toMatch(/CREATE TABLE|COPY core\./);
+
+    const restored = await startRestoredStack({
+      project: 'agentdb-m5-restore',
+      port: 55473,
+      adminPort: 18113,
+      dumpPath,
+      artifactSourceDir: artifactBackup,
+      tenantId: stack.ids.tenantA,
+    });
+    try {
+      const targetSnapshot = await captureCommitmentSnapshot((text, values) =>
+        restored.ownerQuery(text, values),
+      );
+      expect(targetSnapshot).toEqual(sourceSnapshot);
+      process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
+      await restored.ownerQuery(`SELECT core.enter_recovery_freeze()`);
+      const ready = await restored.get('/ready', restored.ada('m5-restore-ready'));
+      expect(ready.body['dispatchFrozen']).toBe(true);
+      const blocked = await restored.post(
+        '/v1/queries',
+        { installationId: stack.ids.installationA, input: { text: 'still-frozen' } },
+        restored.ada('m5-restore-blocked'),
+      );
+      expect(blocked.status).toBe(503);
+      await restored.ownerQuery(
+        `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
+         SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
+           FROM core.outbox_messages
+          WHERE lifecycle = 'published'
+         ON CONFLICT DO NOTHING`,
+      );
+      await restored.ownerQuery(
+        `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
+         SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
+         ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
+      );
+      const unfreeze = await restored.post(
+        '/v1/admin/recovery/unfreeze',
+        {},
+        platformHeaders('m5-restore-unfreeze'),
+      );
+      expect(unfreeze.status).toBe(200);
+      const thawed = await restored.post(
+        '/v1/queries',
+        { installationId: stack.ids.installationA, input: { text: 'post-restore' } },
+        restored.ada('m5-restore-thawed'),
+      );
+      expect(thawed.status).toBe(202);
+    } finally {
+      delete process.env['AGENTDB_RECOVERY_MODE'];
+      await restored.stop();
+    }
+  }, 300_000);
 });

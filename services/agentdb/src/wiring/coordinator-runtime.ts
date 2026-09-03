@@ -1,5 +1,4 @@
 import { Pool } from 'pg';
-import type { StructuredLoggingPort } from '@agentdb/application';
 import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
@@ -10,11 +9,15 @@ import {
   createFakeProviderAdapter,
   createProviderRegistry,
 } from '@agentdb/coordinator';
-import { createMemoryTelemetry, createStructuredLogger } from '@agentdb/observability';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import { runtimeEnvFromConfig } from './env.js';
+import {
+  buildServiceTelemetry,
+  startServiceTelemetry,
+  stopServiceTelemetry,
+} from './telemetry-runtime.js';
 
 export interface CoordinatorRuntimeHandle {
   start(): Promise<void>;
@@ -23,9 +26,9 @@ export interface CoordinatorRuntimeHandle {
 
 export function buildCoordinatorRuntime(
   config: AgentDbDeploymentConfig,
-  logging?: StructuredLoggingPort,
 ): CoordinatorRuntimeHandle {
   const env = runtimeEnvFromConfig(config);
+  const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
   const pools = createRuntimePools({ service: 'coordinator', env });
   const storeConfig = {
     endpoint: config.objectStore.endpoint,
@@ -44,9 +47,6 @@ export function buildCoordinatorRuntime(
     user: config.coordinator.queueRole,
     password: env[config.coordinator.queuePassword.envVar] ?? '',
   });
-  const structuredLog =
-    logging ?? createStructuredLogger({ service: 'agentdb-coordinator', version: '0.1.0' });
-  const telemetry = createMemoryTelemetry();
   const providers = createProviderRegistry();
   if (config.mode === 'test') {
     providers.register('test', createFakeProviderAdapter());
@@ -55,6 +55,7 @@ export function buildCoordinatorRuntime(
   let probes: ReturnType<typeof createProbeServer> | undefined;
   return {
     async start() {
+      await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
@@ -68,11 +69,11 @@ export function buildCoordinatorRuntime(
         commands: createCoordinatorCommandPort(pools.core as Pool),
         queue: queue.createCoordinatorQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
-        telemetry: telemetry.port,
+        telemetry: telemetryRuntime.telemetry,
         providers,
       });
       await coordinator.start();
-      void structuredLog.log({
+      telemetryRuntime.logging.log({
         level: 'info',
         message: 'coordinator started',
         service: 'agentdb-coordinator',
@@ -85,6 +86,7 @@ export function buildCoordinatorRuntime(
       await queue.stop().catch(() => undefined);
       await probes?.close().catch(() => undefined);
       await pools.close().catch(() => undefined);
+      await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
     },
   };
 }

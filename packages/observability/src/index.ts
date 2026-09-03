@@ -40,3 +40,13 @@ export {
   redactLogAttributes,
   isSensitiveKey,
 } from './redaction.js';
+
+export {
+  createRuntimeTelemetry,
+  parseMetricsListenTarget,
+  startRuntimeTelemetry,
+  stopRuntimeTelemetry,
+  type RuntimeTelemetry,
+  type RuntimeTelemetryOptions,
+  type TelemetryExporterKind,
+} from './runtime-telemetry.js';

@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       'tests/workspace/gate-slice-a-pg17.test.ts',
       'tests/workspace/gate-slice-014-abe.test.ts',
+      'tests/workspace/gate-slice-014-h.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,

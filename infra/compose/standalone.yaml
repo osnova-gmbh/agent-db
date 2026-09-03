@@ -43,6 +43,7 @@ x-agentdb-service-env: &agentdb-service-env
   AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
   AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
   AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+  AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-}
   AGENTDB_RECOVERY_MODE: ${AGENTDB_RECOVERY_MODE:-active}
   AGENTDB_ROLE_CANARY: ${AGENTDB_ROLE_CANARY}
 
@@ -112,9 +113,12 @@ services:
     command: ['api']
     environment:
       <<: *agentdb-service-env
+      AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+      AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-127.0.0.1:9090}
     ports:
       - '${AGENTDB_API_HOST_PORT:-18080}:${AGENTDB_API_PRODUCT_PORT:-8080}'
       - '${AGENTDB_API_PROBE_HOST_PORT:-18081}:${AGENTDB_API_PROBE_PORT:-8081}'
+      - '${AGENTDB_API_METRICS_HOST_PORT:-18084}:9090'
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -140,8 +144,11 @@ services:
     command: ['coordinator']
     environment:
       <<: *agentdb-service-env
+      AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
+      AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-127.0.0.1:9091}
     ports:
       - '${AGENTDB_COORDINATOR_PROBE_HOST_PORT:-18083}:${AGENTDB_COORDINATOR_PROBE_PORT:-8083}'
+      - '${AGENTDB_COORDINATOR_METRICS_HOST_PORT:-18085}:9091'
     depends_on:
       migrator:
         condition: service_completed_successfully

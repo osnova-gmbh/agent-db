@@ -84,8 +84,15 @@ describe('Sprint 014 release gaps', () => {
     expect(source).toMatch(/objectStore|S3|configured/i);
   });
 
-  it.fails('backup gate restores dump into isolated empty installation', async () => {
+  it('packaged api runtime exports prometheus metrics when configured', async () => {
+    const runtime = await readSource('services/agentdb/src/wiring/api-runtime.ts');
+    expect(runtime).toMatch(/buildServiceTelemetry|createRuntimeTelemetry/);
+    expect(runtime).toMatch(/telemetryRuntime\.telemetry/);
+    expect(runtime).not.toMatch(/record:\s*\(\)\s*=>\s*undefined/);
+  });
+
+  it('backup gate restores dump into isolated empty installation', async () => {
     const source = await readSource('tests/workspace/m5-recovery-freeze.test.ts');
-    expect(source).toMatch(/pg_restore|restoreDump|restoreIntoEmpty/i);
+    expect(source).toMatch(/restoreDump|restoreIntoEmpty|startRestoredStack/i);
   });
 });

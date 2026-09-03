@@ -27,6 +27,8 @@ export default defineConfig({
       'tests/workspace/artifact-store-minio.integration.test.ts',
       'tests/workspace/observability-foundation.test.ts',
       'tests/workspace/coordinator-scheduler.unit.test.ts',
+      'tests/workspace/observability-runtime.test.ts',
+      'tests/workspace/gate-slice-014-gh.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,
