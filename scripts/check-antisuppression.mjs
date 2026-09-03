@@ -16,14 +16,16 @@ export const REQUIRED_SCRIPTS = [
   'format:check',
   'check:roles',
   'check:scope',
+  'check:spec-provenance',
   'verify',
+  'verify:pristine',
   'check:antisuppression',
 ];
 export const REQUIRED_CI_STEPS = [
   'pnpm clean',
   'pnpm format:check',
   'pnpm lint',
-  'pnpm check:normative',
+  'pnpm check:spec-provenance',
   'pnpm check:roles',
   'pnpm check:scope',
   'pnpm check:antisuppression',

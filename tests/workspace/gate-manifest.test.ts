@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadGateManifest, runGate, runGateVerification } from '../../scripts/verify-gates.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-const scratch = new Set<string>();
+const scratch = new Map<string, string>();
 
 afterEach(async () => {
-  for (const file of scratch) {
-    await unlink(file).catch(() => undefined);
+  for (const [file, original] of scratch) {
+    await writeFile(file, original);
   }
   scratch.clear();
 });
@@ -18,7 +18,7 @@ afterEach(async () => {
 async function mutate(rel: string, mutateFn: (text: string) => string) {
   const path = join(repoRoot, rel);
   const original = await readFile(path, 'utf8');
-  scratch.add(path);
+  scratch.set(path, original);
   await writeFile(path, mutateFn(original));
   return async () => {
     await writeFile(path, original);
@@ -27,13 +27,13 @@ async function mutate(rel: string, mutateFn: (text: string) => string) {
 }
 
 describe('gate manifest runner', () => {
-  it('enumerates every Sprint 1 class with no skips', () => {
+  it('enumerates every product validation class with no skips', () => {
     const manifest = loadGateManifest();
     expect(manifest.gates.map((gate) => gate.id)).toEqual([
       'clean',
       'format:check',
       'lint',
-      'check:normative',
+      'check:spec-provenance',
       'check:roles',
       'check:scope',
       'check:antisuppression',
@@ -45,7 +45,7 @@ describe('gate manifest runner', () => {
       'migration-runner-pg17',
       'queue-audit-pg17',
       'runtime-pools-pg17',
-      'gate:slice-a',
+      'foundation-pg17',
       'test',
       'import-smoke',
       'verify:clean-build',
@@ -57,7 +57,7 @@ describe('gate manifest runner', () => {
       'migration-runner-pg17',
       'queue-audit-pg17',
       'runtime-pools-pg17',
-      'gate:slice-a',
+      'foundation-pg17',
     ]);
   });
 

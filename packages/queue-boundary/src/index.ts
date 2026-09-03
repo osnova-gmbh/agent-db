@@ -1,6 +1,6 @@
 /**
  * Transport-only pg-boss anti-corruption layer.
- * Slice A may later export lifecycle, health, version, and ownership checks.
+ * Exports installation metadata and ownership checks, not product work state.
  * It must not export send/fetch/complete/work/dispatch/attempt APIs.
  */
 export const QUEUE_BOUNDARY_PACKAGE = '@agentdb/queue-boundary' as const;

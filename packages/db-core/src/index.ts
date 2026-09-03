@@ -1,6 +1,6 @@
 /**
- * Core schema deployment boundary (Proposal 012 § A / `04` §2).
- * Slice A later owns immutable migrations, checksums, and role provisioning.
+ * Core schema deployment boundary.
+ * Owns immutable migrations, checksums, role provisioning, and compatibility.
  * This package must not open a generic SQL query API or talk to pg-boss.
  */
 export const DB_CORE_PACKAGE = '@agentdb/db-core' as const;

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { COMPONENT_KEYS, type ComponentVersionRow } from '../../packages/db-core/src/index.ts';
 import {
   RELEASE_MANIFEST,
   createProbeServer,
@@ -17,6 +18,14 @@ async function freePort(): Promise<number> {
     server.close((error) => (error ? reject(error) : resolve())),
   );
   return address.port;
+}
+
+function matchingComponentRows(): ComponentVersionRow[] {
+  return COMPONENT_KEYS.map((component) => ({
+    component,
+    version: RELEASE_MANIFEST.components[component],
+    metadata: {},
+  }));
 }
 
 describe('HTTP probes', () => {
@@ -37,7 +46,13 @@ describe('HTTP probes', () => {
 
   it('serves sanitized health, readiness, version, and not-found JSON', async () => {
     const port = await freePort();
-    const core = { query: vi.fn().mockResolvedValue({ rows: [{ secret: 'never returned' }] }) };
+    const core = {
+      query: vi.fn(async (sql: string) => ({
+        rows: sql.includes('component_versions')
+          ? matchingComponentRows()
+          : [{ secret: 'never returned' }],
+      })),
+    };
     const queue = { query: vi.fn().mockResolvedValue({ rows: [] }) };
     const probes = createProbeServer({
       service: 'api',
@@ -55,10 +70,16 @@ describe('HTTP probes', () => {
       expect(ready.status).toBe(200);
       expect(await ready.json()).toEqual({ status: 'ready' });
       expect(core.query).toHaveBeenCalledWith('SELECT 1');
+      expect(core.query).toHaveBeenCalledWith(
+        'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
+      );
       expect(queue.query).toHaveBeenCalledWith('SELECT 1');
 
       const version = await fetch(`http://127.0.0.1:${port}/version`);
-      expect(await version.json()).toEqual(RELEASE_MANIFEST);
+      expect(await version.json()).toEqual(RELEASE_MANIFEST.components);
+      expect(Object.keys(await (await fetch(`http://127.0.0.1:${port}/version`)).json())).toEqual(
+        COMPONENT_KEYS,
+      );
 
       for (const path of ['/health', '/ready', '/version']) {
         const head = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'HEAD' });
@@ -86,6 +107,43 @@ describe('HTTP probes', () => {
       await Promise.all([probes.close(), probes.close()]);
     }
   });
+
+  it.each([
+    {
+      service: 'api' as const,
+      rows: matchingComponentRows().filter(({ component }) => component !== 'sdk'),
+    },
+    {
+      service: 'coordinator' as const,
+      rows: matchingComponentRows().map((row) =>
+        row.component === 'queue' ? { ...row, version: 'incompatible' } : row,
+      ),
+    },
+  ])(
+    'fails $service readiness on missing or mismatched release surfaces',
+    async ({ service, rows }) => {
+      const port = await freePort();
+      const core = {
+        query: vi.fn(async (sql: string) => ({
+          rows: sql.includes('component_versions') ? rows : [],
+        })),
+      };
+      const queue = { query: vi.fn().mockResolvedValue({ rows: [] }) };
+      const probes = createProbeServer({
+        service,
+        pools: { core, queue } as never,
+        port,
+      });
+      await probes.listen();
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/ready`);
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ status: 'unavailable' });
+      } finally {
+        await probes.close();
+      }
+    },
+  );
 
   it('checks both pools and remains available when either check fails', async () => {
     const port = await freePort();
@@ -144,7 +202,7 @@ describe('HTTP probes', () => {
     });
     await probes.listen();
     const request = fetch(`http://127.0.0.1:${port}/ready`);
-    await vi.waitFor(() => expect(core.query).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(core.query).toHaveBeenCalledTimes(2));
 
     const started = Date.now();
     await probes.close();

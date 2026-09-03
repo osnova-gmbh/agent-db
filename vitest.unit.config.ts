@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       'tests/workspace/antisuppression.test.ts',
+      'tests/workspace/component-compatibility.test.ts',
       'tests/workspace/compose-host-ports.test.ts',
       'tests/workspace/gate-manifest.test.ts',
       'tests/workspace/import-smoke.test.ts',
@@ -14,6 +15,7 @@ export default defineConfig({
       'tests/workspace/runtime-pools.test.ts',
       'tests/workspace/shell-lifecycle.test.ts',
       'tests/workspace/static-gates.test.ts',
+      'tests/workspace/verify-worktree.test.ts',
       'tests/workspace/workspace-layout.test.ts',
     ],
     environment: 'node',

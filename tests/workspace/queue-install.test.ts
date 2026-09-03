@@ -77,6 +77,7 @@ describe('production queue install and catalog audit', () => {
         '000002__core_bootstrap_tables',
         '000005__schema_migrations_immutability',
         '000006__component_versions_compatibility',
+        '000007__release_component_versions',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

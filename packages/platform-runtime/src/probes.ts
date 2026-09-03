@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import { evaluateComponentCompatibility, type ComponentVersionRow } from '@agentdb/db-core';
 import { RELEASE_MANIFEST } from './release-manifest.js';
 import type { RuntimePools } from './pools.js';
 import type { RuntimeServiceKind } from './roles.js';
@@ -47,6 +48,16 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
+async function assertComponentCompatibility(core: RuntimePools['core']): Promise<void> {
+  const result = (await core.query(
+    'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
+  )) as { rows: ComponentVersionRow[] };
+  const compatibility = evaluateComponentCompatibility(RELEASE_MANIFEST.components, result.rows);
+  if (!compatibility.compatible) {
+    throw new Error('release component compatibility check failed');
+  }
+}
+
 export function createProbeServer(options: {
   service: RuntimeServiceKind;
   pools: Pick<RuntimePools, 'core' | 'queue'>;
@@ -92,12 +103,18 @@ export function createProbeServer(options: {
       return;
     }
     if (path === '/version') {
-      sendJson(request.method, response, 200, RELEASE_MANIFEST);
+      sendJson(request.method, response, 200, RELEASE_MANIFEST.components);
       return;
     }
     if (path === '/ready') {
       const checks = await Promise.allSettled([
-        withTimeout(options.pools.core.query('SELECT 1'), readinessTimeoutMs),
+        withTimeout(
+          Promise.all([
+            options.pools.core.query('SELECT 1'),
+            assertComponentCompatibility(options.pools.core),
+          ]),
+          readinessTimeoutMs,
+        ),
         withTimeout(options.pools.queue.query('SELECT 1'), readinessTimeoutMs),
       ]);
       const ready = checks.every((check) => check.status === 'fulfilled');
