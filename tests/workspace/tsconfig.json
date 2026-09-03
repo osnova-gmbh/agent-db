@@ -11,6 +11,8 @@
   "references": [
     { "path": "../../packages/application" },
     { "path": "../../packages/contracts" },
+    { "path": "../../packages/database" },
+    { "path": "../../packages/db-core" },
     { "path": "../../packages/test-support" },
     { "path": "../../services/api" },
     { "path": "../../services/coordinator" }

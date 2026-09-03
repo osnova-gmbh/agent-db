@@ -1,0 +1,166 @@
+import { createHash } from 'node:crypto';
+import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
+import { correctAttribution, createObject, relateObjects } from './objects.js';
+import { createMembership, resolvePrincipal } from './principals.js';
+import { createTenant, transitionTenant } from './tenants.js';
+import { queryOne, type SqlClient } from '../sql.js';
+
+export function requestHash(input: unknown): Buffer {
+  return createHash('sha256').update(JSON.stringify(input), 'utf8').digest();
+}
+
+function asRecord(input: unknown): Record<string, unknown> {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('validation_failed');
+  }
+  return input as Record<string, unknown>;
+}
+
+function text(record: Record<string, unknown>, key: string): string {
+  const value = record[key];
+  if (typeof value !== 'string') throw new Error('validation_failed');
+  return value;
+}
+
+export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
+  return {
+    capability: 'api-core-command',
+    async execute(command) {
+      const input = asRecord(command.input);
+      const idempotencyKey = text(input, 'idempotencyKey');
+      const hash = requestHash({ name: command.name, input });
+      switch (command.name) {
+        case 'admin.tenants.create':
+          return createTenant(client, {
+            slug: text(input, 'slug'),
+            displayName: text(input, 'displayName'),
+            idempotencyKey,
+            requestHash: hash,
+          });
+        case 'admin.tenants.activate':
+          return transitionTenant(client, {
+            tenantId: text(input, 'tenantId'),
+            expectedVersion: Number(input['expectedVersion']),
+            lifecycle: 'active',
+            eventType: 'tenant.activated',
+            idempotencyKey,
+            requestHash: hash,
+          });
+        case 'admin.tenants.suspend':
+          return transitionTenant(client, {
+            tenantId: text(input, 'tenantId'),
+            expectedVersion: Number(input['expectedVersion']),
+            lifecycle: 'suspended',
+            eventType: 'tenant.suspended',
+            idempotencyKey,
+            requestHash: hash,
+          });
+        case 'admin.principals.resolve':
+          return resolvePrincipal(client, {
+            issuer: text(input, 'issuer'),
+            subject: text(input, 'subject'),
+            kind: text(input, 'kind') as 'user' | 'agent' | 'service',
+            displayName: text(input, 'displayName'),
+            idempotencyKey,
+            requestHash: hash,
+          });
+        case 'admin.memberships.create': {
+          const membership: {
+            principalId: string;
+            role: string;
+            idempotencyKey: string;
+            requestHash: Buffer;
+            tenantId?: string;
+            workspaceId?: string;
+          } = {
+            principalId: text(input, 'principalId'),
+            role: text(input, 'role'),
+            idempotencyKey,
+            requestHash: hash,
+          };
+          if (typeof input['tenantId'] === 'string') membership.tenantId = input['tenantId'];
+          if (typeof input['workspaceId'] === 'string')
+            membership.workspaceId = input['workspaceId'];
+          return createMembership(client, membership);
+        }
+        case 'objects.create': {
+          const objectInput: {
+            typeKey: string;
+            workspaceId: string;
+            idempotencyKey: string;
+            requestHash: Buffer;
+            objectId?: string;
+          } = {
+            typeKey: text(input, 'typeKey'),
+            workspaceId: text(input, 'workspaceId'),
+            idempotencyKey,
+            requestHash: hash,
+          };
+          if (typeof input['objectId'] === 'string') objectInput.objectId = input['objectId'];
+          return createObject(client, objectInput);
+        }
+        case 'objects.relate':
+          return relateObjects(client, {
+            fromObjectId: text(input, 'fromObjectId'),
+            toObjectId: text(input, 'toObjectId'),
+            relationshipType: text(input, 'relationshipType'),
+            idempotencyKey,
+            requestHash: hash,
+          });
+        case 'events.correct':
+          return correctAttribution(client, {
+            eventId: text(input, 'eventId'),
+            objectId: text(input, 'objectId'),
+            roleName: text(input, 'roleName'),
+            idempotencyKey,
+            requestHash: hash,
+          });
+        default:
+          throw new Error('route_not_found');
+      }
+    },
+  };
+}
+
+export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
+  return {
+    capability: 'api-core-query',
+    async execute(query) {
+      const input = asRecord(query.input);
+      if (query.name === 'objects.get') {
+        const row = await queryOne(
+          client,
+          `SELECT object_id, type_key, type_version, version
+             FROM core.objects
+            WHERE object_id = $1::uuid`,
+          [text(input, 'objectId')],
+        );
+        if (!row) throw new Error('not_found');
+        return row;
+      }
+      if (query.name === 'objects.list') {
+        const result = await client.query(
+          `SELECT object_id, type_key, type_version, version
+             FROM core.objects
+            ORDER BY created_at, object_id
+            LIMIT 50`,
+        );
+        return { items: result.rows };
+      }
+      throw new Error('route_not_found');
+    },
+  };
+}
+
+export async function lookupPrincipalIdentity(
+  client: SqlClient,
+  issuer: string,
+  subject: string,
+): Promise<{ principalId: string; kind: string; status: string } | undefined> {
+  return queryOne(
+    client,
+    `SELECT principal_id AS "principalId", kind, status
+       FROM core.lookup_identity($1, $2)`,
+    [issuer, subject],
+  );
+}

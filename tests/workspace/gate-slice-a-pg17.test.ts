@@ -85,6 +85,16 @@ describe('M0 foundation live gate on PostgreSQL 17', () => {
         '000005__schema_migrations_immutability',
         '000006__component_versions_compatibility',
         '000007__release_component_versions',
+        '000008__identity_and_context',
+        '000009__begin_request',
+        '000010__object_model',
+        '000011__event_model',
+        '000012__event_hashes',
+        '000013__reliability_and_rls',
+        '000014__command_helpers',
+        '000015__identity_commands',
+        '000016__object_event_commands',
+        '000017__m1_schema_version',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

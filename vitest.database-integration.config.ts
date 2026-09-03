@@ -7,6 +7,8 @@ export default defineConfig({
       'tests/workspace/migration-runner.test.ts',
       'tests/workspace/pgboss-spike.test.ts',
       'tests/workspace/queue-install.test.ts',
+      'tests/workspace/m1-admin-http.test.ts',
+      'tests/workspace/m1-identity-events.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/runtime-pools-pg17.test.ts',
     ],
