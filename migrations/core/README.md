@@ -19,3 +19,5 @@ M0 foundation objects:
 - `schema_migrations` — runner ledger
 - `component_versions`
 - `idempotency_records`
+
+M1 identity, objects, and events occupy slots `000008` through `000017`.

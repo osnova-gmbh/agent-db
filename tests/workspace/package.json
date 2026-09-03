@@ -8,6 +8,7 @@
     "@agentdb/api": "workspace:*",
     "@agentdb/coordinator": "workspace:*",
     "@agentdb/contracts": "workspace:*",
+    "@agentdb/database": "workspace:*",
     "@agentdb/deployment": "workspace:*",
     "@agentdb/db-core": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*",

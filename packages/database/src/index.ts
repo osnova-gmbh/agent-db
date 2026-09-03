@@ -1,10 +1,37 @@
+import type { Pool } from 'pg';
 import type { ApiRequestUnitOfWorkPort, CoordinatorCommandPort } from '@agentdb/application';
+import { createApiRequestUnitOfWork } from './unit-of-work.js';
+
 export interface DatabaseAdapterFactories {
   createApiRequestUnitOfWork(): ApiRequestUnitOfWorkPort;
   createCoordinatorCommands(): CoordinatorCommandPort;
 }
+
 export function defineDatabaseAdapterFactories(
   factories: DatabaseAdapterFactories,
 ): DatabaseAdapterFactories {
   return factories;
 }
+
+export function createDatabaseAdapters(pool: Pool): DatabaseAdapterFactories {
+  return defineDatabaseAdapterFactories({
+    createApiRequestUnitOfWork: () => createApiRequestUnitOfWork(pool),
+    createCoordinatorCommands: () => ({
+      capability: 'coordinator-command',
+      execute: async () => {
+        throw new Error('route_not_found');
+      },
+    }),
+  });
+}
+
+export { createApiRequestUnitOfWork } from './unit-of-work.js';
+export { beginRequest } from './commands/begin-request.js';
+export {
+  createCommandPort,
+  createQueryPort,
+  lookupPrincipalIdentity,
+  requestHash,
+} from './commands/dispatch.js';
+export { CommandError } from './sql.js';
+export type { SqlClient } from './sql.js';

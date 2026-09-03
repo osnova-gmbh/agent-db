@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: [
       'tests/workspace/lockfile.test.ts',
+      'tests/workspace/m1-contracts.test.ts',
       'tests/workspace/migration-input.test.ts',
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/security-audit.test.ts',

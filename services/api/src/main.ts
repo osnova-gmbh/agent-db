@@ -13,6 +13,7 @@ import {
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
+import { createAdminHttpServer, type CallerDirectory } from './http.js';
 
 export const API_SERVICE_KIND: RuntimeServiceKind = 'api';
 export const API_RUNTIME_ROLES = [API_CORE_ROLE, API_QUEUE_ROLE] as const;
@@ -22,17 +23,40 @@ export interface ApiFactoryOptions {
   queue: ApiQueuePort;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
+  directory?: CallerDirectory;
+  adminPort?: number;
 }
 export interface ApiServer {
   readonly kind: 'agentdb-api';
   readonly serving: false;
+  listen(): Promise<void>;
+  close(): Promise<void>;
+  address(): string | undefined;
 }
-/** Reusable server factory placeholder; HTTP routing arrives in a later ticket. */
-export function createApi(_options: ApiFactoryOptions): ApiServer {
-  void _options;
-  return Object.freeze({ kind: 'agentdb-api', serving: false });
+export function createApi(options: ApiFactoryOptions): ApiServer {
+  const admin =
+    options.directory !== undefined && options.adminPort !== undefined
+      ? createAdminHttpServer({
+          unitOfWork: options.unitOfWork,
+          directory: options.directory,
+          port: options.adminPort,
+        })
+      : undefined;
+  return Object.freeze({
+    kind: 'agentdb-api',
+    serving: false,
+    listen: () => admin?.listen() ?? Promise.resolve(),
+    close: () => admin?.close() ?? Promise.resolve(),
+    address: () => admin?.address(),
+  });
 }
 export type { AgentDbError } from '@agentdb/contracts';
+export {
+  createAdminHttpServer,
+  HttpCommandError,
+  type CallerDirectory,
+  type CallerIdentity,
+} from './http.js';
 
 export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(process.env['AGENTDB_API_PROBE_PORT'], 'AGENTDB_API_PROBE_PORT');

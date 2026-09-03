@@ -19,6 +19,10 @@
   },
   "dependencies": {
     "@agentdb/application": "workspace:*",
-    "@agentdb/module-kit": "workspace:*"
+    "@agentdb/module-kit": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }
