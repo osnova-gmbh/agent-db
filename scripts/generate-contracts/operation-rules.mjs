@@ -1,0 +1,123 @@
+const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client']);
+const PAGINATED_RESPONSES = new Set(['EventPage']);
+
+export function extractPathParams(path) {
+  const params = [];
+  for (const match of path.matchAll(/\{([a-zA-Z]+)\}/g)) {
+    params.push(match[1]);
+  }
+  return params;
+}
+
+export function requiresIdempotencyKey(operation) {
+  return operation.method === 'POST' && OIDC_AUTH.has(operation.auth);
+}
+
+export function isPaginated(operation) {
+  return operation.method === 'GET' && PAGINATED_RESPONSES.has(operation.response);
+}
+
+export function securityForAuth(auth) {
+  switch (auth) {
+    case 'public':
+      return [];
+    case 'platformAdmin':
+    case 'tenantAdmin':
+    case 'client':
+      return [{ oidcBearer: [] }];
+    case 'poolWorker':
+      return [{ poolWorkerCredential: [] }];
+    case 'attempt':
+      return [{ attemptAuth: [] }];
+    case 'providerCallback':
+      return [{ providerCallbackSignature: [] }];
+    default:
+      throw new Error(`unknown auth class ${auth}`);
+  }
+}
+
+export function operationParameters(operation) {
+  const parameters = extractPathParams(operation.path).map((name) => ({
+    name,
+    in: 'path',
+    required: true,
+    schema: { $ref: '#/components/schemas/AgentDbId' },
+  }));
+  if (requiresIdempotencyKey(operation)) {
+    parameters.push({
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: true,
+      schema: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 256,
+      },
+    });
+  }
+  if (operation.auth === 'attempt') {
+    parameters.push({
+      name: 'X-AgentDb-Worker-Request-Id',
+      in: 'header',
+      required: true,
+      schema: { $ref: '#/components/schemas/AgentDbId' },
+    });
+  }
+  if (operation.auth === 'providerCallback') {
+    parameters.push({
+      name: 'X-AgentDb-Provider-Delivery-Id',
+      in: 'header',
+      required: true,
+      schema: { type: 'string', minLength: 1, maxLength: 256 },
+    });
+  }
+  if (isPaginated(operation)) {
+    parameters.push(
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        schema: { type: 'integer', minimum: 1, maximum: 4096 },
+      },
+      {
+        name: 'after',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', minLength: 1, maxLength: 512 },
+      },
+    );
+  }
+  return parameters;
+}
+
+export const OPENAPI_SECURITY_SCHEMES = {
+  oidcBearer: {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+    description: 'OIDC bearer token for platform, tenant-admin, or client callers.',
+  },
+  poolWorkerCredential: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Configured pool-worker service credential.',
+  },
+  attemptAuth: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Pool-worker credential plus current attempt bearer token.',
+  },
+  providerCallbackSignature: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-AgentDb-Provider-Signature',
+    description: 'Verified provider callback signature.',
+  },
+};
+
+export const AGENTDB_ID_SCHEMA = {
+  type: 'string',
+  format: 'uuid',
+  minLength: 36,
+  maxLength: 36,
+};

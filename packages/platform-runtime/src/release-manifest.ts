@@ -71,7 +71,7 @@ export const RELEASE_MANIFEST = {
     schema: '000064__m5_schema_version',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'b5e9d1c310a53c7ecc891539a12c1e9581bc8d83d994ac538f18e3cb45c70b03',
+    openapi: '1ed4d950581dc936b63ea233fffdc65228453c021c216c9a468476faa27d72c0',
     sdk: '1/0.1.0',
   },
   api: {
@@ -82,15 +82,38 @@ export const RELEASE_MANIFEST = {
     major: 17,
     extensions: {
       required: [
-        { name: 'pgcrypto', version: '1.3' },
-        { name: 'citext', version: '1.6' },
-        { name: 'pg_trgm', version: '1.6' },
-        { name: 'btree_gist', version: '1.7' },
-        { name: 'pg_stat_statements', version: '1.11' },
+        {
+          name: 'pgcrypto',
+          version: '1.3',
+        },
+        {
+          name: 'citext',
+          version: '1.6',
+        },
+        {
+          name: 'pg_trgm',
+          version: '1.6',
+        },
+        {
+          name: 'btree_gist',
+          version: '1.7',
+        },
+        {
+          name: 'pg_stat_statements',
+          version: '1.11',
+        },
       ],
       optional: [
-        { name: 'pgaudit', version: '17.1', profile: 'compliance' },
-        { name: 'vector', version: '0.8.0', profile: 'derived/context-search' },
+        {
+          name: 'pgaudit',
+          version: '17.1',
+          profile: 'compliance',
+        },
+        {
+          name: 'vector',
+          version: '0.8.0',
+          profile: 'derived/context-search',
+        },
       ],
       prohibited: {
         names: ['pg_cron'],
@@ -105,5 +128,9 @@ export const RELEASE_MANIFEST = {
   pgboss: {
     package: '12.27.0',
     schema: 37,
+  },
+  generatedClients: {
+    typescript: '1b2c74fc35f0bf746777cb1e81fc4d9b99a8224477dbfe147a2f2cea9622cb7e',
+    python: 'bae18267f9981df6488322f1d10a1b7413c90579067375907293d67836814b4d',
   },
 } as const;

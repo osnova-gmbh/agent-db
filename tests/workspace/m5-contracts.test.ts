@@ -21,20 +21,24 @@ import { checkGeneratedContracts } from '../../scripts/check-generated-contracts
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('M5 generated contracts', () => {
-  it('fails when OpenAPI, SDK, and release surfaces drift', () => {
-    const result = checkGeneratedContracts(repoRoot);
+  it('fails when OpenAPI, SDK, and release surfaces drift', async () => {
+    const result = await checkGeneratedContracts(repoRoot);
     expect(result.ok).toBe(true);
     const openapi = readFileSync(join(repoRoot, 'docs/openapi.json'), 'utf8');
     expect(createHash('sha256').update(openapi, 'utf8').digest('hex')).toBe(
       RELEASE_MANIFEST.components.openapi,
     );
-    expect(RELEASE_MANIFEST.components).toEqual({
+    expect(RELEASE_MANIFEST.components).toMatchObject({
       product: PRODUCT_VERSION,
       schema: SCHEMA_SURFACE,
       api: API_VERSION,
       queue: QUEUE_SURFACE,
       openapi: result.digest,
       sdk: SDK_SURFACE,
+    });
+    expect(RELEASE_MANIFEST.generatedClients).toEqual({
+      typescript: result.sdkDigest,
+      python: result.pythonDigest,
     });
     expect(GENERATED_SDK_SURFACE).toBe(SDK_SURFACE);
     expect(HTTP_OPERATIONS.some((operation) => operation.operationId === 'acceptQuery')).toBe(true);

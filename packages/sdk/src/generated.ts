@@ -1,232 +1,454 @@
-import type { RequestIdentity } from '@agentdb/contracts';
+import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
 
 export const SDK_SURFACE = '1/0.1.0' as const;
 export const SDK_PACKAGE_VERSION = '0.1.0' as const;
 
-function replacePath(template: string, pathIds: Record<string, string>): string {
-  return template.replace(/\{([a-zA-Z]+)\}/g, (_, key: string) => {
-    const value = pathIds[key];
-    if (!value) throw new Error('validation_failed');
-    return value;
-  });
+export type AcceptQueryRequest = { installationId?: string; caseId?: string; taskId?: string; input?: { text?: string; sha256?: string } };
+export type ActionResource = { actionId: string; lifecycle: 'prepared' | 'approved' | 'rejected' | 'dispatching' | 'succeeded' | 'failed' | 'unknown' | 'reconciliation_required' | 'cancelled' | 'compensating'; version: number; caseId?: string; provider?: string; credentialAccount?: string; operation?: string; idempotencyKey?: string; requiresApproval?: boolean; riskClass?: string; inputSha256?: string; compensatesActionId?: string };
+export type ActivateTenantRequest = { expectedVersion: number };
+export type AddTaskDependencyRequest = { predecessorTaskId: string };
+export type AllocateArtifactUploadRequest = { mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256?: string; byteLength?: number };
+export type ArtifactContent = { artifactId: string; sha256: string; byteLength?: number; mediaType?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number; content: string };
+export type ArtifactResource = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number };
+export type AssignTaskRequest = { principalId: string };
+export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'failed' | 'parked'; alive?: boolean };
+export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
+export type CancelRunRequest = { expectedVersion: number };
+export type CaseResource = { caseId: string; title: string; lifecycle: 'open' | 'waiting' | 'completed' | 'cancelled'; completionPolicyVersion?: number; outcome?: string; priorOutcome?: string; version: number };
+export type ClaimResource = { attemptId: string; generation: number; token: string; dispatchId: string; runId: string; tenantDerived?: boolean };
+export type ClaimWorkRequest = { dispatchId?: string };
+export type CompleteAttemptRequest = { generation: number; resultSha256: string };
+export type ContextItemResource = { itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256: string; byteLength: number; classificationRegistryVersion?: number };
+export type ContextManifestResource = { manifestId: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion?: number; itemCount: number; byteLength: number; items?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; position: number }> };
+export type ContextSnapshot = { snapshotId: string; manifestId: string; sha256: string; byteLength: number; canonicalUtf8?: string; itemVersions?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; sha256: string }> };
+export type CreateCaseRequest = { title: string };
+export type CreateContextItemRequest = { authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; provenance: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; slot?: string; content?: string; artifactId?: string; itemId?: string };
+export type CreateContextManifestRequest = { caseId?: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; budgetBytes?: number; budgetItems?: number; budgetTokens?: number; itemIds?: ReadonlyArray<string> };
+export type CreateDefinitionRequest = { publisherId: string; stableKey: string; displayName: string };
+export type CreateDeploymentRequest = { tenantId: string; installationId: string; poolId: string };
+export type CreateInstallationRequest = { tenantId: string; definitionId: string; versionId: string; agentPrincipalId: string };
+export type CreateMembershipRequest = { principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; workspaceId?: string; tenantId?: string };
+export type CreatePoolRequest = { definitionId: string; versionId: string; name: string };
+export type CreatePoolWorkerRequest = { principalId: string };
+export type CreatePublisherRequest = { slug: string; displayName: string };
+export type CreateTaskRequest = { title: string; required?: boolean };
+export type CreateTenantRequest = { slug: string; displayName: string };
+export type CreateVersionRequest = { versionLabel: string; executableSha256: string; manifestSha256: string };
+export type CreateWaitRequest = { kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; taskId?: string };
+export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
+export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
+export type EventPage = { caseId?: string; items: ReadonlyArray<{ eventId: string; typeKey: string; occurredAt?: string; payload?: Record<string, unknown>; position?: number }>; after?: string };
+export type EvidenceRequest = { generation: number; sha256: string };
+export type EvidenceResource = { executionId: string; artifactId: string; sha256: string };
+export type ExecutionResource = { executionId: string; attemptId: string; lifecycle: 'running' | 'succeeded' | 'failed' | 'interrupted'; checkpointId?: string; priorExecutionId?: string };
+export type ExpectedVersionRequest = { expectedVersion: number };
+export type FinalizeArtifactUploadRequest = { sha256: string; byteLength: number };
+export type FinishExecutionRequest = { generation: number; lifecycle: 'succeeded' | 'failed' | 'interrupted' };
+export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
+export type HealthResponse = { status: 'alive'; service: 'api' | 'coordinator' };
+export type InstallationResource = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'inactive'; version: number };
+export type MembershipResource = { membershipId: string; principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; version: number };
+export type MutateParticipantRequest = { principalId: string; role?: 'owner' | 'member' | 'completer'; remove?: boolean };
+export type ParticipantResource = { participantId?: string; caseId: string; principalId: string; role?: 'owner' | 'member' | 'completer'; removed?: boolean };
+export type PoolResource = { poolId: string; definitionId: string; versionId: string; name: string; status: 'active' | 'inactive'; version: number };
+export type PoolWorkerResource = { workerId: string; poolId: string; principalId: string; status: 'active' | 'inactive' };
+export type PrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string };
+export type PrincipalResource = { principalId: string; created: boolean };
+export type ProviderCallbackRequest = { credentialAccount: string; operation: string; idempotencyKey: string; deliveryId: string; result: 'succeeded' | 'failed' };
+export type PublisherResource = { publisherId: string; slug: string; displayName: string; status: 'active' | 'inactive'; version: number };
+export type QueryAccepted = { runId: string; status: 'queued'; version: number; parentShape?: 'run' | 'case_task'; workItemId?: string; dispatchId?: string; links?: { self: string; events: string; result: string } };
+export type ReadyResponse = { status: 'ready' | 'unavailable'; dispatchFrozen: boolean };
+export type RecoveryResource = { mode: 'active' | 'freeze' };
+export type RequestAttentionRequest = { reason: string };
+export type ResolvePrincipalRequest = { issuer: string; subject: string; kind: 'user' | 'agent' | 'service'; displayName: string };
+export type RunGrantResource = { grantId: string; principalId?: string; permissions?: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'>; revoked?: boolean };
+export type RunResource = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; version: number; installationId?: string; versionId?: string };
+export type RunResult = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; resultArtifactId: string; sha256: string };
+export type TaskResource = { taskId: string; caseId: string; title: string; required?: boolean; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number };
+export type TenantResource = { tenantId: string; workspaceId?: string; slug?: string; displayName?: string; lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived'; version: number };
+export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open' | 'waiting' };
+export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
+export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
+export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
+export type VersionResponse = { product: '0.1.0'; schema: '000064__m5_schema_version'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
+export type WorkerAttemptRequest = { generation: number };
+export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
+
+export type AgentDbAuthClass = 'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'poolWorker' | 'attempt' | 'providerCallback';
+
+export interface AgentDbRequestOptions {
+  bearerToken?: string;
+  serviceToken?: string;
+  attemptToken?: string;
+  workerRequestId?: string;
+  providerSignature?: string;
+  providerDeliveryId?: string;
+  idempotencyKey?: string;
+}
+
+export class AgentDbClientError extends Error {
+  readonly code: ErrorCode | string;
+  readonly correlationId: string;
+  readonly retryable: boolean;
+  readonly details: Readonly<Record<string, string | number | boolean | null>>;
+  readonly status: number;
+
+  constructor(status: number, body: AgentDbError) {
+    super(body.message);
+    this.name = 'AgentDbClientError';
+    this.code = body.code;
+    this.correlationId = body.correlationId;
+    this.retryable = body.retryable;
+    this.details = body.details;
+    this.status = status;
+  }
+}
+
+export interface AgentDbClientOptions {
+  baseUrl: string;
+  fetchImpl?: typeof fetch;
+}
+
+function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (!options) return headers;
+  if (['platformAdmin', 'tenantAdmin', 'client'].includes(auth) && options.bearerToken) {
+    headers.authorization = `Bearer ${options.bearerToken}`;
+  }
+  if (auth === 'poolWorker' && options.serviceToken) {
+    headers.authorization = `Bearer ${options.serviceToken}`;
+  }
+  if (auth === 'attempt') {
+    if (options.serviceToken) headers.authorization = `Bearer ${options.serviceToken}`;
+    if (options.attemptToken) headers['x-agentdb-attempt-token'] = options.attemptToken;
+    if (options.workerRequestId) headers['x-agentdb-worker-request-id'] = options.workerRequestId;
+  }
+  if (auth === 'providerCallback' && options.providerSignature) {
+    headers['x-agentdb-provider-signature'] = options.providerSignature;
+  }
+  if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
+  if (options.providerDeliveryId) headers['x-agentdb-provider-delivery-id'] = options.providerDeliveryId;
+  return headers;
+}
+
+function isAgentDbError(value: unknown): value is AgentDbError {
+  if (!value || typeof value !== 'object') return false;
+  const body = value as Record<string, unknown>;
+  return (
+    typeof body.code === 'string' &&
+    typeof body.message === 'string' &&
+    typeof body.correlationId === 'string' &&
+    typeof body.retryable === 'boolean' &&
+    typeof body.details === 'object' &&
+    body.details !== null
+  );
 }
 
 export class AgentDbClient {
-  constructor(private readonly options: { baseUrl: string }) {}
+  private readonly fetchImpl: typeof fetch;
 
-  async request(
+  constructor(private readonly options: AgentDbClientOptions) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+  }
+
+  async request<T>(
     method: string,
     path: string,
     input: unknown,
-    headers: Record<string, string>,
-  ): Promise<unknown> {
-    try {
-      const init: RequestInit = {
-        method,
-        headers: { 'content-type': 'application/json', ...headers },
-      };
-      if (method !== 'GET') init.body = JSON.stringify(input ?? {});
-      const response = await fetch(`${this.options.baseUrl}${path}`, init);
-      return await response.json();
-    } catch (error) {
-      throw new Error(error instanceof Error ? error.message : 'request failed');
+    auth: AgentDbAuthClass,
+    requestOptions?: AgentDbRequestOptions,
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      ...authHeaders(auth, requestOptions),
+    };
+    const init: RequestInit = { method, headers };
+    if (method !== 'GET') {
+      headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(input ?? {});
     }
-  }
-
-  async requestByIdentity(
-    identity: RequestIdentity,
-    operation: string,
-    input: unknown,
-  ): Promise<unknown> {
-    return this.request('POST', `/operations/${operation}`, input, {
-      'x-agentdb-request-id': identity.requestId,
-      'x-agentdb-correlation-id': identity.correlationId,
+    const response = await this.fetchImpl(`${this.options.baseUrl}${path}`, init);
+    const text = await response.text();
+    const body = text.length > 0 ? (JSON.parse(text) as unknown) : undefined;
+    if (response.status >= 200 && response.status < 300) {
+      return body as T;
+    }
+    if (isAgentDbError(body)) {
+      throw new AgentDbClientError(response.status, body);
+    }
+    throw new AgentDbClientError(response.status, {
+      code: 'validation_failed',
+      message: 'unexpected error response',
+      correlationId: '00000000-0000-4000-8000-000000000000',
+      retryable: false,
+      details: {},
     });
   }
 
-  async createTenant(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/tenants', input, headers);
+  async getHealth(): Promise<HealthResponse> {
+    return this.request('GET', '/health', undefined, 'public');
   }
-  async activateTenant(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/admin/tenants/{tenantId}/activate', pathIds), input, headers);
+
+  async getReady(): Promise<ReadyResponse> {
+    return this.request('GET', '/ready', undefined, 'public');
   }
-  async suspendTenant(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/admin/tenants/{tenantId}/suspend', pathIds), input, headers);
+
+  async getVersion(): Promise<VersionResponse> {
+    return this.request('GET', '/version', undefined, 'public');
   }
-  async resolvePrincipal(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/principals/resolve', input, headers);
+
+  async createTenant(input: CreateTenantRequest, options?: AgentDbRequestOptions): Promise<TenantResource> {
+    return this.request('POST', '/v1/admin/tenants', input, 'platformAdmin', options);
   }
-  async createMembership(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/memberships', input, headers);
+
+  async activateTenant(input: ActivateTenantRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<TenantResource> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/activate`, input, 'platformAdmin', options);
   }
-  async createPublisher(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/publishers', input, headers);
+
+  async suspendTenant(input: ActivateTenantRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<TenantResource> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/suspend`, input, 'platformAdmin', options);
   }
-  async createDefinition(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/agent-definitions', input, headers);
+
+  async resolvePrincipal(input: ResolvePrincipalRequest, options?: AgentDbRequestOptions): Promise<PrincipalResource> {
+    return this.request('POST', '/v1/admin/principals/resolve', input, 'platformAdmin', options);
   }
-  async createVersion(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/admin/agent-definitions/{definitionId}/versions', pathIds), input, headers);
+
+  async createMembership(input: CreateMembershipRequest, options?: AgentDbRequestOptions): Promise<MembershipResource> {
+    return this.request('POST', '/v1/admin/memberships', input, 'platformAdmin', options);
   }
-  async createInstallation(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/installations', input, headers);
+
+  async createPublisher(input: CreatePublisherRequest, options?: AgentDbRequestOptions): Promise<PublisherResource> {
+    return this.request('POST', '/v1/admin/publishers', input, 'platformAdmin', options);
   }
-  async createPool(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/pools', input, headers);
+
+  async createDefinition(input: CreateDefinitionRequest, options?: AgentDbRequestOptions): Promise<DefinitionResource> {
+    return this.request('POST', '/v1/admin/agent-definitions', input, 'platformAdmin', options);
   }
-  async createPoolWorker(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/admin/pools/{poolId}/workers', pathIds), input, headers);
+
+  async createVersion(input: CreateVersionRequest, path: { definitionId: string }, options?: AgentDbRequestOptions): Promise<VersionResource> {
+    return this.request('POST', `/v1/admin/agent-definitions/${encodeURIComponent(path.definitionId)}/versions`, input, 'platformAdmin', options);
   }
-  async createDeployment(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/deployments', input, headers);
+
+  async createInstallation(input: CreateInstallationRequest, options?: AgentDbRequestOptions): Promise<InstallationResource> {
+    return this.request('POST', '/v1/admin/installations', input, 'platformAdmin', options);
   }
-  async acceptQuery(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/queries', input, headers);
+
+  async createPool(input: CreatePoolRequest, options?: AgentDbRequestOptions): Promise<PoolResource> {
+    return this.request('POST', '/v1/admin/pools', input, 'platformAdmin', options);
   }
-  async getRun(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/runs/{runId}', pathIds), {}, headers);
+
+  async createPoolWorker(input: CreatePoolWorkerRequest, path: { poolId: string }, options?: AgentDbRequestOptions): Promise<PoolWorkerResource> {
+    return this.request('POST', `/v1/admin/pools/${encodeURIComponent(path.poolId)}/workers`, input, 'platformAdmin', options);
   }
-  async getRunEvents(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/runs/{runId}/events', pathIds), {}, headers);
+
+  async createDeployment(input: CreateDeploymentRequest, options?: AgentDbRequestOptions): Promise<DeploymentResource> {
+    return this.request('POST', '/v1/admin/deployments', input, 'platformAdmin', options);
   }
-  async getRunResult(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/runs/{runId}/result', pathIds), {}, headers);
+
+  async acceptQuery(input: AcceptQueryRequest, options?: AgentDbRequestOptions): Promise<QueryAccepted> {
+    return this.request('POST', '/v1/queries', input, 'client', options);
   }
-  async cancelRun(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/runs/{runId}/cancel', pathIds), input, headers);
+
+  async getRun(path: { runId: string }, options?: AgentDbRequestOptions): Promise<RunResource> {
+    return this.request('GET', `/v1/runs/${encodeURIComponent(path.runId)}`, undefined, 'client', options);
   }
-  async grantRunAccess(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/runs/{runId}/grants', pathIds), input, headers);
+
+  async getRunEvents(path: { runId: string }, query?: { limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/runs/${encodeURIComponent(path.runId)}/events`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
   }
-  async revokeRunGrant(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/runs/{runId}/grants/{grantId}/revoke', pathIds), {}, headers);
+
+  async getRunResult(path: { runId: string }, options?: AgentDbRequestOptions): Promise<RunResult> {
+    return this.request('GET', `/v1/runs/${encodeURIComponent(path.runId)}/result`, undefined, 'client', options);
   }
-  async claimWork(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/worker/claims', input, headers);
+
+  async cancelRun(input: CancelRunRequest, path: { runId: string }, options?: AgentDbRequestOptions): Promise<RunResource> {
+    return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/cancel`, input, 'client', options);
   }
-  async heartbeatAttempt(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/attempts/{attemptId}/heartbeat', pathIds), input, headers);
+
+  async grantRunAccess(input: GrantRunAccessRequest, path: { runId: string }, options?: AgentDbRequestOptions): Promise<RunGrantResource> {
+    return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/grants`, input, 'client', options);
   }
-  async parkAttempt(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/attempts/{attemptId}/park', pathIds), input, headers);
+
+  async revokeRunGrant(path: { runId: string; grantId: string }, options?: AgentDbRequestOptions): Promise<RunGrantResource> {
+    return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/grants/${encodeURIComponent(path.grantId)}/revoke`, undefined, 'client', options);
   }
-  async completeAttempt(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/attempts/{attemptId}/complete', pathIds), input, headers);
+
+  async claimWork(input: ClaimWorkRequest, options?: AgentDbRequestOptions): Promise<ClaimResource> {
+    return this.request('POST', '/v1/worker/claims', input, 'poolWorker', options);
   }
-  async failAttempt(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/attempts/{attemptId}/fail', pathIds), input, headers);
+
+  async heartbeatAttempt(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/heartbeat`, input, 'attempt', options);
   }
-  async startExecution(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/attempts/{attemptId}/executions', pathIds), input, headers);
+
+  async parkAttempt(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/park`, input, 'attempt', options);
   }
-  async recordEvidence(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/executions/{executionId}/evidence', pathIds), input, headers);
+
+  async completeAttempt(input: CompleteAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/complete`, input, 'attempt', options);
   }
-  async finishExecution(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/executions/{executionId}/finish', pathIds), input, headers);
+
+  async failAttempt(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/fail`, input, 'attempt', options);
   }
-  async createCase(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/cases', input, headers);
+
+  async startExecution(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<ExecutionResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/executions`, input, 'attempt', options);
   }
-  async getCase(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/cases/{caseId}', pathIds), {}, headers);
+
+  async recordEvidence(input: EvidenceRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<EvidenceResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/evidence`, input, 'attempt', options);
   }
-  async getCaseTimeline(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/cases/{caseId}/timeline', pathIds), {}, headers);
+
+  async finishExecution(input: FinishExecutionRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<ExecutionResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/finish`, input, 'attempt', options);
   }
-  async transitionCase(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/transitions', pathIds), input, headers);
+
+  async createCase(input: CreateCaseRequest, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('POST', '/v1/cases', input, 'client', options);
   }
-  async completeCase(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/complete', pathIds), input, headers);
+
+  async getCase(path: { caseId: string }, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('GET', `/v1/cases/${encodeURIComponent(path.caseId)}`, undefined, 'client', options);
   }
-  async cancelCase(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/cancel', pathIds), input, headers);
+
+  async getCaseTimeline(path: { caseId: string }, query?: { limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/cases/${encodeURIComponent(path.caseId)}/timeline`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
   }
-  async reopenCase(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/reopen', pathIds), input, headers);
+
+  async transitionCase(input: TransitionCaseRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/transitions`, input, 'client', options);
   }
-  async mutateParticipant(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/participants', pathIds), input, headers);
+
+  async completeCase(input: ExpectedVersionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/complete`, input, 'client', options);
   }
-  async createTask(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/tasks', pathIds), input, headers);
+
+  async cancelCase(input: ExpectedVersionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/cancel`, input, 'client', options);
   }
-  async transitionTask(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/tasks/{taskId}/transitions', pathIds), input, headers);
+
+  async reopenCase(input: ExpectedVersionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<CaseResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/reopen`, input, 'client', options);
   }
-  async assignTask(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/tasks/{taskId}/assignments', pathIds), input, headers);
+
+  async mutateParticipant(input: MutateParticipantRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<ParticipantResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/participants`, input, 'client', options);
   }
-  async addTaskDependency(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/tasks/{taskId}/dependencies', pathIds), input, headers);
+
+  async createTask(input: CreateTaskRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<TaskResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/tasks`, input, 'client', options);
   }
-  async createWait(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/waits', pathIds), input, headers);
+
+  async transitionTask(input: TransitionTaskRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<TaskResource> {
+    return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/transitions`, input, 'client', options);
   }
-  async satisfyWait(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/waits/{waitId}/satisfy', pathIds), input, headers);
+
+  async assignTask(input: AssignTaskRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<TaskResource> {
+    return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/assignments`, input, 'client', options);
   }
-  async cancelWait(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/waits/{waitId}/cancel', pathIds), input, headers);
+
+  async addTaskDependency(input: AddTaskDependencyRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<TaskResource> {
+    return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/dependencies`, input, 'client', options);
   }
-  async requestAttention(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/cases/{caseId}/attention', pathIds), input, headers);
+
+  async createWait(input: CreateWaitRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/waits`, input, 'client', options);
   }
-  async resolveAttention(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/attention/{attentionId}/resolve', pathIds), input, headers);
+
+  async satisfyWait(input: ExpectedVersionRequest, path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
+    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/satisfy`, input, 'client', options);
   }
-  async allocateArtifactUpload(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/artifact-uploads', input, headers);
+
+  async cancelWait(input: ExpectedVersionRequest, path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
+    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/cancel`, input, 'client', options);
   }
-  async finalizeArtifactUpload(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/artifact-uploads/{uploadId}/finalize', pathIds), input, headers);
+
+  async requestAttention(input: RequestAttentionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/attention`, input, 'client', options);
   }
-  async getArtifact(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/artifacts/{artifactId}', pathIds), {}, headers);
+
+  async resolveAttention(input: ExpectedVersionRequest, path: { attentionId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
+    return this.request('POST', `/v1/attention/${encodeURIComponent(path.attentionId)}/resolve`, input, 'client', options);
   }
-  async getArtifactContent(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/artifacts/{artifactId}/content', pathIds), {}, headers);
+
+  async allocateArtifactUpload(input: AllocateArtifactUploadRequest, options?: AgentDbRequestOptions): Promise<UploadResource> {
+    return this.request('POST', '/v1/artifact-uploads', input, 'client', options);
   }
-  async createContextItem(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/context-items', input, headers);
+
+  async finalizeArtifactUpload(input: FinalizeArtifactUploadRequest, path: { uploadId: string }, options?: AgentDbRequestOptions): Promise<ArtifactResource> {
+    return this.request('POST', `/v1/artifact-uploads/${encodeURIComponent(path.uploadId)}/finalize`, input, 'client', options);
   }
-  async createContextManifest(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/context-manifests', input, headers);
+
+  async getArtifact(path: { artifactId: string }, options?: AgentDbRequestOptions): Promise<ArtifactResource> {
+    return this.request('GET', `/v1/artifacts/${encodeURIComponent(path.artifactId)}`, undefined, 'client', options);
   }
-  async compileContextManifest(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/context-manifests/{manifestId}/compile', pathIds), {}, headers);
+
+  async getArtifactContent(path: { artifactId: string }, options?: AgentDbRequestOptions): Promise<ArtifactContent> {
+    return this.request('GET', `/v1/artifacts/${encodeURIComponent(path.artifactId)}/content`, undefined, 'client', options);
   }
-  async prepareAction(input: unknown, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/actions', input, headers);
+
+  async createContextItem(input: CreateContextItemRequest, options?: AgentDbRequestOptions): Promise<ContextItemResource> {
+    return this.request('POST', '/v1/context-items', input, 'client', options);
   }
-  async getAction(pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('GET', replacePath('/v1/actions/{actionId}', pathIds), {}, headers);
+
+  async createContextManifest(input: CreateContextManifestRequest, options?: AgentDbRequestOptions): Promise<ContextManifestResource> {
+    return this.request('POST', '/v1/context-manifests', input, 'client', options);
   }
-  async approveAction(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/actions/{actionId}/approve', pathIds), input, headers);
+
+  async compileContextManifest(path: { manifestId: string }, options?: AgentDbRequestOptions): Promise<ContextSnapshot> {
+    return this.request('POST', `/v1/context-manifests/${encodeURIComponent(path.manifestId)}/compile`, undefined, 'client', options);
   }
-  async rejectAction(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/actions/{actionId}/reject', pathIds), input, headers);
+
+  async prepareAction(input: PrepareActionRequest, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', '/v1/actions', input, 'client', options);
   }
-  async cancelAction(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/actions/{actionId}/cancel', pathIds), input, headers);
+
+  async getAction(path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('GET', `/v1/actions/${encodeURIComponent(path.actionId)}`, undefined, 'client', options);
   }
-  async requestActionReconciliation(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/actions/{actionId}/request-reconciliation', pathIds), input, headers);
+
+  async approveAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/approve`, input, 'client', options);
   }
-  async compensateAction(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/actions/{actionId}/compensate', pathIds), input, headers);
+
+  async rejectAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/reject`, input, 'client', options);
   }
-  async providerCallback(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/provider-callbacks/{provider}', pathIds), input, headers);
+
+  async cancelAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/cancel`, input, 'client', options);
   }
-  async workerPrepareAction(input: unknown, pathIds: Record<string, string>, headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', replacePath('/v1/worker/executions/{executionId}/actions', pathIds), input, headers);
+
+  async requestActionReconciliation(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/request-reconciliation`, input, 'client', options);
   }
-  async unfreezeRecovery(headers: Record<string, string>): Promise<unknown> {
-    return this.request('POST', '/v1/admin/recovery/unfreeze', {}, headers);
+
+  async compensateAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/compensate`, input, 'client', options);
+  }
+
+  async providerCallback(input: ProviderCallbackRequest, path: { provider: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/provider-callbacks/${encodeURIComponent(path.provider)}`, input, 'providerCallback', options);
+  }
+
+  async workerPrepareAction(input: WorkerPrepareActionRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/actions`, input, 'attempt', options);
+  }
+
+  async unfreezeRecovery(options?: AgentDbRequestOptions): Promise<RecoveryResource> {
+    return this.request('POST', '/v1/admin/recovery/unfreeze', undefined, 'platformAdmin', options);
   }
 }
-
-export type { RequestIdentity };

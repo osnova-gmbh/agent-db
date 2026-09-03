@@ -309,6 +309,7 @@ describe('bootstrap and queue install contracts', () => {
       'openapi',
       'sdk',
     ]);
+    expect(Object.keys(manifest.generatedClients)).toEqual(['typescript', 'python']);
     expect(Object.values(manifest.components).every((version) => version.length > 0)).toBe(true);
     expect(manifest.api.package).toBe('@agentdb/api');
     expect(manifest.postgres.major).toBe(17);

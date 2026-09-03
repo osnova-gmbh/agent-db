@@ -1,0 +1,162 @@
+import { isPaginated } from './operation-rules.mjs';
+import { buildTypeAliases } from './schema-to-typescript.mjs';
+
+function pathTemplate(template) {
+  return template.replace(/\{([a-zA-Z]+)\}/g, '${encodeURIComponent(path.$1)}');
+}
+
+function buildMethod(operation) {
+  const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+  const args = [];
+  if (operation.request) args.push(`input: ${operation.request}`);
+  if (pathParams.length > 0) {
+    args.push(`path: { ${pathParams.map((param) => `${param}: string`).join('; ')} }`);
+  }
+  if (isPaginated(operation)) args.push('query?: { limit?: number; after?: string }');
+  if (operation.auth !== 'public') args.push('options?: AgentDbRequestOptions');
+  const bodyArg = operation.request ? 'input' : 'undefined';
+  if (isPaginated(operation)) {
+    return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
+    const resolvedPath = \`${pathTemplate(operation.path)}\`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    const suffix = queryParams.toString();
+    return this.request('${operation.method}', suffix ? \`\${resolvedPath}?\${suffix}\` : resolvedPath, ${bodyArg}, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
+  }`;
+  }
+  const pathExpr =
+    pathParams.length > 0 ? `\`${pathTemplate(operation.path)}\`` : `'${operation.path}'`;
+  return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
+    return this.request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
+  }`;
+}
+
+export function buildTypeScriptClient({ catalog, schemaRegistry, catalogSchemaNames }) {
+  const typeBlock = buildTypeAliases(schemaRegistry, catalogSchemaNames);
+  const methods = catalog.operations.map((operation) => buildMethod(operation)).join('\n\n');
+  const authClasses =
+    "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'poolWorker' | 'attempt' | 'providerCallback'";
+
+  return `import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
+
+export const SDK_SURFACE = '${catalog.sdk}' as const;
+export const SDK_PACKAGE_VERSION = '${catalog.sdk.split('/')[1] ?? catalog.sdk}' as const;
+
+${typeBlock}
+
+export type AgentDbAuthClass = ${authClasses};
+
+export interface AgentDbRequestOptions {
+  bearerToken?: string;
+  serviceToken?: string;
+  attemptToken?: string;
+  workerRequestId?: string;
+  providerSignature?: string;
+  providerDeliveryId?: string;
+  idempotencyKey?: string;
+}
+
+export class AgentDbClientError extends Error {
+  readonly code: ErrorCode | string;
+  readonly correlationId: string;
+  readonly retryable: boolean;
+  readonly details: Readonly<Record<string, string | number | boolean | null>>;
+  readonly status: number;
+
+  constructor(status: number, body: AgentDbError) {
+    super(body.message);
+    this.name = 'AgentDbClientError';
+    this.code = body.code;
+    this.correlationId = body.correlationId;
+    this.retryable = body.retryable;
+    this.details = body.details;
+    this.status = status;
+  }
+}
+
+export interface AgentDbClientOptions {
+  baseUrl: string;
+  fetchImpl?: typeof fetch;
+}
+
+function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (!options) return headers;
+  if (['platformAdmin', 'tenantAdmin', 'client'].includes(auth) && options.bearerToken) {
+    headers.authorization = \`Bearer \${options.bearerToken}\`;
+  }
+  if (auth === 'poolWorker' && options.serviceToken) {
+    headers.authorization = \`Bearer \${options.serviceToken}\`;
+  }
+  if (auth === 'attempt') {
+    if (options.serviceToken) headers.authorization = \`Bearer \${options.serviceToken}\`;
+    if (options.attemptToken) headers['x-agentdb-attempt-token'] = options.attemptToken;
+    if (options.workerRequestId) headers['x-agentdb-worker-request-id'] = options.workerRequestId;
+  }
+  if (auth === 'providerCallback' && options.providerSignature) {
+    headers['x-agentdb-provider-signature'] = options.providerSignature;
+  }
+  if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
+  if (options.providerDeliveryId) headers['x-agentdb-provider-delivery-id'] = options.providerDeliveryId;
+  return headers;
+}
+
+function isAgentDbError(value: unknown): value is AgentDbError {
+  if (!value || typeof value !== 'object') return false;
+  const body = value as Record<string, unknown>;
+  return (
+    typeof body.code === 'string' &&
+    typeof body.message === 'string' &&
+    typeof body.correlationId === 'string' &&
+    typeof body.retryable === 'boolean' &&
+    typeof body.details === 'object' &&
+    body.details !== null
+  );
+}
+
+export class AgentDbClient {
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(private readonly options: AgentDbClientOptions) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+  }
+
+  async request<T>(
+    method: string,
+    path: string,
+    input: unknown,
+    auth: AgentDbAuthClass,
+    requestOptions?: AgentDbRequestOptions,
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      ...authHeaders(auth, requestOptions),
+    };
+    const init: RequestInit = { method, headers };
+    if (method !== 'GET') {
+      headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(input ?? {});
+    }
+    const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, init);
+    const text = await response.text();
+    const body = text.length > 0 ? (JSON.parse(text) as unknown) : undefined;
+    if (response.status >= 200 && response.status < 300) {
+      return body as T;
+    }
+    if (isAgentDbError(body)) {
+      throw new AgentDbClientError(response.status, body);
+    }
+    throw new AgentDbClientError(response.status, {
+      code: 'validation_failed',
+      message: 'unexpected error response',
+      correlationId: '00000000-0000-4000-8000-000000000000',
+      retryable: false,
+      details: {},
+    });
+  }
+
+${methods}
+}
+`;
+}
