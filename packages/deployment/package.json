@@ -22,6 +22,14 @@
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
+    },
+    "./config": {
+      "types": "./dist/config/load.d.ts",
+      "import": "./dist/config/load.js"
+    },
+    "./docker": {
+      "types": "./dist/docker/naming.d.ts",
+      "import": "./dist/docker/naming.js"
     }
   },
   "files": [
@@ -34,7 +42,10 @@
     "type-check": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@agentdb/api": "workspace:*",
+    "@agentdb/application": "workspace:*",
     "@agentdb/artifact-store": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
     "@agentdb/database": "workspace:*",
     "@agentdb/module-kit": "workspace:*",
     "@agentdb/observability": "workspace:*",

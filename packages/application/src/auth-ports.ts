@@ -1,0 +1,58 @@
+import type { AgentDbId, RequestIdentity } from '@agentdb/contracts';
+
+/** Resolved caller identity without bearer tokens or raw credentials. */
+export interface AuthenticatedRequestContext {
+  readonly principalId: AgentDbId;
+  readonly scope: RequestIdentity['scope'];
+  readonly tenantId?: AgentDbId;
+  readonly requestId: AgentDbId;
+  readonly correlationId: AgentDbId;
+}
+
+/** Verifies OIDC bearer tokens for human and ordinary service callers. */
+export interface RequestAuthenticationPort {
+  readonly capability: 'request-authentication';
+  authenticate(input: {
+    authorizationHeader: string | undefined;
+    path: string;
+    requestId: string;
+    correlationId: string;
+  }): Promise<AuthenticatedRequestContext>;
+}
+
+/** Verified pool-worker identity derived from configured service credentials. */
+export interface VerifiedPoolWorkerContext {
+  readonly workerPrincipalId: AgentDbId;
+  readonly requestId: AgentDbId;
+  readonly correlationId: AgentDbId;
+}
+
+/** Verifies configured pool-worker credentials without accepting caller tenant identity. */
+export interface PoolWorkerCredentialPort {
+  readonly capability: 'pool-worker-credential';
+  verify(input: {
+    authorizationHeader: string | undefined;
+    requestId: string;
+    correlationId: string;
+  }): Promise<VerifiedPoolWorkerContext>;
+}
+
+/** Verified provider callback context with replay protection metadata only. */
+export interface VerifiedProviderCallbackContext {
+  readonly providerId: string;
+  readonly callbackId: AgentDbId;
+  readonly requestId: AgentDbId;
+  readonly correlationId: AgentDbId;
+}
+
+/** Verifies signed provider callbacks and rejects stale or replayed deliveries. */
+export interface ProviderCallbackVerificationPort {
+  readonly capability: 'provider-callback-verification';
+  verify(input: {
+    signatureHeader: string | undefined;
+    timestampHeader: string | undefined;
+    body: Uint8Array;
+    requestId: string;
+    correlationId: string;
+  }): Promise<VerifiedProviderCallbackContext>;
+}

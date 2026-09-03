@@ -23,6 +23,6 @@ if (RELEASE_MANIFEST.postgres.major !== 17) throw new Error('embedded release ma
 if (QUEUE_SCHEMA !== 'pgboss') throw new Error('queue schema');
 if (typeof createApi !== 'function') throw new Error('api factory');
 if (typeof createCoordinator !== 'function') throw new Error('coordinator factory');
-if (composeMigrator().command !== 'migrate') throw new Error('migrate composition');
+if (composeMigrator().state !== 'unconfigured') throw new Error('migrate composition');
 
 console.log('compiled import smoke ok');

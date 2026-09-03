@@ -5,6 +5,9 @@
     "composite": true,
     "noEmit": true
   },
-  "include": ["../workspace/capability-types.test.ts"],
+  "include": [
+    "../workspace/capability-types.test.ts",
+    "../workspace/application-auth-ports.test.ts"
+  ],
   "references": [{ "path": "../../packages/application" }]
 }
