@@ -27,7 +27,8 @@ export function statusFor(code: string): number {
     code === 'idempotency_conflict' ||
     code === 'invalid_transition' ||
     code === 'stale_attempt' ||
-    code === 'ambiguous_route'
+    code === 'ambiguous_route' ||
+    code === 'completion_requirements_unmet'
   ) {
     return 409;
   }

@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
 import { correctAttribution, createObject, relateObjects } from './objects.js';
 import { createMembership, resolvePrincipal } from './principals.js';
+import { getCase, getCaseTimeline } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
 import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
+import { dispatchM3Command } from './dispatch-m3.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
@@ -118,7 +120,9 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             requestHash: hash,
           });
         default: {
-          const handled = dispatchM2Command(client, command.name, input, idempotencyKey, hash);
+          const handled =
+            dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
+            dispatchM3Command(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
@@ -155,6 +159,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'runs.get') return getRun(client, text(input, 'runId'));
       if (query.name === 'runs.events') return getRunEvents(client, text(input, 'runId'));
       if (query.name === 'runs.result') return getRunResult(client, text(input, 'runId'));
+      if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
+      if (query.name === 'cases.timeline') return getCaseTimeline(client, text(input, 'caseId'));
       throw new Error('route_not_found');
     },
   };

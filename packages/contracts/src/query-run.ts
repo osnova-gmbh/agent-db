@@ -10,6 +10,8 @@ import {
 
 export interface AcceptQueryRequest {
   installationId?: AgentDbId;
+  caseId?: AgentDbId;
+  taskId?: AgentDbId;
   input?: { text?: string; sha256?: string };
 }
 
@@ -65,7 +67,11 @@ export function parseAcceptQueryRequest(value: unknown): AcceptQueryRequest {
   }
   const request: AcceptQueryRequest = {};
   const installationId = optionalString(record, 'installationId');
+  const caseId = optionalString(record, 'caseId');
+  const taskId = optionalString(record, 'taskId');
   if (installationId) request.installationId = installationId;
+  if (caseId) request.caseId = caseId;
+  if (taskId) request.taskId = taskId;
   const input = record['input'];
   if (input !== undefined) {
     const body = asRecord(input);

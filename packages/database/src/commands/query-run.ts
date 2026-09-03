@@ -5,6 +5,8 @@ export async function acceptQuery(
   client: SqlClient,
   input: {
     installationId?: string;
+    caseId?: string;
+    taskId?: string;
     inputSha256?: string;
     inputText?: string;
     idempotencyKey: string;
@@ -13,7 +15,7 @@ export async function acceptQuery(
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_accept_query: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9)`,
+    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9, $10::uuid, $11::uuid)`,
     [
       randomUUID(),
       randomUUID(),
@@ -24,6 +26,8 @@ export async function acceptQuery(
       input.installationId ?? null,
       input.idempotencyKey,
       input.requestHash,
+      input.caseId ?? null,
+      input.taskId ?? null,
     ],
   );
   return row?.cmd_accept_query ?? {};

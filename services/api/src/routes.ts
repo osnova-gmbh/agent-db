@@ -22,6 +22,7 @@ import {
 } from '@agentdb/contracts';
 import type { ApiRequestScope } from '@agentdb/application';
 import { HttpCommandError } from './errors.js';
+import { dispatchM3Http } from './routes-m3.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -103,6 +104,8 @@ export async function dispatchHttp(
       'queries.accept',
       {
         installationId: parsed.installationId,
+        caseId: parsed.caseId,
+        taskId: parsed.taskId,
         inputSha256: parsed.input?.sha256,
         inputText: parsed.input?.text,
       },
@@ -179,5 +182,7 @@ export async function dispatchHttp(
       200,
     );
   }
+  const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query);
+  if (m3) return m3;
   throw new HttpCommandError('route_not_found', path);
 }
