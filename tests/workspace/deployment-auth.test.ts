@@ -218,6 +218,16 @@ describe('deployment auth adapters', () => {
     const now = 1_700_000_000;
     const { authenticator, keys } = createAuthenticator({ now: () => now });
     const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const missingExpiry = validPayload(now);
+    delete missingExpiry['exp'];
+    await expect(
+      authenticator.authenticate({
+        authorizationHeader: `Bearer ${signJwt(keys.privateKey, missingExpiry, header)}`,
+        path: '/v1/runs',
+        requestId: 'req',
+        correlationId: 'corr',
+      }),
+    ).rejects.toMatchObject({ code: 'authentication_required' });
     await expect(
       authenticator.authenticate({
         authorizationHeader: `Bearer ${signJwt(keys.privateKey, { ...validPayload(now), exp: now - 60 }, header)}`,
@@ -240,6 +250,27 @@ describe('deployment auth adapters', () => {
         path: '/v1/runs',
         requestId: 'req',
         correlationId: 'corr',
+      }),
+    ).rejects.toMatchObject({ code: 'authentication_required' });
+  });
+
+  it('rejects oversized and malformed bearer tokens before cryptographic work', async () => {
+    const { authenticator } = createAuthenticator({});
+    const input = {
+      path: '/v1/runs',
+      requestId: 'req',
+      correlationId: 'corr',
+    };
+    await expect(
+      authenticator.authenticate({
+        ...input,
+        authorizationHeader: `Bearer ${'a'.repeat(16_385)}`,
+      }),
+    ).rejects.toMatchObject({ code: 'authentication_required' });
+    await expect(
+      authenticator.authenticate({
+        ...input,
+        authorizationHeader: 'Bearer abc.@@@.abc',
       }),
     ).rejects.toMatchObject({ code: 'authentication_required' });
   });

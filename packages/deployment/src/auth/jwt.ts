@@ -18,6 +18,9 @@ interface JwtPayload {
   readonly iat?: number;
 }
 
+const MAX_JWT_SEGMENT_LENGTH = 8192;
+const BASE64URL = /^[A-Za-z0-9_-]+$/;
+
 export interface VerifiedJwtClaims {
   readonly issuer: string;
   readonly subject: string;
@@ -38,19 +41,34 @@ export function decodeJwt(token: string): {
   if (!encodedHeader || !encodedPayload || !encodedSignature) {
     throw authenticationRequired('malformed jwt');
   }
+  if (
+    parts.some(
+      (part) =>
+        part.length > MAX_JWT_SEGMENT_LENGTH ||
+        part.length % 4 === 1 ||
+        !BASE64URL.test(part),
+    )
+  ) {
+    throw authenticationRequired('malformed jwt');
+  }
   let header: JwtHeader;
   let payload: JwtPayload;
+  let signature: Buffer;
   try {
     header = JSON.parse(base64UrlDecode(encodedHeader).toString('utf8')) as JwtHeader;
     payload = JSON.parse(base64UrlDecode(encodedPayload).toString('utf8')) as JwtPayload;
+    signature = base64UrlDecode(encodedSignature);
   } catch {
+    throw authenticationRequired('malformed jwt');
+  }
+  if (!header || typeof header !== 'object' || !payload || typeof payload !== 'object') {
     throw authenticationRequired('malformed jwt');
   }
   return {
     header,
     payload,
     signingInput: `${encodedHeader}.${encodedPayload}`,
-    signature: base64UrlDecode(encodedSignature),
+    signature,
   };
 }
 
@@ -59,15 +77,28 @@ export function assertJwtTimeClaims(
   nowSeconds: number,
   clockSkewSeconds: number,
 ): void {
-  if (typeof payload.exp === 'number' && nowSeconds - clockSkewSeconds >= payload.exp) {
+  if (!validNumericDate(payload.exp)) {
+    throw authenticationRequired('jwt expiry missing or invalid');
+  }
+  if (nowSeconds - clockSkewSeconds >= payload.exp) {
     throw authenticationRequired('jwt expired');
   }
-  if (typeof payload.nbf === 'number' && nowSeconds + clockSkewSeconds < payload.nbf) {
+  if (payload.nbf !== undefined && !validNumericDate(payload.nbf)) {
+    throw authenticationRequired('jwt not-before invalid');
+  }
+  if (payload.nbf !== undefined && nowSeconds + clockSkewSeconds < payload.nbf) {
     throw authenticationRequired('jwt not yet valid');
   }
-  if (typeof payload.iat === 'number' && nowSeconds + clockSkewSeconds < payload.iat) {
+  if (payload.iat !== undefined && !validNumericDate(payload.iat)) {
+    throw authenticationRequired('jwt issued-at invalid');
+  }
+  if (payload.iat !== undefined && nowSeconds + clockSkewSeconds < payload.iat) {
     throw authenticationRequired('jwt issued in the future');
   }
+}
+
+function validNumericDate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 export function assertJwtPolicy(
@@ -116,6 +147,9 @@ export function verifyJwtSignature(
 ): void {
   if (algorithm !== 'RS256') {
     throw authenticationRequired('jwt algorithm not supported');
+  }
+  if (jwk.alg !== undefined && jwk.alg !== algorithm) {
+    throw authenticationRequired('jwt signing key algorithm mismatch');
   }
   const key = createPublicKey({
     key: { kty: jwk.kty, n: jwk.n, e: jwk.e },
