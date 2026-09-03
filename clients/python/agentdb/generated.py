@@ -162,6 +162,13 @@ class CaseResource:
 
 
 @dataclass(frozen=True)
+class CheckpointResource:
+    checkpointId: str
+    executionId: str
+    format: 'agentdb.checkpoint.v1'
+
+
+@dataclass(frozen=True)
 class ClaimResource:
     attemptId: str
     generation: int
@@ -174,6 +181,12 @@ class ClaimResource:
 @dataclass(frozen=True)
 class ClaimWorkRequest:
     dispatchId: str | None = None
+
+
+@dataclass(frozen=True)
+class CompensateActionRequest:
+    expectedVersion: int
+    inputSha256: str
 
 
 @dataclass(frozen=True)
@@ -216,6 +229,12 @@ class ContextSnapshot:
 @dataclass(frozen=True)
 class CreateCaseRequest:
     title: str
+
+
+@dataclass(frozen=True)
+class CreateCheckpointRequest:
+    generation: int
+    payload: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -514,6 +533,18 @@ class ResolvePrincipalRequest:
 
 
 @dataclass(frozen=True)
+class ResumedTaskResource:
+    taskId: str
+    workItemId: str
+    dispatchId: str
+    checkpointId: str
+    parentShape: 'task'
+    manifestId: str | None = None
+    snapshotId: str | None = None
+    contextSha256: str | None = None
+
+
+@dataclass(frozen=True)
 class RunGrantResource:
     grantId: str
     principalId: str | None = None
@@ -591,7 +622,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000066__attempt_credential_lookup'
+    schema: '000067__coordinator_scheduler_commands'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -800,6 +831,9 @@ class AgentDbClient:
     def startExecution(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:
         return self._request('POST', self._path("/v1/worker/attempts/{attemptId}/executions", attemptId=attemptId), body, 'attempt', options)
 
+    def createCheckpoint(self, body: CreateCheckpointRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> CheckpointResource:
+        return self._request('POST', self._path("/v1/worker/executions/{executionId}/checkpoints", executionId=executionId), body, 'attempt', options)
+
     def recordEvidence(self, body: EvidenceRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> EvidenceResource:
         return self._request('POST', self._path("/v1/worker/executions/{executionId}/evidence", executionId=executionId), body, 'attempt', options)
 
@@ -847,20 +881,23 @@ class AgentDbClient:
     def addTaskDependency(self, body: AddTaskDependencyRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
         return self._request('POST', self._path("/v1/tasks/{taskId}/dependencies", taskId=taskId), body, 'client', options)
 
+    def resumeTask(self, taskId: str, options: AgentDbRequestOptions | None = None) -> ResumedTaskResource:
+        return self._request('POST', self._path("/v1/tasks/{taskId}/resume", taskId=taskId), None, 'client', options)
+
     def createWait(self, body: CreateWaitRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
         return self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'client', options)
 
-    def satisfyWait(self, body: ExpectedVersionRequest, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), body, 'client', options)
+    def satisfyWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
+        return self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), None, 'client', options)
 
-    def cancelWait(self, body: ExpectedVersionRequest, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return self._request('POST', self._path("/v1/waits/{waitId}/cancel", waitId=waitId), body, 'client', options)
+    def cancelWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
+        return self._request('POST', self._path("/v1/waits/{waitId}/cancel", waitId=waitId), None, 'client', options)
 
     def requestAttention(self, body: RequestAttentionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
         return self._request('POST', self._path("/v1/cases/{caseId}/attention", caseId=caseId), body, 'client', options)
 
-    def resolveAttention(self, body: ExpectedVersionRequest, attentionId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
-        return self._request('POST', self._path("/v1/attention/{attentionId}/resolve", attentionId=attentionId), body, 'client', options)
+    def resolveAttention(self, attentionId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
+        return self._request('POST', self._path("/v1/attention/{attentionId}/resolve", attentionId=attentionId), None, 'client', options)
 
     def allocateArtifactUpload(self, body: AllocateArtifactUploadRequest, options: AgentDbRequestOptions | None = None) -> UploadResource:
         return self._request('POST', "/v1/artifact-uploads", body, 'client', options)
@@ -904,7 +941,7 @@ class AgentDbClient:
     def requestActionReconciliation(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return self._request('POST', self._path("/v1/actions/{actionId}/request-reconciliation", actionId=actionId), body, 'client', options)
 
-    def compensateAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
+    def compensateAction(self, body: CompensateActionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return self._request('POST', self._path("/v1/actions/{actionId}/compensate", actionId=actionId), body, 'client', options)
 
     def providerCallback(self, body: ProviderCallbackRequest, provider: str, options: AgentDbRequestOptions | None = None) -> ActionResource:

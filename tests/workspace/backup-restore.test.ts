@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-describe('Sprint 014 Gate H isolated restore', () => {
+describe('isolated backup and restore', () => {
   it('is exercised by the database-integration restore proof', async () => {
     const { readFile } = await import('node:fs/promises');
     const { join } = await import('node:path');

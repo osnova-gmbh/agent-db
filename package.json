@@ -42,7 +42,7 @@
     "format-check": "prettier --check .",
     "compose": "node scripts/compose.mjs",
     "hndb": "node scripts/hndb.mjs",
-    "gate:014-abe": "node scripts/gate-slice-014-abe.mjs",
+    "validate:packaged-runtime": "node scripts/validate-packaged-runtime.mjs",
     "pgboss:spike": "node scripts/pgboss-spike.mjs",
     "verify:pristine": "node scripts/verify-pristine.mjs --pristine",
     "verify": "node scripts/verify-pristine.mjs",

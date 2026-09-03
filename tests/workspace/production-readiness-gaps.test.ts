@@ -49,7 +49,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
   };
 }
 
-describe('Sprint 014 release gaps', () => {
+describe('production readiness gaps', () => {
   it('packaged api process wires product HTTP routes instead of probes only', async () => {
     const runtime = await readSource('services/agentdb/src/wiring/api-runtime.ts');
     const bin = await readSource('services/agentdb/src/bin.ts');

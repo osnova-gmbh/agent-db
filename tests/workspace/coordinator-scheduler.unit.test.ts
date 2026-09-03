@@ -6,7 +6,7 @@ import {
 } from '../../services/coordinator/src/main.ts';
 
 describe('bounded coordinator scheduler', () => {
-  it('covers every Sprint 014 maintenance family', () => {
+  it('covers every coordinator maintenance family', () => {
     expect(DEFAULT_SCHEDULER_FAMILIES.map((entry) => entry.family).sort()).toEqual(
       [
         'action_dispatch',

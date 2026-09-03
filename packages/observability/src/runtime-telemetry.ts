@@ -43,7 +43,9 @@ export function createRuntimeTelemetry(options: RuntimeTelemetryOptions): Runtim
 
   if (options.exporter === 'prometheus') {
     if (!options.endpoint) {
-      throw new Error('AGENTDB_TELEMETRY_ENDPOINT is required when telemetry exporter is prometheus');
+      throw new Error(
+        'AGENTDB_TELEMETRY_ENDPOINT is required when telemetry exporter is prometheus',
+      );
     }
     const prometheus = createPrometheusTelemetry();
     const target = parseMetricsListenTarget(options.endpoint);

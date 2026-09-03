@@ -33,7 +33,7 @@ When restore or corruption is suspected:
 
 ## Restore from backup
 
-See `backup-restore-freeze.md`. Gate H in Sprint 014 requires an isolated empty target topology, commitment comparison, frozen startup, reconciliation, audited unfreeze, and post-unfreeze work.
+See `backup-restore-freeze.md`. Recovery validation requires an isolated empty target topology, commitment comparison, frozen startup, reconciliation, audited unfreeze, and post-unfreeze work.
 
 ## Escalation data to collect
 

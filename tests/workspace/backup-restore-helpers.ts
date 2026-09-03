@@ -10,14 +10,15 @@ import {
   createApiRequestUnitOfWork,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
-import { createLocalArtifactStore, createApiTransfer } from '../../packages/artifact-store/src/index.ts';
+import {
+  createLocalArtifactStore,
+  createApiTransfer,
+} from '../../packages/artifact-store/src/index.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
-import {
-  queueOwnershipAndGrantStatements,
-} from '../../packages/queue-boundary/src/install.ts';
+import { queueOwnershipAndGrantStatements } from '../../packages/queue-boundary/src/install.ts';
 import { composePaths, composeQuery, composeUp, composeReset } from '../../scripts/compose.mjs';
 import { restoreDump, restoreRoleGrants } from '../../scripts/backup-restore.mjs';
 import { httpJson, tenantHeaders } from './m2-helpers.ts';
@@ -118,7 +119,11 @@ export async function startRestoredStack(options: {
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(pool),
     queue: adapters.createCoordinatorQueue(),
-    artifacts: { capability: 'coordinator-artifact-retention', deleteClaimed: async () => undefined, reconcile: async () => undefined },
+    artifacts: {
+      capability: 'coordinator-artifact-retention',
+      deleteClaimed: async () => undefined,
+      reconcile: async () => undefined,
+    },
     telemetry: { capability: 'redacted-telemetry', record: () => undefined },
   });
   await server.listen();

@@ -24,7 +24,7 @@ function sha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-describe('Sprint 014 contract generation', () => {
+describe('contract generation', () => {
   it('generates concrete OpenAPI with security schemes and bounded schemas', () => {
     const openapi = JSON.parse(readFileSync(join(repoRoot, 'docs/openapi.json'), 'utf8')) as {
       components: {

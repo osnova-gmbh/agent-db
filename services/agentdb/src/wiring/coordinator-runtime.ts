@@ -24,9 +24,7 @@ export interface CoordinatorRuntimeHandle {
   stop(): Promise<void>;
 }
 
-export function buildCoordinatorRuntime(
-  config: AgentDbDeploymentConfig,
-): CoordinatorRuntimeHandle {
+export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): CoordinatorRuntimeHandle {
   const env = runtimeEnvFromConfig(config);
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
   const pools = createRuntimePools({ service: 'coordinator', env });

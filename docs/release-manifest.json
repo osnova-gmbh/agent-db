@@ -74,7 +74,7 @@
     "schema": "000067__coordinator_scheduler_commands",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "d566560adaaf372256edabab67f5a89236781a06ce73ee395e6ff9effa6231dd",
+    "openapi": "da95dfd17fd93e485e56e1fa0f223314307d9baf271fc8bb8fa259740f735217",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -133,7 +133,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "3a3797fd3dd2eb1e01638140b388a666a3596dbc170e8925f0f7edc80d2b4398",
-    "python": "0a1f3337cab95436ea841fa4a0807fb1df9b63dfd647158276e677fe2966a2ff"
+    "typescript": "39b6c1b98214cb31ff876e39c703a389f6953dd0db0d1b2e965f8712ff97f43a",
+    "python": "6595ed2a2de23f5768cac5eadbf00bfaab42deb7f7ff68e1703b7ca607f87e2b"
   }
 }

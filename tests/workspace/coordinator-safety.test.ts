@@ -4,7 +4,7 @@ import { createProviderRegistry } from '../../services/coordinator/src/provider-
 import { dispatchPendingActions } from '../../services/coordinator/src/actions.ts';
 import { sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
 
-describe('Gate F — external actions and coordinator safety', () => {
+describe('external actions and coordinator safety', () => {
   let stack: M4Stack;
 
   beforeAll(async () => {

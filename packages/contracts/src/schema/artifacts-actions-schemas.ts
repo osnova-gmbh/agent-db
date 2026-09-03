@@ -88,6 +88,13 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
     { ...ACTION_PREPARE_FIELDS, generation: POSITIVE_INT },
     ['provider', 'credentialAccount', 'operation', 'idempotencyKey', 'inputSha256', 'generation'],
   ),
+  CompensateActionRequest: strictRequest(
+    {
+      expectedVersion: VERSION_INT,
+      inputSha256: SHA256_SCHEMA,
+    },
+    ['expectedVersion', 'inputSha256'],
+  ),
   UploadResource: responseObject(
     {
       uploadId: AGENTDB_ID,

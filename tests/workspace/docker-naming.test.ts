@@ -13,7 +13,7 @@ import {
 } from '@agentdb/deployment';
 
 describe('Docker naming constants', () => {
-  it('locks Sprint 014 stable and disposable resource names', () => {
+  it('locks stable and disposable resource names', () => {
     expect(DOCKER_POSTGRES_DATABASE).toBe('agentdb');
     expect(DOCKER_STABLE_COMPOSE_PROJECT).toBe('hndb');
     expect(DOCKER_STABLE_DATABASE_CONTAINER).toBe('hndb-container');
@@ -31,7 +31,7 @@ describe('Docker naming constants', () => {
     );
   });
 
-  it('creates managed resource labels required by Sprint 014 section 4.2', () => {
+  it('creates the managed resource labels required for safe cleanup', () => {
     const labels = createDockerResourceLabels({
       repository: 'agent-db',
       purpose: 'release-gate',

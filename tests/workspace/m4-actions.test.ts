@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { platformHeaders } from './m2-helpers.ts';
+import { providerCallbackHeaders } from './m2-helpers.ts';
 import { SENTINELS, sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
 
 describe('M4 safe actions', () => {
@@ -127,7 +127,7 @@ describe('M4 safe actions', () => {
     ).toBe('succeeded');
   }, 120_000);
 
-  it('30: provider-operation uniqueness and stale/duplicate callbacks share one outcome', async () => {
+  it('30: provider-operation uniqueness rejects replayed callbacks without changing outcome', async () => {
     const body = {
       provider: 'test',
       credentialAccount: 'acct-shared',
@@ -140,30 +140,26 @@ describe('M4 safe actions', () => {
     expect(first.status).toBe(201);
     expect(second.body['actionId']).toBe(first.body['actionId']);
     await stack.dispatchPending();
+    const firstCallback = {
+      credentialAccount: 'acct-shared',
+      operation: 'succeed',
+      idempotencyKey: 'op-30',
+      deliveryId: 'del-30',
+      result: 'succeeded',
+    };
+    const secondCallback = { ...firstCallback, result: 'failed' };
     const cb1 = await stack.post(
       '/v1/provider-callbacks/test',
-      {
-        credentialAccount: 'acct-shared',
-        operation: 'succeed',
-        idempotencyKey: 'op-30',
-        deliveryId: 'del-30',
-        result: 'succeeded',
-      },
-      platformHeaders('m4-30-cb1'),
+      firstCallback,
+      providerCallbackHeaders(firstCallback, 'm4-30-cb1'),
     );
     const cb2 = await stack.post(
       '/v1/provider-callbacks/test',
-      {
-        credentialAccount: 'acct-shared',
-        operation: 'succeed',
-        idempotencyKey: 'op-30',
-        deliveryId: 'del-30',
-        result: 'failed',
-      },
-      platformHeaders('m4-30-cb2'),
+      secondCallback,
+      providerCallbackHeaders(secondCallback, 'm4-30-cb2'),
     );
     expect(cb1.status).toBe(200);
-    expect(cb2.body['lifecycle']).toBe('succeeded');
+    expect(cb2.status).toBe(401);
     const rows = await stack.ownerQuery(
       `SELECT lifecycle FROM core.actions WHERE action_id = $1::uuid`,
       [first.body['actionId']],

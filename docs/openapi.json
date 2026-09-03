@@ -3195,6 +3195,140 @@
         }
       ]
     },
+    "/v1/worker/executions/{executionId}/checkpoints": {
+      "post": {
+        "operationId": "createCheckpoint",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "CheckpointResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCheckpointRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/worker/executions/{executionId}/evidence": {
       "post": {
         "operationId": "recordEvidence",
@@ -4688,7 +4822,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "TaskResource",
             "content": {
               "application/json": {
@@ -4813,7 +4947,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "TaskResource",
             "content": {
               "application/json": {
@@ -4914,6 +5048,121 @@
             }
           }
         }
+      },
+      "parameters": [
+        {
+          "name": "taskId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/tasks/{taskId}/resume": {
+      "post": {
+        "operationId": "resumeTask",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ResumedTaskResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumedTaskResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ]
       },
       "parameters": [
         {
@@ -5153,17 +5402,7 @@
               "maxLength": 256
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExpectedVersionRequest"
-              }
-            }
-          }
-        }
+        ]
       },
       "parameters": [
         {
@@ -5278,17 +5517,7 @@
               "maxLength": 256
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExpectedVersionRequest"
-              }
-            }
-          }
-        }
+        ]
       },
       "parameters": [
         {
@@ -5528,17 +5757,7 @@
               "maxLength": 256
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExpectedVersionRequest"
-              }
-            }
-          }
-        }
+        ]
       },
       "parameters": [
         {
@@ -7258,7 +7477,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpectedVersionRequest"
+                "$ref": "#/components/schemas/CompensateActionRequest"
               }
             }
           }
@@ -8206,6 +8425,35 @@
           "version"
         ]
       },
+      "CheckpointResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "executionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "agentdb.checkpoint.v1"
+            ]
+          }
+        },
+        "required": [
+          "checkpointId",
+          "executionId",
+          "format"
+        ]
+      },
       "ClaimResource": {
         "type": "object",
         "additionalProperties": true,
@@ -8261,6 +8509,27 @@
             "maxLength": 36
           }
         }
+      },
+      "CompensateActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "inputSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "inputSha256"
+        ]
       },
       "CompleteAttemptRequest": {
         "type": "object",
@@ -8518,6 +8787,35 @@
         },
         "required": [
           "title"
+        ]
+      },
+      "CreateCheckpointRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "agentdb.checkpoint.v1"
+                ]
+              }
+            },
+            "required": [
+              "format"
+            ]
+          }
+        },
+        "required": [
+          "generation",
+          "payload"
         ]
       },
       "CreateContextItemRequest": {
@@ -9821,6 +10119,67 @@
           "displayName"
         ]
       },
+      "ResumedTaskResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "workItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "parentShape": {
+            "type": "string",
+            "enum": [
+              "task"
+            ]
+          },
+          "manifestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "snapshotId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "contextSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "taskId",
+          "workItemId",
+          "dispatchId",
+          "checkpointId",
+          "parentShape"
+        ]
+      },
       "RunGrantResource": {
         "type": "object",
         "additionalProperties": true,
@@ -10186,7 +10545,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000066__attempt_credential_lookup"
+            "const": "000067__coordinator_scheduler_commands"
           },
           "api": {
             "type": "string",

@@ -50,7 +50,7 @@ export function createDockerResourceLabels(input: {
   };
 }
 
-/** Locked Sprint 014 naming fixtures for architecture and release-gap tests. */
+/** Stable naming fixtures for managed runtime resources and disposable tests. */
 export const DOCKER_NAMING_FIXTURE = {
   database: DOCKER_POSTGRES_DATABASE,
   stableProject: DOCKER_STABLE_COMPOSE_PROJECT,
@@ -61,7 +61,7 @@ export const DOCKER_NAMING_FIXTURE = {
   labels: createDockerResourceLabels({
     repository: 'agent-db',
     purpose: 'database-integration',
-    owner: 'sprint-014-release-gaps',
+    owner: 'production-readiness-tests',
     createdAt: '2026-09-03T00:00:00.000Z',
     cleanupPermitted: true,
   }),

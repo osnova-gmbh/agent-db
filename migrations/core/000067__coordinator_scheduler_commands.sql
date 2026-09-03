@@ -339,3 +339,8 @@ UPDATE core.component_versions
    SET version = '000067__coordinator_scheduler_commands',
        recorded_at = now()
  WHERE component = 'schema';
+
+UPDATE core.component_versions
+   SET version = 'da95dfd17fd93e485e56e1fa0f223314307d9baf271fc8bb8fa259740f735217',
+       recorded_at = now()
+ WHERE component = 'openapi';

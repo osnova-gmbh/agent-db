@@ -58,12 +58,7 @@ export async function dispatchHttp(
     return command(name, { tenantId: activate[1], expectedVersion: input.expectedVersion }, 200);
   }
   if (method === 'POST' && path === '/v1/admin/principals/resolve') {
-    const resolved = (await command(
-      'admin.principals.resolve',
-      parseResolvePrincipalRequest(body),
-      200,
-    )) as { status: number; body: { created?: boolean } };
-    return { status: resolved.body.created ? 201 : 200, body: resolved.body };
+    return command('admin.principals.resolve', parseResolvePrincipalRequest(body), 200);
   }
   if (method === 'POST' && path === '/v1/admin/memberships') {
     return command('admin.memberships.create', parseCreateMembershipRequest(body), 201);

@@ -1,14 +1,14 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { GATES } from '../../scripts/gate-slice-014-gh.mjs';
+import { GATES } from '../../scripts/validate-observability.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-describe('Sprint 014 Gate G observability and redaction', () => {
+describe('observability and redaction acceptance', () => {
   it('exports required metrics and redacts structured logs', async () => {
     const child = await new Promise<{ code: number | null; lines: string[] }>((resolve, reject) => {
-      const proc = spawn(process.execPath, ['scripts/gate-slice-014-gh.mjs'], {
+      const proc = spawn(process.execPath, ['scripts/validate-observability.mjs'], {
         cwd: repoRoot,
         shell: false,
         windowsHide: true,

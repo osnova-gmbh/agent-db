@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { disposableComposeProjectName } from '@agentdb/deployment';
-import { GATES } from '../../scripts/gate-slice-014-abe.mjs';
+import { GATES } from '../../scripts/validate-packaged-runtime.mjs';
 import {
   cleanupByLabels,
   composeDir,
@@ -38,14 +38,14 @@ function gateEnv(base: Record<string, string>) {
   };
 }
 
-describe('Sprint 014 gates A/B/E packaged smoke', () => {
+describe('packaged runtime acceptance', () => {
   it('passes trusted edge, runtime denial, and artifact upload gates', async () => {
     ensureEnv(false);
     const baseEnv = readEnvFile(envFile);
     const env = gateEnv(baseEnv);
     try {
       await runCompose(['up', '-d', '--build', '--wait'], false, env);
-      const child = spawn(process.execPath, ['scripts/gate-slice-014-abe.mjs'], {
+      const child = spawn(process.execPath, ['scripts/validate-packaged-runtime.mjs'], {
         cwd: repoRoot,
         env,
         shell: false,
@@ -88,7 +88,7 @@ describe('Sprint 014 gates A/B/E packaged smoke', () => {
         cleanupErrors.push(error);
       }
       if (cleanupErrors.length > 0) {
-        throw new AggregateError(cleanupErrors, 'Sprint 014 gate cleanup failed');
+        throw new AggregateError(cleanupErrors, 'packaged runtime cleanup failed');
       }
     }
   }, 900_000);

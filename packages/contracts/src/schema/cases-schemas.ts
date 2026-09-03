@@ -4,6 +4,7 @@ import {
   ISO_TIMESTAMP,
   NON_EMPTY_STRING,
   PARTICIPANT_ROLE,
+  SHA256_SCHEMA,
   TASK_LIFECYCLE,
   VERSION_INT,
   WAIT_KIND,
@@ -90,6 +91,19 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
       version: VERSION_INT,
     },
     ['taskId', 'caseId', 'title', 'lifecycle', 'version'],
+  ),
+  ResumedTaskResource: responseObject(
+    {
+      taskId: AGENTDB_ID,
+      workItemId: AGENTDB_ID,
+      dispatchId: AGENTDB_ID,
+      checkpointId: AGENTDB_ID,
+      parentShape: { type: 'string', enum: ['task'] },
+      manifestId: AGENTDB_ID,
+      snapshotId: AGENTDB_ID,
+      contextSha256: SHA256_SCHEMA,
+    },
+    ['taskId', 'workItemId', 'dispatchId', 'checkpointId', 'parentShape'],
   ),
   WaitResource: responseObject(
     {

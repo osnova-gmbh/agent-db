@@ -77,8 +77,7 @@ describe('M1 admin HTTP', () => {
 
   function platformHeaders(idempotencyKey: string): Record<string, string> {
     return {
-      'x-agentdb-issuer': 'agentdb.local',
-      'x-agentdb-subject': 'platform-admin',
+      authorization: 'Bearer platform-admin',
       'x-agentdb-correlation-id': randomUUID(),
       'idempotency-key': idempotencyKey,
     };

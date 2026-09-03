@@ -56,4 +56,4 @@ pnpm check:roles
 4. Restart the affected process after dependencies are healthy.
 5. Confirm metrics export and structured logs resume without sentinel secrets or artifact bodies.
 
-Packaged `agentdb api`, `agentdb coordinator`, and Compose one-shot startup are planned for Sprint 014; until those ship, use the current service entry points and repository scripts above.
+Packaged `agentdb api`, `agentdb coordinator`, and Compose one-shot startup are supported. Follow `install.md` and `operations-lifecycle.md` for startup and shutdown procedures.

@@ -64,6 +64,20 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     },
     ['generation', 'lifecycle'],
   ),
+  CreateCheckpointRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      payload: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
+        },
+        required: ['format'],
+      },
+    },
+    ['generation', 'payload'],
+  ),
   QueryAccepted: responseObject(
     {
       runId: AGENTDB_ID,
@@ -167,6 +181,14 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       sha256: SHA256_SCHEMA,
     },
     ['executionId', 'artifactId', 'sha256'],
+  ),
+  CheckpointResource: responseObject(
+    {
+      checkpointId: AGENTDB_ID,
+      executionId: AGENTDB_ID,
+      format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
+    },
+    ['checkpointId', 'executionId', 'format'],
   ),
   EventPage: responseObject(
     {

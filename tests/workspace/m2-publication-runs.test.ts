@@ -385,8 +385,10 @@ describe('M2 publication, query, run, and worker claim', () => {
     const attemptId = String(winner.body['attemptId']);
     const generation = Number(winner.body['generation']);
     const winnerToken = String(winner.body['token']);
+    const winnerSubject = c1.status === 201 ? 'worker-1' : 'worker-2';
+    const replacementSubject = c1.status === 201 ? 'worker-2' : 'worker-1';
     const staleWorker = c1.status === 201 ? w2 : w1;
-    const winnerAttempt = (key: string) => attemptWorkerHeaders(winnerToken, key);
+    const winnerAttempt = (key: string) => attemptWorkerHeaders(winnerToken, key, winnerSubject);
     expect(
       (
         await post(
@@ -420,7 +422,7 @@ describe('M2 publication, query, run, and worker claim', () => {
     const newAttempt = String(replacement.body['attemptId']);
     const newGen = Number(replacement.body['generation']);
     const newToken = String(replacement.body['token']);
-    const currentAttempt = (key: string) => attemptWorkerHeaders(newToken, key);
+    const currentAttempt = (key: string) => attemptWorkerHeaders(newToken, key, replacementSubject);
     expect(
       (
         await post(

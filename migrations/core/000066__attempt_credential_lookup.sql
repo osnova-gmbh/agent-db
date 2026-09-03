@@ -40,14 +40,7 @@ BEGIN
    WHERE work_attempts.attempt_id = v_attempt_id;
   IF v_attempt.attempt_id IS NULL
      OR v_attempt.worker_principal_id IS DISTINCT FROM p_worker_principal_id
-     OR v_attempt.lifecycle <> 'active'
-     OR v_attempt.token_hash IS DISTINCT FROM v_token
-     OR NOT EXISTS (
-       SELECT 1 FROM core.work_items w
-        WHERE w.tenant_id = v_attempt.tenant_id
-          AND w.work_item_id = v_attempt.work_item_id
-          AND w.current_attempt_id = v_attempt_id
-     ) THEN
+     OR v_attempt.token_hash IS DISTINCT FROM v_token THEN
     PERFORM core.fail_closed('authentication_required', 'attempt credential');
   END IF;
   attempt_id := v_attempt_id;

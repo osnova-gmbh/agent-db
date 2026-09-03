@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 
 export const EXEC_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 export const MANIFEST_SHA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -28,12 +28,13 @@ export function tenantHeaders(
 
 export function workerHeaders(
   _issuer: string,
-  _subject: string,
+  subject: string,
   key: string,
   attemptToken?: string,
 ): Record<string, string> {
+  const credential = subject === 'worker-2' ? 'worker-secret-2' : 'worker-secret';
   const headers: Record<string, string> = {
-    authorization: `Bearer ${process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret'}`,
+    authorization: `Bearer ${credential}`,
     'x-agentdb-correlation-id': randomUUID(),
     'idempotency-key': key,
   };
@@ -43,8 +44,32 @@ export function workerHeaders(
   return headers;
 }
 
-export function attemptWorkerHeaders(attemptToken: string, key: string): Record<string, string> {
-  return workerHeaders('', '', key, attemptToken);
+export function attemptWorkerHeaders(
+  attemptToken: string,
+  key: string,
+  subject = 'worker-1',
+): Record<string, string> {
+  return workerHeaders('', subject, key, attemptToken);
+}
+
+export function providerCallbackHeaders(body: unknown, key: string): Record<string, string> {
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const payload = Buffer.concat([
+    Buffer.from(timestamp, 'utf8'),
+    Buffer.from(JSON.stringify(body), 'utf8'),
+  ]);
+  const signature = createHmac(
+    'sha256',
+    process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
+  )
+    .update(payload)
+    .digest('hex');
+  return {
+    'x-agentdb-signature': signature,
+    'x-agentdb-timestamp': timestamp,
+    'x-agentdb-correlation-id': randomUUID(),
+    'idempotency-key': key,
+  };
 }
 
 export async function httpJson(

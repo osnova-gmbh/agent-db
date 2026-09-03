@@ -48,6 +48,7 @@ describe('M3 waits, resume, and replacement', () => {
       { generation: claim.body['generation'] },
       stack.workerAttempt(attemptToken, 'm3-22-exec'),
     );
+    expect(exec.status, JSON.stringify(exec.body)).toBe(201);
     const checkpoint = await stack.post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
       { generation: claim.body['generation'], payload: { format: 'agentdb.checkpoint.v1' } },
@@ -109,7 +110,7 @@ describe('M3 waits, resume, and replacement', () => {
     const nextExec = await stack.post(
       `/v1/worker/attempts/${String(next.body['attemptId'])}/executions`,
       { generation: next.body['generation'] },
-      stack.workerAttempt(nextToken, 'm3-22-rexec'),
+      stack.workerAttempt(nextToken, 'm3-22-rexec', 'worker-2'),
     );
     expect(nextExec.status).toBe(201);
     expect(nextExec.body['checkpointId']).toBeTruthy();

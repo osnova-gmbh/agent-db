@@ -1,5 +1,4 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { composePaths, dockerBin, readComposeEnv, runCommand, composeQuery } from './compose.mjs';
 
 export async function backupPostgres(options = {}) {

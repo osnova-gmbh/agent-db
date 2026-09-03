@@ -16,13 +16,16 @@ export type AttemptResource = { attemptId: string; generation?: number; lifecycl
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type CancelRunRequest = { expectedVersion: number };
 export type CaseResource = { caseId: string; title: string; lifecycle: 'open' | 'waiting' | 'completed' | 'cancelled'; completionPolicyVersion?: number; outcome?: string; priorOutcome?: string; version: number };
+export type CheckpointResource = { checkpointId: string; executionId: string; format: 'agentdb.checkpoint.v1' };
 export type ClaimResource = { attemptId: string; generation: number; token: string; dispatchId: string; runId: string; tenantDerived?: boolean };
 export type ClaimWorkRequest = { dispatchId?: string };
+export type CompensateActionRequest = { expectedVersion: number; inputSha256: string };
 export type CompleteAttemptRequest = { generation: number; resultSha256: string };
 export type ContextItemResource = { itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256: string; byteLength: number; classificationRegistryVersion?: number };
 export type ContextManifestResource = { manifestId: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion?: number; itemCount: number; byteLength: number; items?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; position: number }> };
 export type ContextSnapshot = { snapshotId: string; manifestId: string; sha256: string; byteLength: number; canonicalUtf8?: string; itemVersions?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; sha256: string }> };
 export type CreateCaseRequest = { title: string };
+export type CreateCheckpointRequest = { generation: number; payload: { format: 'agentdb.checkpoint.v1' } };
 export type CreateContextItemRequest = { authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; provenance: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; slot?: string; content?: string; artifactId?: string; itemId?: string };
 export type CreateContextManifestRequest = { caseId?: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; budgetBytes?: number; budgetItems?: number; budgetTokens?: number; itemIds?: ReadonlyArray<string> };
 export type CreateDefinitionRequest = { publisherId: string; stableKey: string; displayName: string };
@@ -62,6 +65,7 @@ export type ReadyResponse = { status: 'ready' | 'unavailable'; dispatchFrozen: b
 export type RecoveryResource = { mode: 'active' | 'freeze' };
 export type RequestAttentionRequest = { reason: string };
 export type ResolvePrincipalRequest = { issuer: string; subject: string; kind: 'user' | 'agent' | 'service'; displayName: string };
+export type ResumedTaskResource = { taskId: string; workItemId: string; dispatchId: string; checkpointId: string; parentShape: 'task'; manifestId?: string; snapshotId?: string; contextSha256?: string };
 export type RunGrantResource = { grantId: string; principalId?: string; permissions?: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'>; revoked?: boolean };
 export type RunResource = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; version: number; installationId?: string; versionId?: string };
 export type RunResult = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; resultArtifactId: string; sha256: string };
@@ -71,7 +75,7 @@ export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open'
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000066__attempt_credential_lookup'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000067__coordinator_scheduler_commands'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerAttemptRequest = { generation: number };
 export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
@@ -346,6 +350,10 @@ export class AgentDbClient {
     return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/executions`, input, 'attempt', options);
   }
 
+  async createCheckpoint(input: CreateCheckpointRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<CheckpointResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/checkpoints`, input, 'attempt', options);
+  }
+
   async recordEvidence(input: EvidenceRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<EvidenceResource> {
     return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/evidence`, input, 'attempt', options);
   }
@@ -407,24 +415,28 @@ export class AgentDbClient {
     return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/dependencies`, input, 'client', options);
   }
 
+  async resumeTask(path: { taskId: string }, options?: AgentDbRequestOptions): Promise<ResumedTaskResource> {
+    return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/resume`, undefined, 'client', options);
+  }
+
   async createWait(input: CreateWaitRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
     return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/waits`, input, 'client', options);
   }
 
-  async satisfyWait(input: ExpectedVersionRequest, path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
-    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/satisfy`, input, 'client', options);
+  async satisfyWait(path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
+    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/satisfy`, undefined, 'client', options);
   }
 
-  async cancelWait(input: ExpectedVersionRequest, path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
-    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/cancel`, input, 'client', options);
+  async cancelWait(path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
+    return this.request('POST', `/v1/waits/${encodeURIComponent(path.waitId)}/cancel`, undefined, 'client', options);
   }
 
   async requestAttention(input: RequestAttentionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
     return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/attention`, input, 'client', options);
   }
 
-  async resolveAttention(input: ExpectedVersionRequest, path: { attentionId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
-    return this.request('POST', `/v1/attention/${encodeURIComponent(path.attentionId)}/resolve`, input, 'client', options);
+  async resolveAttention(path: { attentionId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
+    return this.request('POST', `/v1/attention/${encodeURIComponent(path.attentionId)}/resolve`, undefined, 'client', options);
   }
 
   async allocateArtifactUpload(input: AllocateArtifactUploadRequest, options?: AgentDbRequestOptions): Promise<UploadResource> {
@@ -483,7 +495,7 @@ export class AgentDbClient {
     return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/request-reconciliation`, input, 'client', options);
   }
 
-  async compensateAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+  async compensateAction(input: CompensateActionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
     return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/compensate`, input, 'client', options);
   }
 

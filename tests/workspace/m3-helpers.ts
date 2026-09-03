@@ -68,7 +68,7 @@ export async function startM3Stack(options: {
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
-  workerAttempt: (attemptToken: string, key: string) => Record<string, string>;
+  workerAttempt: (attemptToken: string, key: string, subject?: string) => Record<string, string>;
   stop: () => Promise<void>;
   publishPending: () => Promise<number>;
   reconcileQueue: () => Promise<number>;
@@ -195,7 +195,8 @@ export async function startM3Stack(options: {
     ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
     bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
     worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
-    workerAttempt: (attemptToken, key) => attemptWorkerHeaders(String(attemptToken), key),
+    workerAttempt: (attemptToken, key, subject) =>
+      attemptWorkerHeaders(String(attemptToken), key, subject),
     publishPending: () => coordinator.publishPending(),
     reconcileQueue: () => coordinator.reconcileQueue(),
     tenantCommand: (principalId, tenantId, name, input) =>

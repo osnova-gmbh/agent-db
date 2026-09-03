@@ -97,8 +97,8 @@ describe('local and CI version contract', () => {
     );
     expect(workflow).toMatch(/node-version: ['"]22['"]/);
     expect(workflow).toContain('pnpm check:versions');
-    expect(workflow.match(/node-version: ['"]22['"]/g)).toHaveLength(5);
-    expect(workflow.match(/version: 10\.28\.0/g)).toHaveLength(5);
-    expect(workflow.match(/pnpm install --frozen-lockfile/g)).toHaveLength(5);
+    expect(workflow.match(/node-version: ['"]22['"]/g)).toHaveLength(6);
+    expect(workflow.match(/version: 10\.28\.0/g)).toHaveLength(6);
+    expect(workflow.match(/pnpm install --frozen-lockfile/g)).toHaveLength(6);
   });
 });

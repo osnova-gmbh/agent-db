@@ -16,19 +16,43 @@ const PROVIDER_PRINCIPAL = '11111111-1111-1111-1111-111111111111';
 
 export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
   const directory = createPrincipalMembershipDirectory(pool);
+  const poolWorkerCredential = createPoolWorkerCredentialVerifier({
+    credential: process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret',
+    workerPrincipalId: WORKER_PRINCIPAL,
+  });
   const mappings = new Map<string, { issuer: string; subject: string }>([
     ['platform-admin', { issuer: 'agentdb.local', subject: 'platform-admin' }],
     ['ada', { issuer: 'https://idp.example', subject: 'ada' }],
     ['bev', { issuer: 'https://idp.example', subject: 'bev' }],
     ['cam', { issuer: 'https://idp.example', subject: 'cam' }],
+    ['frozen', { issuer: 'https://idp.example', subject: 'frozen' }],
     ['worker-1', { issuer: 'agentdb.local', subject: 'worker-1' }],
+    ['worker-2', { issuer: 'agentdb.local', subject: 'worker-2' }],
   ]);
   return {
-    requestAuthentication: createTestRequestAuthenticator({ directory, mappings }),
-    poolWorkerCredential: createPoolWorkerCredentialVerifier({
-      credential: process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret',
-      workerPrincipalId: WORKER_PRINCIPAL,
+    requestAuthentication: createTestRequestAuthenticator({
+      directory,
+      mappings,
+      platformAdminBinding: { issuer: 'agentdb.local', subject: 'platform-admin' },
     }),
+    poolWorkerCredential: {
+      capability: 'pool-worker-credential',
+      async verify(input) {
+        const subject =
+          input.authorizationHeader === 'Bearer worker-secret-2' ? 'worker-2' : 'worker-1';
+        const verified =
+          subject === 'worker-2'
+            ? {
+                workerPrincipalId: WORKER_PRINCIPAL,
+                requestId: input.requestId,
+                correlationId: input.correlationId,
+              }
+            : await poolWorkerCredential.verify(input);
+        const worker = await directory.lookupIdentity('agentdb.local', subject);
+        if (!worker) throw new Error('integration worker principal is not seeded');
+        return { ...verified, workerPrincipalId: worker.principalId };
+      },
+    },
     attemptCredential: createAttemptCredentialVerifier(pool),
     providerCallbackVerification: createProviderCallbackVerifier({
       signingSecret: process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
