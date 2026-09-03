@@ -1,6 +1,6 @@
 export type AgentDbId = string;
 export type IsoTimestamp = string;
-export type RequestScope = 'platform' | 'tenant';
+export type RequestScope = 'platform' | 'tenant' | 'worker';
 
 export interface RequestIdentity {
   scope: RequestScope;

@@ -13,6 +13,7 @@ import {
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
+import { publishPendingOutbox } from './publish.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -25,13 +26,38 @@ export interface CoordinatorFactoryOptions {
 }
 export interface Coordinator {
   readonly kind: 'agentdb-coordinator';
-  readonly running: false;
+  running: boolean;
+  publishPending(): Promise<number>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
 }
-/** Reusable coordinator factory placeholder; scheduling arrives in later tickets. */
-export function createCoordinator(_options: CoordinatorFactoryOptions): Coordinator {
-  void _options;
-  return Object.freeze({ kind: 'agentdb-coordinator', running: false });
+
+export function createCoordinator(options: CoordinatorFactoryOptions): Coordinator {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const coordinator: Coordinator = {
+    kind: 'agentdb-coordinator',
+    running: false,
+    publishPending: () => publishPendingOutbox(options.commands, options.queue),
+    async start() {
+      try {
+        await options.queue.start();
+        coordinator.running = true;
+        timer = setInterval(() => {
+          void publishPendingOutbox(options.commands, options.queue).catch(() => undefined);
+        }, 1000);
+      } catch (error) {
+        throw new Error(error instanceof Error ? error.message : 'coordinator start failed');
+      }
+    },
+    async stop() {
+      if (timer) clearInterval(timer);
+      coordinator.running = false;
+    },
+  };
+  return coordinator;
 }
+
+export { publishPendingOutbox } from './publish.js';
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(

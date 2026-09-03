@@ -22,6 +22,7 @@ export interface ApiQueuePort {
 export interface CoordinatorQueuePort {
   readonly capability: 'coordinator-queue';
   start(): Promise<void>;
+  publish(job: { queue: string; jobId: string; payload: unknown }): Promise<void>;
   schedule(queue: string, at: string): Promise<void>;
   redrive(jobId: string): Promise<void>;
   reconcile(): Promise<void>;

@@ -1,0 +1,35 @@
+import { isErrorCode } from '@agentdb/contracts';
+
+export class HttpCommandError extends Error {
+  readonly code: string;
+  constructor(code: string, message?: string) {
+    super(message ?? code);
+    this.code = code;
+  }
+}
+
+export function errorBody(code: string, correlationId: string): Record<string, unknown> {
+  return {
+    code: isErrorCode(code) ? code : 'validation_failed',
+    message: 'request failed',
+    correlationId,
+    retryable: false,
+    details: {},
+  };
+}
+
+export function statusFor(code: string): number {
+  if (code === 'authentication_required') return 401;
+  if (code === 'permission_denied' || code === 'tenant_scope_violation') return 403;
+  if (code === 'not_found' || code === 'route_not_found') return 404;
+  if (
+    code === 'version_conflict' ||
+    code === 'idempotency_conflict' ||
+    code === 'invalid_transition' ||
+    code === 'stale_attempt' ||
+    code === 'ambiguous_route'
+  ) {
+    return 409;
+  }
+  return 400;
+}

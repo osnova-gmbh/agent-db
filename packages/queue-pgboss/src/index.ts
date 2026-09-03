@@ -1,10 +1,3 @@
-import type { ApiQueuePort, CoordinatorQueuePort } from '@agentdb/application';
-export interface PgBossAdapterFactories {
-  createApiQueue(): ApiQueuePort;
-  createCoordinatorQueue(): CoordinatorQueuePort;
-}
-export function definePgBossAdapterFactories(
-  factories: PgBossAdapterFactories,
-): PgBossAdapterFactories {
-  return factories;
-}
+export type { PgBossAdapterFactories, PgBossConnection } from './types.js';
+export { definePgBossAdapterFactories } from './types.js';
+export { createPgBossAdapters } from './internal/adapter.js';
