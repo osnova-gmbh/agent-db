@@ -2,23 +2,30 @@ import { isErrorCode } from '@agentdb/contracts';
 
 export class HttpCommandError extends Error {
   readonly code: string;
-  constructor(code: string, message?: string) {
+  readonly status: number | undefined;
+  constructor(code: string, message?: string, status?: number) {
     super(message ?? code);
     this.code = code;
+    this.status = status;
   }
 }
 
-export function errorBody(code: string, correlationId: string): Record<string, unknown> {
+export function errorBody(
+  code: string,
+  correlationId: string,
+  retryable = false,
+): Record<string, unknown> {
   return {
     code: isErrorCode(code) ? code : 'validation_failed',
     message: 'request failed',
     correlationId,
-    retryable: false,
+    retryable,
     details: {},
   };
 }
 
-export function statusFor(code: string): number {
+export function statusFor(code: string, status?: number): number {
+  if (status) return status;
   if (code === 'authentication_required') return 401;
   if (code === 'permission_denied' || code === 'tenant_scope_violation') return 403;
   if (code === 'not_found' || code === 'route_not_found') return 404;

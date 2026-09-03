@@ -18,6 +18,7 @@ export default defineConfig({
       'tests/workspace/static-gates.test.ts',
       'tests/workspace/verify-worktree.test.ts',
       'tests/workspace/workspace-layout.test.ts',
+      'tests/workspace/m5-metrics.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,

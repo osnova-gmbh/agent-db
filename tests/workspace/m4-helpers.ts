@@ -44,6 +44,12 @@ export async function startM4Stack(options: {
   const stack = await startM3Stack({
     ...options,
     artifacts: createApiTransfer(store),
+    telemetry: {
+      capability: 'redacted-telemetry',
+      record: (name, attributes) => {
+        telemetry.push({ name, attributes: { ...attributes } });
+      },
+    },
   });
   const originalStop = stack.stop;
   await stack.ownerQuery(

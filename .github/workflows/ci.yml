@@ -1,3 +1,5 @@
+# Clean CI checkout is the pnpm verify:pristine precondition. Do not run
+# verify during ordinary suite jobs; it must not dirty the worktree.
 name: ci
 
 on:
@@ -46,6 +48,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:roles
+      - run: pnpm check:generated-contracts
       - run: pnpm test:contract
 
   architecture:

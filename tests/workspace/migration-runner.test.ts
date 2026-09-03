@@ -157,6 +157,9 @@ describe('core migration runner', () => {
         '000059__action_dispatch_commands',
         '000060__m4_resume_and_recovery',
         '000061__m4_schema_version',
+        '000062__m5_recovery_and_schema_version',
+        '000063__m5_unfreeze_and_reconcile',
+        '000064__m5_schema_version',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -174,12 +177,12 @@ describe('core migration runner', () => {
         { paths, env },
       );
       for (const expected of [
-        'api=0.0.0',
-        'openapi=0.0.0',
-        'product=0.0.0',
+        'api=0.1.0',
+        'openapi=b5e9d1c310a53c7ecc891539a12c1e9581bc8d83d994ac538f18e3cb45c70b03',
+        'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000061__m4_schema_version',
-        'sdk=0.0.0',
+        'schema=000064__m5_schema_version',
+        'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

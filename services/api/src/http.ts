@@ -1,9 +1,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import type { ApiArtifactTransferPort, ApiRequestUnitOfWorkPort } from '@agentdb/application';
+import type {
+  ApiArtifactTransferPort,
+  ApiRequestUnitOfWorkPort,
+  TelemetryPort,
+} from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/contracts';
+import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
+import { isFrozenDispatchPath } from './freeze.js';
 
 export { HttpCommandError } from './errors.js';
 
@@ -52,6 +58,8 @@ export function createAdminHttpServer(options: {
   port: number;
   host?: string;
   artifacts?: ApiArtifactTransferPort;
+  telemetry?: TelemetryPort;
+  readiness?: () => Promise<{ dispatchFrozen: boolean }>;
 }): AdminHttpServer {
   const host = options.host ?? '127.0.0.1';
   const serverImpl = createServer((request, response) => {
@@ -90,6 +98,7 @@ export function createAdminHttpServer(options: {
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const started = Date.now();
     const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
     try {
       const url = new URL(request.url ?? '/', 'http://api.local');
@@ -98,12 +107,36 @@ export function createAdminHttpServer(options: {
         sendJson(response, 404, errorBody('route_not_found', correlationId));
         return;
       }
+      if (method === 'GET' && (url.pathname === '/health' || url.pathname === '/version')) {
+        sendJson(
+          response,
+          200,
+          url.pathname === '/health'
+            ? { status: 'alive', service: 'api' }
+            : RELEASE_MANIFEST.components,
+        );
+        return;
+      }
+      if (method === 'GET' && url.pathname === '/ready') {
+        const frozen = options.readiness ? await options.readiness() : { dispatchFrozen: false };
+        sendJson(response, 200, { status: 'ready', dispatchFrozen: frozen.dispatchFrozen });
+        return;
+      }
       const identity = await authenticate(request, url.pathname);
       const idempotencyKey = header(request, 'idempotency-key');
       const body = method === 'POST' ? await readBody(request) : {};
-      const result = await options.unitOfWork.run(identity, async (scope) =>
-        dispatchHttp(method, url.pathname, identity, idempotencyKey, body, scope),
-      );
+      const result = await options.unitOfWork.run(identity, async (scope) => {
+        if (isFrozenDispatchPath(url.pathname)) {
+          const status = (await scope.queries.execute({
+            name: 'recovery.status',
+            input: {},
+          })) as { dispatchFrozen?: boolean };
+          if (status.dispatchFrozen) {
+            throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
+          }
+        }
+        return dispatchHttp(method, url.pathname, identity, idempotencyKey, body, scope);
+      });
       if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(url.pathname)) {
         const record = result.body as Record<string, unknown>;
         const handle = typeof record['handle'] === 'string' ? record['handle'] : '';
@@ -116,18 +149,36 @@ export function createAdminHttpServer(options: {
             content: bytes.toString('utf8'),
             sha256: record['sha256'],
           });
+          options.telemetry?.record('api.latency_ms', {
+            path: url.pathname,
+            status: 200,
+            value: Date.now() - started,
+          });
           return;
         }
       }
       sendJson(response, result.status, result.body);
+      options.telemetry?.record('api.latency_ms', {
+        path: url.pathname,
+        status: result.status,
+        value: Date.now() - started,
+      });
     } catch (error) {
+      const detail = (error as { detail?: string }).detail;
+      const httpError = error instanceof HttpCommandError ? error : undefined;
       const code =
-        error instanceof HttpCommandError
-          ? error.code
-          : error instanceof Error
-            ? error.message
-            : 'validation_failed';
-      sendJson(response, statusFor(code), errorBody(code, correlationId));
+        httpError?.code ?? (error instanceof Error ? error.message : 'validation_failed');
+      const frozen = httpError?.status === 503 || detail === 'recovery freeze';
+      const status = statusFor(code, frozen ? 503 : httpError?.status);
+      sendJson(response, status, errorBody(code, correlationId, status === 503));
+      options.telemetry?.record(
+        status === 401 || status === 403 ? 'api.authorization_denied' : 'api.errors',
+        {
+          path: 'request',
+          status,
+          code,
+        },
+      );
     }
   }
 

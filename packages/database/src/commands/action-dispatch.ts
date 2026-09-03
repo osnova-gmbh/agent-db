@@ -1,3 +1,4 @@
+import { recordActionDisposition } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export async function claimActionDispatch(
@@ -58,5 +59,6 @@ export async function recordActionReconciliation(
     `SELECT core.cmd_record_action_reconciliation($1::uuid, $2::uuid, $3, $4)`,
     [input.actionId, input.attemptId, input.generation, input.outcome],
   );
+  await recordActionDisposition(client, input.actionId, input.outcome);
   return row?.cmd_record_action_reconciliation ?? {};
 }
