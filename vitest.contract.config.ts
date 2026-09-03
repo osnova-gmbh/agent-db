@@ -7,6 +7,7 @@ export default defineConfig({
       'tests/workspace/m1-contracts.test.ts',
       'tests/workspace/m2-contracts.test.ts',
       'tests/workspace/m3-contracts.test.ts',
+      'tests/workspace/m4-contracts.test.ts',
       'tests/workspace/migration-input.test.ts',
       'tests/workspace/role-contract.test.ts',
       'tests/workspace/security-audit.test.ts',

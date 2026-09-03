@@ -144,6 +144,19 @@ describe('core migration runner', () => {
         '000046__query_and_claim_m3',
         '000047__claim_execution_m3',
         '000048__m3_schema_version',
+        '000049__classification_and_types',
+        '000050__artifact_uploads',
+        '000051__context',
+        '000052__actions',
+        '000053__m4_events_and_rls',
+        '000054__m4_helpers',
+        '000055__artifact_commands',
+        '000056__context_commands',
+        '000057__action_prepare_commands',
+        '000058__action_lifecycle_commands',
+        '000059__action_dispatch_commands',
+        '000060__m4_resume_and_recovery',
+        '000061__m4_schema_version',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -165,7 +178,7 @@ describe('core migration runner', () => {
         'openapi=0.0.0',
         'product=0.0.0',
         'queue=12.27.0/37',
-        'schema=000048__m3_schema_version',
+        'schema=000061__m4_schema_version',
         'sdk=0.0.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

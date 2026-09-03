@@ -28,9 +28,11 @@ export function statusFor(code: string): number {
     code === 'invalid_transition' ||
     code === 'stale_attempt' ||
     code === 'ambiguous_route' ||
-    code === 'completion_requirements_unmet'
+    code === 'completion_requirements_unmet' ||
+    code === 'action_reconciliation_required'
   ) {
     return 409;
   }
+  if (code === 'capability_not_installed' || code === 'approval_required') return 403;
   return 400;
 }

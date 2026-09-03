@@ -71,6 +71,22 @@ export {
   type GrantRunAccessRequest,
   type WorkerAttemptRequest,
 } from './query-run.js';
+export {
+  parseAllocateArtifactUploadRequest,
+  parseCreateContextItemRequest,
+  parseCreateContextManifestRequest,
+  parseFinalizeArtifactUploadRequest,
+  parsePrepareActionRequest,
+  parseProviderCallbackRequest,
+  parseWorkerPrepareActionRequest,
+  type AllocateArtifactUploadRequest,
+  type CreateContextItemRequest,
+  type CreateContextManifestRequest,
+  type FinalizeArtifactUploadRequest,
+  type PrepareActionRequest,
+  type ProviderCallbackRequest,
+  type WorkerPrepareActionRequest,
+} from './context-actions.js';
 export { GOLDEN_EVENT_RECORD, GOLDEN_STREAM_ID, GOLDEN_STREAM_POSITION } from './event-fixtures.js';
 export {
   EVENT_CANONICALIZATION,

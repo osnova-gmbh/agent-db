@@ -40,6 +40,7 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
           unitOfWork: options.unitOfWork,
           directory: options.directory,
           port: options.adminPort,
+          artifacts: options.artifacts,
         })
       : undefined;
   return Object.freeze({

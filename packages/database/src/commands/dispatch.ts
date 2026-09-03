@@ -7,6 +7,7 @@ import { getRun, getRunEvents, getRunResult } from './query-run.js';
 import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
+import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
@@ -122,7 +123,8 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
         default: {
           const handled =
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
-            dispatchM3Command(client, command.name, input, idempotencyKey, hash);
+            dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
+            dispatchM4Command(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
@@ -161,6 +163,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'runs.result') return getRunResult(client, text(input, 'runId'));
       if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
       if (query.name === 'cases.timeline') return getCaseTimeline(client, text(input, 'caseId'));
+      const m4 = await dispatchM4Query(client, query.name, input);
+      if (m4) return m4;
       throw new Error('route_not_found');
     },
   };
