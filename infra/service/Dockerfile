@@ -4,13 +4,13 @@
 FROM node@sha256:0d130e2ee18e88e1561375276daced6bff032539200173f2daf48c2e33f38ff5 AS build
 WORKDIR /src
 RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
 COPY packages packages
 COPY services services
 COPY migrations migrations
 COPY docs/release-manifest.json docs/release-manifest.json
 RUN pnpm install --frozen-lockfile
-RUN pnpm build
+RUN pnpm --filter @agentdb/agentdb... build
 
 FROM node@sha256:0d130e2ee18e88e1561375276daced6bff032539200173f2daf48c2e33f38ff5 AS runtime
 RUN useradd --system --uid 10001 --gid node --home-dir /app agentdb

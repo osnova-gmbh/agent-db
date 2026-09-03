@@ -25,3 +25,8 @@ UPDATE core.component_versions
    SET version = '000065__authentication_context_lookup',
        recorded_at = now()
  WHERE component = 'schema';
+
+UPDATE core.component_versions
+   SET version = '69259d69986a7dfd7057ab90e4e4d5d94b0aeaffcb3e4958997432d853bdf308',
+       recorded_at = now()
+ WHERE component = 'openapi';

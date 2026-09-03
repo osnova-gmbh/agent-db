@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   COMPONENT_KEYS,
@@ -28,17 +29,18 @@ async function expectDenied(client, sql) {
   throw new Error(`unexpected success for ${sql}`);
 }
 
-async function seedTenant(apiBaseUrl) {
-  if (seeded) return;
+async function createTenantMembership(apiBaseUrl, subject) {
   const headers = {
     authorization: 'Bearer platform-admin',
     'content-type': 'application/json',
-    'idempotency-key': randomUUID(),
   };
   const tenant = await fetch(`${apiBaseUrl}/v1/admin/tenants`, {
     method: 'POST',
-    headers,
-    body: JSON.stringify({ slug: `gate014-${randomUUID().slice(0, 8)}`, displayName: 'Gate 014' }),
+    headers: { ...headers, 'idempotency-key': randomUUID() },
+    body: JSON.stringify({
+      slug: `gate014-${subject}-${randomUUID().slice(0, 8)}`,
+      displayName: `Gate 014 ${subject}`,
+    }),
   });
   if (!tenant.ok) throw new Error(`tenant create failed: ${tenant.status}`);
   const tenantBody = await tenant.json();
@@ -53,9 +55,9 @@ async function seedTenant(apiBaseUrl) {
     headers: { ...headers, 'idempotency-key': randomUUID() },
     body: JSON.stringify({
       issuer: 'https://idp.example',
-      subject: 'ada',
+      subject,
       kind: 'user',
-      displayName: 'Ada',
+      displayName: subject,
     }),
   });
   if (!principal.ok) throw new Error(`principal resolve failed: ${principal.status}`);
@@ -70,6 +72,12 @@ async function seedTenant(apiBaseUrl) {
     }),
   });
   if (!membership.ok) throw new Error(`membership create failed: ${membership.status}`);
+}
+
+async function seedTenant(apiBaseUrl) {
+  if (seeded) return;
+  await createTenantMembership(apiBaseUrl, 'ada');
+  await createTenantMembership(apiBaseUrl, 'bev');
   seeded = true;
 }
 
@@ -95,10 +103,6 @@ const checks = {
       throw new Error(`missing bearer was not rejected (${unauthenticated.status})`);
     }
     await seedTenant(base);
-    const ok = await fetch(`${base}/v1/admin/tenants`, {
-      headers: { authorization: 'Bearer platform-admin' },
-    });
-    if (!ok.ok) throw new Error(`valid test bearer failed (${ok.status})`);
   },
   async 'runtime-ddl-denial'(env) {
     const host = env.AGENTDB_PG_HOST ?? '127.0.0.1';
@@ -111,6 +115,7 @@ const checks = {
       user: 'agentdb_api',
       password: env.AGENTDB_PASSWORD_agentdb_api,
     });
+    let componentRows;
     await apiCore.connect();
     try {
       await expectDenied(apiCore, 'CREATE TABLE core.gate014_probe(id int)');
@@ -118,6 +123,11 @@ const checks = {
         apiCore,
         "INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES (gen_random_uuid(), 'x', 'x')",
       );
+      componentRows = (
+        await apiCore.query(
+          'SELECT component, version FROM core.component_versions ORDER BY component',
+        )
+      ).rows;
     } finally {
       await apiCore.end();
     }
@@ -132,21 +142,17 @@ const checks = {
     });
     await health.connect();
     try {
-      const entries = await Promise.all(
-        Object.entries(SECURITY_SNAPSHOT_QUERIES).map(async ([name, sql]) => [
-          name,
-          (await health.query(sql)).rows,
-        ]),
-      );
+      const entries = [];
+      for (const [name, sql] of Object.entries(SECURITY_SNAPSHOT_QUERIES)) {
+        entries.push([name, (await health.query(sql)).rows]);
+      }
       assertSecurityInvariants(normalizeSecuritySnapshot(Object.fromEntries(entries)));
-      const rows = (
-        await health.query(
-          'SELECT component, version FROM core.component_versions ORDER BY component',
-        )
-      ).rows;
-      const compatibility = evaluateComponentCompatibility(RELEASE_MANIFEST.components, rows);
+      const compatibility = evaluateComponentCompatibility(
+        RELEASE_MANIFEST.components,
+        componentRows,
+      );
       if (!compatibility.compatible) throw new Error('six compatibility surfaces failed');
-      if (rows.length !== COMPONENT_KEYS.length)
+      if (componentRows.length !== COMPONENT_KEYS.length)
         throw new Error('component surface count mismatch');
     } finally {
       await health.end();
@@ -178,7 +184,7 @@ const checks = {
       headers: { authorization: 'Bearer ada', 'content-type': 'application/octet-stream' },
       body,
     });
-    if (!put.ok) throw new Error(`upload put failed (${put.status})`);
+    if (!put.ok) throw new Error(`upload put failed (${put.status}): ${await put.text()}`);
     const fin = await fetch(`${base}/v1/artifact-uploads/${allocBody.uploadId}/finalize`, {
       method: 'POST',
       headers: {
@@ -232,6 +238,5 @@ export async function main(env = process.env) {
 
 const isMain =
   Boolean(process.argv[1]) &&
-  new URL(import.meta.url).pathname.toLowerCase() ===
-    process.argv[1].replace(/\\/g, '/').toLowerCase();
+  fileURLToPath(import.meta.url).toLowerCase() === process.argv[1].toLowerCase();
 if (isMain) await main();

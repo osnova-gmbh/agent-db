@@ -69,10 +69,12 @@ export function createAdminHttpServer(options: {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const started = Date.now();
     const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
+    let requestPath = 'request';
     try {
       const url = new URL(request.url ?? '/', 'http://api.local');
       const method = request.method ?? 'GET';
       const path = url.pathname;
+      requestPath = path;
       if (method === 'GET' && (path === '/health' || path === '/version')) {
         sendJson(
           response,
@@ -170,11 +172,29 @@ export function createAdminHttpServer(options: {
     } catch (error) {
       const detail = (error as { detail?: string }).detail;
       const httpError = error instanceof HttpCommandError ? error : undefined;
+      const errorCode =
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string'
+          ? error.code
+          : undefined;
       const code =
-        httpError?.code ?? (error instanceof Error ? error.message : 'validation_failed');
+        httpError?.code ??
+        errorCode ??
+        (error instanceof Error ? error.message : 'validation_failed');
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
       const status = statusFor(code, frozen ? 503 : httpError?.status);
       sendJson(response, status, errorBody(code, correlationId, status === 503));
+      options.logging?.({
+        service: 'api',
+        path: requestPath,
+        status,
+        durationMs: Date.now() - started,
+        correlationId,
+        outcome: 'failure',
+        errorCode: code,
+      });
       options.telemetry?.record(
         status === 401 || status === 403 ? 'api.authorization_denied' : 'api.errors',
         { path: 'request', status, code },

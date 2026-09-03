@@ -142,6 +142,7 @@ describe('M0 foundation live gate on PostgreSQL 17', () => {
         '000062__m5_recovery_and_schema_version',
         '000063__m5_unfreeze_and_reconcile',
         '000064__m5_schema_version',
+        '000065__authentication_context_lookup',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

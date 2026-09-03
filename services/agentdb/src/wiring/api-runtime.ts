@@ -42,10 +42,12 @@ function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
   const mappings = new Map<string, { issuer: string; subject: string }>();
   if (!raw) return mappings;
   for (const entry of raw.split(',')) {
-    const parts = entry.split(':');
-    const token = parts[0]?.trim();
-    const issuer = parts[1]?.trim();
-    const subject = parts[2]?.trim();
+    const firstSeparator = entry.indexOf(':');
+    const lastSeparator = entry.lastIndexOf(':');
+    if (firstSeparator <= 0 || lastSeparator <= firstSeparator) continue;
+    const token = entry.slice(0, firstSeparator).trim();
+    const issuer = entry.slice(firstSeparator + 1, lastSeparator).trim();
+    const subject = entry.slice(lastSeparator + 1).trim();
     if (token && issuer && subject) mappings.set(token, { issuer, subject });
   }
   return mappings;
@@ -121,6 +123,7 @@ export function buildApiRuntime(
         telemetry: { capability: 'redacted-telemetry', record: () => undefined },
         auth,
         adminPort: config.api.productPort,
+        host: readEnv(env, 'AGENTDB_API_HOST') ?? '0.0.0.0',
         logging: structuredLog,
         readiness: async () => {
           const ready = productionAuth.readiness();

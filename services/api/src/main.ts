@@ -50,16 +50,21 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
   };
   if (options.host) adminOptions.host = options.host;
   if (options.logging) {
-    adminOptions.logging = (record) =>
+    adminOptions.logging = (record) => {
+      const outcome = record['outcome'] === 'failure' ? 'failure' : 'success';
       options.logging!.log({
-        level: 'info',
-        message: 'request completed',
+        level: outcome === 'failure' ? 'warn' : 'info',
+        message: outcome === 'failure' ? 'request failed' : 'request completed',
         service: 'agentdb-api',
         operation: String(record['path'] ?? 'request'),
-        outcome: 'success',
+        outcome,
         correlationId: String(record['correlationId'] ?? ''),
         durationMs: Number(record['durationMs'] ?? 0),
+        ...(typeof record['errorCode'] === 'string'
+          ? { attributes: { errorCode: record['errorCode'] } }
+          : {}),
       });
+    };
   }
   if (options.readiness) adminOptions.readiness = options.readiness;
   const admin = createAdminHttpServer(adminOptions);

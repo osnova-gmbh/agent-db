@@ -72,9 +72,9 @@ export async function getArtifactUpload(
   const row = await queryOne<{
     handle: string;
     sha256: string | null;
-    byteLength: number | null;
+    byteLength: string | number | null;
     lifecycle: string;
-    expiresAt: string;
+    expiresAt: Date | string;
   }>(
     client,
     `SELECT handle,
@@ -86,7 +86,12 @@ export async function getArtifactUpload(
       WHERE upload_id = $1::uuid`,
     [uploadId],
   );
-  return row ?? {};
+  if (!row) return {};
+  return {
+    ...row,
+    byteLength: row.byteLength === null ? null : Number(row.byteLength),
+    expiresAt: row.expiresAt instanceof Date ? row.expiresAt.toISOString() : row.expiresAt,
+  };
 }
 
 export async function claimOrphanArtifacts(

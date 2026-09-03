@@ -52,8 +52,9 @@ describe('Sprint 014 gates A/B/E packaged smoke', () => {
         windowsHide: true,
       });
       let stdout = '';
+      let stderr = '';
       child.stdout.on('data', (chunk) => (stdout += chunk));
-      child.stderr.on('data', (chunk) => (stdout += chunk));
+      child.stderr.on('data', (chunk) => (stderr += chunk));
       const code = await new Promise<number | null>((resolve, reject) => {
         child.on('error', reject);
         child.on('close', resolve);
@@ -63,13 +64,32 @@ describe('Sprint 014 gates A/B/E packaged smoke', () => {
         .filter(Boolean)
         .map((line) => JSON.parse(line) as { gate?: string; status?: string });
       for (const gate of GATES) {
-        expect(lines.find((line) => line.gate === gate)?.status).toBe('PASS');
+        const status = lines.find((line) => line.gate === gate)?.status;
+        if (status !== 'PASS') {
+          throw new Error(`Gate ${gate} did not pass:\n${stdout}\n${stderr}`);
+        }
       }
-      expect(code).toBe(0);
+      expect(code, `${stdout}\n${stderr}`).toBe(0);
     } finally {
-      await runCompose(['down', '-v', '--remove-orphans'], false, env).catch(() => undefined);
-      await cleanupByLabels(env, owner).catch(() => undefined);
-      await rm(envFile, { force: true }).catch(() => undefined);
+      const cleanupErrors: unknown[] = [];
+      try {
+        await runCompose(['down', '-v', '--remove-orphans'], false, env);
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      try {
+        await cleanupByLabels(env, owner);
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      try {
+        await rm(envFile, { force: true });
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(cleanupErrors, 'Sprint 014 gate cleanup failed');
+      }
     }
   }, 900_000);
 });
