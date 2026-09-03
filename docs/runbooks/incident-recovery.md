@@ -40,7 +40,7 @@ See `backup-restore-freeze.md`. Recovery validation requires an isolated empty t
 - Release commit SHA and `docs/release-manifest.json` snapshot
 - Probe `/version` component rows
 - Gate report from `pnpm verify` (`.factory-tmp/gate-report.json`)
-- Backup artifact: PostgreSQL dump path and object-store directory
+- Backup artifact: PostgreSQL dump path and S3-compatible object-store manifest (bucket keys with size and SHA-256)
 - Whether disposable Docker resources remain (`agentdb.cleanup-permitted=true` labels)
 
 ## Limitations
