@@ -11,12 +11,11 @@ import { ensureS3Bucket } from '../packages/artifact-store/dist/index.js';
 import {
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
-  databaseHardenStatements,
   discoverCoreMigrations,
   normalizeSecuritySnapshot,
 } from '../packages/db-core/dist/index.js';
 import { queueOwnershipAndGrantStatements } from '../packages/queue-boundary/dist/install.js';
-import { composePaths, dockerBin, readComposeEnv, runCommand, composeQuery } from './compose.mjs';
+import { composePaths, dockerBin, readComposeEnv, runCommand } from './compose.mjs';
 
 async function execSql(sql, options = {}) {
   const paths = options.paths ?? composePaths(options.repoRoot);
@@ -52,18 +51,6 @@ async function execSql(sql, options = {}) {
     },
   );
 }
-
-const CORE_SCHEMA_HARDENING = [
-  'REVOKE ALL ON SCHEMA core FROM PUBLIC;',
-  `ALTER DEFAULT PRIVILEGES FOR ROLE agentdb_owner IN SCHEMA core
-  REVOKE ALL ON TABLES FROM PUBLIC;`,
-  `ALTER DEFAULT PRIVILEGES FOR ROLE agentdb_owner IN SCHEMA core
-  REVOKE ALL ON SEQUENCES FROM PUBLIC;`,
-  `ALTER DEFAULT PRIVILEGES FOR ROLE agentdb_owner IN SCHEMA core
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;`,
-  'GRANT USAGE ON SCHEMA core TO agentdb_api;',
-  'GRANT USAGE ON SCHEMA core TO agentdb_coordinator;',
-];
 
 const REASSIGN_RESTORE_OWNERSHIP_SQL = `
 DO $$
