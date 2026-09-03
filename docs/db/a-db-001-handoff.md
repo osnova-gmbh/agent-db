@@ -7,9 +7,9 @@ through `999999`, permits reserved gaps, and executes them in ascending order.
 Changed behavior is covered by migration-input, migration-runner, security-audit,
 queue-install, and Slice A PostgreSQL tests. Validation commands:
 
-- `pnpm exec vitest run tests/workspace/migration-input.test.ts tests/workspace/security-audit.test.ts`
-- `pnpm exec vitest run tests/workspace/migration-runner.test.ts`
-- `pnpm test:contract`, `pnpm test:database-integration`, `pnpm test:end-to-end`
+- `pnpm exec vitest run --project contract tests/workspace/migration-input.contract.test.ts tests/workspace/security-boundaries.contract.test.ts`
+- `pnpm exec vitest run --project postgres tests/workspace/migration-runner.postgres.test.ts`
+- `pnpm test:contract`, `pnpm test:postgres`, `pnpm test:stack`
 - `pnpm lint`, `pnpm typecheck`
 
 Local results: the focused migration-input/security suite passed 16/16 tests;

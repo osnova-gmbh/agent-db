@@ -7,7 +7,7 @@ import {
   parseGrantRunAccessRequest,
 } from '../../packages/contracts/src/index.ts';
 
-describe('M2 contract schemas', () => {
+describe('publication contract schemas', () => {
   it('rejects caller identity fields on query and claim bodies', () => {
     expect(() => parseAcceptQueryRequest({ tenantId: 'x', input: { text: 'hi' } })).toThrow(
       /tenant_scope_violation/,

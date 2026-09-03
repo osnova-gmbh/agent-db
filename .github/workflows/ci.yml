@@ -66,8 +66,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:architecture
 
-  database-integration:
-    name: database-integration
+  postgres:
+    name: postgres
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -80,7 +80,25 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:database-integration
+      - run: pnpm test:postgres
+      - if: always()
+        run: pnpm compose reset
+
+  object-store:
+    name: object-store
+    needs: architecture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:object-store
       - if: always()
         run: pnpm compose reset
 
@@ -99,12 +117,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm vitest run --config vitest.database-integration.config.ts tests/workspace/m5-recovery-freeze.test.ts
+      - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
       - if: always()
         run: pnpm compose reset
 
-  end-to-end:
-    name: end-to-end
+  stack:
+    name: stack
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -117,7 +135,7 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:end-to-end
+      - run: pnpm test:stack
       - if: always()
         run: pnpm compose reset
 
@@ -128,9 +146,10 @@ jobs:
       - unit
       - contract
       - architecture
-      - database-integration
+      - postgres
+      - object-store
       - backup-restore
-      - end-to-end
+      - stack
     runs-on: ubuntu-latest
     steps:
       - name: Require every product CI suite
@@ -138,13 +157,15 @@ jobs:
           UNIT_RESULT: ${{ needs.unit.result }}
           CONTRACT_RESULT: ${{ needs.contract.result }}
           ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
-          DATABASE_RESULT: ${{ needs.database-integration.result }}
+          POSTGRES_RESULT: ${{ needs.postgres.result }}
+          OBJECT_STORE_RESULT: ${{ needs.object-store.result }}
           BACKUP_RESTORE_RESULT: ${{ needs.backup-restore.result }}
-          END_TO_END_RESULT: ${{ needs.end-to-end.result }}
+          STACK_RESULT: ${{ needs.stack.result }}
         run: |
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
-          test "$DATABASE_RESULT" = success
+          test "$POSTGRES_RESULT" = success
+          test "$OBJECT_STORE_RESULT" = success
           test "$BACKUP_RESTORE_RESULT" = success
-          test "$END_TO_END_RESULT" = success
+          test "$STACK_RESULT" = success

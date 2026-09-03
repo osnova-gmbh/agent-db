@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { providerCallbackHeaders } from './m2-helpers.ts';
-import { SENTINELS, sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
+import { providerCallbackHeaders } from './publication-stack.helpers.ts';
+import {
+  SENTINELS,
+  sha256Hex,
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 
-describe('M4 safe actions', () => {
-  let stack: M4Stack;
+describe('safe external actions', () => {
+  let stack: ActionArtifactStack;
 
   beforeAll(async () => {
-    stack = await startM4Stack({
-      project: 'agentdb-m4-actions',
+    stack = await startActionArtifactStack({
+      project: 'agentdb-external-actions',
       port: 55466,
       adminPort: 18103,
     });
@@ -23,7 +28,7 @@ describe('M4 safe actions', () => {
     return String(created.body['caseId']);
   }
 
-  it('27: no provider call occurs before committed action intent', async () => {
+  it('does not call a provider before committing action intent', async () => {
     const before = stack.provider.calls.length;
     const prepared = await stack.post(
       '/v1/actions',
@@ -48,7 +53,7 @@ describe('M4 safe actions', () => {
     expect(got.body['lifecycle']).toBe('succeeded');
   }, 120_000);
 
-  it('28: timeout after possible dispatch becomes unknown', async () => {
+  it('marks a timed-out possibly dispatched action as unknown', async () => {
     stack.provider.nextDispatch.set('timeout:op-28', 'timeout');
     const prepared = await stack.post(
       '/v1/actions',
@@ -69,7 +74,7 @@ describe('M4 safe actions', () => {
     expect(got.body['lifecycle']).toBe('unknown');
   }, 120_000);
 
-  it('29: non-idempotent retry is blocked until reconciliation proves not_applied', async () => {
+  it('blocks non-idempotent retry until reconciliation proves not_applied', async () => {
     stack.provider.nextDispatch.set('charge:op-29', 'timeout');
     const prepared = await stack.post(
       '/v1/actions',
@@ -127,7 +132,7 @@ describe('M4 safe actions', () => {
     ).toBe('succeeded');
   }, 120_000);
 
-  it('30: provider-operation uniqueness rejects replayed callbacks without changing outcome', async () => {
+  it('rejects replayed callbacks without changing the provider operation outcome', async () => {
     const body = {
       provider: 'test',
       credentialAccount: 'acct-shared',
@@ -168,7 +173,7 @@ describe('M4 safe actions', () => {
     expect(rows.rows[0]?.['lifecycle']).toBe('succeeded');
   }, 120_000);
 
-  it('31: compensation is a new authorized action', async () => {
+  it('creates compensation as a new authorized action', async () => {
     const original = await stack.post(
       '/v1/actions',
       {
@@ -196,7 +201,7 @@ describe('M4 safe actions', () => {
     expect(compensation.body['compensatesActionId']).toBe(original.body['actionId']);
   }, 120_000);
 
-  it('32: seeded sentinels stay out of logs, errors, traces, and ordinary events', async () => {
+  it('keeps seeded sentinels out of logs, errors, traces, and ordinary events', async () => {
     const prepared = await stack.post(
       '/v1/actions',
       {

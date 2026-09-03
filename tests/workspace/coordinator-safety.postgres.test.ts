@@ -2,13 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
 import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
 import { dispatchPendingActions } from '../../services/coordinator/src/actions.ts';
-import { sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
+import {
+  sha256Hex,
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 
 describe('external actions and coordinator safety', () => {
-  let stack: M4Stack;
+  let stack: ActionArtifactStack;
 
   beforeAll(async () => {
-    stack = await startM4Stack({
+    stack = await startActionArtifactStack({
       project: 'agentdb-gate-f',
       port: 55492,
       adminPort: 18122,

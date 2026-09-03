@@ -1,16 +1,19 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RESULT_SHA } from './m2-helpers.ts';
-import { startM4Stack, type M4Stack } from './m4-helpers.ts';
+import { RESULT_SHA } from './publication-stack.helpers.ts';
+import {
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 
-describe('M5 tenant-negative and role-negative matrix', () => {
-  let stack: M4Stack;
+describe('tenant-negative and role-negative matrix', () => {
+  let stack: ActionArtifactStack;
   const ids: Record<string, string> = {};
-  const canary = 'CANARY_agentdb-m5-matrix_do_not_print';
+  const canary = 'CANARY_agentdb-tenant-role-matrix_do_not_print';
 
   beforeAll(async () => {
-    stack = await startM4Stack({
-      project: 'agentdb-m5-matrix',
+    stack = await startActionArtifactStack({
+      project: 'agentdb-tenant-role-matrix',
       port: 55470,
       adminPort: 18110,
     });

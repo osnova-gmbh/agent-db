@@ -1178,8 +1178,9 @@ pnpm lint
 pnpm typecheck
 pnpm test:unit
 pnpm test:contract
-pnpm test:database-integration
-pnpm test:end-to-end
+pnpm test:postgres
+pnpm test:object-store
+pnpm test:stack
 ```
 
 The release must pass:

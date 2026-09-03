@@ -30,7 +30,7 @@ be published and integrated.
   5. installs queue schema;
   6. starts API and coordinator with scoped pools;
   7. verifies probe readiness;
-  8. runs `gate-slice-a.mjs` (all 8 gates);
+  8. runs `validate-foundation.mjs` (all 8 gates);
   9. tears down cleanly.
 - Produces a structured evidence file.
 

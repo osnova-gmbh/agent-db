@@ -602,8 +602,9 @@ pnpm typecheck
 pnpm test:unit
 pnpm test:contract
 pnpm test:architecture
-pnpm test:database-integration
-pnpm test:end-to-end
+pnpm test:postgres
+pnpm test:object-store
+pnpm test:stack
 pnpm verify
 pnpm verify:pristine
 ```

@@ -8,7 +8,7 @@ import {
   parseTransitionCaseRequest,
 } from '../../packages/contracts/src/index.ts';
 
-describe('M3 contract schemas', () => {
+describe('query and wait contract schemas', () => {
   it('rejects caller identity on case and wait bodies', () => {
     expect(() => parseCreateCaseRequest({ tenantId: 'x', title: 'Case' })).toThrow(
       /tenant_scope_violation/,

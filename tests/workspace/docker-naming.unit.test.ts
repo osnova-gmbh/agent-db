@@ -23,10 +23,8 @@ describe('Docker naming constants', () => {
   });
 
   it('builds disposable project names without hardcoded shared container names', () => {
-    expect(disposableComposeProjectName('database-integration', 'abc123')).toBe(
-      'hndb-test-database-integration-abc123',
-    );
-    expect(disposableComposeProjectName('database-integration', 'abc123')).not.toBe(
+    expect(disposableComposeProjectName('postgres', 'abc123')).toBe('hndb-test-postgres-abc123');
+    expect(disposableComposeProjectName('postgres', 'abc123')).not.toBe(
       DOCKER_STABLE_COMPOSE_PROJECT,
     );
   });
@@ -34,22 +32,22 @@ describe('Docker naming constants', () => {
   it('creates the managed resource labels required for safe cleanup', () => {
     const labels = createDockerResourceLabels({
       repository: 'agent-db',
-      purpose: 'release-gate',
-      owner: 'gate-h',
+      purpose: 'postgres-tests',
+      owner: 'test-harness',
       createdAt: '2026-09-03T12:00:00.000Z',
       cleanupPermitted: true,
     });
     expect(labels[DOCKER_LABEL_KEYS.repository]).toBe('agent-db');
-    expect(labels[DOCKER_LABEL_KEYS.purpose]).toBe('release-gate');
-    expect(labels[DOCKER_LABEL_KEYS.owner]).toBe('gate-h');
+    expect(labels[DOCKER_LABEL_KEYS.purpose]).toBe('postgres-tests');
+    expect(labels[DOCKER_LABEL_KEYS.owner]).toBe('test-harness');
     expect(labels[DOCKER_LABEL_KEYS.createdAt]).toBe('2026-09-03T12:00:00.000Z');
     expect(labels[DOCKER_LABEL_KEYS.cleanupPermitted]).toBe('true');
   });
 
-  it('exposes a stable fixture for architecture and release-gap tests', () => {
+  it('exposes a stable fixture for architecture and acceptance tests', () => {
     expect(DOCKER_NAMING_FIXTURE.database).toBe('agentdb');
     expect(DOCKER_NAMING_FIXTURE.stableContainer).toBe('hndb-container');
-    expect(DOCKER_NAMING_FIXTURE.disposableProject).toBe('hndb-test-integration-abc123');
+    expect(DOCKER_NAMING_FIXTURE.disposableProject).toBe('hndb-test-postgres-abc123');
     expect(DOCKER_NAMING_FIXTURE.labels[DOCKER_LABEL_KEYS.cleanupPermitted]).toBe('true');
   });
 });

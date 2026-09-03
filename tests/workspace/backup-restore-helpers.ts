@@ -26,7 +26,7 @@ import {
   restoreDump,
   restoreObjectStore,
 } from '../../scripts/backup-restore.mjs';
-import { httpJson, tenantHeaders } from './m2-helpers.ts';
+import { httpJson, tenantHeaders } from './publication-stack.helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 

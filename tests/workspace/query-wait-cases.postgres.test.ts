@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RESULT_SHA } from './m2-helpers.ts';
-import { startM3Stack, type M3Stack } from './m3-helpers.ts';
+import { RESULT_SHA } from './publication-stack.helpers.ts';
+import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
-describe('M3 cases, completion, and tenancy', () => {
-  let stack: M3Stack;
+describe('query and wait cases, completion, and tenancy', () => {
+  let stack: QueryWaitStack;
 
   beforeAll(async () => {
-    stack = await startM3Stack({ project: 'agentdb-m3-cases', port: 55446, adminPort: 18083 });
+    stack = await startQueryWaitStack({
+      project: 'agentdb-query-wait-cases',
+      port: 55446,
+      adminPort: 18083,
+    });
   }, 240_000);
 
   afterAll(async () => {
@@ -19,7 +23,7 @@ describe('M3 cases, completion, and tenancy', () => {
     return created.body;
   }
 
-  it('19: task or execution success does not close a case', async () => {
+  it('does not close a case when a task or execution succeeds', async () => {
     const opened = await openCase('Keep open', 'm3-19-case');
     const caseId = String(opened['caseId']);
     const task = await stack.post(
@@ -77,7 +81,7 @@ describe('M3 cases, completion, and tenancy', () => {
     expect(current.body['lifecycle']).toBe('open');
   }, 120_000);
 
-  it('20: concurrent case transition has one winner and one version conflict', async () => {
+  it('allows one winner and one version conflict for concurrent case transitions', async () => {
     const opened = await openCase('Race', 'm3-20-case');
     const caseId = String(opened['caseId']);
     const [a, b] = await Promise.all([
@@ -98,7 +102,7 @@ describe('M3 cases, completion, and tenancy', () => {
     expect(loser.body['code']).toBe('version_conflict');
   }, 120_000);
 
-  it('21: task dependency cycles are rejected', async () => {
+  it('rejects task dependency cycles', async () => {
     const opened = await openCase('Deps', 'm3-21-case');
     const caseId = String(opened['caseId']);
     const t1 = await stack.post(`/v1/cases/${caseId}/tasks`, { title: 'A' }, stack.ada('m3-21-t1'));
@@ -117,7 +121,7 @@ describe('M3 cases, completion, and tenancy', () => {
     expect(cycle.status).toBe(400);
   }, 120_000);
 
-  it('23/24: complete waits for §13 v1 then reopen preserves the prior outcome', async () => {
+  it('waits for completion predicates and preserves the prior outcome after reopen', async () => {
     const opened = await openCase('Finish', 'm3-23-case');
     const caseId = String(opened['caseId']);
     const task = await stack.post(

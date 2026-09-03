@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +26,7 @@ function run(bin: string, args: string[]) {
   });
 }
 
-describe('pristine gate contract', () => {
+describe('verification and CI wiring contract', () => {
   it('lists every blocking step including roles and the real test suite', () => {
     expect(PRISTINE_STEPS.map((step) => step.name)).toEqual([
       'clean',
@@ -51,29 +51,21 @@ describe('pristine gate contract', () => {
     ]);
   });
 
-  it('wires five independently named suites and architecture gating into CI', async () => {
+  it('wires canonical execution tiers and architecture gating into CI', async () => {
     const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
-    const suites = [
-      'unit',
-      'contract',
-      'architecture',
-      'database-integration',
-      'backup-restore',
-      'end-to-end',
-    ];
+    const suites = ['unit', 'contract', 'architecture', 'postgres', 'object-store', 'stack'];
     for (const suite of suites) {
       expect(ci).toContain(`name: ${suite}`);
-      if (suite !== 'backup-restore') {
-        expect(ci).toContain(`pnpm test:${suite}`);
-      } else {
-        expect(ci).toContain('m5-recovery-freeze.test.ts');
-      }
+      expect(ci).toContain(`pnpm test:${suite}`);
       expect(ci).toContain(`- ${suite}`);
     }
+    expect(ci).toContain('name: backup-restore');
+    expect(ci).toContain('recovery-freeze-backup.postgres.test.ts');
+    expect(ci).toContain('- backup-restore');
     expect(ci).toContain('name: validate');
     expect(ci).toContain('name: Require every product CI suite');
-    expect(ci.match(/needs: architecture/g)).toHaveLength(3);
-    expect(ci.match(/if: always\(\)/g)).toHaveLength(4);
+    expect(ci.match(/needs: architecture/g)).toHaveLength(4);
+    expect(ci.match(/if: always\(\)/g)).toHaveLength(5);
   });
 
   it('runs the public role scanner command against the committed matrix', async () => {
@@ -90,30 +82,18 @@ describe('pristine gate contract', () => {
   });
 
   it('does not suppress tests with skip, todo, or only', async () => {
-    const sources = [
-      'tests/workspace/compose-postgres.test.ts',
-      'tests/workspace/compose-host-ports.test.ts',
-      'tests/workspace/component-compatibility.test.ts',
-      'tests/workspace/pgboss-spike.test.ts',
-      'tests/workspace/role-contract.test.ts',
-      'tests/workspace/static-gates.test.ts',
-      'tests/workspace/pristine-gates.test.ts',
-      'tests/workspace/shell-lifecycle.test.ts',
-      'tests/workspace/runtime-pools.test.ts',
-      'tests/workspace/gate-manifest.test.ts',
-      'tests/workspace/roles-provision.test.ts',
-      'tests/workspace/migration-runner.test.ts',
-      'tests/workspace/security-audit.test.ts',
-      'tests/workspace/queue-install.test.ts',
-      'tests/workspace/runtime-pools-pg17.test.ts',
-      'tests/workspace/gate-slice-a-pg17.test.ts',
-      'tests/workspace/toolchain-versions.test.ts',
-      'tests/workspace/verify-worktree.test.ts',
-      'tests/workspace/lockfile.test.ts',
-      'tests/workspace/architecture-checks.test.ts',
-    ];
-    for (const rel of sources) {
-      const text = await readFile(join(repoRoot, rel), 'utf8');
+    const workspace = join(repoRoot, 'tests', 'workspace');
+    const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
+    expect(sources).toHaveLength(64);
+    expect(
+      sources.every((name) =>
+        /\.(unit|static|meta|contract|arch|postgres|object-store|stack)\.test\.ts$/.test(name),
+      ),
+    ).toBe(true);
+    expect(sources.join('\n')).not.toMatch(/(?:^|\n)(?:m\d|gate-slice|sprint-)/i);
+    // This scanner fixture intentionally contains literal skip/only/todo examples.
+    for (const name of sources.filter((name) => name !== 'antisuppression.meta.test.ts')) {
+      const text = await readFile(join(workspace, name), 'utf8');
       expect(text).not.toMatch(/\b(it|describe|test)\.(skip|todo|only)\s*\(/);
     }
   });

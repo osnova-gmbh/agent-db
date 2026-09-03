@@ -1,12 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SENTINELS, sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
+import {
+  SENTINELS,
+  sha256Hex,
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 
-describe('M4 context and artifacts', () => {
-  let stack: M4Stack;
+describe('context and artifacts', () => {
+  let stack: ActionArtifactStack;
 
   beforeAll(async () => {
-    stack = await startM4Stack({
-      project: 'agentdb-m4-context',
+    stack = await startActionArtifactStack({
+      project: 'agentdb-context-artifacts',
       port: 55456,
       adminPort: 18093,
     });
@@ -16,7 +21,7 @@ describe('M4 context and artifacts', () => {
     await stack.stop();
   }, 120_000);
 
-  it('25: manifests keep authorized classified budgeted inputs and compile exact UTF-8', async () => {
+  it('compiles exact UTF-8 from authorized, classified, budgeted manifest inputs', async () => {
     const high = await stack.post(
       '/v1/context-items',
       {
@@ -24,7 +29,7 @@ describe('M4 context and artifacts', () => {
         provenance: 'case.state',
         classification: 'internal',
         slot: 'goal',
-        content: 'ship M4',
+        content: 'ship context',
       },
       stack.ada('m4-25-high'),
     );
@@ -74,14 +79,14 @@ describe('M4 context and artifacts', () => {
     );
     expect(compiled.status).toBe(200);
     const canonical = String(compiled.body['canonicalUtf8']);
-    expect(canonical).toContain('ship M4');
+    expect(canonical).toContain('ship context');
     expect(canonical).not.toContain('overwrite goal');
     expect(canonical).not.toContain('classified secret');
     expect(compiled.body['sha256']).toBe(sha256Hex(canonical));
     expect(compiled.body['classificationRegistryVersion'] ?? 1).toBeTruthy();
   }, 120_000);
 
-  it('26: large content uses a hash-verified artifact; expired/replaced leases cannot finalize', async () => {
+  it('hash-verifies large artifacts and rejects expired or replaced lease finalization', async () => {
     const body = `${'x'.repeat(70_000)}`;
     const digest = sha256Hex(body);
     const alloc = await stack.post(

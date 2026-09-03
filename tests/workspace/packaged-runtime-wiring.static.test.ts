@@ -49,7 +49,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
   };
 }
 
-describe('production readiness gaps', () => {
+describe('packaged runtime wiring', () => {
   it('packaged api process wires product HTTP routes instead of probes only', async () => {
     const runtime = await readSource('services/agentdb/src/wiring/api-runtime.ts');
     const bin = await readSource('services/agentdb/src/bin.ts');
@@ -91,8 +91,8 @@ describe('production readiness gaps', () => {
     expect(runtime).not.toMatch(/record:\s*\(\)\s*=>\s*undefined/);
   });
 
-  it('backup gate restores dump into isolated empty installation', async () => {
-    const source = await readSource('tests/workspace/m5-recovery-freeze.test.ts');
+  it('restore workflow loads a dump into an isolated empty installation', async () => {
+    const source = await readSource('tests/workspace/recovery-freeze-backup.postgres.test.ts');
     expect(source).toMatch(/restoreDump|restoreIntoEmpty|startRestoredStack/i);
   });
 });

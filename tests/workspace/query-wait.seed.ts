@@ -1,4 +1,4 @@
-import { EXEC_SHA, MANIFEST_SHA, platformHeaders } from './m2-helpers.ts';
+import { EXEC_SHA, MANIFEST_SHA, platformHeaders } from './publication-stack.helpers.ts';
 
 export async function seedPublication(
   post: (
@@ -10,7 +10,7 @@ export async function seedPublication(
 ): Promise<void> {
   const tenantA = await post(
     '/v1/admin/tenants',
-    { slug: 'm3-acme', displayName: 'M3 Acme' },
+    { slug: 'query-wait-acme', displayName: 'Query Wait Acme' },
     platformHeaders('m3-create-a'),
   );
   ids.tenantA = String(tenantA.body['tenantId']);
@@ -21,7 +21,7 @@ export async function seedPublication(
   );
   const tenantB = await post(
     '/v1/admin/tenants',
-    { slug: 'm3-beta', displayName: 'M3 Beta' },
+    { slug: 'query-wait-beta', displayName: 'Query Wait Beta' },
     platformHeaders('m3-create-b'),
   );
   ids.tenantB = String(tenantB.body['tenantId']);

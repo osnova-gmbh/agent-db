@@ -20,7 +20,7 @@ import { checkGeneratedContracts } from '../../scripts/check-generated-contracts
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-describe('M5 generated contracts', () => {
+describe('recovery contract schemas', () => {
   it('fails when OpenAPI, SDK, and release surfaces drift', async () => {
     const result = await checkGeneratedContracts(repoRoot);
     expect(result.ok).toBe(true);

@@ -35,14 +35,14 @@ import {
   tenantHeaders,
   workerHeaders,
   attemptWorkerHeaders,
-} from './m2-helpers.ts';
-import { seedPublication } from './m3-seed.ts';
+} from './publication-stack.helpers.ts';
+import { seedPublication } from './query-wait.seed.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-export type M3Stack = Awaited<ReturnType<typeof startM3Stack>>;
+export type QueryWaitStack = Awaited<ReturnType<typeof startQueryWaitStack>>;
 
-export async function startM3Stack(options: {
+export async function startQueryWaitStack(options: {
   project: string;
   port: number;
   adminPort: number;

@@ -53,7 +53,7 @@ Read these in order:
 - The focused non-Docker command in
   [Verification from the current checkout](#verification-from-the-current-checkout)
   passes 27 pool/probe tests.
-- `scripts/gate-slice-a.mjs` implements all eight gates against live PostgreSQL:
+- `scripts/validate-foundation.mjs` implements all eight gates against live PostgreSQL:
   migration status/repeat/tamper checks, catalog security assertions, scoped
   pool identities and lifecycle, cross-schema denial, `public` protection, and
   live release-manifest dimensions.
@@ -130,8 +130,8 @@ not replace or silently dispatch that near-term queue.
 7. `public` is not writable by PUBLIC.
 8. Release manifest reports core/API/Postgres/pg-boss dimensions independently.
 
-`scripts/gate-slice-a.mjs` now contains live checks for all eight gates.
-`tests/workspace/gate-slice-a-pg17.test.ts` provisions a fresh stack, expects an
+`scripts/validate-foundation.mjs` now contains live checks for all eight gates.
+`tests/workspace/foundation-bootstrap.stack.test.ts` provisions a fresh stack, expects an
 8/8 result, and negatively tests a `PUBLIC` schema violation. The current
 execution did not reach those assertions because Compose startup timed out, so
 the script and harness are present but the Sprint 013 8/8 evidence gate is open.
@@ -171,10 +171,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Sprint 013 tracked-file inventory failed.' }
 git ls-files -- "services/**/openapi*" "packages/**/openapi*"
 if ($LASTEXITCODE -ne 0) { throw 'OpenAPI tracked-file inventory failed.' }
 
-pnpm exec vitest run tests/workspace/runtime-pools.test.ts tests/workspace/probes.test.ts
+pnpm exec vitest run --project unit tests/workspace/runtime-pools.unit.test.ts tests/workspace/probes.unit.test.ts
 if ($LASTEXITCODE -ne 0) { throw 'Pool/probe tests failed.' }
 
-pnpm exec vitest run tests/workspace/gate-slice-a-pg17.test.ts
+pnpm exec vitest run --project stack tests/workspace/foundation-bootstrap.stack.test.ts
 if ($LASTEXITCODE -ne 0) { throw 'Live PostgreSQL Slice A gate failed.' }
 
 pnpm exec prettier --check docs/sprints/013-agentdb-foundation-and-deterministic-event-capture/README.md

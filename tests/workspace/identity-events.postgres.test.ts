@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const port = 55441;
-const CANARY = 'CANARY_m1_identity_do_not_print';
+const CANARY = 'CANARY_identity_events_do_not_print';
 const PLATFORM = {
   issuer: 'agentdb.local',
   subject: 'platform-admin',
@@ -32,7 +32,7 @@ const PLATFORM = {
 const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-m1-identity',
+  AGENTDB_COMPOSE_PROJECT: 'agentdb-identity-events',
   POSTGRES_HOST_PORT: String(port),
   AGENTDB_PG_VOLUME: 'agentdb_m1_identity_pg',
   AGENTDB_PG_NETWORK: 'agentdb_m1_identity_net',
@@ -67,7 +67,7 @@ function tenantIdentity(tenantId: string, principalId: string) {
   };
 }
 
-describe('M1 identity, objects, and events', () => {
+describe('identity, objects, and events', () => {
   const pool = new pg.Pool({
     host: '127.0.0.1',
     port,

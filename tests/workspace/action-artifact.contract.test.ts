@@ -6,7 +6,7 @@ import {
   parseProviderCallbackRequest,
 } from '../../packages/contracts/src/index.ts';
 
-describe('M4 contract schemas', () => {
+describe('action and artifact contract schemas', () => {
   it('rejects caller identity on artifact, context, and action bodies', () => {
     expect(() =>
       parseAllocateArtifactUploadRequest({

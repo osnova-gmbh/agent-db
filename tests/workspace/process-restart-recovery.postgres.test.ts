@@ -1,18 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startM4Stack, type M4Stack } from './m4-helpers.ts';
+import {
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 
 function digest(label: string): string {
   return createHash('sha256').update(label, 'utf8').digest('hex');
 }
 
-describe.sequential('M5 process restart recovery', () => {
-  let stack: M4Stack;
+describe.sequential('process restart recovery', () => {
+  let stack: ActionArtifactStack;
   const results: Record<string, { runId: string; resultSha: string }> = {};
 
   beforeAll(async () => {
-    stack = await startM4Stack({
-      project: 'agentdb-m5-restart',
+    stack = await startActionArtifactStack({
+      project: 'agentdb-process-restart',
       port: 55471,
       adminPort: 18111,
     });

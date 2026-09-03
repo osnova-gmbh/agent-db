@@ -41,7 +41,7 @@ describe('docker preflight', () => {
   });
 });
 
-describe('pg-boss PostgreSQL 17 spike', () => {
+describe('pg-boss PostgreSQL 17 boundary', () => {
   it('installs as fixture owner and denies runtime DDL/migration', async () => {
     expect(SPIKE_OWNER_ROLE.startsWith('spike_only_')).toBe(true);
     expect(SPIKE_RUNTIME_ROLE.startsWith('spike_only_')).toBe(true);

@@ -30,6 +30,6 @@ Missing Docker is a hard `PREFLIGHT_ERROR` in `scripts/compose.mjs`, exercised b
   attempt.
 - `infra/compose/compose.spike.yaml` trailing-newline formatting drift fixed at
   source (not ignored).
-- `tests/workspace/pristine-gates.test.ts` covers step order, CI wiring, the
+- `tests/workspace/ci-suite-wiring.meta.test.ts` covers step order, CI wiring, the
   public role scanner command, Docker fail-closed, and absence of
   skip/todo/only.

@@ -23,49 +23,54 @@
       "id": "compose-pg17",
       "class": "docker-pg17",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/compose-postgres.test.ts"],
+      "args": [
+        "run",
+        "--project",
+        "postgres",
+        "tests/workspace/compose-foundation.postgres.test.ts"
+      ],
       "docker": true
     },
     {
       "id": "pgboss-spike",
       "class": "docker-pgboss",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/pgboss-spike.test.ts"],
+      "args": ["run", "--project", "postgres", "tests/workspace/queue-boundary.postgres.test.ts"],
       "docker": true
     },
     {
       "id": "roles-pg17",
       "class": "docker-pg17",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/roles-provision.test.ts"],
+      "args": ["run", "--project", "postgres", "tests/workspace/roles-provision.postgres.test.ts"],
       "docker": true
     },
     {
       "id": "migration-runner-pg17",
       "class": "docker-pg17",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/migration-runner.test.ts"],
+      "args": ["run", "--project", "postgres", "tests/workspace/migration-runner.postgres.test.ts"],
       "docker": true
     },
     {
       "id": "queue-audit-pg17",
       "class": "docker-pg17",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/queue-install.test.ts"],
+      "args": ["run", "--project", "postgres", "tests/workspace/queue-install.postgres.test.ts"],
       "docker": true
     },
     {
       "id": "runtime-pools-pg17",
       "class": "docker-pg17",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/runtime-pools-pg17.test.ts"],
+      "args": ["run", "--project", "postgres", "tests/workspace/runtime-pools.postgres.test.ts"],
       "docker": true
     },
     {
       "id": "foundation-pg17",
       "class": "docker-foundation",
       "bin": "vitest",
-      "args": ["run", "tests/workspace/gate-slice-a-pg17.test.ts"],
+      "args": ["run", "--project", "stack", "tests/workspace/foundation-bootstrap.stack.test.ts"],
       "docker": true
     },
     {
@@ -74,23 +79,10 @@
       "bin": "vitest",
       "args": [
         "run",
-        "tests/workspace/pristine-gates.test.ts",
-        "tests/workspace/component-compatibility.test.ts",
-        "tests/workspace/compose-host-ports.test.ts",
-        "tests/workspace/extension-manifest.test.ts",
-        "tests/workspace/role-contract.test.ts",
-        "tests/workspace/static-gates.test.ts",
-        "tests/workspace/shell-lifecycle.test.ts",
-        "tests/workspace/probes.test.ts",
-        "tests/workspace/runtime-pools.test.ts",
-        "tests/workspace/antisuppression.test.ts",
-        "tests/workspace/literate-readme.test.ts",
-        "tests/workspace/migration-input.test.ts",
-        "tests/workspace/security-audit.test.ts",
-        "tests/workspace/toolchain-versions.test.ts",
-        "tests/workspace/lockfile.test.ts",
-        "tests/workspace/architecture-checks.test.ts",
-        "tests/workspace/verify-worktree.test.ts"
+        "--project",
+        "unit",
+        "--exclude",
+        "tests/workspace/verification-gates.meta.test.ts"
       ]
     },
     { "id": "import-smoke", "class": "import", "script": "tests/workspace/import-smoke.mjs" },

@@ -10,22 +10,22 @@ import {
 } from '../../packages/artifact-store/src/index.ts';
 import { createFakeProviderAdapter } from '../../services/coordinator/src/provider.ts';
 import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
-import { startM3Stack, type M3Stack } from './m3-helpers.ts';
-import { platformHeaders } from './m2-helpers.ts';
+import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
 
 export const SENTINELS = {
-  credential: 'SEN-CRED-m4-9f3a7c2e1b0d',
-  token: 'SEN-TOKEN-m4-aa11bb22cc33',
-  personal: 'SEN-PII-m4-ada-lovelace',
-  artifactBody: 'SEN-ARTIFACT-BODY-m4-payload',
-  thought: 'SEN-COT-m4-hidden-reasoning',
+  credential: 'SEN-CRED-action-9f3a7c2e1b0d',
+  token: 'SEN-TOKEN-action-aa11bb22cc33',
+  personal: 'SEN-PII-action-ada-lovelace',
+  artifactBody: 'SEN-ARTIFACT-BODY-action-payload',
+  thought: 'SEN-COT-action-hidden-reasoning',
 };
 
 export function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-export type M4Stack = M3Stack & {
+export type ActionArtifactStack = QueryWaitStack & {
   store: LocalArtifactStore;
   provider: ReturnType<typeof createFakeProviderAdapter>;
   telemetry: Array<{ name: string; attributes: Record<string, string | number | boolean> }>;
@@ -35,16 +35,16 @@ export type M4Stack = M3Stack & {
   cam: (key: string) => Record<string, string>;
 };
 
-export async function startM4Stack(options: {
+export async function startActionArtifactStack(options: {
   project: string;
   port: number;
   adminPort: number;
-}): Promise<M4Stack> {
-  const store = createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-m4-')));
+}): Promise<ActionArtifactStack> {
+  const store = createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-action-artifact-')));
   const provider = createFakeProviderAdapter();
   const providers = createProviderRegistry({ test: provider });
-  const telemetry: M4Stack['telemetry'] = [];
-  const stack = await startM3Stack({
+  const telemetry: ActionArtifactStack['telemetry'] = [];
+  const stack = await startQueryWaitStack({
     ...options,
     artifacts: createApiTransfer(store),
     telemetry: {

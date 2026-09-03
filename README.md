@@ -93,7 +93,7 @@ node scripts/compose.mjs reset
 Focused image and fresh-volume validation:
 
 ```illustrative
-pnpm exec vitest run tests/workspace/compose-postgres.test.ts
+pnpm exec vitest run --project postgres tests/workspace/compose-foundation.postgres.test.ts
 ```
 
 `up` builds the repository image. The focused test inspects that image and

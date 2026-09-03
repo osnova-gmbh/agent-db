@@ -12,19 +12,23 @@ import {
   verifyArtifactCommitments,
 } from '../../scripts/backup-restore.mjs';
 import { preflightDocker } from '../../scripts/compose.mjs';
-import { platformHeaders } from './m2-helpers.ts';
-import { sha256Hex, startM4Stack, type M4Stack } from './m4-helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
+import {
+  sha256Hex,
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 import { startRestoredStack } from './backup-restore-helpers.ts';
 import { startMinioFixture } from './minio-fixture.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-describe('M5 recovery freeze and backup restore', () => {
-  let stack: M4Stack;
+describe('recovery freeze and backup restore', () => {
+  let stack: ActionArtifactStack;
 
   beforeAll(async () => {
-    stack = await startM4Stack({
-      project: 'agentdb-m5-freeze',
+    stack = await startActionArtifactStack({
+      project: 'agentdb-recovery-freeze',
       port: 55472,
       adminPort: 18112,
     });
@@ -36,7 +40,7 @@ describe('M5 recovery freeze and backup restore', () => {
     await stack.stop();
   }, 120_000);
 
-  it('33: outbox failpoints converge to one dispatch and one live job', async () => {
+  it('converges outbox failpoints to one dispatch and one live job', async () => {
     const query = await stack.post(
       '/v1/queries',
       { installationId: stack.ids.installationA, input: { text: 'fp' } },
@@ -56,7 +60,7 @@ describe('M5 recovery freeze and backup restore', () => {
     expect(Number(counts.rows[0]?.['published'])).toBeGreaterThanOrEqual(1);
   });
 
-  it('34: missing jobs converge through supersedes_dispatch_id', async () => {
+  it('converges missing jobs through supersedes_dispatch_id', async () => {
     const dispatch = await stack.ownerQuery(
       `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at LIMIT 1`,
     );
@@ -77,7 +81,7 @@ describe('M5 recovery freeze and backup restore', () => {
     expect(row.rows[0]?.['replaced']).toBe(true);
   });
 
-  it('35: freeze blocks dispatch until predicates pass, then unfreeze restores work', async () => {
+  it('blocks dispatch while frozen and restores work after safe unfreeze', async () => {
     process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
     await stack.applyRecoveryStartup();
     const ready = await stack.get('/ready', stack.ada('m5-ready'));
@@ -194,14 +198,14 @@ describe('M5 recovery freeze and backup restore', () => {
       const objectStoreManifest = await backupObjectStore(sourceMinio.config);
       expect(objectStoreManifest.objects.length).toBeGreaterThan(0);
 
-      const dir = await mkdtemp(join(tmpdir(), 'agentdb-m5-restore-'));
+      const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
       const dumpPath = join(dir, 'backup.sql');
       await mkdir(dir, { recursive: true });
       const dumpSql = await backupPostgres({
         repoRoot,
         env: {
           ...process.env,
-          AGENTDB_COMPOSE_PROJECT: 'agentdb-m5-freeze',
+          AGENTDB_COMPOSE_PROJECT: 'agentdb-recovery-freeze',
           POSTGRES_HOST_PORT: '55472',
         },
       });
@@ -210,7 +214,7 @@ describe('M5 recovery freeze and backup restore', () => {
 
       const dispatchBefore = Number(sourceSnapshot['dispatches'] ?? 0);
       const restored = await startRestoredStack({
-        project: 'agentdb-m5-restore',
+        project: 'agentdb-recovery-restore',
         port: 55473,
         adminPort: 18113,
         dumpPath,

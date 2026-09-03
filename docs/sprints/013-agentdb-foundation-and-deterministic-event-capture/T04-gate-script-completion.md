@@ -8,13 +8,13 @@
 
 ## User story
 
-As a release gate runner, I want `scripts/gate-slice-a.mjs` to connect to a live
+As a release gate runner, I want `scripts/validate-foundation.mjs` to connect to a live
 PostgreSQL instance and verify all eight Slice A invariants programmatically so
 the gate pass is reproducible and not dependent on individual test files.
 
 ## Context
 
-- The current `gate-slice-a.mjs` validates the release manifest JSON and runs
+- The current `validate-foundation.mjs` validates the release manifest JSON and runs
   `assertSecurityInvariants` against a stub (empty) snapshot.
 - The actual PG catalog queries exist in `packages/db-core/src/audit/snapshot.ts`
   as `SECURITY_SNAPSHOT_QUERIES` but are not wired into the gate script.
@@ -32,7 +32,7 @@ the gate pass is reproducible and not dependent on individual test files.
 
 ## Acceptance criteria
 
-- [ ] `node scripts/gate-slice-a.mjs` connects to the Compose instance and
+- [ ] `node scripts/validate-foundation.mjs` connects to the Compose instance and
       reports 8/8 gates.
 - [ ] Any failing gate prints the gate ID and a diagnostic message.
 - [ ] Exit code 0 only if all gates pass; non-zero otherwise.
@@ -42,7 +42,7 @@ the gate pass is reproducible and not dependent on individual test files.
 ## Testing
 
 - [ ] Docker integration test: Compose up → migrate → provision → install queue
-      → run `gate-slice-a.mjs` → assert exit 0.
+      → run `validate-foundation.mjs` → assert exit 0.
 - [ ] Negative test: break one invariant → assert non-zero exit.
 
 ## Implementation guidance

@@ -18,7 +18,7 @@ async function runVitest(pattern) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-      ['exec', 'vitest', 'run', '--config', 'vitest.database-integration.config.ts', pattern],
+      ['exec', 'vitest', 'run', '--project', 'postgres', pattern],
       { cwd: repoRoot, env: process.env, shell: false, windowsHide: true },
     );
     let output = '';
@@ -32,28 +32,28 @@ async function runVitest(pattern) {
 async function main() {
   const checks = {
     'intent-before-dispatch': () =>
-      runVitest('tests/workspace/coordinator-safety.test.ts').then(({ code, output }) => {
+      runVitest('tests/workspace/coordinator-safety.postgres.test.ts').then(({ code, output }) => {
         if (code !== 0) throw new Error(output || 'gate f vitest failed');
         if (!output.includes('committed intent exists before provider dispatch')) {
           throw new Error('missing intent-before-dispatch proof');
         }
       }),
     'unregistered-provider': () =>
-      runVitest('tests/workspace/coordinator-safety.test.ts').then(({ code, output }) => {
+      runVitest('tests/workspace/coordinator-safety.postgres.test.ts').then(({ code, output }) => {
         if (code !== 0) throw new Error(output || 'gate f vitest failed');
         if (!output.includes('unregistered provider fails closed')) {
           throw new Error('missing unregistered-provider proof');
         }
       }),
     'recovery-freeze': () =>
-      runVitest('tests/workspace/coordinator-safety.test.ts').then(({ code, output }) => {
+      runVitest('tests/workspace/coordinator-safety.postgres.test.ts').then(({ code, output }) => {
         if (code !== 0) throw new Error(output || 'gate f vitest failed');
         if (!output.includes('recovery freeze prevents coordinator dispatch')) {
           throw new Error('missing recovery-freeze proof');
         }
       }),
     'duplicate-dispatch-convergence': () =>
-      runVitest('tests/workspace/coordinator-safety.test.ts').then(({ code, output }) => {
+      runVitest('tests/workspace/coordinator-safety.postgres.test.ts').then(({ code, output }) => {
         if (code !== 0) throw new Error(output || 'gate f vitest failed');
         if (!output.includes('two coordinator dispatches converge')) {
           throw new Error('missing duplicate-dispatch proof');

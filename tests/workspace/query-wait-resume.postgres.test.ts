@@ -1,18 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startM3Stack, type M3Stack } from './m3-helpers.ts';
+import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
-describe('M3 waits, resume, and replacement', () => {
-  let stack: M3Stack;
+describe('waits, resume, and replacement', () => {
+  let stack: QueryWaitStack;
 
   beforeAll(async () => {
-    stack = await startM3Stack({ project: 'agentdb-m3-resume', port: 55447, adminPort: 18084 });
+    stack = await startQueryWaitStack({
+      project: 'agentdb-query-wait-resume',
+      port: 55447,
+      adminPort: 18084,
+    });
   }, 240_000);
 
   afterAll(async () => {
     await stack.stop();
   }, 120_000);
 
-  it('22: fake-clock six-month wait holds no lease and resumes after one due timer', async () => {
+  it('holds no lease for a six-month wait and resumes after one due timer', async () => {
     const opened = await stack.post('/v1/cases', { title: 'Long wait' }, stack.ada('m3-22-case'));
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(

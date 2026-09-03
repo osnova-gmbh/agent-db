@@ -28,7 +28,7 @@ Before writing the spec, inspect the repository as much as needed and consult it
 - If current code or documentation does not yet implement a clarified
   maintainer decision, specify the required change. That implementation gap is
   not evidence that the behavior remains under-determined.
-- `scripts/gate-manifest.json` and `tests/workspace/pristine-gates.test.ts` are a locked pair. A specification may add a gate only when acceptance criteria require that exact gate name, and the implementation plan must update both files. `check:scope` already exists; do not invent `contracts:check` as a synonym.
+- `scripts/gate-manifest.json` and `tests/workspace/ci-suite-wiring.meta.test.ts` are a locked pair. A specification may add a gate only when acceptance criteria require that exact gate name, and the implementation plan must update both files. `check:scope` already exists; do not invent `contracts:check` as a synonym.
 - Do not plan edits under `.github/workflows/`. Those files require a human pull request.
 - List the concrete files, directories, or doc sections you relied on in `references`.
 - List the files or areas you expect an implementer to change in `affected_areas`.

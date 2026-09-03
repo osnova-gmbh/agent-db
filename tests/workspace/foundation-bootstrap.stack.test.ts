@@ -13,7 +13,7 @@ import {
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
-import { GATES, safeDiagnostic } from '../../scripts/gate-slice-a.mjs';
+import { GATES, safeDiagnostic } from '../../scripts/validate-foundation.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -33,7 +33,7 @@ const rolePasswords = Object.fromEntries(
 
 function runGate(env: NodeJS.ProcessEnv) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, ['scripts/gate-slice-a.mjs'], {
+    const child = spawn(process.execPath, ['scripts/validate-foundation.mjs'], {
       cwd: repoRoot,
       env,
       shell: false,
@@ -48,7 +48,7 @@ function runGate(env: NodeJS.ProcessEnv) {
   });
 }
 
-describe('M0 foundation live gate on PostgreSQL 17', () => {
+describe('foundation bootstrap on PostgreSQL 17', () => {
   it('passes all gates without health memberships and diagnoses a PUBLIC violation', async () => {
     const env = {
       ...process.env,

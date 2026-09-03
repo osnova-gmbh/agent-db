@@ -6,7 +6,7 @@ import {
   parseResolvePrincipalRequest,
 } from '../../packages/contracts/src/index.ts';
 
-describe('M1 contract schemas', () => {
+describe('tenant and principal contract schemas', () => {
   it('defines the stable error catalog', () => {
     expect(ERROR_CODES).toContain('tenant_scope_violation');
     expect(ERROR_CODES).toContain('idempotency_conflict');

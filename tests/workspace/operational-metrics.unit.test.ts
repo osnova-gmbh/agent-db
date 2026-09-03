@@ -6,7 +6,7 @@ import {
   recordMetric,
 } from '../../packages/observability/src/index.ts';
 
-describe('M5 named operational metrics', () => {
+describe('named operational metrics', () => {
   it('records API, outbox, queue, and recovery metric names', () => {
     const memory = createMemoryTelemetry();
     recordApiOutcome(memory.port, { path: '/v1/queries', status: 503, latencyMs: 12 });

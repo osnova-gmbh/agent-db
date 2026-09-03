@@ -17,17 +17,17 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const port = 55442;
 const adminPort = 18080;
-const CANARY = 'CANARY_m1_http_do_not_print';
+const CANARY = 'CANARY_admin_http_do_not_print';
 const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-m1-http',
+  AGENTDB_COMPOSE_PROJECT: 'agentdb-admin-http',
   POSTGRES_HOST_PORT: String(port),
   AGENTDB_PG_VOLUME: 'agentdb_m1_http_pg',
   AGENTDB_PG_NETWORK: 'agentdb_m1_http_net',
 };
 
-describe('M1 admin HTTP', () => {
+describe('admin HTTP', () => {
   const pool = new pg.Pool({
     host: '127.0.0.1',
     port,

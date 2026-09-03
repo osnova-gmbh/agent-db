@@ -31,23 +31,23 @@ import {
   tenantHeaders,
   attemptWorkerHeaders,
   workerHeaders,
-} from './m2-helpers.ts';
+} from './publication-stack.helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const port = 55445;
 const adminPort = 18082;
-const CANARY = 'CANARY_m2_http_do_not_print';
+const CANARY = 'CANARY_publication_runs_do_not_print';
 const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-m2-http',
+  AGENTDB_COMPOSE_PROJECT: 'agentdb-publication-runs',
   POSTGRES_HOST_PORT: String(port),
   AGENTDB_PG_VOLUME: 'agentdb_m2_http_pg',
   AGENTDB_PG_NETWORK: 'agentdb_m2_http_net',
 };
 
-describe('M2 publication, query, run, and worker claim', () => {
+describe('publication, query, run, and worker claim', () => {
   const pool = new pg.Pool({
     host: '127.0.0.1',
     port,
@@ -87,7 +87,9 @@ describe('M2 publication, query, run, and worker claim', () => {
   const base = `http://127.0.0.1:${adminPort}`;
   const queue = adapters.createCoordinatorQueue();
   const coordinator = createCoordinator({
-    commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: 'agentdb-m2-http' }),
+    commands: createCoordinatorCommandPort(coordinatorPool, {
+      instanceId: 'agentdb-publication-runs',
+    }),
     queue,
     artifacts: {
       capability: 'coordinator-artifact-retention',
@@ -152,7 +154,7 @@ describe('M2 publication, query, run, and worker claim', () => {
   async function seed() {
     const tenantA = await post(
       '/v1/admin/tenants',
-      { slug: 'm2-acme', displayName: 'M2 Acme' },
+      { slug: 'publication-acme', displayName: 'Publication Acme' },
       platformHeaders('m2-create-a'),
     );
     ids.tenantA = String(tenantA.body['tenantId']);
@@ -163,7 +165,7 @@ describe('M2 publication, query, run, and worker claim', () => {
     );
     const tenantB = await post(
       '/v1/admin/tenants',
-      { slug: 'm2-beta', displayName: 'M2 Beta' },
+      { slug: 'publication-beta', displayName: 'Publication Beta' },
       platformHeaders('m2-create-b'),
     );
     ids.tenantB = String(tenantB.body['tenantId']);

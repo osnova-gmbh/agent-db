@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 describe('compose profile contract', () => {
-  it('builds the repository image and has no later-sprint services', async () => {
+  it('builds the repository image with only foundation services', async () => {
     const yaml = await readFile(paths.composeFile, 'utf8');
     expect(yaml).toMatch(/image:\s+agentdb-postgres:17/);
     expect(yaml).toMatch(/context:\s+\.\.\/postgres/);
