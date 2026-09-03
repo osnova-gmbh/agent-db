@@ -55,7 +55,7 @@ export async function generateContractArtifacts(root = repoRoot, outputRoot = ro
   const pythonDigest = digest(python);
   const manifest =
     outputRoot === root
-      ? updateReleaseManifests(root, { catalog, openapiDigest, pythonDigest, sdkDigest })
+      ? await updateReleaseManifests(root, { catalog, openapiDigest, pythonDigest, sdkDigest })
       : undefined;
 
   return {

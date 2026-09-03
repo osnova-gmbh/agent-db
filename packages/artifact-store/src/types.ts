@@ -1,6 +1,11 @@
-import type { ArtifactDescriptor } from '@agentdb/contracts';
-
 export const DEFAULT_MAX_ARTIFACT_BYTES = 100 * 1024 * 1024;
+
+export interface ArtifactObjectMetadata {
+  readonly sha256: string;
+  readonly size: number;
+  readonly mediaType: string;
+  readonly classification: string;
+}
 
 export interface ObjectStoreConnectionConfig {
   readonly endpoint: string;
@@ -18,8 +23,8 @@ export interface ArtifactStoreBackend {
   read(handle: string): Promise<Uint8Array>;
   put(
     body: AsyncIterable<Uint8Array>,
-    metadata: Omit<ArtifactDescriptor, 'handle'>,
-  ): Promise<ArtifactDescriptor>;
+    metadata: ArtifactObjectMetadata,
+  ): Promise<ArtifactObjectMetadata & { readonly handle: string }>;
   get(handle: string): Promise<AsyncIterable<Uint8Array>>;
   verify(handle: string, expected: { sha256: string; size: number }): Promise<void>;
   deleteClaimed(input: {

@@ -148,8 +148,20 @@ describe('Sprint 014 contract generation', () => {
   });
 
   it('regenerates deterministically without dirty output', () => {
+    const generatedPaths = [
+      'docs/openapi.json',
+      'docs/release-manifest.json',
+      'packages/contracts/src/catalog-operations.ts',
+      'packages/platform-runtime/src/release-manifest.ts',
+      'packages/sdk/src/generated.ts',
+      'clients/python/agentdb/generated.py',
+      'clients/python/agentdb/__init__.py',
+    ];
+    const before = generatedPaths.map((path) => readFileSync(join(repoRoot, path), 'utf8'));
     execSync('node scripts/generate-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' });
     execSync('node scripts/generate-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' });
+    const after = generatedPaths.map((path) => readFileSync(join(repoRoot, path), 'utf8'));
+    expect(after).toEqual(before);
     expect(() =>
       execSync('node scripts/check-generated-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' }),
     ).not.toThrow();
