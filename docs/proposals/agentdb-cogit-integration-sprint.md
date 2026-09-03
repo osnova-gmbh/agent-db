@@ -1,6 +1,6 @@
 # Proposal: AgentDb–Cogit coordination integration sprint
 
-Status: proposed
+Status: accepted for execution on 2026-09-04
 
 Target repositories:
 

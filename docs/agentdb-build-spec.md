@@ -1,7 +1,7 @@
 # AgentDb Build Specification
 
 **Status:** Active implementation specification
-**Version:** 2.1
+**Version:** 2.3
 **Execution model:** Direct development with normal CI
 **Replaces:** The Sprint 001 ticket graph as an execution plan
 
@@ -89,6 +89,128 @@ rules in §5, and vertical-delivery discipline. Admitted scope does not
 authorize arbitrary client event append, autonomous schema mutation, or a
 second production contract authority.
 
+### 1.3 Lifecycle reconciliation (WS0-T03)
+
+On 2026-09-04, lifecycle semantics for Cogit integration were reconciled and
+recorded. §10.11 is binding for implementation. The evidence ledger and full
+transition registry live in
+`docs/proposals/evidence/agentdb-cogit-lifecycle-decisions.md`.
+
+Implementation must follow the **accepted target** in §10.11. Where the
+current database or API behavior differs, the evidence document lists the gap;
+do not treat today's partial behavior as the final semantics.
+
+### 1.4 Package ownership and client release policy (WS0-T04)
+
+On 2026-09-04, package names, import paths, publisher ownership, pin phases,
+and `0.1.0` collision rules were decided for Cogit integration. The evidence
+ledger lives in
+`docs/proposals/evidence/agentdb-cogit-package-ownership.md`. The operation
+matrix (`docs/proposals/evidence/agentdb-cogit-operation-matrix.md`) documents
+wire-level incompatibilities (INC-01..INC-10); this section binds **release
+identity** only.
+
+#### Sole publisher
+
+AgentDb is the **sole publisher** of production HTTP client packages. Cogit
+repositories may retain provisional generated trees and fixture packages for
+mock, CI, and rollback until cutover gates pass; they must not publish
+production wheels or npm tarballs under the canonical names below.
+
+#### Canonical production packages
+
+| Language   | Distribution name | Import / require | Source of truth                                                     |
+| ---------- | ----------------- | ---------------- | ------------------------------------------------------------------- |
+| Python     | `agentdb-client`  | `agentdb_client` | `@agentdb/contracts` → generated OpenAPI → standard generator (WS6) |
+| TypeScript | `@agentdb/sdk`    | `@agentdb/sdk`   | same                                                                |
+
+`@agentdb/contracts` is the semantic registry. It is an internal workspace
+package, not a published HTTP client. OpenAPI (`docs/openapi.json`), both
+generated clients, and `docs/release-manifest.json` digests are subordinate
+release artifacts.
+
+The interim custom Python tree under `clients/python/agentdb/` (import root
+`agentdb`) is a **pre-standard-generator workspace artifact**. It must not be
+published to a shared index. WS6-T06 replaces it with `agentdb_client` output
+from the reconciled AgentDb OpenAPI.
+
+#### Cogit provisional compatibility names
+
+Until WS8-T09 retires them, Cogit-generated clients remain available only under
+explicit **provisional** distribution names that cannot collide with canonical
+packages on semver resolution:
+
+| Role                                            | Provisional distribution            | Typical import today      | Retire after                                     |
+| ----------------------------------------------- | ----------------------------------- | ------------------------- | ------------------------------------------------ |
+| Python client (publication-query rehearsal)     | `cogit-agentdb-client-provisional`  | `agentdb_client`          | WS8-T09                                          |
+| TypeScript client (publication-query rehearsal) | `@cogit/agentdb-client-provisional` | `agentdb-client` (module) | WS8-T09                                          |
+| Contract fixtures / Prism mock                  | `agentdb-contract`                  | `agentdb_contract`        | mock/tests only; not production client authority |
+
+Renaming Cogit package manifests to these provisional names is **WS7-T01**
+implementation. Until then, path pins to Cogit trees are allowed for local
+development but must be labeled provisional in lockfiles and documentation.
+
+#### Resolving incompatible `0.1.0` behavior
+
+PyPI and uv normalize `agentdb-client` and `agentdb_client` to one distribution
+identity. Two incompatible Python artifacts currently share the `0.1.0` label
+(AgentDb interim custom client vs Cogit OpenAPI-generated client — matrix
+INC-08). To prevent semver-only ambiguity:
+
+1. **Cogit provisional** packages stay at version `0.1.0` only under the
+   provisional distribution names above; they are never republished as
+   `agentdb-client`.
+2. **AgentDb canonical** client is first published to a shared artifact store at
+   **`0.2.0`** when Gate 6 passes (WS6-T06). The product/OpenAPI/SDK surfaces
+   may still record `0.1.0` compatibility metadata; the **client package
+   version** bumps to break the collision.
+3. **Semver-only installs are forbidden** for either client in production
+   lockfiles. Every consumer pin must include an immutable artifact digest (see
+   below).
+4. CI and release verification must reject dependency resolution that selects
+   a client wheel or tarball without a matching SHA-256 in the release manifest
+   or an explicitly allowlisted provisional rollback pin.
+
+TypeScript has no npm name collision today (`@agentdb/sdk` vs Cogit
+`agentdb-client`), but the same digest rule applies once AgentDb publishes
+tarballs.
+
+#### Pin phases (policy)
+
+| Phase                            | When                             | Consumer behavior                                                                                                                              | Artifact                                                           |
+| -------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **A — provisional path**         | Now through Gate 5               | Cogit uses editable/path pins to its provisional trees; AgentDb uses workspace `@agentdb/sdk` and `clients/python/`                            | No shared-index client publish                                     |
+| **B — candidate path or digest** | Gate 6 (WS6-T06) through WS7-T01 | Cross-repo development may path-pin an AgentDb checkout **or** consume a staged wheel/tarball with recorded digest                             | AgentDb-built candidate artifacts                                  |
+| **C — immutable digest**         | WS7-T01 onward                   | Production lockfiles pin URL or registry coordinate **and** SHA-256; provisional packages retained only under compatibility names for rollback | `release-manifest.json` client digests (WS6 adds artifact entries) |
+| **D — provisional retirement**   | WS8-T09                          | No production import of Cogit provisional clients or hand-written OpenAPI authority                                                            | AgentDb packages only                                              |
+
+Recording digest pins in manifest files and Cogit lockfiles is **WS6/WS7
+implementation**, not part of this policy task.
+
+#### Deprecation and retirement boundaries
+
+- **Now (Gate 0):** Cogit `packages/agentdb-client-*` and frozen
+  `packages/agentdb-contract/openapi.yaml` are compatibility inputs only (see
+  proposal §3.9).
+- **WS6-T06:** AgentDb flips to standard-generated canonical outputs; interim
+  `clients/python/agentdb/` retires from the release path.
+- **WS7-T01:** Cogit renames provisional packages, pins AgentDb candidate by
+  digest, and stops treating semver `0.1.0` as authoritative.
+- **WS8-T09:** Production code must not import provisional clients or mock
+  contract packages; rollback documentation may reference provisional artifacts
+  only before the documented no-lossy-return boundary.
+
+`cogit-agent-sdk` public contracts must not import `agentdb_client` (proposal
+WS7-T06). Runtime owns AgentDb transport.
+
+#### Policy vs later implementation
+
+This section records **locked release identity and pin rules** only. It does
+**not** authorize edits to package manifests, generators, release manifests, or
+Cogit repositories. WS6 owns generator port, shadow parity, canonical output
+paths, wheel/tarball build, and manifest digest fields. WS7 owns Cogit runtime
+pin and adapter refactors. WS8 owns cutover and provisional retirement.
+
 ## 2. Product
 
 AgentDb is a PostgreSQL-backed coordination service for durable agent work.
@@ -163,6 +285,11 @@ These decisions are not open during implementation:
     half-created baseline tables.
 18. Factory issue automation, sprint scheduling, repair workflows, and
     generated ticket DAGs are not part of product development.
+19. AgentDb is the sole publisher of production HTTP client packages named
+    `agentdb-client` (Python, import `agentdb_client`) and `@agentdb/sdk`
+    (TypeScript). Cogit provisional clients use explicit compatibility names
+    (§1.4). Production client pins require immutable artifact digests; semver-only
+    resolution of client packages is forbidden.
 
 ## 5. Simplicity rules
 
@@ -301,6 +428,10 @@ The release manifest contains:
 Versions use SemVer except the migration identity and SHA-256 digests. Product,
 schema, API major, and queue incompatibility block API/coordinator readiness.
 OpenAPI or SDK digest drift fails verification and release publication.
+
+When client wheels and npm tarballs are published (Gate 6 onward), the release
+manifest also records their SHA-256 digests alongside `generatedClients`
+source digests. A consumer lockfile must pin both version and digest (§1.4).
 
 ### 9.2 Roles
 
@@ -535,6 +666,12 @@ A case outlives its runs and attempts. Task or execution success never closes a
 case. Completion is an explicit command that checks deterministic completion
 requirements. Waiting holds no worker, process, transaction, or queue lease.
 
+Case granularity is caller-defined. A case may represent any durable
+coordination scope the deployment chooses (single item, collection, program,
+conversation, or multi-year matter). AgentDb provides object-backed identity,
+tasks, relationships, and completion policy—not a domain-specific case schema
+such as invoice-per-case. Cross-case task dependencies remain deferred.
+
 ### 10.7 Context and artifacts
 
 - `artifacts`: immutable metadata and object-store reference.
@@ -632,6 +769,182 @@ waiting`; `in_progress | waiting → completed | failed | cancelled`.
 Transition guards are explicit commands with expected-version checks. A generic
 state-machine engine is not required.
 
+### 10.11 Lifecycle reconciliation (binding)
+
+These policies close WS0-T03. The transition registry, current implementation
+gaps, and evidence paths are in
+`docs/proposals/evidence/agentdb-cogit-lifecycle-decisions.md`.
+
+#### Projection rebuild
+
+- Immutable truth: events, **event_objects** (multi-object links), stream entries,
+  artifacts, checkpoints, action intents, context manifests, and compiled
+  snapshots.
+- **Rebuildable v1:** case, task, run lifecycle projections; participant,
+  assignment, dependency, wait, and attention lifecycle fields; authorized
+  timeline read models.
+- **Not rebuildable:** work items, dispatches, attempts, executions, actions,
+  outbox, inbox, and idempotency records. Rebuild never republishes queue work,
+  model calls, tool calls, or external actions.
+- Rebuild runs on the coordinator under fenced maintenance claims; shadow
+  compare before swap.
+- **Cutline:** rebuild requires event schema versions and stream heads at or
+  above the registered minimum. History below the cutline fails explicitly with
+  `capability_not_installed` or `validation_failed`; it is not silently skipped.
+
+#### Work lineage (WS3-T04)
+
+Work items gain lineage fields owned by WS3-T04:
+
+- `root_work_item_id` (wire `rootWorkItemId`) — stable identity of the logical
+  work lineage (required on create).
+- `supersedes_work_item_id` (wire `supersedesWorkItemId`) — optional
+  predecessor in the same lineage.
+- `settlement_kind` (wire `settlementKind`) — bounded enum recorded when work
+  becomes `settled`:
+  `succeeded`, `failed`, `cancelled`, `superseded`, `continued`.
+
+Semantic work uses lifecycle **`settled`** for all terminal semantic outcomes,
+including cancellation and supersession; `settlement_kind` distinguishes
+intent. Continuation and cancellation therefore do not overload lifecycle with
+ambiguous terminal states.
+
+#### Task settlement (policy v1)
+
+When work with a linked `task_id` settles, evaluate **all required logical work
+lineages** for that task (grouped by `root_work_item_id`) in the same transaction
+under the case lock:
+
+1. In policy v1, every distinct `root_work_item_id` linked to the task is required.
+   A later optional-work policy must be explicit and versioned.
+2. Evaluate only the **current leaf** of each lineage (the row not superseded by
+   a successor). Historical dead, failed, cancelled, continued, or superseded
+   rows remain evidence but do not override an explicitly authorized redrive.
+3. **Precedence:** a current leaf with terminal non-retryable failure, `dead`,
+   or `settlement_kind = cancelled` outranks success. If any required current
+   leaf has one of those outcomes, the task becomes `failed` even if another
+   lineage succeeded.
+4. **Success:** transition task from `in_progress` or `waiting` to `completed`
+   only when every required lineage's current leaf has
+   `settlement_kind = succeeded`.
+5. **Retryable failure or expiry:** do not terminalize the task while a lineage
+   has retryable non-terminal work.
+6. Emit `task.settled`. Invoke dependency unblocking (§ dependency) when the
+   task becomes terminal. Manual `tasks.transition` remains for tasks without
+   work linkage.
+
+**Current gap:** work settle does not yet update tasks automatically; lineage
+fields are not yet on `work_items`.
+
+#### Explicit case completion
+
+Unchanged: only `cases.complete` closes a case. Policy v1 checks required
+tasks, mandatory waits, open attention, uncertain actions, completer authority,
+and expected version. Task, run, execution, or work success never closes a case.
+
+**Current state:** completion command and policy v1 are implemented.
+
+#### Wait continuation
+
+Terminal waits (`satisfied` or `expired`) do not create work in the client
+command. The coordinator materializes exactly one **successor lineage** work
+item under **wait and case lock**:
+
+1. Acquire wait row and case lock; use deterministic idempotency/source
+   identity `(tenant, wait_id, 'wait.continuation')` — event lookup alone is
+   not a race-safe dedupe rule.
+2. Transition predecessor **parked** work to `settled` with
+   `settlement_kind = continued` (or `superseded` when replaced without
+   execution).
+3. Create exactly one successor `work_item` with higher generation,
+   `supersedes_work_item_id` pointing at the predecessor, shared
+   `root_work_item_id`, dispatch, and outbox record.
+4. Obsolete predecessor dispatch; never reactivate old attempt.
+
+Park during a wait releases attempt and transport leases.
+
+**Current gap:** wait terminalization exists; continuation materialization and
+lineage settlement do not.
+
+#### Dead work and redrive
+
+When attempt exhaustion reaches the **server policy v1** retry budget (default
+five expirations counted per `root_work_item_id` lineage), work becomes `dead`,
+dispatch becomes `obsolete`, attention is requested, and `work.dead` is appended.
+The budget is **not** caller- or tenant-configurable without a new versioned
+retry policy. Redrive is an explicit authorized command that creates a new work
+item with the same `root_work_item_id`, a higher generation, and
+`supersedes_work_item_id` pointing at the dead current leaf. It never mutates the
+dead row; task settlement evaluates the new current leaf.
+
+**Current gap:** expiry requeues work; `dead` is never assigned.
+
+#### Same-worker claim replay and attempt credentials
+
+Migration `000068__scheduler_security_hardening.sql` establishes the accepted
+credential model:
+
+1. **First claim** for a dispatch generates a random 256-bit token secret,
+   stores `hash_attempt_token(secret)` in `work_attempts.token_hash`, and
+   returns the secret **once** in the claim response.
+2. **Idempotency records must not persist bearer plaintext.** Stored claim
+   idempotency bodies omit the `token` field (or replace it with a redacted
+   placeholder). This is an intentional exception to exact idempotency response
+   replay for secrets (§11).
+3. **Same-worker replay** (idempotency replay or redelivery while the attempt
+   remains active for that worker) preserves `attemptId` and `generation` but
+   **atomically rotates** to a fresh random token/hash and invalidates the prior
+   token. The response returns the new secret once.
+4. **Reject:** different worker on an active attempt; stale or obsolete
+   dispatch; expired lease without coordinator expiry handling.
+
+Verification compares `hash_attempt_token(presented_token)` to stored
+`token_hash` via `core.verify_attempt_credential`.
+
+Complete claim context (case, task, input, context snapshot) extends the
+response without changing the credential model.
+
+**Current gap:** `000068` stores the token in the idempotency result and rejects
+same-worker redelivery without an idempotency key instead of rotating; target
+behavior above is binding for WS3-T03.
+
+#### Dependency unblocking
+
+Each `task_dependencies` edge carries a bounded **`condition_kind`** (wire
+`condition`):
+
+- `completed` — predecessor must be `completed`.
+- `terminal` — predecessor must be `completed` or `cancelled` (default where
+  compatibility with today's insert-time blocking requires it).
+
+When a predecessor becomes terminal, evaluate each `blocked` successor under
+case lock. If the condition is unsatisfied (for example, predecessor
+`cancelled` but edge requires `completed`), **do not unblock**; create an
+attention item explaining the unsatisfied dependency. Emit `task.unblocked` only
+when the condition is satisfied. Cycle and cross-case edges remain rejected at
+insert.
+
+**Current gap:** blocking on dependency insert only; no typed condition column.
+
+Case cancel is a compound command: cancel eligible waits and timers; obsolete
+undispatched work; supersede active attempts; cancel non-terminal tasks; cancel
+prepared or awaiting-approval actions; route `dispatching` or `unknown` actions
+to reconciliation instead of `cancelled`; cancel non-terminal runs tied to the
+case. Append `case.cancellation.propagated` with bounded disposition details.
+Stale workers cannot settle after cancellation commits.
+
+**Current gap:** cancel updates the case row only.
+
+#### Uncertain actions
+
+Follow §10.8 and §15. Possibly applied effects become `unknown`, never
+`cancelled`. Case completion stays blocked while uncertain actions remain.
+Case cancel routes uncertain actions to reconciliation. Resume blocks while
+uncertain linked actions remain.
+
+**Current state:** action lifecycle and completion guard are implemented. Cancel
+propagation and resume blocking gaps remain.
+
 ## 11. Transaction invariants
 
 Every state-changing command must:
@@ -661,10 +974,14 @@ effective principal, operation, and key. The record stores:
 
 Concurrent identical requests serialize on the record. Replay reauthorizes
 current access before disclosing stored resources. A revoked grant returns
-`permission_denied` while retaining the idempotency record. Claim-token replay
-is permitted only to the same authenticated worker and may issue a newly signed
-equivalent bearer token for the same active attempt; bearer tokens are never
-stored in plaintext.
+`permission_denied` while retaining the idempotency record.
+
+**Secret exception:** for `worker.claims`, idempotency records store
+`attemptId`, `generation`, and dispatch metadata but **never** the attempt token
+plaintext. Idempotency replay for claims returns the stored metadata and issues
+a **fresh rotated token** via the same path as same-worker redelivery (§10.11).
+This is the only intentional deviation from byte-identical idempotency response
+replay.
 
 Provider and queue calls occur after commit. They never run while holding
 business-row locks.
@@ -702,13 +1019,14 @@ In one transaction, query acceptance:
 No execution is created during acceptance.
 
 The coordinator publishes the dispatch. A worker claim atomically creates the
-current attempt and returns a signed bearer token. An identical same-worker
-claim replay may return an equivalent token for that still-active attempt.
-Every subsequent worker mutation revalidates worker identity, work state,
-attempt ID, token hash, generation, and expiry.
+current attempt and returns a one-time random attempt credential (§10.11).
+Same-worker replay preserves attempt identity but rotates the token. Every
+subsequent worker mutation revalidates worker identity, work state, attempt ID,
+token hash, generation, and expiry.
 
-Completion stores result evidence, updates run/work projections, appends
-events, and acknowledges transport idempotently.
+Completion stores result evidence, updates run/work projections, evaluates
+linked task settlement when applicable (§10.11), appends events, and
+acknowledges transport idempotently.
 
 ## 13. Cases, tasks, waits, and resume
 
@@ -753,6 +1071,13 @@ Resume:
 Resume does not promise identical model output. It promises safe continuation
 from durable truth.
 
+Wait continuation is coordinator-owned (§10.11). Client wait satisfaction or
+timer expiry terminalizes the wait only; the coordinator materializes at most
+one continuation work item per wait.
+
+Task settlement runs on work complete or fail when `work_items.task_id` is set
+(§10.11). Case cancel propagates as a compound command (§10.11).
+
 ## 14. Queue and coordinator behavior
 
 - Queue job ID is deterministic from `queue_dispatch_id`.
@@ -769,8 +1094,12 @@ from durable truth.
   the active lease.
 - Settle commits semantic result before transport completion.
 - Redelivery of parked or settled work returns an idempotent disposition.
-- Exhausted work becomes dead and creates attention.
+- Exhausted work becomes `dead`, creates attention, and retains inspectable
+  semantic state. Redrive creates a new work item generation; it never revives
+  the dead row (§10.11).
 - Missing or duplicate queue jobs reconcile from semantic dispatch state.
+- Wait continuation and projection rebuild run as fenced coordinator jobs
+  (§10.11).
 - A coordinator crash after outbox commit republishes safely.
 - A worker crash after claim allows expiry and a higher fencing generation.
 - No non-idempotent external effect is retried merely because queue delivery
@@ -933,6 +1262,9 @@ only while recovery freeze is configured.
 - Define request and response schemas once.
 - Generate OpenAPI and SDK types from that source.
 - Commit generated artifacts and fail CI on drift.
+- Publish HTTP clients only under the canonical names in §1.4; bind published
+  artifact digests in the release manifest; forbid semver-only client pins in
+  production (§1.4).
 - JSON fields are camelCase.
 - Datetimes are RFC 3339 UTC.
 - Unknown additive response fields are tolerated.
@@ -1108,14 +1440,16 @@ attempt may legitimately have its own execution.
 
 ### M3 — Cases and long-running coordination
 
-- [ ] Implement cases, tasks, participants, assignments, dependencies, waits,
-      attention, and timers.
-- [ ] Implement park, expiry, replacement, checkpoint, and resume.
-- [ ] Add explicit case completion and reopen.
+- [x] Implement cases, tasks, participants, assignments, dependencies, waits,
+      attention, and timers (baseline commands and tables).
+- [x] Implement park, expiry, replacement, checkpoint, and resume (baseline).
+- [x] Add explicit case completion and reopen.
+- [ ] Implement deterministic task settlement, dependency unblocking, wait
+      continuation, dead work, redrive, and cancellation propagation per §10.11.
 
 Exit: a virtual six-month case waits without an active process or lease, resumes
 under a replacement worker, preserves its timeline, and completes only when its
-requirements pass.
+requirements pass. Cogit integration completes the §10.11 gaps in M6.
 
 ### M4 — Context, artifacts, and safe actions
 
@@ -1140,19 +1474,31 @@ Exit: all acceptance scenarios below pass in CI and `pnpm verify` does not
 modify the pre-existing working tree. Clean CI additionally runs
 `pnpm verify:pristine`.
 
-### M6 — Cogit integration (after Sprint 014 prerequisite)
+### M6 — Cogit integration (after Gate 0; Sprint 014 gates consumers only)
 
 Execute the admitted scope in §1.2 through the accepted Cogit integration
-proposal. Sprint 014 packaging, authentication, object storage, coordinator
-scheduling, observability, and restore gates must pass first.
+proposal.
+
+**Sequencing:**
+
+- After **Gate 0** (authority, lifecycle decisions, package ownership, migration
+  map), workstreams **WS1–WS6 may proceed independently** where resource locks
+  permit parallel implementation.
+- **Sprint 014** deliverables gate only tasks that **consume** production
+  packaging, authentication, object storage, coordinator scheduling,
+  observability, or restore outputs. They do not serialize independent WS1–WS6
+  schema or contract work that respects the migration ownership map.
+- **WS8** owns all production proof: real-stack acceptance, cutover, and release
+  gates. No production claim is complete until WS8 passes.
 
 - [ ] Deliver intake, normalized signals, model/tool trace evidence, complete
       claim context, and Cogit runtime integration as vertical behavior.
 - [ ] Reconcile one contract authority and generated Python and TypeScript
-      clients.
-- [ ] Prove real-stack restart, replay, tenant isolation, and cutover gates.
+      clients per §1.4 (canonical names, `0.2.0` first publish, digest pins).
+- [ ] Prove real-stack restart, replay, tenant isolation, and cutover gates
+      (WS8).
 
-Exit: the proposal definition of done and Wave 5 cutover gates pass without
+Exit: the proposal definition of done and WS8 production gates pass without
 partial installation of deferred subsystems.
 
 ## 22. Acceptance suite
@@ -1217,30 +1563,41 @@ canonical row counts, stream positions, queue job IDs, and sanitized telemetry.
 23. Explicit completion returns `completion_requirements_unmet` until every
     fixed §13 requirement passes.
 24. Reopen preserves and supersedes the prior outcome.
+25. Work settle with a linked task updates task lifecycle per §10.11 without
+    closing the case.
+26. Predecessor task completion unblocks `blocked` successors exactly once under
+    concurrency.
+27. Wait satisfaction or expiry materializes exactly one continuation work item;
+    duplicate timer or signal delivery does not create two continuations.
+28. Exhausted work becomes `dead` with attention; redrive creates a new work
+    item; stale workers cannot settle after case cancellation propagates.
+29. Same-worker claim replay preserves attempt identity but returns a **fresh
+    rotated token**; the prior token is invalid; a different worker cannot claim
+    an active attempt; claim idempotency records never store token plaintext.
 
 ### Context, artifacts, and actions
 
-25. Context manifests contain only authorized, classified, byte/item-budgeted
+30. Context manifests contain only authorized, classified, byte/item-budgeted
     inputs and reproduce exact canonical UTF-8 bytes and hash.
-26. Large content uses a hash-verified artifact; expired/replaced upload leases
+31. Large content uses a hash-verified artifact; expired/replaced upload leases
     cannot finalize and fenced cleanup cannot delete a live replacement.
-27. No provider call occurs before committed action intent.
-28. Timeout after possible dispatch becomes `unknown`.
-29. Non-idempotent retry is blocked until reconciliation proves `not_applied`.
-30. Provider-operation uniqueness deduplicates across principals; stale action
+32. No provider call occurs before committed action intent.
+33. Timeout after possible dispatch becomes `unknown`.
+34. Non-idempotent retry is blocked until reconciliation proves `not_applied`.
+35. Provider-operation uniqueness deduplicates across principals; stale action
     attempts and duplicate callbacks cannot record two outcomes.
-31. Compensation is a new authorized action.
-32. Seeded credential, token, personal-data, artifact-body, and
+36. Compensation is a new authorized action.
+37. Seeded credential, token, personal-data, artifact-body, and
     chain-of-thought sentinels do not appear in logs, errors, traces, or
     ordinary event payloads.
 
 ### Recovery
 
-33. Outbox failpoints converge to one semantic dispatch and one deterministic
+38. Outbox failpoints converge to one semantic dispatch and one deterministic
     live queue job.
-34. Missing/duplicate/quarantined jobs converge through an immutable
+39. Missing/duplicate/quarantined jobs converge through an immutable
     replacement dispatch with `supersedes_dispatch_id`.
-35. `AGENTDB_RECOVERY_MODE=freeze` blocks all dispatch paths until every §19
+40. `AGENTDB_RECOVERY_MODE=freeze` blocks all dispatch paths until every §19
     reconciliation predicate passes, then an audited unfreeze restores work.
 
 ## 23. Validation commands
@@ -1273,7 +1630,7 @@ queue, restart, or end-to-end validation is not release evidence.
 AgentDb is done for this specification when:
 
 - milestones M0 through M6 are complete;
-- all 35 acceptance scenarios pass;
+- all **40** acceptance scenarios pass;
 - the standalone deployment starts from an empty volume;
 - generated contracts match implementation;
 - tenant and role negative tests pass;

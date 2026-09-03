@@ -43,7 +43,8 @@ standalone service.
 The current repository includes:
 
 - a PostgreSQL 17 image and protected `core` schema;
-- a migration head of `000064__m5_schema_version`, with reserved sparse slots;
+- a migration head of `000068__scheduler_security_hardening`, with reserved
+  sparse slots;
 - tenant isolation, forced RLS, role separation, idempotency, immutable events,
   fenced attempts, outbox delivery, cases, waits, artifacts, context, actions,
   and recovery-freeze commands;
