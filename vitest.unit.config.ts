@@ -24,6 +24,7 @@ export default defineConfig({
       'tests/workspace/m5-metrics.test.ts',
       'tests/workspace/artifact-store-s3.unit.test.ts',
       'tests/workspace/artifact-store-minio.integration.test.ts',
+      'tests/workspace/observability-foundation.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,
