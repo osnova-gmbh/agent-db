@@ -3,7 +3,6 @@ import {
   parseCreateContextItemRequest,
   parseCreateContextManifestRequest,
   parseExpectedVersionRequest,
-  parseFinalizeArtifactUploadRequest,
   parsePrepareActionRequest,
   parseProviderCallbackRequest,
   parseWorkerPrepareActionRequest,
@@ -32,14 +31,6 @@ export async function dispatchM4Http(
 ): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'POST' && path === '/v1/artifact-uploads') {
     return command('artifacts.allocate', parseAllocateArtifactUploadRequest(body), 201);
-  }
-  const finalize = new RegExp(`^/v1/artifact-uploads/(${UUID})/finalize$`).exec(path);
-  if (method === 'POST' && finalize) {
-    return command(
-      'artifacts.finalize',
-      { uploadId: finalize[1], ...parseFinalizeArtifactUploadRequest(body) },
-      200,
-    );
   }
   const artifact = new RegExp(`^/v1/artifacts/(${UUID})$`).exec(path);
   if (method === 'GET' && artifact) return query('artifacts.get', { artifactId: artifact[1] });

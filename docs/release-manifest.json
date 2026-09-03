@@ -74,7 +74,7 @@
     "schema": "000067__coordinator_scheduler_commands",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "8041bde4841c1ea6ecb7ce61324c6abf142749bb585227aac20011cee19ff52f",
+    "openapi": "8988ef14d1f823556d6eac095897a73228e4ede51363020361882e5d59bd47db",
     "sdk": "1/0.1.0"
   },
   "api": {

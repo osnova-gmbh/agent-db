@@ -13,6 +13,7 @@ import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import { runtimeEnvFromConfig } from './env.js';
+import { applyStartupRecoveryMode } from './recovery-startup.js';
 import {
   buildServiceTelemetry,
   startServiceTelemetry,
@@ -25,7 +26,7 @@ export interface CoordinatorRuntimeHandle {
 }
 
 export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): CoordinatorRuntimeHandle {
-  const env = runtimeEnvFromConfig(config);
+  const env = runtimeEnvFromConfig(config, process.env, 'coordinator');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
   const pools = createRuntimePools({ service: 'coordinator', env });
   const storeConfig = {
@@ -55,6 +56,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
     async start() {
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
+      await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
       probes = createProbeServer({
@@ -83,6 +85,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await coordinator?.stop().catch(() => undefined);
       await queue.stop().catch(() => undefined);
       await probes?.close().catch(() => undefined);
+      await artifacts.close?.().catch(() => undefined);
       await pools.close().catch(() => undefined);
       await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
     },

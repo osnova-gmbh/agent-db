@@ -93,6 +93,9 @@ export function createLocalArtifactStore(
     async reconcile() {
       return;
     },
+    async close() {
+      return;
+    },
   };
   return store;
 }
@@ -113,6 +116,7 @@ export function createApiTransfer(store: ArtifactStoreBackend): ApiArtifactTrans
       await store.write(handle, collected.bytes);
       return { sha256: collected.sha256, size: collected.size };
     },
+    verifyHandle: (handle, expected) => store.verify(handle, expected),
   };
 }
 

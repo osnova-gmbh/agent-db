@@ -110,9 +110,9 @@ describe('contract schema registry', () => {
 
     const finalize = parseFinalizeArtifactUploadRequest({
       sha256: 'b'.repeat(64),
-      byteLength: 12,
+      byteLength: 0,
     });
-    expect(finalize.byteLength).toBeGreaterThanOrEqual(1);
+    expect(finalize.byteLength).toBeGreaterThanOrEqual(0);
 
     const action = parsePrepareActionRequest({
       provider: 'test',

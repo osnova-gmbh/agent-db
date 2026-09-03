@@ -17,6 +17,7 @@ import {
   type PlatformAdminBinding,
 } from '@agentdb/deployment/auth';
 import { runtimeEnvFromConfig } from './env.js';
+import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
   buildServiceTelemetry,
   startServiceTelemetry,
@@ -68,7 +69,7 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
 }
 
 export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHandle {
-  const env = runtimeEnvFromConfig(config);
+  const env = runtimeEnvFromConfig(config, process.env, 'api');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
   const pools = createRuntimePools({ service: 'api', env });
   const directory = createPrincipalMembershipDirectory(pools.core as Pool);
@@ -117,6 +118,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
     async start() {
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
+      await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
       probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
@@ -137,7 +139,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
           }
           const probe = await objectStoreProbe.check();
           if (!probe.ready) throw new Error(probe.detail ?? 'object store unavailable');
-          return { dispatchFrozen: config.recoveryMode === 'freeze' };
+          return { dispatchFrozen: await readDispatchFrozenFromDb(pools.core as Pool) };
         },
       });
       await apiServer.listen();
@@ -152,6 +154,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
     async stop() {
       await apiServer?.close().catch(() => undefined);
       await probes?.close().catch(() => undefined);
+      await artifacts.close?.().catch(() => undefined);
       await pools.close().catch(() => undefined);
       await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
     },

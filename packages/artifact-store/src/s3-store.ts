@@ -204,6 +204,9 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
         throw wrapObjectStoreError(error, 'object store reconcile failed');
       }
     },
+    async close() {
+      client.destroy();
+    },
   };
   return store;
 }

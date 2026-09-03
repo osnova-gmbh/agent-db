@@ -121,11 +121,19 @@ export function createProbeServer(options: {
         withTimeout(options.pools.queue.query('SELECT 1'), readinessTimeoutMs),
       ]);
       const ready = checks.every((check) => check.status === 'fulfilled');
-      let dispatchFrozen = process.env['AGENTDB_RECOVERY_MODE'] === 'freeze';
+      let dispatchFrozen = false;
       const coreCheck = checks[0];
       if (coreCheck && coreCheck.status === 'fulfilled') {
         const recovery = coreCheck.value[2] as { rows: Array<{ mode: string }> };
-        dispatchFrozen = recovery.rows[0]?.mode === 'freeze';
+        const mode = recovery.rows[0]?.mode;
+        if (!mode) {
+          sendJson(request.method, response, 503, {
+            status: 'unavailable',
+            dispatchFrozen: false,
+          });
+          return;
+        }
+        dispatchFrozen = mode === 'freeze';
       }
       sendJson(request.method, response, ready ? 200 : 503, {
         status: ready ? 'ready' : 'unavailable',

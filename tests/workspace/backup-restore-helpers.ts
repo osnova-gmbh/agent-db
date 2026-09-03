@@ -46,6 +46,7 @@ export async function startRestoredStack(options: {
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   ada: (key: string) => Record<string, string>;
   stop: () => Promise<void>;
+  applyRecoveryStartup: () => Promise<void>;
 }> {
   const canary = `CANARY_${options.project}_do_not_print`;
   const paths = composePaths(repoRoot);
@@ -144,6 +145,18 @@ export async function startRestoredStack(options: {
     get: (path, headers) => httpJson(base, 'GET', path, {}, headers),
     ada: (key) => tenantHeaders('https://idp.example', 'ada', options.tenantId ?? '', key),
     ownerQuery,
+    async applyRecoveryStartup() {
+      await coordinator.stop();
+      await server.close();
+      if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
+        const { applyStartupRecoveryMode } = await import(
+          '../../services/agentdb/src/wiring/recovery-startup.ts'
+        );
+        await applyStartupRecoveryMode(pool, 'freeze');
+      }
+      await server.listen();
+      await coordinator.start();
+    },
     stop: async () => {
       await coordinator.stop().catch(() => undefined);
       await adapters.stop().catch(() => undefined);

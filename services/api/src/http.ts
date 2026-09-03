@@ -6,12 +6,19 @@ import type {
   TelemetryPort,
 } from '@agentdb/application';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
+import { parseFinalizeArtifactUploadRequest } from '@agentdb/contracts';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
+import { handleArtifactUploadFinalize } from './artifact-finalize.js';
+import {
+  MAX_ARTIFACT_UPLOAD_BYTES,
+  MAX_JSON_BODY_BYTES,
+  MAX_PROVIDER_CALLBACK_BODY_BYTES,
+} from './body-limits.js';
 
 export { HttpCommandError } from './errors.js';
 
@@ -26,25 +33,44 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body));
 }
 
-async function readJsonBody(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+function assertContentLengthWithin(request: IncomingMessage, maxBytes: number): void {
+  const raw = request.headers['content-length'];
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return;
+  if (Number(raw) > maxBytes) {
+    throw new HttpCommandError('validation_failed', 'request body too large', 413);
   }
-  if (chunks.length === 0) return {};
+}
+
+async function readBoundedBody(request: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  assertContentLengthWithin(request, maxBytes);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.byteLength;
+    if (size > maxBytes) {
+      throw new HttpCommandError('validation_failed', 'request body too large', 413);
+    }
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(request: IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES): Promise<unknown> {
+  const bytes = await readBoundedBody(request, maxBytes);
+  if (bytes.length === 0) return {};
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    return JSON.parse(bytes.toString('utf8')) as unknown;
   } catch {
     throw new HttpCommandError('validation_failed', 'invalid json');
   }
 }
 
-async function readRawBody(request: IncomingMessage): Promise<Uint8Array> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks);
+async function readRawBody(
+  request: IncomingMessage,
+  maxBytes = MAX_PROVIDER_CALLBACK_BODY_BYTES,
+): Promise<Uint8Array> {
+  return readBoundedBody(request, maxBytes);
 }
 
 function header(request: IncomingMessage, name: string): string | undefined {
@@ -105,19 +131,26 @@ export function createAdminHttpServer(options: {
         return;
       }
       if (method === 'GET' && path === '/ready') {
-        const frozen = options.readiness ? await options.readiness() : { dispatchFrozen: false };
-        sendJson(response, 200, { status: 'ready', dispatchFrozen: frozen.dispatchFrozen });
+        try {
+          const frozen = options.readiness ? await options.readiness() : { dispatchFrozen: false };
+          sendJson(response, 200, { status: 'ready', dispatchFrozen: frozen.dispatchFrozen });
+        } catch {
+          sendJson(response, 503, { status: 'unavailable', dispatchFrozen: false });
+        }
         return;
       }
       const isProviderCallback = path.startsWith('/v1/provider-callbacks/');
       const rawBody =
-        method === 'POST' && isProviderCallback ? await readRawBody(request) : undefined;
+        method === 'POST' && isProviderCallback
+          ? await readRawBody(request, MAX_PROVIDER_CALLBACK_BODY_BYTES)
+          : undefined;
       const identity = await authenticateHttpRequest(request, path, method, rawBody, options.auth);
       const uploadContent =
         method === 'PUT' &&
         resolveHttpAuthClass(method, path) === 'client' &&
         /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/content$/.test(path);
       if (uploadContent && identity && options.artifacts) {
+        assertContentLengthWithin(request, MAX_ARTIFACT_UPLOAD_BYTES);
         const uploadId = path.split('/')[3] ?? '';
         const result = await handleArtifactUploadPut({
           uploadId,
@@ -144,6 +177,27 @@ export function createAdminHttpServer(options: {
             ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
             : await readJsonBody(request)
           : {};
+      const finalizeMatch =
+        method === 'POST' &&
+        /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/finalize$/.test(path);
+      if (finalizeMatch && options.artifacts) {
+        if (!idempotencyKey) {
+          throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+        }
+        const parsed = parseFinalizeArtifactUploadRequest(body);
+        const uploadId = path.split('/')[3] ?? '';
+        const result = await handleArtifactUploadFinalize({
+          uploadId,
+          sha256: parsed.sha256,
+          byteLength: parsed.byteLength,
+          identity,
+          idempotencyKey,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+        });
+        sendJson(response, 200, result);
+        return;
+      }
       const result = await options.unitOfWork.run(identity, async (scope) => {
         if (isFrozenDispatchPath(path)) {
           const status = (await scope.queries.execute({
@@ -196,6 +250,10 @@ export function createAdminHttpServer(options: {
     } catch (error) {
       const detail = (error as { detail?: string }).detail;
       const httpError = error instanceof HttpCommandError ? error : undefined;
+      const storeCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : undefined;
       const errorCode =
         typeof error === 'object' &&
         error !== null &&
@@ -205,10 +263,13 @@ export function createAdminHttpServer(options: {
           : undefined;
       const code =
         httpError?.code ??
+        (storeCode === 'size_exceeded' ? 'validation_failed' : undefined) ??
         errorCode ??
         (error instanceof Error ? error.message : 'validation_failed');
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
-      const status = statusFor(code, frozen ? 503 : httpError?.status);
+      const explicitStatus =
+        httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
+      const status = statusFor(code, frozen ? 503 : explicitStatus);
       sendJson(response, status, errorBody(code, correlationId, status === 503));
       options.logging?.({
         service: 'api',

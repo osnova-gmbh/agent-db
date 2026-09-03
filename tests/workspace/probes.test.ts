@@ -50,7 +50,9 @@ describe('HTTP probes', () => {
       query: vi.fn(async (sql: string) => ({
         rows: sql.includes('component_versions')
           ? matchingComponentRows()
-          : [{ secret: 'never returned' }],
+          : sql.includes('recovery_state')
+            ? [{ mode: 'active' }]
+            : [{ secret: 'never returned' }],
       })),
     };
     const queue = { query: vi.fn().mockResolvedValue({ rows: [] }) };

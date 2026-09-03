@@ -15,6 +15,7 @@ import type { ObjectStoreConnectionConfig } from './types.js';
 export interface ArtifactStoreAdapterFactories {
   createApiTransfer(): ApiArtifactTransferPort;
   createCoordinatorRetention(): CoordinatorArtifactRetentionPort;
+  close?(): Promise<void>;
 }
 
 export function defineArtifactStoreAdapterFactories(
@@ -29,6 +30,7 @@ function adaptersFromStore(
   return defineArtifactStoreAdapterFactories({
     createApiTransfer: () => createApiTransfer(store),
     createCoordinatorRetention: () => createCoordinatorRetention(store),
+    ...(store.close ? { close: () => store.close!() } : {}),
   });
 }
 
@@ -46,6 +48,7 @@ export function createLocalArtifactStoreAdapters(root: string): ArtifactStoreAda
   return defineArtifactStoreAdapterFactories({
     createApiTransfer: () => createApiTransfer(store),
     createCoordinatorRetention: () => createCoordinatorRetention(store),
+    ...(store.close ? { close: () => store.close!() } : {}),
   });
 }
 

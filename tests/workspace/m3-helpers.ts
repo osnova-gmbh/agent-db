@@ -81,6 +81,7 @@ export async function startM3Stack(options: {
   restartApi: () => Promise<void>;
   restartCoordinator: () => Promise<void>;
   restartPostgres: () => Promise<void>;
+  applyRecoveryStartup: () => Promise<void>;
 }> {
   const canary = `CANARY_${options.project}_do_not_print`;
   const paths = composePaths(repoRoot);
@@ -178,6 +179,12 @@ export async function startM3Stack(options: {
     password: canary,
   });
   for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+  if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
+    const { applyStartupRecoveryMode } = await import(
+      '../../services/agentdb/src/wiring/recovery-startup.ts'
+    );
+    await applyStartupRecoveryMode(pool, 'freeze');
+  }
   await server.listen();
   const ids: Record<string, string> = {};
   const post = (path: string, body: unknown, headers: Record<string, string>) =>
@@ -220,6 +227,18 @@ export async function startM3Stack(options: {
     },
     async restartCoordinator() {
       await coordinator.stop();
+      await coordinator.start();
+    },
+    async applyRecoveryStartup() {
+      await coordinator.stop();
+      await server.close();
+      if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
+        const { applyStartupRecoveryMode } = await import(
+          '../../services/agentdb/src/wiring/recovery-startup.ts'
+        );
+        await applyStartupRecoveryMode(pool, 'freeze');
+      }
+      await server.listen();
       await coordinator.start();
     },
     async restartPostgres() {

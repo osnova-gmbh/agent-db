@@ -70,7 +70,7 @@ describe('M5 recovery freeze and backup restore', () => {
 
   it('35: freeze blocks dispatch until predicates pass, then unfreeze restores work', async () => {
     process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
-    await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
+    await stack.applyRecoveryStartup();
     const ready = await stack.get('/ready', stack.ada('m5-ready'));
     expect(ready.body['dispatchFrozen']).toBe(true);
     const blocked = await stack.post(
@@ -161,7 +161,7 @@ describe('M5 recovery freeze and backup restore', () => {
       );
       expect(targetSnapshot).toEqual(sourceSnapshot);
       process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
-      await restored.ownerQuery(`SELECT core.enter_recovery_freeze()`);
+      await restored.applyRecoveryStartup();
       const ready = await restored.get('/ready', restored.ada('m5-restore-ready'));
       expect(ready.body['dispatchFrozen']).toBe(true);
       const blocked = await restored.post(

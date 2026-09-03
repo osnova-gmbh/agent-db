@@ -34,7 +34,7 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
   FinalizeArtifactUploadRequest: strictRequest(
     {
       sha256: SHA256_SCHEMA,
-      byteLength: POSITIVE_INT,
+      byteLength: NON_NEGATIVE_INT,
     },
     ['sha256', 'byteLength'],
   ),

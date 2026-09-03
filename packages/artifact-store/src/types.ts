@@ -33,6 +33,7 @@ export interface ArtifactStoreBackend {
     auditId: string;
   }): Promise<void>;
   reconcile(): Promise<void>;
+  close?(): Promise<void>;
 }
 
 export type LocalArtifactStore = ArtifactStoreBackend & { readonly root: string };
