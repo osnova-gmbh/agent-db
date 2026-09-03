@@ -50,6 +50,12 @@ describe('recovery freeze and backup restore', () => {
     process.env['AGENTDB_FAILPOINT'] = 'after_outbox_claim';
     await expect(stack.publishPending()).rejects.toThrow(/failpoint/);
     delete process.env['AGENTDB_FAILPOINT'];
+    await stack.ownerQuery(
+      `UPDATE core.outbox_messages
+          SET lease_expires_at = clock_timestamp() - interval '1 second'
+        WHERE destination = 'queue.publication'
+          AND lifecycle = 'publishing'`,
+    );
     await stack.publishPending();
     const counts = await stack.ownerQuery(
       `SELECT
