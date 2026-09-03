@@ -9,6 +9,7 @@
 .factory-library/
 .factory-tmp/
 .factory-plan.md
+.tmp-factory/
 node_modules/
 dist/
 *.tsbuildinfo
