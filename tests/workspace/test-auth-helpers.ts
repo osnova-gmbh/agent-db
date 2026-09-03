@@ -1,0 +1,41 @@
+import type { Pool } from 'pg';
+import {
+  createPoolWorkerCredentialVerifier,
+  createProviderCallbackVerifier,
+  createTestRequestAuthenticator,
+  defaultProviderIdResolver,
+} from '@agentdb/deployment/auth';
+import { createPrincipalMembershipDirectory } from '../../packages/database/src/index.ts';
+import type { HttpAuthPorts } from '../../services/api/src/auth-edge.ts';
+
+const WORKER_PRINCIPAL = '44444444-4444-4444-4444-444444444444';
+const PROVIDER_PRINCIPAL = '11111111-1111-1111-1111-111111111111';
+
+export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
+  const directory = createPrincipalMembershipDirectory(pool);
+  const mappings = new Map<string, { issuer: string; subject: string }>([
+    ['platform-admin', { issuer: 'agentdb.local', subject: 'platform-admin' }],
+    ['ada', { issuer: 'https://idp.example', subject: 'ada' }],
+    ['bev', { issuer: 'https://idp.example', subject: 'bev' }],
+    ['cam', { issuer: 'https://idp.example', subject: 'cam' }],
+    ['worker-1', { issuer: 'agentdb.local', subject: 'worker-1' }],
+  ]);
+  return {
+    requestAuthentication: createTestRequestAuthenticator({ directory, mappings }),
+    poolWorkerCredential: createPoolWorkerCredentialVerifier({
+      credential: process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret',
+      workerPrincipalId: WORKER_PRINCIPAL,
+    }),
+    providerCallbackVerification: createProviderCallbackVerifier({
+      signingSecret: process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
+      replayWindowSeconds: 300,
+      replayCacheMaxEntries: 1000,
+      resolveProviderId: defaultProviderIdResolver('payments'),
+    }),
+    providerCallbackPrincipalId: PROVIDER_PRINCIPAL,
+  };
+}
+
+export function bearer(subject: string): Record<string, string> {
+  return { authorization: `Bearer ${subject}` };
+}

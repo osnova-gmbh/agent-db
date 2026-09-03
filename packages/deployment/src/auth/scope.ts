@@ -1,4 +1,4 @@
-import type { AuthenticatedRequestContext } from '@agentdb/application';
+import type { RequestScope } from '@agentdb/application';
 import type {
   PlatformAdminBinding,
   PrincipalMembershipDirectory,
@@ -6,8 +6,6 @@ import type {
 } from './types.js';
 import { authenticationRequired, permissionDenied } from './errors.js';
 import { normalizeIssuer, normalizeSubject } from './jwt.js';
-
-type RequestScope = AuthenticatedRequestContext['scope'];
 
 export async function resolveRequestScope(input: {
   path: string;

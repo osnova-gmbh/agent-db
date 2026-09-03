@@ -7,36 +7,32 @@ export const EVIDENCE_SHA = 'ddddddddddddddddddddddddddddddddddddddddddddddddddd
 
 export function platformHeaders(key: string): Record<string, string> {
   return {
-    'x-agentdb-issuer': 'agentdb.local',
-    'x-agentdb-subject': 'platform-admin',
+    authorization: 'Bearer platform-admin',
     'x-agentdb-correlation-id': randomUUID(),
     'idempotency-key': key,
   };
 }
 
 export function tenantHeaders(
-  issuer: string,
+  _issuer: string,
   subject: string,
-  tenantId: string,
+  _tenantId: string,
   key: string,
 ): Record<string, string> {
   return {
-    'x-agentdb-issuer': issuer,
-    'x-agentdb-subject': subject,
-    'x-agentdb-tenant-id': tenantId,
+    authorization: `Bearer ${subject}`,
     'x-agentdb-correlation-id': randomUUID(),
     'idempotency-key': key,
   };
 }
 
 export function workerHeaders(
-  issuer: string,
+  _issuer: string,
   subject: string,
   key: string,
 ): Record<string, string> {
   return {
-    'x-agentdb-issuer': issuer,
-    'x-agentdb-subject': subject,
+    authorization: `Bearer ${process.env['AGENTDB_WORKER_CREDENTIAL'] ?? 'worker-secret'}`,
     'x-agentdb-correlation-id': randomUUID(),
     'idempotency-key': key,
   };
@@ -55,4 +51,27 @@ export async function httpJson(
     body: method === 'GET' ? undefined : JSON.stringify(body),
   });
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+}
+
+export async function httpPutContent(
+  base: string,
+  path: string,
+  body: string | Buffer,
+  headers: Record<string, string>,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await fetch(`${base}${path}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/octet-stream', ...headers },
+    body,
+  });
+  let parsed: Record<string, unknown> = {};
+  const text = await response.text();
+  if (text.length > 0) {
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      parsed = { raw: text };
+    }
+  }
+  return { status: response.status, body: parsed };
 }

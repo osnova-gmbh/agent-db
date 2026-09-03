@@ -108,11 +108,11 @@ describe('deployment composition roots', () => {
     }
   });
 
-  it('stay unconfigured with valid config until wiring lands', () => {
+  it('compose with valid config when wiring is available', () => {
     const config = assertValidDeploymentConfig(loadDeploymentConfig({ env: validEnv() }));
-    expect(composeApi({ config }).state).toBe('unconfigured');
-    expect(composeCoordinator({ config }).state).toBe('unconfigured');
-    expect(composeMigrator({ config }).state).toBe('unconfigured');
-    expect(composeVerifier({ config }).state).toBe('unconfigured');
+    expect(composeApi({ config }).state).toBe('configured');
+    expect(composeCoordinator({ config }).state).toBe('configured');
+    expect(composeMigrator({ config }).state).toBe('configured');
+    expect(composeVerifier({ config }).state).toBe('configured');
   });
 });

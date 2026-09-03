@@ -5,23 +5,14 @@ import type {
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
 } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/contracts';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
+import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
+import { handleArtifactUploadPut } from './artifact-upload.js';
 
 export { HttpCommandError } from './errors.js';
-
-export interface CallerIdentity {
-  principalId: string;
-  kind: string;
-  status: string;
-}
-
-export interface CallerDirectory {
-  lookup(issuer: string, subject: string): Promise<CallerIdentity | undefined>;
-}
 
 export interface AdminHttpServer {
   listen(): Promise<void>;
@@ -34,7 +25,7 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body));
 }
 
-async function readBody(request: IncomingMessage): Promise<unknown> {
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -47,6 +38,14 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+async function readRawBody(request: IncomingMessage): Promise<Uint8Array> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
 function header(request: IncomingMessage, name: string): string | undefined {
   const value = request.headers[name];
   return typeof value === 'string' ? value : undefined;
@@ -54,11 +53,12 @@ function header(request: IncomingMessage, name: string): string | undefined {
 
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
-  directory: CallerDirectory;
+  auth: HttpAuthPorts;
   port: number;
   host?: string;
   artifacts?: ApiArtifactTransferPort;
   telemetry?: TelemetryPort;
+  logging?: (record: Record<string, unknown>) => void;
   readiness?: () => Promise<{ dispatchFrozen: boolean }>;
 }): AdminHttpServer {
   const host = options.host ?? '127.0.0.1';
@@ -66,67 +66,64 @@ export function createAdminHttpServer(options: {
     void handle(request, response);
   });
 
-  async function authenticate(request: IncomingMessage, path: string): Promise<RequestIdentity> {
-    const issuer = header(request, 'x-agentdb-issuer');
-    const subject = header(request, 'x-agentdb-subject');
-    const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
-    if (!issuer || !subject) {
-      throw new HttpCommandError('authentication_required', 'missing identity');
-    }
-    const identity = await options.directory.lookup(issuer, subject);
-    if (!identity || identity.status !== 'active') {
-      throw new HttpCommandError('authentication_required', 'unknown identity');
-    }
-    const tenantHeader = header(request, 'x-agentdb-tenant-id');
-    const workerPath = path.startsWith('/v1/worker/');
-    const scope = workerPath
-      ? 'worker'
-      : identity.kind === 'platform_admin' && !tenantHeader
-        ? 'platform'
-        : 'tenant';
-    if (scope === 'tenant' && !tenantHeader) {
-      throw new HttpCommandError('authentication_required', 'tenant required');
-    }
-    const resolved: RequestIdentity = {
-      scope,
-      principalId: identity.principalId,
-      requestId: header(request, 'x-agentdb-request-id') ?? randomUUID(),
-      correlationId,
-    };
-    if (scope === 'tenant' && tenantHeader) resolved.tenantId = tenantHeader;
-    return resolved;
-  }
-
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const started = Date.now();
     const correlationId = header(request, 'x-agentdb-correlation-id') ?? randomUUID();
     try {
       const url = new URL(request.url ?? '/', 'http://api.local');
       const method = request.method ?? 'GET';
-      if (method !== 'POST' && method !== 'GET') {
-        sendJson(response, 404, errorBody('route_not_found', correlationId));
-        return;
-      }
-      if (method === 'GET' && (url.pathname === '/health' || url.pathname === '/version')) {
+      const path = url.pathname;
+      if (method === 'GET' && (path === '/health' || path === '/version')) {
         sendJson(
           response,
           200,
-          url.pathname === '/health'
-            ? { status: 'alive', service: 'api' }
-            : RELEASE_MANIFEST.components,
+          path === '/health' ? { status: 'alive', service: 'api' } : RELEASE_MANIFEST.components,
         );
         return;
       }
-      if (method === 'GET' && url.pathname === '/ready') {
+      if (method === 'GET' && path === '/ready') {
         const frozen = options.readiness ? await options.readiness() : { dispatchFrozen: false };
         sendJson(response, 200, { status: 'ready', dispatchFrozen: frozen.dispatchFrozen });
         return;
       }
-      const identity = await authenticate(request, url.pathname);
+      const isProviderCallback = path.startsWith('/v1/provider-callbacks/');
+      const rawBody =
+        method === 'POST' && isProviderCallback ? await readRawBody(request) : undefined;
+      const identity = await authenticateHttpRequest(request, path, method, rawBody, options.auth);
+      if (
+        method === 'PUT' &&
+        /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/content$/.test(path) &&
+        identity &&
+        options.artifacts
+      ) {
+        const uploadId = path.split('/')[3] ?? '';
+        const result = await handleArtifactUploadPut({
+          uploadId,
+          request,
+          identity,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+        });
+        sendJson(response, 200, result);
+        return;
+      }
+      if (method !== 'POST' && method !== 'GET') {
+        sendJson(response, 404, errorBody('route_not_found', correlationId));
+        return;
+      }
+      if (!identity) {
+        sendJson(response, 401, errorBody('authentication_required', correlationId));
+        return;
+      }
       const idempotencyKey = header(request, 'idempotency-key');
-      const body = method === 'POST' ? await readBody(request) : {};
+      const body =
+        method === 'POST'
+          ? isProviderCallback
+            ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
+            : await readJsonBody(request)
+          : {};
       const result = await options.unitOfWork.run(identity, async (scope) => {
-        if (isFrozenDispatchPath(url.pathname)) {
+        if (isFrozenDispatchPath(path)) {
           const status = (await scope.queries.execute({
             name: 'recovery.status',
             input: {},
@@ -135,9 +132,9 @@ export function createAdminHttpServer(options: {
             throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
           }
         }
-        return dispatchHttp(method, url.pathname, identity, idempotencyKey, body, scope);
+        return dispatchHttp(method, path, identity, idempotencyKey, body, scope);
       });
-      if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(url.pathname)) {
+      if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(path)) {
         const record = result.body as Record<string, unknown>;
         const handle = typeof record['handle'] === 'string' ? record['handle'] : '';
         if (options.artifacts && handle) {
@@ -150,7 +147,7 @@ export function createAdminHttpServer(options: {
             sha256: record['sha256'],
           });
           options.telemetry?.record('api.latency_ms', {
-            path: url.pathname,
+            path,
             status: 200,
             value: Date.now() - started,
           });
@@ -159,9 +156,16 @@ export function createAdminHttpServer(options: {
       }
       sendJson(response, result.status, result.body);
       options.telemetry?.record('api.latency_ms', {
-        path: url.pathname,
+        path,
         status: result.status,
         value: Date.now() - started,
+      });
+      options.logging?.({
+        service: 'api',
+        path,
+        status: result.status,
+        durationMs: Date.now() - started,
+        correlationId,
       });
     } catch (error) {
       const detail = (error as { detail?: string }).detail;
@@ -173,11 +177,7 @@ export function createAdminHttpServer(options: {
       sendJson(response, status, errorBody(code, correlationId, status === 503));
       options.telemetry?.record(
         status === 401 || status === 403 ? 'api.authorization_denied' : 'api.errors',
-        {
-          path: 'request',
-          status,
-          code,
-        },
+        { path: 'request', status, code },
       );
     }
   }

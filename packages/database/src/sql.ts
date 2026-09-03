@@ -35,3 +35,16 @@ export async function queryOne<T extends Record<string, unknown>>(
     throwIfPostgres(error);
   }
 }
+
+export async function queryRows<T extends Record<string, unknown>>(
+  client: SqlClient,
+  text: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  try {
+    const result = await client.query<T>(text, values);
+    return result.rows;
+  } catch (error) {
+    throwIfPostgres(error);
+  }
+}

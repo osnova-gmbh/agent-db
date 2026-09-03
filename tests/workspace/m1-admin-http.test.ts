@@ -8,11 +8,9 @@ import {
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
-import {
-  createApiRequestUnitOfWork,
-  lookupPrincipalIdentity,
-} from '../../packages/database/src/index.ts';
+import { createApiRequestUnitOfWork } from '../../packages/database/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
+import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -40,9 +38,7 @@ describe('M1 admin HTTP', () => {
   });
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(pool),
-    directory: {
-      lookup: (issuer, subject) => lookupPrincipalIdentity(pool, issuer, subject),
-    },
+    auth: createIntegrationTestAuthPorts(pool),
     port: adminPort,
   });
 

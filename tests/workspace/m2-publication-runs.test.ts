@@ -10,7 +10,6 @@ import {
 import {
   createApiRequestUnitOfWork,
   createCoordinatorCommandPort,
-  lookupPrincipalIdentity,
 } from '../../packages/database/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import {
@@ -20,6 +19,7 @@ import {
 } from '../../packages/queue-boundary/src/install.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
+import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   EVIDENCE_SHA,
@@ -72,9 +72,7 @@ describe('M2 publication, query, run, and worker claim', () => {
   });
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(pool),
-    directory: {
-      lookup: (issuer, subject) => lookupPrincipalIdentity(pool, issuer, subject),
-    },
+    auth: createIntegrationTestAuthPorts(pool),
     port: adminPort,
   });
   const base = `http://127.0.0.1:${adminPort}`;

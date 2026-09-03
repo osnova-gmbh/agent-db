@@ -75,9 +75,7 @@ export function createProductionAuthAdapters(
     config: oidcRuntime,
     directory: input.directory,
     jwksCache,
-    ...(input.platformAdminBinding
-      ? { platformAdminBinding: input.platformAdminBinding }
-      : {}),
+    ...(input.platformAdminBinding ? { platformAdminBinding: input.platformAdminBinding } : {}),
   });
   assertProductionRequestAuthentication(requestAuthentication, input.config.mode);
   const providerId = input.providerId ?? 'default';

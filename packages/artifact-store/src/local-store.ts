@@ -102,6 +102,17 @@ export function createApiTransfer(store: ArtifactStoreBackend): ApiArtifactTrans
     capability: 'api-artifact-transfer',
     put: (body, metadata) => store.put(body, metadata),
     get: (handle) => store.get(handle),
+    writeHandle: async (handle, body, expected) => {
+      const collected = await collectBoundedBody(body, DEFAULT_MAX_ARTIFACT_BYTES);
+      if (expected.sha256 && expected.sha256 !== collected.sha256) {
+        throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
+      }
+      if (expected.size && expected.size > 0 && expected.size !== collected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
+      await store.write(handle, collected.bytes);
+      return { sha256: collected.sha256, size: collected.size };
+    },
   };
 }
 

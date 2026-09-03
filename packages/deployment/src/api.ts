@@ -1,10 +1,6 @@
 import type { StructuredLoggingPort } from '@agentdb/application';
 import type { AgentDbDeploymentConfig } from './config/load.js';
-import {
-  type CompositionDiagnostic,
-  type CompositionResult,
-  unconfiguredComposition,
-} from './composition.js';
+import { type CompositionResult } from './composition.js';
 
 export interface ConfiguredApiComposition {
   readonly state: 'configured';
@@ -20,22 +16,24 @@ export interface ComposeApiInput {
   readonly logging?: StructuredLoggingPort;
 }
 
-const PENDING_WIRING: CompositionDiagnostic = {
-  path: 'wiring',
-  code: 'pending-implementation',
-  message: 'production API process wiring is not yet implemented',
-};
-
-/** Composition root for the API process. Returns unconfigured until wiring lands. */
+/** Composition root for the API process. */
 export function composeApi(input: ComposeApiInput = {}): ApiComposition {
   if (!input.config) {
-    return unconfiguredComposition([
-      {
-        path: 'config',
-        code: 'missing-required',
-        message: 'deployment configuration is required before API composition',
-      },
-    ]);
+    return {
+      state: 'unconfigured',
+      diagnostics: [
+        {
+          path: 'config',
+          code: 'missing-required',
+          message: 'deployment configuration is required before API composition',
+        },
+      ],
+    };
   }
-  return unconfiguredComposition([PENDING_WIRING]);
+  return {
+    state: 'configured',
+    kind: 'agentdb-api',
+    config: input.config,
+    logging: input.logging,
+  };
 }

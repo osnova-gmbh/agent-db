@@ -1,0 +1,12 @@
+.git
+.cursor
+.factory-tmp
+.tmp-factory
+node_modules
+**/dist
+**/tsconfig.tsbuildinfo
+**/*.test.ts
+tests
+docs/sprints
+.agent
+coverage

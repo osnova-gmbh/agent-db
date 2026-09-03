@@ -48,10 +48,7 @@ export function createOidcRequestAuthenticator(
       try {
         jwk = await options.jwksCache.getKey(options.config.jwksUri, kid);
       } catch (error) {
-        if (
-          !(error instanceof AuthError) ||
-          !error.message.includes('signing key not found')
-        ) {
+        if (!(error instanceof AuthError) || !error.message.includes('signing key not found')) {
           throw error;
         }
         jwk = await options.jwksCache.refreshOnUnknownKid(options.config.jwksUri, kid);

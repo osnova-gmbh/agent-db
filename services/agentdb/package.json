@@ -1,0 +1,33 @@
+{
+  "name": "@agentdb/agentdb",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "agentdb": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "format-check": "prettier --check src package.json tsconfig.json",
+    "lint": "eslint .",
+    "type-check": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@agentdb/api": "workspace:*",
+    "@agentdb/application": "workspace:*",
+    "@agentdb/artifact-store": "workspace:*",
+    "@agentdb/coordinator": "workspace:*",
+    "@agentdb/database": "workspace:*",
+    "@agentdb/deployment": "workspace:*",
+    "@agentdb/observability": "workspace:*",
+    "@agentdb/platform-runtime": "workspace:*",
+    "@agentdb/queue-pgboss": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/pg": "^8.23.1"
+  }
+}

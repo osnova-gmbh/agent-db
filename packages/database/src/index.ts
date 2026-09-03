@@ -36,5 +36,12 @@ export {
   enterRecoveryFreeze,
   readRecoveryMode,
 } from './commands/recovery.js';
+export {
+  createPrincipalMembershipDirectory,
+  lookupPrincipalMemberships,
+  type DirectoryMembership,
+  type DirectoryPrincipal,
+  type PrincipalMembershipDirectoryAdapter,
+} from './principal-directory.js';
 export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';

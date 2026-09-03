@@ -95,7 +95,11 @@ describe('M4 context and artifacts', () => {
       stack.ada('m4-26-alloc'),
     );
     expect(alloc.status).toBe(201);
-    await stack.store.write(String(alloc.body['handle']), Buffer.from(body));
+    await stack.putContent(
+      `/v1/artifact-uploads/${String(alloc.body['uploadId'])}/content`,
+      body,
+      stack.ada('m4-26-up'),
+    );
     const replaced = await stack.post(
       '/v1/artifact-uploads',
       {
@@ -113,7 +117,11 @@ describe('M4 context and artifacts', () => {
       stack.ada('m4-26-stale'),
     );
     expect(stale.status).toBe(409);
-    await stack.store.write(String(replaced.body['handle']), Buffer.from(body));
+    await stack.putContent(
+      `/v1/artifact-uploads/${String(replaced.body['uploadId'])}/content`,
+      body,
+      stack.ada('m4-26-up2'),
+    );
     const live = await stack.post(
       `/v1/artifact-uploads/${String(replaced.body['uploadId'])}/finalize`,
       { sha256: digest, byteLength: Buffer.byteLength(body) },
@@ -182,7 +190,11 @@ describe('M4 context and artifacts', () => {
       { mediaType: 'text/plain', classification: 'internal', sha256: digest },
       stack.ada('m4-iso-up'),
     );
-    await stack.store.write(String(alloc.body['handle']), Buffer.from(bytes));
+    await stack.putContent(
+      `/v1/artifact-uploads/${String(alloc.body['uploadId'])}/content`,
+      bytes,
+      stack.ada('m4-iso-up-content'),
+    );
     const art = await stack.post(
       `/v1/artifact-uploads/${String(alloc.body['uploadId'])}/finalize`,
       { sha256: digest, byteLength: Buffer.byteLength(bytes) },

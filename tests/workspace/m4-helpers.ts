@@ -10,6 +10,7 @@ import {
 } from '../../packages/artifact-store/src/index.ts';
 import { createFakeProviderAdapter } from '../../services/coordinator/src/provider.ts';
 import { startM3Stack, type M3Stack } from './m3-helpers.ts';
+import { platformHeaders } from './m2-helpers.ts';
 
 export const SENTINELS = {
   credential: 'SEN-CRED-m4-9f3a7c2e1b0d',
@@ -60,23 +61,13 @@ export async function startM4Stack(options: {
   const extra = await stack.post(
     '/v1/admin/principals/resolve',
     { issuer: 'https://idp.example', subject: 'cam', kind: 'user', displayName: 'Cam' },
-    {
-      'x-agentdb-issuer': 'agentdb.local',
-      'x-agentdb-subject': 'platform-admin',
-      'x-agentdb-correlation-id': randomUUID(),
-      'idempotency-key': 'm4-cam',
-    },
+    platformHeaders('m4-cam'),
   );
   stack.ids.cam = String(extra.body['principalId']);
   await stack.post(
     '/v1/admin/memberships',
     { tenantId: stack.ids.tenantA, principalId: stack.ids.cam, role: 'member' },
-    {
-      'x-agentdb-issuer': 'agentdb.local',
-      'x-agentdb-subject': 'platform-admin',
-      'x-agentdb-correlation-id': randomUUID(),
-      'idempotency-key': 'm4-cam-mem',
-    },
+    platformHeaders('m4-cam-mem'),
   );
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
@@ -129,9 +120,7 @@ export async function startM4Stack(options: {
       return claimed.length;
     },
     cam: (key: string) => ({
-      'x-agentdb-issuer': 'https://idp.example',
-      'x-agentdb-subject': 'cam',
-      'x-agentdb-tenant-id': stack.ids.tenantA,
+      authorization: 'Bearer cam',
       'x-agentdb-correlation-id': randomUUID(),
       'idempotency-key': key,
     }),

@@ -10,7 +10,6 @@ import {
 import {
   createApiRequestUnitOfWork,
   createCoordinatorCommandPort,
-  lookupPrincipalIdentity,
 } from '../../packages/database/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import {
@@ -21,6 +20,7 @@ import {
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import type { ApiArtifactTransferPort } from '../../packages/application/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
+import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import {
   composePaths,
   composeQuery,
@@ -29,7 +29,7 @@ import {
   composeUp,
 } from '../../scripts/compose.mjs';
 import type { TelemetryPort } from '../../packages/application/src/index.ts';
-import { httpJson, tenantHeaders, workerHeaders } from './m2-helpers.ts';
+import { httpJson, httpPutContent, tenantHeaders, workerHeaders } from './m2-helpers.ts';
 import { seedPublication } from './m3-seed.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -51,6 +51,11 @@ export async function startM3Stack(options: {
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   get: (
     path: string,
+    headers: Record<string, string>,
+  ) => Promise<{ status: number; body: Record<string, unknown> }>;
+  putContent: (
+    path: string,
+    body: string | Buffer,
     headers: Record<string, string>,
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
@@ -79,6 +84,8 @@ export async function startM3Stack(options: {
     POSTGRES_HOST_PORT: String(options.port),
     AGENTDB_PG_VOLUME: `${options.project}_pg`,
     AGENTDB_PG_NETWORK: `${options.project}_net`,
+    AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
+    AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
   };
   const pool = new pg.Pool({
     host: '127.0.0.1',
@@ -111,7 +118,7 @@ export async function startM3Stack(options: {
   };
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(pool),
-    directory: { lookup: (issuer, subject) => lookupPrincipalIdentity(pool, issuer, subject) },
+    auth: createIntegrationTestAuthPorts(pool),
     port: options.adminPort,
     artifacts: options.artifacts,
     telemetry,
@@ -170,11 +177,14 @@ export async function startM3Stack(options: {
     httpJson(base, 'POST', path, body, headers);
   const get = (path: string, headers: Record<string, string>) =>
     httpJson(base, 'GET', path, {}, headers);
+  const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>
+    httpPutContent(base, path, body, headers);
   await seedPublication(post, ids);
   return {
     ids,
     post,
     get,
+    putContent,
     ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
     bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
     worker: (subject, key) => workerHeaders('agentdb.local', subject, key),

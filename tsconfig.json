@@ -17,6 +17,7 @@
     { "path": "packages/queue-boundary" },
     { "path": "services/api" },
     { "path": "services/coordinator" },
+    { "path": "services/agentdb" },
     { "path": "tests/architecture" }
   ]
 }

@@ -1,0 +1,143 @@
+import { Pool } from 'pg';
+import type { StructuredLoggingPort } from '@agentdb/application';
+import {
+  createProductionArtifactStoreAdapters,
+  createObjectStoreReadinessProbe,
+} from '@agentdb/artifact-store';
+import { createApiRequestUnitOfWork, createPrincipalMembershipDirectory } from '@agentdb/database';
+import { createApi } from '@agentdb/api';
+import { createStructuredLogger } from '@agentdb/observability';
+import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
+import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import {
+  createProductionAuthAdapters,
+  createTestRequestAuthenticator,
+  type PlatformAdminBinding,
+} from '@agentdb/deployment/auth';
+import { runtimeEnvFromConfig } from './env.js';
+
+function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
+  const value = env[key];
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+export interface ApiRuntimeHandle {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+function objectStoreConfig(config: AgentDbDeploymentConfig, env: NodeJS.ProcessEnv) {
+  return {
+    endpoint: config.objectStore.endpoint,
+    bucket: config.objectStore.bucket,
+    region: config.objectStore.region,
+    accessKeyId: env[config.objectStore.accessKey.envVar] ?? '',
+    secretAccessKey: env[config.objectStore.secretKey.envVar] ?? '',
+    forcePathStyle: true,
+  };
+}
+
+function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
+  const raw = readEnv(env, 'AGENTDB_TEST_IDENTITY_TOKENS');
+  const mappings = new Map<string, { issuer: string; subject: string }>();
+  if (!raw) return mappings;
+  for (const entry of raw.split(',')) {
+    const parts = entry.split(':');
+    const token = parts[0]?.trim();
+    const issuer = parts[1]?.trim();
+    const subject = parts[2]?.trim();
+    if (token && issuer && subject) mappings.set(token, { issuer, subject });
+  }
+  return mappings;
+}
+
+function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | undefined {
+  const issuer = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_ISSUER');
+  const subject = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_SUBJECT');
+  if (!issuer || !subject) return undefined;
+  return { issuer, subject };
+}
+
+export function buildApiRuntime(
+  config: AgentDbDeploymentConfig,
+  logging?: StructuredLoggingPort,
+): ApiRuntimeHandle {
+  const env = runtimeEnvFromConfig(config);
+  const pools = createRuntimePools({ service: 'api', env });
+  const directory = createPrincipalMembershipDirectory(pools.core as Pool);
+  const workerPrincipalId =
+    readEnv(env, 'AGENTDB_WORKER_PRINCIPAL_ID') ?? '44444444-4444-4444-4444-444444444444';
+  const providerCallbackPrincipalId =
+    readEnv(env, 'AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID') ??
+    '11111111-1111-1111-1111-111111111111';
+  const testMappings = parseTestIdentityMappings(env);
+  const adminBinding = platformAdminBinding(env);
+  const productionAuth = createProductionAuthAdapters({
+    config,
+    env,
+    directory,
+    workerPrincipalId,
+    ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
+  });
+  const requestAuthentication =
+    config.mode === 'test' && testMappings.size > 0
+      ? createTestRequestAuthenticator({
+          directory,
+          mappings: testMappings,
+          ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
+        })
+      : productionAuth.requestAuthentication;
+  const auth = {
+    requestAuthentication,
+    poolWorkerCredential: productionAuth.poolWorkerCredential,
+    providerCallbackVerification: productionAuth.providerCallbackVerification,
+    providerCallbackPrincipalId,
+  };
+  const storeConfig = objectStoreConfig(config, env);
+  const artifacts = createProductionArtifactStoreAdapters(storeConfig);
+  const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
+  const structuredLog =
+    logging ?? createStructuredLogger({ service: 'agentdb-api', version: '0.1.0' });
+  let apiServer: ReturnType<typeof createApi> | undefined;
+  let probes: ReturnType<typeof createProbeServer> | undefined;
+  const noopQueue = {
+    capability: 'api-queue' as const,
+    fetch: async () => undefined,
+    touch: async () => undefined,
+    complete: async () => undefined,
+    fail: async () => undefined,
+  };
+  return {
+    async start() {
+      await pools.connect();
+      const storeReady = await objectStoreProbe.check();
+      if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
+      probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
+      await probes.listen();
+      apiServer = createApi({
+        unitOfWork: createApiRequestUnitOfWork(pools.core as Pool),
+        queue: noopQueue,
+        artifacts: artifacts.createApiTransfer(),
+        telemetry: { capability: 'redacted-telemetry', record: () => undefined },
+        auth,
+        adminPort: config.api.productPort,
+        logging: structuredLog,
+        readiness: async () => {
+          const ready = productionAuth.readiness();
+          if (!ready.worker.configured || !ready.providerCallback.configured) {
+            throw new Error('auth readiness failed');
+          }
+          const probe = await objectStoreProbe.check();
+          if (!probe.ready) throw new Error(probe.detail ?? 'object store unavailable');
+          return { dispatchFrozen: config.recoveryMode === 'freeze' };
+        },
+      });
+      await apiServer.listen();
+    },
+    async stop() {
+      await apiServer?.close().catch(() => undefined);
+      await probes?.close().catch(() => undefined);
+      await pools.close().catch(() => undefined);
+    },
+  };
+}

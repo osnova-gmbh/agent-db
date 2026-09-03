@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+import {
+  assertValidDeploymentConfig,
+  composeApi,
+  composeCoordinator,
+  composeMigrator,
+  composeVerifier,
+  loadDeploymentConfig,
+} from '@agentdb/deployment';
+import { runProcessShell } from '@agentdb/platform-runtime';
+import { buildApiRuntime } from './wiring/api-runtime.js';
+import { buildCoordinatorRuntime } from './wiring/coordinator-runtime.js';
+
+async function main(): Promise<void> {
+  const command = process.argv[2];
+  if (!command || !['api', 'coordinator', 'migrate', 'verify'].includes(command)) {
+    process.stderr.write('usage: agentdb <api|coordinator|migrate|verify>\n');
+    process.exitCode = 1;
+    return;
+  }
+  const loaded = loadDeploymentConfig();
+  const config = assertValidDeploymentConfig(loaded);
+  if (command === 'migrate') {
+    const migrator = composeMigrator({ config });
+    if (migrator.state !== 'configured') throw new Error('migrate composition unavailable');
+    await migrator.run();
+    process.stdout.write('migrate ok\n');
+    return;
+  }
+  if (command === 'verify') {
+    const verifier = composeVerifier({ config });
+    if (verifier.state !== 'configured') throw new Error('verify composition unavailable');
+    await verifier.run();
+    process.stdout.write('verify ok\n');
+    return;
+  }
+  const composition = command === 'api' ? composeApi({ config }) : composeCoordinator({ config });
+  if (composition.state !== 'configured') {
+    throw new Error(`${command} composition unavailable`);
+  }
+  const runtime = command === 'api' ? buildApiRuntime(config) : buildCoordinatorRuntime(config);
+  await runProcessShell({
+    service: command === 'api' ? 'api' : 'coordinator',
+    hold: true,
+    onStart: () => runtime.start(),
+    onStop: () => runtime.stop(),
+  });
+}
+
+void main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

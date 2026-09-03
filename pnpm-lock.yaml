@@ -79,30 +79,31 @@ importers:
 
   packages/deployment:
     dependencies:
-      '@agentdb/api':
-        specifier: workspace:*
-        version: link:../../services/api
       '@agentdb/application':
         specifier: workspace:*
         version: link:../application
       '@agentdb/artifact-store':
         specifier: workspace:*
         version: link:../artifact-store
-      '@agentdb/coordinator':
+      '@agentdb/db-core':
         specifier: workspace:*
-        version: link:../../services/coordinator
-      '@agentdb/database':
-        specifier: workspace:*
-        version: link:../database
+        version: link:../db-core
       '@agentdb/module-kit':
         specifier: workspace:*
         version: link:../module-kit
-      '@agentdb/observability':
+      '@agentdb/platform-runtime':
         specifier: workspace:*
-        version: link:../observability
-      '@agentdb/queue-pgboss':
+        version: link:../platform-runtime
+      '@agentdb/queue-boundary':
         specifier: workspace:*
-        version: link:../queue-pgboss
+        version: link:../queue-boundary
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   packages/module-kit:
     dependencies:
@@ -164,6 +165,46 @@ importers:
       '@agentdb/contracts':
         specifier: workspace:*
         version: link:../contracts
+
+  services/agentdb:
+    dependencies:
+      '@agentdb/api':
+        specifier: workspace:*
+        version: link:../api
+      '@agentdb/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@agentdb/artifact-store':
+        specifier: workspace:*
+        version: link:../../packages/artifact-store
+      '@agentdb/coordinator':
+        specifier: workspace:*
+        version: link:../coordinator
+      '@agentdb/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@agentdb/deployment':
+        specifier: workspace:*
+        version: link:../../packages/deployment
+      '@agentdb/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@agentdb/platform-runtime':
+        specifier: workspace:*
+        version: link:../../packages/platform-runtime
+      '@agentdb/queue-pgboss':
+        specifier: workspace:*
+        version: link:../../packages/queue-pgboss
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/node':
+        specifier: 22.18.0
+        version: 22.18.0
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   services/api:
     dependencies:

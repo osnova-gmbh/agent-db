@@ -63,12 +63,13 @@
       "000061__m4_schema_version",
       "000062__m5_recovery_and_schema_version",
       "000063__m5_unfreeze_and_reconcile",
-      "000064__m5_schema_version"
+      "000064__m5_schema_version",
+      "000065__authentication_context_lookup"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000064__m5_schema_version",
+    "schema": "000065__authentication_context_lookup",
     "api": "0.1.0",
     "queue": "12.27.0/37",
     "openapi": "1ed4d950581dc936b63ea233fffdc65228453c021c216c9a468476faa27d72c0",

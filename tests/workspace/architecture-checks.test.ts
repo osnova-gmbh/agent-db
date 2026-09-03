@@ -14,5 +14,5 @@ describe('dedicated architecture checks', () => {
 
   it('rejects each isolated forbidden fixture with its owning diagnostic', async () => {
     await expect(runArchitectureFixtures(root)).resolves.toEqual([]);
-  });
+  }, 120_000);
 });

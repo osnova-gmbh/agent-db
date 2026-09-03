@@ -3,13 +3,14 @@
   "compilerOptions": { "rootDir": "src", "outDir": "dist", "composite": true },
   "include": ["src/**/*.ts"],
   "references": [
-    { "path": "../../services/api" },
-    { "path": "../../services/coordinator" },
     { "path": "../application" },
     { "path": "../artifact-store" },
     { "path": "../database" },
+    { "path": "../db-core" },
     { "path": "../module-kit" },
     { "path": "../observability" },
+    { "path": "../platform-runtime" },
+    { "path": "../queue-boundary" },
     { "path": "../queue-pgboss" }
   ]
 }

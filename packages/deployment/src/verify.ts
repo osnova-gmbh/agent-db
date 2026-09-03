@@ -1,14 +1,12 @@
 import type { AgentDbDeploymentConfig } from './config/load.js';
-import {
-  type CompositionDiagnostic,
-  type CompositionResult,
-  unconfiguredComposition,
-} from './composition.js';
+import { type CompositionResult, unconfiguredComposition } from './composition.js';
+import { runDeploymentVerify } from './wiring/verify-run.js';
 
 export interface ConfiguredVerifierComposition {
   readonly state: 'configured';
   readonly command: 'verify';
   readonly config: AgentDbDeploymentConfig;
+  readonly run: () => Promise<void>;
 }
 
 export type VerifierComposition = CompositionResult<ConfiguredVerifierComposition>;
@@ -17,13 +15,7 @@ export interface ComposeVerifierInput {
   readonly config?: AgentDbDeploymentConfig;
 }
 
-const PENDING_WIRING: CompositionDiagnostic = {
-  path: 'wiring',
-  code: 'pending-implementation',
-  message: 'production verify command wiring is not yet implemented',
-};
-
-/** Composition root for the verify command. Returns unconfigured until wiring lands. */
+/** Composition root for the verify command. */
 export function composeVerifier(input: ComposeVerifierInput = {}): VerifierComposition {
   if (!input.config) {
     return unconfiguredComposition([
@@ -34,7 +26,12 @@ export function composeVerifier(input: ComposeVerifierInput = {}): VerifierCompo
       },
     ]);
   }
-  return unconfiguredComposition([PENDING_WIRING]);
+  return {
+    state: 'configured',
+    command: 'verify',
+    config: input.config,
+    run: () => runDeploymentVerify(input.config!),
+  };
 }
 
 export interface ExtensionManifestEntry {

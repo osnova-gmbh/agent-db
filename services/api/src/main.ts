@@ -2,6 +2,7 @@ import type {
   ApiArtifactTransferPort,
   ApiQueuePort,
   ApiRequestUnitOfWorkPort,
+  StructuredLoggingPort,
   TelemetryPort,
 } from '@agentdb/application';
 import {
@@ -13,7 +14,8 @@ import {
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
-import { createAdminHttpServer, type CallerDirectory } from './http.js';
+import { createAdminHttpServer } from './http.js';
+import type { HttpAuthPorts } from './auth-edge.js';
 
 export const API_SERVICE_KIND: RuntimeServiceKind = 'api';
 export const API_RUNTIME_ROLES = [API_CORE_ROLE, API_QUEUE_ROLE] as const;
@@ -23,9 +25,13 @@ export interface ApiFactoryOptions {
   queue: ApiQueuePort;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
-  directory?: CallerDirectory;
-  adminPort?: number;
+  auth: HttpAuthPorts;
+  adminPort: number;
+  host?: string;
+  logging?: StructuredLoggingPort;
+  readiness?: () => Promise<{ dispatchFrozen: boolean }>;
 }
+
 export interface ApiServer {
   readonly kind: 'agentdb-api';
   readonly serving: false;
@@ -33,33 +39,49 @@ export interface ApiServer {
   close(): Promise<void>;
   address(): string | undefined;
 }
+
 export function createApi(options: ApiFactoryOptions): ApiServer {
-  const admin =
-    options.directory !== undefined && options.adminPort !== undefined
-      ? createAdminHttpServer({
-          unitOfWork: options.unitOfWork,
-          directory: options.directory,
-          port: options.adminPort,
-          artifacts: options.artifacts,
-        })
-      : undefined;
+  const adminOptions: Parameters<typeof createAdminHttpServer>[0] = {
+    unitOfWork: options.unitOfWork,
+    auth: options.auth,
+    port: options.adminPort,
+    artifacts: options.artifacts,
+    telemetry: options.telemetry,
+  };
+  if (options.host) adminOptions.host = options.host;
+  if (options.logging) {
+    adminOptions.logging = (record) =>
+      options.logging!.log({
+        level: 'info',
+        message: 'request completed',
+        service: 'agentdb-api',
+        operation: String(record['path'] ?? 'request'),
+        outcome: 'success',
+        correlationId: String(record['correlationId'] ?? ''),
+        durationMs: Number(record['durationMs'] ?? 0),
+      });
+  }
+  if (options.readiness) adminOptions.readiness = options.readiness;
+  const admin = createAdminHttpServer(adminOptions);
   return Object.freeze({
     kind: 'agentdb-api',
     serving: false,
-    listen: () => admin?.listen() ?? Promise.resolve(),
-    close: () => admin?.close() ?? Promise.resolve(),
-    address: () => admin?.address(),
+    listen: () => admin.listen(),
+    close: () => admin.close(),
+    address: () => admin.address(),
   });
 }
-export type { AgentDbError } from '@agentdb/contracts';
-export {
-  createAdminHttpServer,
-  HttpCommandError,
-  type CallerDirectory,
-  type CallerIdentity,
-} from './http.js';
 
-export async function bootApiShell(options: { hold?: boolean } = {}): Promise<() => void> {
+export type { AgentDbError } from '@agentdb/contracts';
+export { createAdminHttpServer, HttpCommandError } from './http.js';
+export type { HttpAuthPorts } from './auth-edge.js';
+
+export async function bootApiShell(
+  options: {
+    hold?: boolean;
+    factory?: () => Promise<ApiServer>;
+  } = {},
+): Promise<() => void> {
   const probePort = parseProbePort(process.env['AGENTDB_API_PROBE_PORT'], 'AGENTDB_API_PROBE_PORT');
   const pools = createRuntimePools({
     service: API_SERVICE_KIND,
@@ -68,15 +90,20 @@ export async function bootApiShell(options: { hold?: boolean } = {}): Promise<()
     },
   });
   const probes = createProbeServer({ service: API_SERVICE_KIND, pools, port: probePort });
+  let product: ApiServer | undefined;
   return runProcessShell({
     service: API_SERVICE_KIND,
     hold: options.hold ?? false,
     onStart: async () => {
       await pools.connect();
       await probes.listen();
+      if (options.factory) {
+        product = await options.factory();
+        await product.listen();
+      }
     },
     onStop: async () => {
-      const results = await Promise.allSettled([probes.close(), pools.close()]);
+      const results = await Promise.allSettled([product?.close(), probes.close(), pools.close()]);
       if (results.some((result) => result.status === 'rejected')) {
         throw new Error('api shutdown failed');
       }

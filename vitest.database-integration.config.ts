@@ -19,6 +19,7 @@ export default defineConfig({
       'tests/workspace/m5-recovery-freeze.test.ts',
       'tests/workspace/roles-provision.test.ts',
       'tests/workspace/runtime-pools-pg17.test.ts',
+      'tests/workspace/principal-directory.integration.test.ts',
     ],
     environment: 'node',
     fileParallelism: false,
