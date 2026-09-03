@@ -17,6 +17,7 @@ export default defineConfig({
       'tests/workspace/shell-lifecycle.test.ts',
       'tests/workspace/sprint-014-release-gaps.test.ts',
       'tests/workspace/deployment-config.test.ts',
+      'tests/workspace/deployment-auth.test.ts',
       'tests/workspace/docker-naming.test.ts',
       'tests/workspace/static-gates.test.ts',
       'tests/workspace/verify-worktree.test.ts',

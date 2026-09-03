@@ -30,6 +30,10 @@
     "./docker": {
       "types": "./dist/docker/naming.d.ts",
       "import": "./dist/docker/naming.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "import": "./dist/auth/index.js"
     }
   },
   "files": [

@@ -62,3 +62,23 @@ export {
   type UnconfiguredComposition,
   unconfiguredComposition,
 } from './composition.js';
+export {
+  AuthError,
+  assertProductionRequestAuthentication,
+  authenticationRequired,
+  buildAuthReadinessSnapshot,
+  createOidcRequestAuthenticator,
+  createPoolWorkerCredentialVerifier,
+  createProductionAuthAdapters,
+  createProviderCallbackVerifier,
+  createTestRequestAuthenticator,
+  isTestOnlyRequestAuthenticator,
+  permissionDenied,
+  redactAuthMessage,
+  type AuthReadinessSnapshot,
+  type CreateProductionAuthAdaptersInput,
+  type PlatformAdminBinding,
+  type PrincipalMembershipDirectory,
+  type ProductionAuthAdapters,
+  type TestOnlyRequestAuthenticationPort,
+} from './auth/index.js';
