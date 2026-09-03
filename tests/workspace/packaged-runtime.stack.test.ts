@@ -47,12 +47,10 @@ describe('packaged runtime acceptance', () => {
       try {
         await runCompose(['up', '-d', '--build', '--wait'], false, env);
       } catch (error) {
-        const logs = await runCompose(['logs', '--no-color'], false, env).catch(
-          (logError) => ({
-            stdout: '',
-            stderr: logError instanceof Error ? logError.message : String(logError),
-          }),
-        );
+        const logs = await runCompose(['logs', '--no-color'], false, env).catch((logError) => ({
+          stdout: '',
+          stderr: logError instanceof Error ? logError.message : String(logError),
+        }));
         throw new Error(`packaged runtime startup failed:\n${logs.stdout}\n${logs.stderr}`, {
           cause: error,
         });
