@@ -102,6 +102,8 @@ export function dispatchM2Command(
         installationId?: string;
         inputSha256?: string;
         inputText?: string;
+        caseId?: string;
+        taskId?: string;
       } = { idempotencyKey, requestHash: hash };
       const installationId = optionalText(input, 'installationId');
       const inputSha256 = optionalText(input, 'inputSha256');
@@ -109,6 +111,10 @@ export function dispatchM2Command(
       if (installationId) query.installationId = installationId;
       if (inputSha256) query.inputSha256 = inputSha256;
       if (inputText) query.inputText = inputText;
+      const caseId = optionalText(input, 'caseId');
+      const taskId = optionalText(input, 'taskId');
+      if (caseId) query.caseId = caseId;
+      if (taskId) query.taskId = taskId;
       return acceptQuery(client, query);
     }
     case 'runs.cancel':
