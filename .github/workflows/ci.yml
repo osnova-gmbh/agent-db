@@ -98,3 +98,28 @@ jobs:
       - run: pnpm test:end-to-end
       - if: always()
         run: pnpm compose reset
+
+  validate:
+    name: validate
+    if: always()
+    needs:
+      - unit
+      - contract
+      - architecture
+      - database-integration
+      - end-to-end
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every product CI suite
+        env:
+          UNIT_RESULT: ${{ needs.unit.result }}
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+          ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
+          DATABASE_RESULT: ${{ needs.database-integration.result }}
+          END_TO_END_RESULT: ${{ needs.end-to-end.result }}
+        run: |
+          test "$UNIT_RESULT" = success
+          test "$CONTRACT_RESULT" = success
+          test "$ARCHITECTURE_RESULT" = success
+          test "$DATABASE_RESULT" = success
+          test "$END_TO_END_RESULT" = success

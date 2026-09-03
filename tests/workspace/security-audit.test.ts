@@ -224,6 +224,7 @@ describe('bootstrap and queue install contracts', () => {
       '000001__core_hardening',
       '000002__core_bootstrap_tables',
       '000005__schema_migrations_immutability',
+      '000006__component_versions_compatibility',
     ]);
   });
 
@@ -242,6 +243,15 @@ describe('bootstrap and queue install contracts', () => {
       await readFile(join(repoRoot, 'docs', 'release-manifest.json'), 'utf8'),
     );
     expect(manifest.core.schema).toBe('core');
+    expect(Object.keys(manifest.components)).toEqual([
+      'product',
+      'schema',
+      'api',
+      'queue',
+      'openapi',
+      'sdk',
+    ]);
+    expect(Object.values(manifest.components).every((version) => version.length > 0)).toBe(true);
     expect(manifest.api.package).toBe('@agentdb/api');
     expect(manifest.postgres.major).toBe(17);
     expect(manifest.pgboss).toEqual({ package: '12.27.0', schema: 37 });

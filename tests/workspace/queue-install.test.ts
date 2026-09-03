@@ -72,7 +72,12 @@ describe('production queue install and catalog audit', () => {
         },
         { mode: 'up' },
       );
-      expect(first.applied).toHaveLength(3);
+      expect(first.applied.map((row) => row.identity)).toEqual([
+        '000001__core_hardening',
+        '000002__core_bootstrap_tables',
+        '000005__schema_migrations_immutability',
+        '000006__component_versions_compatibility',
+      ]);
       const second = await runCoreMigrations(
         repoRoot,
         {
