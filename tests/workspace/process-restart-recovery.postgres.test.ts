@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
+import { prepareQueryInput, seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
 import {
   startActionArtifactStack,
   type ActionArtifactStack,
@@ -30,9 +30,10 @@ describe.sequential('process restart recovery', () => {
     const nonce = randomUUID();
     const evidenceSha = digest(`evidence:${key}:${nonce}`);
     const resultSha = digest(`result:${key}:${nonce}`);
+    const input = await prepareQueryInput(stack, { text: `${key}:${nonce}` }, `m5-q-${key}`);
     const query = await stack.post(
       '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: `${key}:${nonce}` } },
+      { installationId: stack.ids.installationA, input },
       stack.ada(`m5-q-${key}-${nonce}`),
     );
     expect(query.status, JSON.stringify(query.body)).toBe(202);

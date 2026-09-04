@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { RESULT_SHA } from './publication-stack.helpers.ts';
 import {
   startActionArtifactStack,
@@ -28,13 +29,18 @@ describe('tenant-negative and role-negative matrix', () => {
     })) as { objectId?: string };
     ids.objectA = String(object.objectId ?? '');
     const createdCase = await stack.post('/v1/cases', { title: 'iso' }, stack.ada('m5-case'));
+    expect(createdCase.status).toBe(201);
     ids.caseA = String(createdCase.body['caseId']);
+    expect(ids.caseA.length).toBeGreaterThan(0);
+    const queryInput = await prepareQueryInput(stack, { text: 'iso' }, 'm5-q-in');
     const query = await stack.post(
       '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: 'iso' } },
+      { installationId: stack.ids.installationA, input: queryInput },
       stack.ada('m5-q'),
     );
+    expect(query.status).toBe(202);
     ids.runA = String(query.body['runId']);
+    expect(ids.runA.length).toBeGreaterThan(0);
     const upload = await stack.post(
       '/v1/artifact-uploads',
       { mediaType: 'text/plain', classification: 'internal' },

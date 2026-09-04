@@ -174,15 +174,31 @@ export async function seedArtifact(options?: {
   const tenantId = options?.tenantId ?? TENANT;
   const artifactId = options?.artifactId ?? ARTIFACT_ID;
   const sha256 = options?.sha256 ?? ARTIFACT_SHA;
-  const storageUri = options?.storageUri === undefined ? 's3://bucket/key' : options.storageUri;
+  const storageUri = options?.storageUri === undefined ? 's3://bucket/key' : options?.storageUri;
   const mediaType = options?.mediaType ?? 'application/json';
+  const uploadId = '88888888-8888-4888-8888-888888888888';
+  if (storageUri !== null) {
+    await composeQuery(
+      `INSERT INTO core.artifact_uploads (
+         tenant_id, upload_id, artifact_id, handle, sha256, byte_length, media_type, classification,
+         classification_registry_version, generation, lifecycle, expires_at, finalized_at
+       ) VALUES (
+         '${tenantId}', '${uploadId}', '${artifactId}', '${storageUri}', decode('${sha256}', 'hex'), 12,
+         '${mediaType}', 'internal', 1, 1, 'finalized', now() + interval '1 hour', now()
+       ) ON CONFLICT (tenant_id, upload_id) DO NOTHING;`,
+      { paths, env: { ...process.env, ...env } },
+    );
+  }
   await composeQuery(
     `INSERT INTO core.artifacts (
        tenant_id, artifact_id, sha256, byte_length, media_type, classification, storage_uri
      ) VALUES (
        '${tenantId}', '${artifactId}', decode('${sha256}', 'hex'), 12,
        '${mediaType}', 'internal', ${storageUri === null ? 'NULL' : `'${storageUri}'`}
-     ) ON CONFLICT (artifact_id) DO NOTHING;`,
+     ) ON CONFLICT (artifact_id) DO NOTHING;
+     INSERT INTO core.objects (tenant_id, object_id, type_key, type_version, workspace_id)
+     VALUES ('${tenantId}', '${artifactId}', 'artifact', 1, NULL)
+     ON CONFLICT (tenant_id, object_id) DO NOTHING;`,
     { paths, env: { ...process.env, ...env } },
   );
 }

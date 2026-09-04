@@ -39,7 +39,12 @@ export async function seedContextFixtures(stackEnv: CompiledContextExactEnv = en
         'tenant_admin', clock_timestamp()),
        ('${TENANT_B}', '77777777-7777-4777-8777-777777777772', '${ACTOR}', '${WORKSPACE_B}',
         'tenant_admin', clock_timestamp())
-     ON CONFLICT (tenant_id, membership_id) DO NOTHING;`,
+     ON CONFLICT (tenant_id, membership_id) DO NOTHING;
+     INSERT INTO core.event_streams (tenant_id, stream_id, stream_key, current_position, current_hash)
+     VALUES
+       ('${TENANT_A}', '88888888-8888-4888-8888-888888888881', 'tenant-audit', 0, decode(repeat('00', 32), 'hex')),
+       ('${TENANT_B}', '88888888-8888-4888-8888-888888888882', 'tenant-audit', 0, decode(repeat('00', 32), 'hex'))
+     ON CONFLICT (stream_id) DO NOTHING;`,
     { paths, env: stackEnv },
   );
 }

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import {
   claimDispatch,
   readWorkLineage,
@@ -27,16 +28,19 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
       { title: 'Resume lineage' },
       stack.ada('ws3-r-case'),
     );
+    expect(opened.status).toBe(201);
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(
       `/v1/cases/${caseId}/tasks`,
       { title: 'Resume task' },
       stack.ada('ws3-r-task'),
     );
+    expect(task.status).toBe(201);
     const taskId = String(task.body['taskId']);
+    const input = await prepareQueryInput(stack, { text: 'resume-lineage' }, 'ws3-r-query-in');
     const query = await stack.post(
       '/v1/queries',
-      { caseId, taskId, input: { text: 'resume-lineage' } },
+      { caseId, taskId, input },
       stack.ada('ws3-r-query'),
     );
     expect(query.status).toBe(202);
