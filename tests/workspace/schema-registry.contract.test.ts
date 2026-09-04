@@ -30,6 +30,7 @@ function schemaHasBounds(schema: JsonSchema, depth = 0): boolean {
   if (schema.enum !== undefined && schema.enum.length > 0) return true;
   if (schema.const !== undefined) return true;
   if (schema.oneOf !== undefined) return schema.oneOf.every((s) => schemaHasBounds(s, depth + 1));
+  if (schema.anyOf !== undefined) return schema.anyOf.every((s) => schemaHasBounds(s, depth + 1));
   if (schema.type === 'object') {
     const props = schema.properties ?? {};
     if (Object.keys(props).length === 0) {
@@ -84,8 +85,17 @@ describe('contract schema registry', () => {
     for (const [name, schema] of Object.entries(CONTRACT_SCHEMA_REGISTRY)) {
       expect(isEmptyObjectSchema(schema), `${name} is an empty object schema`).toBe(false);
       expect(schemaHasBounds(schema), `${name} lacks bounds`).toBe(true);
-      if (name.endsWith('Request')) {
+      if (name.endsWith('Request') || name.endsWith('Input')) {
         expectStrictRequest(schema);
+      } else if (
+        name.startsWith('Event') &&
+        name !== 'EventPage' &&
+        name !== 'EventBoundedPayloadValue'
+      ) {
+        expectStrictRequest(schema);
+      } else if (name === 'EventBoundedPayloadValue') {
+        expect(schema.anyOf?.length).toBeGreaterThan(0);
+        expect(schema.oneOf).toBeUndefined();
       } else if (name === 'AgentDbError') {
         expectResponse(schema);
         const details = schema.properties?.details;

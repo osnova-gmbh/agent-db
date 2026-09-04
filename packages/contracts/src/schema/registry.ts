@@ -5,6 +5,7 @@ import { CASES_SCHEMAS } from './cases-schemas.js';
 import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
+import { EVENT_SCHEMAS } from './event-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
@@ -14,6 +15,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   QUERY_RUN_SCHEMAS,
   CASES_SCHEMAS,
   ARTIFACTS_ACTIONS_SCHEMAS,
+  EVENT_SCHEMAS,
 ];
 
 function mergeRegistries(registries: readonly ContractSchemaRegistry[]): ContractSchemaRegistry {
@@ -29,7 +31,7 @@ function mergeRegistries(registries: readonly ContractSchemaRegistry[]): Contrac
   return Object.freeze(merged);
 }
 
-/** Canonical typed schema registry for every shipped HTTP operation body. */
+/** Canonical typed schema registry for HTTP operation bodies and internal contracts. */
 export const CONTRACT_SCHEMA_REGISTRY: ContractSchemaRegistry = mergeRegistries(DOMAIN_REGISTRIES);
 
 export function getContractSchema(name: string): JsonSchema | undefined {

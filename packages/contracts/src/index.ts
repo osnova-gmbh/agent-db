@@ -119,11 +119,36 @@ export {
   collectCatalogSchemaNames,
   getContractSchema,
   listContractSchemaNames,
+  EVENT_ENVELOPE_LIMITS,
+  EVENT_ENVELOPE_VERSION,
+  EVENT_OBJECT_LINK_ROLE_PATTERN,
+  EVENT_PAYLOAD_PROPERTY_NAMES,
+  EVENT_TYPE_KEY_PATTERN,
+  RFC3339_UTC_TIMESTAMP,
   type CatalogSchemaName,
   type ContractSchemaName,
   type ContractSchemaRegistry,
   type JsonSchema,
 } from './schema/index.js';
+export {
+  CAMEL_CASE_PAYLOAD_KEY,
+  FORBIDDEN_EVENT_PAYLOAD_KEYS,
+  collectEventObjectIds,
+  collectEventStreamKeys,
+  eventEnvelopeToRecord,
+  forbiddenPayloadKeyPattern,
+  isForbiddenPayloadKey,
+  normalizePayloadKey,
+  parseEventEnvelopeInput,
+  payloadUtf8ByteLength,
+  type EventClassificationCommitment,
+  type EventEnvelopeInput,
+  type EventObjectLink,
+  type EventPayloadArtifactRef,
+  type EventRetentionCommitment,
+  type EventStreamMembership,
+  type ForbiddenEventPayloadKey,
+} from './event-envelope.js';
 export interface ArtifactDescriptor {
   handle: string;
   sha256: string;
