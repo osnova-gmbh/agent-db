@@ -9020,7 +9020,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000072__artifact_finalize_required"
+            "const": "000073__compiled_context_exact"
           },
           "queueSurface": {
             "type": "string",
@@ -11513,7 +11513,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000072__artifact_finalize_required"
+            "const": "000073__compiled_context_exact"
           },
           "api": {
             "type": "string",

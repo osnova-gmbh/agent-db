@@ -142,6 +142,12 @@ describe('contract schema registry', () => {
         } else {
           expectStrictRequest(schema);
         }
+      } else if (name.startsWith('CompiledContext')) {
+        if (name === 'CompiledContextPolicyBindingVersion') {
+          expect(schema.oneOf?.length).toBe(2);
+        } else {
+          expectStrictRequest(schema);
+        }
       } else if (name === 'AgentDbError') {
         expectResponse(schema);
         const details = schema.properties?.details;

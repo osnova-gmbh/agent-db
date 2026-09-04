@@ -1,4 +1,3 @@
--- WS5-T02: exact compiled-context binding via finalized artifacts (legacy compile unchanged).
 ALTER TABLE core.compiled_context_snapshots
   ADD COLUMN execution_id uuid,
   ADD COLUMN rendered_artifact_id uuid,
@@ -70,8 +69,7 @@ CREATE TRIGGER compiled_context_snapshots_immutable
   FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
 CREATE FUNCTION core.assert_jsonb_exact_keys(p_value jsonb, p_allowed text[])
 RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE v_actual text[]; v_expected text[];
-BEGIN
+DECLARE v_actual text[]; v_expected text[]; BEGIN
   IF jsonb_typeof(p_value) <> 'object' THEN
     PERFORM core.fail_closed('validation_failed', 'json object');
   END IF;
@@ -100,8 +98,7 @@ REVOKE ALL ON FUNCTION core.assert_jsonb_int_range(jsonb, bigint, bigint, text) 
 CREATE FUNCTION core.assert_compiled_exact_payload(
   p_redaction jsonb, p_bindings jsonb, p_items jsonb
 ) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE v_elem jsonb;
-BEGIN
+DECLARE v_elem jsonb; BEGIN
   IF p_redaction ? 'redactedTokenCount' THEN
     PERFORM core.assert_jsonb_exact_keys(
       p_redaction, ARRAY['digest', 'redactedFieldCount', 'redactedTokenCount']);
@@ -298,3 +295,6 @@ GRANT EXECUTE ON FUNCTION core.cmd_record_compiled_context(
 ) TO agentdb_api, agentdb_coordinator;
 UPDATE core.component_versions SET version = '000073__compiled_context_exact', recorded_at = now()
  WHERE component = 'schema';
+UPDATE core.component_versions
+   SET version = '15bea1f500142cee53a665ec48b183cbdd959a4172abcf4d244f7a3acfb3e128', recorded_at = now()
+ WHERE component = 'openapi';

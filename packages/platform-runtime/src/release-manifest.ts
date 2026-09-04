@@ -72,14 +72,15 @@ export const RELEASE_MANIFEST = {
       '000070__signal_types',
       '000071__case_intake_storage',
       '000072__artifact_finalize_required',
+      '000073__compiled_context_exact',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000072__artifact_finalize_required',
+    schema: '000073__compiled_context_exact',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '7cb81a96c6fc18ed7fb94649c44b0c9bc656a6395e31ab5c6fc80829dc01cc32',
+    openapi: '15bea1f500142cee53a665ec48b183cbdd959a4172abcf4d244f7a3acfb3e128',
     sdk: '1/0.1.0',
   },
   api: {
@@ -138,7 +139,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '90a83f4542439f13ed2b690abe7bbd2571f7ea57e49ad3cb57c56b0d2730e848',
-    python: 'a0cdca6af99b7de19a7d6e48f05b4177e9f08696bf3f22aa2046e8b8ad4498da',
+    typescript: 'b392a1b06def1bcde7b9ed89e3f349774c547ea0b6b631ed7e711453cc5ed3c1',
+    python: 'f52466efc877ab0ac9ae6db5225465f6cadb2a57158b325242df47a86203b1be',
   },
 } as const;
