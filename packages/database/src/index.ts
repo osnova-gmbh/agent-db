@@ -44,5 +44,14 @@ export {
   type PrincipalMembershipDirectoryAdapter,
 } from './principal-directory.js';
 export { createAttemptCredentialVerifier } from './attempt-credential.js';
+export { appendEventAttributed } from './commands/events.js';
+export type {
+  AppendEventAttributedResult,
+  EventClassificationInput,
+  EventObjectLinkInput,
+  EventPayloadArtifactInput,
+  EventRetentionInput,
+  EventStreamMembershipInput,
+} from './commands/events.js';
 export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';

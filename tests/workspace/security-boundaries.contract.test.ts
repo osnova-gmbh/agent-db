@@ -287,6 +287,7 @@ describe('bootstrap and queue install contracts', () => {
       '000066__attempt_credential_lookup',
       '000067__coordinator_scheduler_commands',
       '000068__scheduler_security_hardening',
+      '000069__event_multi_attribution',
     ]);
   });
 
