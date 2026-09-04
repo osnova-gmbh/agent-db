@@ -173,6 +173,7 @@ describe('core migration runner', () => {
         '000075__claim_materialization',
         '000076__case_task_event_producers',
         '000077__worker_event_producers',
+        '000078__context_event_producers',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -191,10 +192,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=e8c8cdeb475e9b8b5f5e63fa6480e3f554c8df4df5c886a1b5ffb7e968781d20',
+        'openapi=b2691df4f57eaeb909c5b7721b3c86d466a056b24133c4e6a818b907404752a8',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000077__worker_event_producers',
+        'schema=000078__context_event_producers',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

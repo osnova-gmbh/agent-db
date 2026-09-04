@@ -28,6 +28,7 @@ import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts
 
 const TARGET_PRE = '000076__case_task_event_producers';
 const TARGET = '000077__worker_event_producers';
+const SCHEMA_HEAD = '000078__context_event_producers';
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WORKSPACE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const RUN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -194,12 +195,17 @@ describe('worker event producers populated upgrade', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
-  it('applies 000077 and preserves legacy execution.started events', async () => {
+  it('applies through 000077 over populated data and lands at schema head', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain(TARGET);
+    expect(schema.stdout).toContain(SCHEMA_HEAD);
+    const applied = await composeQuery(
+      `SELECT count(*)::int AS n FROM core.schema_migrations WHERE identity = '${TARGET}';`,
+      { paths, env },
+    );
+    expect(applied.stdout).toMatch(/\b1\b/);
     const legacy = await composeQuery(
       `SELECT count(*)::int AS n FROM core.events
         WHERE tenant_id = '${TENANT}' AND type_key = 'execution.started'

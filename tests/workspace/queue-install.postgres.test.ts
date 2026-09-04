@@ -148,6 +148,7 @@ describe('production queue install and catalog audit', () => {
         '000075__claim_materialization',
         '000076__case_task_event_producers',
         '000077__worker_event_producers',
+        '000078__context_event_producers',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

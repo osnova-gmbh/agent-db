@@ -30,11 +30,11 @@ describe('artifact finalize required success paths', () => {
     await stack.stop();
   }, 120_000);
 
-  it('records schema component version 000072', async () => {
+  it('records schema component version 000078', async () => {
     const row = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
     );
-    expect(row.rows[0]?.['version']).toBe('000072__artifact_finalize_required');
+    expect(row.rows[0]?.['version']).toBe('000078__context_event_producers');
   });
 
   it('records evidence via allocate, upload, finalize, and links without new artifact rows', async () => {

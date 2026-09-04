@@ -35,6 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
+const SCHEMA_HEAD = '000078__context_event_producers';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {
@@ -147,12 +148,12 @@ describe('event multi-attribution populated upgrade', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
-  it('applies 000069 over populated data with duplicate legacy source identities', async () => {
+  it('applies through 000069 over populated data with duplicate legacy source identities', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000069__event_multi_attribution');
+    expect(schema.stdout).toContain(SCHEMA_HEAD);
     const legacy = await composeQuery(
       `SELECT count(*)::int AS n FROM core.events
         WHERE source_identity = 'src:dup-legacy-pre-069';`,
