@@ -613,7 +613,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000071__case_intake_storage'
+    schema: '000072__artifact_finalize_required'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

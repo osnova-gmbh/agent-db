@@ -70,15 +70,16 @@
       "000068__scheduler_security_hardening",
       "000069__event_multi_attribution",
       "000070__signal_types",
-      "000071__case_intake_storage"
+      "000071__case_intake_storage",
+      "000072__artifact_finalize_required"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000071__case_intake_storage",
+    "schema": "000072__artifact_finalize_required",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "76252f5099475f42cf2a3555e81996d29eac83eff962358b56a9c0eb30fe08d5",
+    "openapi": "d69355fdce7fd3b3fa5bbfa72c2252ce0b859cb23757ec31350f5647ccb7cf06",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -137,7 +138,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "fad03ec5c86cc3353c3c436868069bdac632fcd7e196d028aaded8224b442d7c",
-    "python": "dc9ea7417fe5e7c80af6c5174c47a5e28e37ee0f07590456402c3626dd5533f8"
+    "typescript": "e7f838c091f3cc5eebdc2365416938cd989c8966e10dc05dd76ffd2d6380afdb",
+    "python": "e058e750c8226eae3d49b1a7145a8fa56b1d7a70656c51d8d12219c983068ebe"
   }
 }

@@ -10551,7 +10551,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000071__case_intake_storage"
+            "const": "000072__artifact_finalize_required"
           },
           "api": {
             "type": "string",
