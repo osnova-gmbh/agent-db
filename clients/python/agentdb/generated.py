@@ -231,7 +231,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000076__case_task_event_producers'
+    schemaSurface: '000077__worker_event_producers'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -721,7 +721,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000076__case_task_event_producers'
+    schema: '000077__worker_event_producers'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
