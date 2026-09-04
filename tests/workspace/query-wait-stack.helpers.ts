@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 import { fileURLToPath } from 'node:url';
+import {
+  createApiTransfer,
+  createLocalArtifactStore,
+} from '../../packages/artifact-store/src/index.ts';
 import {
   ROLE_CANARY_ENV,
   databaseHardenStatements,
@@ -133,11 +140,15 @@ export async function startQueryWaitStack(options: {
     capability: 'redacted-telemetry',
     record: () => undefined,
   };
+  const store =
+    options.store ??
+    (options.artifacts ? undefined : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
+  const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(pool),
     auth: createIntegrationTestAuthPorts(pool),
     port: options.adminPort,
-    artifacts: options.artifacts,
+    artifacts,
     telemetry,
     readiness: async () => {
       const client = await inspect.connect();

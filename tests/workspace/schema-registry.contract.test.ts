@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   collectCatalogSchemaNames,
@@ -163,9 +164,10 @@ describe('contract schema registry', () => {
     expect(tenant.slug).toMatch(/^[a-z][a-z0-9-]{1,62}$/);
     expect(tenant.displayName.length).toBeGreaterThan(0);
 
+    const helloDigest = createHash('sha256').update('hello', 'utf8').digest('hex');
     const query = parseAcceptQueryRequest({
       installationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      input: { text: 'hello', sha256: 'a'.repeat(64) },
+      input: { text: 'hello', sha256: helloDigest },
     });
     expect(query.installationId).toMatch(/^aaaaaaaa/);
     expect(query.input?.sha256).toHaveLength(64);
@@ -192,6 +194,13 @@ describe('contract schema registry', () => {
 
     const grantSchema = getContractSchema('GrantRunAccessRequest');
     expect(grantSchema?.properties?.permissions?.maxItems).toBe(8);
+
+    const acceptQuerySchema = getContractSchema('AcceptQueryRequest');
+    expect(acceptQuerySchema?.required).toContain('input');
+    expect(acceptQuerySchema?.properties?.input?.anyOf).toEqual([
+      { required: ['text'] },
+      { required: ['sha256'] },
+    ]);
   });
 
   it('ClaimResource schema includes full happy-path shape fields', () => {

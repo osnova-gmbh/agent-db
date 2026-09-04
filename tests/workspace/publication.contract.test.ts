@@ -20,9 +20,40 @@ describe('publication contract schemas', () => {
   });
 
   it('rejects caller-selected routing on queries', () => {
-    expect(() => parseAcceptQueryRequest({ poolId: 'p' })).toThrow(/validation_failed/);
-    expect(() => parseAcceptQueryRequest({ queueName: 'q' })).toThrow(/validation_failed/);
-    expect(() => parseAcceptQueryRequest({ attemptId: 'a' })).toThrow(/validation_failed/);
+    expect(() => parseAcceptQueryRequest({ poolId: 'p', input: { text: 'x' } })).toThrow(
+      /validation_failed/,
+    );
+    expect(() => parseAcceptQueryRequest({ queueName: 'q', input: { text: 'x' } })).toThrow(
+      /validation_failed/,
+    );
+    expect(() => parseAcceptQueryRequest({ attemptId: 'a', input: { text: 'x' } })).toThrow(
+      /validation_failed/,
+    );
+  });
+
+  it('requires query input with at least one of text or sha256', () => {
+    expect(() => parseAcceptQueryRequest({})).toThrow(/validation_failed/);
+    expect(() => parseAcceptQueryRequest({ input: {} })).toThrow(/validation_failed/);
+    expect(() => parseAcceptQueryRequest({ input: { text: '' } })).toThrow(/validation_failed/);
+    expect(parseAcceptQueryRequest({ input: { text: '   \t' } })).toEqual({
+      input: { text: '   \t' },
+    });
+    const text = 'hello';
+    const sha256 = 'a'.repeat(64);
+    expect(() => parseAcceptQueryRequest({ input: { text, sha256 } })).toThrow(/validation_failed/);
+    expect(parseAcceptQueryRequest({ input: { sha256 } })).toEqual({ input: { sha256 } });
+  });
+
+  it('rejects noncanonical sha256 and unknown keys on AcceptQueryRequest', () => {
+    expect(() => parseAcceptQueryRequest({ input: { sha256: 'A'.repeat(64) } })).toThrow(
+      /validation_failed/,
+    );
+    expect(() => parseAcceptQueryRequest({ input: { text: 'hi', extra: true } })).toThrow(
+      /validation_failed/,
+    );
+    expect(() =>
+      parseAcceptQueryRequest({ input: { text: 'hi' }, deploymentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }),
+    ).toThrow(/validation_failed/);
   });
 
   it('parses publication and grant bodies', () => {

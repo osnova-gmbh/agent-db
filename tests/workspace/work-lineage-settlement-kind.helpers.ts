@@ -4,7 +4,11 @@ import {
   startActionArtifactStack,
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
-import { RESULT_SHA, seedWorkerSettlementArtifacts } from './artifact-finalize-required.helpers.ts';
+import {
+  prepareQueryInput,
+  RESULT_SHA,
+  seedWorkerSettlementArtifacts,
+} from './artifact-finalize-required.helpers.ts';
 
 export type WorkLineageStack = ActionArtifactStack;
 
@@ -29,7 +33,26 @@ export async function countTable(
 export async function acceptRunQuery(
   stack: WorkLineageStack,
   key: string,
-  body: Record<string, unknown> = { input: { text: key } },
+  body: Record<string, unknown> = {},
+) {
+  const nonce = randomUUID();
+  const payload: Record<string, unknown> = {
+    installationId: stack.ids.installationA,
+    ...body,
+  };
+  const rawInput = payload.input as { text?: string; sha256?: string } | undefined;
+  if (rawInput) {
+    payload.input = await prepareQueryInput(stack, rawInput, `${key}-in`);
+  } else if (!('input' in body)) {
+    payload.input = await prepareQueryInput(stack, { text: key }, `${key}-in`);
+  }
+  return stack.post('/v1/queries', payload, stack.ada(`${key}-${nonce}`));
+}
+
+export async function acceptRunQueryRaw(
+  stack: WorkLineageStack,
+  key: string,
+  body: Record<string, unknown>,
 ) {
   const nonce = randomUUID();
   return stack.post(

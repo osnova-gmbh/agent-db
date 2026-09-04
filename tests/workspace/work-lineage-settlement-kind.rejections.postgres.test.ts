@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import {
   claimDispatch,
   ownerCallCreateWork,
@@ -8,14 +9,33 @@ import {
   type WorkLineageStack,
 } from './work-lineage-settlement-kind.helpers.ts';
 
+async function poolId(stack: WorkLineageStack): Promise<string> {
+  const row = await stack.ownerQuery(
+    `SELECT pool_id FROM core.agent_deployments WHERE tenant_id = $1::uuid LIMIT 1`,
+    [stack.ids.tenantA],
+  );
+  return String(row.rows[0]?.['pool_id']);
+}
+
+async function acceptCaseQuery(
+  stack: WorkLineageStack,
+  caseId: string,
+  taskId: string,
+  text: string,
+  key: string,
+) {
+  const input = await prepareQueryInput(stack, { text }, key);
+  return stack.post('/v1/queries', { caseId, taskId, input }, stack.ada(key));
+}
+
 describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)', () => {
   let stack: WorkLineageStack;
 
   beforeAll(async () => {
     stack = await startWorkLineageStack({
       project: 'agentdb-ws3-work-lineage-rejections',
-      port: 55492,
-      adminPort: 18132,
+      port: 55496,
+      adminPort: 18136,
     });
   }, 240_000);
 
@@ -32,11 +52,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       stack.ada('ws3-rr-task'),
     );
     const taskId = String(task.body['taskId']);
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input: { text: 'reject-root' } },
-      stack.ada('ws3-rr-query'),
-    );
+    const query = await acceptCaseQuery(stack, caseId, taskId, 'reject-root', 'ws3-rr-query');
     const genesisId = String(query.body['workItemId']);
     await expect(
       ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA, {
@@ -45,7 +61,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
         parentShape: 'task',
         caseId,
         taskId,
-        poolId: stack.ids.pool,
+        poolId: await poolId(stack),
         generation: 2,
         rootWorkItemId: randomUUID(),
         supersedesWorkItemId: genesisId,
@@ -62,11 +78,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       stack.ada('ws3-rl-task'),
     );
     const taskId = String(task.body['taskId']);
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input: { text: 'reject-leaf' } },
-      stack.ada('ws3-rl-query'),
-    );
+    const query = await acceptCaseQuery(stack, caseId, taskId, 'reject-leaf', 'ws3-rl-query');
     const genesisId = String(query.body['workItemId']);
     const firstSuccessor = randomUUID();
     await ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA, {
@@ -75,7 +87,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       parentShape: 'task',
       caseId,
       taskId,
-      poolId: stack.ids.pool,
+      poolId: await poolId(stack),
       generation: 2,
       rootWorkItemId: String(query.body['rootWorkItemId']),
       supersedesWorkItemId: genesisId,
@@ -87,7 +99,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
         parentShape: 'task',
         caseId,
         taskId,
-        poolId: stack.ids.pool,
+        poolId: await poolId(stack),
         generation: 3,
         rootWorkItemId: String(query.body['rootWorkItemId']),
         supersedesWorkItemId: genesisId,
@@ -108,11 +120,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       stack.ada('ws3-rg-task'),
     );
     const taskId = String(task.body['taskId']);
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input: { text: 'reject-gen' } },
-      stack.ada('ws3-rg-query'),
-    );
+    const query = await acceptCaseQuery(stack, caseId, taskId, 'reject-gen', 'ws3-rg-query');
     await expect(
       ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA, {
         workItemId: randomUUID(),
@@ -120,7 +128,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
         parentShape: 'task',
         caseId,
         taskId,
-        poolId: stack.ids.pool,
+        poolId: await poolId(stack),
         generation: 1,
         rootWorkItemId: String(query.body['rootWorkItemId']),
         supersedesWorkItemId: String(query.body['workItemId']),
@@ -137,11 +145,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       stack.ada('ws3-rd-task'),
     );
     const taskId = String(task.body['taskId']);
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input: { text: 'reject-dup' } },
-      stack.ada('ws3-rd-query'),
-    );
+    const query = await acceptCaseQuery(stack, caseId, taskId, 'reject-dup', 'ws3-rd-query');
     const genesisId = String(query.body['workItemId']);
     const rootId = String(query.body['rootWorkItemId']);
     const firstId = randomUUID();
@@ -152,7 +156,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
       parentShape: 'task',
       caseId,
       taskId,
-      poolId: stack.ids.pool,
+      poolId: await poolId(stack),
       generation: 2,
       rootWorkItemId: rootId,
       supersedesWorkItemId: genesisId,
@@ -169,7 +173,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
           randomUUID(),
           caseId,
           taskId,
-          stack.ids.pool,
+          await poolId(stack),
           rootId,
           genesisId,
         ],
@@ -184,11 +188,7 @@ async function parkTaskLineage(
   caseId: string,
   taskId: string,
 ) {
-  const query = await stack.post(
-    '/v1/queries',
-    { caseId, taskId, input: { text: `${prefix}-query` } },
-    stack.ada(`${prefix}-query`),
-  );
+  const query = await acceptCaseQuery(stack, caseId, taskId, `${prefix}-query`, `${prefix}-query`);
   expect(query.status).toBe(202);
   const dispatchId = String(query.body['dispatchId']);
   const claim = await claimDispatch(stack, dispatchId, `${prefix}-claim`);

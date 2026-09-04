@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
+import { seedFinalizedArtifact, prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { RESULT_SHA } from './publication-stack.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
@@ -37,9 +37,10 @@ describe('query and wait cases, completion, and tenancy', () => {
       { title: 'Do work' },
       stack.ada('m3-19-task'),
     );
+    const input = await prepareQueryInput(stack, { text: 'work' }, 'm3-19-q-in');
     const query = await stack.post(
       '/v1/queries',
-      { caseId, taskId: task.body['taskId'], input: { text: 'work' } },
+      { caseId, taskId: task.body['taskId'], input },
       stack.ada('m3-19-q'),
     );
     expect(query.status).toBe(202);

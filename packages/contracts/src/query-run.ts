@@ -1,4 +1,6 @@
 import type { AgentDbId } from './ids.js';
+import { createHash } from 'node:crypto';
+import { assertExactKeys } from './event-parse-primitives.js';
 import {
   SHA256,
   asRecord,
@@ -12,7 +14,7 @@ export interface AcceptQueryRequest {
   installationId?: AgentDbId;
   caseId?: AgentDbId;
   taskId?: AgentDbId;
-  input?: { text?: string; sha256?: string };
+  input: { text?: string; sha256?: string };
 }
 
 export interface CancelRunRequest {
@@ -53,38 +55,49 @@ export interface FinishExecutionRequest {
 
 const RUN_PERMS = new Set(['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']);
 
+const QUERY_INPUT_KEYS = ['text', 'sha256'] as const;
+const ACCEPT_QUERY_KEYS = ['installationId', 'caseId', 'taskId', 'input'] as const;
+
+function parseQueryInputBody(value: unknown): { text?: string; sha256?: string } {
+  const body = asRecord(value);
+  assertExactKeys(body, QUERY_INPUT_KEYS);
+  const parsed: { text?: string; sha256?: string } = {};
+  if ('text' in body) {
+    const text = body['text'];
+    if (typeof text !== 'string') throw new Error('validation_failed');
+    if (text === '') throw new Error('validation_failed');
+    if (text.length > 65536) throw new Error('validation_failed');
+    parsed.text = text;
+  }
+  if ('sha256' in body) {
+    const sha256 = body['sha256'];
+    if (typeof sha256 !== 'string') throw new Error('validation_failed');
+    if (!SHA256.test(sha256)) throw new Error('validation_failed');
+    parsed.sha256 = sha256;
+  }
+  if (parsed.text === undefined && parsed.sha256 === undefined) {
+    throw new Error('validation_failed');
+  }
+  if (parsed.text !== undefined && parsed.sha256 !== undefined) {
+    const digest = createHash('sha256').update(parsed.text, 'utf8').digest('hex');
+    if (digest !== parsed.sha256) throw new Error('validation_failed');
+  }
+  return parsed;
+}
+
 export function parseAcceptQueryRequest(value: unknown): AcceptQueryRequest {
   const record = asRecord(value);
   rejectCallerIdentity(record);
-  if (
-    'deploymentId' in record ||
-    'poolId' in record ||
-    'queueName' in record ||
-    'attemptId' in record ||
-    'executionId' in record
-  ) {
-    throw new Error('validation_failed');
-  }
-  const request: AcceptQueryRequest = {};
+  assertExactKeys(record, ACCEPT_QUERY_KEYS);
+  const request: AcceptQueryRequest = {
+    input: parseQueryInputBody(record['input']),
+  };
   const installationId = optionalString(record, 'installationId');
   const caseId = optionalString(record, 'caseId');
   const taskId = optionalString(record, 'taskId');
   if (installationId) request.installationId = installationId;
   if (caseId) request.caseId = caseId;
   if (taskId) request.taskId = taskId;
-  const input = record['input'];
-  if (input !== undefined) {
-    const body = asRecord(input);
-    const parsed: { text?: string; sha256?: string } = {};
-    const text = optionalString(body, 'text');
-    const sha256 = optionalString(body, 'sha256');
-    if (text) parsed.text = text;
-    if (sha256) {
-      if (!SHA256.test(sha256.toLowerCase())) throw new Error('validation_failed');
-      parsed.sha256 = sha256.toLowerCase();
-    }
-    request.input = parsed;
-  }
   return request;
 }
 

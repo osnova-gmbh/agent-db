@@ -217,11 +217,32 @@ export function digestHex(label: string): string {
   return createHash('sha256').update(label, 'utf8').digest('hex');
 }
 
+export async function prepareQueryInput(
+  stack: ActionArtifactStack,
+  input: { text?: string; sha256?: string } | undefined,
+  keyPrefix: string,
+): Promise<{ text?: string; sha256: string }> {
+  if (!input?.text && !input?.sha256) {
+    throw new Error('query input required');
+  }
+  if (input.text) {
+    const finalized = await finalizeArtifactViaApi(stack, input.text, keyPrefix);
+    if (input.sha256 && input.sha256 !== finalized.sha256) {
+      throw new Error('test input digest mismatch');
+    }
+    return input.sha256
+      ? { text: input.text, sha256: input.sha256 }
+      : { text: input.text, sha256: finalized.sha256 };
+  }
+  return { sha256: input.sha256! };
+}
+
 export async function claimWorkerRun(stack: ActionArtifactStack, key: string) {
   const nonce = randomUUID();
+  const input = await prepareQueryInput(stack, { text: `${key}:${nonce}` }, `ws5-q-${key}`);
   const query = await stack.post(
     '/v1/queries',
-    { installationId: stack.ids.installationA, input: { text: `${key}:${nonce}` } },
+    { installationId: stack.ids.installationA, input },
     stack.ada(`ws5-q-${key}-${nonce}`),
   );
   expect(query.status).toBe(202);

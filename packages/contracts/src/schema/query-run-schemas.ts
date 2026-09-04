@@ -19,15 +19,19 @@ const QUERY_INPUT: JsonSchema = {
     text: { type: 'string', minLength: 1, maxLength: 65536 },
     sha256: SHA256_SCHEMA,
   },
+  anyOf: [{ required: ['text'] }, { required: ['sha256'] }],
 };
 
 export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
-  AcceptQueryRequest: strictRequestOptional({
-    installationId: AGENTDB_ID,
-    caseId: AGENTDB_ID,
-    taskId: AGENTDB_ID,
-    input: QUERY_INPUT,
-  }),
+  AcceptQueryRequest: strictRequestOptional(
+    {
+      installationId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      taskId: AGENTDB_ID,
+      input: QUERY_INPUT,
+    },
+    ['input'],
+  ),
   CancelRunRequest: strictRequest({ expectedVersion: VERSION_INT }, ['expectedVersion']),
   GrantRunAccessRequest: strictRequest(
     {
