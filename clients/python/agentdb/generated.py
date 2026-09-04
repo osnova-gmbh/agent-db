@@ -613,7 +613,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000068__scheduler_security_hardening'
+    schema: '000069__event_multi_attribution'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

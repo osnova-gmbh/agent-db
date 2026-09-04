@@ -76,7 +76,7 @@ export const RELEASE_MANIFEST = {
     schema: '000069__event_multi_attribution',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd',
+    openapi: '303be85cec04cae78ae20b1befdcbfcb4e59dae4ea00149c3b8188de6229d622',
     sdk: '1/0.1.0',
   },
   api: {
@@ -135,7 +135,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '1b95e9d08c64af5c7fb13368a6d885c9e3f40fc8a7d10e4b392ee7cce6796724',
-    python: 'db3a2b9ff96d5eda2eaf93784754d2acbb7c76c5aea8fb283df204525121f584',
+    typescript: '09887f1f36cbe5e675a16e7a9967279cc6375bdfdabdffa3151348322e7d8e24',
+    python: 'b57ad41cd76c27435a1d08b0c334b9cfcc59b031f51333a3f304a133e3293f79',
   },
 } as const;

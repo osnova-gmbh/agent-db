@@ -10551,7 +10551,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000068__scheduler_security_hardening"
+            "const": "000069__event_multi_attribution"
           },
           "api": {
             "type": "string",
