@@ -294,6 +294,7 @@ describe('bootstrap and queue install contracts', () => {
       '000073__compiled_context_exact',
       '000074__work_lineage_settlement_kind',
       '000075__claim_materialization',
+      '000076__case_task_event_producers',
     ]);
   });
 

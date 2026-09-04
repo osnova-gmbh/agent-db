@@ -153,6 +153,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000073__compiled_context_exact',
         '000074__work_lineage_settlement_kind',
         '000075__claim_materialization',
+        '000076__case_task_event_producers',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

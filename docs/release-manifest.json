@@ -74,15 +74,16 @@
       "000072__artifact_finalize_required",
       "000073__compiled_context_exact",
       "000074__work_lineage_settlement_kind",
-      "000075__claim_materialization"
+      "000075__claim_materialization",
+      "000076__case_task_event_producers"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000075__claim_materialization",
+    "schema": "000076__case_task_event_producers",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "f29ecade8163d9b3330128828708cd216e4abec2477f48d1b9f26522660a54ec",
+    "openapi": "ef0f1e52b4e594fe9277b41e15d269ee2cfe290514aa3a43781fbfd39971f052",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -141,7 +142,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "4fe647b42fe088877781f12cab82093a5bc54e20bb22a9a29aaebf10ad41ed79",
-    "python": "e19f1e71129e50ebc921615341d5cd0f35a28f795d619c00b01a520d77ca1549"
+    "typescript": "e71bcc60ac5fb417dab398e9bcdea1964d145805b03d48c7cf41b7ae7feb7c26",
+    "python": "0a33e150d5bcb81d2a0a78bddad7810ed8667aece3db58f42caafab8d855a0b4"
   }
 }

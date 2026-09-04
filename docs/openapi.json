@@ -9068,7 +9068,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000075__claim_materialization"
+            "const": "000076__case_task_event_producers"
           },
           "queueSurface": {
             "type": "string",
@@ -11582,7 +11582,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000075__claim_materialization"
+            "const": "000076__case_task_event_producers"
           },
           "api": {
             "type": "string",
