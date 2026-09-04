@@ -544,3 +544,7 @@ GRANT EXECUTE ON FUNCTION core.cmd_fail_attempt(uuid, integer, text, bytea)
 UPDATE core.component_versions
    SET version = '000074__work_lineage_settlement_kind', recorded_at = now()
  WHERE component = 'schema';
+UPDATE core.component_versions
+   SET version = '83dd2c43b4e0ac927ee56b2dab2bd2b5c612e5cb55c2a93c0cdfe1a666b2b80e',
+       recorded_at = now()
+ WHERE component = 'openapi';

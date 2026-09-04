@@ -169,6 +169,7 @@ describe('core migration runner', () => {
         '000071__case_intake_storage',
         '000072__artifact_finalize_required',
         '000073__compiled_context_exact',
+        '000074__work_lineage_settlement_kind',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -187,10 +188,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=15bea1f500142cee53a665ec48b183cbdd959a4172abcf4d244f7a3acfb3e128',
+        'openapi=83dd2c43b4e0ac927ee56b2dab2bd2b5c612e5cb55c2a93c0cdfe1a666b2b80e',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000073__compiled_context_exact',
+        'schema=000074__work_lineage_settlement_kind',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

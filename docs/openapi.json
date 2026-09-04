@@ -8320,6 +8320,39 @@
           },
           "alive": {
             "type": "boolean"
+          },
+          "settlementKind": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "superseded",
+              "continued"
+            ]
+          },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "resultArtifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [
@@ -9020,7 +9053,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000073__compiled_context_exact"
+            "const": "000074__work_lineage_settlement_kind"
           },
           "queueSurface": {
             "type": "string",
@@ -10954,7 +10987,7 @@
             "type": "string",
             "enum": [
               "run",
-              "case_task"
+              "run_plus_task"
             ]
           },
           "workItemId": {
@@ -10964,6 +10997,12 @@
             "maxLength": 36
           },
           "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "rootWorkItemId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
@@ -10999,7 +11038,8 @@
         "required": [
           "runId",
           "status",
-          "version"
+          "version",
+          "rootWorkItemId"
         ]
       },
       "ReadyResponse": {
@@ -11121,6 +11161,18 @@
               "task"
             ]
           },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "supersedesWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "manifestId": {
             "type": "string",
             "format": "uuid",
@@ -11145,7 +11197,9 @@
           "workItemId",
           "dispatchId",
           "checkpointId",
-          "parentShape"
+          "parentShape",
+          "rootWorkItemId",
+          "supersedesWorkItemId"
         ]
       },
       "RunGrantResource": {
@@ -11513,7 +11567,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000073__compiled_context_exact"
+            "const": "000074__work_lineage_settlement_kind"
           },
           "api": {
             "type": "string",

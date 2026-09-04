@@ -125,6 +125,11 @@ class AttemptResource:
     generation: int | None = None
     lifecycle: 'active' | 'completed' | 'failed' | 'parked' | None = None
     alive: bool | None = None
+    settlementKind: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued' | None = None
+    rootWorkItemId: str | None = None
+    runId: str | None = None
+    resultArtifactId: str | None = None
+    jobId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -226,7 +231,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000073__compiled_context_exact'
+    schemaSurface: '000074__work_lineage_settlement_kind'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -593,7 +598,8 @@ class QueryAccepted:
     runId: str
     status: 'queued'
     version: int
-    parentShape: 'run' | 'case_task' | None = None
+    rootWorkItemId: str
+    parentShape: 'run' | 'run_plus_task' | None = None
     workItemId: str | None = None
     dispatchId: str | None = None
     links: dict[str, Any] | None = None
@@ -630,6 +636,8 @@ class ResumedTaskResource:
     dispatchId: str
     checkpointId: str
     parentShape: 'task'
+    rootWorkItemId: str
+    supersedesWorkItemId: str
     manifestId: str | None = None
     snapshotId: str | None = None
     contextSha256: str | None = None
@@ -713,7 +721,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000073__compiled_context_exact'
+    schema: '000074__work_lineage_settlement_kind'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

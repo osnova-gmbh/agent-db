@@ -144,6 +144,7 @@ describe('production queue install and catalog audit', () => {
         '000071__case_intake_storage',
         '000072__artifact_finalize_required',
         '000073__compiled_context_exact',
+        '000074__work_lineage_settlement_kind',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
