@@ -44,7 +44,11 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
   }, 120_000);
 
   it('rejects root mismatch against predecessor', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Reject root' }, stack.ada('ws3-rr-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Reject root' },
+      stack.ada('ws3-rr-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(
       `/v1/cases/${caseId}/tasks`,
@@ -70,7 +74,11 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
   });
 
   it('rejects successor when predecessor is not the current leaf', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Reject leaf' }, stack.ada('ws3-rl-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Reject leaf' },
+      stack.ada('ws3-rl-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(
       `/v1/cases/${caseId}/tasks`,
@@ -168,15 +176,7 @@ describe('work lineage create_work_with_dispatch rejections (WS3-T04 postgres)',
            lifecycle, generation, root_work_item_id, supersedes_work_item_id
          ) VALUES ($1::uuid, $2::uuid, 'task', $3::uuid, $4::uuid, $5::uuid,
            'queued', 2, $6::uuid, $7::uuid)`,
-        [
-          stack.ids.tenantA,
-          randomUUID(),
-          caseId,
-          taskId,
-          await poolId(stack),
-          rootId,
-          genesisId,
-        ],
+        [stack.ids.tenantA, randomUUID(), caseId, taskId, await poolId(stack), rootId, genesisId],
       ),
     ).rejects.toMatchObject({ message: expect.stringMatching(/unique|duplicate/i) });
   });

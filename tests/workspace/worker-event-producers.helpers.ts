@@ -246,10 +246,11 @@ export async function withWorkerRequest<T>(
     if (options?.failpoint) {
       await client.query(`SELECT set_config('agentdb.failpoint', $1, true)`, [options.failpoint]);
     }
-    await client.query(
-      `SELECT core.begin_request('worker', NULL, $1::uuid, $2::uuid, $3::uuid)`,
-      [options?.workerId ?? stack.ids.worker1, randomUUID(), randomUUID()],
-    );
+    await client.query(`SELECT core.begin_request('worker', NULL, $1::uuid, $2::uuid, $3::uuid)`, [
+      options?.workerId ?? stack.ids.worker1,
+      randomUUID(),
+      randomUUID(),
+    ]);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
@@ -341,7 +342,10 @@ export function settlementStreamKeys(
   return keys.sort();
 }
 
-export function shapeStreamKeys(shape: 'run' | 'task' | 'run_plus_task', ids: Record<string, string>) {
+export function shapeStreamKeys(
+  shape: 'run' | 'task' | 'run_plus_task',
+  ids: Record<string, string>,
+) {
   const keys = ['tenant-audit'];
   if (shape === 'run') keys.push(`run:${ids.runId}`);
   if (shape === 'task') {

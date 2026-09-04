@@ -26,7 +26,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   }, 120_000);
 
   it('uses only the latest case manifest and propagates classification', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Context case' }, stack.ada('ws3-hc-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Context case' },
+      stack.ada('ws3-hc-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const oldManifest = randomUUID();
     const newManifest = randomUUID();
@@ -86,7 +90,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
         ).body['taskId'],
       ),
     });
-    const { resource } = await claimAndParse(stack, String(query.body['dispatchId']), 'ws3-hc-claim');
+    const { resource } = await claimAndParse(
+      stack,
+      String(query.body['dispatchId']),
+      'ws3-hc-claim',
+    );
     expect(resource.context.manifest.maxClassification).toBe('confidential');
     expect(resource.context.manifest.items).toHaveLength(1);
     expect(resource.context.snapshot.delivery).toMatchObject({
@@ -99,7 +107,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   });
 
   it('fails closed on over-cap context rendering without creating an attempt', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Big ctx' }, stack.ada('ws3-hc-big-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Big ctx' },
+      stack.ada('ws3-hc-big-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const manifestId = randomUUID();
     const itemId = randomUUID();
@@ -126,8 +138,13 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       [stack.ids.tenantA, manifestId, itemId],
     );
     const taskId = String(
-      (await stack.post(`/v1/cases/${caseId}/tasks`, { title: 'Big' }, stack.ada('ws3-hc-big-task')))
-        .body['taskId'],
+      (
+        await stack.post(
+          `/v1/cases/${caseId}/tasks`,
+          { title: 'Big' },
+          stack.ada('ws3-hc-big-task'),
+        )
+      ).body['taskId'],
     );
     const { query } = await acceptQueryWithFinalizedInput(stack, 'ws3-hc-big', 'big-input', {
       caseId,
@@ -225,7 +242,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   });
 
   it('pins task-only route to lineage run deployment despite newer pool deployments', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Route case' }, stack.ada('ws3-hc-route-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Route case' },
+      stack.ada('ws3-hc-route-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(
       `/v1/cases/${caseId}/tasks`,
@@ -252,9 +273,7 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       '/v1/admin/agent-definitions',
       {
         publisherId: (
-          await stack.ownerQuery(
-            `SELECT publisher_id FROM core.agent_definitions LIMIT 1`,
-          )
+          await stack.ownerQuery(`SELECT publisher_id FROM core.agent_definitions LIMIT 1`)
         ).rows[0]?.['publisher_id'],
         stableKey: `alt-${randomUUID().slice(0, 8)}`,
         displayName: 'Alt route agent',
@@ -306,11 +325,7 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       ],
     );
     await stack.publishPending();
-    const { resource } = await claimAndParse(
-      stack,
-      successorDispatch,
-      'ws3-hc-route-claim',
-    );
+    const { resource } = await claimAndParse(stack, successorDispatch, 'ws3-hc-route-claim');
     expect(resource.route.deploymentId).toBe(pinnedDeployment);
     expect(resource.route.deploymentId).not.toBe(altDepId);
     expect(resource.input.sha256).toBe(input.sha256);
@@ -319,7 +334,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   it('rejects explicit dispatch when worker lacks pool membership', async () => {
     const tenantBDispatch = randomUUID();
     const tenantBWork = randomUUID();
-    const caseB = await stack.post('/v1/cases', { title: 'Pool isolation case' }, stack.bev('ws3-hc-pool-case'));
+    const caseB = await stack.post(
+      '/v1/cases',
+      { title: 'Pool isolation case' },
+      stack.bev('ws3-hc-pool-case'),
+    );
     const taskB = await stack.post(
       `/v1/cases/${String(caseB.body['caseId'])}/tasks`,
       { title: 'Pool isolation task' },
@@ -395,7 +414,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   });
 
   it('rejects context manifests with more than 256 items without creating an attempt', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Many ctx' }, stack.ada('ws3-hc-many-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Many ctx' },
+      stack.ada('ws3-hc-many-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const manifestId = randomUUID();
     await stack.ownerQuery(
@@ -428,8 +451,13 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       [stack.ids.tenantA, manifestId],
     );
     const taskId = String(
-      (await stack.post(`/v1/cases/${caseId}/tasks`, { title: 'Many' }, stack.ada('ws3-hc-many-task')))
-        .body['taskId'],
+      (
+        await stack.post(
+          `/v1/cases/${caseId}/tasks`,
+          { title: 'Many' },
+          stack.ada('ws3-hc-many-task'),
+        )
+      ).body['taskId'],
     );
     const { query } = await acceptQueryWithFinalizedInput(stack, 'ws3-hc-many', 'many-input', {
       caseId,

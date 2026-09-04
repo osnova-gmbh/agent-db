@@ -151,7 +151,9 @@ describe('context event producers populated upgrade', () => {
        );`,
       { paths, env },
     );
-    await runCoreMigrations(repoRoot, createUpgradeHelpers(upgradePort).migratorConfig, { mode: 'up' });
+    await runCoreMigrations(repoRoot, createUpgradeHelpers(upgradePort).migratorConfig, {
+      mode: 'up',
+    });
   }, 300_000);
 
   afterAll(async () => {

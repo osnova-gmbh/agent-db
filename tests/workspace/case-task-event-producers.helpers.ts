@@ -131,12 +131,18 @@ export async function runCommand(client: pg.Client, sql: string, params: unknown
   return row.rows[0] ?? {};
 }
 
-export async function createCase(client: pg.Client, caseId: string, key: string, title = 'Test case') {
-  return runCommand(
-    client,
-    `SELECT core.cmd_create_case($1::uuid, $2, $3, $4) AS result`,
-    [caseId, title, key, requestHash(key)],
-  );
+export async function createCase(
+  client: pg.Client,
+  caseId: string,
+  key: string,
+  title = 'Test case',
+) {
+  return runCommand(client, `SELECT core.cmd_create_case($1::uuid, $2, $3, $4) AS result`, [
+    caseId,
+    title,
+    key,
+    requestHash(key),
+  ]);
 }
 
 export async function createTask(
@@ -160,11 +166,13 @@ export async function transitionTask(
   lifecycle: string,
   key: string,
 ) {
-  return runCommand(
-    client,
-    `SELECT core.cmd_transition_task($1::uuid, $2, $3, $4, $5) AS result`,
-    [taskId, expectedVersion, lifecycle, key, requestHash(key)],
-  );
+  return runCommand(client, `SELECT core.cmd_transition_task($1::uuid, $2, $3, $4, $5) AS result`, [
+    taskId,
+    expectedVersion,
+    lifecycle,
+    key,
+    requestHash(key),
+  ]);
 }
 
 export async function createWait(

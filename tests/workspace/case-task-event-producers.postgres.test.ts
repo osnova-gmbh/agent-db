@@ -134,8 +134,14 @@ describe('case and task attributed event producers', () => {
         '2099-06-01T00:00:00.000Z',
       );
     });
-    const caseWaitEvent = await latestEventId('wait.created', `payload ->> 'waitId' = '${waitCase}'`);
-    const taskWaitEvent = await latestEventId('wait.created', `payload ->> 'waitId' = '${waitTask}'`);
+    const caseWaitEvent = await latestEventId(
+      'wait.created',
+      `payload ->> 'waitId' = '${waitCase}'`,
+    );
+    const taskWaitEvent = await latestEventId(
+      'wait.created',
+      `payload ->> 'waitId' = '${waitTask}'`,
+    );
     expect(await streamPositions(TENANT, caseWaitEvent)).toHaveLength(2);
     expect(await objectLinks(caseWaitEvent)).toEqual([{ objectId: caseId, roleName: 'subject' }]);
     expect(await streamPositions(TENANT, taskWaitEvent)).toHaveLength(3);
@@ -154,13 +160,20 @@ describe('case and task attributed event producers', () => {
     await withRequest(async (client) => {
       await createCase(client, caseId, 'payload-only');
       const added = await runParticipantAdd(
-        client, participantId, caseId, MEMBER, 'member', 'part-add',
+        client,
+        participantId,
+        caseId,
+        MEMBER,
+        'member',
+        'part-add',
       );
-      addResult = (added.rows[0] as { cmd_mutate_participant?: Record<string, unknown> })
-        ?.cmd_mutate_participant ?? {};
+      addResult =
+        (added.rows[0] as { cmd_mutate_participant?: Record<string, unknown> })
+          ?.cmd_mutate_participant ?? {};
       const removed = await runParticipantRemove(client, caseId, MEMBER, 'part-remove');
-      removeResult = (removed.rows[0] as { cmd_mutate_participant?: Record<string, unknown> })
-        ?.cmd_mutate_participant ?? {};
+      removeResult =
+        (removed.rows[0] as { cmd_mutate_participant?: Record<string, unknown> })
+          ?.cmd_mutate_participant ?? {};
       await runAttention(client, attentionId, caseId, 'review', 'attn-req');
     });
     expect(addResult['participantId']).toBe(participantId);
@@ -215,16 +228,20 @@ describe('case and task attributed event producers', () => {
     const predPos = streams.find((s) => s.streamKey === `task:${predId}`)?.position;
     expect(succPos).toBeDefined();
     expect(predPos).toBeDefined();
-    expect(await sqlRows<{ event_id: string }>(
-      `SELECT event_id::text FROM core.event_stream_entries
+    expect(
+      await sqlRows<{ event_id: string }>(
+        `SELECT event_id::text FROM core.event_stream_entries
         WHERE tenant_id = $1::uuid AND stream_id = $2::uuid AND position = $3`,
-      [TENANT, succId, succPos],
-    )).toEqual([{ event_id: eventId }]);
-    expect(await sqlRows<{ event_id: string }>(
-      `SELECT event_id::text FROM core.event_stream_entries
+        [TENANT, succId, succPos],
+      ),
+    ).toEqual([{ event_id: eventId }]);
+    expect(
+      await sqlRows<{ event_id: string }>(
+        `SELECT event_id::text FROM core.event_stream_entries
         WHERE tenant_id = $1::uuid AND stream_id = $2::uuid AND position = $3`,
-      [TENANT, predId, predPos],
-    )).toEqual([{ event_id: eventId }]);
+        [TENANT, predId, predPos],
+      ),
+    ).toEqual([{ event_id: eventId }]);
     expect(await objectLinks(eventId)).toEqual([
       { objectId: caseId, roleName: 'context' },
       { objectId: predId, roleName: 'predecessor' },
@@ -256,10 +273,9 @@ describe('case and task attributed event producers', () => {
   }, 60_000);
 
   it('locks case before expiring due waits', async () => {
-    expect(await producerBodyMatches(
-      'expire_due_waits',
-      /lock_case\(p_case_id\)[\s\S]*FOR UPDATE/,
-    )).toBe(true);
+    expect(
+      await producerBodyMatches('expire_due_waits', /lock_case\(p_case_id\)[\s\S]*FOR UPDATE/),
+    ).toBe(true);
   }, 60_000);
 
   it('denies runtime execute on internal attribution helpers', async () => {
@@ -408,10 +424,11 @@ describe('case and task attributed event producers', () => {
           requestId: randomUUID(),
           correlationId: randomUUID(),
         });
-        await client.query(
-          `SELECT core.cmd_transition_case($1::uuid, 1, 'waiting', $2, $3)`,
-          [caseId, 'deadlock-case-tr', requestHash('deadlock-case-tr')],
-        );
+        await client.query(`SELECT core.cmd_transition_case($1::uuid, 1, 'waiting', $2, $3)`, [
+          caseId,
+          'deadlock-case-tr',
+          requestHash('deadlock-case-tr'),
+        ]);
         return { client, tag: 'case' as const };
       };
       const runTask = async (client: pg.Client) => {
@@ -423,10 +440,11 @@ describe('case and task attributed event producers', () => {
           requestId: randomUUID(),
           correlationId: randomUUID(),
         });
-        await client.query(
-          `SELECT core.cmd_transition_task($1::uuid, 1, 'in_progress', $2, $3)`,
-          [taskId, 'deadlock-task-tr', requestHash('deadlock-task-tr')],
-        );
+        await client.query(`SELECT core.cmd_transition_task($1::uuid, 1, 'in_progress', $2, $3)`, [
+          taskId,
+          'deadlock-task-tr',
+          requestHash('deadlock-task-tr'),
+        ]);
         return { client, tag: 'task' as const };
       };
       const pendingA = runCase(clientA);
@@ -480,8 +498,11 @@ async function runAttention(
   reason: string,
   key: string,
 ) {
-  await client.query(
-    `SELECT core.cmd_request_attention($1::uuid, $2::uuid, $3, $4, $5)`,
-    [attentionId, caseId, reason, key, requestHash(key)],
-  );
+  await client.query(`SELECT core.cmd_request_attention($1::uuid, $2::uuid, $3, $4, $5)`, [
+    attentionId,
+    caseId,
+    reason,
+    key,
+    requestHash(key),
+  ]);
 }

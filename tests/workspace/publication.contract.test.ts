@@ -52,7 +52,10 @@ describe('publication contract schemas', () => {
       /validation_failed/,
     );
     expect(() =>
-      parseAcceptQueryRequest({ input: { text: 'hi' }, deploymentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }),
+      parseAcceptQueryRequest({
+        input: { text: 'hi' },
+        deploymentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      }),
     ).toThrow(/validation_failed/);
   });
 

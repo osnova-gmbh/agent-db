@@ -31,16 +31,8 @@ describe('claim materialization concurrency (WS3-T02 postgres)', () => {
     await stack.publishPending();
     const before = await countAttempts(stack.ownerQuery);
     const [c1, c2] = await Promise.all([
-      stack.post(
-        '/v1/worker/claims',
-        { dispatchId },
-        stack.worker('worker-1', 'ws3-cm-race-1'),
-      ),
-      stack.post(
-        '/v1/worker/claims',
-        { dispatchId },
-        stack.worker('worker-2', 'ws3-cm-race-2'),
-      ),
+      stack.post('/v1/worker/claims', { dispatchId }, stack.worker('worker-1', 'ws3-cm-race-1')),
+      stack.post('/v1/worker/claims', { dispatchId }, stack.worker('worker-2', 'ws3-cm-race-2')),
     ]);
     const winner = c1.status === 201 ? c1 : c2;
     const loser = c1.status === 201 ? c2 : c1;

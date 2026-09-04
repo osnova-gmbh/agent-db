@@ -11,7 +11,7 @@ import { composePaths, composeQuery, composeReset, composeUp } from '../../scrip
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const CANARY = 'CANARY_s4_signal_types_do_not_print';
-const port = 55441;
+const port = 55449;
 const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,

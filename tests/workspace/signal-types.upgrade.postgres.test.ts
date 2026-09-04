@@ -17,7 +17,7 @@ import { composePaths, composeQuery, composeReset, composeUp } from '../../scrip
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const CANARY = 'CANARY_s4_signal_upgrade_do_not_print';
-const port = 55442;
+const port = 55450;
 const TARGET_PRE = '000069__event_multi_attribution';
 const TARGET_FULL = '000070__signal_types';
 const env = {

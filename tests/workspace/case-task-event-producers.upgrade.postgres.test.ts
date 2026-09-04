@@ -72,10 +72,13 @@ describe('case task event producers populated upgrade', () => {
     await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
     await migrateUpTo(TARGET_PRE);
     await seedTenantFixtures(env);
-    await withRequest(async (client) => {
-      await createCase(client, LEGACY_CASE, 'legacy-case', 'Legacy case');
-      await createTask(client, LEGACY_TASK, LEGACY_CASE, 'legacy-task', 'Legacy task');
-    }, { port });
+    await withRequest(
+      async (client) => {
+        await createCase(client, LEGACY_CASE, 'legacy-case', 'Legacy case');
+        await createTask(client, LEGACY_TASK, LEGACY_CASE, 'legacy-task', 'Legacy task');
+      },
+      { port },
+    );
     const legacyEvent = randomUUID();
     await composeQuery(
       `DO $$
@@ -156,10 +159,13 @@ describe('case task event producers populated upgrade', () => {
   it('creates task streams transactionally for new tasks after upgrade', async () => {
     const caseId = randomUUID();
     const taskId = randomUUID();
-    await withRequest(async (client) => {
-      await createCase(client, caseId, 'post-upgrade-case');
-      await createTask(client, taskId, caseId, 'post-upgrade-task');
-    }, { port });
+    await withRequest(
+      async (client) => {
+        await createCase(client, caseId, 'post-upgrade-case');
+        await createTask(client, taskId, caseId, 'post-upgrade-task');
+      },
+      { port },
+    );
     const stream = await composeQuery(
       `SELECT count(*)::int AS n FROM core.event_streams
         WHERE tenant_id = '${TENANT}' AND stream_id = '${taskId}'

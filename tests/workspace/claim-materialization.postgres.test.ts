@@ -113,7 +113,11 @@ describe('claim materialization shapes (WS3-T02 postgres)', () => {
   });
 
   it('materializes task-only claims via predecessor input lineage', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'Task-only case' }, stack.ada('ws3-cm-tcase'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Task-only case' },
+      stack.ada('ws3-cm-tcase'),
+    );
     const caseId = String(opened.body['caseId']);
     const task = await stack.post(
       `/v1/cases/${caseId}/tasks`,
@@ -152,11 +156,7 @@ describe('claim materialization shapes (WS3-T02 postgres)', () => {
       ],
     );
     await stack.publishPending();
-    const { resource } = await claimAndParse(
-      stack,
-      successorDispatch,
-      'ws3-cm-taskonly-claim',
-    );
+    const { resource } = await claimAndParse(stack, successorDispatch, 'ws3-cm-taskonly-claim');
     expect(resource.parentShape).toBe('task');
     expect(resource.parents).toMatchObject({ parentShape: 'task', caseId, taskId });
     expect(resource.runId).toBeUndefined();

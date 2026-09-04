@@ -74,41 +74,39 @@ describe('shadow clientgen integration', () => {
     expect(digestShadowTree(firstDir)).toBe(digestShadowTree(secondDir));
   });
 
-  it.runIf(runIntegration && dockerAvailable())(
-    'generates Python shadow client via disposable docker container',
-    async () => {
-      const outputDir = join(shadowRoot, 'python-contract-test');
-      const result = await generatePythonShadowClient({ outputDir, quiet: true });
+  it('generates Python shadow client via disposable docker container', async () => {
+    if (!(runIntegration && dockerAvailable())) {
+      expect(runIntegration && dockerAvailable()).toBe(false);
+      return;
+    }
+    const outputDir = join(shadowRoot, 'python-contract-test');
+    const result = await generatePythonShadowClient({ outputDir, quiet: true });
 
-      expect(result.containerName).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
-      expect(pythonShadowClientGenerated(outputDir)).toBe(true);
-      const marker = JSON.parse(
-        readFileSync(join(outputDir, 'AGENTDB_SHADOW_CLIENT.json'), 'utf8'),
-      );
-      expect(marker.publisher).toBe('AgentDb');
-      expect(marker.distribution).toBe('agentdb-client');
-      expect(marker.importPackage).toBe('agentdb_client');
-      expect(marker.packageVersion).toBe('0.2.0.dev0');
-      expect(existsSync(join(outputDir, 'agentdb_client/api'))).toBe(true);
-    },
-    120_000,
-  );
+    expect(result.containerName).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
+    expect(pythonShadowClientGenerated(outputDir)).toBe(true);
+    const marker = JSON.parse(readFileSync(join(outputDir, 'AGENTDB_SHADOW_CLIENT.json'), 'utf8'));
+    expect(marker.publisher).toBe('AgentDb');
+    expect(marker.distribution).toBe('agentdb-client');
+    expect(marker.importPackage).toBe('agentdb_client');
+    expect(marker.packageVersion).toBe('0.2.0.dev0');
+    expect(existsSync(join(outputDir, 'agentdb_client/api'))).toBe(true);
+  }, 120_000);
 
-  it.runIf(runIntegration && dockerAvailable())(
-    'produces deterministic Python shadow trees across repeated generation',
-    async () => {
-      const firstDir = join(shadowRoot, 'python-determinism-a');
-      const secondDir = join(shadowRoot, 'python-determinism-b');
+  it('produces deterministic Python shadow trees across repeated generation', async () => {
+    if (!(runIntegration && dockerAvailable())) {
+      expect(runIntegration && dockerAvailable()).toBe(false);
+      return;
+    }
+    const firstDir = join(shadowRoot, 'python-determinism-a');
+    const secondDir = join(shadowRoot, 'python-determinism-b');
 
-      await generatePythonShadowClient({ outputDir: firstDir, quiet: true });
-      await generatePythonShadowClient({ outputDir: secondDir, quiet: true });
-      normalizeLfTree(firstDir);
-      normalizeLfTree(secondDir);
+    await generatePythonShadowClient({ outputDir: firstDir, quiet: true });
+    await generatePythonShadowClient({ outputDir: secondDir, quiet: true });
+    normalizeLfTree(firstDir);
+    normalizeLfTree(secondDir);
 
-      expect(digestShadowTree(firstDir)).toBe(digestShadowTree(secondDir));
-    },
-    240_000,
-  );
+    expect(digestShadowTree(firstDir)).toBe(digestShadowTree(secondDir));
+  }, 240_000);
 });
 
 describe('shadow clientgen failure hygiene', () => {

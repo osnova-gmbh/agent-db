@@ -142,7 +142,9 @@ export async function startQueryWaitStack(options: {
   };
   const store =
     options.store ??
-    (options.artifacts ? undefined : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
+    (options.artifacts
+      ? undefined
+      : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
   const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(pool),

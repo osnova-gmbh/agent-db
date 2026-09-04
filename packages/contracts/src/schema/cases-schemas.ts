@@ -105,7 +105,15 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
       snapshotId: AGENTDB_ID,
       contextSha256: SHA256_SCHEMA,
     },
-    ['taskId', 'workItemId', 'dispatchId', 'checkpointId', 'parentShape', 'rootWorkItemId', 'supersedesWorkItemId'],
+    [
+      'taskId',
+      'workItemId',
+      'dispatchId',
+      'checkpointId',
+      'parentShape',
+      'rootWorkItemId',
+      'supersedesWorkItemId',
+    ],
   ),
   WaitResource: responseObject(
     {

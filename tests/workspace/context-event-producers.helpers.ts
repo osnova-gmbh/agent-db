@@ -5,7 +5,10 @@ import { beginRequest } from '../../packages/database/src/index.ts';
 import { appendEventAttributed } from '../../packages/database/src/index.ts';
 import { composePaths, composeQuery } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
-import { startActionArtifactStack, type ActionArtifactStack } from './action-artifact-stack.helpers.ts';
+import {
+  startActionArtifactStack,
+  type ActionArtifactStack,
+} from './action-artifact-stack.helpers.ts';
 import { seedWorkerSettlementArtifacts } from './artifact-finalize-required.helpers.ts';
 import {
   seedAllocatedUpload,
@@ -18,10 +21,7 @@ import {
   createContextManifest,
   sha256Hex,
 } from './compiled-context-exact.helpers.ts';
-import {
-  acceptRunQuery,
-  claimDispatch,
-} from './work-lineage-settlement-kind.helpers.ts';
+import { acceptRunQuery, claimDispatch } from './work-lineage-settlement-kind.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 
 export const CONFIG_DIGEST = 'd'.repeat(64);
@@ -167,11 +167,7 @@ export async function sqlScalar<T>(
   return Object.values(first)[0];
 }
 
-export async function streamPositions(
-  stack: ContextEventStack,
-  tenantId: string,
-  eventId: string,
-) {
+export async function streamPositions(stack: ContextEventStack, tenantId: string, eventId: string) {
   const rows = await sqlRows<{ stream_id: string; stream_key: string; position: number }>(
     stack,
     `SELECT es.stream_id::text, es.stream_key, se.position::int

@@ -27,7 +27,10 @@ describe('claim materialization unit (WS3-T02)', () => {
   });
 
   it('keeps explicit dispatch count/select free of agent_deployments joins', async () => {
-    const sql = await readFile(`${repoRoot}/migrations/core/000075__claim_materialization.sql`, 'utf8');
+    const sql = await readFile(
+      `${repoRoot}/migrations/core/000075__claim_materialization.sql`,
+      'utf8',
+    );
     const claimWork = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION core.cmd_claim_work'));
     const explicitStart = claimWork.indexOf('ELSE');
     const explicitEnd = claimWork.indexOf('IF v_dispatch.dispatch_id IS NULL');
@@ -43,7 +46,10 @@ describe('claim materialization unit (WS3-T02)', () => {
       "AND d.lifecycle IN ('pending', 'published')",
       "AND w.lifecycle = 'queued'",
     ]) {
-      expect(explicitBranch.match(new RegExp(fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))?.length).toBe(2);
+      expect(
+        explicitBranch.match(new RegExp(fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))
+          ?.length,
+      ).toBe(2);
     }
   });
 });

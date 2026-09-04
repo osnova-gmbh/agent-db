@@ -186,7 +186,13 @@ describe('worker event producers populated upgrade', () => {
     expect(streamBefore.stdout).toMatch(/\b0\b/);
     await runCoreMigrations(
       repoRoot,
-      { host: '127.0.0.1', port, user: 'agentdb_migrator', password: UPGRADE_CANARY, database: 'agentdb' },
+      {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_migrator',
+        password: UPGRADE_CANARY,
+        database: 'agentdb',
+      },
       { mode: 'up' },
     );
   }, 300_000);
@@ -314,7 +320,11 @@ describe('worker event producers populated upgrade', () => {
       const accepted = await acceptRunQuery(stack, 'post-upgrade-exec');
       expect(accepted.status).toBe(202);
       await stack.publishPending();
-      const claim = await claimDispatch(stack, String(accepted.body['dispatchId']), 'post-upgrade-claim');
+      const claim = await claimDispatch(
+        stack,
+        String(accepted.body['dispatchId']),
+        'post-upgrade-claim',
+      );
       expect(claim.status).toBe(201);
       const exec = await stack.post(
         `/v1/worker/attempts/${claim.body['attemptId']}/executions`,

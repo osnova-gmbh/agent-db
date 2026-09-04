@@ -29,7 +29,10 @@ import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
-import { seedWorkerSettlementArtifacts, seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
+import {
+  seedWorkerSettlementArtifacts,
+  seedFinalizedArtifact,
+} from './artifact-finalize-required.helpers.ts';
 import {
   EVIDENCE_SHA,
   EXEC_SHA,
@@ -164,10 +167,7 @@ describe('publication, query, run, and worker claim', () => {
     return httpJson(base, 'GET', path, {}, headers);
   }
 
-  async function seedQueryInput(
-    text: string,
-    tenantId: string,
-  ): Promise<{ sha256: string }> {
+  async function seedQueryInput(text: string, tenantId: string): Promise<{ sha256: string }> {
     const sha256 = createHash('sha256').update(text, 'utf8').digest('hex');
     await seedFinalizedArtifact(ownerQuery, tenantId, {
       sha256,

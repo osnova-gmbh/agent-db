@@ -51,15 +51,23 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     const allocSha = sha256Hex('payload-guard-alloc');
     const hashOnlySha = sha256Hex('payload-guard-hash-only');
     const finalizedSha = sha256Hex('payload-guard-finalized');
-    const { uploadId } = await seedAllocatedUpload(stack.ownerQuery.bind(stack), tenantId, { sha256: allocSha });
-    const hashOnlyId = await seedHashOnlyArtifact(stack.ownerQuery.bind(stack), tenantId, hashOnlySha);
+    const { uploadId } = await seedAllocatedUpload(stack.ownerQuery.bind(stack), tenantId, {
+      sha256: allocSha,
+    });
+    const hashOnlyId = await seedHashOnlyArtifact(
+      stack.ownerQuery.bind(stack),
+      tenantId,
+      hashOnlySha,
+    );
     await stack.ownerQuery(
       `INSERT INTO core.objects (tenant_id, object_id, type_key, type_version, workspace_id)
        VALUES ($1::uuid, $2::uuid, 'artifact', 1, NULL)
        ON CONFLICT DO NOTHING`,
       [tenantId, hashOnlyId],
     );
-    const finalized = await seedFinalizedArtifact(stack.ownerQuery.bind(stack), tenantId, { sha256: finalizedSha });
+    const finalized = await seedFinalizedArtifact(stack.ownerQuery.bind(stack), tenantId, {
+      sha256: finalizedSha,
+    });
     await stack.ownerQuery(
       `INSERT INTO core.objects (tenant_id, object_id, type_key, type_version, workspace_id)
        VALUES ($1::uuid, $2::uuid, 'artifact', 1, NULL)
@@ -255,7 +263,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
   }, 60_000);
 
   it('attributes action prepare and dispatch on case stream without duplicates', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'cep action case' }, stack.ada('cep-action-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'cep action case' },
+      stack.ada('cep-action-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const prepared = await stack.post(
       '/v1/actions',
@@ -471,9 +483,9 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       actionId: approvalId,
       lifecycle: 'approved',
     });
-    expect((await streamPositions(stack, tenantId, approvedEventId)).map((s) => s.streamKey)).toEqual([
-      'tenant-audit',
-    ]);
+    expect(
+      (await streamPositions(stack, tenantId, approvedEventId)).map((s) => s.streamKey),
+    ).toEqual(['tenant-audit']);
 
     const prepared = await stack.post(
       '/v1/actions',
@@ -640,7 +652,10 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     );
     await stack.dispatchPending();
     const reconcileActionId = String(reconcilePrep.body['actionId']);
-    const unknown = await stack.get(`/v1/actions/${reconcileActionId}`, stack.ada('cep-reconcile-get'));
+    const unknown = await stack.get(
+      `/v1/actions/${reconcileActionId}`,
+      stack.ada('cep-reconcile-get'),
+    );
     expect(unknown.body['lifecycle']).toBe('unknown');
     await stack.post(
       `/v1/actions/${reconcileActionId}/request-reconciliation`,
@@ -760,7 +775,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
   }, 60_000);
 
   it('attributes legacy compile and manifest create with case context stream', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'cep manifest case' }, stack.ada('cep-man-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'cep manifest case' },
+      stack.ada('cep-man-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const item = await withTenantRequest(stack, async (client) => {
       const row = await client.query(
@@ -794,10 +813,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     );
     const snapshotId = randomUUID();
     await withTenantRequest(stack, async (client) => {
-      await client.query(
-        `SELECT core.cmd_compile_context_manifest($1::uuid, $2::uuid, $3, $4)`,
-        [manifestId, snapshotId, 'cep-man-compile', Buffer.from('cep-man-compile')],
-      );
+      await client.query(`SELECT core.cmd_compile_context_manifest($1::uuid, $2::uuid, $3, $4)`, [
+        manifestId,
+        snapshotId,
+        'cep-man-compile',
+        Buffer.from('cep-man-compile'),
+      ]);
     });
     const compileEventId = await latestEventId(
       stack,
@@ -813,7 +834,9 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       ]),
     );
     expect(
-      (await streamPositions(stack, stack.ids.tenantA, compileEventId)).map((s) => s.streamKey).sort(),
+      (await streamPositions(stack, stack.ids.tenantA, compileEventId))
+        .map((s) => s.streamKey)
+        .sort(),
     ).toEqual(['tenant-audit', `case:${caseId}`].sort());
   }, 120_000);
 
@@ -826,12 +849,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
            $1::uuid, 'test', 'cep-exec', 'succeed', 'cep-exec-action-key', $2,
            NULL, $3::uuid, NULL, NULL, 'cep-exec-prep', $4
          )`,
-        [
-          actionId,
-          sha256Hex('cep-exec-input'),
-          ctx.executionId,
-          requestHash('cep-exec-prep'),
-        ],
+        [actionId, sha256Hex('cep-exec-input'), ctx.executionId, requestHash('cep-exec-prep')],
       );
     });
     const eventId = await latestEventId(
@@ -869,7 +887,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
 
   it('rejects cross-case execution-backed prepare with zero mutations', async () => {
     const ctx = await runPlusTaskFlow(stack, 'cep-xcase-action');
-    const other = await stack.post('/v1/cases', { title: 'other case' }, stack.ada('cep-xcase-other'));
+    const other = await stack.post(
+      '/v1/cases',
+      { title: 'other case' },
+      stack.ada('cep-xcase-other'),
+    );
     const otherCaseId = String(other.body['caseId']);
     const before = await queryCounts(stack, stack.ids.tenantA);
     await expect(
@@ -984,7 +1006,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
 
   it('rejects cross-case recordCompiledContext with zero snapshot and event mutations', async () => {
     const ctx = await runPlusTaskFlow(stack, 'cep-xcase-ctx');
-    const other = await stack.post('/v1/cases', { title: 'ctx other' }, stack.ada('cep-xcase-ctx-other'));
+    const other = await stack.post(
+      '/v1/cases',
+      { title: 'ctx other' },
+      stack.ada('cep-xcase-ctx-other'),
+    );
     const otherCaseId = String(other.body['caseId']);
     const item = await withTenantRequest(stack, async (client) => {
       const row = await client.query(
@@ -1205,7 +1231,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
 
   it('commits concurrent reversed stream lock-order appends without deadlock', async () => {
     const tenantId = stack.ids.tenantA;
-    const opened = await stack.post('/v1/cases', { title: 'cep lock streams' }, stack.ada('cep-lock-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'cep lock streams' },
+      stack.ada('cep-lock-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const objA = randomUUID();
     const objB = randomUUID();
@@ -1224,7 +1254,9 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       [tenantId, `case:${caseId}`],
     );
     const auditId = String(streams.rows.find((r) => r['stream_key'] === 'tenant-audit')?.['id']);
-    const caseStreamId = String(streams.rows.find((r) => r['stream_key'] === `case:${caseId}`)?.['id']);
+    const caseStreamId = String(
+      streams.rows.find((r) => r['stream_key'] === `case:${caseId}`)?.['id'],
+    );
     const beforeEvents = await queryCounts(stack, tenantId);
     const clientA = new pg.Client({
       host: '127.0.0.1',
@@ -1310,7 +1342,11 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
   }, 60_000);
 
   it('avoids deadlock for concurrent reversed context compile and action prepare', async () => {
-    const opened = await stack.post('/v1/cases', { title: 'cep dead case' }, stack.ada('cep-dead-case'));
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'cep dead case' },
+      stack.ada('cep-dead-case'),
+    );
     const caseId = String(opened.body['caseId']);
     const item = await withTenantRequest(stack, async (client) => {
       const row = await client.query(
@@ -1355,10 +1391,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
           `SELECT core.begin_request('tenant', $1::uuid, $2::uuid, $3::uuid, $4::uuid, NULL)`,
           [stack.ids.tenantA, stack.ids.ada, randomUUID(), randomUUID()],
         );
-        await client.query(
-          `SELECT core.cmd_compile_context_manifest($1::uuid, $2::uuid, $3, $4)`,
-          [manifestId, randomUUID(), 'cep-dead-compile', Buffer.from('cep-dead-compile')],
-        );
+        await client.query(`SELECT core.cmd_compile_context_manifest($1::uuid, $2::uuid, $3, $4)`, [
+          manifestId,
+          randomUUID(),
+          'cep-dead-compile',
+          Buffer.from('cep-dead-compile'),
+        ]);
         return client;
       };
       const prepare = async (client: pg.Client) => {

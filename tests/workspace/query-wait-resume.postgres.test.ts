@@ -27,11 +27,7 @@ describe('waits, resume, and replacement', () => {
     );
     const taskId = String(task.body['taskId']);
     const input = await prepareQueryInput(stack, { text: 'start' }, 'm3-22-q-in');
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input },
-      stack.ada('m3-22-q'),
-    );
+    const query = await stack.post('/v1/queries', { caseId, taskId, input }, stack.ada('m3-22-q'));
     expect(query.status).toBe(202);
     expect(query.body['parentShape']).toBe('run_plus_task');
     const work = await stack.ownerQuery(

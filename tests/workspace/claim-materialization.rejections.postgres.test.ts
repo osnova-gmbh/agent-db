@@ -8,10 +8,7 @@ import {
   startClaimMaterializationStack,
   type ClaimMaterializationStack,
 } from './claim-materialization.helpers.ts';
-import {
-  acceptRunQueryRaw,
-  countTable,
-} from './work-lineage-settlement-kind.helpers.ts';
+import { acceptRunQueryRaw, countTable } from './work-lineage-settlement-kind.helpers.ts';
 
 describe('claim materialization rejections (WS3-T02 postgres)', () => {
   let stack: ClaimMaterializationStack;
@@ -113,11 +110,7 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
 
   it('issues distinct bearer secrets across separate claims', async () => {
     const firstQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-a', 'token-a-input');
-    const secondQuery = await acceptQueryWithFinalizedInput(
-      stack,
-      'ws3-cm-tok-b',
-      'token-b-input',
-    );
+    const secondQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-b', 'token-b-input');
     await stack.publishPending();
     const first = await stack.post(
       '/v1/worker/claims',
