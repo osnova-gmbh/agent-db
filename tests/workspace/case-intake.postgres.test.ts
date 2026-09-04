@@ -47,12 +47,12 @@ describe('case intake storage migration (WS2-T02)', () => {
     expect(await tableExists('case_resolution_candidates')).toBe(false);
   });
 
-  it('records schema component version 000071', async () => {
+  it('records latest schema component version after full migration', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000071__case_intake_storage');
+    expect(schema.stdout).toContain('000072__artifact_finalize_required');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {

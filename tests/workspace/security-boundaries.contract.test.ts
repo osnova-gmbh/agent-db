@@ -290,6 +290,7 @@ describe('bootstrap and queue install contracts', () => {
       '000069__event_multi_attribution',
       '000070__signal_types',
       '000071__case_intake_storage',
+      '000072__artifact_finalize_required',
     ]);
   });
 

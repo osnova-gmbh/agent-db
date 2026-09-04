@@ -21,6 +21,7 @@ import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { seedWorkerSettlementArtifacts } from './artifact-finalize-required.helpers.ts';
 import {
   EVIDENCE_SHA,
   EXEC_SHA,
@@ -264,6 +265,7 @@ describe('publication, query, run, and worker claim', () => {
       { tenantId: ids.tenantA, installationId: ids.installation, poolId: ids.pool },
       platformHeaders('m2-dep'),
     );
+    await seedWorkerSettlementArtifacts(ownerQuery, ids.tenantA);
   }
 
   it('accepts a query into run/grant/work/dispatch/outbox without attempt or execution', async () => {

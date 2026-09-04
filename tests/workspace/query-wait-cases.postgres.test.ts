@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
 import { RESULT_SHA } from './publication-stack.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
@@ -10,6 +11,11 @@ describe('query and wait cases, completion, and tenancy', () => {
       project: 'agentdb-query-wait-cases',
       port: 55446,
       adminPort: 18083,
+    });
+    await seedFinalizedArtifact(stack.ownerQuery, stack.ids.tenantA, {
+      sha256: RESULT_SHA,
+      byteLength: 32,
+      mediaType: 'application/json',
     });
   }, 240_000);
 
