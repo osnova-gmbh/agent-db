@@ -44,10 +44,10 @@ class AgentDbError(Exception):
 
 @dataclass(frozen=True)
 class AcceptQueryRequest:
+    input: dict[str, Any]
     installationId: str | None = None
     caseId: str | None = None
     taskId: str | None = None
-    input: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -231,7 +231,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000074__work_lineage_settlement_kind'
+    schemaSurface: '000075__claim_materialization'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -721,7 +721,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000074__work_lineage_settlement_kind'
+    schema: '000075__claim_materialization'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

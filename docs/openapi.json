@@ -7927,9 +7927,24 @@
                 "minLength": 64,
                 "maxLength": 64
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "text"
+                ]
+              },
+              {
+                "required": [
+                  "sha256"
+                ]
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "input"
+        ]
       },
       "ActionResource": {
         "type": "object",
@@ -9053,7 +9068,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000074__work_lineage_settlement_kind"
+            "const": "000075__claim_materialization"
           },
           "queueSurface": {
             "type": "string",
@@ -11567,7 +11582,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000074__work_lineage_settlement_kind"
+            "const": "000075__claim_materialization"
           },
           "api": {
             "type": "string",

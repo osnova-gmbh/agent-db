@@ -34,7 +34,7 @@ AS $$
   SELECT jsonb_build_object(
     'productVersion', '0.1.0',
     'apiVersion', '0.1.0',
-    'schemaSurface', '000074__work_lineage_settlement_kind',
+    'schemaSurface', '000075__claim_materialization',
     'queueSurface', '12.27.0/37',
     'sdkSurface', '1/0.1.0',
     'claimPayloadVersion', 1
@@ -849,3 +849,7 @@ GRANT EXECUTE ON FUNCTION core.cmd_claim_work(uuid, uuid, text, bytea)
 UPDATE core.component_versions
    SET version = '000075__claim_materialization', recorded_at = now()
  WHERE component = 'schema';
+UPDATE core.component_versions
+   SET version = 'f29ecade8163d9b3330128828708cd216e4abec2477f48d1b9f26522660a54ec',
+       recorded_at = now()
+ WHERE component = 'openapi';

@@ -74,14 +74,15 @@ export const RELEASE_MANIFEST = {
       '000072__artifact_finalize_required',
       '000073__compiled_context_exact',
       '000074__work_lineage_settlement_kind',
+      '000075__claim_materialization',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000074__work_lineage_settlement_kind',
+    schema: '000075__claim_materialization',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '83dd2c43b4e0ac927ee56b2dab2bd2b5c612e5cb55c2a93c0cdfe1a666b2b80e',
+    openapi: 'f29ecade8163d9b3330128828708cd216e4abec2477f48d1b9f26522660a54ec',
     sdk: '1/0.1.0',
   },
   api: {
@@ -140,7 +141,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'cbeb3b207d091987d2fdf4befc8312e6d4025528833c155974f68554fd9c9ef2',
-    python: 'd01548ffc2b08d1a77e1c4e174d11730c4bec58fe3cb0a83a408476227f899bc',
+    typescript: '4fe647b42fe088877781f12cab82093a5bc54e20bb22a9a29aaebf10ad41ed79',
+    python: 'e19f1e71129e50ebc921615341d5cd0f35a28f795d619c00b01a520d77ca1549',
   },
 } as const;
