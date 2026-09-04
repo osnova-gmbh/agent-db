@@ -148,6 +148,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000068__scheduler_security_hardening',
         '000069__event_multi_attribution',
         '000070__signal_types',
+        '000071__case_intake_storage',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

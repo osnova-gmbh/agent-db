@@ -289,6 +289,7 @@ describe('bootstrap and queue install contracts', () => {
       '000068__scheduler_security_hardening',
       '000069__event_multi_attribution',
       '000070__signal_types',
+      '000071__case_intake_storage',
     ]);
   });
 
