@@ -69,14 +69,15 @@ export const RELEASE_MANIFEST = {
       '000067__coordinator_scheduler_commands',
       '000068__scheduler_security_hardening',
       '000069__event_multi_attribution',
+      '000070__signal_types',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000069__event_multi_attribution',
+    schema: '000070__signal_types',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '303be85cec04cae78ae20b1befdcbfcb4e59dae4ea00149c3b8188de6229d622',
+    openapi: '56137c3761f657d52a40cd7c2c3d46aa1faef1090e17df01360c88a9b8dfa2d0',
     sdk: '1/0.1.0',
   },
   api: {
@@ -135,7 +136,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '09887f1f36cbe5e675a16e7a9967279cc6375bdfdabdffa3151348322e7d8e24',
-    python: 'b57ad41cd76c27435a1d08b0c334b9cfcc59b031f51333a3f304a133e3293f79',
+    typescript: '7c2e70b4101ad29687a09bb1dde0d7ef419842e6195f2ce02cc068bf1b225148',
+    python: '12919390987b20a400219b0baf46cfad285345da80b2d40594732ec80d497890',
   },
 } as const;

@@ -10551,7 +10551,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000069__event_multi_attribution"
+            "const": "000070__signal_types"
           },
           "api": {
             "type": "string",
