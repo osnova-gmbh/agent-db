@@ -11,6 +11,7 @@ import {
   startWorkLineageStack,
   type WorkLineageStack,
 } from './work-lineage-settlement-kind.helpers.ts';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 
 describe('work lineage settlement kind (WS3-T04 postgres)', () => {
   let stack: WorkLineageStack;
@@ -69,7 +70,12 @@ describe('work lineage settlement kind (WS3-T04 postgres)', () => {
     const taskId = String(task.body['taskId']);
     const key = 'ws3-rpt';
     const nonce = randomUUID();
-    const body = { caseId, taskId, input: { text: `${key}:${nonce}` } };
+    const input = await prepareQueryInput(
+      stack,
+      { text: `${key}:${nonce}` },
+      `${key}-${nonce}-input`,
+    );
+    const body = { caseId, taskId, input: { sha256: input.sha256 } };
     const first = await stack.post(
       '/v1/queries',
       { installationId: stack.ids.installationA, ...body },

@@ -108,10 +108,17 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
 
   async function insertTenant(slug: string) {
     const tenantId = randomUUID();
+    const auditStreamId = randomUUID();
     await ownerQuery(
       `INSERT INTO core.tenants (tenant_id, slug, display_name, lifecycle)
        VALUES ($1::uuid, $2, $3, 'active')`,
       [tenantId, slug, slug],
+    );
+    await ownerQuery(
+      `INSERT INTO core.event_streams (
+         tenant_id, stream_id, stream_key, current_position, current_hash
+       ) VALUES ($1::uuid, $2::uuid, 'tenant-audit', 0, decode(repeat('00', 32), 'hex'))`,
+      [tenantId, auditStreamId],
     );
     return tenantId;
   }
@@ -142,8 +149,18 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
       [tenantId, taskId, caseId],
     );
     await ownerQuery(
-      `INSERT INTO core.work_items (tenant_id, work_item_id, parent_shape, case_id, task_id, lifecycle, generation)
-       VALUES ($1::uuid, $2::uuid, 'task', $3::uuid, $4::uuid, 'queued', 1)`,
+      `INSERT INTO core.event_streams (
+         tenant_id, stream_id, stream_key, current_position, current_hash
+       ) VALUES
+         ($1::uuid, $2::uuid, 'case:' || $2::text, 0, decode(repeat('00', 32), 'hex')),
+         ($1::uuid, $3::uuid, 'task:' || $3::text, 0, decode(repeat('00', 32), 'hex'))`,
+      [tenantId, caseId, taskId],
+    );
+    await ownerQuery(
+      `INSERT INTO core.work_items (
+         tenant_id, work_item_id, root_work_item_id, parent_shape,
+         case_id, task_id, lifecycle, generation
+       ) VALUES ($1::uuid, $2::uuid, $2::uuid, 'task', $3::uuid, $4::uuid, 'queued', 1)`,
       [tenantId, workItemId, caseId, taskId],
     );
     return { workspaceId, caseId, taskId, workItemId };
