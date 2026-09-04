@@ -21,3 +21,18 @@ export {
   RELATIONSHIP_TYPE_CONTRACT_VERSION,
   RELATIONSHIP_TYPE_LIMITS,
 } from './relationship-schemas.js';
+export {
+  SIGNAL_TYPE_CONTRACT_VERSION,
+  SIGNAL_TYPE_LIMITS,
+  SIGNAL_SEVERITY,
+  SIGNAL_RECOVERABILITY,
+  SIGNAL_TYPE_KEY_SCHEMA,
+  NORMALIZED_CODE_SCHEMA,
+  EXACT_UNPADDED_STRING_PATTERN,
+} from './signal-type-schemas.js';
+export { SIGNAL_TYPE_KEY_PATTERN } from '../signal-key.js';
+export {
+  SIGNAL_INSTANCE_CONTRACT_VERSION,
+  SIGNAL_INSTANCE_LIMITS,
+  SIGNAL_STATUS,
+} from './signal-instance-schemas.js';

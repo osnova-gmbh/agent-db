@@ -113,6 +113,53 @@ export {
   parseObjectRelationshipTypeVersionInput,
 } from './relationship-parse.js';
 export {
+  SIGNAL_TYPE_CONTRACT_VERSION,
+  SIGNAL_TYPE_LIMITS,
+  SIGNALS_GRANT_AUTHORITY,
+  SIGNALS_REPLACE_EVENTS,
+  signalProjectionReplacesEvents,
+  signalRoutingGrantsAuthority,
+  type SignalCompatibilityMode,
+  type SignalRecoverability,
+  type SignalSchemaRef,
+  type SignalSeverity,
+  type SignalTypeCompatibility,
+  type SignalTypeVersionInput,
+} from './signal-type-types.js';
+export {
+  SIGNAL_TYPE_KEY,
+  SIGNAL_TYPE_KEY_MAX_LENGTH,
+  SIGNAL_TYPE_KEY_MIN_LENGTH,
+  SIGNAL_TYPE_KEY_PATTERN,
+  assertSignalTypeKey,
+  parseSignalTypeKey,
+  parseSignalTypeKeyField,
+} from './signal-key.js';
+export {
+  NORMALIZED_CODE,
+  NORMALIZED_CODE_MAX_LENGTH,
+  NORMALIZED_CODE_PATTERN,
+  parseNormalizedCode,
+  parseNormalizedCodeField,
+} from './normalized-code.js';
+export { assertSignalTypeCompatibility } from './signal-type-compat.js';
+export { parseSignalTypeVersionInput } from './signal-type-parse.js';
+export {
+  SIGNAL_INSTANCE_CONTRACT_VERSION,
+  SIGNAL_INSTANCE_LIMITS,
+  type NormalizedSignalInstanceInput,
+  type SignalBoundedDetailsValue,
+  type SignalProvenanceCommitments,
+  type SignalRelatedObjectRef,
+  type SignalScopeRefs,
+  type SignalSourceEvidenceRef,
+  type SignalStatus,
+} from './signal-instance-types.js';
+export {
+  parseNormalizedSignalInstanceInput,
+  parseSignalSourceEvidenceRef,
+} from './signal-instance-parse.js';
+export {
   parseAcceptQueryRequest,
   parseCancelRunRequest,
   parseClaimWorkRequest,
@@ -184,6 +231,7 @@ export {
   EVENT_PAYLOAD_PROPERTY_NAMES,
   EVENT_TYPE_KEY_PATTERN,
   RFC3339_UTC_TIMESTAMP,
+  EXACT_UNPADDED_STRING_PATTERN,
   type CatalogSchemaName,
   type ContractSchemaName,
   type ContractSchemaRegistry,

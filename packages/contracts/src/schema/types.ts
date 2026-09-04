@@ -19,6 +19,8 @@ export type JsonSchema = {
   additionalProperties?: boolean | JsonSchema;
   propertyNames?: JsonSchema;
   not?: JsonSchema;
+  if?: JsonSchema;
+  then?: JsonSchema;
   allOf?: JsonSchema[];
   anyOf?: JsonSchema[];
   $ref?: string;

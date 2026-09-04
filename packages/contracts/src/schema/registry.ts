@@ -7,6 +7,8 @@ import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
 import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
+import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
+import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
@@ -18,6 +20,8 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   CASES_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,
+  SIGNAL_TYPE_SCHEMAS,
+  SIGNAL_INSTANCE_SCHEMAS,
   ARTIFACTS_ACTIONS_SCHEMAS,
   EVENT_SCHEMAS,
 ];

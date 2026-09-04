@@ -93,9 +93,15 @@ describe('contract schema registry', () => {
         name !== 'EventBoundedPayloadValue'
       ) {
         expectStrictRequest(schema);
-      } else if (name === 'EventBoundedPayloadValue' || name === 'CaseBoundedStateValue') {
+      } else if (
+        name === 'EventBoundedPayloadValue' ||
+        name === 'CaseBoundedStateValue' ||
+        name === 'SignalBoundedDetailsValue'
+      ) {
         expect(schema.anyOf?.length).toBeGreaterThan(0);
         expect(schema.oneOf).toBeUndefined();
+      } else if (name.startsWith('Signal') && !name.endsWith('Input')) {
+        expectStrictRequest(schema);
       } else if (name === 'AgentDbError') {
         expectResponse(schema);
         const details = schema.properties?.details;

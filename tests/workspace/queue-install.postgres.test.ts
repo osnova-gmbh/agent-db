@@ -140,6 +140,7 @@ describe('production queue install and catalog audit', () => {
         '000067__coordinator_scheduler_commands',
         '000068__scheduler_security_hardening',
         '000069__event_multi_attribution',
+        '000070__signal_types',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
