@@ -57,11 +57,19 @@ export function optionalUuid(record: Record<string, unknown>, key: string): Agen
   return requireUuid(record, key);
 }
 
+export const VERSION_INT_MAX = 2_147_483_647;
+
 export function requirePositiveInt(record: Record<string, unknown>, key: string): number {
   const value = record[key];
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
     throw new Error('validation_failed');
   }
+  return value;
+}
+
+export function requireVersionInt(record: Record<string, unknown>, key: string): number {
+  const value = requirePositiveInt(record, key);
+  if (value > VERSION_INT_MAX) throw new Error('validation_failed');
   return value;
 }
 
@@ -80,6 +88,15 @@ export function requireUtcTimestamp(record: Record<string, unknown>, key: string
   }
   assertCalendarUtcTimestamp(value);
   return value;
+}
+
+export function optionalUtcTimestamp(
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = record[key];
+  if (value === undefined) return undefined;
+  return requireUtcTimestamp(record, key);
 }
 
 export function requireClassification(record: Record<string, unknown>, key: string) {

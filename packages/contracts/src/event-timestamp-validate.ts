@@ -29,3 +29,29 @@ export function assertCalendarUtcTimestamp(value: string): void {
     throw new Error('validation_failed');
   }
 }
+
+/** Nanosecond-resolution UTC instant for strict `valid_until > valid_from` checks. */
+export function utcTimestampToNanoseconds(value: string): bigint {
+  assertCalendarUtcTimestamp(value);
+  const match = RFC3339_UTC.exec(value);
+  if (!match) throw new Error('validation_failed');
+
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const hour = Number(value.slice(11, 13));
+  const minute = Number(value.slice(14, 16));
+  const second = Number(value.slice(17, 19));
+  let nanos = 0n;
+  if (match[1] !== undefined) {
+    nanos = BigInt(match[1].slice(1).padEnd(9, '0').slice(0, 9));
+  }
+  const epochMillis = Date.UTC(year, month - 1, day, hour, minute, second);
+  return BigInt(epochMillis) * 1_000_000n + nanos;
+}
+
+export function assertUtcTimestampAfter(later: string, earlier: string): void {
+  if (utcTimestampToNanoseconds(later) <= utcTimestampToNanoseconds(earlier)) {
+    throw new Error('validation_failed');
+  }
+}

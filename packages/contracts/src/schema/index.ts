@@ -16,3 +16,8 @@ export {
   EVENT_TYPE_KEY_PATTERN,
   RFC3339_UTC_TIMESTAMP,
 } from './event-schemas.js';
+export { CASE_TYPE_CONTRACT_VERSION, CASE_TYPE_LIMITS } from './case-type-schemas.js';
+export {
+  RELATIONSHIP_TYPE_CONTRACT_VERSION,
+  RELATIONSHIP_TYPE_LIMITS,
+} from './relationship-schemas.js';

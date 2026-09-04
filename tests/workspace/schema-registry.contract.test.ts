@@ -93,7 +93,7 @@ describe('contract schema registry', () => {
         name !== 'EventBoundedPayloadValue'
       ) {
         expectStrictRequest(schema);
-      } else if (name === 'EventBoundedPayloadValue') {
+      } else if (name === 'EventBoundedPayloadValue' || name === 'CaseBoundedStateValue') {
         expect(schema.anyOf?.length).toBeGreaterThan(0);
         expect(schema.oneOf).toBeUndefined();
       } else if (name === 'AgentDbError') {

@@ -1,10 +1,12 @@
 import { HTTP_OPERATIONS } from '../catalog.js';
 import { ADMIN_SCHEMAS } from './admin-schemas.js';
 import { ARTIFACTS_ACTIONS_SCHEMAS } from './artifacts-actions-schemas.js';
+import { CASE_TYPE_SCHEMAS } from './case-type-schemas.js';
 import { CASES_SCHEMAS } from './cases-schemas.js';
 import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
+import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
@@ -14,6 +16,8 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   PUBLICATION_SCHEMAS,
   QUERY_RUN_SCHEMAS,
   CASES_SCHEMAS,
+  CASE_TYPE_SCHEMAS,
+  RELATIONSHIP_SCHEMAS,
   ARTIFACTS_ACTIONS_SCHEMAS,
   EVENT_SCHEMAS,
 ];

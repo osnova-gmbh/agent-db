@@ -54,6 +54,65 @@ export {
   type TransitionTaskRequest,
 } from './cases.js';
 export {
+  CASE_TYPE_CONTRACT_VERSION,
+  CASE_TYPE_LIMITS,
+  type CaseBoundedStateInput,
+  type CaseBoundedStateValue,
+  type CaseClassificationCommitment,
+  type CaseCompletionPolicyRef,
+  type CaseLifecycle,
+  type CaseLifecyclePolicyRef,
+  type CaseLinkedObjectsInput,
+  type CaseObjectGraphInput,
+  type CaseObjectGraphMembershipInput,
+  type CaseRelationshipConstraint,
+  type CaseRetentionCommitment,
+  type CaseTypeVersionInput,
+  type ObjectCaseParticipationInput,
+} from './case-type-types.js';
+export {
+  assertDistinctGraphEndpoints,
+  parseCaseBoundedStateInput,
+  parseCaseClassificationCommitment,
+  parseCaseCompletionPolicyRef,
+  parseCaseLifecyclePolicyRef,
+  parseCaseLinkedObjectsInput,
+  parseCaseObjectGraphInput,
+  parseCaseObjectGraphMembershipInput,
+  parseCaseRelationshipConstraint,
+  parseCaseRetentionCommitment,
+  parseCaseTypeVersionInput,
+  parseObjectCaseParticipationInput,
+} from './case-type-parse.js';
+export {
+  OBJECT_TYPE_KEY,
+  OBJECT_TYPE_KEY_MAX_LENGTH,
+  OBJECT_TYPE_KEY_MIN_LENGTH,
+  OBJECT_TYPE_KEY_PATTERN,
+  assertObjectTypeKey,
+  parseObjectTypeKeyField,
+  parseObjectTypeKeyList,
+} from './type-key.js';
+export {
+  GRAPH_REACHABILITY_GRANTS_AUTHORITY,
+  RELATIONSHIP_TYPE_CONTRACT_VERSION,
+  RELATIONSHIP_TYPE_LIMITS,
+  authorityFromGraphReachability,
+  validateRelationshipAuthoritySemantics,
+  type ObjectRelationshipGraphInput,
+  type ObjectRelationshipLinkInput,
+  type ObjectRelationshipTypeVersionInput,
+  type RelationshipAuthorityClass,
+  type RelationshipCardinality,
+  type RelationshipTemporalBehavior,
+} from './relationship-types.js';
+export {
+  assertRelationshipGraphHasNoSelfLoops,
+  parseObjectRelationshipGraphInput,
+  parseObjectRelationshipLinkInput,
+  parseObjectRelationshipTypeVersionInput,
+} from './relationship-parse.js';
+export {
   parseAcceptQueryRequest,
   parseCancelRunRequest,
   parseClaimWorkRequest,
@@ -156,3 +215,4 @@ export interface ArtifactDescriptor {
   mediaType: string;
   classification: string;
 }
+export { VERSION_INT_MAX } from './event-parse-primitives.js';
