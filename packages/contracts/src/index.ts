@@ -160,6 +160,14 @@ export {
   parseSignalSourceEvidenceRef,
 } from './signal-instance-parse.js';
 export {
+  COMPILED_CONTEXT_EXACT_CONTRACT_VERSION,
+  COMPILED_CONTEXT_EXACT_LIMITS,
+  type CompiledContextExactRecordInput,
+  type CompiledContextPolicyBindingVersion,
+  type CompiledContextRedactionResult,
+} from './compiled-context-exact-types.js';
+export { parseCompiledContextExactRecordInput } from './compiled-context-exact-parse.js';
+export {
   parseAcceptQueryRequest,
   parseCancelRunRequest,
   parseClaimWorkRequest,

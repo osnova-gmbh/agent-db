@@ -38,6 +38,10 @@ export {
   SIGNAL_STATUS,
 } from './signal-instance-schemas.js';
 export {
+  COMPILED_CONTEXT_EXACT_CONTRACT_VERSION,
+  COMPILED_CONTEXT_EXACT_LIMITS,
+} from './compiled-context-exact-schemas.js';
+export {
   CLAIM_RESOURCE_CONTRACT_VERSION,
   CLAIM_RESOURCE_LIMITS,
   FORBIDDEN_CLAIM_QUEUE_FIELDS,

@@ -10,6 +10,7 @@ import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
 import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
 import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
 import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
+import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
@@ -24,6 +25,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   RELATIONSHIP_SCHEMAS,
   SIGNAL_TYPE_SCHEMAS,
   SIGNAL_INSTANCE_SCHEMAS,
+  COMPILED_CONTEXT_EXACT_SCHEMAS,
   ARTIFACTS_ACTIONS_SCHEMAS,
   EVENT_SCHEMAS,
 ];

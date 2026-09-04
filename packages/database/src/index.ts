@@ -53,5 +53,6 @@ export type {
   EventRetentionInput,
   EventStreamMembershipInput,
 } from './commands/events.js';
+export { recordCompiledContext } from './commands/compiled-context-exact.js';
 export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';
