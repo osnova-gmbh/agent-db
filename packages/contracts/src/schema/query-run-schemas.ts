@@ -10,6 +10,7 @@ import {
 } from './primitives.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 import { responseObject, strictRequest, strictRequestOptional } from './types.js';
+import { SETTLEMENT_KIND, QUERY_ACCEPT_PARENT_SHAPE } from './work-lineage-schemas.js';
 
 const QUERY_INPUT: JsonSchema = {
   type: 'object',
@@ -83,9 +84,10 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       runId: AGENTDB_ID,
       status: { type: 'string', enum: ['queued'] },
       version: VERSION_INT,
-      parentShape: { type: 'string', enum: ['run', 'case_task'] },
+      parentShape: QUERY_ACCEPT_PARENT_SHAPE,
       workItemId: AGENTDB_ID,
       dispatchId: AGENTDB_ID,
+      rootWorkItemId: AGENTDB_ID,
       links: {
         type: 'object',
         additionalProperties: false,
@@ -97,7 +99,7 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
         required: ['self', 'events', 'result'],
       },
     },
-    ['runId', 'status', 'version'],
+    ['runId', 'status', 'version', 'rootWorkItemId'],
   ),
   RunResource: responseObject(
     {
@@ -147,6 +149,11 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
         enum: ['active', 'completed', 'failed', 'parked'],
       },
       alive: { type: 'boolean' },
+      settlementKind: SETTLEMENT_KIND,
+      rootWorkItemId: AGENTDB_ID,
+      runId: AGENTDB_ID,
+      resultArtifactId: AGENTDB_ID,
+      jobId: { type: 'string', minLength: 1, maxLength: 128 },
     },
     ['attemptId'],
   ),

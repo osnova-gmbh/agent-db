@@ -99,11 +99,13 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
       dispatchId: AGENTDB_ID,
       checkpointId: AGENTDB_ID,
       parentShape: { type: 'string', enum: ['task'] },
+      rootWorkItemId: AGENTDB_ID,
+      supersedesWorkItemId: AGENTDB_ID,
       manifestId: AGENTDB_ID,
       snapshotId: AGENTDB_ID,
       contextSha256: SHA256_SCHEMA,
     },
-    ['taskId', 'workItemId', 'dispatchId', 'checkpointId', 'parentShape'],
+    ['taskId', 'workItemId', 'dispatchId', 'checkpointId', 'parentShape', 'rootWorkItemId', 'supersedesWorkItemId'],
   ),
   WaitResource: responseObject(
     {
