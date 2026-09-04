@@ -10551,7 +10551,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000070__signal_types"
+            "const": "000071__case_intake_storage"
           },
           "api": {
             "type": "string",

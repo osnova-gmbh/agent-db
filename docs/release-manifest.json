@@ -69,15 +69,16 @@
       "000067__coordinator_scheduler_commands",
       "000068__scheduler_security_hardening",
       "000069__event_multi_attribution",
-      "000070__signal_types"
+      "000070__signal_types",
+      "000071__case_intake_storage"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000070__signal_types",
+    "schema": "000071__case_intake_storage",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "56137c3761f657d52a40cd7c2c3d46aa1faef1090e17df01360c88a9b8dfa2d0",
+    "openapi": "76252f5099475f42cf2a3555e81996d29eac83eff962358b56a9c0eb30fe08d5",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -136,7 +137,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "7c2e70b4101ad29687a09bb1dde0d7ef419842e6195f2ce02cc068bf1b225148",
-    "python": "12919390987b20a400219b0baf46cfad285345da80b2d40594732ec80d497890"
+    "typescript": "fad03ec5c86cc3353c3c436868069bdac632fcd7e196d028aaded8224b442d7c",
+    "python": "dc9ea7417fe5e7c80af6c5174c47a5e28e37ee0f07590456402c3626dd5533f8"
   }
 }
