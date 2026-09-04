@@ -5,6 +5,7 @@ export {
   getContractSchema,
   listContractSchemaNames,
   collectCatalogSchemaNames,
+  expandCatalogSchemaNames,
   type CatalogSchemaName,
   type ContractSchemaName,
 } from './registry.js';
@@ -36,3 +37,11 @@ export {
   SIGNAL_INSTANCE_LIMITS,
   SIGNAL_STATUS,
 } from './signal-instance-schemas.js';
+export {
+  CLAIM_RESOURCE_CONTRACT_VERSION,
+  CLAIM_RESOURCE_LIMITS,
+  FORBIDDEN_CLAIM_QUEUE_FIELDS,
+  CLAIM_FETCH_OPERATION_ID,
+  CLAIM_FETCH_AUTHORIZATION,
+  CLAIM_FETCH_PATH_TEMPLATE,
+} from './claim-resource-schemas.js';

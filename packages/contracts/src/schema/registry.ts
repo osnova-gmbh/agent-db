@@ -5,6 +5,7 @@ import { CASE_TYPE_SCHEMAS } from './case-type-schemas.js';
 import { CASES_SCHEMAS } from './cases-schemas.js';
 import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
+import { CLAIM_RESOURCE_SCHEMAS } from './claim-resource-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
 import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
 import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
@@ -17,6 +18,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   ADMIN_SCHEMAS,
   PUBLICATION_SCHEMAS,
   QUERY_RUN_SCHEMAS,
+  CLAIM_RESOURCE_SCHEMAS,
   CASES_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,
@@ -25,6 +27,8 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   ARTIFACTS_ACTIONS_SCHEMAS,
   EVENT_SCHEMAS,
 ];
+
+const LOCAL_SCHEMA_REF_PREFIX = '#/components/schemas/';
 
 function mergeRegistries(registries: readonly ContractSchemaRegistry[]): ContractSchemaRegistry {
   const merged: Record<string, JsonSchema> = {};
@@ -57,14 +61,83 @@ const INFRA_SCHEMA_NAMES = [
   'VersionResponse',
 ] as const;
 
+export function parseLocalSchemaRef(ref: string): string | undefined {
+  if (!ref.startsWith(LOCAL_SCHEMA_REF_PREFIX)) return undefined;
+  const name = ref.slice(LOCAL_SCHEMA_REF_PREFIX.length);
+  if (!name || name.includes('/')) return undefined;
+  return name;
+}
+
+function forEachSchemaNode(schema: JsonSchema, visit: (node: JsonSchema) => void): void {
+  visit(schema);
+  if (schema.properties) {
+    for (const child of Object.values(schema.properties)) forEachSchemaNode(child, visit);
+  }
+  if (schema.items) forEachSchemaNode(schema.items, visit);
+  if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
+    forEachSchemaNode(schema.additionalProperties, visit);
+  }
+  if (schema.allOf) {
+    for (const branch of schema.allOf) forEachSchemaNode(branch, visit);
+  }
+  if (schema.oneOf) {
+    for (const branch of schema.oneOf) forEachSchemaNode(branch, visit);
+  }
+  if (schema.anyOf) {
+    for (const branch of schema.anyOf) forEachSchemaNode(branch, visit);
+  }
+  if (schema.not) forEachSchemaNode(schema.not, visit);
+  if (schema.if) forEachSchemaNode(schema.if, visit);
+  if (schema.then) forEachSchemaNode(schema.then, visit);
+}
+
+function collectLocalRefsFromSchema(schema: JsonSchema): string[] {
+  const refs: string[] = [];
+  forEachSchemaNode(schema, (node) => {
+    if (node.$ref === undefined) return;
+    const name = parseLocalSchemaRef(node.$ref);
+    if (name) refs.push(name);
+  });
+  return refs;
+}
+
+/** Expand catalog roots by recursively following local #/components/schemas/... refs. */
+export function expandCatalogSchemaNames(
+  rootNames: Iterable<string>,
+  registry: ContractSchemaRegistry = CONTRACT_SCHEMA_REGISTRY,
+): string[] {
+  const collected = new Set<string>();
+  const queue: string[] = [];
+  for (const name of rootNames) {
+    if (!collected.has(name)) {
+      collected.add(name);
+      queue.push(name);
+    }
+  }
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    const schema = registry[name];
+    if (!schema) {
+      throw new Error(`dangling local schema ref: ${name}`);
+    }
+    for (const ref of collectLocalRefsFromSchema(schema)) {
+      if (!collected.has(ref)) {
+        collected.add(ref);
+        queue.push(ref);
+      }
+    }
+  }
+  return [...collected].sort();
+}
+
 /** Every schema name referenced by the HTTP operation catalog plus infra/error types. */
 export function collectCatalogSchemaNames(): string[] {
-  const names = new Set<string>(INFRA_SCHEMA_NAMES);
+  const roots = new Set<string>(INFRA_SCHEMA_NAMES);
   for (const operation of HTTP_OPERATIONS) {
-    names.add(operation.response);
-    if (operation.request) names.add(operation.request);
+    roots.add(operation.response);
+    if (operation.request) roots.add(operation.request);
   }
-  return [...names].sort();
+  return expandCatalogSchemaNames(roots);
 }
 
 export type CatalogSchemaName = ReturnType<typeof collectCatalogSchemaNames>[number];

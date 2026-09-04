@@ -138,17 +138,6 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     },
     ['grantId'],
   ),
-  ClaimResource: responseObject(
-    {
-      attemptId: AGENTDB_ID,
-      generation: POSITIVE_INT,
-      token: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' },
-      dispatchId: AGENTDB_ID,
-      runId: AGENTDB_ID,
-      tenantDerived: { type: 'boolean' },
-    },
-    ['attemptId', 'generation', 'token', 'dispatchId', 'runId'],
-  ),
   AttemptResource: responseObject(
     {
       attemptId: AGENTDB_ID,

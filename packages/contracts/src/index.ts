@@ -178,6 +178,38 @@ export {
   type WorkerAttemptRequest,
 } from './query-run.js';
 export {
+  CLAIM_RESOURCE_CONTRACT_VERSION,
+  CLAIM_RESOURCE_LIMITS,
+  CLAIM_FETCH_OPERATION_ID,
+  CLAIM_FETCH_AUTHORIZATION,
+  CLAIM_FETCH_PATH_TEMPLATE,
+  FORBIDDEN_CLAIM_QUEUE_FIELDS,
+  type ClaimArtifactCommitment,
+  type ClaimAuthorizedFetchRef,
+  type ClaimContextDelivery,
+  type ClaimDeliverableContent,
+  type ClaimDeliverableFetch,
+  type ClaimDeliverableInline,
+  type ClaimExactCommitment,
+  type ClaimImmutableRoute,
+  type ClaimInputCommitment,
+  type ClaimParentShape,
+  type ClaimReleaseCompatibility,
+  type ClaimResource,
+  type ClaimResumeState,
+  type ClaimWorkParents,
+} from './claim-resource-types.js';
+export {
+  parseClaimArtifactCommitment,
+  parseClaimAuthorizedFetchRef,
+  parseClaimContextDelivery,
+  parseClaimDeliverableContent,
+  parseClaimExactCommitment,
+  parseClaimImmutableRoute,
+  parseClaimResource,
+  parseClaimWorkParents,
+} from './claim-resource-parse.js';
+export {
   parseAllocateArtifactUploadRequest,
   parseCreateContextItemRequest,
   parseCreateContextManifestRequest,
@@ -223,6 +255,7 @@ export {
 export {
   CONTRACT_SCHEMA_REGISTRY,
   collectCatalogSchemaNames,
+  expandCatalogSchemaNames,
   getContractSchema,
   listContractSchemaNames,
   EVENT_ENVELOPE_LIMITS,

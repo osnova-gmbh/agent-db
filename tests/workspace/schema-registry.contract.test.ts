@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   collectCatalogSchemaNames,
   CONTRACT_SCHEMA_REGISTRY,
+  expandCatalogSchemaNames,
   getContractSchema,
   parseAcceptQueryRequest,
   parseCreateTenantRequest,
   parseFinalizeArtifactUploadRequest,
   parsePrepareActionRequest,
 } from '../../packages/contracts/src/index.ts';
-import type { JsonSchema } from '../../packages/contracts/src/schema/types.ts';
+import type {
+  ContractSchemaRegistry,
+  JsonSchema,
+} from '../../packages/contracts/src/schema/types.ts';
+import { expectClaimResourceHappySchemaShape } from './claim-resource.helpers.ts';
 
 function isEmptyObjectSchema(schema: JsonSchema): boolean {
   if (schema.$ref) return false;
@@ -29,9 +34,38 @@ function schemaHasBounds(schema: JsonSchema, depth = 0): boolean {
   if (schema.$ref) return true;
   if (schema.enum !== undefined && schema.enum.length > 0) return true;
   if (schema.const !== undefined) return true;
-  if (schema.oneOf !== undefined) return schema.oneOf.every((s) => schemaHasBounds(s, depth + 1));
+  if (schema.not !== undefined) {
+    return schemaHasBounds(schema.not, depth + 1);
+  }
+  if (schema.if !== undefined && schema.then !== undefined) {
+    return schemaHasBounds(schema.if, depth + 1) && schemaHasBounds(schema.then, depth + 1);
+  }
+  if (schema.allOf !== undefined) {
+    const branchesOk = schema.allOf.every((branch) => schemaHasBounds(branch, depth + 1));
+    if (
+      schema.type !== 'object' ||
+      !schema.properties ||
+      Object.keys(schema.properties).length === 0
+    ) {
+      return branchesOk;
+    }
+    return (
+      branchesOk &&
+      Object.values(schema.properties).every((branch) => schemaHasBounds(branch, depth + 1))
+    );
+  }
+  if (schema.oneOf !== undefined) {
+    return schema.oneOf.every((branch) => schemaHasBounds(branch, depth + 1));
+  }
   if (schema.anyOf !== undefined) return schema.anyOf.every((s) => schemaHasBounds(s, depth + 1));
-  if (schema.type === 'object') {
+  if (
+    Array.isArray(schema.required) &&
+    schema.required.length > 0 &&
+    schema.properties === undefined
+  ) {
+    return true;
+  }
+  if (schema.type === 'object' || schema.properties !== undefined) {
     const props = schema.properties ?? {};
     if (Object.keys(props).length === 0) {
       if (schema.maxProperties !== undefined) return true;
@@ -102,6 +136,12 @@ describe('contract schema registry', () => {
         expect(schema.oneOf).toBeUndefined();
       } else if (name.startsWith('Signal') && !name.endsWith('Input')) {
         expectStrictRequest(schema);
+      } else if (name.startsWith('Claim') && name !== 'ClaimResource') {
+        if (name === 'ClaimDeliverableContent' || name === 'ClaimWorkParents') {
+          expect(schema.oneOf?.length).toBeGreaterThan(0);
+        } else {
+          expectStrictRequest(schema);
+        }
       } else if (name === 'AgentDbError') {
         expectResponse(schema);
         const details = schema.properties?.details;
@@ -147,4 +187,70 @@ describe('contract schema registry', () => {
     const grantSchema = getContractSchema('GrantRunAccessRequest');
     expect(grantSchema?.properties?.permissions?.maxItems).toBe(8);
   });
+
+  it('ClaimResource schema includes full happy-path shape fields', () => {
+    expectClaimResourceHappySchemaShape();
+  });
+
+  it('collectCatalogSchemaNames expands ClaimResource nested local schema refs', () => {
+    const catalog = new Set(collectCatalogSchemaNames());
+    const claimRefClosure = [
+      'ClaimResource',
+      'ClaimImmutableRoute',
+      'ClaimWorkParents',
+      'ClaimInputCommitment',
+      'ClaimContextDelivery',
+      'ClaimContextManifest',
+      'ClaimContextSnapshot',
+      'ClaimContextSnapshotProvenance',
+      'ClaimResumeState',
+      'ClaimReleaseCompatibility',
+    ];
+    for (const name of claimRefClosure) {
+      expect(catalog.has(name), `missing ${name}`).toBe(true);
+    }
+    const claimResource = getContractSchema('ClaimResource')!;
+    for (const ref of collectLocalRefs(claimResource)) {
+      expect(catalog.has(ref), `unexpanded ref ${ref}`).toBe(true);
+    }
+  });
+
+  it('expandCatalogSchemaNames fails explicitly on dangling local schema refs', () => {
+    const broken: ContractSchemaRegistry = {
+      BrokenRoot: {
+        type: 'object',
+        properties: { child: { $ref: '#/components/schemas/MissingChild' } },
+      },
+    };
+    expect(() => expandCatalogSchemaNames(['BrokenRoot'], broken)).toThrow(
+      'dangling local schema ref: MissingChild',
+    );
+  });
 });
+
+function collectLocalRefs(schema: JsonSchema): string[] {
+  const refs: string[] = [];
+  walkSchema(schema, (node) => {
+    if (node.$ref?.startsWith('#/components/schemas/')) {
+      refs.push(node.$ref.slice('#/components/schemas/'.length));
+    }
+  });
+  return refs;
+}
+
+function walkSchema(schema: JsonSchema, visit: (node: JsonSchema) => void): void {
+  visit(schema);
+  if (schema.properties) {
+    for (const child of Object.values(schema.properties)) walkSchema(child, visit);
+  }
+  if (schema.items) walkSchema(schema.items, visit);
+  if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
+    walkSchema(schema.additionalProperties, visit);
+  }
+  if (schema.allOf) for (const branch of schema.allOf) walkSchema(branch, visit);
+  if (schema.oneOf) for (const branch of schema.oneOf) walkSchema(branch, visit);
+  if (schema.anyOf) for (const branch of schema.anyOf) walkSchema(branch, visit);
+  if (schema.not) walkSchema(schema.not, visit);
+  if (schema.if) walkSchema(schema.if, visit);
+  if (schema.then) walkSchema(schema.then, visit);
+}
