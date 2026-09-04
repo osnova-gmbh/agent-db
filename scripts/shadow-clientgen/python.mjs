@@ -1,0 +1,142 @@
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import {
+  createDisposableDockerContainerName,
+  dockerAvailable,
+  withDisposableDirectory,
+  withDockerContainer,
+} from './cleanup.mjs';
+import { normalizeLfTree } from './normalize.mjs';
+import { writePythonShadowMarker } from './markers.mjs';
+import { hasShadowClientMarker, withShadowOutput } from './output-guard.mjs';
+import { buildDockerPythonGeneratePlan, buildPythonGeneratorYaml } from './python-config.mjs';
+import { SHADOW_CLIENTGEN_PINS } from './pins.mjs';
+import { assertShadowOutputPath, SHADOW_CLIENTGEN_PATHS } from './paths.mjs';
+
+function assertShadowInputOpenApi(inputOpenApi) {
+  if (inputOpenApi !== SHADOW_CLIENTGEN_PATHS.inputOpenApi) {
+    throw new Error(`shadow python generation must use ${SHADOW_CLIENTGEN_PATHS.inputOpenApi}`);
+  }
+}
+
+function runDocker(args, options = {}) {
+  const result = spawnSync('docker', args, {
+    encoding: 'utf8',
+    stdio: options.quiet ? 'pipe' : 'inherit',
+  });
+  if (result.status !== 0) {
+    throw new Error(
+      `docker ${args.join(' ')} failed${result.stderr ? `: ${result.stderr.trim()}` : ''}`,
+    );
+  }
+}
+
+function copyIntoContainer(containerName, hostPath, containerPath) {
+  const source = statSync(hostPath).isDirectory() ? `${hostPath}${sep}.` : hostPath;
+  runDocker(['cp', source, `${containerName}:${containerPath}`], { quiet: true });
+}
+
+function copyOutOfContainer(containerName, containerPath, hostPath) {
+  mkdirSync(dirname(hostPath), { recursive: true });
+  runDocker(['cp', `${containerName}:${containerPath}/.`, hostPath], { quiet: true });
+}
+
+export function buildPythonShadowGenerationCommand(options = {}) {
+  const pins = options.pins ?? SHADOW_CLIENTGEN_PINS;
+  const inputOpenApi = options.inputOpenApi ?? SHADOW_CLIENTGEN_PATHS.inputOpenApi;
+  const outputDir = assertShadowOutputPath(
+    options.outputDir ?? SHADOW_CLIENTGEN_PATHS.pythonOutput,
+  );
+  const containerName = createDisposableDockerContainerName(pins.dockerPythonContainerPrefix);
+  return {
+    inputOpenApi,
+    outputDir,
+    containerName,
+    image: `openapitools/openapi-generator-cli:v${pins.openapiGeneratorVersion}`,
+    generatorYaml: buildPythonGeneratorYaml({ pins }),
+    pins,
+  };
+}
+
+export async function generatePythonShadowClient(options = {}) {
+  const command = buildPythonShadowGenerationCommand(options);
+  const { inputOpenApi, outputDir, containerName, image, generatorYaml, pins } = command;
+
+  assertShadowInputOpenApi(inputOpenApi);
+  if (!existsSync(inputOpenApi)) {
+    throw new Error(`OpenAPI input not found: ${inputOpenApi}`);
+  }
+  if (!dockerAvailable()) {
+    throw new Error('docker is required for shadow python generation');
+  }
+
+  return withShadowOutput(outputDir, async () =>
+    withDisposableDirectory('agentdb-shadow-python-', async (stagingDir) => {
+      const specPath = join(stagingDir, 'openapi.json');
+      const configPath = join(stagingDir, 'openapi-generator.yaml');
+      const templatesPath = join(stagingDir, 'templates');
+      const generatedPath = join(stagingDir, 'generated');
+
+      writeFileSync(specPath, readFileSync(inputOpenApi));
+      writeFileSync(configPath, generatorYaml);
+      cpSync(SHADOW_CLIENTGEN_PATHS.pythonTemplates, templatesPath, { recursive: true });
+
+      const plan = buildDockerPythonGeneratePlan({
+        containerName,
+        image,
+        stagingDir,
+      });
+
+      await withDockerContainer(containerName, async () => {
+        runDocker(plan.createArgs, { quiet: options.quiet });
+        for (const copy of plan.copyIn) {
+          copyIntoContainer(containerName, join(stagingDir, copy.host), copy.container);
+        }
+        runDocker(['start', '-a', containerName], { quiet: options.quiet });
+        copyOutOfContainer(
+          containerName,
+          plan.copyOut.container,
+          join(stagingDir, plan.copyOut.host),
+        );
+      });
+
+      normalizeLfTree(generatedPath);
+      writePythonShadowMarker(generatedPath, pins);
+      mkdirSync(dirname(outputDir), { recursive: true });
+      cpSync(generatedPath, outputDir, { recursive: true });
+      return { outputDir, containerName, pins };
+    }),
+  );
+}
+
+export function pythonShadowClientGenerated(outputDir) {
+  const resolved = assertShadowOutputPath(outputDir);
+  return (
+    existsSync(join(resolved, SHADOW_CLIENTGEN_PINS.pythonImportPackage, 'api')) &&
+    hasShadowClientMarker(resolved)
+  );
+}
+
+export function listPythonShadowApiFiles(outputDir) {
+  const apiDir = join(
+    assertShadowOutputPath(outputDir),
+    SHADOW_CLIENTGEN_PINS.pythonImportPackage,
+    'api',
+  );
+  if (!existsSync(apiDir)) return [];
+  const files = [];
+  for (const name of readdirSync(apiDir)) {
+    const full = join(apiDir, name);
+    if (statSync(full).isFile() && name.endsWith('.py')) files.push(full);
+  }
+  return files.sort();
+}
