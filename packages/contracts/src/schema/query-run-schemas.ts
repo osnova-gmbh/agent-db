@@ -1,6 +1,6 @@
 import {
   AGENTDB_ID,
-  ISO_TIMESTAMP,
+  CLASSIFICATION,
   NON_EMPTY_STRING,
   POSITIVE_INT,
   RUN_PERMISSION,
@@ -8,6 +8,12 @@ import {
   VERSION_INT,
   EXECUTION_LIFECYCLE,
 } from './primitives.js';
+import {
+  EVENT_ENVELOPE_LIMITS,
+  EVENT_PAYLOAD_OBJECT,
+  EVENT_TYPE_KEY_PATTERN,
+  RFC3339_UTC_TIMESTAMP,
+} from './event-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 import { responseObject, strictRequest, strictRequestOptional } from './types.js';
 import { SETTLEMENT_KIND, QUERY_ACCEPT_PARENT_SHAPE } from './work-lineage-schemas.js';
@@ -190,27 +196,73 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     },
     ['checkpointId', 'executionId', 'format'],
   ),
+  EventTimelineRedaction: responseObject(
+    {
+      policyVersion: VERSION_INT,
+      payloadRedacted: { type: 'boolean' },
+      linksRedacted: { type: 'boolean' },
+      payloadArtifactRedacted: { type: 'boolean' },
+      digest: SHA256_SCHEMA,
+    },
+    ['policyVersion', 'payloadRedacted', 'linksRedacted', 'payloadArtifactRedacted', 'digest'],
+  ),
+  EventTimelineItem: responseObject(
+    {
+      eventId: AGENTDB_ID,
+      typeKey: {
+        type: 'string',
+        pattern: EVENT_TYPE_KEY_PATTERN,
+        minLength: 1,
+        maxLength: EVENT_ENVELOPE_LIMITS.maxTypeKeyLength,
+      },
+      typeVersion: POSITIVE_INT,
+      occurredAt: RFC3339_UTC_TIMESTAMP,
+      classification: CLASSIFICATION,
+      classificationRegistryVersion: VERSION_INT,
+      retentionRegistryVersion: VERSION_INT,
+      retentionProfileVersion: VERSION_INT,
+      payload: EVENT_PAYLOAD_OBJECT,
+      payloadArtifact: { $ref: '#/components/schemas/EventPayloadArtifactRef' },
+      objectLinks: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/EventObjectLink' },
+        maxItems: EVENT_ENVELOPE_LIMITS.maxObjectLinks,
+      },
+      streamKey: NON_EMPTY_STRING(256),
+      position: { type: 'integer', minimum: 1 },
+      redaction: { $ref: '#/components/schemas/EventTimelineRedaction' },
+    },
+    [
+      'eventId',
+      'typeKey',
+      'typeVersion',
+      'occurredAt',
+      'classification',
+      'classificationRegistryVersion',
+      'retentionRegistryVersion',
+      'retentionProfileVersion',
+      'payload',
+      'objectLinks',
+      'streamKey',
+      'position',
+      'redaction',
+    ],
+  ),
   EventPage: responseObject(
     {
-      caseId: AGENTDB_ID,
+      scopeKind: {
+        type: 'string',
+        enum: ['tenant', 'case', 'task', 'run', 'execution', 'object'],
+      },
+      scopeId: AGENTDB_ID,
+      redactionPolicyVersion: VERSION_INT,
       items: {
         type: 'array',
         maxItems: 4096,
-        items: {
-          type: 'object',
-          additionalProperties: true,
-          properties: {
-            eventId: AGENTDB_ID,
-            typeKey: NON_EMPTY_STRING(128),
-            occurredAt: ISO_TIMESTAMP,
-            payload: { type: 'object', additionalProperties: true, maxProperties: 64 },
-            position: { type: 'integer', minimum: 0 },
-          },
-          required: ['eventId', 'typeKey'],
-        },
+        items: { $ref: '#/components/schemas/EventTimelineItem' },
       },
       after: { type: 'string', minLength: 1, maxLength: 512 },
     },
-    ['items'],
+    ['scopeKind', 'scopeId', 'redactionPolicyVersion', 'items'],
   ),
 };

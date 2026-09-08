@@ -8,6 +8,7 @@ import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
+import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
@@ -46,13 +47,29 @@ function optionalAfter(record: Record<string, unknown>): string | undefined {
   return value;
 }
 
-function listPagination(input: Record<string, unknown>): { limit?: number; after?: string } {
-  const pagination: { limit?: number; after?: string } = {};
+function optionalPurpose(record: Record<string, unknown>): string | undefined {
+  const value = record['purpose'];
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== 'string' ||
+    value.length === 0 ||
+    value.length > 128 ||
+    !/^[a-z][a-z0-9._:-]{0,127}$/.test(value)
+  ) {
+    throw new Error('validation_failed');
+  }
+  return value;
+}
+
+function timelineQuery(input: Record<string, unknown>): TimelineQuery {
+  const query: TimelineQuery = {};
   const limit = optionalLimit(input);
   const after = optionalAfter(input);
-  if (limit !== undefined) pagination.limit = limit;
-  if (after !== undefined) pagination.after = after;
-  return pagination;
+  const purpose = optionalPurpose(input);
+  if (limit !== undefined) query.limit = limit;
+  if (after !== undefined) query.after = after;
+  if (purpose !== undefined) query.purpose = purpose;
+  return query;
 }
 
 export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
@@ -188,12 +205,34 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       }
       if (query.name === 'runs.get') return getRun(client, text(input, 'runId'));
       if (query.name === 'runs.events') {
-        return getRunEvents(client, text(input, 'runId'), listPagination(input));
+        return getRunEvents(client, text(input, 'runId'), timelineQuery(input));
       }
       if (query.name === 'runs.result') return getRunResult(client, text(input, 'runId'));
       if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
       if (query.name === 'cases.timeline') {
-        return getCaseTimeline(client, text(input, 'caseId'), listPagination(input));
+        return getCaseTimeline(client, text(input, 'caseId'), timelineQuery(input));
+      }
+      if (query.name === 'tenant.timeline') {
+        return getAuthorizedTimeline(client, 'tenant', undefined, timelineQuery(input));
+      }
+      if (query.name === 'tasks.timeline') {
+        return getAuthorizedTimeline(client, 'task', text(input, 'taskId'), timelineQuery(input));
+      }
+      if (query.name === 'executions.timeline') {
+        return getAuthorizedTimeline(
+          client,
+          'execution',
+          text(input, 'executionId'),
+          timelineQuery(input),
+        );
+      }
+      if (query.name === 'objects.timeline') {
+        return getAuthorizedTimeline(
+          client,
+          'object',
+          text(input, 'objectId'),
+          timelineQuery(input),
+        );
       }
       if (query.name === 'recovery.status') {
         const mode = await readRecoveryMode(client);

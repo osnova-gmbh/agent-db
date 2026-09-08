@@ -93,6 +93,17 @@ export function operationParameters(operation) {
         required: false,
         schema: { type: 'string', minLength: 1, maxLength: 512 },
       },
+      {
+        name: 'purpose',
+        in: 'query',
+        required: false,
+        schema: {
+          type: 'string',
+          pattern: '^[a-z][a-z0-9._:-]{0,127}$',
+          minLength: 1,
+          maxLength: 128,
+        },
+      },
     );
   }
   return parameters;

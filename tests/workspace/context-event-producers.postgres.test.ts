@@ -432,12 +432,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(rows.rows).toEqual([{ type_key: 'context_item', type_version: 1, tenant_scoped: true }]);
   }, 60_000);
 
-  it('publishes claim release compatibility for 000078 schema surface', async () => {
+  it('publishes claim release compatibility for the current schema surface', async () => {
     const row = await stack.ownerQuery(`SELECT core.claim_release_compatibility() AS body`);
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000078__context_event_producers',
+      schemaSurface: '000083__event_timeline_projection',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.0',
       claimPayloadVersion: 1,

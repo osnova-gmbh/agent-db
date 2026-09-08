@@ -27,10 +27,15 @@ import { dispatchM4Http } from './routes-m4.js';
 
 const UUID = '[0-9a-f-]{36}';
 
-function listQueryInput(listQuery?: { limit?: number; after?: string }): Record<string, unknown> {
+function listQueryInput(listQuery?: {
+  limit?: number;
+  after?: string;
+  purpose?: string;
+}): Record<string, unknown> {
   const input: Record<string, unknown> = {};
   if (listQuery?.limit !== undefined) input['limit'] = listQuery.limit;
   if (listQuery?.after !== undefined) input['after'] = listQuery.after;
+  if (listQuery?.purpose !== undefined) input['purpose'] = listQuery.purpose;
   return input;
 }
 
@@ -41,7 +46,7 @@ export async function dispatchHttp(
   idempotencyKey: string | undefined,
   body: unknown,
   scope: ApiRequestScope,
-  listQuery?: { limit?: number; after?: string },
+  listQuery?: { limit?: number; after?: string; purpose?: string },
 ): Promise<{ status: number; body: unknown }> {
   const command = async (name: string, input: object, status: number) => {
     if (!idempotencyKey)
@@ -124,6 +129,23 @@ export async function dispatchHttp(
   }
   const result = new RegExp(`^/v1/runs/(${UUID})/result$`).exec(path);
   if (method === 'GET' && result) return query('runs.result', { runId: result[1] });
+  if (method === 'GET' && path === '/v1/tenant/timeline') {
+    return query('tenant.timeline', listQueryInput(listQuery));
+  }
+  const executionTimeline = new RegExp(`^/v1/executions/(${UUID})/timeline$`).exec(path);
+  if (method === 'GET' && executionTimeline) {
+    return query('executions.timeline', {
+      executionId: executionTimeline[1],
+      ...listQueryInput(listQuery),
+    });
+  }
+  const objectTimeline = new RegExp(`^/v1/objects/(${UUID})/timeline$`).exec(path);
+  if (method === 'GET' && objectTimeline) {
+    return query('objects.timeline', {
+      objectId: objectTimeline[1],
+      ...listQueryInput(listQuery),
+    });
+  }
   const cancel = new RegExp(`^/v1/runs/(${UUID})/cancel$`).exec(path);
   if (method === 'POST' && cancel) {
     return command('runs.cancel', { runId: cancel[1], ...parseCancelRunRequest(body) }, 200);

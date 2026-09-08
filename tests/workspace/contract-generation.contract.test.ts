@@ -63,12 +63,22 @@ describe('contract generation', () => {
         expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
       ]),
     );
-    expect(openapi.paths['/v1/runs/{runId}/events'].get.parameters).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'limit', in: 'query' }),
-        expect.objectContaining({ name: 'after', in: 'query' }),
-      ]),
-    );
+    for (const path of [
+      '/v1/tenant/timeline',
+      '/v1/cases/{caseId}/timeline',
+      '/v1/tasks/{taskId}/timeline',
+      '/v1/runs/{runId}/events',
+      '/v1/executions/{executionId}/timeline',
+      '/v1/objects/{objectId}/timeline',
+    ]) {
+      expect(openapi.paths[path]?.get.parameters, `timeline parameters for ${path}`).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: 'limit', in: 'query' }),
+          expect.objectContaining({ name: 'after', in: 'query' }),
+          expect.objectContaining({ name: 'purpose', in: 'query' }),
+        ]),
+      );
+    }
     expect(openapi.paths['/v1/worker/claims'].post.security).toEqual([
       { poolWorkerCredential: [] },
     ]);

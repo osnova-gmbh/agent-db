@@ -106,7 +106,7 @@ export function pythonMethodSignature(operation) {
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   for (const param of pathParams) args.push(`${param}: str`);
   if (operation.method === 'GET' && operation.response === 'EventPage') {
-    args.push('limit: int | None = None', 'after: str | None = None');
+    args.push('limit: int | None = None', 'after: str | None = None', 'purpose: str | None = None');
   }
   if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
   return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:`;
@@ -144,6 +144,8 @@ export function buildPythonMethod(operation) {
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
         return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
       : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
   const baseArgs = [];
@@ -154,7 +156,7 @@ export function buildPythonMethod(operation) {
     operation.request ? `body: ${operation.request}` : null,
     ...pathParams.map((param) => `${param}: str`),
     operation.response === 'EventPage' && operation.method === 'GET'
-      ? 'limit: int | None = None, after: str | None = None'
+      ? 'limit: int | None = None, after: str | None = None, purpose: str | None = None'
       : null,
     operation.auth !== 'public' ? 'options: AgentDbRequestOptions | None = None' : null,
   ]
