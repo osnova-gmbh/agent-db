@@ -22,10 +22,9 @@ compatibility boundary is declared:
 
 ## 2. Current baseline
 
-PR `#259` implements the foundation through
-`000078__context_event_producers`. Before it can merge, its two stale upgrade
-tests must assert the current schema head rather than intermediate versions
-`000072` and `000073`.
+PR `#259` merged the foundation through
+`000078__context_event_producers`. Its two stale upgrade tests now assert the
+current schema head rather than intermediate versions `000072` and `000073`.
 
 The completed foundation contains:
 
@@ -41,19 +40,19 @@ The completed foundation contains:
 - [x] WS5-T01 and WS5-T02 — finalized evidence and exact compiled context;
 - [x] WS6-T01 — deterministic shadow client generators.
 
-That is 18 completed tasks. The 55 tasks below are partial, blocked, or not
-started.
+That is 18 completed implementation tasks. The remaining tasks below are
+partial, blocked, or not started.
 
 ## 3. WS1 — immutable event and reconstruction spine
 
-### Reconcile WS1-T05 scope
+### WS1-T05 scope reconciliation
 
-- [ ] Record that artifact/context/action producer migration is complete in
+- [x] Record that artifact/context/action producer migration is complete in
       `000078`.
-- [ ] Move signal persistence and ingestion entirely to WS4-T02.
-- [ ] Keep model-call and tool-call producers in WS5-T03 and WS5-T04.
-- [ ] Keep wait producers in WS1-T03.
-- [ ] Remove the obsolete implication that WS1-T05 itself creates signal or
+- [x] Move signal persistence and ingestion entirely to WS4-T02.
+- [x] Keep model-call and tool-call producers in WS5-T03 and WS5-T04.
+- [x] Keep wait producers in WS1-T03.
+- [x] Remove the obsolete implication that WS1-T05 itself creates signal or
       model/tool producer commands.
 
 ### WS1-T06 — authorized event and timeline projection (`000083`)
@@ -544,9 +543,8 @@ Dependency: Gate 6.
 
 ## 11. Execution order
 
-1. Fix and merge PR `#259`.
-2. Close WS1-T05 scope wording, then implement WS1-T06 through WS1-T08 and pass
-   Gate 1.
+1. PR `#259` is merged and WS1-T05 scope wording is reconciled.
+2. Implement WS1-T06 through WS1-T08 and pass Gate 1.
 3. In parallel where resource locks permit, implement:
    - `000079` model-call trace;
    - `000080` tool-call trace;
