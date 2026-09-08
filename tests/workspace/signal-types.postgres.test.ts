@@ -60,12 +60,12 @@ describe('signal types migration (WS4-T01)', () => {
     expect(await tableExists('signals')).toBe(false);
   });
 
-  it('records schema component version 000078', async () => {
+  it('records the current schema component version', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000078__context_event_producers');
+    expect(schema.stdout).toContain('000083__event_timeline_projection');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

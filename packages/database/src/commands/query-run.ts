@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { queryOne, type SqlClient } from '../sql.js';
+import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 
 export async function acceptQuery(
   client: SqlClient,
@@ -45,14 +46,9 @@ export async function getRun(client: SqlClient, runId: string): Promise<Record<s
 export async function getRunEvents(
   client: SqlClient,
   runId: string,
-  pagination?: { limit?: number; after?: string },
+  query?: TimelineQuery,
 ): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_get_run_events: Record<string, unknown> }>(
-    client,
-    `SELECT core.cmd_get_run_events($1::uuid, $2, $3)`,
-    [runId, pagination?.limit ?? null, pagination?.after ?? null],
-  );
-  return row?.cmd_get_run_events ?? {};
+  return getAuthorizedTimeline(client, 'run', runId, query);
 }
 
 export async function getRunResult(

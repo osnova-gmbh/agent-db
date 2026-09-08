@@ -81,8 +81,12 @@ function header(request: IncomingMessage, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-export function parseListQuery(url: URL): { limit?: number; after?: string } {
-  const listQuery: { limit?: number; after?: string } = {};
+export function parseListQuery(url: URL): {
+  limit?: number;
+  after?: string;
+  purpose?: string;
+} {
+  const listQuery: { limit?: number; after?: string; purpose?: string } = {};
   const limitRaw = url.searchParams.get('limit');
   if (limitRaw !== null) {
     const limit = Number(limitRaw);
@@ -98,6 +102,14 @@ export function parseListQuery(url: URL): { limit?: number; after?: string } {
     }
     listQuery.after = after;
   }
+  const purpose = url.searchParams.get('purpose');
+  if (
+    purpose !== null &&
+    (purpose.length === 0 || purpose.length > 128 || !/^[a-z][a-z0-9._:-]{0,127}$/.test(purpose))
+  ) {
+    throw new HttpCommandError('validation_failed', 'purpose');
+  }
+  if (purpose !== null) listQuery.purpose = purpose;
   return listQuery;
 }
 

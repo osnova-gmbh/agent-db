@@ -26,13 +26,13 @@ describe('compiled context exact contract paths', () => {
     await stopCompiledContextExactStack(stackEnv);
   }, 120_000);
 
-  it('records schema component version 000078', async () => {
+  it('records the current schema component version', async () => {
     const row = await ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000078__context_event_producers');
+    expect(row.rows[0]?.['version']).toBe('000083__event_timeline_projection');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

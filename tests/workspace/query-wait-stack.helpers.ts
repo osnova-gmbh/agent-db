@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createApiTransfer,
   createLocalArtifactStore,
+  type LocalArtifactStore,
 } from '../../packages/artifact-store/src/index.ts';
 import {
   ROLE_CANARY_ENV,
@@ -54,6 +55,7 @@ export async function startQueryWaitStack(options: {
   port: number;
   adminPort: number;
   artifacts?: ApiArtifactTransferPort;
+  store?: LocalArtifactStore;
   telemetry?: TelemetryPort;
 }): Promise<{
   ids: Record<string, string>;

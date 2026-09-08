@@ -77,15 +77,16 @@
       "000075__claim_materialization",
       "000076__case_task_event_producers",
       "000077__worker_event_producers",
-      "000078__context_event_producers"
+      "000078__context_event_producers",
+      "000083__event_timeline_projection"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000078__context_event_producers",
+    "schema": "000083__event_timeline_projection",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "b2691df4f57eaeb909c5b7721b3c86d466a056b24133c4e6a818b907404752a8",
+    "openapi": "e7fca88234df98ba3a7acf8c90c87d3255905a2226f4840e4052bba32d4b2267",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -144,7 +145,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "4e9c028340ed8825b8e7497f652529db254a41de0237181a5970ad4e4334e42f",
-    "python": "8aa51db492c49edb431427115fd2399caec4a4375171798e24368cad1fd51692"
+    "typescript": "1c4d34ddce41edeea3bfcc7043d25217d8e02087db31b6056a44d3809941a77b",
+    "python": "523b9ad1b01f0099f608f57b82082ef6d313a719d7f707c58031575866aff50f"
   }
 }

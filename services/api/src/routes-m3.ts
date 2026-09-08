@@ -15,10 +15,15 @@ import { HttpCommandError } from './errors.js';
 
 const UUID = '[0-9a-f-]{36}';
 
-function listQueryInput(listQuery?: { limit?: number; after?: string }): Record<string, unknown> {
+function listQueryInput(listQuery?: {
+  limit?: number;
+  after?: string;
+  purpose?: string;
+}): Record<string, unknown> {
   const input: Record<string, unknown> = {};
   if (listQuery?.limit !== undefined) input['limit'] = listQuery.limit;
   if (listQuery?.after !== undefined) input['after'] = listQuery.after;
+  if (listQuery?.purpose !== undefined) input['purpose'] = listQuery.purpose;
   return input;
 }
 
@@ -39,7 +44,7 @@ export async function dispatchM3Http(
   body: unknown,
   command: CommandFn,
   query: QueryFn,
-  listQuery?: { limit?: number; after?: string },
+  listQuery?: { limit?: number; after?: string; purpose?: string },
 ): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'POST' && path === '/v1/cases') {
     return command('cases.create', parseCreateCaseRequest(body), 201);
@@ -101,6 +106,13 @@ export async function dispatchM3Http(
       { taskId: taskTrans[1], ...parseTransitionTaskRequest(body) },
       200,
     );
+  }
+  const taskTimeline = new RegExp(`^/v1/tasks/(${UUID})/timeline$`).exec(path);
+  if (method === 'GET' && taskTimeline) {
+    return query('tasks.timeline', {
+      taskId: taskTimeline[1],
+      ...listQueryInput(listQuery),
+    });
   }
   const assign = new RegExp(`^/v1/tasks/(${UUID})/assignments$`).exec(path);
   if (method === 'POST' && assign) {

@@ -1713,6 +1713,125 @@
         }
       }
     },
+    "/v1/tenant/timeline": {
+      "get": {
+        "operationId": "getTenantTimeline",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "description": "Keyset-paginated list using limit and opaque after cursor."
+      }
+    },
     "/v1/runs/{runId}": {
       "get": {
         "operationId": "getRun",
@@ -1928,6 +2047,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3597,6 +3727,143 @@
         }
       ]
     },
+    "/v1/executions/{executionId}/timeline": {
+      "get": {
+        "operationId": "getExecutionTimeline",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "description": "Keyset-paginated list using limit and opaque after cursor."
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/cases": {
       "post": {
         "operationId": "createCase",
@@ -3919,6 +4186,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -4810,6 +5088,143 @@
         }
       ]
     },
+    "/v1/tasks/{taskId}/timeline": {
+      "get": {
+        "operationId": "getTaskTimeline",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "description": "Keyset-paginated list using limit and opaque after cursor."
+      },
+      "parameters": [
+        {
+          "name": "taskId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/tasks/{taskId}/assignments": {
       "post": {
         "operationId": "assignTask",
@@ -5647,6 +6062,143 @@
       "parameters": [
         {
           "name": "caseId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/objects/{objectId}/timeline": {
+      "get": {
+        "operationId": "getObjectTimeline",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "EventPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,127}$",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "description": "Keyset-paginated list using limit and opaque after cursor."
+      },
+      "parameters": [
+        {
+          "name": "objectId",
           "in": "path",
           "required": true,
           "schema": {
@@ -9068,7 +9620,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000078__context_event_producers"
+            "const": "000083__event_timeline_projection"
           },
           "queueSurface": {
             "type": "string",
@@ -10335,54 +10887,165 @@
           "version"
         ]
       },
-      "EventPage": {
+      "EventBoundedPayloadValue": {
+        "anyOf": [
+          {
+            "enum": [
+              null
+            ]
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "number",
+            "minimum": -1.7976931348623157e+308,
+            "maximum": 1.7976931348623157e+308
+          },
+          {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096
+          },
+          {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/EventBoundedPayloadValue"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "not": {
+                "anyOf": [
+                  {
+                    "pattern": "^[tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[bB][eE][aA][rR][eE][rR][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[aA][tT][tT][eE][mM][pP][tT][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[aA][cC][cC][eE][sS][sS][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[rR][eE][fF][rR][eE][sS][hH][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[pP][aA][sS][sS][wW][oO][rR][dD]$"
+                  },
+                  {
+                    "pattern": "^[sS][eE][cC][rR][eE][tT]$"
+                  },
+                  {
+                    "pattern": "^[aA][pP][iI][kK][eE][yY]$"
+                  },
+                  {
+                    "pattern": "^[cC][rR][eE][dD][eE][nN][tT][iI][aA][lL]$"
+                  },
+                  {
+                    "pattern": "^[cC][rR][eE][dD][eE][nN][tT][iI][aA][lL][sS]$"
+                  },
+                  {
+                    "pattern": "^[aA][uU][tT][hH][oO][rR][iI][zZ][aA][tT][iI][oO][nN]$"
+                  },
+                  {
+                    "pattern": "^[pP][rR][iI][vV][aA][tT][eE][kK][eE][yY]$"
+                  },
+                  {
+                    "pattern": "^[sS][eE][sS][sS][iI][oO][nN][sS][eE][cC][rR][eE][tT]$"
+                  },
+                  {
+                    "pattern": "^[bB][oO][dD][yY]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][bB][oO][dD][yY]$"
+                  },
+                  {
+                    "pattern": "^[cC][oO][nN][tT][eE][nN][tT]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][cC][oO][nN][tT][eE][nN][tT]$"
+                  },
+                  {
+                    "pattern": "^[bB][yY][tT][eE][sS]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][bB][yY][tT][eE][sS]$"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EventBoundedPayloadValue"
+            },
+            "maxProperties": 64
+          }
+        ]
+      },
+      "EventObjectLink": {
         "type": "object",
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
-          "caseId": {
+          "objectId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
           },
+          "roleName": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "minLength": 1,
+            "maxLength": 63
+          }
+        },
+        "required": [
+          "objectId",
+          "roleName"
+        ]
+      },
+      "EventPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "scopeKind": {
+            "type": "string",
+            "enum": [
+              "tenant",
+              "case",
+              "task",
+              "run",
+              "execution",
+              "object"
+            ]
+          },
+          "scopeId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "redactionPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
           "items": {
             "type": "array",
             "maxItems": 4096,
             "items": {
-              "type": "object",
-              "additionalProperties": true,
-              "properties": {
-                "eventId": {
-                  "type": "string",
-                  "format": "uuid",
-                  "minLength": 36,
-                  "maxLength": 36
-                },
-                "typeKey": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 128
-                },
-                "occurredAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "minLength": 20,
-                  "maxLength": 40
-                },
-                "payload": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "maxProperties": 64
-                },
-                "position": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "required": [
-                "eventId",
-                "typeKey"
-              ]
+              "$ref": "#/components/schemas/EventTimelineItem"
             }
           },
           "after": {
@@ -10392,7 +11055,237 @@
           }
         },
         "required": [
+          "scopeKind",
+          "scopeId",
+          "redactionPolicyVersion",
           "items"
+        ]
+      },
+      "EventPayloadArtifactRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "artifactId",
+          "sha256",
+          "byteLength"
+        ]
+      },
+      "EventTimelineItem": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "typeKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._]{0,127}$",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "typeVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+            "minLength": 20,
+            "maxLength": 40
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          },
+          "classificationRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "retentionRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "retentionProfileVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "payload": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$",
+              "not": {
+                "anyOf": [
+                  {
+                    "pattern": "^[tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[bB][eE][aA][rR][eE][rR][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[aA][tT][tT][eE][mM][pP][tT][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[aA][cC][cC][eE][sS][sS][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[rR][eE][fF][rR][eE][sS][hH][tT][oO][kK][eE][nN]$"
+                  },
+                  {
+                    "pattern": "^[pP][aA][sS][sS][wW][oO][rR][dD]$"
+                  },
+                  {
+                    "pattern": "^[sS][eE][cC][rR][eE][tT]$"
+                  },
+                  {
+                    "pattern": "^[aA][pP][iI][kK][eE][yY]$"
+                  },
+                  {
+                    "pattern": "^[cC][rR][eE][dD][eE][nN][tT][iI][aA][lL]$"
+                  },
+                  {
+                    "pattern": "^[cC][rR][eE][dD][eE][nN][tT][iI][aA][lL][sS]$"
+                  },
+                  {
+                    "pattern": "^[aA][uU][tT][hH][oO][rR][iI][zZ][aA][tT][iI][oO][nN]$"
+                  },
+                  {
+                    "pattern": "^[pP][rR][iI][vV][aA][tT][eE][kK][eE][yY]$"
+                  },
+                  {
+                    "pattern": "^[sS][eE][sS][sS][iI][oO][nN][sS][eE][cC][rR][eE][tT]$"
+                  },
+                  {
+                    "pattern": "^[bB][oO][dD][yY]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][bB][oO][dD][yY]$"
+                  },
+                  {
+                    "pattern": "^[cC][oO][nN][tT][eE][nN][tT]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][cC][oO][nN][tT][eE][nN][tT]$"
+                  },
+                  {
+                    "pattern": "^[bB][yY][tT][eE][sS]$"
+                  },
+                  {
+                    "pattern": "^[rR][aA][wW][bB][yY][tT][eE][sS]$"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EventBoundedPayloadValue"
+            },
+            "maxProperties": 64
+          },
+          "payloadArtifact": {
+            "$ref": "#/components/schemas/EventPayloadArtifactRef"
+          },
+          "objectLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventObjectLink"
+            },
+            "maxItems": 32
+          },
+          "streamKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "redaction": {
+            "$ref": "#/components/schemas/EventTimelineRedaction"
+          }
+        },
+        "required": [
+          "eventId",
+          "typeKey",
+          "typeVersion",
+          "occurredAt",
+          "classification",
+          "classificationRegistryVersion",
+          "retentionRegistryVersion",
+          "retentionProfileVersion",
+          "payload",
+          "objectLinks",
+          "streamKey",
+          "position",
+          "redaction"
+        ]
+      },
+      "EventTimelineRedaction": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "policyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "payloadRedacted": {
+            "type": "boolean"
+          },
+          "linksRedacted": {
+            "type": "boolean"
+          },
+          "payloadArtifactRedacted": {
+            "type": "boolean"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "policyVersion",
+          "payloadRedacted",
+          "linksRedacted",
+          "payloadArtifactRedacted",
+          "digest"
         ]
       },
       "EvidenceRequest": {
@@ -11582,7 +12475,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000078__context_event_producers"
+            "const": "000083__event_timeline_projection"
           },
           "api": {
             "type": "string",

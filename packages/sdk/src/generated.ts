@@ -23,7 +23,7 @@ export type ClaimContextSnapshot = { artifactId: string; sha256: string; byteLen
 export type ClaimContextSnapshotProvenance = { compilerVersion: number; configurationDigest: string; redactionPolicyVersion: number; modelId?: string; tokenizerId?: string };
 export type ClaimImmutableRoute = { installationId: string; definitionId: string; versionId: string; deploymentId: string; poolId: string; agentPrincipalId: string; executableSha256: string; manifestSha256: string };
 export type ClaimInputCommitment = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
-export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000078__context_event_producers'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
+export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000083__event_timeline_projection'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
 export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v1'; tenantId: string; tenantDerived: true; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; runId?: string };
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
@@ -50,7 +50,12 @@ export type CreateVersionRequest = { versionLabel: string; executableSha256: str
 export type CreateWaitRequest = { kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; taskId?: string };
 export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
-export type EventPage = { caseId?: string; items: ReadonlyArray<{ eventId: string; typeKey: string; occurredAt?: string; payload?: Record<string, unknown>; position?: number }>; after?: string };
+export type EventBoundedPayloadValue = unknown;
+export type EventObjectLink = { objectId: string; roleName: string };
+export type EventPage = { scopeKind: 'tenant' | 'case' | 'task' | 'run' | 'execution' | 'object'; scopeId: string; redactionPolicyVersion: number; items: ReadonlyArray<EventTimelineItem>; after?: string };
+export type EventPayloadArtifactRef = { artifactId: string; sha256: string; byteLength: number; mediaType?: string };
+export type EventTimelineItem = { eventId: string; typeKey: string; typeVersion: number; occurredAt: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; retentionRegistryVersion: number; retentionProfileVersion: number; payload: Record<string, EventBoundedPayloadValue>; payloadArtifact?: EventPayloadArtifactRef; objectLinks: ReadonlyArray<EventObjectLink>; streamKey: string; position: number; redaction: EventTimelineRedaction };
+export type EventTimelineRedaction = { policyVersion: number; payloadRedacted: boolean; linksRedacted: boolean; payloadArtifactRedacted: boolean; digest: string };
 export type EvidenceRequest = { generation: number; sha256: string };
 export type EvidenceResource = { executionId: string; artifactId: string; sha256: string };
 export type ExecutionResource = { executionId: string; attemptId: string; lifecycle: 'running' | 'succeeded' | 'failed' | 'interrupted'; checkpointId?: string; priorExecutionId?: string };
@@ -84,7 +89,7 @@ export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open'
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000078__context_event_producers'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000083__event_timeline_projection'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerAttemptRequest = { generation: number };
 export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
@@ -306,15 +311,26 @@ export class AgentDbClient {
     return this.request('POST', '/v1/queries', input, 'client', options);
   }
 
+  async getTenantTimeline(query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/tenant/timeline`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
+  }
+
   async getRun(path: { runId: string }, options?: AgentDbRequestOptions): Promise<RunResource> {
     return this.request('GET', `/v1/runs/${encodeURIComponent(path.runId)}`, undefined, 'client', options);
   }
 
-  async getRunEvents(path: { runId: string }, query?: { limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+  async getRunEvents(path: { runId: string }, query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
     const resolvedPath = `/v1/runs/${encodeURIComponent(path.runId)}/events`;
     const queryParams = new URLSearchParams();
     if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
     if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
     const suffix = queryParams.toString();
     return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
   }
@@ -371,6 +387,16 @@ export class AgentDbClient {
     return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/finish`, input, 'attempt', options);
   }
 
+  async getExecutionTimeline(path: { executionId: string }, query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/executions/${encodeURIComponent(path.executionId)}/timeline`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
+  }
+
   async createCase(input: CreateCaseRequest, options?: AgentDbRequestOptions): Promise<CaseResource> {
     return this.request('POST', '/v1/cases', input, 'client', options);
   }
@@ -379,11 +405,12 @@ export class AgentDbClient {
     return this.request('GET', `/v1/cases/${encodeURIComponent(path.caseId)}`, undefined, 'client', options);
   }
 
-  async getCaseTimeline(path: { caseId: string }, query?: { limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+  async getCaseTimeline(path: { caseId: string }, query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
     const resolvedPath = `/v1/cases/${encodeURIComponent(path.caseId)}/timeline`;
     const queryParams = new URLSearchParams();
     if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
     if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
     const suffix = queryParams.toString();
     return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
   }
@@ -416,6 +443,16 @@ export class AgentDbClient {
     return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/transitions`, input, 'client', options);
   }
 
+  async getTaskTimeline(path: { taskId: string }, query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/tasks/${encodeURIComponent(path.taskId)}/timeline`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
+  }
+
   async assignTask(input: AssignTaskRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<TaskResource> {
     return this.request('POST', `/v1/tasks/${encodeURIComponent(path.taskId)}/assignments`, input, 'client', options);
   }
@@ -442,6 +479,16 @@ export class AgentDbClient {
 
   async requestAttention(input: RequestAttentionRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {
     return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/attention`, input, 'client', options);
+  }
+
+  async getObjectTimeline(path: { objectId: string }, query?: { limit?: number; after?: string; purpose?: string }, options?: AgentDbRequestOptions): Promise<EventPage> {
+    const resolvedPath = `/v1/objects/${encodeURIComponent(path.objectId)}/timeline`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+    if (query?.purpose) queryParams.set('purpose', query.purpose);
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
   }
 
   async resolveAttention(path: { attentionId: string }, options?: AgentDbRequestOptions): Promise<AttentionResource> {

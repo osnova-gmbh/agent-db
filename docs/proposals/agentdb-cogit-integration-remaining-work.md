@@ -57,18 +57,18 @@ partial, blocked, or not started.
 
 ### WS1-T06 — authorized event and timeline projection (`000083`)
 
-- [ ] Add one authorized projection for tenant, case, task, run, execution, and
+- [x] Add one authorized projection for tenant, case, task, run, execution, and
       object timelines.
-- [ ] Enforce case/run/object grants independently of graph reachability.
-- [ ] Enforce classification, purpose, retention, and object-link visibility.
-- [ ] Redact hidden payload fields and hidden links without revealing that the
+- [x] Enforce case/run/object grants independently of graph reachability.
+- [x] Enforce classification, purpose, retention, and object-link visibility.
+- [x] Redact hidden payload fields and hidden links without revealing that the
       resource exists.
-- [ ] Return stable redaction metadata to authorized callers.
-- [ ] Implement keyset/cursor pagination by canonical stream position.
-- [ ] Add API operations, database command wrappers, routes, and generated
+- [x] Return stable redaction metadata to authorized callers.
+- [x] Implement keyset/cursor pagination by canonical stream position.
+- [x] Add API operations, database command wrappers, routes, and generated
       contract entries.
-- [ ] Prove Tenant B receives no existence signal.
-- [ ] Prove an artifact-only grant does not reveal sibling events.
+- [x] Prove Tenant B receives no existence signal.
+- [x] Prove an artifact-only grant does not reveal sibling events.
 
 ### WS1-T07 — declared projection rebuild (`000084`)
 

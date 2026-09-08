@@ -231,7 +231,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000078__context_event_producers'
+    schemaSurface: '000083__event_timeline_projection'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -450,11 +450,56 @@ class DeploymentResource:
     version: int
 
 
+EventBoundedPayloadValue = Any
+
+@dataclass(frozen=True)
+class EventObjectLink:
+    objectId: str
+    roleName: str
+
+
 @dataclass(frozen=True)
 class EventPage:
-    items: list[dict[str, Any]]
-    caseId: str | None = None
+    scopeKind: 'tenant' | 'case' | 'task' | 'run' | 'execution' | 'object'
+    scopeId: str
+    redactionPolicyVersion: int
+    items: list[EventTimelineItem]
     after: str | None = None
+
+
+@dataclass(frozen=True)
+class EventPayloadArtifactRef:
+    artifactId: str
+    sha256: str
+    byteLength: int
+    mediaType: str | None = None
+
+
+@dataclass(frozen=True)
+class EventTimelineItem:
+    eventId: str
+    typeKey: str
+    typeVersion: int
+    occurredAt: str
+    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classificationRegistryVersion: int
+    retentionRegistryVersion: int
+    retentionProfileVersion: int
+    payload: dict[str, Any]
+    objectLinks: list[EventObjectLink]
+    streamKey: str
+    position: int
+    redaction: EventTimelineRedaction
+    payloadArtifact: EventPayloadArtifactRef | None = None
+
+
+@dataclass(frozen=True)
+class EventTimelineRedaction:
+    policyVersion: int
+    payloadRedacted: bool
+    linksRedacted: bool
+    payloadArtifactRedacted: bool
+    digest: str
 
 
 @dataclass(frozen=True)
@@ -721,7 +766,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000078__context_event_producers'
+    schema: '000083__event_timeline_projection'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -802,7 +847,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateWaitRequest': CreateWaitRequest,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
+    'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
+    'EventPayloadArtifactRef': EventPayloadArtifactRef,
+    'EventTimelineItem': EventTimelineItem,
+    'EventTimelineRedaction': EventTimelineRedaction,
     'EvidenceRequest': EvidenceRequest,
     'EvidenceResource': EvidenceResource,
     'ExecutionResource': ExecutionResource,
@@ -1004,15 +1053,27 @@ class AgentDbClient:
     def acceptQuery(self, body: AcceptQueryRequest, options: AgentDbRequestOptions | None = None) -> QueryAccepted:
         return _decode(self._request('POST', "/v1/queries", body, 'client', options), 'QueryAccepted')
 
-    def getRun(self, runId: str, options: AgentDbRequestOptions | None = None) -> RunResource:
-        return _decode(self._request('GET', self._path("/v1/runs/{runId}", runId=runId), None, 'client', options), 'RunResource')
-
-    def getRunEvents(self, runId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+    def getTenantTimeline(self, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
         params: dict[str, str] = {}
         if limit is not None:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
+        return _decode(self._request('GET', "/v1/tenant/timeline", None, 'client', options, params=params), 'EventPage')
+
+    def getRun(self, runId: str, options: AgentDbRequestOptions | None = None) -> RunResource:
+        return _decode(self._request('GET', self._path("/v1/runs/{runId}", runId=runId), None, 'client', options), 'RunResource')
+
+    def getRunEvents(self, runId: str, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/runs/{runId}/events", runId=runId), None, 'client', options, params=params), 'EventPage')
 
     def getRunResult(self, runId: str, options: AgentDbRequestOptions | None = None) -> RunResult:
@@ -1054,18 +1115,30 @@ class AgentDbClient:
     def finishExecution(self, body: FinishExecutionRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/finish", executionId=executionId), body, 'attempt', options), 'ExecutionResource')
 
+    def getExecutionTimeline(self, executionId: str, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
+        return _decode(self._request('GET', self._path("/v1/executions/{executionId}/timeline", executionId=executionId), None, 'client', options, params=params), 'EventPage')
+
     def createCase(self, body: CreateCaseRequest, options: AgentDbRequestOptions | None = None) -> CaseResource:
         return _decode(self._request('POST', "/v1/cases", body, 'client', options), 'CaseResource')
 
     def getCase(self, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
         return _decode(self._request('GET', self._path("/v1/cases/{caseId}", caseId=caseId), None, 'client', options), 'CaseResource')
 
-    def getCaseTimeline(self, caseId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+    def getCaseTimeline(self, caseId: str, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
         params: dict[str, str] = {}
         if limit is not None:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/cases/{caseId}/timeline", caseId=caseId), None, 'client', options, params=params), 'EventPage')
 
     def transitionCase(self, body: TransitionCaseRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
@@ -1089,6 +1162,16 @@ class AgentDbClient:
     def transitionTask(self, body: TransitionTaskRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
         return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/transitions", taskId=taskId), body, 'client', options), 'TaskResource')
 
+    def getTaskTimeline(self, taskId: str, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
+        return _decode(self._request('GET', self._path("/v1/tasks/{taskId}/timeline", taskId=taskId), None, 'client', options, params=params), 'EventPage')
+
     def assignTask(self, body: AssignTaskRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
         return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/assignments", taskId=taskId), body, 'client', options), 'TaskResource')
 
@@ -1109,6 +1192,16 @@ class AgentDbClient:
 
     def requestAttention(self, body: RequestAttentionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
         return _decode(self._request('POST', self._path("/v1/cases/{caseId}/attention", caseId=caseId), body, 'client', options), 'AttentionResource')
+
+    def getObjectTimeline(self, objectId: str, limit: int | None = None, after: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> EventPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        if purpose is not None:
+            params['purpose'] = purpose
+        return _decode(self._request('GET', self._path("/v1/objects/{objectId}/timeline", objectId=objectId), None, 'client', options, params=params), 'EventPage')
 
     def resolveAttention(self, attentionId: str, options: AgentDbRequestOptions | None = None) -> AttentionResource:
         return _decode(self._request('POST', self._path("/v1/attention/{attentionId}/resolve", attentionId=attentionId), None, 'client', options), 'AttentionResource')

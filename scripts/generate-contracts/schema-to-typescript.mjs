@@ -71,7 +71,7 @@ export function methodSignature(operation) {
     args.push(`path: { ${fields} }`);
   }
   if (operation.method === 'GET' && operation.response === 'EventPage') {
-    args.push('query?: { limit?: number; after?: string }');
+    args.push('query?: { limit?: number; after?: string; purpose?: string }');
   }
   if (operation.auth !== 'public' && operation.auth !== 'providerCallback') {
     args.push('options?: AgentDbRequestOptions');

@@ -125,7 +125,9 @@ describe('contract schema registry', () => {
       } else if (
         name.startsWith('Event') &&
         name !== 'EventPage' &&
-        name !== 'EventBoundedPayloadValue'
+        name !== 'EventBoundedPayloadValue' &&
+        name !== 'EventTimelineItem' &&
+        name !== 'EventTimelineRedaction'
       ) {
         expectStrictRequest(schema);
       } else if (

@@ -20,6 +20,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{artifactId\}/g, UUID)
     .replace(/\{manifestId\}/g, UUID)
     .replace(/\{actionId\}/g, UUID)
+    .replace(/\{objectId\}/g, UUID)
     .replace(/\{provider\}/g, PROVIDER);
   return new RegExp(`^${escaped}$`);
 }
