@@ -714,7 +714,7 @@ Acceptance:
 - run-plus-task execution produces one causally connected trace;
 - task-only park and settlement always have a valid subject.
 
-### WS1-T05 — Migrate artifact, context, action, and signal producers
+### WS1-T05 — Migrate artifact, context, and action producers
 
 Dependencies: WS1-T02
 
@@ -722,8 +722,10 @@ Resources: `database:context-core`, `schema:migration-sequence`
 
 Outcome:
 
-- attach evidence artifacts, manifests, snapshots, model/tool calls, actions,
-  waits, and signals to their causing event and affected objects.
+- attach evidence artifacts, manifests, snapshots, and actions to their causing
+  event and affected objects;
+- keep wait producers in WS1-T03, signal persistence and ingestion in WS4-T02,
+  and model/tool call producers in WS5-T03 and WS5-T04.
 
 Acceptance:
 

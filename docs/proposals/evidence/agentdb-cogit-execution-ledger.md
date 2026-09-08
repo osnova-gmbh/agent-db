@@ -129,7 +129,7 @@ reporting 32 + 10 = 42. The correct arithmetic is **32 + 10 = 42**; there is no
 | ------- | ---------------------------------------------------------------------------------------------------- |
 | WS1-T03 | `schema:migration-sequence`; rewrite case/task event producers                                       |
 | WS1-T04 | `schema:migration-sequence`; rewrite run/work/attempt/execution producers                            |
-| WS1-T05 | `schema:migration-sequence`; rewrite artifact/context/action/signal producers                        |
+| WS1-T05 | `schema:migration-sequence`; rewrite artifact/context/action producers                               |
 | WS1-T06 | Authorized event/timeline projection SQL + routes (`database:event-core`)                            |
 | WS1-T07 | Projection rebuild command; lifecycle doc: no new tables (`agentdb-cogit-lifecycle-decisions.md` §1) |
 | WS2-T03 | Database wrappers for intake accept/reject/quarantine                                                |
