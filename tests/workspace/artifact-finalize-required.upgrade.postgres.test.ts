@@ -29,6 +29,7 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_artifact_finalize_upgrade_net',
 };
 const TARGET_PRE = '000071__case_intake_storage';
+const SCHEMA_HEAD = '000078__context_event_producers';
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const LEGACY_EVIDENCE = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const FINAL_ARTIFACT = '22222222-2222-4222-8222-222222222222';
@@ -109,12 +110,12 @@ describe('artifact finalize required populated upgrade', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
-  it('applies 000072 over populated placeholder and finalized rows', async () => {
+  it('migrates populated artifact rows through the current schema head', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000072__artifact_finalize_required');
+    expect(schema.stdout).toContain(SCHEMA_HEAD);
     const placeholders = await composeQuery(
       `SELECT count(*)::int AS n FROM core.artifacts a
         LEFT JOIN core.artifact_uploads u

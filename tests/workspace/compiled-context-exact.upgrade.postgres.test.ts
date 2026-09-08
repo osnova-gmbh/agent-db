@@ -30,6 +30,7 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_ws5_compiled_context_exact_upgrade_net',
 };
 const TARGET_PRE = '000072__artifact_finalize_required';
+const SCHEMA_HEAD = '000078__context_event_producers';
 const LEGACY_SNAPSHOT = '88888888-8888-4888-8888-888888888888';
 const LEGACY_MANIFEST = '99999999-9999-4999-8999-999999999999';
 const LEGACY_ITEM = 'aaaa0000-0000-4000-8000-000000000001';
@@ -115,12 +116,12 @@ describe('compiled context exact populated upgrade', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
-  it('applies 000073 over legacy hash-only snapshots', async () => {
+  it('migrates populated context snapshots through the current schema head', async () => {
     const schema = await composeQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000073__compiled_context_exact');
+    expect(schema.stdout).toContain(SCHEMA_HEAD);
     const legacy = await composeQuery(
       `SELECT rendered_artifact_id::text AS artifact_id, token_count::text AS token_count
          FROM core.compiled_context_snapshots
