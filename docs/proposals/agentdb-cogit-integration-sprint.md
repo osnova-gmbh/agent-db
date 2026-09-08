@@ -1,6 +1,11 @@
 # Proposal: AgentDb–Cogit coordination integration sprint
 
-Status: proposed
+Status: completed as the planning and authority source on 2026-09-08
+
+Active implementation tracking moved to
+`docs/proposals/agentdb-cogit-integration-remaining-work.md`. This status closes
+the planning document; it does not claim that every originally planned task is
+implemented.
 
 Target repositories:
 

@@ -18,6 +18,7 @@ import {
   startActionArtifactStack,
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startRestoredStack } from './backup-restore-helpers.ts';
 import { startMinioFixture } from './minio-fixture.ts';
 
@@ -41,9 +42,10 @@ describe('recovery freeze and backup restore', () => {
   }, 120_000);
 
   it('converges outbox failpoints to one dispatch and one live job', async () => {
+    const input = await prepareQueryInput(stack, { text: 'fp' }, 'm5-33-in');
     const query = await stack.post(
       '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: 'fp' } },
+      { installationId: stack.ids.installationA, input },
       stack.ada('m5-33'),
     );
     expect(query.status).toBe(202);
@@ -88,60 +90,83 @@ describe('recovery freeze and backup restore', () => {
   });
 
   it('blocks dispatch while frozen and restores work after safe unfreeze', async () => {
+    const frozenInput = await prepareQueryInput(stack, { text: 'frozen' }, 'm5-frozen-in');
+    const thawedInput = await prepareQueryInput(stack, { text: 'thawed' }, 'm5-thawed-in');
     process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
-    await stack.applyRecoveryStartup();
-    const ready = await stack.get('/ready', stack.ada('m5-ready'));
-    expect(ready.body['dispatchFrozen']).toBe(true);
-    const blocked = await stack.post(
-      '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: 'frozen' } },
-      stack.ada('m5-frozen-q'),
-    );
-    expect(blocked.status).toBe(503);
-    const dispatch = await stack.ownerQuery(
-      `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at DESC LIMIT 1`,
-    );
-    const dispatchId = String(dispatch.rows[0]?.['dispatch_id'] ?? '');
-    expect(dispatchId.length).toBeGreaterThan(0);
-    const claim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId },
-      stack.worker('worker-1', 'm5-frozen-c'),
-    );
-    expect([401, 503]).toContain(claim.status);
-    await stack.ownerQuery(
-      `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
-       SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
-         FROM core.outbox_messages
-        WHERE lifecycle = 'published'
-       ON CONFLICT DO NOTHING`,
-    );
-    await stack.ownerQuery(
-      `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
-       SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
-       ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
-    );
-    const unfreeze = await stack.post(
-      '/v1/admin/recovery/unfreeze',
-      {},
-      platformHeaders('m5-unfreeze'),
-    );
-    expect(unfreeze.status).toBe(200);
-    expect(unfreeze.body['mode']).toBe('active');
-    delete process.env['AGENTDB_RECOVERY_MODE'];
-    const thawed = await stack.post(
-      '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: 'thawed' } },
-      stack.ada('m5-thawed-q'),
-    );
-    expect(thawed.status).toBe(202);
+    try {
+      await stack.applyRecoveryStartup();
+      const ready = await stack.get('/ready', stack.ada('m5-ready'));
+      expect(ready.body['dispatchFrozen']).toBe(true);
+      const blocked = await stack.post(
+        '/v1/queries',
+        { installationId: stack.ids.installationA, input: frozenInput },
+        stack.ada('m5-frozen-q'),
+      );
+      expect(blocked.status).toBe(503);
+      const dispatch = await stack.ownerQuery(
+        `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at DESC LIMIT 1`,
+      );
+      const dispatchId = String(dispatch.rows[0]?.['dispatch_id'] ?? '');
+      expect(dispatchId.length).toBeGreaterThan(0);
+      const claim = await stack.post(
+        '/v1/worker/claims',
+        { dispatchId },
+        stack.worker('worker-1', 'm5-frozen-c'),
+      );
+      expect([401, 503]).toContain(claim.status);
+      await stack.ownerQuery(
+        `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
+         SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
+           FROM core.outbox_messages
+          WHERE lifecycle = 'published'
+         ON CONFLICT DO NOTHING`,
+      );
+      await stack.ownerQuery(
+        `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
+         SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
+         ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
+      );
+      const unfreeze = await stack.post(
+        '/v1/admin/recovery/unfreeze',
+        {},
+        platformHeaders('m5-unfreeze'),
+      );
+      expect(unfreeze.status).toBe(200);
+      expect(unfreeze.body['mode']).toBe('active');
+      const thawed = await stack.post(
+        '/v1/queries',
+        { installationId: stack.ids.installationA, input: thawedInput },
+        stack.ada('m5-thawed-q'),
+      );
+      expect(thawed.status).toBe(202);
+    } finally {
+      delete process.env['AGENTDB_RECOVERY_MODE'];
+      await stack.ownerQuery(
+        `UPDATE core.recovery_state SET mode = 'active', updated_at = core.now() WHERE state_key = 'singleton'`,
+      );
+    }
   });
 
   it('restores an isolated dump while frozen, then unfreezes', async () => {
+    const restoreProofInput = await prepareQueryInput(
+      stack,
+      { text: 'restore-proof' },
+      'm5-restore-query-in',
+    );
+    const postRestoreInput = await prepareQueryInput(
+      stack,
+      { text: 'post-restore' },
+      'm5-restore-thawed-in',
+    );
+    const stillFrozenInput = await prepareQueryInput(
+      stack,
+      { text: 'still-frozen' },
+      'm5-restore-blocked-in',
+    );
     delete process.env['AGENTDB_RECOVERY_MODE'];
     await stack.post(
       '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: 'restore-proof' } },
+      { installationId: stack.ids.installationA, input: restoreProofInput },
       stack.ada('m5-restore-query'),
     );
     await stack.publishPending();
@@ -249,45 +274,48 @@ describe('recovery freeze and backup restore', () => {
         ).toBeGreaterThan(0);
 
         process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
-        const ready = await restored.get('/ready', restored.ada('m5-restore-ready'));
-        expect(ready.body['dispatchFrozen']).toBe(true);
-        const blocked = await restored.post(
-          '/v1/queries',
-          { installationId: stack.ids.installationA, input: { text: 'still-frozen' } },
-          restored.ada('m5-restore-blocked'),
-        );
-        expect(blocked.status).toBe(503);
-        await restored.ownerQuery(
-          `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
-           SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
-             FROM core.outbox_messages
-            WHERE lifecycle = 'published'
-           ON CONFLICT DO NOTHING`,
-        );
-        await restored.ownerQuery(
-          `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
-           SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
-           ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
-        );
-        const unfreeze = await restored.post(
-          '/v1/admin/recovery/unfreeze',
-          {},
-          platformHeaders('m5-restore-unfreeze'),
-        );
-        expect(unfreeze.status).toBe(200);
-        const thawed = await restored.post(
-          '/v1/queries',
-          { installationId: stack.ids.installationA, input: { text: 'post-restore' } },
-          restored.ada('m5-restore-thawed'),
-        );
-        expect(thawed.status).toBe(202);
-        const after = await captureCommitmentSnapshot((text, values) =>
-          restored.ownerQuery(text, values),
-        );
-        expect(Number(after['runs'] ?? 0)).toBeGreaterThan(Number(targetSnapshot['runs'] ?? 0));
-        expect(Number(after['dispatches'] ?? 0)).toBe(dispatchBefore + 1);
+        try {
+          const ready = await restored.get('/ready', restored.ada('m5-restore-ready'));
+          expect(ready.body['dispatchFrozen']).toBe(true);
+          const blocked = await restored.post(
+            '/v1/queries',
+            { installationId: stack.ids.installationA, input: stillFrozenInput },
+            restored.ada('m5-restore-blocked'),
+          );
+          expect(blocked.status).toBe(503);
+          await restored.ownerQuery(
+            `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
+             SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
+               FROM core.outbox_messages
+              WHERE lifecycle = 'published'
+             ON CONFLICT DO NOTHING`,
+          );
+          await restored.ownerQuery(
+            `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
+             SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
+             ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
+          );
+          const unfreeze = await restored.post(
+            '/v1/admin/recovery/unfreeze',
+            {},
+            platformHeaders('m5-restore-unfreeze'),
+          );
+          expect(unfreeze.status).toBe(200);
+          const thawed = await restored.post(
+            '/v1/queries',
+            { installationId: stack.ids.installationA, input: postRestoreInput },
+            restored.ada('m5-restore-thawed'),
+          );
+          expect(thawed.status).toBe(202);
+          const after = await captureCommitmentSnapshot((text, values) =>
+            restored.ownerQuery(text, values),
+          );
+          expect(Number(after['runs'] ?? 0)).toBeGreaterThan(Number(targetSnapshot['runs'] ?? 0));
+          expect(Number(after['dispatches'] ?? 0)).toBe(dispatchBefore + 1);
+        } finally {
+          delete process.env['AGENTDB_RECOVERY_MODE'];
+        }
       } finally {
-        delete process.env['AGENTDB_RECOVERY_MODE'];
         await restored.stop();
       }
     } finally {

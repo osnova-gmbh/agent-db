@@ -287,6 +287,16 @@ describe('bootstrap and queue install contracts', () => {
       '000066__attempt_credential_lookup',
       '000067__coordinator_scheduler_commands',
       '000068__scheduler_security_hardening',
+      '000069__event_multi_attribution',
+      '000070__signal_types',
+      '000071__case_intake_storage',
+      '000072__artifact_finalize_required',
+      '000073__compiled_context_exact',
+      '000074__work_lineage_settlement_kind',
+      '000075__claim_materialization',
+      '000076__case_task_event_producers',
+      '000077__worker_event_producers',
+      '000078__context_event_producers',
     ]);
   });
 

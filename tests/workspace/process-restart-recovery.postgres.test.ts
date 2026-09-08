@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareQueryInput, seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
 import {
   startActionArtifactStack,
   type ActionArtifactStack,
@@ -29,9 +30,10 @@ describe.sequential('process restart recovery', () => {
     const nonce = randomUUID();
     const evidenceSha = digest(`evidence:${key}:${nonce}`);
     const resultSha = digest(`result:${key}:${nonce}`);
+    const input = await prepareQueryInput(stack, { text: `${key}:${nonce}` }, `m5-q-${key}`);
     const query = await stack.post(
       '/v1/queries',
-      { installationId: stack.ids.installationA, input: { text: `${key}:${nonce}` } },
+      { installationId: stack.ids.installationA, input },
       stack.ada(`m5-q-${key}-${nonce}`),
     );
     expect(query.status, JSON.stringify(query.body)).toBe(202);
@@ -60,6 +62,11 @@ describe.sequential('process restart recovery', () => {
     );
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     const executionId = String(started.body['executionId']);
+    await seedFinalizedArtifact(stack.ownerQuery, stack.ids.tenantA, {
+      sha256: evidenceSha,
+      byteLength: 32,
+      mediaType: 'application/octet-stream',
+    });
     const evidence = await stack.post(
       `/v1/worker/executions/${executionId}/evidence`,
       { generation, sha256: evidenceSha },
@@ -72,6 +79,11 @@ describe.sequential('process restart recovery', () => {
       stack.workerAttempt(attemptToken, `m5-fn-${key}-${nonce}`),
     );
     expect(finished.status, JSON.stringify(finished.body)).toBe(200);
+    await seedFinalizedArtifact(stack.ownerQuery, stack.ids.tenantA, {
+      sha256: resultSha,
+      byteLength: 32,
+      mediaType: 'application/json',
+    });
     const complete = await stack.post(
       `/v1/worker/attempts/${attemptId}/complete`,
       { generation, resultSha256: resultSha },

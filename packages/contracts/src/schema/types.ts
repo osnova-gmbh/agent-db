@@ -17,6 +17,12 @@ export type JsonSchema = {
   properties?: Record<string, JsonSchema>;
   required?: string[];
   additionalProperties?: boolean | JsonSchema;
+  propertyNames?: JsonSchema;
+  not?: JsonSchema;
+  if?: JsonSchema;
+  then?: JsonSchema;
+  allOf?: JsonSchema[];
+  anyOf?: JsonSchema[];
   $ref?: string;
   description?: string;
   nullable?: boolean;

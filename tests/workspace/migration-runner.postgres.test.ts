@@ -164,6 +164,16 @@ describe('core migration runner', () => {
         '000066__attempt_credential_lookup',
         '000067__coordinator_scheduler_commands',
         '000068__scheduler_security_hardening',
+        '000069__event_multi_attribution',
+        '000070__signal_types',
+        '000071__case_intake_storage',
+        '000072__artifact_finalize_required',
+        '000073__compiled_context_exact',
+        '000074__work_lineage_settlement_kind',
+        '000075__claim_materialization',
+        '000076__case_task_event_producers',
+        '000077__worker_event_producers',
+        '000078__context_event_producers',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -182,10 +192,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=55a810cffaab680e32b439d125a48e4dd22ba78e52681e1b29faf5a15f7d4fbd',
+        'openapi=b2691df4f57eaeb909c5b7721b3c86d466a056b24133c4e6a818b907404752a8',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000068__scheduler_security_hardening',
+        'schema=000078__context_event_producers',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

@@ -7927,9 +7927,24 @@
                 "minLength": 64,
                 "maxLength": 64
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "text"
+                ]
+              },
+              {
+                "required": [
+                  "sha256"
+                ]
+              }
+            ]
           }
-        }
+        },
+        "required": [
+          "input"
+        ]
       },
       "ActionResource": {
         "type": "object",
@@ -8320,6 +8335,39 @@
           },
           "alive": {
             "type": "boolean"
+          },
+          "settlementKind": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "superseded",
+              "continued"
+            ]
+          },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "resultArtifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           }
         },
         "required": [
@@ -8460,10 +8508,620 @@
           "format"
         ]
       },
+      "ClaimContextDelivery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/ClaimContextManifest"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/ClaimContextSnapshot"
+          }
+        },
+        "required": [
+          "manifest",
+          "snapshot"
+        ]
+      },
+      "ClaimContextManifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "manifestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "maxClassification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          },
+          "classificationRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "minLength": 36,
+                  "maxLength": 36
+                },
+                "itemVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "authorityClass": {
+                  "type": "string",
+                  "enum": [
+                    "typed_state",
+                    "command_guards",
+                    "user_request",
+                    "evidence",
+                    "preferences",
+                    "summaries"
+                  ]
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "itemId",
+                "itemVersion",
+                "authorityClass",
+                "position"
+              ]
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "manifestId",
+          "maxClassification",
+          "classificationRegistryVersion",
+          "itemCount",
+          "byteLength",
+          "items"
+        ]
+      },
+      "ClaimContextSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          },
+          "classificationRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "snapshotId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "manifestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ClaimContextSnapshotProvenance"
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "inlineUtf8": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "inlineUtf8"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fetch": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifactId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "minLength": 36,
+                        "maxLength": 36
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$",
+                        "minLength": 64,
+                        "maxLength": 64
+                      },
+                      "byteLength": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "mediaType": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "classification": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "internal",
+                          "confidential",
+                          "restricted"
+                        ]
+                      },
+                      "classificationRegistryVersion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "operationId": {
+                        "type": "string",
+                        "const": "getClaimArtifactContent"
+                      },
+                      "authorization": {
+                        "type": "string",
+                        "const": "attempt"
+                      },
+                      "pathTemplate": {
+                        "type": "string",
+                        "const": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content"
+                      }
+                    },
+                    "required": [
+                      "artifactId",
+                      "sha256",
+                      "byteLength",
+                      "mediaType",
+                      "classification",
+                      "classificationRegistryVersion",
+                      "operationId",
+                      "authorization",
+                      "pathTemplate"
+                    ]
+                  }
+                },
+                "required": [
+                  "fetch"
+                ]
+              }
+            ]
+          },
+          "itemVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "minLength": 36,
+                  "maxLength": 36
+                },
+                "itemVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "authorityClass": {
+                  "type": "string",
+                  "enum": [
+                    "typed_state",
+                    "command_guards",
+                    "user_request",
+                    "evidence",
+                    "preferences",
+                    "summaries"
+                  ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "minLength": 64,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "itemId",
+                "itemVersion",
+                "authorityClass",
+                "sha256"
+              ]
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "artifactId",
+          "sha256",
+          "byteLength",
+          "mediaType",
+          "classification",
+          "classificationRegistryVersion",
+          "snapshotId",
+          "manifestId",
+          "provenance",
+          "delivery",
+          "itemVersions"
+        ]
+      },
+      "ClaimContextSnapshotProvenance": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "compilerVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "configurationDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "redactionPolicyVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "tokenizerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "compilerVersion",
+          "configurationDigest",
+          "redactionPolicyVersion"
+        ]
+      },
+      "ClaimImmutableRoute": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deploymentId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "poolId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "agentPrincipalId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "executableSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "installationId",
+          "definitionId",
+          "versionId",
+          "deploymentId",
+          "poolId",
+          "agentPrincipalId",
+          "executableSha256",
+          "manifestSha256"
+        ]
+      },
+      "ClaimInputCommitment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          },
+          "classificationRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "inlineUtf8": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "inlineUtf8"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fetch": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifactId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "minLength": 36,
+                        "maxLength": 36
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$",
+                        "minLength": 64,
+                        "maxLength": 64
+                      },
+                      "byteLength": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "mediaType": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "classification": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "internal",
+                          "confidential",
+                          "restricted"
+                        ]
+                      },
+                      "classificationRegistryVersion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "operationId": {
+                        "type": "string",
+                        "const": "getClaimArtifactContent"
+                      },
+                      "authorization": {
+                        "type": "string",
+                        "const": "attempt"
+                      },
+                      "pathTemplate": {
+                        "type": "string",
+                        "const": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content"
+                      }
+                    },
+                    "required": [
+                      "artifactId",
+                      "sha256",
+                      "byteLength",
+                      "mediaType",
+                      "classification",
+                      "classificationRegistryVersion",
+                      "operationId",
+                      "authorization",
+                      "pathTemplate"
+                    ]
+                  }
+                },
+                "required": [
+                  "fetch"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "artifactId",
+          "sha256",
+          "byteLength",
+          "mediaType",
+          "classification",
+          "classificationRegistryVersion",
+          "delivery"
+        ]
+      },
+      "ClaimReleaseCompatibility": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "productVersion": {
+            "type": "string",
+            "const": "0.1.0"
+          },
+          "apiVersion": {
+            "type": "string",
+            "const": "0.1.0"
+          },
+          "schemaSurface": {
+            "type": "string",
+            "const": "000078__context_event_producers"
+          },
+          "queueSurface": {
+            "type": "string",
+            "const": "12.27.0/37"
+          },
+          "sdkSurface": {
+            "type": "string",
+            "const": "1/0.1.0"
+          },
+          "claimPayloadVersion": {
+            "type": "integer",
+            "const": 1
+          }
+        },
+        "required": [
+          "productVersion",
+          "apiVersion",
+          "schemaSurface",
+          "queueSurface",
+          "sdkSurface",
+          "claimPayloadVersion"
+        ]
+      },
       "ClaimResource": {
         "type": "object",
         "additionalProperties": true,
         "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "agentdb.claim-resource.v1"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "tenantDerived": {
+            "type": "boolean",
+            "const": true
+          },
+          "workItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "attemptId": {
             "type": "string",
             "format": "uuid",
@@ -8480,28 +9138,380 @@
             "maxLength": 64,
             "pattern": "^[0-9a-f]{64}$"
           },
-          "dispatchId": {
+          "leaseExpiresAt": {
             "type": "string",
-            "format": "uuid",
-            "minLength": 36,
-            "maxLength": 36
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+            "minLength": 20,
+            "maxLength": 40
+          },
+          "route": {
+            "$ref": "#/components/schemas/ClaimImmutableRoute"
+          },
+          "parentShape": {
+            "type": "string",
+            "enum": [
+              "run",
+              "task",
+              "run_plus_task"
+            ]
+          },
+          "parents": {
+            "$ref": "#/components/schemas/ClaimWorkParents"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ClaimInputCommitment"
+          },
+          "context": {
+            "$ref": "#/components/schemas/ClaimContextDelivery"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/ClaimResumeState"
+          },
+          "release": {
+            "$ref": "#/components/schemas/ClaimReleaseCompatibility"
           },
           "runId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
-          },
-          "tenantDerived": {
-            "type": "boolean"
           }
         },
         "required": [
+          "contractVersion",
+          "tenantId",
+          "tenantDerived",
+          "workItemId",
+          "dispatchId",
           "attemptId",
           "generation",
           "token",
-          "dispatchId",
-          "runId"
+          "leaseExpiresAt",
+          "route",
+          "parentShape",
+          "parents",
+          "input",
+          "context",
+          "release"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "parentShape": {
+                  "enum": [
+                    "run",
+                    "run_plus_task"
+                  ]
+                }
+              },
+              "required": [
+                "parentShape"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "required": [
+                "runId"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "parentShape": {
+                  "const": "task"
+                }
+              },
+              "required": [
+                "parentShape"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "runId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ClaimResumeState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "byteLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ]
+          },
+          "classificationRegistryVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "checkpointFormat": {
+            "type": "string",
+            "enum": [
+              "agentdb.checkpoint.v1",
+              "agentdb.checkpoint.v2"
+            ]
+          },
+          "priorExecutionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "inlineUtf8": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "inlineUtf8"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fetch": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifactId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "minLength": 36,
+                        "maxLength": 36
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$",
+                        "minLength": 64,
+                        "maxLength": 64
+                      },
+                      "byteLength": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "mediaType": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "classification": {
+                        "type": "string",
+                        "enum": [
+                          "public",
+                          "internal",
+                          "confidential",
+                          "restricted"
+                        ]
+                      },
+                      "classificationRegistryVersion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "operationId": {
+                        "type": "string",
+                        "const": "getClaimArtifactContent"
+                      },
+                      "authorization": {
+                        "type": "string",
+                        "const": "attempt"
+                      },
+                      "pathTemplate": {
+                        "type": "string",
+                        "const": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content"
+                      }
+                    },
+                    "required": [
+                      "artifactId",
+                      "sha256",
+                      "byteLength",
+                      "mediaType",
+                      "classification",
+                      "classificationRegistryVersion",
+                      "operationId",
+                      "authorization",
+                      "pathTemplate"
+                    ]
+                  }
+                },
+                "required": [
+                  "fetch"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "artifactId",
+          "sha256",
+          "byteLength",
+          "mediaType",
+          "classification",
+          "classificationRegistryVersion",
+          "checkpointId",
+          "checkpointFormat",
+          "priorExecutionId",
+          "delivery"
+        ]
+      },
+      "ClaimWorkParents": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "parentShape": {
+                "type": "string",
+                "const": "run"
+              },
+              "runId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "intakeId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              }
+            },
+            "required": [
+              "parentShape",
+              "runId",
+              "intakeId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "parentShape": {
+                "type": "string",
+                "const": "run"
+              },
+              "runId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              }
+            },
+            "required": [
+              "parentShape",
+              "runId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "parentShape": {
+                "type": "string",
+                "const": "task"
+              },
+              "caseId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "taskId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              }
+            },
+            "required": [
+              "parentShape",
+              "caseId",
+              "taskId"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "parentShape": {
+                "type": "string",
+                "const": "run_plus_task"
+              },
+              "runId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "caseId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "taskId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              }
+            },
+            "required": [
+              "parentShape",
+              "runId",
+              "caseId",
+              "taskId"
+            ]
+          }
         ]
       },
       "ClaimWorkRequest": {
@@ -9992,7 +11002,7 @@
             "type": "string",
             "enum": [
               "run",
-              "case_task"
+              "run_plus_task"
             ]
           },
           "workItemId": {
@@ -10002,6 +11012,12 @@
             "maxLength": 36
           },
           "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "rootWorkItemId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
@@ -10037,7 +11053,8 @@
         "required": [
           "runId",
           "status",
-          "version"
+          "version",
+          "rootWorkItemId"
         ]
       },
       "ReadyResponse": {
@@ -10159,6 +11176,18 @@
               "task"
             ]
           },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "supersedesWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "manifestId": {
             "type": "string",
             "format": "uuid",
@@ -10183,7 +11212,9 @@
           "workItemId",
           "dispatchId",
           "checkpointId",
-          "parentShape"
+          "parentShape",
+          "rootWorkItemId",
+          "supersedesWorkItemId"
         ]
       },
       "RunGrantResource": {
@@ -10551,7 +11582,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000068__scheduler_security_hardening"
+            "const": "000078__context_event_producers"
           },
           "api": {
             "type": "string",

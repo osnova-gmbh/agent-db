@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
 describe('waits, resume, and replacement', () => {
@@ -25,11 +26,8 @@ describe('waits, resume, and replacement', () => {
       stack.ada('m3-22-task'),
     );
     const taskId = String(task.body['taskId']);
-    const query = await stack.post(
-      '/v1/queries',
-      { caseId, taskId, input: { text: 'start' } },
-      stack.ada('m3-22-q'),
-    );
+    const input = await prepareQueryInput(stack, { text: 'start' }, 'm3-22-q-in');
+    const query = await stack.post('/v1/queries', { caseId, taskId, input }, stack.ada('m3-22-q'));
     expect(query.status).toBe(202);
     expect(query.body['parentShape']).toBe('run_plus_task');
     const work = await stack.ownerQuery(

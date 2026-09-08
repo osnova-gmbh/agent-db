@@ -10,6 +10,7 @@
 .factory-tmp/
 .factory-plan.md
 .tmp-factory/
+.shadow-clientgen/
 node_modules/
 dist/
 *.tsbuildinfo

@@ -17,6 +17,7 @@
     "test:all": "pnpm build && vitest run",
     "test:unit": "node scripts/suite-failure-fixture.mjs unit && pnpm build && vitest run --project unit",
     "generate:contracts": "node scripts/generate-contracts.mjs",
+    "generate:shadow-clients": "node scripts/generate-shadow-clients.mjs",
     "check:generated-contracts": "node scripts/check-generated-contracts.mjs",
     "test:contract": "node scripts/suite-failure-fixture.mjs contract && pnpm build && pnpm check:generated-contracts && vitest run --project contract",
     "test:architecture": "node scripts/suite-failure-fixture.mjs architecture && pnpm check:exports && pnpm check:dependencies && pnpm check:source-boundaries && pnpm check:architecture-fixtures && tsc -p tests/architecture/tsconfig.json --pretty false && vitest run --project architecture",
@@ -59,6 +60,7 @@
     "eslint": "9.39.1",
     "playwright": "^1.62.1",
     "prettier": "3.6.2",
+    "swagger-typescript-api": "13.2.15",
     "typescript": "5.8.3",
     "typescript-eslint": "8.44.0",
     "vitest": "4.1.11"

@@ -17,6 +17,10 @@ Read these sources in order:
    below.
 3. `docs/normative/agent.db -- full spec.md` adjudicates product meaning only
    when the active build specification is silent.
+4. The accepted `docs/proposals/agentdb-cogit-integration-sprint.md` execution
+   plan covers Cogit coordination integration scope admitted in build
+   specification §1.2. It supplements this sprint; it does not replace Sprint
+   014 deliverables or reopen Sprint 001.
 
 This is the complete Sprint 014 project document. Do not expand it into a task
 tree, issue factory, scheduler manifest, or duplicate roadmap. Implementation
@@ -26,6 +30,11 @@ vertical delivery slices in this document.
 Sprint 014 does not reopen the archived Sprint 001 execution graph and does not
 replace Sprint 013's historical records.
 
+Admitted Cogit integration scope in build specification §1.2 is implemented
+through the accepted proposal after Sprint 014 prerequisites pass. Sprint 014
+owns production composition, authentication, object storage, coordinator
+scheduling, observability, restore, and release reproducibility only.
+
 ## 2. Problem statement
 
 AgentDb has a substantial database implementation but is not yet a usable
@@ -34,7 +43,8 @@ standalone service.
 The current repository includes:
 
 - a PostgreSQL 17 image and protected `core` schema;
-- a migration head of `000064__m5_schema_version`, with reserved sparse slots;
+- a migration head of `000068__scheduler_security_hardening`, with reserved
+  sparse slots;
 - tenant isolation, forced RLS, role separation, idempotency, immutable events,
   fenced attempts, outbox delivery, cases, waits, artifacts, context, actions,
   and recovery-freeze commands;
@@ -101,7 +111,9 @@ Sprint 014 must deliver all of the following:
 - Workers use the HTTP API and never receive protected PostgreSQL credentials.
 - The six compatibility surfaces remain product, schema, API, queue, OpenAPI,
   and SDK.
-- Deferred features in build specification section 20 remain absent.
+- Deferred features in build specification §20 remain absent; admitted Cogit
+  integration scope in §1.2 is implemented only through the accepted proposal
+  and does not duplicate Sprint 014 ownership.
 
 ### 4.2 Operational naming
 
@@ -388,7 +400,12 @@ Sprint 014 does not implement:
 - agent-proposed schema changes or dynamic schema judges;
 - optional domain modules, analytics, vector search, billing, or marketplace
   features;
-- legacy Cogit migration or dual-write cutover;
+- legacy Cogit migration, dual-write cutover, or provisional `QueueItem`
+  compatibility projections;
+- case intake, normalized signals, model/tool trace evidence, complete claim
+  context, or Cogit runtime integration (owned by build specification §1.2
+  and the accepted Cogit integration proposal after Sprint 014 prerequisites
+  pass);
 - the Sprint 001 ticket corpus, Factory scheduler, or issue-repair workflow.
 
 ## 7. Delivery sequence

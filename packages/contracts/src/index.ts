@@ -54,6 +54,120 @@ export {
   type TransitionTaskRequest,
 } from './cases.js';
 export {
+  CASE_TYPE_CONTRACT_VERSION,
+  CASE_TYPE_LIMITS,
+  type CaseBoundedStateInput,
+  type CaseBoundedStateValue,
+  type CaseClassificationCommitment,
+  type CaseCompletionPolicyRef,
+  type CaseLifecycle,
+  type CaseLifecyclePolicyRef,
+  type CaseLinkedObjectsInput,
+  type CaseObjectGraphInput,
+  type CaseObjectGraphMembershipInput,
+  type CaseRelationshipConstraint,
+  type CaseRetentionCommitment,
+  type CaseTypeVersionInput,
+  type ObjectCaseParticipationInput,
+} from './case-type-types.js';
+export {
+  assertDistinctGraphEndpoints,
+  parseCaseBoundedStateInput,
+  parseCaseClassificationCommitment,
+  parseCaseCompletionPolicyRef,
+  parseCaseLifecyclePolicyRef,
+  parseCaseLinkedObjectsInput,
+  parseCaseObjectGraphInput,
+  parseCaseObjectGraphMembershipInput,
+  parseCaseRelationshipConstraint,
+  parseCaseRetentionCommitment,
+  parseCaseTypeVersionInput,
+  parseObjectCaseParticipationInput,
+} from './case-type-parse.js';
+export {
+  OBJECT_TYPE_KEY,
+  OBJECT_TYPE_KEY_MAX_LENGTH,
+  OBJECT_TYPE_KEY_MIN_LENGTH,
+  OBJECT_TYPE_KEY_PATTERN,
+  assertObjectTypeKey,
+  parseObjectTypeKeyField,
+  parseObjectTypeKeyList,
+} from './type-key.js';
+export {
+  GRAPH_REACHABILITY_GRANTS_AUTHORITY,
+  RELATIONSHIP_TYPE_CONTRACT_VERSION,
+  RELATIONSHIP_TYPE_LIMITS,
+  authorityFromGraphReachability,
+  validateRelationshipAuthoritySemantics,
+  type ObjectRelationshipGraphInput,
+  type ObjectRelationshipLinkInput,
+  type ObjectRelationshipTypeVersionInput,
+  type RelationshipAuthorityClass,
+  type RelationshipCardinality,
+  type RelationshipTemporalBehavior,
+} from './relationship-types.js';
+export {
+  assertRelationshipGraphHasNoSelfLoops,
+  parseObjectRelationshipGraphInput,
+  parseObjectRelationshipLinkInput,
+  parseObjectRelationshipTypeVersionInput,
+} from './relationship-parse.js';
+export {
+  SIGNAL_TYPE_CONTRACT_VERSION,
+  SIGNAL_TYPE_LIMITS,
+  SIGNALS_GRANT_AUTHORITY,
+  SIGNALS_REPLACE_EVENTS,
+  signalProjectionReplacesEvents,
+  signalRoutingGrantsAuthority,
+  type SignalCompatibilityMode,
+  type SignalRecoverability,
+  type SignalSchemaRef,
+  type SignalSeverity,
+  type SignalTypeCompatibility,
+  type SignalTypeVersionInput,
+} from './signal-type-types.js';
+export {
+  SIGNAL_TYPE_KEY,
+  SIGNAL_TYPE_KEY_MAX_LENGTH,
+  SIGNAL_TYPE_KEY_MIN_LENGTH,
+  SIGNAL_TYPE_KEY_PATTERN,
+  assertSignalTypeKey,
+  parseSignalTypeKey,
+  parseSignalTypeKeyField,
+} from './signal-key.js';
+export {
+  NORMALIZED_CODE,
+  NORMALIZED_CODE_MAX_LENGTH,
+  NORMALIZED_CODE_PATTERN,
+  parseNormalizedCode,
+  parseNormalizedCodeField,
+} from './normalized-code.js';
+export { assertSignalTypeCompatibility } from './signal-type-compat.js';
+export { parseSignalTypeVersionInput } from './signal-type-parse.js';
+export {
+  SIGNAL_INSTANCE_CONTRACT_VERSION,
+  SIGNAL_INSTANCE_LIMITS,
+  type NormalizedSignalInstanceInput,
+  type SignalBoundedDetailsValue,
+  type SignalProvenanceCommitments,
+  type SignalRelatedObjectRef,
+  type SignalScopeRefs,
+  type SignalSourceEvidenceRef,
+  type SignalStatus,
+} from './signal-instance-types.js';
+export {
+  parseNormalizedSignalInstanceInput,
+  parseSignalSourceEvidenceRef,
+} from './signal-instance-parse.js';
+export {
+  COMPILED_CONTEXT_EXACT_CONTRACT_VERSION,
+  COMPILED_CONTEXT_EXACT_LIMITS,
+  type CompiledContextExactRecordInput,
+  type CompiledContextPolicyBindingVersion,
+  type CompiledContextRedactionResult,
+} from './compiled-context-exact-types.js';
+export { parseCompiledContextExactRecordInput } from './compiled-context-exact-parse.js';
+export {
   parseAcceptQueryRequest,
   parseCancelRunRequest,
   parseClaimWorkRequest,
@@ -71,6 +185,38 @@ export {
   type GrantRunAccessRequest,
   type WorkerAttemptRequest,
 } from './query-run.js';
+export {
+  CLAIM_RESOURCE_CONTRACT_VERSION,
+  CLAIM_RESOURCE_LIMITS,
+  CLAIM_FETCH_OPERATION_ID,
+  CLAIM_FETCH_AUTHORIZATION,
+  CLAIM_FETCH_PATH_TEMPLATE,
+  FORBIDDEN_CLAIM_QUEUE_FIELDS,
+  type ClaimArtifactCommitment,
+  type ClaimAuthorizedFetchRef,
+  type ClaimContextDelivery,
+  type ClaimDeliverableContent,
+  type ClaimDeliverableFetch,
+  type ClaimDeliverableInline,
+  type ClaimExactCommitment,
+  type ClaimImmutableRoute,
+  type ClaimInputCommitment,
+  type ClaimParentShape,
+  type ClaimReleaseCompatibility,
+  type ClaimResource,
+  type ClaimResumeState,
+  type ClaimWorkParents,
+} from './claim-resource-types.js';
+export {
+  parseClaimArtifactCommitment,
+  parseClaimAuthorizedFetchRef,
+  parseClaimContextDelivery,
+  parseClaimDeliverableContent,
+  parseClaimExactCommitment,
+  parseClaimImmutableRoute,
+  parseClaimResource,
+  parseClaimWorkParents,
+} from './claim-resource-parse.js';
 export {
   parseAllocateArtifactUploadRequest,
   parseCreateContextItemRequest,
@@ -117,13 +263,40 @@ export {
 export {
   CONTRACT_SCHEMA_REGISTRY,
   collectCatalogSchemaNames,
+  expandCatalogSchemaNames,
   getContractSchema,
   listContractSchemaNames,
+  EVENT_ENVELOPE_LIMITS,
+  EVENT_ENVELOPE_VERSION,
+  EVENT_OBJECT_LINK_ROLE_PATTERN,
+  EVENT_PAYLOAD_PROPERTY_NAMES,
+  EVENT_TYPE_KEY_PATTERN,
+  RFC3339_UTC_TIMESTAMP,
+  EXACT_UNPADDED_STRING_PATTERN,
   type CatalogSchemaName,
   type ContractSchemaName,
   type ContractSchemaRegistry,
   type JsonSchema,
 } from './schema/index.js';
+export {
+  CAMEL_CASE_PAYLOAD_KEY,
+  FORBIDDEN_EVENT_PAYLOAD_KEYS,
+  collectEventObjectIds,
+  collectEventStreamKeys,
+  eventEnvelopeToRecord,
+  forbiddenPayloadKeyPattern,
+  isForbiddenPayloadKey,
+  normalizePayloadKey,
+  parseEventEnvelopeInput,
+  payloadUtf8ByteLength,
+  type EventClassificationCommitment,
+  type EventEnvelopeInput,
+  type EventObjectLink,
+  type EventPayloadArtifactRef,
+  type EventRetentionCommitment,
+  type EventStreamMembership,
+  type ForbiddenEventPayloadKey,
+} from './event-envelope.js';
 export interface ArtifactDescriptor {
   handle: string;
   sha256: string;
@@ -131,3 +304,4 @@ export interface ArtifactDescriptor {
   mediaType: string;
   classification: string;
 }
+export { VERSION_INT_MAX } from './event-parse-primitives.js';

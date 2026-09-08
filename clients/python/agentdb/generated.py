@@ -44,10 +44,10 @@ class AgentDbError(Exception):
 
 @dataclass(frozen=True)
 class AcceptQueryRequest:
+    input: dict[str, Any]
     installationId: str | None = None
     caseId: str | None = None
     taskId: str | None = None
-    input: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +125,11 @@ class AttemptResource:
     generation: int | None = None
     lifecycle: 'active' | 'completed' | 'failed' | 'parked' | None = None
     alive: bool | None = None
+    settlementKind: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued' | None = None
+    rootWorkItemId: str | None = None
+    runId: str | None = None
+    resultArtifactId: str | None = None
+    jobId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -160,14 +165,114 @@ class CheckpointResource:
 
 
 @dataclass(frozen=True)
+class ClaimContextDelivery:
+    manifest: ClaimContextManifest
+    snapshot: ClaimContextSnapshot
+
+
+@dataclass(frozen=True)
+class ClaimContextManifest:
+    manifestId: str
+    maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classificationRegistryVersion: int
+    itemCount: int
+    byteLength: int
+    items: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class ClaimContextSnapshot:
+    artifactId: str
+    sha256: str
+    byteLength: int
+    mediaType: str
+    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classificationRegistryVersion: int
+    snapshotId: str
+    manifestId: str
+    provenance: ClaimContextSnapshotProvenance
+    delivery: dict[str, Any] | dict[str, Any]
+    itemVersions: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class ClaimContextSnapshotProvenance:
+    compilerVersion: int
+    configurationDigest: str
+    redactionPolicyVersion: int
+    modelId: str | None = None
+    tokenizerId: str | None = None
+
+
+@dataclass(frozen=True)
+class ClaimImmutableRoute:
+    installationId: str
+    definitionId: str
+    versionId: str
+    deploymentId: str
+    poolId: str
+    agentPrincipalId: str
+    executableSha256: str
+    manifestSha256: str
+
+
+@dataclass(frozen=True)
+class ClaimInputCommitment:
+    artifactId: str
+    sha256: str
+    byteLength: int
+    mediaType: str
+    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classificationRegistryVersion: int
+    delivery: dict[str, Any] | dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ClaimReleaseCompatibility:
+    productVersion: '0.1.0'
+    apiVersion: '0.1.0'
+    schemaSurface: '000078__context_event_producers'
+    queueSurface: '12.27.0/37'
+    sdkSurface: '1/0.1.0'
+    claimPayloadVersion: 1
+
+
+@dataclass(frozen=True)
 class ClaimResource:
+    contractVersion: 'agentdb.claim-resource.v1'
+    tenantId: str
+    tenantDerived: true
+    workItemId: str
+    dispatchId: str
     attemptId: str
     generation: int
     token: str
-    dispatchId: str
-    runId: str
-    tenantDerived: bool | None = None
+    leaseExpiresAt: str
+    route: ClaimImmutableRoute
+    parentShape: 'run' | 'task' | 'run_plus_task'
+    parents: ClaimWorkParents
+    input: ClaimInputCommitment
+    context: ClaimContextDelivery
+    release: ClaimReleaseCompatibility
+    resume: ClaimResumeState | None = None
+    runId: str | None = None
 
+
+@dataclass(frozen=True)
+class ClaimResumeState:
+    artifactId: str
+    sha256: str
+    byteLength: int
+    mediaType: str
+    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classificationRegistryVersion: int
+    checkpointId: str
+    checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'
+    priorExecutionId: str
+    delivery: dict[str, Any] | dict[str, Any]
+
+
+ClaimWorkParents = dict[str, Any] | dict[str, Any] | dict[str, Any] | dict[str, Any]
 
 @dataclass(frozen=True)
 class ClaimWorkRequest:
@@ -493,7 +598,8 @@ class QueryAccepted:
     runId: str
     status: 'queued'
     version: int
-    parentShape: 'run' | 'case_task' | None = None
+    rootWorkItemId: str
+    parentShape: 'run' | 'run_plus_task' | None = None
     workItemId: str | None = None
     dispatchId: str | None = None
     links: dict[str, Any] | None = None
@@ -530,6 +636,8 @@ class ResumedTaskResource:
     dispatchId: str
     checkpointId: str
     parentShape: 'task'
+    rootWorkItemId: str
+    supersedesWorkItemId: str
     manifestId: str | None = None
     snapshotId: str | None = None
     contextSha256: str | None = None
@@ -613,7 +721,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000068__scheduler_security_hardening'
+    schema: '000078__context_event_producers'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -662,7 +770,15 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CancelRunRequest': CancelRunRequest,
     'CaseResource': CaseResource,
     'CheckpointResource': CheckpointResource,
+    'ClaimContextDelivery': ClaimContextDelivery,
+    'ClaimContextManifest': ClaimContextManifest,
+    'ClaimContextSnapshot': ClaimContextSnapshot,
+    'ClaimContextSnapshotProvenance': ClaimContextSnapshotProvenance,
+    'ClaimImmutableRoute': ClaimImmutableRoute,
+    'ClaimInputCommitment': ClaimInputCommitment,
+    'ClaimReleaseCompatibility': ClaimReleaseCompatibility,
     'ClaimResource': ClaimResource,
+    'ClaimResumeState': ClaimResumeState,
     'ClaimWorkRequest': ClaimWorkRequest,
     'CompensateActionRequest': CompensateActionRequest,
     'CompleteAttemptRequest': CompleteAttemptRequest,

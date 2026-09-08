@@ -1,6 +1,14 @@
 import pg from 'pg';
+import { createHash } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
+import {
+  createApiTransfer,
+  createLocalArtifactStore,
+} from '../../packages/artifact-store/src/index.ts';
 import {
   ROLE_CANARY_ENV,
   databaseHardenStatements,
@@ -21,6 +29,10 @@ import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  seedWorkerSettlementArtifacts,
+  seedFinalizedArtifact,
+} from './artifact-finalize-required.helpers.ts';
 import {
   EVIDENCE_SHA,
   EXEC_SHA,
@@ -79,11 +91,7 @@ describe('publication, query, run, and worker claim', () => {
     password: CANARY,
     database: 'agentdb',
   });
-  const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(pool),
-    auth: createIntegrationTestAuthPorts(pool),
-    port: adminPort,
-  });
+  let server: ReturnType<typeof createAdminHttpServer>;
   const base = `http://127.0.0.1:${adminPort}`;
   const queue = adapters.createCoordinatorQueue();
   const coordinator = createCoordinator({
@@ -120,6 +128,14 @@ describe('publication, query, run, and worker claim', () => {
       password: CANARY,
     });
     for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+    server = createAdminHttpServer({
+      unitOfWork: createApiRequestUnitOfWork(pool),
+      auth: createIntegrationTestAuthPorts(pool),
+      port: adminPort,
+      artifacts: createApiTransfer(
+        await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-publication-runs-'))),
+      ),
+    });
     await server.listen();
     await seed();
   }, 240_000);
@@ -149,6 +165,16 @@ describe('publication, query, run, and worker claim', () => {
   }
   async function get(path: string, headers: Record<string, string>) {
     return httpJson(base, 'GET', path, {}, headers);
+  }
+
+  async function seedQueryInput(text: string, tenantId: string): Promise<{ sha256: string }> {
+    const sha256 = createHash('sha256').update(text, 'utf8').digest('hex');
+    await seedFinalizedArtifact(ownerQuery, tenantId, {
+      sha256,
+      byteLength: Buffer.byteLength(text),
+      mediaType: 'text/plain',
+    });
+    return { sha256 };
   }
 
   async function seed() {
@@ -264,34 +290,38 @@ describe('publication, query, run, and worker claim', () => {
       { tenantId: ids.tenantA, installationId: ids.installation, poolId: ids.pool },
       platformHeaders('m2-dep'),
     );
+    await seedWorkerSettlementArtifacts(ownerQuery, ids.tenantA);
   }
 
   it('accepts a query into run/grant/work/dispatch/outbox without attempt or execution', async () => {
     const noRoute = await post(
       '/v1/queries',
-      { input: { text: 'hello' } },
+      { input: { sha256: createHash('sha256').update('hello', 'utf8').digest('hex') } },
       tenantHeaders('https://idp.example', 'bev', ids.tenantB, 'm2-q-none'),
     );
     expect(noRoute.status).toBe(404);
     expect(noRoute.body['code']).toBe('route_not_found');
 
+    const summarizeInput = await seedQueryInput('summarize', ids.tenantA);
     const created = await post(
       '/v1/queries',
-      { input: { text: 'summarize' } },
+      { input: summarizeInput },
       tenantHeaders('https://idp.example', 'ada', ids.tenantA, 'm2-q1'),
     );
     expect(created.status).toBe(202);
     ids.run = String(created.body['runId']);
+    ids.summarizeInput = summarizeInput.sha256;
     const replay = await post(
       '/v1/queries',
-      { input: { text: 'summarize' } },
+      { input: { sha256: summarizeInput.sha256 } },
       tenantHeaders('https://idp.example', 'ada', ids.tenantA, 'm2-q1'),
     );
     expect(replay.status).toBe(202);
     expect(replay.body['runId']).toBe(ids.run);
+    const otherInput = await seedQueryInput('other', ids.tenantA);
     const conflict = await post(
       '/v1/queries',
-      { input: { text: 'other' } },
+      { input: otherInput },
       tenantHeaders('https://idp.example', 'ada', ids.tenantA, 'm2-q1'),
     );
     expect(conflict.status).toBe(409);
@@ -359,7 +389,7 @@ describe('publication, query, run, and worker claim', () => {
     expect((await get(`/v1/runs/${ids.run}/events`, ada)).status).toBe(404);
     const replay = await post(
       '/v1/queries',
-      { input: { text: 'summarize' } },
+      { input: { sha256: ids.summarizeInput } },
       tenantHeaders('https://idp.example', 'ada', ids.tenantA, 'm2-q1'),
     );
     expect(replay.status).toBe(202);
@@ -369,7 +399,7 @@ describe('publication, query, run, and worker claim', () => {
   it('claims once, rejects stale worker commands, and completes a result', async () => {
     const query = await post(
       '/v1/queries',
-      { input: { text: 'complete-me' } },
+      { input: await seedQueryInput('complete-me', ids.tenantA) },
       tenantHeaders('https://idp.example', 'ada', ids.tenantA, 'm2-q2'),
     );
     expect(query.status).toBe(202);

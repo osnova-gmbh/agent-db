@@ -1,0 +1,22 @@
+# Reference copy of Cogit OpenAPI Generator settings adapted for AgentDb shadow output.
+# Runtime generation writes a container-local config via scripts/shadow-clientgen/python-config.mjs.
+generatorName: python
+inputSpec: /tmp/openapi.json
+outputDir: /tmp/out
+additionalProperties:
+  packageName: agentdb_client
+  projectName: agentdb-client
+  packageVersion: 0.2.0.dev0
+  packageUrl: https://github.com/osnova-gmbh/agent-db
+  library: urllib3
+  hideGenerationTimestamp: 'true'
+  useOneOfDiscriminatorLookup: 'true'
+  generateSourceCodeOnly: 'false'
+  lazyImports: 'false'
+  setEnsureAsciiToFalse: 'true'
+  mapNumberTo: float
+globalProperties:
+  apiTests: 'false'
+  modelTests: 'false'
+  apiDocs: 'false'
+  modelDocs: 'false'

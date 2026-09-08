@@ -1,0 +1,233 @@
+import {
+  API_VERSION,
+  PRODUCT_VERSION,
+  QUEUE_SURFACE,
+  SCHEMA_SURFACE,
+  SDK_SURFACE,
+} from './catalog.js';
+import {
+  CLAIM_RESOURCE_CONTRACT_VERSION,
+  FORBIDDEN_CLAIM_QUEUE_FIELDS,
+  type ClaimImmutableRoute,
+  type ClaimParentShape,
+  type ClaimReleaseCompatibility,
+  type ClaimResource,
+  type ClaimResumeState,
+  type ClaimWorkParents,
+} from './claim-resource-types.js';
+import { parseClaimContextDelivery } from './claim-resource-parse-context.js';
+import {
+  parseClaimArtifactCommitment,
+  parseClaimDeliverableContent,
+  parseClaimExactCommitment,
+} from './claim-resource-parse-commitment.js';
+import {
+  asRecord,
+  assertExactKeys,
+  requirePositiveInt,
+  requireString,
+  requireUtcTimestamp,
+  requireUuid,
+  SHA256,
+} from './event-parse-primitives.js';
+import { requireExactEnum } from './signal-exact-string.js';
+
+export {
+  parseClaimArtifactCommitment,
+  parseClaimAuthorizedFetchRef,
+  parseClaimDeliverableContent,
+  parseClaimExactCommitment,
+} from './claim-resource-parse-commitment.js';
+export { parseClaimContextDelivery } from './claim-resource-parse-context.js';
+
+const PARENT_SHAPES = new Set<ClaimParentShape>(['run', 'task', 'run_plus_task']);
+const CHECKPOINT_FORMATS = new Set<ClaimResumeState['checkpointFormat']>([
+  'agentdb.checkpoint.v1',
+  'agentdb.checkpoint.v2',
+]);
+
+const FORBIDDEN_STORAGE_KEYS = ['handle', 'storageHandle', 'uploadUrl', 'downloadUrl'] as const;
+
+function requireSha256(record: Record<string, unknown>, key: string): string {
+  const value = requireString(record, key, 64);
+  if (!SHA256.test(value)) throw new Error('validation_failed');
+  return value.toLowerCase();
+}
+
+function rejectForbiddenStorage(record: Record<string, unknown>): void {
+  for (const key of FORBIDDEN_STORAGE_KEYS) {
+    if (key in record) throw new Error('validation_failed');
+  }
+}
+
+export function parseClaimImmutableRoute(value: unknown): ClaimImmutableRoute {
+  const record = asRecord(value);
+  assertExactKeys(record, [
+    'installationId',
+    'definitionId',
+    'versionId',
+    'deploymentId',
+    'poolId',
+    'agentPrincipalId',
+    'executableSha256',
+    'manifestSha256',
+  ]);
+  return {
+    installationId: requireUuid(record, 'installationId'),
+    definitionId: requireUuid(record, 'definitionId'),
+    versionId: requireUuid(record, 'versionId'),
+    deploymentId: requireUuid(record, 'deploymentId'),
+    poolId: requireUuid(record, 'poolId'),
+    agentPrincipalId: requireUuid(record, 'agentPrincipalId'),
+    executableSha256: requireSha256(record, 'executableSha256'),
+    manifestSha256: requireSha256(record, 'manifestSha256'),
+  };
+}
+
+function parseResumeState(value: unknown): ClaimResumeState {
+  const record = asRecord(value);
+  assertExactKeys(record, [
+    'artifactId',
+    'sha256',
+    'byteLength',
+    'mediaType',
+    'classification',
+    'classificationRegistryVersion',
+    'checkpointId',
+    'checkpointFormat',
+    'priorExecutionId',
+    'delivery',
+  ]);
+  rejectForbiddenStorage(record);
+  const commitment = parseClaimArtifactCommitment({
+    artifactId: record['artifactId'],
+    sha256: record['sha256'],
+    byteLength: record['byteLength'],
+    mediaType: record['mediaType'],
+    classification: record['classification'],
+    classificationRegistryVersion: record['classificationRegistryVersion'],
+  });
+  if (record['delivery'] === undefined) throw new Error('validation_failed');
+  const delivery = parseClaimDeliverableContent(record['delivery'], commitment);
+  return {
+    ...commitment,
+    checkpointId: requireUuid(record, 'checkpointId'),
+    checkpointFormat: requireExactEnum(record, 'checkpointFormat', CHECKPOINT_FORMATS),
+    priorExecutionId: requireUuid(record, 'priorExecutionId'),
+    delivery,
+  };
+}
+
+function parseReleaseCompatibility(value: unknown): ClaimReleaseCompatibility {
+  const record = asRecord(value);
+  assertExactKeys(record, [
+    'productVersion',
+    'apiVersion',
+    'schemaSurface',
+    'queueSurface',
+    'sdkSurface',
+    'claimPayloadVersion',
+  ]);
+  if (record['productVersion'] !== PRODUCT_VERSION) throw new Error('validation_failed');
+  if (record['apiVersion'] !== API_VERSION) throw new Error('validation_failed');
+  if (record['schemaSurface'] !== SCHEMA_SURFACE) throw new Error('validation_failed');
+  if (record['queueSurface'] !== QUEUE_SURFACE) throw new Error('validation_failed');
+  if (record['sdkSurface'] !== SDK_SURFACE) throw new Error('validation_failed');
+  if (record['claimPayloadVersion'] !== 1) throw new Error('validation_failed');
+  return {
+    productVersion: PRODUCT_VERSION,
+    apiVersion: API_VERSION,
+    schemaSurface: SCHEMA_SURFACE,
+    queueSurface: QUEUE_SURFACE,
+    sdkSurface: SDK_SURFACE,
+    claimPayloadVersion: 1,
+  };
+}
+
+function hasUuid(record: Record<string, unknown>, key: string): boolean {
+  return record[key] !== undefined;
+}
+
+export function parseClaimWorkParents(value: unknown): ClaimWorkParents {
+  const record = asRecord(value);
+  assertExactKeys(record, ['parentShape', 'runId', 'caseId', 'taskId', 'intakeId']);
+  const parentShape = requireExactEnum(record, 'parentShape', PARENT_SHAPES);
+  const runId = hasUuid(record, 'runId') ? requireUuid(record, 'runId') : undefined;
+  const caseId = hasUuid(record, 'caseId') ? requireUuid(record, 'caseId') : undefined;
+  const taskId = hasUuid(record, 'taskId') ? requireUuid(record, 'taskId') : undefined;
+  const intakeId = hasUuid(record, 'intakeId') ? requireUuid(record, 'intakeId') : undefined;
+
+  if (parentShape === 'run') {
+    if (!runId) throw new Error('validation_failed');
+    if (caseId || taskId) throw new Error('validation_failed');
+    if (intakeId) return { parentShape, runId, intakeId };
+    return { parentShape, runId };
+  }
+  if (parentShape === 'task') {
+    if (!caseId || !taskId || runId || intakeId) throw new Error('validation_failed');
+    return { parentShape, caseId, taskId };
+  }
+  if (!runId || !caseId || !taskId || intakeId) throw new Error('validation_failed');
+  return { parentShape, runId, caseId, taskId };
+}
+
+function rejectQueuePayloadFields(record: Record<string, unknown>): void {
+  for (const key of FORBIDDEN_CLAIM_QUEUE_FIELDS) {
+    if (key in record) throw new Error('validation_failed');
+  }
+}
+
+function requireToken(record: Record<string, unknown>): string {
+  const token = requireString(record, 'token', 64);
+  if (!SHA256.test(token)) throw new Error('validation_failed');
+  return token;
+}
+
+export function parseClaimResource(value: unknown): ClaimResource {
+  const record = asRecord(value);
+  rejectQueuePayloadFields(record);
+  rejectForbiddenStorage(record);
+  if (record['contractVersion'] !== CLAIM_RESOURCE_CONTRACT_VERSION) {
+    throw new Error('validation_failed');
+  }
+  if (record['tenantDerived'] !== true) throw new Error('validation_failed');
+
+  const parentShape = requireExactEnum(record, 'parentShape', PARENT_SHAPES);
+  const parents = parseClaimWorkParents(record['parents']);
+  if (parents.parentShape !== parentShape) throw new Error('validation_failed');
+
+  const claim: ClaimResource = {
+    contractVersion: CLAIM_RESOURCE_CONTRACT_VERSION,
+    tenantId: requireUuid(record, 'tenantId'),
+    tenantDerived: true,
+    workItemId: requireUuid(record, 'workItemId'),
+    dispatchId: requireUuid(record, 'dispatchId'),
+    attemptId: requireUuid(record, 'attemptId'),
+    generation: requirePositiveInt(record, 'generation'),
+    token: requireToken(record),
+    leaseExpiresAt: requireUtcTimestamp(record, 'leaseExpiresAt'),
+    route: parseClaimImmutableRoute(record['route']),
+    parentShape,
+    parents,
+    input: parseClaimExactCommitment(record['input']),
+    context: parseClaimContextDelivery(record['context']),
+    release: parseReleaseCompatibility(record['release']),
+  };
+
+  if (parentShape === 'task') {
+    if ('runId' in record) throw new Error('validation_failed');
+  } else {
+    claim.runId = requireUuid(record, 'runId');
+    const expectedRunId =
+      parents.parentShape === 'run' || parents.parentShape === 'run_plus_task'
+        ? parents.runId
+        : undefined;
+    if (!expectedRunId || claim.runId !== expectedRunId) throw new Error('validation_failed');
+  }
+
+  if (record['resume'] !== undefined) {
+    claim.resume = parseResumeState(record['resume']);
+  }
+
+  return claim;
+}
