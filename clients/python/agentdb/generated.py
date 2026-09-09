@@ -231,7 +231,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000083__event_timeline_projection'
+    schemaSurface: '000084__projection_rebuild'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -766,7 +766,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000083__event_timeline_projection'
+    schema: '000084__projection_rebuild'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

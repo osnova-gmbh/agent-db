@@ -9620,7 +9620,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000083__event_timeline_projection"
+            "const": "000084__projection_rebuild"
           },
           "queueSurface": {
             "type": "string",
@@ -12475,7 +12475,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000083__event_timeline_projection"
+            "const": "000084__projection_rebuild"
           },
           "api": {
             "type": "string",

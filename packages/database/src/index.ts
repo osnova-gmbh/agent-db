@@ -30,6 +30,11 @@ export {
   requestHash,
 } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
+export {
+  rebuildProjection,
+  recordProjectionRebuildFailure,
+  type ProjectionRebuildInput,
+} from './commands/projection-rebuild.js';
 export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
 export {
   assertRecoveryActive,

@@ -157,6 +157,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000077__worker_event_producers',
         '000078__context_event_producers',
         '000083__event_timeline_projection',
+        '000084__projection_rebuild',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

@@ -12,6 +12,7 @@ import {
   readRecoveryMode,
 } from './coordinator-maintenance.js';
 import { claimMaintenance, failMaintenance, finishMaintenance } from './maintenance-claim.js';
+import { rebuildProjection, recordProjectionRebuildFailure } from './projection-rebuild.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import type { SqlClient } from '../sql.js';
@@ -56,6 +57,31 @@ export function createCoordinatorCommandPort(
             ? (input['error'] as Record<string, unknown>)
             : {},
         );
+      }
+      if (command.name === 'coordinator.projection.rebuild') {
+        return rebuildProjection(client, {
+          projectionKey: String(input['projectionKey']),
+          tenantId: String(input['tenantId']),
+          scopeId: String(input['scopeId']),
+          claim: {
+            claimId: String(input['claimId']),
+            generation: Number(input['generation']),
+            token: input['token'] as Buffer,
+          },
+        });
+      }
+      if (command.name === 'coordinator.projection.rebuild_failure') {
+        return recordProjectionRebuildFailure(client, {
+          projectionKey: String(input['projectionKey']),
+          tenantId: String(input['tenantId']),
+          scopeId: String(input['scopeId']),
+          claim: {
+            claimId: String(input['claimId']),
+            generation: Number(input['generation']),
+            token: input['token'] as Buffer,
+          },
+          errorCode: String(input['errorCode']),
+        });
       }
       if (command.name === 'coordinator.outbox.claim') {
         const outboxInput = {

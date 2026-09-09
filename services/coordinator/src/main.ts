@@ -24,6 +24,7 @@ import {
   type BoundedScheduler,
   type SchedulerFamily,
 } from './scheduler/index.js';
+import { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -44,6 +45,7 @@ export interface Coordinator {
   reconcilePending(): Promise<number>;
   reconcileQueue(): Promise<number>;
   cleanupOrphans(): Promise<number>;
+  rebuildProjection(request: ProjectionRebuildRequest): Promise<Record<string, unknown>>;
   runSchedulerFamily(family: SchedulerFamily): Promise<number>;
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -62,6 +64,7 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
     dispatchPending: () => dispatchPendingActions(options.commands, providers, options.telemetry),
     reconcilePending: () => reconcilePendingActions(options.commands, providers, options.telemetry),
     reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),
+    rebuildProjection: (request) => runProjectionRebuild(options.commands, instanceId, request),
     runSchedulerFamily: (family) => scheduler?.runOnce(family) ?? Promise.resolve(0),
     async cleanupOrphans() {
       const claimed = (await options.commands.execute({
@@ -98,6 +101,7 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
 export { publishPendingOutbox } from './publish.js';
 export { createFakeProviderAdapter, type ActionProviderAdapter } from './provider.js';
 export { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
+export { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
 export {
   createBoundedScheduler,
   DEFAULT_SCHEDULER_FAMILIES,

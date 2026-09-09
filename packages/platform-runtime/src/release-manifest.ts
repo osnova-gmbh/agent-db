@@ -79,14 +79,15 @@ export const RELEASE_MANIFEST = {
       '000077__worker_event_producers',
       '000078__context_event_producers',
       '000083__event_timeline_projection',
+      '000084__projection_rebuild',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000083__event_timeline_projection',
+    schema: '000084__projection_rebuild',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'e7fca88234df98ba3a7acf8c90c87d3255905a2226f4840e4052bba32d4b2267',
+    openapi: '88b0ce2e2f97215fd6bf62a1767737bdcce3067097cf66db20c192cfe2342ae5',
     sdk: '1/0.1.0',
   },
   api: {
@@ -145,7 +146,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '1c4d34ddce41edeea3bfcc7043d25217d8e02087db31b6056a44d3809941a77b',
-    python: '523b9ad1b01f0099f608f57b82082ef6d313a719d7f707c58031575866aff50f',
+    typescript: '15a1210fe275bc32bc93a92f93bc4d18366acfb9ce1127b718a47b3c56e48729',
+    python: '6877dd9b3d14b661b3fe3cbae52bbc68f123d3218f77aab85543705ffb41a02d',
   },
 } as const;
