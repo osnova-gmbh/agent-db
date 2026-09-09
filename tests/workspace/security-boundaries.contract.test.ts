@@ -298,6 +298,7 @@ describe('bootstrap and queue install contracts', () => {
       '000077__worker_event_producers',
       '000078__context_event_producers',
       '000083__event_timeline_projection',
+      '000084__projection_rebuild',
     ]);
   });
 

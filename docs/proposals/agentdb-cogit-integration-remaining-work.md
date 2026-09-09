@@ -72,24 +72,24 @@ partial, blocked, or not started.
 
 ### WS1-T07 — declared projection rebuild (`000084`)
 
-- [ ] Register the exact projections that are rebuildable.
-- [ ] Implement coordinator-only fenced rebuild into isolated shadow
+- [x] Register the exact projections that are rebuildable.
+- [x] Implement coordinator-only fenced rebuild into isolated shadow
       projections.
-- [ ] Prevent work, model, tool, action, timer, or queue dispatch during
+- [x] Prevent work, model, tool, action, timer, or queue dispatch during
       rebuild.
-- [ ] Compare source and rebuilt commitments before replacement.
-- [ ] Atomically replace only when commitments match.
-- [ ] Fail explicitly for unsupported or incomplete history.
-- [ ] Record rebuild identity, version, source bounds, result, and audit event.
+- [x] Compare source and rebuilt commitments before replacement.
+- [x] Atomically replace only when commitments match.
+- [x] Fail explicitly for unsupported or incomplete history.
+- [x] Record rebuild identity, version, source bounds, result, and audit event.
 
 ### WS1-T08 — integrity, authorization, redaction, and rebuild tests
 
-- [ ] Run multi-stream hash golden vectors against the final event shape.
-- [ ] Cover concurrent append and reversed stream/object lock order.
-- [ ] Cover every authorization and non-existence-leak boundary from WS1-T06.
-- [ ] Cover deterministic rebuild commitments and unsupported-history failure.
-- [ ] Cover failpoints before and after shadow replacement.
-- [ ] Close Gate 1 only when one fact has one identity, all links are atomic,
+- [x] Run multi-stream hash golden vectors against the final event shape.
+- [x] Cover concurrent append and reversed stream/object lock order.
+- [x] Cover every authorization and non-existence-leak boundary from WS1-T06.
+- [x] Cover deterministic rebuild commitments and unsupported-history failure.
+- [x] Cover failpoints before and after shadow replacement.
+- [x] Close Gate 1 only when one fact has one identity, all links are atomic,
       reads are authorized/redacted, and declared rebuild is proven safe.
 
 ## 4. WS2 — intake, arbitrary cases, and graph linking

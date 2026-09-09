@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000083__event_timeline_projection');
+    expect(row.rows[0]?.['version']).toBe('000084__projection_rebuild');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {
