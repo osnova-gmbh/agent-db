@@ -182,6 +182,10 @@ describe('core migration runner', () => {
         '000094__attach_or_create_resolution',
         '000095__case_start_templates',
         '000096__case_graph_queries',
+        '000101__claim_replay',
+        '000102__task_settlement',
+        '000103__task_dependency_conditions',
+        '000104__cancellation_propagation',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -200,10 +204,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=bc4e29f28b024eec1b78bbec45aca43b2f7b5aeaa47124344dc4051962fbd8cd',
+        'openapi=8363aea05ecd5c93ff18b7dc73cb85862cb05da01b47d986ec7c6746586e7f96',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000096__case_graph_queries',
+        'schema=000104__cancellation_propagation',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

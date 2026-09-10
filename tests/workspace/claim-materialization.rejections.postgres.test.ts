@@ -75,7 +75,7 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
     expect(await countAttempts(stack.ownerQuery)).toBe(before);
   });
 
-  it('rejects idempotency replay without token until WS3-T03 rotation', async () => {
+  it('rotates a fresh token for idempotency replay without storing bearer plaintext', async () => {
     const { query } = await acceptQueryWithFinalizedInput(
       stack,
       'ws3-cm-idem',
@@ -98,7 +98,11 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
       { dispatchId: query.body['dispatchId'] },
       headers,
     );
-    expect(replay.status).toBe(409);
+    expect(replay.status).toBe(201);
+    const replayResource = parseClaimResource(replay.body);
+    expect(replayResource.attemptId).toBe(resource.attemptId);
+    expect(replayResource.generation).toBe(resource.generation);
+    expect(replayResource.token).not.toBe(resource.token);
     expect(await countAttempts(stack.ownerQuery)).toBe(before);
     const stored = await stack.ownerQuery(
       `SELECT response_body FROM core.idempotency_records

@@ -54,13 +54,15 @@ head.
 
 | Surface                 | Value                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------ |
-| Live head identity      | `000096__case_graph_queries`                                                   |
+| Live head identity      | `000104__cancellation_propagation`                                             |
 | Gate 1 slot             | `000084__projection_rebuild` — applied                                         |
 | Gate 2 slots            | `000082`, `000085`, `000086`, `000094`, `000095`, `000096` — applied (PR #264) |
-| Still reserved / unused | `000079`–`000081`, `000087`–`000093`, `000097`+                                |
+| WS3 forward slots       | `000101`–`000104` — claim replay, settlement, dependencies, cancellation       |
+| Still reserved / unused | `000079`–`000081`, `000087`, `000091`, `000093`, `000097`–`000100`, `000105`+  |
 
 Next SQL work must read the filesystem head and reserve one unused slot. Never
-edit a released migration.
+edit a released migration. Reservations below the live head are historical only:
+the prefix-verifying runner requires all new migrations to sort after the head.
 
 ---
 
@@ -221,9 +223,17 @@ Sequence numbers define **apply order**. Only one subagent may hold
 | 000098 | WS4-T05 | `integration/ws4-t05-wait-continuation`            | `wait_continuation`            | B     |
 | 000099 | WS5-T07 | `integration/ws5-t07-transcript-projections`       | `transcript_projections`       | A     |
 | 000100 | WS5-T08 | `integration/ws5-t08-claim-context-trace-bind`     | `claim_context_trace_bind`     | B     |
+| 000101 | WS3-T03 | `feature/ws3-queue-settlement`                     | `claim_replay`                 | B     |
+| 000102 | WS3-T06 | `feature/ws3-queue-settlement`                     | `task_settlement`              | B     |
+| 000103 | WS3-T07 | `feature/ws3-queue-settlement`                     | `task_dependency_conditions`   | A     |
+| 000104 | WS3-T09 | `feature/ws3-queue-settlement`                     | `cancellation_propagation`     | B     |
 
-**Slot summary:** 32 reserved (`000069`–`000100`): **12 class A**, **20 class B**;
-10 class C tasks with no slot.
+**Forward-slot correction (2026-09-10):** `000088`, `000089`, `000090`, and
+`000092` were reserved before Gate 2 advanced the live head to `000096`. Adding
+those files later would diverge the applied migration prefix on upgraded
+databases. WS3 therefore landed their immutable replacements at `000101`–`000104`.
+The lower reservations are retired and must never be authored. Blocked WS3-T05
+and WS3-T08 must likewise receive new forward slots when their prerequisites land.
 
 **Topological fix (000095–000100):** WS2-T08 (000096) now precedes WS4-T04 (000097),
 satisfying the WS2-T08 → WS4-T04 dependency. WS2-T07 (000095) follows WS2-T06 (000094)

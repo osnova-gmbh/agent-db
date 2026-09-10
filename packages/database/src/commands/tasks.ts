@@ -66,14 +66,22 @@ export async function addTaskDependency(
   input: {
     taskId: string;
     predecessorTaskId: string;
+    condition?: string;
     idempotencyKey: string;
     requestHash: Buffer;
   },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_add_task_dependency: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_add_task_dependency($1::uuid, $2::uuid, $3::uuid, $4, $5)`,
-    [randomUUID(), input.taskId, input.predecessorTaskId, input.idempotencyKey, input.requestHash],
+    `SELECT core.cmd_add_task_dependency($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)`,
+    [
+      randomUUID(),
+      input.taskId,
+      input.predecessorTaskId,
+      input.condition ?? 'terminal',
+      input.idempotencyKey,
+      input.requestHash,
+    ],
   );
   return row?.cmd_add_task_dependency ?? {};
 }

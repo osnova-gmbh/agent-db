@@ -164,6 +164,10 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000094__attach_or_create_resolution',
         '000095__case_start_templates',
         '000096__case_graph_queries',
+        '000101__claim_replay',
+        '000102__task_settlement',
+        '000103__task_dependency_conditions',
+        '000104__cancellation_propagation',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

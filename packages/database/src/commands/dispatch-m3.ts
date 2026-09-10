@@ -108,13 +108,23 @@ export function dispatchM3Command(
         idempotencyKey,
         requestHash: hash,
       });
-    case 'tasks.depend':
-      return addTaskDependency(client, {
+    case 'tasks.depend': {
+      const dependency: {
+        taskId: string;
+        predecessorTaskId: string;
+        condition?: string;
+        idempotencyKey: string;
+        requestHash: Buffer;
+      } = {
         taskId: text(input, 'taskId'),
         predecessorTaskId: text(input, 'predecessorTaskId'),
         idempotencyKey,
         requestHash: hash,
-      });
+      };
+      const condition = optionalText(input, 'condition');
+      if (condition) dependency.condition = condition;
+      return addTaskDependency(client, dependency);
+    }
     case 'tasks.resume':
       return resumeTask(client, {
         taskId: text(input, 'taskId'),

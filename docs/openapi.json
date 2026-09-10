@@ -9687,6 +9687,13 @@
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "terminal"
+            ]
           }
         },
         "required": [
@@ -11132,7 +11139,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000096__case_graph_queries"
+            "const": "000104__cancellation_propagation"
           },
           "queueSurface": {
             "type": "string",
@@ -14572,7 +14579,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000096__case_graph_queries"
+            "const": "000104__cancellation_propagation"
           },
           "api": {
             "type": "string",

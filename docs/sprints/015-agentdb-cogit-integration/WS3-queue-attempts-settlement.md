@@ -4,7 +4,7 @@
 **Authority:** `docs/proposals/agentdb-cogit-integration-sprint.md` (task definitions)  
 **Evidence:** `docs/proposals/sprint-assessment.md`, `assessment.md`, `docs/proposals/agentdb-cogit-integration-remaining-work.md`  
 **Lifecycle binding:** `docs/agentdb-build-spec.md` §10.10–§10.11, `docs/proposals/evidence/agentdb-cogit-lifecycle-decisions.md`  
-**Current schema head:** `000096__case_graph_queries`. Next WS3 slots remain `000088` (T03), `000089` (T06), `000090`–`000093`.
+**Current schema head:** `000104__cancellation_propagation`. WS3-T03/T06/T07/T09 use forward-safe slots `000101`–`000104`; their original below-head reservations are retired.
 
 This document plans execution for WS3 only. It does not authorize scope changes or weaken acceptance criteria from the accepted proposal.
 
@@ -14,7 +14,7 @@ This document plans execution for WS3 only. It does not authorize scope changes 
 
 | Done | Partial | Not started | Total |
 | ---: | ------: | ----------: | ----: |
-|    3 |       2 |           5 |    10 |
+|    7 |       1 |           2 |    10 |
 
 **Gate 3** closes when WS3-T05, WS3-T07, WS3-T08, WS3-T09, and WS3-T10 are complete. Settlement, dependency unblocking, exhaustion, and cancellation must land before WS3-T10 and Gate 3.
 
@@ -25,16 +25,16 @@ This document plans execution for WS3 only. It does not authorize scope changes 
 ```text
 Gate 0 ──► WS3-T01 (done) ──► WS3-T02 (done)
                 │
-                └──► WS3-T04 (done) ──┬──► WS3-T06 ──► WS3-T07 ──┐
-                                      │                           ├──► WS3-T10 ──► Gate 3
-WS3-T02 ──► WS3-T03 (frontier)        ├──► WS3-T09 ──────────────┤
+                └──► WS3-T04 (done) ──┬──► WS3-T06 (done) ──► WS3-T07 (done) ──┐
+                                      │                                         ├──► WS3-T10 ──► Gate 3
+WS3-T02 ──► WS3-T03 (done)            ├──► WS3-T09 (done) ─────────────────────┤
                                       │                           │
 WS5-T05 ──► WS3-T05 ──────────────────┘                           │
 WS1-T04 ──► WS3-T06                                               │
 WS4-T03 ──► WS3-T08 ──────────────────────────────────────────────┘
 ```
 
-**Independent frontier:** WS3-T03 (same-worker claim replay) depends only on WS3-T02 and owns `database:worker-core` without blocking other WS3 SQL tasks.
+**Completed frontier:** WS3-T03, WS3-T06, WS3-T07, and WS3-T09 are implemented in forward-only migrations `000101`–`000104`.
 
 **Cross-workstream gates:** WS3-T05 blocked on WS5-T05 (checkpoint v2). WS3-T08 blocked on WS4-T03 (recoverability controller mapping).
 
@@ -42,13 +42,15 @@ WS4-T03 ──► WS3-T08 ──────────────────
 
 ## Ready frontier
 
-| Priority | Task        | Why now                                                                                                                                      |
-| -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | **WS3-T03** | Only open WS3 task with no upstream blockers beyond completed WS3-T02; unblocks transparent same-worker recovery and Gate 3 projection work. |
-| 2        | **WS3-T06** | WS3-T04 and WS1-T04 are done; task settlement is prerequisite for WS3-T07, WS3-T09, and Gate 3.                                              |
-| —        | WS3-T05     | Wait until WS5-T05 lands (`000087`).                                                                                                         |
-| —        | WS3-T08     | Wait until WS4-T03 lands.                                                                                                                    |
-| —        | WS3-T10     | Wait until WS3-T03, WS3-T05, WS3-T07, WS3-T08, WS3-T09 complete.                                                                             |
+| Priority | Task        | Why now                                                          |
+| -------- | ----------- | ---------------------------------------------------------------- |
+| ✓        | **WS3-T03** | Complete in `000101__claim_replay`.                              |
+| ✓        | **WS3-T06** | Complete in `000102__task_settlement`.                           |
+| ✓        | **WS3-T07** | Complete in `000103__task_dependency_conditions`.                |
+| ✓        | **WS3-T09** | Complete in `000104__cancellation_propagation`.                  |
+| —        | WS3-T05     | Wait until WS5-T05 lands (`000087`).                             |
+| —        | WS3-T08     | Wait until WS4-T03 lands.                                        |
+| —        | WS3-T10     | Wait until WS3-T03, WS3-T05, WS3-T07, WS3-T08, WS3-T09 complete. |
 
 ---
 
@@ -61,7 +63,7 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | WS3-T10 contract/routes after behavioral tasks complete                                 | WS3-T06/T07/T08/T09 while editing the same settlement command surfaces without branch coordination |
 | WS4-T02, WS5-T03/T04/T05 in other workstreams while WS3-T03 runs                        | Two tasks holding `schema:migration-sequence`                                                      |
 
-**Migration slots (reserved):** `000088` (T03), `000089` (T06), `000090` (T07), `000091` (T08), `000092` (T09), `000093` (T05). Read the current head (`000096`) before authoring; never reuse a slot.
+**Migration slots:** `000101` (T03), `000102` (T06), `000103` (T07), and `000104` (T09) are applied. Original reservations `000088`–`000092` sorted below released head `000096` and are retired. T05/T08 must allocate new forward slots after their prerequisites land.
 
 ## Claim and intake contract alignment (WS2)
 
@@ -108,15 +110,15 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 ### WS3-T03 — Restore idempotent same-worker claim replay
 
-| Field                          | Value                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **partial** — `000068`/`000075` redact stored tokens; `claim-materialization.rejections.postgres.test.ts` expects **409** on repeated claim without rotation. Target behavior in build spec §10.11 not implemented.                                                                                                                                         |
-| **Dependencies / gate**        | WS3-T02 only — **independent frontier**                                                                                                                                                                                                                                                                                                                     |
-| **Purpose / outcome**          | Same authenticated worker replaying an identical current claim receives the same `attemptId`/`generation` and a **fresh rotated** bearer token; competing workers and changed requests rejected; no plaintext token in idempotency records.                                                                                                                 |
-| **Acceptance**                 | Redelivery obtains same active attempt identity and valid equivalent bearer; another worker or changed request rejected; generation, lease, dispatch, route fencing preserved.                                                                                                                                                                              |
-| **Resources / write surfaces** | `database:worker-core` — migration `000088__claim_replay.sql`, claim/idempotency SQL in worker core                                                                                                                                                                                                                                                         |
-| **Focused verification**       | `pnpm test:postgres -- claim-replay claim-materialization.rejections`; concurrent same-worker and competing-worker cases                                                                                                                                                                                                                                    |
-| **Current action**             | **Implement** — allocate `000088`, branch `integration/ws3-t03-claim-replay`; implement atomic token rotation per §10.11; update rejection tests from 409-redelivery to rotate-and-succeed. Replay must preserve intake-bound triage claims (`intakeId`, artifact refs, `triage_run_id`) and template-started `run_plus_task` claims (`startedWork.runId`). |
+| Field                          | Value                                                                                                                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Evidence status**            | **done** — `000101__claim_replay.sql` rotates same-worker replay credentials atomically and stores only redacted idempotency metadata.                                                                                                      |
+| **Dependencies / gate**        | WS3-T02 only — complete                                                                                                                                                                                                                     |
+| **Purpose / outcome**          | Same authenticated worker replaying an identical current claim receives the same `attemptId`/`generation` and a **fresh rotated** bearer token; competing workers and changed requests rejected; no plaintext token in idempotency records. |
+| **Acceptance**                 | Redelivery obtains same active attempt identity and valid equivalent bearer; another worker or changed request rejected; generation, lease, dispatch, route fencing preserved.                                                              |
+| **Resources / write surfaces** | `database:worker-core` — migration `000101__claim_replay.sql`, claim/idempotency SQL in worker core                                                                                                                                         |
+| **Focused verification**       | `pnpm test:postgres -- claim-replay claim-materialization.rejections`; concurrent same-worker and competing-worker cases                                                                                                                    |
+| **Current action**             | None — implementation and focused replay/concurrency coverage complete.                                                                                                                                                                     |
 
 ---
 
@@ -142,9 +144,9 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 | **Dependencies / gate**        | WS3-T02, **WS5-T05** (checkpoint format v2 — **hard blocker**)                                                                                                                                                               |
 | **Purpose / outcome**          | Require current fence; persist checkpoint and wait before releasing attempt and transport; obsolete correct dispatch; valid task-only/run-plus-task event attribution; no active lease during long wait.                     |
 | **Acceptance**                 | No active attempt or transport lease during long wait; stale park cannot replace current state; task-only park always has valid subject.                                                                                     |
-| **Resources / write surfaces** | `database:worker-core`, `database:context-core` — migration `000093__park_checkpoint_settlement.sql`, park/settlement commands                                                                                               |
+| **Resources / write surfaces** | `database:worker-core`, `database:context-core` — forward migration slot TBD after WS5-T05, park/settlement commands                                                                                                         |
 | **Focused verification**       | `pnpm test:postgres -- park-checkpoint-settlement query-wait-resume`; failpoint: park without checkpoint rejected                                                                                                            |
-| **Current action**             | **Blocked** — wait for WS5-T05 (`000087`). Do not implement v1-only park settlement that conflicts with v2 checkpoint writer.                                                                                                |
+| **Current action**             | **Blocked** — wait for WS5-T05, then allocate a slot after the live head. Do not implement v1-only park settlement that conflicts with v2 checkpoint writer.                                                                 |
 
 **Existing vs target:** Today workers park and clients call `POST /v1/tasks/{taskId}/resume` after timer advance. That proves no-lease wait holding, **not** coordinator-owned automatic continuation (WS4-T05).
 
@@ -154,13 +156,13 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 | Field                          | Value                                                                                                                                                                                                                                                             |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **not-started** — no automatic policy-v1 task settlement on work settle; `000089` absent. Manual `tasks.transition` exists but is not this outcome.                                                                                                               |
+| **Evidence status**            | **done** — `000102__task_settlement.sql` evaluates current lineage leaves under case lock from complete/fail settlement paths and emits exactly one `task.settled`.                                                                                               |
 | **Dependencies / gate**        | WS3-T04, WS1-T04                                                                                                                                                                                                                                                  |
 | **Purpose / outcome**          | When linked work settles, evaluate all required lineages' current leaves under case lock; apply precedence (dead/cancelled/failed outrank success); transition task to `completed`/`failed`/`waiting` per policy v1; emit `task.settled`; invoke dependency hook. |
 | **Acceptance**                 | One task requiring multiple work items does not premature-success; failed/retryable work does not incorrectly terminalize task; case completion stays explicit.                                                                                                   |
-| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000089__task_settlement.sql`, work complete/fail settlement hooks                                                                                                                                       |
+| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000102__task_settlement.sql`, work complete/fail settlement hooks                                                                                                                                       |
 | **Focused verification**       | `pnpm test:postgres -- task-settlement`; multi-lineage, precedence, and retryable-failure race tests                                                                                                                                                              |
-| **Current action**             | **Implement** after confirming WS3-T04 lineage columns at head — allocate `000089`, branch `integration/ws3-t06-task-settlement`. Include WS2-T07 template-started `run_plus_task` work in the multi-lineage fixtures.                                            |
+| **Current action**             | None — multi-lineage, precedence, retryable expiry, concurrency, and template-started fixtures pass.                                                                                                                                                              |
 
 ---
 
@@ -168,13 +170,13 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 | Field                          | Value                                                                                                                                                                                                                                         |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **not-started** — insert-time blocking/cycle checks exist; typed `condition_kind` and automatic unblocking in `000090` absent.                                                                                                                |
+| **Evidence status**            | **done** — `000103__task_dependency_conditions.sql` adds typed conditions, case-locked convergence, `task.unblocked`, and attention for unsatisfied terminal edges.                                                                           |
 | **Dependencies / gate**        | WS3-T06                                                                                                                                                                                                                                       |
 | **Purpose / outcome**          | `task_dependencies.condition_kind` (`completed` \| `terminal`); on predecessor terminalization, evaluate blocked successors under case lock; emit `task.unblocked` and optional work-start outbox atomically; attention on unsatisfied edges. |
 | **Acceptance**                 | Concurrent predecessor settlement produces one ready transition; cycles and cross-case edges rejected; cancelled predecessor with `completed` edge does not unblock silently.                                                                 |
-| **Resources / write surfaces** | `database:case-core` — migration `000090__task_dependency_conditions.sql`, dependency evaluation on task settlement                                                                                                                           |
+| **Resources / write surfaces** | `database:case-core` — migration `000103__task_dependency_conditions.sql`, dependency evaluation on task settlement                                                                                                                           |
 | **Focused verification**       | `pnpm test:postgres -- task-dependency-conditions`; concurrent settlement convergence                                                                                                                                                         |
-| **Current action**             | **Implement** after WS3-T06 — allocate `000090`, branch `integration/ws3-t07-task-dependency-conditions`.                                                                                                                                     |
+| **Current action**             | None — manual and work-driven terminalization plus concurrent predecessor settlement are covered.                                                                                                                                             |
 
 ---
 
@@ -186,7 +188,7 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 | **Dependencies / gate**        | WS3-T04, **WS4-T03** (recoverability controller mapping — **hard blocker**)                                                                                                                                       |
 | **Purpose / outcome**          | Server policy v1 retry budget (default five expirations per `root_work_item_id` lineage) transitions work to `dead`, obsoletes dispatch, creates attention item and normalized signal via recoverability mapping. |
 | **Acceptance**                 | Dead work retained and inspectable; redrive requires explicit authority and new generation; task settlement evaluates new current leaf after redrive.                                                             |
-| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000091__exhausted_work_attention.sql`, expiry coordinator integration                                                                                   |
+| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — forward migration slot TBD after WS4-T03, expiry coordinator integration                                                                                           |
 | **Focused verification**       | `pnpm test:postgres -- exhausted-work-attention`; exhaustion → dead → attention → explicit redrive                                                                                                                |
 | **Current action**             | **Blocked** — wait for WS4-T03. Coordinate with coordinator scheduler owner to wire recoverability class → attention/dead transition.                                                                             |
 
@@ -196,13 +198,13 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 | Field                          | Value                                                                                                                                                                                                               |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **not-started** — individual cancel commands exist; compound case/run/task propagation in `000092` absent.                                                                                                          |
+| **Evidence status**            | **done** — `000104__cancellation_propagation.sql` atomically fences work, attempts, waits, timers, runs, tasks, and actions under the case lock.                                                                    |
 | **Dependencies / gate**        | WS3-T06                                                                                                                                                                                                             |
 | **Purpose / outcome**          | Case/run/task cancellation blocks new work; cancels eligible waits and undispatched work; requests current attempt cancellation; routes uncertain actions to reconciliation; append `case.cancellation.propagated`. |
 | **Acceptance**                 | Terminal success vs cancellation race has one winning event set; stale workers cannot settle after cancellation; idempotent and tenant-scoped.                                                                      |
-| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000092__cancellation_propagation.sql`, compound cancel commands                                                                                           |
+| **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000104__cancellation_propagation.sql`, compound cancel commands                                                                                           |
 | **Focused verification**       | `pnpm test:postgres -- cancellation-propagation`; success/cancel race, stale fence after cancel                                                                                                                     |
-| **Current action**             | **Implement** after WS3-T06 — allocate `000092`, branch `integration/ws3-t09-cancellation-propagation`. May parallel WS3-T07 with branch coordination.                                                              |
+| **Current action**             | None — idempotent propagation, action reconciliation, stale fencing, and cancellation-versus-settlement races are covered.                                                                                          |
 
 ---
 
