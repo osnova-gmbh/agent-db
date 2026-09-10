@@ -12,6 +12,7 @@ import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
 import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
 import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
+import { INTAKE_SCHEMAS } from './intake-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
@@ -21,6 +22,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   QUERY_RUN_SCHEMAS,
   CLAIM_RESOURCE_SCHEMAS,
   CASES_SCHEMAS,
+  INTAKE_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,
   SIGNAL_TYPE_SCHEMAS,

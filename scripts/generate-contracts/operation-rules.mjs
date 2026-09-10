@@ -1,5 +1,5 @@
 const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client']);
-const PAGINATED_RESPONSES = new Set(['EventPage']);
+const PAGINATED_RESPONSES = new Set(['CaseGraphPage', 'EventPage']);
 
 export function extractPathParams(path) {
   const params = [];
@@ -15,6 +15,10 @@ export function requiresIdempotencyKey(operation) {
 
 export function isPaginated(operation) {
   return operation.method === 'GET' && PAGINATED_RESPONSES.has(operation.response);
+}
+
+export function isCaseGraph(operation) {
+  return operation.method === 'GET' && operation.response === 'CaseGraphPage';
 }
 
 export function securityForAuth(auth) {
@@ -103,6 +107,22 @@ export function operationParameters(operation) {
           minLength: 1,
           maxLength: 128,
         },
+      },
+    );
+  }
+  if (isCaseGraph(operation)) {
+    parameters.push(
+      {
+        name: 'edgeLimit',
+        in: 'query',
+        required: false,
+        schema: { type: 'integer', minimum: 1, maximum: 4096 },
+      },
+      {
+        name: 'edgeAfter',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', minLength: 1, maxLength: 512 },
       },
     );
   }

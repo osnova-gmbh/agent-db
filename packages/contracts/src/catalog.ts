@@ -22,5 +22,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.0';
 export const SDK_SURFACE = '1/0.1.0';
-export const SCHEMA_SURFACE = '000084__projection_rebuild';
+export const SCHEMA_SURFACE = '000096__case_graph_queries';
 export const QUEUE_SURFACE = '12.27.0/37';

@@ -437,7 +437,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000084__projection_rebuild',
+      schemaSurface: '000096__case_graph_queries',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.0',
       claimPayloadVersion: 1,

@@ -7,6 +7,7 @@ import {
 } from '../../packages/database/src/index.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { acceptRunQuery } from './work-lineage-settlement-kind.helpers.ts';
+import { acceptIntake } from './ws2-intake-case-graph.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 
 const project = 'agentdb-ws1-projection-rebuild';
@@ -221,6 +222,34 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
     expect(Object.fromEntries(audits.rows.map((row) => [row['type_key'], row['count']]))).toEqual({
       'projection.rebuild.started': 6,
       'projection.rebuild.completed': 6,
+    });
+  }, 90_000);
+
+  it('rebuilds a triage run from its admission event', async () => {
+    const accepted = await acceptIntake(stack, 'projection-triage-run');
+    const intakeId = String(accepted.response.body['intakeId']);
+    const triage = await stack.post(
+      `/v1/case-intakes/${intakeId}/triage`,
+      { installationId: stack.ids.installationA },
+      stack.ada('projection-triage-admit'),
+    );
+    expect(triage.status).toBe(202);
+    const triageRunId = String(triage.body['runId']);
+    await stack.ownerQuery(
+      `UPDATE core.runs SET lifecycle = 'cancelled', version = 99
+        WHERE tenant_id = $1::uuid AND run_id = $2::uuid`,
+      [stack.ids.tenantA, triageRunId],
+    );
+    const rebuilt = await coordinator.rebuildProjection({
+      projectionKey: 'run.lifecycle',
+      tenantId: stack.ids.tenantA,
+      scopeId: triageRunId,
+    });
+    expect(rebuilt['matchedBeforeSwap']).toBe(false);
+    expect(await state('runs', 'run_id', triageRunId)).toMatchObject({
+      lifecycle: 'queued',
+      version: 1,
+      result_artifact_id: null,
     });
   }, 90_000);
 

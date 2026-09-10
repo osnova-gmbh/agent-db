@@ -22,13 +22,14 @@ import {
   paths,
   repoRoot,
   upgradePort,
+  upgradeVerifyPort,
 } from './worker-event-producers.helpers.ts';
 import { RESULT_SHA } from './artifact-finalize-required.helpers.ts';
 import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
 
 const TARGET_PRE = '000076__case_task_event_producers';
 const TARGET = '000077__worker_event_producers';
-const SCHEMA_HEAD = '000084__projection_rebuild';
+const SCHEMA_HEAD = '000096__case_graph_queries';
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WORKSPACE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const RUN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -313,8 +314,8 @@ describe('worker event producers populated upgrade', () => {
   it('creates execution streams transactionally for new executions after upgrade', async () => {
     const stack = await startWorkLineageStack({
       project: 'agentdb-ws1-worker-event-producers-upgrade-verify',
-      port: 55480,
-      adminPort: 18135,
+      port: upgradeVerifyPort,
+      adminPort: 18161,
     });
     try {
       const accepted = await acceptRunQuery(stack, 'post-upgrade-exec');

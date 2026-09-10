@@ -1,3 +1,5 @@
+import { isCaseGraph, isPaginated } from './operation-rules.mjs';
+
 const PRIMITIVE = {
   string: 'string',
   integer: 'number',
@@ -70,8 +72,12 @@ export function methodSignature(operation) {
     const fields = pathParams.map((param) => `${param}: string`).join('; ');
     args.push(`path: { ${fields} }`);
   }
-  if (operation.method === 'GET' && operation.response === 'EventPage') {
-    args.push('query?: { limit?: number; after?: string; purpose?: string }');
+  if (isPaginated(operation)) {
+    args.push(
+      isCaseGraph(operation)
+        ? 'query?: { limit?: number; after?: string; edgeLimit?: number; edgeAfter?: string; purpose?: string }'
+        : 'query?: { limit?: number; after?: string; purpose?: string }',
+    );
   }
   if (operation.auth !== 'public' && operation.auth !== 'providerCallback') {
     args.push('options?: AgentDbRequestOptions');

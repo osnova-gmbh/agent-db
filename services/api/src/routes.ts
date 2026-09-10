@@ -24,6 +24,7 @@ import type { ApiRequestScope } from '@agentdb/application';
 import { HttpCommandError } from './errors.js';
 import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
+import { dispatchM5Http } from './routes-m5.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -46,7 +47,13 @@ export async function dispatchHttp(
   idempotencyKey: string | undefined,
   body: unknown,
   scope: ApiRequestScope,
-  listQuery?: { limit?: number; after?: string; purpose?: string },
+  listQuery?: {
+    limit?: number;
+    after?: string;
+    edgeLimit?: number;
+    edgeAfter?: string;
+    purpose?: string;
+  },
 ): Promise<{ status: number; body: unknown }> {
   const command = async (name: string, input: object, status: number) => {
     if (!idempotencyKey)
@@ -214,5 +221,7 @@ export async function dispatchHttp(
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);
   if (m4) return m4;
+  const m5 = await dispatchM5Http(method, path, body, command, query, listQuery);
+  if (m5) return m5;
   throw new HttpCommandError('route_not_found', path);
 }

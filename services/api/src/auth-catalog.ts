@@ -13,6 +13,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{attemptId\}/g, UUID)
     .replace(/\{executionId\}/g, UUID)
     .replace(/\{caseId\}/g, UUID)
+    .replace(/\{intakeId\}/g, UUID)
     .replace(/\{taskId\}/g, UUID)
     .replace(/\{waitId\}/g, UUID)
     .replace(/\{attentionId\}/g, UUID)

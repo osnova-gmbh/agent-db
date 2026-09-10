@@ -43,6 +43,18 @@ class AgentDbError(Exception):
 
 
 @dataclass(frozen=True)
+class AcceptCaseIntakeRequest:
+    source: str
+    externalEventId: str
+    artifactId: str
+    artifact: dict[str, Any]
+    sourceType: str
+    inboxId: str | None = None
+    sourceMetadata: dict[str, Any] | None = None
+    fingerprint: str | None = None
+
+
+@dataclass(frozen=True)
 class AcceptQueryRequest:
     input: dict[str, Any]
     installationId: str | None = None
@@ -74,6 +86,11 @@ class ActivateTenantRequest:
 @dataclass(frozen=True)
 class AddTaskDependencyRequest:
     predecessorTaskId: str
+
+
+@dataclass(frozen=True)
+class AdmitCaseIntakeTriageRequest:
+    installationId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -147,6 +164,42 @@ class CancelRunRequest:
 
 
 @dataclass(frozen=True)
+class CaseGraphPage:
+    caseId: str
+    case: CaseResource
+    redactionPolicyVersion: int
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    after: str | None = None
+    edgeAfter: str | None = None
+
+
+@dataclass(frozen=True)
+class CaseIntakeResource:
+    intakeId: str
+    source: str
+    externalEventId: str
+    artifactId: str
+    artifact: dict[str, Any]
+    sourceType: str
+    sourceMetadata: dict[str, Any]
+    lifecycle: 'accepted' | 'normalizing' | 'resolving' | 'attached' | 'created_case' | 'unresolved' | 'rejected' | 'reattached'
+    quarantineStatus: 'none' | 'quarantined' | 'released'
+    version: int
+    receivedAt: str
+    updatedAt: str
+    inboxId: str | None = None
+    fingerprint: str | None = None
+    quarantinedAt: str | None = None
+    quarantineReasonCode: str | None = None
+    triageRunId: str | None = None
+    triageWorkItemId: str | None = None
+    triageDispatchId: str | None = None
+    resolvedCaseId: str | None = None
+    currentDecisionId: str | None = None
+
+
+@dataclass(frozen=True)
 class CaseResource:
     caseId: str
     title: str
@@ -155,6 +208,24 @@ class CaseResource:
     completionPolicyVersion: int | None = None
     outcome: str | None = None
     priorOutcome: str | None = None
+
+
+@dataclass(frozen=True)
+class CaseStartTemplateResource:
+    templateKey: str
+    templateVersion: int
+    tasks: list[dict[str, Any]]
+    createdAt: str
+    installationId: str | None = None
+
+
+@dataclass(frozen=True)
+class CaseStartedWorkResource:
+    taskId: str
+    runId: str
+    workItemId: str
+    dispatchId: str
+    rootWorkItemId: str
 
 
 @dataclass(frozen=True)
@@ -191,7 +262,7 @@ class ClaimContextSnapshot:
     snapshotId: str
     manifestId: str
     provenance: ClaimContextSnapshotProvenance
-    delivery: dict[str, Any] | dict[str, Any]
+    delivery: dict[str, Any]
     itemVersions: list[dict[str, Any]]
 
 
@@ -224,14 +295,14 @@ class ClaimInputCommitment:
     mediaType: str
     classification: 'public' | 'internal' | 'confidential' | 'restricted'
     classificationRegistryVersion: int
-    delivery: dict[str, Any] | dict[str, Any]
+    delivery: dict[str, Any]
 
 
 @dataclass(frozen=True)
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000084__projection_rebuild'
+    schemaSurface: '000096__case_graph_queries'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -269,10 +340,10 @@ class ClaimResumeState:
     checkpointId: str
     checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'
     priorExecutionId: str
-    delivery: dict[str, Any] | dict[str, Any]
+    delivery: dict[str, Any]
 
 
-ClaimWorkParents = dict[str, Any] | dict[str, Any] | dict[str, Any] | dict[str, Any]
+ClaimWorkParents = dict[str, Any]
 
 @dataclass(frozen=True)
 class ClaimWorkRequest:
@@ -325,6 +396,14 @@ class ContextSnapshot:
 @dataclass(frozen=True)
 class CreateCaseRequest:
     title: str
+
+
+@dataclass(frozen=True)
+class CreateCaseStartTemplateRequest:
+    templateKey: str
+    templateVersion: int
+    tasks: list[dict[str, Any]]
+    installationId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -639,6 +718,12 @@ class PublisherResource:
 
 
 @dataclass(frozen=True)
+class QuarantineCaseIntakeRequest:
+    expectedVersion: int
+    reasonCode: str
+
+
+@dataclass(frozen=True)
 class QueryAccepted:
     runId: str
     status: 'queued'
@@ -656,14 +741,49 @@ class ReadyResponse:
     dispatchFrozen: bool
 
 
+RecordResolutionCandidateRequest = dict[str, Any]
+
 @dataclass(frozen=True)
 class RecoveryResource:
     mode: 'active' | 'freeze'
 
 
 @dataclass(frozen=True)
+class RejectCaseIntakeRequest:
+    expectedVersion: int
+    reasonCode: str | None = None
+
+
+@dataclass(frozen=True)
 class RequestAttentionRequest:
     reason: str
+
+
+@dataclass(frozen=True)
+class ResolutionCandidateResource:
+    candidateId: str
+    intakeId: str
+    sequence: int
+    disposition: 'attach' | 'create' | 'reject' | 'unresolved'
+    resolverVersion: str
+    evidenceRefs: list[str]
+    requiresAttention: bool
+    createdAt: str
+    candidateCaseId: str | None = None
+    confidence: float | None = None
+
+
+ResolveCaseIntakeRequest = dict[str, Any]
+
+@dataclass(frozen=True)
+class ResolveCaseIntakeResult:
+    intake: CaseIntakeResource
+    decisionId: str
+    resolutionEventId: str
+    startedWork: list[CaseStartedWorkResource]
+    case: CaseResource | None = None
+    startTemplateKey: str | None = None
+    startTemplateVersion: int | None = None
 
 
 @dataclass(frozen=True)
@@ -746,6 +866,16 @@ class TransitionTaskRequest:
 
 
 @dataclass(frozen=True)
+class TriageAdmissionResource:
+    intakeId: str
+    runId: str
+    workItemId: str
+    dispatchId: str
+    rootWorkItemId: str
+    parentShape: 'run'
+
+
+@dataclass(frozen=True)
 class UploadResource:
     uploadId: str
     handle: str
@@ -766,7 +896,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000084__projection_rebuild'
+    schema: '000096__case_graph_queries'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -801,10 +931,12 @@ class WorkerPrepareActionRequest:
 
 
 _DATACLASS_BY_NAME: dict[str, type] = {
+    'AcceptCaseIntakeRequest': AcceptCaseIntakeRequest,
     'AcceptQueryRequest': AcceptQueryRequest,
     'ActionResource': ActionResource,
     'ActivateTenantRequest': ActivateTenantRequest,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
+    'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'ArtifactContent': ArtifactContent,
     'ArtifactResource': ArtifactResource,
@@ -813,7 +945,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
     'CancelRunRequest': CancelRunRequest,
+    'CaseGraphPage': CaseGraphPage,
+    'CaseIntakeResource': CaseIntakeResource,
     'CaseResource': CaseResource,
+    'CaseStartTemplateResource': CaseStartTemplateResource,
+    'CaseStartedWorkResource': CaseStartedWorkResource,
     'CheckpointResource': CheckpointResource,
     'ClaimContextDelivery': ClaimContextDelivery,
     'ClaimContextManifest': ClaimContextManifest,
@@ -831,6 +967,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ContextManifestResource': ContextManifestResource,
     'ContextSnapshot': ContextSnapshot,
     'CreateCaseRequest': CreateCaseRequest,
+    'CreateCaseStartTemplateRequest': CreateCaseStartTemplateRequest,
     'CreateCheckpointRequest': CreateCheckpointRequest,
     'CreateContextItemRequest': CreateContextItemRequest,
     'CreateContextManifestRequest': CreateContextManifestRequest,
@@ -870,10 +1007,14 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PrincipalResource': PrincipalResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
     'PublisherResource': PublisherResource,
+    'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
     'ReadyResponse': ReadyResponse,
     'RecoveryResource': RecoveryResource,
+    'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
+    'ResolutionCandidateResource': ResolutionCandidateResource,
+    'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
     'ResumedTaskResource': ResumedTaskResource,
     'RunGrantResource': RunGrantResource,
@@ -883,6 +1024,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
     'TransitionTaskRequest': TransitionTaskRequest,
+    'TriageAdmissionResource': TriageAdmissionResource,
     'UploadResource': UploadResource,
     'VersionResource': VersionResource,
     'VersionResponse': VersionResponse,
@@ -934,9 +1076,15 @@ class AgentDbClient:
     def _serialize(body: Any) -> bytes | None:
         if body is None:
             return None
-        if is_dataclass(body):
-            return json.dumps(asdict(body)).encode('utf-8')
-        return json.dumps(body).encode('utf-8')
+        def omit_none(value: Any) -> Any:
+            if is_dataclass(value):
+                value = asdict(value)
+            if isinstance(value, dict):
+                return {key: omit_none(item) for key, item in value.items() if item is not None}
+            if isinstance(value, list):
+                return [omit_none(item) for item in value]
+            return value
+        return json.dumps(omit_none(body)).encode('utf-8')
 
     def _headers(self, auth: str, options: AgentDbRequestOptions | None) -> dict[str, str]:
         headers = {'accept': 'application/json'}
@@ -1059,6 +1207,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', "/v1/tenant/timeline", None, 'client', options, params=params), 'EventPage')
@@ -1072,6 +1221,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/runs/{runId}/events", runId=runId), None, 'client', options, params=params), 'EventPage')
@@ -1121,6 +1271,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/executions/{executionId}/timeline", executionId=executionId), None, 'client', options, params=params), 'EventPage')
@@ -1137,6 +1288,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/cases/{caseId}/timeline", caseId=caseId), None, 'client', options, params=params), 'EventPage')
@@ -1168,6 +1320,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/tasks/{taskId}/timeline", taskId=taskId), None, 'client', options, params=params), 'EventPage')
@@ -1199,6 +1352,7 @@ class AgentDbClient:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/objects/{objectId}/timeline", objectId=objectId), None, 'client', options, params=params), 'EventPage')
@@ -1259,3 +1413,38 @@ class AgentDbClient:
 
     def unfreezeRecovery(self, options: AgentDbRequestOptions | None = None) -> RecoveryResource:
         return _decode(self._request('POST', "/v1/admin/recovery/unfreeze", None, 'platformAdmin', options), 'RecoveryResource')
+
+    def acceptCaseIntake(self, body: AcceptCaseIntakeRequest, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
+        return _decode(self._request('POST', "/v1/case-intakes", body, 'client', options), 'CaseIntakeResource')
+
+    def rejectCaseIntake(self, body: RejectCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
+        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/reject", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
+
+    def quarantineCaseIntake(self, body: QuarantineCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
+        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/quarantine", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
+
+    def admitCaseIntakeTriage(self, body: AdmitCaseIntakeTriageRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> TriageAdmissionResource:
+        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/triage", intakeId=intakeId), body, 'client', options), 'TriageAdmissionResource')
+
+    def recordResolutionCandidate(self, body: RecordResolutionCandidateRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> ResolutionCandidateResource:
+        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/resolution-candidates", intakeId=intakeId), body, 'client', options), 'ResolutionCandidateResource')
+
+    def resolveCaseIntake(self, body: ResolveCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> ResolveCaseIntakeResult:
+        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/resolve", intakeId=intakeId), body, 'client', options), 'ResolveCaseIntakeResult')
+
+    def createCaseStartTemplate(self, body: CreateCaseStartTemplateRequest, options: AgentDbRequestOptions | None = None) -> CaseStartTemplateResource:
+        return _decode(self._request('POST', "/v1/case-start-templates", body, 'client', options), 'CaseStartTemplateResource')
+
+    def getCaseGraph(self, caseId: str, limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> CaseGraphPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        if edgeLimit is not None:
+            params['edgeLimit'] = str(edgeLimit)
+        if edgeAfter is not None:
+            params['edgeAfter'] = edgeAfter
+        if purpose is not None:
+            params['purpose'] = purpose
+        return _decode(self._request('GET', self._path("/v1/cases/{caseId}/graph", caseId=caseId), None, 'client', options, params=params), 'CaseGraphPage')

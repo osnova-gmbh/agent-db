@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { queryOne, type SqlClient } from '../sql.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 
+export interface CaseGraphQuery extends TimelineQuery {
+  edgeLimit?: number;
+  edgeAfter?: string;
+}
+
 export async function createCase(
   client: SqlClient,
   input: { title: string; idempotencyKey: string; requestHash: Buffer },
@@ -29,6 +34,26 @@ export async function getCaseTimeline(
   query?: TimelineQuery,
 ): Promise<Record<string, unknown>> {
   return getAuthorizedTimeline(client, 'case', caseId, query);
+}
+
+export async function getCaseGraph(
+  client: SqlClient,
+  caseId: string,
+  query?: CaseGraphQuery,
+): Promise<Record<string, unknown>> {
+  const row = await queryOne<{ cmd_get_case_graph: Record<string, unknown> }>(
+    client,
+    `SELECT core.cmd_get_case_graph($1::uuid, $2, $3, $4, $5, $6)`,
+    [
+      caseId,
+      query?.limit ?? null,
+      query?.after ?? null,
+      query?.edgeLimit ?? null,
+      query?.edgeAfter ?? null,
+      query?.purpose ?? null,
+    ],
+  );
+  return row?.cmd_get_case_graph ?? {};
 }
 
 export async function transitionCase(
