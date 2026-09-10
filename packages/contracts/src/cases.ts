@@ -42,6 +42,7 @@ export interface AssignTaskRequest {
 
 export interface AddTaskDependencyRequest {
   predecessorTaskId: AgentDbId;
+  condition?: 'completed' | 'terminal';
 }
 
 export interface CreateWaitRequest {
@@ -132,7 +133,14 @@ export function parseAssignTaskRequest(value: unknown): AssignTaskRequest {
 export function parseAddTaskDependencyRequest(value: unknown): AddTaskDependencyRequest {
   const record = asRecord(value);
   rejectCallerIdentity(record);
-  return { predecessorTaskId: requireString(record, 'predecessorTaskId') };
+  const condition = optionalString(record, 'condition');
+  if (condition !== undefined && condition !== 'completed' && condition !== 'terminal') {
+    throw new Error('validation_failed');
+  }
+  return {
+    predecessorTaskId: requireString(record, 'predecessorTaskId'),
+    ...(condition ? { condition } : {}),
+  };
 }
 
 export function parseCreateWaitRequest(value: unknown): CreateWaitRequest {

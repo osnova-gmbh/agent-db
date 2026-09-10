@@ -74,6 +74,7 @@ export async function startQueryWaitStack(options: {
     headers: Record<string, string>,
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
+  coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
@@ -286,6 +287,14 @@ export async function startQueryWaitStack(options: {
       const client = await inspect.connect();
       try {
         await client.query('SET ROLE agentdb_owner');
+        return await client.query(text, values);
+      } finally {
+        client.release();
+      }
+    },
+    async coordinatorQuery(text, values = []) {
+      const client = await coordinatorPool.connect();
+      try {
         return await client.query(text, values);
       } finally {
         client.release();

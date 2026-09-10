@@ -45,7 +45,13 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
     ['expectedVersion', 'lifecycle'],
   ),
   AssignTaskRequest: strictRequest({ principalId: AGENTDB_ID }, ['principalId']),
-  AddTaskDependencyRequest: strictRequest({ predecessorTaskId: AGENTDB_ID }, ['predecessorTaskId']),
+  AddTaskDependencyRequest: strictRequest(
+    {
+      predecessorTaskId: AGENTDB_ID,
+      condition: { type: 'string', enum: ['completed', 'terminal'] },
+    },
+    ['predecessorTaskId'],
+  ),
   CreateWaitRequest: strictRequest(
     {
       kind: WAIT_KIND,

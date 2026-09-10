@@ -86,6 +86,7 @@ class ActivateTenantRequest:
 @dataclass(frozen=True)
 class AddTaskDependencyRequest:
     predecessorTaskId: str
+    condition: 'completed' | 'terminal' | None = None
 
 
 @dataclass(frozen=True)
@@ -302,7 +303,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000096__case_graph_queries'
+    schemaSurface: '000104__cancellation_propagation'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -896,7 +897,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000096__case_graph_queries'
+    schema: '000104__cancellation_propagation'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str

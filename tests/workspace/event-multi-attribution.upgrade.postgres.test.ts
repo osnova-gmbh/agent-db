@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000096__case_graph_queries';
+const SCHEMA_HEAD = '000104__cancellation_propagation';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

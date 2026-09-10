@@ -85,15 +85,19 @@
       "000086__resolution_candidates",
       "000094__attach_or_create_resolution",
       "000095__case_start_templates",
-      "000096__case_graph_queries"
+      "000096__case_graph_queries",
+      "000101__claim_replay",
+      "000102__task_settlement",
+      "000103__task_dependency_conditions",
+      "000104__cancellation_propagation"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000096__case_graph_queries",
+    "schema": "000104__cancellation_propagation",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "bc4e29f28b024eec1b78bbec45aca43b2f7b5aeaa47124344dc4051962fbd8cd",
+    "openapi": "8363aea05ecd5c93ff18b7dc73cb85862cb05da01b47d986ec7c6746586e7f96",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -152,7 +156,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "e839128108da9db42e27439f5470dea3daa6ea88df09fdc9e89872e8c13aa375",
-    "python": "12baa0a12cb5ec011d90c67df1460f3a35b83f621d18abe4ca62b6096d2848ac"
+    "typescript": "a9fa33512b980a70fc2b4c30ec8366a7d65a65c1b16bd2c9cee25a5642da3a67",
+    "python": "de6b72c7e028cfd20965378ffb2afe06a5a6c0c94e65b9c9d0f2517b8236a52f"
   }
 }
