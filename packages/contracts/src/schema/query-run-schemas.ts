@@ -28,6 +28,61 @@ const QUERY_INPUT: JsonSchema = {
   anyOf: [{ required: ['text'] }, { required: ['sha256'] }],
 };
 
+const CHECKPOINT_PAYLOAD: JsonSchema = {
+  oneOf: [
+    {
+      type: 'object',
+      additionalProperties: { $ref: '#/components/schemas/CaseBoundedStateValue' },
+      maxProperties: 64,
+      properties: {
+        format: { type: 'string', const: 'agentdb.checkpoint.v1' },
+      },
+      required: ['format'],
+    },
+    {
+      type: 'object',
+      additionalProperties: { $ref: '#/components/schemas/CaseBoundedStateValue' },
+      maxProperties: 32,
+      properties: {
+        format: { type: 'string', const: 'agentdb.checkpoint.v2' },
+        cursor: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            kind: NON_EMPTY_STRING(128),
+            value: NON_EMPTY_STRING(4096),
+          },
+          required: ['kind', 'value'],
+        },
+        completedActions: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/CaseBoundedStateValue' },
+          maxItems: 4096,
+        },
+        pendingWaits: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/CaseBoundedStateValue' },
+          maxItems: 4096,
+        },
+        pendingActions: {
+          type: 'array',
+          items: { $ref: '#/components/schemas/CaseBoundedStateValue' },
+          maxItems: 4096,
+        },
+        resumeFormat: { type: 'string', const: 'agentdb.checkpoint.v2' },
+      },
+      required: [
+        'format',
+        'cursor',
+        'completedActions',
+        'pendingWaits',
+        'pendingActions',
+        'resumeFormat',
+      ],
+    },
+  ],
+};
+
 export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
   AcceptQueryRequest: strictRequestOptional(
     {
@@ -78,14 +133,7 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
   CreateCheckpointRequest: strictRequest(
     {
       generation: POSITIVE_INT,
-      payload: {
-        type: 'object',
-        additionalProperties: true,
-        properties: {
-          format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
-        },
-        required: ['format'],
-      },
+      payload: CHECKPOINT_PAYLOAD,
     },
     ['generation', 'payload'],
   ),
@@ -192,7 +240,10 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     {
       checkpointId: AGENTDB_ID,
       executionId: AGENTDB_ID,
-      format: { type: 'string', enum: ['agentdb.checkpoint.v1'] },
+      format: {
+        type: 'string',
+        enum: ['agentdb.checkpoint.v1', 'agentdb.checkpoint.v2'],
+      },
     },
     ['checkpointId', 'executionId', 'format'],
   ),

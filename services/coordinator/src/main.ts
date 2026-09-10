@@ -107,6 +107,12 @@ export {
   DEFAULT_SCHEDULER_FAMILIES,
   type SchedulerFamily,
 } from './scheduler/index.js';
+export {
+  mapRecoverability,
+  RECOVERABILITY_CONTROLLER_VERSION,
+  type RecoverabilityControllerAction,
+  type SignalRecoverability,
+} from './scheduler/recoverability.js';
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(

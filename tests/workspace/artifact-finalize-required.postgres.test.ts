@@ -34,7 +34,7 @@ describe('artifact finalize required success paths', () => {
     const row = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
     );
-    expect(row.rows[0]?.['version']).toBe('000104__cancellation_propagation');
+    expect(row.rows[0]?.['version']).toBe('000110__dead_work_redrive');
   });
 
   it('records evidence via allocate, upload, finalize, and links without new artifact rows', async () => {

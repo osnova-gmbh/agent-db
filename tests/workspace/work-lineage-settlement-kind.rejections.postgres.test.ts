@@ -202,6 +202,22 @@ async function parkTaskLineage(
     stack.workerAttempt(token, `${prefix}-exec`),
   );
   expect(exec.status).toBe(201);
+  const checkpoint = await stack.post(
+    `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
+    {
+      generation,
+      payload: {
+        format: 'agentdb.checkpoint.v2',
+        cursor: { kind: 'deterministic', value: prefix },
+        completedActions: [],
+        pendingWaits: [],
+        pendingActions: [],
+        resumeFormat: 'agentdb.checkpoint.v2',
+      },
+    },
+    stack.workerAttempt(token, `${prefix}-checkpoint`),
+  );
+  expect(checkpoint.status).toBe(201);
   await stack.post(
     `/v1/cases/${caseId}/waits`,
     {

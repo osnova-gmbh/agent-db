@@ -164,6 +164,8 @@ class CancelRunRequest:
     expectedVersion: int
 
 
+CaseBoundedStateValue = Any
+
 @dataclass(frozen=True)
 class CaseGraphPage:
     caseId: str
@@ -233,7 +235,7 @@ class CaseStartedWorkResource:
 class CheckpointResource:
     checkpointId: str
     executionId: str
-    format: 'agentdb.checkpoint.v1'
+    format: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'
 
 
 @dataclass(frozen=True)
@@ -303,7 +305,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: '0.1.0'
     apiVersion: '0.1.0'
-    schemaSurface: '000104__cancellation_propagation'
+    schemaSurface: '000110__dead_work_redrive'
     queueSurface: '12.27.0/37'
     sdkSurface: '1/0.1.0'
     claimPayloadVersion: 1
@@ -509,6 +511,12 @@ class CreateWaitRequest:
     dueAt: str | None = None
     mandatory: bool | None = None
     taskId: str | None = None
+
+
+@dataclass(frozen=True)
+class DeadLetterPage:
+    items: list[QueueItemResource]
+    after: str | None = None
 
 
 @dataclass(frozen=True)
@@ -737,6 +745,34 @@ class QueryAccepted:
 
 
 @dataclass(frozen=True)
+class QueueItemPage:
+    items: list[QueueItemResource]
+    after: str | None = None
+
+
+@dataclass(frozen=True)
+class QueueItemResource:
+    workItemId: str
+    rootWorkItemId: str
+    parentShape: 'run' | 'task' | 'run_plus_task'
+    lifecycle: 'ready' | 'queued' | 'claimed' | 'parked' | 'settled' | 'dead'
+    generation: int
+    dispatchId: str
+    dispatchLifecycle: 'pending' | 'published' | 'obsolete' | 'settled'
+    updatedAt: str
+    supersedesWorkItemId: str | None = None
+    runId: str | None = None
+    caseId: str | None = None
+    taskId: str | None = None
+    intakeId: str | None = None
+    triageRunId: str | None = None
+    startedWork: dict[str, Any] | None = None
+    settlementKind: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued' | None = None
+    attemptId: str | None = None
+    leaseExpiresAt: str | None = None
+
+
+@dataclass(frozen=True)
 class ReadyResponse:
     status: 'ready' | 'unavailable'
     dispatchFrozen: bool
@@ -747,6 +783,17 @@ RecordResolutionCandidateRequest = dict[str, Any]
 @dataclass(frozen=True)
 class RecoveryResource:
     mode: 'active' | 'freeze'
+
+
+@dataclass(frozen=True)
+class RedriveWorkResult:
+    workItemId: str
+    dispatchId: str
+    rootWorkItemId: str
+    supersedesWorkItemId: str
+    generation: int
+    lifecycle: 'queued'
+    taskReopened: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -897,7 +944,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: '0.1.0'
-    schema: '000104__cancellation_propagation'
+    schema: '000110__dead_work_redrive'
     api: '0.1.0'
     queue: '12.27.0/37'
     openapi: str
@@ -983,6 +1030,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateTenantRequest': CreateTenantRequest,
     'CreateVersionRequest': CreateVersionRequest,
     'CreateWaitRequest': CreateWaitRequest,
+    'DeadLetterPage': DeadLetterPage,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'EventObjectLink': EventObjectLink,
@@ -1010,8 +1058,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PublisherResource': PublisherResource,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
+    'QueueItemPage': QueueItemPage,
+    'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
     'RecoveryResource': RecoveryResource,
+    'RedriveWorkResult': RedriveWorkResult,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
     'ResolutionCandidateResource': ResolutionCandidateResource,
@@ -1449,3 +1500,12 @@ class AgentDbClient:
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/cases/{caseId}/graph", caseId=caseId), None, 'client', options, params=params), 'CaseGraphPage')
+
+    def listQueueItems(self, options: AgentDbRequestOptions | None = None) -> QueueItemPage:
+        return _decode(self._request('GET', "/v1/queue/items", None, 'client', options), 'QueueItemPage')
+
+    def listDeadLetterWork(self, options: AgentDbRequestOptions | None = None) -> DeadLetterPage:
+        return _decode(self._request('GET', "/v1/queue/dead-letter", None, 'client', options), 'DeadLetterPage')
+
+    def redriveDeadLetterWork(self, workItemId: str, options: AgentDbRequestOptions | None = None) -> RedriveWorkResult:
+        return _decode(self._request('POST', self._path("/v1/queue/dead-letter/{workItemId}/redrive", workItemId=workItemId), None, 'client', options), 'RedriveWorkResult')

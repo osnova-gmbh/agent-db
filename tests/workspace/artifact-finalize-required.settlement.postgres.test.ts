@@ -82,6 +82,22 @@ describe('artifact finalize settlement and upload fencing', () => {
       { generation: ctx.generation },
       stack.workerAttempt(ctx.token, 'ws5-ex-stale'),
     );
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
+      {
+        generation: ctx.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'ws5-before-park' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(ctx.token, 'ws5-checkpoint-stale'),
+    );
+    expect(checkpoint.status).toBe(201);
     await stack.post(
       `/v1/worker/attempts/${ctx.attemptId}/park`,
       { generation: ctx.generation },

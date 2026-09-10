@@ -7,6 +7,7 @@ import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
 import { CLAIM_RESOURCE_SCHEMAS } from './claim-resource-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
+import { QUEUE_SCHEMAS } from './queue-schemas.js';
 import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
 import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
 import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
@@ -20,6 +21,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   ADMIN_SCHEMAS,
   PUBLICATION_SCHEMAS,
   QUERY_RUN_SCHEMAS,
+  QUEUE_SCHEMAS,
   CLAIM_RESOURCE_SCHEMAS,
   CASES_SCHEMAS,
   INTAKE_SCHEMAS,

@@ -53,7 +53,17 @@ describe('waits, resume, and replacement', () => {
     expect(exec.status, JSON.stringify(exec.body)).toBe(201);
     const checkpoint = await stack.post(
       `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
-      { generation: claim.body['generation'], payload: { format: 'agentdb.checkpoint.v1' } },
+      {
+        generation: claim.body['generation'],
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'm3-22-before-wait' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
       stack.workerAttempt(attemptToken, 'm3-22-cp'),
     );
     expect(checkpoint.status).toBe(201);
@@ -107,7 +117,7 @@ describe('waits, resume, and replacement', () => {
       { dispatchId: resumed.body['dispatchId'] },
       stack.worker('worker-2', 'm3-22-replace'),
     );
-    expect(next.status).toBe(201);
+    expect(next.status, JSON.stringify(next.body)).toBe(201);
     const nextToken = String(next.body['token']);
     const nextExec = await stack.post(
       `/v1/worker/attempts/${String(next.body['attemptId'])}/executions`,

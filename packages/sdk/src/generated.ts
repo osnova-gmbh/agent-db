@@ -17,19 +17,20 @@ export type AssignTaskRequest = { principalId: string };
 export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'failed' | 'parked'; alive?: boolean; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; rootWorkItemId?: string; runId?: string; resultArtifactId?: string; jobId?: string };
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type CancelRunRequest = { expectedVersion: number };
+export type CaseBoundedStateValue = unknown;
 export type CaseGraphPage = { caseId: string; case: CaseResource; redactionPolicyVersion: number; nodes: ReadonlyArray<{ nodeId: string; kind: 'participant' | 'object' | 'intake' | 'task' | 'run' | 'wait' | 'action' | 'artifact'; refId: string; summary: string; lifecycle?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; version?: number }>; edges: ReadonlyArray<{ edgeId: string; fromNodeId: string; toNodeId: string; kind: string }>; after?: string; edgeAfter?: string };
 export type CaseIntakeResource = { intakeId: string; inboxId?: string; source: string; externalEventId: string; artifactId: string; artifact: { sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted' }; sourceType: string; sourceMetadata: Record<string, unknown>; fingerprint?: string; lifecycle: 'accepted' | 'normalizing' | 'resolving' | 'attached' | 'created_case' | 'unresolved' | 'rejected' | 'reattached'; quarantineStatus: 'none' | 'quarantined' | 'released'; quarantinedAt?: string; quarantineReasonCode?: string; triageRunId?: string; triageWorkItemId?: string; triageDispatchId?: string; resolvedCaseId?: string; currentDecisionId?: string; version: number; receivedAt: string; updatedAt: string };
 export type CaseResource = { caseId: string; title: string; lifecycle: 'open' | 'waiting' | 'completed' | 'cancelled'; completionPolicyVersion?: number; outcome?: string; priorOutcome?: string; version: number };
 export type CaseStartTemplateResource = { templateKey: string; templateVersion: number; installationId?: string; tasks: ReadonlyArray<{ title: string; required: boolean }>; createdAt: string };
 export type CaseStartedWorkResource = { taskId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string };
-export type CheckpointResource = { checkpointId: string; executionId: string; format: 'agentdb.checkpoint.v1' };
+export type CheckpointResource = { checkpointId: string; executionId: string; format: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2' };
 export type ClaimContextDelivery = { manifest: ClaimContextManifest; snapshot: ClaimContextSnapshot };
 export type ClaimContextManifest = { manifestId: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; itemCount: number; byteLength: number; items: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; position: number }> };
 export type ClaimContextSnapshot = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; snapshotId: string; manifestId: string; provenance: ClaimContextSnapshotProvenance; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } }; itemVersions: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; sha256: string }> };
 export type ClaimContextSnapshotProvenance = { compilerVersion: number; configurationDigest: string; redactionPolicyVersion: number; modelId?: string; tokenizerId?: string };
 export type ClaimImmutableRoute = { installationId: string; definitionId: string; versionId: string; deploymentId: string; poolId: string; agentPrincipalId: string; executableSha256: string; manifestSha256: string };
 export type ClaimInputCommitment = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
-export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000104__cancellation_propagation'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
+export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000110__dead_work_redrive'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
 export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v1'; tenantId: string; tenantDerived: true; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; runId?: string };
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
@@ -41,7 +42,7 @@ export type ContextManifestResource = { manifestId: string; maxClassification: '
 export type ContextSnapshot = { snapshotId: string; manifestId: string; sha256: string; byteLength: number; canonicalUtf8?: string; itemVersions?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; sha256: string }> };
 export type CreateCaseRequest = { title: string };
 export type CreateCaseStartTemplateRequest = { templateKey: string; templateVersion: number; installationId?: string; tasks: ReadonlyArray<{ title: string; required?: boolean }> };
-export type CreateCheckpointRequest = { generation: number; payload: { format: 'agentdb.checkpoint.v1' } };
+export type CreateCheckpointRequest = { generation: number; payload: { format: 'agentdb.checkpoint.v1' } | { format: 'agentdb.checkpoint.v2'; cursor: { kind: string; value: string }; completedActions: ReadonlyArray<CaseBoundedStateValue>; pendingWaits: ReadonlyArray<CaseBoundedStateValue>; pendingActions: ReadonlyArray<CaseBoundedStateValue>; resumeFormat: 'agentdb.checkpoint.v2' } };
 export type CreateContextItemRequest = { authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; provenance: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; slot?: string; content?: string; artifactId?: string; itemId?: string };
 export type CreateContextManifestRequest = { caseId?: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; budgetBytes?: number; budgetItems?: number; budgetTokens?: number; itemIds?: ReadonlyArray<string> };
 export type CreateDefinitionRequest = { publisherId: string; stableKey: string; displayName: string };
@@ -55,6 +56,7 @@ export type CreateTaskRequest = { title: string; required?: boolean };
 export type CreateTenantRequest = { slug: string; displayName: string };
 export type CreateVersionRequest = { versionLabel: string; executableSha256: string; manifestSha256: string };
 export type CreateWaitRequest = { kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; taskId?: string };
+export type DeadLetterPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
 export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
 export type EventBoundedPayloadValue = unknown;
@@ -83,9 +85,12 @@ export type ProviderCallbackRequest = { credentialAccount: string; operation: st
 export type PublisherResource = { publisherId: string; slug: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type QuarantineCaseIntakeRequest = { expectedVersion: number; reasonCode: string };
 export type QueryAccepted = { runId: string; status: 'queued'; version: number; parentShape?: 'run' | 'run_plus_task'; workItemId?: string; dispatchId?: string; rootWorkItemId: string; links?: { self: string; events: string; result: string } };
+export type QueueItemPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
+export type QueueItemResource = { workItemId: string; rootWorkItemId: string; supersedesWorkItemId?: string; parentShape: 'run' | 'task' | 'run_plus_task'; runId?: string; caseId?: string; taskId?: string; intakeId?: string; triageRunId?: string; startedWork?: { taskId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string }; lifecycle: 'ready' | 'queued' | 'claimed' | 'parked' | 'settled' | 'dead'; generation: number; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; dispatchId: string; dispatchLifecycle: 'pending' | 'published' | 'obsolete' | 'settled'; attemptId?: string; leaseExpiresAt?: string; updatedAt: string };
 export type ReadyResponse = { status: 'ready' | 'unavailable'; dispatchFrozen: boolean };
 export type RecordResolutionCandidateRequest = { expectedVersion: number; candidateCaseId: string; disposition: 'attach'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> } | { expectedVersion: number; disposition: 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> };
 export type RecoveryResource = { mode: 'active' | 'freeze' };
+export type RedriveWorkResult = { workItemId: string; dispatchId: string; rootWorkItemId: string; supersedesWorkItemId: string; generation: number; lifecycle: 'queued'; taskReopened?: boolean };
 export type RejectCaseIntakeRequest = { expectedVersion: number; reasonCode?: string };
 export type RequestAttentionRequest = { reason: string };
 export type ResolutionCandidateResource = { candidateId: string; intakeId: string; sequence: number; candidateCaseId?: string; disposition: 'attach' | 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string>; requiresAttention: boolean; createdAt: string };
@@ -103,7 +108,7 @@ export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'block
 export type TriageAdmissionResource = { intakeId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string; parentShape: 'run' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000104__cancellation_propagation'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000110__dead_work_redrive'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerAttemptRequest = { generation: number };
 export type WorkerPrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; caseId?: string; generation: number };
@@ -625,5 +630,17 @@ export class AgentDbClient {
     if (query?.purpose) queryParams.set('purpose', query.purpose);
     const suffix = queryParams.toString();
     return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'client', options);
+  }
+
+  async listQueueItems(options?: AgentDbRequestOptions): Promise<QueueItemPage> {
+    return this.request('GET', '/v1/queue/items', undefined, 'client', options);
+  }
+
+  async listDeadLetterWork(options?: AgentDbRequestOptions): Promise<DeadLetterPage> {
+    return this.request('GET', '/v1/queue/dead-letter', undefined, 'client', options);
+  }
+
+  async redriveDeadLetterWork(path: { workItemId: string }, options?: AgentDbRequestOptions): Promise<RedriveWorkResult> {
+    return this.request('POST', `/v1/queue/dead-letter/${encodeURIComponent(path.workItemId)}/redrive`, undefined, 'client', options);
   }
 }

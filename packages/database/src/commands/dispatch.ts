@@ -11,6 +11,7 @@ import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
+import { listDeadLetterWork, listQueueItems, redriveDeadWork } from './queue.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
@@ -175,6 +176,12 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             idempotencyKey,
             requestHash: hash,
           });
+        case 'queue.redrive':
+          return redriveDeadWork(client, {
+            workItemId: text(input, 'workItemId'),
+            idempotencyKey,
+            requestHash: hash,
+          });
         default: {
           const handled =
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
@@ -251,6 +258,12 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'recovery.status') {
         const mode = await readRecoveryMode(client);
         return { mode, dispatchFrozen: mode === 'freeze' };
+      }
+      if (query.name === 'queue.items') {
+        return listQueueItems(client, timelineQuery(input));
+      }
+      if (query.name === 'queue.dead_letter') {
+        return listDeadLetterWork(client, timelineQuery(input));
       }
       const m4 = await dispatchM4Query(client, query.name, input);
       if (m4) return m4;

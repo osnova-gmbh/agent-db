@@ -58,7 +58,16 @@ export interface RequestAttentionRequest {
 
 export interface CreateCheckpointRequest {
   generation: number;
-  payload: { format: string } & Record<string, unknown>;
+  payload:
+    | ({ format: 'agentdb.checkpoint.v1' } & Record<string, unknown>)
+    | ({
+        format: 'agentdb.checkpoint.v2';
+        cursor: { kind: string; value: string };
+        completedActions: readonly unknown[];
+        pendingWaits: readonly unknown[];
+        pendingActions: readonly unknown[];
+        resumeFormat: 'agentdb.checkpoint.v2';
+      } & Record<string, unknown>);
 }
 
 const PARTICIPANT_ROLES = new Set(['owner', 'member', 'completer']);
@@ -167,5 +176,40 @@ export function parseCreateCheckpointRequest(value: unknown): CreateCheckpointRe
   const record = asRecord(value);
   const payload = asRecord(record['payload']);
   const format = requireString(payload, 'format');
-  return { generation: requireInteger(record, 'generation'), payload: { ...payload, format } };
+  const generation = requireInteger(record, 'generation');
+  if (format === 'agentdb.checkpoint.v1') {
+    return { generation, payload: { ...payload, format } };
+  }
+  if (format !== 'agentdb.checkpoint.v2') throw new Error('validation_failed');
+  const cursor = asRecord(payload['cursor']);
+  const cursorKind = requireString(cursor, 'kind');
+  const cursorValue = requireString(cursor, 'value');
+  const completedActions = payload['completedActions'];
+  const pendingWaits = payload['pendingWaits'];
+  const pendingActions = payload['pendingActions'];
+  if (
+    cursorKind.length > 128 ||
+    cursorValue.length > 4096 ||
+    !Array.isArray(completedActions) ||
+    completedActions.length > 4096 ||
+    !Array.isArray(pendingWaits) ||
+    pendingWaits.length > 4096 ||
+    !Array.isArray(pendingActions) ||
+    pendingActions.length > 4096 ||
+    payload['resumeFormat'] !== 'agentdb.checkpoint.v2'
+  ) {
+    throw new Error('validation_failed');
+  }
+  return {
+    generation,
+    payload: {
+      ...payload,
+      format,
+      cursor: { kind: cursorKind, value: cursorValue },
+      completedActions,
+      pendingWaits,
+      pendingActions,
+      resumeFormat: 'agentdb.checkpoint.v2',
+    },
+  };
 }

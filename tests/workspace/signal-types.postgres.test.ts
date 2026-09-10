@@ -54,10 +54,10 @@ describe('signal types migration (WS4-T01)', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 60_000);
 
-  it('creates signal_types and signal_type_versions without signals table', async () => {
+  it('creates signal types, versions, and normalized signal instances', async () => {
     expect(await tableExists('signal_types')).toBe(true);
     expect(await tableExists('signal_type_versions')).toBe(true);
-    expect(await tableExists('signals')).toBe(false);
+    expect(await tableExists('signals')).toBe(true);
   });
 
   it('records the current schema component version', async () => {
@@ -65,7 +65,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000104__cancellation_propagation');
+    expect(schema.stdout).toContain('000110__dead_work_redrive');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

@@ -247,7 +247,11 @@ export function createAdminHttpServer(options: {
         }
         const listQuery =
           method === 'GET' &&
-          (path.endsWith('/events') || path.endsWith('/timeline') || path.endsWith('/graph'))
+          (path.endsWith('/events') ||
+            path.endsWith('/timeline') ||
+            path.endsWith('/graph') ||
+            path === '/v1/queue/items' ||
+            path === '/v1/queue/dead-letter')
             ? parseListQuery(url)
             : undefined;
         return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);

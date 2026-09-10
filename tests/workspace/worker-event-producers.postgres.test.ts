@@ -302,6 +302,22 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
   it('attributes task-only work.parked with full payload and execution stream', async () => {
     const key = 'wep-task-park';
     const ctx = await taskOnlyFlow(stack, key);
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${ctx.executionId}/checkpoints`,
+      {
+        generation: ctx.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: key },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(ctx.token, `${key}-checkpoint`),
+    );
+    expect(checkpoint.status).toBe(201);
     const parked = await stack.post(
       `/v1/worker/attempts/${ctx.attemptId}/park`,
       { generation: ctx.generation },

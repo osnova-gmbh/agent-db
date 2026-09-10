@@ -25,6 +25,7 @@ import { HttpCommandError } from './errors.js';
 import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
+import { dispatchQueueHttp } from './routes-queue.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -217,6 +218,8 @@ export async function dispatchHttp(
       200,
     );
   }
+  const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));
+  if (queue) return queue;
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);
