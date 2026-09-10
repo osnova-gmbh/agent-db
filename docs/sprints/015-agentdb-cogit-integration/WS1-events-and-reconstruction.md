@@ -11,10 +11,10 @@ Do not use archived Sprint 001 as execution authority. WS0 (Gate 0) is complete.
 
 ## Workstream ready frontier
 
-| Priority | Task | Why now |
-| -------- | ---- | ------- |
-| — | **WS1-T01–T08** | All closed. Gate 1 evidence is on `main`. |
-| Next | WS2–WS5 remaining fronts | WS2-T06 is no longer blocked on this workstream. |
+| Priority | Task                     | Why now                                          |
+| -------- | ------------------------ | ------------------------------------------------ |
+| —        | **WS1-T01–T08**          | All closed. Gate 1 evidence is on `main`.        |
+| Next     | WS2–WS5 remaining fronts | WS2-T06 is no longer blocked on this workstream. |
 
 **Immediate dispatch order:** none in WS1. Next SQL work is WS3-T03 / WS3-T06, WS4-T02, WS5-T03/T04/T05.
 
@@ -209,11 +209,11 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 ### WS1-T07 — Define and implement declared projection rebuild
 
-| Field                   | Value                                                     |
-| ----------------------- | --------------------------------------------------------- |
+| Field                   | Value                                                            |
+| ----------------------- | ---------------------------------------------------------------- |
 | **Evidence status**     | **done** — `000084__projection_rebuild.sql`; PR #262 / `717474b` |
-| **Dependencies / gate** | WS1-T03, WS1-T04 (T06 done strengthens read/compare path) |
-| **Resource locks**      | `database:event-core`, `coordinator:scheduler`            |
+| **Dependencies / gate** | WS1-T03, WS1-T04 (T06 done strengthens read/compare path)        |
+| **Resource locks**      | `database:event-core`, `coordinator:scheduler`                   |
 
 **Purpose / outcome:** Register rebuildable projections; coordinator-only fenced rebuild into isolated shadow projections; compare commitments before atomic replacement; prohibit work/model/tool/action/timer/queue dispatch during rebuild.
 
@@ -248,11 +248,11 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 ### WS1-T08 — Add event integrity, redaction, and rebuild tests
 
-| Field                   | Value                               |
-| ----------------------- | ----------------------------------- |
+| Field                   | Value                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------ |
 | **Evidence status**     | **done** — rebuild, failpoint, and integrity coverage on `main`; Gate 1 closed |
-| **Dependencies / gate** | WS1-T06, WS1-T07; closes **Gate 1** |
-| **Resource locks**      | none                                |
+| **Dependencies / gate** | WS1-T06, WS1-T07; closes **Gate 1**                                            |
+| **Resource locks**      | none                                                                           |
 
 **Purpose / outcome:** Executable proof that the event spine satisfies Gate 1 pass conditions.
 
@@ -301,11 +301,11 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 ## Risks
 
-| Risk                                                   | Mitigation                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Treating timeline reads (T06) as rebuild (T07) | Historical — T07/T08 merged |
-| Rebuild triggers side effects | Covered by T08 outbox/queue assertions |
-| Sparse migration head / slot drift | Head is now `000096`; next reserved slots start at `000081` / `000087`–`000093` / `000097`+ |
+| Risk                                           | Mitigation                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Treating timeline reads (T06) as rebuild (T07) | Historical — T07/T08 merged                                                                 |
+| Rebuild triggers side effects                  | Covered by T08 outbox/queue assertions                                                      |
+| Sparse migration head / slot drift             | Head is now `000096`; next reserved slots start at `000081` / `000087`–`000093` / `000097`+ |
 
 ---
 

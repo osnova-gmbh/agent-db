@@ -88,7 +88,7 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 | **Acceptance**                 | `cogit-runtime` can construct execution input without trusting queue payload fields or caller-supplied tenant identity.                                                                                                               |
 | **Resources / write surfaces** | `contract:source-registry` — `packages/contracts/src/claim-resource*.ts`                                                                                                                                                              |
 | **Focused verification**       | `pnpm test:contract` (claim-resource contract tests)                                                                                                                                                                                  |
-| **Current action**             | None — baseline complete. Durable context binding deferred to WS5-T08 per `000075` comment. After WS2, the claim parent-shape union includes optional `intakeId` on run-only triage; keep that contract in T03 replay and T10 reads. |
+| **Current action**             | None — baseline complete. Durable context binding deferred to WS5-T08 per `000075` comment. After WS2, the claim parent-shape union includes optional `intakeId` on run-only triage; keep that contract in T03 replay and T10 reads.  |
 
 ---
 
@@ -108,14 +108,14 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 ### WS3-T03 — Restore idempotent same-worker claim replay
 
-| Field                          | Value                                                                                                                                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **partial** — `000068`/`000075` redact stored tokens; `claim-materialization.rejections.postgres.test.ts` expects **409** on repeated claim without rotation. Target behavior in build spec §10.11 not implemented.                         |
-| **Dependencies / gate**        | WS3-T02 only — **independent frontier**                                                                                                                                                                                                     |
-| **Purpose / outcome**          | Same authenticated worker replaying an identical current claim receives the same `attemptId`/`generation` and a **fresh rotated** bearer token; competing workers and changed requests rejected; no plaintext token in idempotency records. |
-| **Acceptance**                 | Redelivery obtains same active attempt identity and valid equivalent bearer; another worker or changed request rejected; generation, lease, dispatch, route fencing preserved.                                                              |
-| **Resources / write surfaces** | `database:worker-core` — migration `000088__claim_replay.sql`, claim/idempotency SQL in worker core                                                                                                                                         |
-| **Focused verification**       | `pnpm test:postgres -- claim-replay claim-materialization.rejections`; concurrent same-worker and competing-worker cases                                                                                                                    |
+| Field                          | Value                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Evidence status**            | **partial** — `000068`/`000075` redact stored tokens; `claim-materialization.rejections.postgres.test.ts` expects **409** on repeated claim without rotation. Target behavior in build spec §10.11 not implemented.                                                                                                                                         |
+| **Dependencies / gate**        | WS3-T02 only — **independent frontier**                                                                                                                                                                                                                                                                                                                     |
+| **Purpose / outcome**          | Same authenticated worker replaying an identical current claim receives the same `attemptId`/`generation` and a **fresh rotated** bearer token; competing workers and changed requests rejected; no plaintext token in idempotency records.                                                                                                                 |
+| **Acceptance**                 | Redelivery obtains same active attempt identity and valid equivalent bearer; another worker or changed request rejected; generation, lease, dispatch, route fencing preserved.                                                                                                                                                                              |
+| **Resources / write surfaces** | `database:worker-core` — migration `000088__claim_replay.sql`, claim/idempotency SQL in worker core                                                                                                                                                                                                                                                         |
+| **Focused verification**       | `pnpm test:postgres -- claim-replay claim-materialization.rejections`; concurrent same-worker and competing-worker cases                                                                                                                                                                                                                                    |
 | **Current action**             | **Implement** — allocate `000088`, branch `integration/ws3-t03-claim-replay`; implement atomic token rotation per §10.11; update rejection tests from 409-redelivery to rotate-and-succeed. Replay must preserve intake-bound triage claims (`intakeId`, artifact refs, `triage_run_id`) and template-started `run_plus_task` claims (`startedWork.runId`). |
 
 ---
@@ -160,7 +160,7 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 | **Acceptance**                 | One task requiring multiple work items does not premature-success; failed/retryable work does not incorrectly terminalize task; case completion stays explicit.                                                                                                   |
 | **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000089__task_settlement.sql`, work complete/fail settlement hooks                                                                                                                                       |
 | **Focused verification**       | `pnpm test:postgres -- task-settlement`; multi-lineage, precedence, and retryable-failure race tests                                                                                                                                                              |
-| **Current action**             | **Implement** after confirming WS3-T04 lineage columns at head — allocate `000089`, branch `integration/ws3-t06-task-settlement`. Include WS2-T07 template-started `run_plus_task` work in the multi-lineage fixtures.                                               |
+| **Current action**             | **Implement** after confirming WS3-T04 lineage columns at head — allocate `000089`, branch `integration/ws3-t06-task-settlement`. Include WS2-T07 template-started `run_plus_task` work in the multi-lineage fixtures.                                            |
 
 ---
 
@@ -208,14 +208,14 @@ WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep
 
 ### WS3-T10 — Expose the semantic queue projection
 
-| Field                          | Value                                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**            | **not-started** — no complete authorized queue/dead-work/redrive operation set in current catalog.                                                            |
-| **Dependencies / gate**        | WS3-T03, WS3-T08, and **all** settlement verticals (WS3-T05, WS3-T07, WS3-T09) before Gate 3                                                                  |
-| **Purpose / outcome**          | HTTP/API projection of work, dispatch, attempt, generation, lease, settlement state, watermarks, dead work, and authorized redrive without pg-boss internals. |
-| **Acceptance**                 | Operators explain queued, claimed, parked, settled, obsolete, and dead work from AgentDb state alone.                                                         |
-| **Resources / write surfaces** | `contract:operation-catalog`, `api:route-registry` — routes, OpenAPI fragments, read adapters (no new SQL migration in task outcome)                          |
-| **Focused verification**       | `pnpm test:contract`, `pnpm test:postgres` (operator/redrive scenarios); no `database:*` wrapper in outcome per execution ledger class C                      |
+| Field                          | Value                                                                                                                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Evidence status**            | **not-started** — no complete authorized queue/dead-work/redrive operation set in current catalog.                                                                                 |
+| **Dependencies / gate**        | WS3-T03, WS3-T08, and **all** settlement verticals (WS3-T05, WS3-T07, WS3-T09) before Gate 3                                                                                       |
+| **Purpose / outcome**          | HTTP/API projection of work, dispatch, attempt, generation, lease, settlement state, watermarks, dead work, and authorized redrive without pg-boss internals.                      |
+| **Acceptance**                 | Operators explain queued, claimed, parked, settled, obsolete, and dead work from AgentDb state alone.                                                                              |
+| **Resources / write surfaces** | `contract:operation-catalog`, `api:route-registry` — routes, OpenAPI fragments, read adapters (no new SQL migration in task outcome)                                               |
+| **Focused verification**       | `pnpm test:contract`, `pnpm test:postgres` (operator/redrive scenarios); no `database:*` wrapper in outcome per execution ledger class C                                           |
 | **Current action**             | **Defer** until WS3-T03, T05, T07, T08, T09 complete. Draft queue/dead-work/redrive operations only; reuse the WS2 intake/case/graph catalog entries already published in PR #264. |
 
 ---

@@ -12,8 +12,8 @@ Do not use archived Sprint 001 as execution authority. WS0 (Gate 0) and WS1 (Gat
 
 ## Workstream ready frontier
 
-| Track | Tasks | Gate / lock notes |
-| ----- | ----- | ----------------- |
+| Track      | Tasks                   | Gate / lock notes                                                           |
+| ---------- | ----------------------- | --------------------------------------------------------------------------- |
 | **Closed** | **WS2-T01 through T09** | Gate 2 evidence in `tests/workspace/ws2-intake-case-graph.postgres.test.ts` |
 
 **Next work is outside WS2:** WS3-T03 / WS3-T06, WS4-T02 (then T04, unblocked on graph queries), WS5-T03/T04/T05.
@@ -46,11 +46,11 @@ Gate 0
 
 ### WS2-T01 — Complete case-type and typed relationship contracts
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** |
-| **Dependencies / gate** | Gate 0 |
-| **Resource locks** | `database:case-core`, `contract:source-registry` |
+| Field                   | Value                                            |
+| ----------------------- | ------------------------------------------------ |
+| **Evidence status**     | **done**                                         |
+| **Dependencies / gate** | Gate 0                                           |
+| **Resource locks**      | `database:case-core`, `contract:source-registry` |
 
 **Purpose / outcome:** Bounded case state, lifecycle/completion policy references, classification, retention, relationship constraints; caller-selected granularity without domain-specific schema.
 
@@ -67,11 +67,11 @@ Gate 0
 
 ### WS2-T02 — Add durable inbox and case-intake storage
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** |
-| **Dependencies / gate** | WS0-T05 |
-| **Resource locks** | `database:case-core`, `schema:migration-sequence` |
+| Field                   | Value                                             |
+| ----------------------- | ------------------------------------------------- |
+| **Evidence status**     | **done**                                          |
+| **Dependencies / gate** | WS0-T05                                           |
+| **Resource locks**      | `database:case-core`, `schema:migration-sequence` |
 
 **Purpose / outcome:** Persist transport receipt, deduplication identity, raw artifact reference, source metadata, acceptance state, quarantine status; separate inbox transport from typed intake.
 
@@ -88,11 +88,11 @@ Gate 0
 
 ### WS2-T03 — Implement intake acceptance and quarantine vertical
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000082__intake_acceptance_commands.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T02, WS1-T02 |
-| **Resource locks** | `database:case-core`, `contract:operation-catalog`, `api:route-registry` |
+| Field                   | Value                                                                    |
+| ----------------------- | ------------------------------------------------------------------------ |
+| **Evidence status**     | **done** — `000082__intake_acceptance_commands.sql`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T02, WS1-T02                                                         |
+| **Resource locks**      | `database:case-core`, `contract:operation-catalog`, `api:route-registry` |
 
 **Purpose / outcome:** Typed commands, DB wrappers, HTTP routes, attributed events, and tests for accept, reject, and quarantine.
 
@@ -111,11 +111,11 @@ Gate 0
 
 ### WS2-T04 — Implement pre-case triage run and work admission
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000085__triage_admission.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T03 |
-| **Resource locks** | `database:case-core`, `database:worker-core`, `contract:operation-catalog` |
+| Field                   | Value                                                                      |
+| ----------------------- | -------------------------------------------------------------------------- |
+| **Evidence status**     | **done** — `000085__triage_admission.sql`; PR #264 / `2b424f8`             |
+| **Dependencies / gate** | WS2-T03                                                                    |
+| **Resource locks**      | `database:case-core`, `database:worker-core`, `contract:operation-catalog` |
 
 **Purpose / outcome:** Atomically create run-only triage work linked to intake and input artifact; resolve authorized orchestrator route; create dispatch, events, grants, reservations, outbox.
 
@@ -134,11 +134,11 @@ Gate 0
 
 ### WS2-T05 — Implement immutable resolution candidates and decisions
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000086__resolution_candidates.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T03, WS2-T04 |
-| **Resource locks** | `database:case-core`, `schema:migration-sequence` |
+| Field                   | Value                                                               |
+| ----------------------- | ------------------------------------------------------------------- |
+| **Evidence status**     | **done** — `000086__resolution_candidates.sql`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T03, WS2-T04                                                    |
+| **Resource locks**      | `database:case-core`, `schema:migration-sequence`                   |
 
 **Purpose / outcome:** Record candidate case IDs or create proposal, confidence, resolver version, evidence, accepted/rejected outcome; preserve prior candidates on decision change.
 
@@ -156,11 +156,11 @@ Gate 0
 
 ### WS2-T06 — Implement atomic attach-or-create resolution
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000094__attach_or_create_resolution.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T01, WS2-T05, Gate 1 |
-| **Resource locks** | `database:case-core`, `contract:operation-catalog`, `api:route-registry` |
+| Field                   | Value                                                                     |
+| ----------------------- | ------------------------------------------------------------------------- |
+| **Evidence status**     | **done** — `000094__attach_or_create_resolution.sql`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T01, WS2-T05, Gate 1                                                  |
+| **Resource locks**      | `database:case-core`, `contract:operation-catalog`, `api:route-registry`  |
 
 **Purpose / outcome:** Attach intake to authorized existing case or create new case with initial state, participants, evidence links, and one multi-attributed resolution event.
 
@@ -178,11 +178,11 @@ Gate 0
 
 ### WS2-T07 — Implement optional atomic case-start templates
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000095__case_start_templates.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T06, WS3-T04 |
-| **Resource locks** | `database:case-core`, `database:worker-core` |
+| Field                   | Value                                                              |
+| ----------------------- | ------------------------------------------------------------------ |
+| **Evidence status**     | **done** — `000095__case_start_templates.sql`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T06, WS3-T04                                                   |
+| **Resource locks**      | `database:case-core`, `database:worker-core`                       |
 
 **Purpose / outcome:** Versioned case-type start policy may instantiate tasks, work, dispatch, events, and outbox in the same commitment as resolution; ordinary `create_case` stays free of universal queue side effects.
 
@@ -200,11 +200,11 @@ Gate 0
 
 ### WS2-T08 — Implement case graph and timeline queries
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — `000096__case_graph_queries.sql`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T06, WS1-T06 |
-| **Resource locks** | `database:case-core`, `api:route-registry` |
+| Field                   | Value                                                            |
+| ----------------------- | ---------------------------------------------------------------- |
+| **Evidence status**     | **done** — `000096__case_graph_queries.sql`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T06, WS1-T06                                                 |
+| **Resource locks**      | `database:case-core`, `api:route-registry`                       |
 
 **Purpose / outcome:** Authorized case projection with participants, related objects, intakes, tasks, runs, waits, actions, artifacts, and keyset timeline queries.
 
@@ -222,11 +222,11 @@ Gate 0
 
 ### WS2-T09 — Prove arbitrary case granularity
 
-| Field | Value |
-| ----- | ----- |
-| **Evidence status** | **done** — Gate 2 suite in `tests/workspace/ws2-intake-case-graph.postgres.test.ts`; PR #264 / `2b424f8` |
-| **Dependencies / gate** | WS2-T07, WS2-T08; closes **Gate 2** |
-| **Resource locks** | none |
+| Field                   | Value                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Evidence status**     | **done** — Gate 2 suite in `tests/workspace/ws2-intake-case-graph.postgres.test.ts`; PR #264 / `2b424f8` |
+| **Dependencies / gate** | WS2-T07, WS2-T08; closes **Gate 2**                                                                      |
+| **Resource locks**      | none                                                                                                     |
 
 **Purpose / outcome:** Integration proof that the case model supports caller-selected granularity without domain-specific invariants.
 
@@ -238,17 +238,17 @@ Gate 0
 
 ## Gate 2 — Integration closure checklist
 
-| # | Pass condition | Evidence |
-| --- | --- | --- |
-| 1 | Duplicate delivery → one intake and idempotent accept path | Gate 2 accept/dedupe test — **met** |
-| 2 | Pre-case triage runs without case; claim exposes intake/artifact | Gate 2 triage admission test — **met** |
-| 3 | Resolution candidates immutable; evidence does not grant access | Gate 2 candidate tests — **met** |
-| 4 | Attach-or-create atomic; multi-attributed resolution event | Gate 2 attach/create tests — **met** |
-| 5 | Optional template startup all-or-nothing | Gate 2 template rollback test — **met** |
-| 6 | Authorized graph/timeline queries paginate without leakage | Gate 2 pagination + redaction tests — **met** |
-| 7 | Granularity proof scenarios (many tasks, many cases, nested rels) | Gate 2 granularity test — **met** |
-| 8 | No AP-specific case invariants in core | Gate 2 granularity/static review — **met** |
-| 9 | End-to-end intake → triage → resolution → query | Gate 2 e2e test — **met** |
+| #   | Pass condition                                                    | Evidence                                      |
+| --- | ----------------------------------------------------------------- | --------------------------------------------- |
+| 1   | Duplicate delivery → one intake and idempotent accept path        | Gate 2 accept/dedupe test — **met**           |
+| 2   | Pre-case triage runs without case; claim exposes intake/artifact  | Gate 2 triage admission test — **met**        |
+| 3   | Resolution candidates immutable; evidence does not grant access   | Gate 2 candidate tests — **met**              |
+| 4   | Attach-or-create atomic; multi-attributed resolution event        | Gate 2 attach/create tests — **met**          |
+| 5   | Optional template startup all-or-nothing                          | Gate 2 template rollback test — **met**       |
+| 6   | Authorized graph/timeline queries paginate without leakage        | Gate 2 pagination + redaction tests — **met** |
+| 7   | Granularity proof scenarios (many tasks, many cases, nested rels) | Gate 2 granularity test — **met**             |
+| 8   | No AP-specific case invariants in core                            | Gate 2 granularity/static review — **met**    |
+| 9   | End-to-end intake → triage → resolution → query                   | Gate 2 e2e test — **met**                     |
 
 **Gate 2 closed.** Downstream: WS7 orchestration protocols (intake resolution consumer), WS8-T03 real-stack intake proof, WS6-T02 full operation catalog (still waits on Gates 3–5 as well).
 
@@ -256,25 +256,25 @@ Gate 0
 
 ## Risks (historical — mitigated)
 
-| Risk | Status |
-| ---- | ------ |
-| Gate 1 blocks T06 | Closed — Gate 1 and T06 both merged |
-| Seeded triage mistaken for T04 | Closed — public admission command exists |
-| Storage-only T02 mistaken for workflow | Closed — T03–T09 landed |
-| Graph reachability confused with authorization | Closed — T08/T09 denial tests |
-| Sparse slots 000082–000086 | Closed — applied; current head `000096` |
+| Risk                                           | Status                                   |
+| ---------------------------------------------- | ---------------------------------------- |
+| Gate 1 blocks T06                              | Closed — Gate 1 and T06 both merged      |
+| Seeded triage mistaken for T04                 | Closed — public admission command exists |
+| Storage-only T02 mistaken for workflow         | Closed — T03–T09 landed                  |
+| Graph reachability confused with authorization | Closed — T08/T09 denial tests            |
+| Sparse slots 000082–000086                     | Closed — applied; current head `000096`  |
 
 ---
 
 ## Ambiguities and blockers
 
-| Item | Status |
-| ---- | ------ |
-| Gate 1 | Closed |
-| WS3-T04 for T07 | Satisfied before merge |
+| Item                                   | Status                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Gate 1                                 | Closed                                                                                    |
+| WS3-T04 for T07                        | Satisfied before merge                                                                    |
 | Attention on low-confidence resolution | Implemented as attention/quarantine path in T05; WS4 may still add signal ingestion later |
-| Contract regeneration | Feature fragments landed with PR #264; WS6-T02 still owns the later canonical-client flip |
-| WS4-T04 | Unblocked on T08; still requires WS4-T02 |
+| Contract regeneration                  | Feature fragments landed with PR #264; WS6-T02 still owns the later canonical-client flip |
+| WS4-T04                                | Unblocked on T08; still requires WS4-T02                                                  |
 
 ---
 

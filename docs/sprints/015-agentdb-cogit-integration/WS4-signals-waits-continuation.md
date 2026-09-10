@@ -190,15 +190,15 @@ WS1-T02 (event append) ─┘
 
 ## Risks
 
-| Risk                                       | Impact                                         | Mitigation                                                              |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------- |
-| Closing Gate 4 on manual resume tests      | False production readiness                     | T06 must assert coordinator path; distinguish from `POST .../resume`    |
-| WS4-T04 before WS4-T02                     | Wait matching without durable signals          | Keep T04 behind T02; T08 graph queries already exist                    |
-| T03 after T08 instead of after T02         | WS3-T08 blocked indefinitely                   | Prioritize T02 → T03 before long T04/T05 chain                          |
-| Duplicate continuation on timer + signal   | Two workers, double effects                    | T05 idempotency key `(tenant, wait_id, 'wait.continuation')` per §10.11 |
-| Signal ingestion without event attribution | Broken audit trail                             | Require WS1-T02 multi-attribution on ingest                             |
-| Scheduler timer release without T05        | Thinks continuation exists                     | Timer release ≠ continuation materialization                            |
-| WS4-T05 ∥ WS4-T03 on scheduler             | Merge conflicts                                | Serialize scheduler edits: T03 mapping first, then T05 job              |
+| Risk                                       | Impact                                | Mitigation                                                              |
+| ------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------- |
+| Closing Gate 4 on manual resume tests      | False production readiness            | T06 must assert coordinator path; distinguish from `POST .../resume`    |
+| WS4-T04 before WS4-T02                     | Wait matching without durable signals | Keep T04 behind T02; T08 graph queries already exist                    |
+| T03 after T08 instead of after T02         | WS3-T08 blocked indefinitely          | Prioritize T02 → T03 before long T04/T05 chain                          |
+| Duplicate continuation on timer + signal   | Two workers, double effects           | T05 idempotency key `(tenant, wait_id, 'wait.continuation')` per §10.11 |
+| Signal ingestion without event attribution | Broken audit trail                    | Require WS1-T02 multi-attribution on ingest                             |
+| Scheduler timer release without T05        | Thinks continuation exists            | Timer release ≠ continuation materialization                            |
+| WS4-T05 ∥ WS4-T03 on scheduler             | Merge conflicts                       | Serialize scheduler edits: T03 mapping first, then T05 job              |
 
 ---
 
