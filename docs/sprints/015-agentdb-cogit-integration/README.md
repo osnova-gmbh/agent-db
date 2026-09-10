@@ -1,8 +1,9 @@
 # Sprint 015 — AgentDb–Cogit coordination integration
 
-**Status:** Planned  
+**Status:** In progress (Gates 0–2 closed)  
 **Created:** 2026-09-09  
 **Assessed baseline:** `e900eb3` (PR #261), 2026-09-08  
+**Current evidence:** `2b424f8` (PR #264), 2026-09-10 — schema head `000096`  
 **Owner:** Unassigned  
 **Goal:** Execute the already-accepted Cogit coordination integration scope as a
 current sprint, with clear authority, dependency waves, and verification gates.
@@ -43,33 +44,39 @@ Read and implement in this order:
 Sprint 015 workstream documents explain _how this sprint executes_ the accepted
 plan. They do not override the chain above.
 
-## 3. Assessed progress (baseline `e900eb3`)
+## 3. Assessed progress
 
-Evidence from `assessment.md` and `docs/proposals/sprint-assessment.md`:
+Point-in-time assessment at `e900eb3` is in `assessment.md` and
+`docs/proposals/sprint-assessment.md`. Live tracker:
+`docs/proposals/agentdb-cogit-integration-remaining-work.md`.
 
-| Metric                           | Value       |
-| -------------------------------- | ----------- |
-| Integration tasks complete       | **20 / 73** |
-| Integration tasks incomplete     | **53**      |
-| Approximate task-unit completion | ~27%        |
+| Metric                           | Baseline `e900eb3` | Current `2b424f8` |
+| -------------------------------- | ------------------ | ----------------- |
+| Integration tasks complete       | **20 / 73**        | **29 / 73**       |
+| Integration tasks incomplete     | **53**             | **44**            |
+| Approximate task-unit completion | ~27%               | ~40%              |
+| Closed gates                     | Gate 0             | Gates 0, 1, 2     |
 
 Interpretation rules:
 
 - Task count is **not** effort, calendar time, or whole-product completion.
-- Five completed units are WS0 planning/control tasks; fifteen are
+- Five completed units are WS0 planning/control tasks; the rest are
   implementation units.
 - Reusable baseline code exists for several incomplete tasks; "incomplete" means
   the named accepted outcome or gate proof is missing, not necessarily zero code.
-- Gates 1–8 are not closed; Gate 0 is complete (see
-  [WS0-authority-and-controls.md](./WS0-authority-and-controls.md)).
+- Gate 0: [WS0-authority-and-controls.md](./WS0-authority-and-controls.md).
+- Gate 1: [WS1-events-and-reconstruction.md](./WS1-events-and-reconstruction.md)
+  (WS1-T07/T08, `000084`).
+- Gate 2: [WS2-intake-cases-graph.md](./WS2-intake-cases-graph.md) (PR #264).
+- Gates 3–8 remain open.
 
 ## 4. Workstreams
 
 | Workstream | Document                                                                 | Scope (summary)                                                                                |
 | ---------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | WS0        | [WS0-authority-and-controls.md](./WS0-authority-and-controls.md)         | Authority, operation matrix, lifecycle, package ownership, migration allocation — **complete** |
-| WS1        | [WS1-events-and-reconstruction.md](./WS1-events-and-reconstruction.md)   | Immutable events, attribution, authorized timelines, projection rebuild                        |
-| WS2        | [WS2-intake-cases-graph.md](./WS2-intake-cases-graph.md)                 | Intake, triage, resolution, case graph                                                         |
+| WS1        | [WS1-events-and-reconstruction.md](./WS1-events-and-reconstruction.md)   | Immutable events, attribution, authorized timelines, projection rebuild — **Gate 1 closed**    |
+| WS2        | [WS2-intake-cases-graph.md](./WS2-intake-cases-graph.md)                 | Intake, triage, resolution, case graph — **Gate 2 closed**                                     |
 | WS3        | [WS3-queue-attempts-settlement.md](./WS3-queue-attempts-settlement.md)   | Claim, attempts, park, task/work settlement                                                    |
 | WS4        | [WS4-signals-waits-continuation.md](./WS4-signals-waits-continuation.md) | Signals, wait matching, continuation                                                           |
 | WS5        | [WS5-artifacts-context-traces.md](./WS5-artifacts-context-traces.md)     | Artifacts, exact context, model/tool traces                                                    |
@@ -94,8 +101,8 @@ entry gate passes.
 | **4 — Cogit migration**    | Gate 6                    | WS7 refactor `cogit-agent-sdk` and `cogit-runtime` against candidate client                                                                              |
 | **5 — Real-stack cutover** | Gate 7                    | WS8 restart, security, compatibility, one-writer gates; retire provisional Cogit contract after Gate 8                                                   |
 
-Integration gates (0–8) are defined in the accepted proposal. Gate 0 is closed;
-Gates 1–8 remain open at the assessed baseline.
+Integration gates (0–8) are defined in the accepted proposal. Gates 0–2 are
+closed. Gates 3–8 remain open.
 
 ## 6. Exclusive resource rules
 

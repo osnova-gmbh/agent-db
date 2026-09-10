@@ -2,6 +2,12 @@
 
 Assessed checkout: `e900eb3` (PR #261), 2026-09-08.
 
+**Later evidence (2026-09-10):** Gate 1 (`000084`) and Gate 2 (PR #264 / `2b424f8`,
+schema head `000096`) are on `main`. Live tracker:
+`docs/proposals/agentdb-cogit-integration-remaining-work.md` (29 / 73). This
+document remains the 2026-09-08 prototype interpretation except where later
+merges are noted.
+
 Scope: explain the distance to an AgentDb prototype using the named specifications, current implementation, focused tests, and a read-only spot-check of the local Cogit consumer. This is not a release certification or comprehensive security audit.
 
 ## 1. Repository overview
@@ -38,7 +44,10 @@ agent-db/
     runbooks/              Standalone installation and operation
 ```
 
-There are 77 SQL migration files, with head `000083__event_timeline_projection`, and 71 committed OpenAPI operations. Sparse migration numbers are allocation identities, not a progress percentage.
+At the original assessment there were 77 SQL migration files, with head
+`000083__event_timeline_projection`. After PR #264 the head is
+`000096__case_graph_queries`. Sparse migration numbers are allocation
+identities, not a progress percentage.
 
 ### Document map
 

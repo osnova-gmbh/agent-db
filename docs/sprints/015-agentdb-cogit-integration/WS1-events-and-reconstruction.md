@@ -1,6 +1,6 @@
 # Sprint 015 — WS1: Immutable Events and Reconstruction
 
-**Status:** Planning (execution-ready)
+**Status:** Complete (Gate 1 closed)
 **Workstream:** WS1 — event spine and declared rebuild
 **Gate target:** Gate 1 — Event spine ready
 **Authority:** `docs/agentdb-build-spec.md` §1.1–1.2; task definitions in `docs/proposals/agentdb-cogit-integration-sprint.md` §10; active status in `docs/proposals/agentdb-cogit-integration-remaining-work.md` §3; evidence in `docs/proposals/sprint-assessment.md` §3 and `assessment.md` §3.
@@ -11,15 +11,14 @@ Do not use archived Sprint 001 as execution authority. WS0 (Gate 0) is complete.
 
 ## Workstream ready frontier
 
-| Priority              | Task        | Why now                                                                                   |
-| --------------------- | ----------- | ----------------------------------------------------------------------------------------- |
-| **1 (critical path)** | **WS1-T07** | Only open WS1 implementation task; blocks Gate 1 and WS2-T06 attach-or-create             |
-| **2 (critical path)** | **WS1-T08** | Closes Gate 1; must prove rebuild safety and extend existing redaction/integrity coverage |
-| —                     | WS1-T01–T06 | Closed prerequisites; baseline for T07/T08                                                |
+| Priority | Task | Why now |
+| -------- | ---- | ------- |
+| — | **WS1-T01–T08** | All closed. Gate 1 evidence is on `main`. |
+| Next | WS2–WS5 remaining fronts | WS2-T06 is no longer blocked on this workstream. |
 
-**Immediate dispatch order:** T07 → T08 → Gate 1 evidence.
+**Immediate dispatch order:** none in WS1. Next SQL work is WS3-T03 / WS3-T06, WS4-T02, WS5-T03/T04/T05.
 
-Migration head: `000083__event_timeline_projection`. Reserved slot for T07: `000084` (`projection_rebuild`). Branch: `integration/ws1-t07-projection-rebuild` per `docs/proposals/evidence/agentdb-cogit-execution-ledger.md` §5.
+Migration head after WS2: `000096__case_graph_queries`. T07 slot `000084` is applied.
 
 ---
 
@@ -33,9 +32,9 @@ Gate 0 (WS0 complete)
             ├─ WS1-T04 worker/execution producers (000077) [done]
             └─ WS1-T05 context/action producers (000078) [done]
                  └─ WS1-T06 authorized timelines (000083) [done]
-                      └─ WS1-T07 declared rebuild (000084) ← frontier
-                           └─ WS1-T08 integrity/rebuild tests
-                                └─ Gate 1
+                      └─ WS1-T07 declared rebuild (000084) [done]
+                           └─ WS1-T08 integrity/rebuild tests [done]
+                                └─ Gate 1 [closed]
 ```
 
 Serialization: hold `database:event-core` for T07; T08 has no exclusive locks but must not overlap T07 merge on event-core surfaces.
@@ -212,7 +211,7 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 | Field                   | Value                                                     |
 | ----------------------- | --------------------------------------------------------- |
-| **Evidence status**     | **not-started**                                           |
+| **Evidence status**     | **done** — `000084__projection_rebuild.sql`; PR #262 / `717474b` |
 | **Dependencies / gate** | WS1-T03, WS1-T04 (T06 done strengthens read/compare path) |
 | **Resource locks**      | `database:event-core`, `coordinator:scheduler`            |
 
@@ -243,7 +242,7 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 **Focused verification:** New PostgreSQL tests — supported projection rebuild match; unsupported history explicit failure; failpoint before/after shadow swap; assert no outbox/queue side effects during rebuild.
 
-**Current action:** **Implement now.** Reserve slot 000084, branch `integration/ws1-t07-projection-rebuild`, hold `database:event-core` + `coordinator:scheduler` until merge.
+**Current action:** None — closed. Gate 1 rebuild path is on `main`.
 
 ---
 
@@ -251,7 +250,7 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 | Field                   | Value                               |
 | ----------------------- | ----------------------------------- |
-| **Evidence status**     | **partial**                         |
+| **Evidence status**     | **done** — rebuild, failpoint, and integrity coverage on `main`; Gate 1 closed |
 | **Dependencies / gate** | WS1-T06, WS1-T07; closes **Gate 1** |
 | **Resource locks**      | none                                |
 
@@ -279,7 +278,7 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 **Focused verification:** `pnpm test:postgres` (WS1-focused suite); re-run timeline authorization tests after T07 merge.
 
-**Current action:** **Start after T07 lands.** Extend existing integrity tests; do not claim Gate 1 until T07 behavior is proven.
+**Current action:** None — closed. Gate 1 is closed.
 
 ---
 
@@ -296,7 +295,7 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 | 7   | Rebuild dispatches no work, model calls, tools, actions, timers, or queue jobs           | Coordinator/outbox assertions in rebuild tests                  |
 | 8   | Unsupported or incomplete history fails explicitly; live projection untouched on failure | T08 failpoint tests                                             |
 
-**Gate 1 blocks:** WS2-T06 (attach-or-create resolution event), WS6-T02 full operation integration, WS8-T07 reconstruction proof.
+**Gate 1 closed.** Remaining dependents: WS6-T02 (still waits on Gates 3–5 as well) and WS8-T07 reconstruction proof. WS2-T06 has merged.
 
 ---
 
@@ -304,12 +303,9 @@ Serialization: hold `database:event-core` for T07; T08 has no exclusive locks bu
 
 | Risk                                                   | Mitigation                                                                                              |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Treating timeline reads (T06) as rebuild (T07)         | T07 is the only open implementation; T08 cannot close Gate 1 without it                                 |
-| Rebuild triggers side effects                          | Explicit prohibition in T07 acceptance; test outbox/queue in T08                                        |
-| Concurrent T07 with WS2 routes on `api:route-registry` | T07 prefers coordinator path; serialize any HTTP exposure with WS2-T03/T06 per ledger §6.4              |
-| Sparse migration head / slot drift                     | Confirm head `000083` before authoring `000084`; follow pre-release rewrite policy in remaining-work §1 |
-| Partial T08 coverage mistaken for Gate 1               | Require rebuild + failpoint proof, not only existing attribution/timeline tests                         |
-| Downstream WS2-T06 blocked indefinitely                | Prioritize T07→T08; WS2 can advance T03–T05 in parallel (see WS2 doc)                                   |
+| Treating timeline reads (T06) as rebuild (T07) | Historical — T07/T08 merged |
+| Rebuild triggers side effects | Covered by T08 outbox/queue assertions |
+| Sparse migration head / slot drift | Head is now `000096`; next reserved slots start at `000081` / `000087`–`000093` / `000097`+ |
 
 ---
 

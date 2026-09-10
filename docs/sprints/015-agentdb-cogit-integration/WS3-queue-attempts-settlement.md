@@ -1,9 +1,10 @@
 # Sprint 015 — WS3: Semantic queue, attempts, and settlement
 
-**Status:** Planning  
+**Status:** Planning (WS2 Gate 2 closed — claim/intake contracts landed)  
 **Authority:** `docs/proposals/agentdb-cogit-integration-sprint.md` (task definitions)  
 **Evidence:** `docs/proposals/sprint-assessment.md`, `assessment.md`, `docs/proposals/agentdb-cogit-integration-remaining-work.md`  
-**Lifecycle binding:** `docs/agentdb-build-spec.md` §10.10–§10.11, `docs/proposals/evidence/agentdb-cogit-lifecycle-decisions.md`
+**Lifecycle binding:** `docs/agentdb-build-spec.md` §10.10–§10.11, `docs/proposals/evidence/agentdb-cogit-lifecycle-decisions.md`  
+**Current schema head:** `000096__case_graph_queries`. Next WS3 slots remain `000088` (T03), `000089` (T06), `000090`–`000093`.
 
 This document plans execution for WS3 only. It does not authorize scope changes or weaken acceptance criteria from the accepted proposal.
 
@@ -60,7 +61,18 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | WS3-T10 contract/routes after behavioral tasks complete                                 | WS3-T06/T07/T08/T09 while editing the same settlement command surfaces without branch coordination |
 | WS4-T02, WS5-T03/T04/T05 in other workstreams while WS3-T03 runs                        | Two tasks holding `schema:migration-sequence`                                                      |
 
-**Migration slots (reserved):** `000088` (T03), `000089` (T06), `000090` (T07), `000091` (T08), `000092` (T09), `000093` (T05). Read migration head before authoring; never reuse a slot.
+**Migration slots (reserved):** `000088` (T03), `000089` (T06), `000090` (T07), `000091` (T08), `000092` (T09), `000093` (T05). Read the current head (`000096`) before authoring; never reuse a slot.
+
+## Claim and intake contract alignment (WS2)
+
+WS2-T04/T07 landed public admission and template-start shapes that WS3 must keep:
+
+- Run-only **triage** claims use `parentShape: 'run'` plus required `runId` and `intakeId`. The claim also exposes the finalized intake artifact. Materialization binds through `triage_run_id`.
+- Template-started work is `run_plus_task` with a required `startedWork.runId`. Ordinary `create_case` still must not enqueue work.
+- Discriminated intake/resolution request unions live in `packages/contracts/src/intakes.ts` and `claim-resource-*`. Do not flatten optional `None` fields back onto those unions.
+- WS3-T03 replay must return the **same parent-shape union**, including `intakeId` and artifact refs. Dropping intake binding on rotate-and-succeed is a regression.
+- WS3-T06 settlement must evaluate template-started lineages with the same WS3-T04 rules as other `run_plus_task` work.
+- WS3-T10 adds queue/dead-work/redrive operations only. Intake, triage, resolution, template, and graph operations are already in the catalog from PR #264 — do not fork them.
 
 ---
 
@@ -76,7 +88,7 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | **Acceptance**                 | `cogit-runtime` can construct execution input without trusting queue payload fields or caller-supplied tenant identity.                                                                                                               |
 | **Resources / write surfaces** | `contract:source-registry` — `packages/contracts/src/claim-resource*.ts`                                                                                                                                                              |
 | **Focused verification**       | `pnpm test:contract` (claim-resource contract tests)                                                                                                                                                                                  |
-| **Current action**             | None — baseline complete. Durable context binding deferred to WS5-T08 per `000075` comment.                                                                                                                                           |
+| **Current action**             | None — baseline complete. Durable context binding deferred to WS5-T08 per `000075` comment. After WS2, the claim parent-shape union includes optional `intakeId` on run-only triage; keep that contract in T03 replay and T10 reads. |
 
 ---
 
@@ -89,8 +101,8 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | **Purpose / outcome**          | Lock and validate dispatch/work/routing; derive tenant and immutable route; create attempt/token hash/generation; return complete authorized claim.          |
 | **Acceptance**                 | Case-less triage, task-only, run-only, and run-plus-task shapes pass; stale or mismatched dispatches create no attempt.                                      |
 | **Resources / write surfaces** | `database:worker-core`, `schema:migration-sequence` — `migrations/core/000075__claim_materialization.sql`, claim materialization command adapters            |
-| **Focused verification**       | `pnpm test:postgres -- claim-materialization`                                                                                                                |
-| **Current action**             | None — baseline complete.                                                                                                                                    |
+| **Focused verification**       | `pnpm test:postgres -- claim-materialization ws2-intake-case-graph`                                                                                          |
+| **Current action**             | None — baseline complete. Public WS2-T04 admission now produces the case-less triage shape (not only seeded fixtures). Preserve `triage_run_id` binding.     |
 
 ---
 
@@ -104,7 +116,7 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | **Acceptance**                 | Redelivery obtains same active attempt identity and valid equivalent bearer; another worker or changed request rejected; generation, lease, dispatch, route fencing preserved.                                                              |
 | **Resources / write surfaces** | `database:worker-core` — migration `000088__claim_replay.sql`, claim/idempotency SQL in worker core                                                                                                                                         |
 | **Focused verification**       | `pnpm test:postgres -- claim-replay claim-materialization.rejections`; concurrent same-worker and competing-worker cases                                                                                                                    |
-| **Current action**             | **Implement** — allocate `000088`, branch `integration/ws3-t03-claim-replay`; implement atomic token rotation per §10.11; update rejection tests from 409-redelivery to rotate-and-succeed.                                                 |
+| **Current action**             | **Implement** — allocate `000088`, branch `integration/ws3-t03-claim-replay`; implement atomic token rotation per §10.11; update rejection tests from 409-redelivery to rotate-and-succeed. Replay must preserve intake-bound triage claims (`intakeId`, artifact refs, `triage_run_id`) and template-started `run_plus_task` claims (`startedWork.runId`). |
 
 ---
 
@@ -148,7 +160,7 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | **Acceptance**                 | One task requiring multiple work items does not premature-success; failed/retryable work does not incorrectly terminalize task; case completion stays explicit.                                                                                                   |
 | **Resources / write surfaces** | `database:worker-core`, `database:case-core` — migration `000089__task_settlement.sql`, work complete/fail settlement hooks                                                                                                                                       |
 | **Focused verification**       | `pnpm test:postgres -- task-settlement`; multi-lineage, precedence, and retryable-failure race tests                                                                                                                                                              |
-| **Current action**             | **Implement** after confirming WS3-T04 lineage columns at head — allocate `000089`, branch `integration/ws3-t06-task-settlement`.                                                                                                                                 |
+| **Current action**             | **Implement** after confirming WS3-T04 lineage columns at head — allocate `000089`, branch `integration/ws3-t06-task-settlement`. Include WS2-T07 template-started `run_plus_task` work in the multi-lineage fixtures.                                               |
 
 ---
 
@@ -204,7 +216,7 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | **Acceptance**                 | Operators explain queued, claimed, parked, settled, obsolete, and dead work from AgentDb state alone.                                                         |
 | **Resources / write surfaces** | `contract:operation-catalog`, `api:route-registry` — routes, OpenAPI fragments, read adapters (no new SQL migration in task outcome)                          |
 | **Focused verification**       | `pnpm test:contract`, `pnpm test:postgres` (operator/redrive scenarios); no `database:*` wrapper in outcome per execution ledger class C                      |
-| **Current action**             | **Defer** until WS3-T03, T05, T07, T08, T09 complete. Draft operation shapes only after dead-work and redrive semantics are proven in SQL.                    |
+| **Current action**             | **Defer** until WS3-T03, T05, T07, T08, T09 complete. Draft queue/dead-work/redrive operations only; reuse the WS2 intake/case/graph catalog entries already published in PR #264. |
 
 ---
 
@@ -248,4 +260,5 @@ WS4-T03 ──► WS3-T08 ──────────────────
 | WS4-T03 not merged         | **Blocker** for WS3-T08                                                                                             |
 | WS3-T10 vs Gate 3 dep list | Proposal lists T05/T07/T08/T09/T10; T03 implied by T10 dependency — plan treats T03 as mandatory pre-Gate hardening |
 | Durable claim context      | WS5-T08 separate; does not block WS3 settlement chain                                                               |
+| WS2 intake-bound claims    | T03/T06/T10 must preserve `intakeId`, `triage_run_id`, and required `startedWork.runId` from PR #264                |
 | Cogit runtime park branch  | WS7-T04; out of WS3 scope but consumers assume waiting = checkpoint + park                                          |
