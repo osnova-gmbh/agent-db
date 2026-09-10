@@ -188,14 +188,14 @@ this is expected pre-release behavior, not a WS0 failure.
 | `agentdb-cogit-execution-ledger.md`    | Slot and resource map           |
 
 **Product SQL authorization:** Gate 0 authorized WS1–WS5 product work. At
-baseline `e900eb3`, foundation migrations through `000078` and timeline projection
-`000083` are merged; Gates 1–8 remain open.
+`2b424f8`, Gates 0–2 are closed and schema head is `000096`. Gates 3–8 remain
+open.
 
 **Stale wording requiring reconciliation (not reimplementation):**
 
 | Location                | Stale content                                               | Reconciliation action                                                          |
 | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Execution ledger §1, §3 | Head `000068`, 66 files, next slot `000069`                 | Update to current head and file count when next SQL task dispatches            |
+| Execution ledger §1, §3 | Head `000068`, 66 files, next slot `000069`                 | §2a records live head `000096` (2026-09-10); keep §3 as historical snapshot    |
 | Execution ledger §1     | "Working tree note: WS0-T03/T04 … may be uncommitted"       | Remove or mark historical; those sections are committed in build spec          |
 | Execution ledger §2     | "Before spawning WS1–WS5 … commit outstanding WS0 evidence" | Mark satisfied; Gate 0 evidence is on mainline                                 |
 | Remaining-work §2       | "18 completed implementation tasks" baseline                | Note 20/73 at `e900eb3` (adds WS1-T05 reconciliation + WS1-T06)                |

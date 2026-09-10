@@ -2,6 +2,14 @@
 
 Assessed checkout: `e900eb3` (PR #261), 2026-09-08.
 
+**Later evidence (not part of the original pass):** Gate 1 closed with WS1-T07/T08
+(`000084`). Gate 2 closed with WS2-T03–T09 in [PR #264](https://github.com/osnova-gmbh/agent-db/pull/264)
+(`2b424f8`, 2026-09-10). Schema head is `000096__case_graph_queries`. Live count
+is **29 / 73**. Use `docs/proposals/agentdb-cogit-integration-remaining-work.md`
+and the WS1/WS2 workstream docs for current status. The tables below remain the
+2026-09-08 snapshot except the WS1-T07/T08 and WS2-T03–T09 rows, which were
+reconciled to that later evidence.
+
 Sources:
 
 - `agentdb-cogit-integration-sprint.md`: accepted plan and task dependencies.
@@ -21,24 +29,24 @@ The original document's completed status means planning completed, not all imple
 | Workstream                     | Complete / planned |
 | ------------------------------ | -----------------: |
 | WS0 authority and controls     |              5 / 5 |
-| WS1 event spine                |              6 / 8 |
-| WS2 intake and cases           |              2 / 9 |
+| WS1 event spine                |              8 / 8 |
+| WS2 intake and cases           |              9 / 9 |
 | WS3 work and settlement        |             3 / 10 |
 | WS4 signals and continuation   |              1 / 6 |
 | WS5 exact context and traces   |              2 / 9 |
 | WS6 canonical clients          |              1 / 6 |
 | WS7 Cogit migration            |             0 / 10 |
 | WS8 real-stack cutover/release |             0 / 10 |
-| Total                          |            20 / 73 |
+| Total                          |            29 / 73 |
 
-The 53 incomplete tasks include reusable baseline implementations; they are not 53 equally sized greenfield tasks. Task-count completion is approximately 27%, not an effort-weighted estimate or whole-AgentDb progress percentage.
+The 44 incomplete tasks include reusable baseline implementations; they are not 44 equally sized greenfield tasks. Task-count completion is approximately 40%, not an effort-weighted estimate or whole-AgentDb progress percentage. The 2026-09-08 snapshot below this addendum was 20 / 73.
 
 ## 2. Fitness scores
 
 | Dimension          | Score / 10 | Evidence                                                                                                                                                                                                                                 |
 | ------------------ | ---------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plan fidelity      |          7 | Accepted scope and ownership are explicit. Full release sequencing is coherent but much broader than a first demo; several historical current-gap statements are stale.                                                                  |
-| Execution coverage |          3 | 20 of 73 planned units complete, with many additional baseline components. No integration production gate closed.                                                                                                                        |
+| Execution coverage |          4 | 29 of 73 planned units complete; Gates 0–2 closed. Remaining production gates 3–8 are open.                                                                                                                                              |
 | Status honesty     |          8 | Tracker explicitly rejects schema-only completion and explains planning completion. Baseline count is historical rather than a live total.                                                                                               |
 | Dependency health  |          6 | Gate 0 complete and next tasks identifiable; migration allocation ledger is historical and ascending-merge wording no longer describes the sparse head. Canonical clients and consumer migration remain behind substantial dependencies. |
 | Verification       |          6 | Strong focused unit/PostgreSQL suites and drift checks. Full generated-client/Cogit/packaged restart evidence remains absent.                                                                                                            |
@@ -74,22 +82,22 @@ Paths are repository-relative unless explicitly prefixed with the external Cogit
 | WS1-T04 Worker/execution producers        | baseline | done            | `000077__worker_event_producers.sql`, worker-event tests; `0242993`.                                                                                  |
 | WS1-T05 Artifact/context/action producers | checked  | done            | `000078__context_event_producers.sql`, context-event tests; `ccf6c8b`. PR #260 reconciles scope.                                                      |
 | WS1-T06 Authorized timelines              | checked  | done            | `000083__event_timeline_projection.sql`, database timeline adapter, routes/catalog, three passing timeline PostgreSQL tests in this session; PR #261. |
-| WS1-T07 Declared projection rebuild       | open     | not-started     | Reserved `000084__projection_rebuild.sql` absent; no registered fenced rebuild/shadow replacement implementation found.                               |
-| WS1-T08 Integrity/redaction/rebuild proof | open     | partial         | Hash, attribution, authorization, and timeline tests exist; rebuild/failpoint proof absent.                                                           |
+| WS1-T07 Declared projection rebuild       | checked  | done            | `000084__projection_rebuild.sql`, fenced rebuild tests; PR #262 / `717474b`.                                                                          |
+| WS1-T08 Integrity/redaction/rebuild proof | checked  | done            | Rebuild, failpoint, hash, and authorization coverage on `main`; Gate 1 closed.                                                                        |
 
 ### WS2 - intake, arbitrary cases, graph linking
 
-| Task                                      | Claimed  | Evidence status | Proof                                                                                                                               |
-| ----------------------------------------- | -------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| WS2-T01 Case/relationship contracts       | baseline | done            | `packages/contracts/src/case-type-*`, `relationship-*`, `case-type-relationship.contract.test.ts`; `1ab3934`.                       |
-| WS2-T02 Durable intake storage            | baseline | done            | `000071__case_intake_storage.sql`, case-intake PostgreSQL tests; `2815d81`. Storage outcome only, not public intake resolution.     |
-| WS2-T03 Accept/reject/quarantine vertical | open     | not-started     | Reserved `000082` absent; no corresponding intake operation/route vertical found.                                                   |
-| WS2-T04 Pre-case triage admission         | open     | not-started     | Reserved `000085` absent. Claim tests can seed triage-shaped records, but there is no atomic public intake-to-triage admission.     |
-| WS2-T05 Resolution candidates/decisions   | open     | not-started     | Reserved `000086` absent; intake tests explicitly expect resolution-candidate table absent.                                         |
-| WS2-T06 Attach-or-create resolution       | open     | not-started     | Reserved `000094` absent; depends on candidates and Gate 1. Baseline direct case creation is not resolution.                        |
-| WS2-T07 Atomic case-start templates       | open     | not-started     | Reserved `000095` absent; no compound template commitment found.                                                                    |
-| WS2-T08 Authorized case graph queries     | open     | partial         | Baseline case read/timeline and WS1-T06 exist; complete graph/intake projection in reserved `000096` is absent.                     |
-| WS2-T09 Arbitrary granularity proof       | open     | partial         | Generic cases/tasks and relationship contracts exist; full intake-resolution-query and many-object/many-case proof not established. |
+| Task                                      | Claimed  | Evidence status | Proof                                                                                                                           |
+| ----------------------------------------- | -------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| WS2-T01 Case/relationship contracts       | baseline | done            | `packages/contracts/src/case-type-*`, `relationship-*`, `case-type-relationship.contract.test.ts`; `1ab3934`.                   |
+| WS2-T02 Durable intake storage            | baseline | done            | `000071__case_intake_storage.sql`, case-intake PostgreSQL tests; `2815d81`. Storage outcome only, not public intake resolution. |
+| WS2-T03 Accept/reject/quarantine vertical | checked  | done            | `000082__intake_acceptance_commands.sql`, intake contracts/routes; PR #264 / `2b424f8`.                                         |
+| WS2-T04 Pre-case triage admission         | checked  | done            | `000085__triage_admission.sql`; public admission binds `triage_run_id` and intake/artifact claim refs.                          |
+| WS2-T05 Resolution candidates/decisions   | checked  | done            | `000086__resolution_candidates.sql`; immutable candidates and explicit decisions.                                               |
+| WS2-T06 Attach-or-create resolution       | checked  | done            | `000094__attach_or_create_resolution.sql`; atomic attach/create with multi-attributed event.                                    |
+| WS2-T07 Atomic case-start templates       | checked  | done            | `000095__case_start_templates.sql`; create-only templates start claimable `run_plus_task` work.                                 |
+| WS2-T08 Authorized case graph queries     | checked  | done            | `000096__case_graph_queries.sql`; independent node/edge pagination and redaction.                                               |
+| WS2-T09 Arbitrary granularity proof       | checked  | done            | `tests/workspace/ws2-intake-case-graph.postgres.test.ts` closes Gate 2.                                                         |
 
 ### WS3 - semantic queue, attempts, settlement
 
@@ -154,7 +162,7 @@ External spot-check: `C:/cogit/cogit-core/cogit-runtime/`. Existing provisional 
 | WS7-T04 Heartbeat/park/settlement          | open    | partial         | Existing coordinator calls provisional operations; `agentdb/worker.py` lacks a waiting-to-park settlement branch.                                                                 |
 | WS7-T05 Artifact/context/trace seams       | open    | partial         | Provisional artifact/router seams exist; canonical normalized model/tool trace and exact context integration incomplete.                                                          |
 | WS7-T06 Portable coordination protocols    | open    | partial         | Existing SDK RunHandle is reusable; full intake/case/wait/checkpoint orchestration protocol not established.                                                                      |
-| WS7-T07 Implement orchestration protocols  | open    | not-started     | No demonstrated canonical intake/attach-or-create consumer; required AgentDb server verticals absent.                                                                             |
+| WS7-T07 Implement orchestration protocols  | open    | not-started     | No demonstrated Cogit intake/attach-or-create consumer. AgentDb server verticals are on `main` (PR #264).                                                                         |
 | WS7-T08 Persist/restore loop state         | open    | not-started     | No canonical checkpoint-v2 restore implementation found; required server protocol incomplete.                                                                                     |
 | WS7-T09 Remove duplicate production truth  | open    | partial         | Production AgentDb profile rejects a simultaneous SQL store, but `app.py` still selects InMemoryRuntimeStore and constructs CaseService from it. Sole durable authority unproven. |
 | WS7-T10 Cogit canonical runtime tests      | open    | partial         | Provisional adapter test infrastructure exists; no canonical-client/live-AgentDb full migration gate established.                                                                 |
@@ -195,12 +203,12 @@ These are outcome-level assessments, not closure of its acceptance gates.
 1. **Planning status is not implementation status.** The integration sprint explains this correctly; reading only its title/status is misleading.
 2. **The foundation is ahead of old prose.** Sprint 014's initial gap inventory and several build-spec milestone boxes are stale. Existing API/S3/auth/restore code must not be reimplemented from scratch.
 3. **The baseline count is not a live total.** 18 plus WS1-T05 and WS1-T06 yields 20. The count includes planning work.
-4. **A seeded shape is not public admission.** Claim tests can create pre-case triage-shaped work without implementing the intake-to-triage public transaction.
+4. **A seeded shape is not public admission.** This was true at `e900eb3`. PR #264 added the public intake-to-triage admission transaction.
 5. **The long-wait test is manual.** `query-wait-resume.postgres.test.ts` advances the clock and then calls the resume endpoint explicitly. It cannot close automatic continuation gates.
 6. **Claim replay failure is an explicit tested gap.** The current implementation protects bearer plaintext but does not rotate credentials and recover the active claim on replay.
 7. **Contract generation is not consumer cutover.** Current OpenAPI/interim clients match one another, while Cogit continues to import a different provisional client.
 8. **A packaged test is not the complete packaged release gate.** The validator lists three gates, not the full query/worker/intake/wait/restart/Cogit matrix.
-9. **Migration head is sparse.** 77 SQL files reach identity 000083 while slots 000079-000082 remain absent. The old allocation ledger's ascending-merge wording is historical; follow active pre-release/current-head policy and reconcile allocations before execution.
+9. **Migration head is sparse.** Current head is `000096`. Slots `000079`–`000081`, `000087`–`000093`, and `000097`+ remain reserved and unused. Follow current-head policy before authoring new SQL.
 10. **Factory work is orthogonal.** Fixing Factory publication boundaries is necessary for safely using that automation, not a missing AgentDb product feature. Archived Sprint 001 tickets are not an additional backlog.
 
 ## 5. Recommended next actions
@@ -208,7 +216,7 @@ These are outcome-level assessments, not closure of its acceptance gates.
 | Priority | Action using existing scope                                                                                                                                                                                    | Impact                                                                         | Effort                                      |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------- |
 | 1        | Prove the existing backend query-to-result path from packaged processes and a public-HTTP-only worker, with artifact upload, one restart, and Tenant B denial.                                                 | High: quickest truthful prototype and composition feedback.                    | Small-medium, contingent on failures found. |
-| 2        | Complete WS1-T07/T08 for Gate 1; independently develop WS5-T03/T04, WS4-T02, WS2-T03, WS5-T05, and WS3-T03 only where existing dependencies/resource ownership allow.                                          | High: matches the active frontier, rather than resurrecting archived tickets.  | Large across the complete set.              |
+| 2        | Independently develop WS3-T03, WS3-T06, WS4-T02, WS5-T03/T04, and WS5-T05 only where existing dependencies/resource ownership allow. Gates 1–2 are closed.                                                     | High: matches the active frontier, rather than resurrecting archived tickets.  | Large across the complete set.              |
 | 3        | If an early Cogit prototype is the priority, explicitly approve a bounded development query-only slice of WS6/WS7. Do not call it canonical release or cutover before the current Gate 6-8 prerequisites pass. | High: user-visible integration sooner without hiding contract incompatibility. | Medium-large.                               |
 | 4        | Before promising long-running unattended cases, complete accepted checkpoint/park/continuation, settlement, dependency, exhaustion, and cancellation behavior and their races.                                 | High: these are core durability semantics.                                     | Large, several dependent verticals.         |
 | 5        | Reconcile status documents and the historical migration ledger when authorized, preserving the release requirements and keeping Factory work separate.                                                         | Medium: prevents incorrect progress estimates and duplicate implementation.    | Small.                                      |

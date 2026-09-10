@@ -40,8 +40,11 @@ The completed foundation contains:
 - [x] WS5-T01 and WS5-T02 — finalized evidence and exact compiled context;
 - [x] WS6-T01 — deterministic shadow client generators.
 
-That is 18 completed implementation tasks. The remaining tasks below are
-partial, blocked, or not started.
+That is 18 completed implementation tasks. Subsequent merges added WS1-T05
+through WS1-T08 (Gate 1) and WS2-T03 through WS2-T09 (Gate 2, PR #264 /
+`2b424f8`). The live evidence-backed count is **29 / 73**. The remaining
+tasks below are partial, blocked, or not started. Schema head is
+`000096__case_graph_queries`.
 
 ## 3. WS1 — immutable event and reconstruction spine
 
@@ -96,70 +99,70 @@ partial, blocked, or not started.
 
 ### WS2-T03 — intake acceptance and quarantine (`000082`)
 
-- [ ] Implement authorized intake accept, reject, and quarantine commands.
-- [ ] Normalize source identity, tenant, artifact commitment, classification,
+- [x] Implement authorized intake accept, reject, and quarantine commands.
+- [x] Normalize source identity, tenant, artifact commitment, classification,
       and correlation.
-- [ ] Make duplicate delivery converge on one intake transition.
-- [ ] Emit attributed intake events with bounded details.
-- [ ] Add API routes, request/response contracts, command wrappers, and tests.
-- [ ] Prove malformed or unauthorized input cannot create partial intake state.
+- [x] Make duplicate delivery converge on one intake transition.
+- [x] Emit attributed intake events with bounded details.
+- [x] Add API routes, request/response contracts, command wrappers, and tests.
+- [x] Prove malformed or unauthorized input cannot create partial intake state.
 
 ### WS2-T04 — pre-case triage admission (`000085`)
 
-- [ ] Atomically create triage run, work item, dispatch, grants, event, and
+- [x] Atomically create triage run, work item, dispatch, grants, event, and
       outbox entry from an accepted intake.
-- [ ] Bind the finalized intake artifact to the triage claim.
-- [ ] Resolve the authorized triage deployment and route on the server.
-- [ ] Make replay return the same semantic identities without double enqueue.
-- [ ] Prove transaction rollback leaves no work, dispatch, outbox, or events.
+- [x] Bind the finalized intake artifact to the triage claim.
+- [x] Resolve the authorized triage deployment and route on the server.
+- [x] Make replay return the same semantic identities without double enqueue.
+- [x] Prove transaction rollback leaves no work, dispatch, outbox, or events.
 
 ### WS2-T05 — immutable resolution candidates and decisions (`000086`)
 
-- [ ] Add immutable resolution-candidate and decision storage.
-- [ ] Store candidate case/object references, confidence, evidence, policy
+- [x] Add immutable resolution-candidate and decision storage.
+- [x] Store candidate case/object references, confidence, evidence, policy
       version, and quarantine status.
-- [ ] Ensure candidate graph evidence never grants case authority.
-- [ ] Record explicit accept/reject/attach/create decisions.
-- [ ] Add idempotency, immutability, tenant-boundary, and concurrency tests.
+- [x] Ensure candidate graph evidence never grants case authority.
+- [x] Record explicit accept/reject/attach/create decisions.
+- [x] Add idempotency, immutability, tenant-boundary, and concurrency tests.
 
 ### WS2-T06 — atomic attach-or-create resolution (`000094`)
 
-- [ ] Resolve an accepted candidate by attaching to an existing case or
+- [x] Resolve an accepted candidate by attaching to an existing case or
       creating a new case.
-- [ ] Commit case identity, initial state, participants, relationships, intake
+- [x] Commit case identity, initial state, participants, relationships, intake
       binding, and attributed event atomically.
-- [ ] Converge concurrent source-key resolution on one case.
-- [ ] Reject incompatible attach/create requests without revealing another
+- [x] Converge concurrent source-key resolution on one case.
+- [x] Reject incompatible attach/create requests without revealing another
       tenant's case.
-- [ ] Preserve explicit authority; graph reachability must not create access.
+- [x] Preserve explicit authority; graph reachability must not create access.
 
-Dependencies: WS2-T05 and Gate 1.
+Dependencies: WS2-T05 and Gate 1 — both satisfied. Merged in PR #264.
 
 ### WS2-T07 — optional atomic case-start templates (`000095`)
 
-- [ ] Define versioned case-start template contracts.
-- [ ] Instantiate optional tasks, dependencies, work, dispatch, events, and
+- [x] Define versioned case-start template contracts.
+- [x] Instantiate optional tasks, dependencies, work, dispatch, events, and
       outbox in the same transaction as resolution.
-- [ ] Make template replay return the same case/work identities.
-- [ ] Prove crash injection cannot leave a case with half-created startup work.
+- [x] Make template replay return the same case/work identities.
+- [x] Prove crash injection cannot leave a case with half-created startup work.
 
 ### WS2-T08 — case graph and timeline queries (`000096`)
 
-- [ ] Return authorized participants, related objects, intakes, tasks, runs,
+- [x] Return authorized participants, related objects, intakes, tasks, runs,
       waits, actions, artifacts, and events.
-- [ ] Implement bounded keyset pagination for large cases.
-- [ ] Apply object, classification, purpose, and retention authorization.
-- [ ] Hide inaccessible graph nodes and links without existence leakage.
-- [ ] Add high-cardinality and cross-tenant tests.
+- [x] Implement bounded keyset pagination for large cases.
+- [x] Apply object, classification, purpose, and retention authorization.
+- [x] Hide inaccessible graph nodes and links without existence leakage.
+- [x] Add high-cardinality and cross-tenant tests.
 
 ### WS2-T09 — arbitrary case granularity proof
 
-- [ ] Prove one long-lived case can contain many tasks and objects.
-- [ ] Prove one parent object can participate in many cases.
-- [ ] Prove nested relationships do not grant authority.
-- [ ] Prove core behavior contains no Accounts-Payable-specific case
+- [x] Prove one long-lived case can contain many tasks and objects.
+- [x] Prove one parent object can participate in many cases.
+- [x] Prove nested relationships do not grant authority.
+- [x] Prove core behavior contains no Accounts-Payable-specific case
       assumptions.
-- [ ] Close Gate 2 with an intake-to-resolution-to-query integration test.
+- [x] Close Gate 2 with an intake-to-resolution-to-query integration test.
 
 ## 5. WS3 — semantic queue, attempts, and settlement
 
@@ -261,7 +264,7 @@ Dependency: WS4-T03 recoverability mapping.
 - [ ] Ensure unrelated or unauthorized signals cannot satisfy a wait.
 - [ ] Ensure approval timeout never implies approval.
 
-Dependencies: WS4-T02 and WS2-T08.
+Dependencies: WS4-T02 (open) and WS2-T08 (done — `000096`, PR #264).
 
 ### WS4-T05 — exactly one continuation (`000098`)
 
@@ -544,20 +547,21 @@ Dependency: Gate 6.
 ## 11. Execution order
 
 1. PR `#259` is merged and WS1-T05 scope wording is reconciled.
-2. Implement WS1-T06 through WS1-T08 and pass Gate 1.
-3. In parallel where resource locks permit, implement:
+2. WS1-T06 through WS1-T08 and Gate 1 are complete.
+3. WS2-T03 through WS2-T09 and Gate 2 are complete (PR #264 / `2b424f8`).
+4. In parallel where resource locks permit, implement:
    - `000079` model-call trace;
    - `000080` tool-call trace;
    - `000081` signal ingestion;
-   - `000082` intake acceptance;
    - `000087` checkpoint v2;
-   - `000088` same-worker claim replay.
-4. Complete the dependency-ordered WS2, WS3, WS4, and WS5 verticals through
-   migrations `000083`–`000100`.
-5. Pass Gates 2 through 5.
-6. Complete WS6 canonical clients and pass Gate 6.
-7. Complete WS7 Cogit SDK/runtime migration and pass Gate 7.
-8. Complete WS8 real-stack proof, cutover, and release evidence; pass Gate 8.
+   - `000088` same-worker claim replay;
+   - `000089` task settlement.
+5. Complete the remaining WS3, WS4, and WS5 verticals through
+   migrations `000087`–`000093` and `000097`–`000100`.
+6. Pass Gates 3 through 5.
+7. Complete WS6 canonical clients and pass Gate 6.
+8. Complete WS7 Cogit SDK/runtime migration and pass Gate 7.
+9. Complete WS8 real-stack proof, cutover, and release evidence; pass Gate 8.
 
 ## 12. Definition of complete
 

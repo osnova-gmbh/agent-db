@@ -250,13 +250,13 @@ implementation work in WS8 tasks.**
 
 | Field                           | Value                                                                                                                                                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**             | `not-started` — server intake/resolution verticals (WS2-T03–T06) absent.                                                                                                                          |
+| **Evidence status**             | `not-started` — server Gate 2 exists (PR #264); real-stack Cogit proof and WS8 harness are still absent.                                                                                          |
 | **Dependencies / gate**         | WS8-T02; server Gates 1–2.                                                                                                                                                                        |
 | **Repository / write boundary** | Proof tests (prefer `agent-db` orchestration); Cogit orchestrator path from WS7-T07.                                                                                                              |
 | **Purpose / outcome**           | Demonstrate real intake ingestion, pre-case triage, attach-or-create resolution, and authorized case graph queries through Cogit + AgentDb.                                                       |
 | **Bounded acceptance**          | Duplicate incoming delivery → one intake and one triage commitment; orchestrator ignore/quarantine/attach/create paths; arbitrary case granularity preserved; initial work atomic when requested. |
 | **Focused verification**        | End-to-end script on WS8-T02 harness; duplicate delivery injection; Tenant B denial on case graph. **No mocks.**                                                                                  |
-| **Current action**              | **Blocked** on WS2 verticals. Draft proof outline and fixtures; execute when server gates pass.                                                                                                   |
+| **Current action**              | **Blocked** on WS8-T02 and Gates 6–7. Server intake/triage/resolution/graph verticals are on `main`; draft the real-stack proof against that API.                                                 |
 
 ---
 

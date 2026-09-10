@@ -47,6 +47,23 @@ artifacts. Until then, no `migrations/core/` writes.
 
 ---
 
+## 2a. Current head (reconciled 2026-09-10)
+
+The 2026-09-04 snapshot in §3 is historical. Do not treat `000068` as the live
+head.
+
+| Surface                 | Value                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Live head identity      | `000096__case_graph_queries`                                                   |
+| Gate 1 slot             | `000084__projection_rebuild` — applied                                         |
+| Gate 2 slots            | `000082`, `000085`, `000086`, `000094`, `000095`, `000096` — applied (PR #264) |
+| Still reserved / unused | `000079`–`000081`, `000087`–`000093`, `000097`+                                |
+
+Next SQL work must read the filesystem head and reserve one unused slot. Never
+edit a released migration.
+
+---
+
 ## 3. Immutable migration head evidence (read 2026-09-04)
 
 | Surface                                         | Value                                                              |

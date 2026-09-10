@@ -62,7 +62,7 @@ WS1-T02 (event append) ─┘
 | -------- | ----------- | ------------------------------------------------------------------------------------------------------- |
 | 1        | **WS4-T02** | Unblocks T03, T04, and all downstream continuation work; depends only on WS4-T01 + WS1-T02 (both done). |
 | 2        | **WS4-T03** | Unblocks WS3-T08; depends on T02 ingestion surface.                                                     |
-| —        | WS4-T04     | Blocked on WS4-T02 and **WS2-T08** (`000096` case graph queries).                                       |
+| —        | WS4-T04     | Blocked only on WS4-T02. WS2-T08 (`000096`) is merged.                                                  |
 | —        | WS4-T05     | Blocked on WS4-T04 and WS3-T04 (done).                                                                  |
 | —        | WS4-T06     | Blocked on WS4-T05.                                                                                     |
 
@@ -74,7 +74,7 @@ WS1-T02 (event append) ─┘
 | --------------------------------------------------------------- | ------------------------------------------------------------------ |
 | WS4-T02 (case-core + routes) with WS3-T03 (worker-core only)    | WS4-T02 + WS4-T04 (both `database:case-core` wait/signal surfaces) |
 | WS4-T03 (coordinator:scheduler only) after T02 contracts stable | WS4-T03 + WS4-T05 (both `coordinator:scheduler`)                   |
-| WS4-T02 with WS2-T03/T05 if case-core branches coordinated      | Two tasks holding `schema:migration-sequence`                      |
+| WS4-T02 with WS3-T03 (worker-core only)                         | Two tasks holding `schema:migration-sequence`                      |
 | WS5-T05 with WS4-T02 (disjoint resources)                       | WS4-T05 implementation before T04 wait matching predicates exist   |
 
 **Migration slots (reserved):** `000081` (T02), `000097` (T04), `000098` (T05). WS4-T03 and WS4-T06 are class C — no migration slot.
@@ -130,12 +130,12 @@ WS1-T02 (event append) ─┘
 | Field                          | Value                                                                                                                                                                                                             |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Evidence status**            | **partial** — time/manual wait commands exist; authorized event/signal predicates and satisfying evidence record in `000097` absent.                                                                              |
-| **Dependencies / gate**        | WS4-T02, **WS2-T08** (authorized case graph/wait queries — **blocker**)                                                                                                                                           |
+| **Dependencies / gate**        | WS4-T02; WS2-T08 (authorized case graph/wait queries — **done**, `000096`)                                                                                                                                        |
 | **Purpose / outcome**          | Schema-validated predicates and correlation keys for time, human, API, external-status, event, and signal waits; record exact satisfying event/signal/decision; enforce tenant/case/object/purpose authorization. |
 | **Acceptance**                 | Unauthorized or unrelated signals cannot satisfy a wait; approval timeout never implies approval.                                                                                                                 |
 | **Resources / write surfaces** | `database:case-core` — migration `000097__wait_matching.sql`, wait satisfaction commands                                                                                                                          |
 | **Focused verification**       | `pnpm test:postgres -- wait-matching`; negative authorization, timeout-not-approval, unrelated signal rejection                                                                                                   |
-| **Current action**             | **Blocked** on WS2-T08. After T02 + T08, allocate `000097`, branch `integration/ws4-t04-wait-matching`.                                                                                                           |
+| **Current action**             | **Blocked** only on WS4-T02. After T02, allocate `000097`, branch `integration/ws4-t04-wait-matching`.                                                                                                            |
 
 **Existing vs target:** Timer release in coordinator may mark waits satisfiable; **matching predicates and evidence recording** for signal/event waits are missing.
 
@@ -190,15 +190,15 @@ WS1-T02 (event append) ─┘
 
 ## Risks
 
-| Risk                                       | Impact                                         | Mitigation                                                              |
-| ------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------- |
-| Closing Gate 4 on manual resume tests      | False production readiness                     | T06 must assert coordinator path; distinguish from `POST .../resume`    |
-| WS4-T04 before WS2-T08                     | Wait matching without authorized graph context | Hard-block T04 on T08                                                   |
-| T03 after T08 instead of after T02         | WS3-T08 blocked indefinitely                   | Prioritize T02 → T03 before long T04/T05 chain                          |
-| Duplicate continuation on timer + signal   | Two workers, double effects                    | T05 idempotency key `(tenant, wait_id, 'wait.continuation')` per §10.11 |
-| Signal ingestion without event attribution | Broken audit trail                             | Require WS1-T02 multi-attribution on ingest                             |
-| Scheduler timer release without T05        | Thinks continuation exists                     | Timer release ≠ continuation materialization                            |
-| WS4-T05 ∥ WS4-T03 on scheduler             | Merge conflicts                                | Serialize scheduler edits: T03 mapping first, then T05 job              |
+| Risk                                       | Impact                                | Mitigation                                                              |
+| ------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------- |
+| Closing Gate 4 on manual resume tests      | False production readiness            | T06 must assert coordinator path; distinguish from `POST .../resume`    |
+| WS4-T04 before WS4-T02                     | Wait matching without durable signals | Keep T04 behind T02; T08 graph queries already exist                    |
+| T03 after T08 instead of after T02         | WS3-T08 blocked indefinitely          | Prioritize T02 → T03 before long T04/T05 chain                          |
+| Duplicate continuation on timer + signal   | Two workers, double effects           | T05 idempotency key `(tenant, wait_id, 'wait.continuation')` per §10.11 |
+| Signal ingestion without event attribution | Broken audit trail                    | Require WS1-T02 multi-attribution on ingest                             |
+| Scheduler timer release without T05        | Thinks continuation exists            | Timer release ≠ continuation materialization                            |
+| WS4-T05 ∥ WS4-T03 on scheduler             | Merge conflicts                       | Serialize scheduler edits: T03 mapping first, then T05 job              |
 
 ---
 
@@ -209,7 +209,7 @@ WS1-T02 (event append) ─┘
 | **WS3-T08** | Blocked on WS4-T03 recoverability mapping for dead work + attention signals                           |
 | **WS3-T04** | Done — lineage fields required by WS4-T05 predecessor settle + successor create                       |
 | **WS3-T05** | Park releases leases; continuation assumes parked predecessor state from T05                          |
-| **WS2-T08** | Blocker for WS4-T04 wait matching queries                                                             |
+| **WS2-T08** | Done — authorized graph queries available for WS4-T04                                                 |
 | **WS7-T04** | Cogit runtime must treat waiting as checkpoint + park + **automatic** continuation when Gate 4 passes |
 | **WS8-T05** | Real-stack long-wait proof depends on Gate 4, not manual resume                                       |
 
@@ -219,7 +219,7 @@ WS1-T02 (event append) ─┘
 
 | Item                                | Status                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| WS2-T08 not merged                  | **Blocker** for WS4-T04                                                                          |
+| WS2-T08                             | Merged in PR #264; T04 waits on WS4-T02 only                                                     |
 | Manual resume retention             | Proposal does not remove client resume; Gate 4 adds automatic path — clarify both coexist        |
 | Timer scheduler vs continuation job | Existing timer release may need refactor to invoke T05 materialization                           |
 | WS4-T03 without SQL migration       | Controller-only; confirm recoverability table/version storage location (config vs DB) during T02 |

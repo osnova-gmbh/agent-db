@@ -36,19 +36,18 @@ by Sprint 015.
 
 WS7 is **blocked** until upstream gates pass:
 
-| Prerequisite                              | Owner         | WS7 unlock       |
-| ----------------------------------------- | ------------- | ---------------- |
-| Gate 6 — client candidate ready           | WS6 (AgentDb) | WS7-T01          |
-| Gate 4 — durable continuation ready       | WS4 (AgentDb) | WS7-T04, WS7-T06 |
-| Gate 5 — exact evidence and context ready | WS5 (AgentDb) | WS7-T05          |
-| WS3-T03 — same-worker claim replay        | WS3 (AgentDb) | WS7-T03          |
-| WS2-T06 — attach-or-create resolution     | WS2 (AgentDb) | WS7-T07          |
+| Prerequisite                              | Owner         | WS7 unlock                               |
+| ----------------------------------------- | ------------- | ---------------------------------------- |
+| Gate 6 — client candidate ready           | WS6 (AgentDb) | WS7-T01                                  |
+| Gate 4 — durable continuation ready       | WS4 (AgentDb) | WS7-T04, WS7-T06                         |
+| Gate 5 — exact evidence and context ready | WS5 (AgentDb) | WS7-T05                                  |
+| WS3-T03 — same-worker claim replay        | WS3 (AgentDb) | WS7-T03                                  |
+| WS2-T06 — attach-or-create resolution     | WS2 (AgentDb) | WS7-T07 — **server side done** (PR #264) |
 
-**Current frontier (2026-09-09 assessment):** Gates 1–6 and several AgentDb
-verticals remain open. Cogit has partial provisional adapters (`agentdb/client.py`,
-`session.py`, `translate.py`, `worker.py`) but no Gate 6 pin, no portable SDK
-protocols, and `app.py` still selects `InMemoryRuntimeStore` in the AgentDb
-profile.
+**Current frontier (2026-09-10):** Gates 0–2 are closed. Gates 3–6 remain open.
+Cogit still has provisional adapters (`agentdb/client.py`, `session.py`,
+`translate.py`, `worker.py`) but no Gate 6 pin, no portable SDK protocols, and
+`app.py` still selects `InMemoryRuntimeStore` in the AgentDb profile.
 
 **First executable WS7 task when unblocked:** WS7-T01 (after Gate 6 evidence
 exists in `release-manifest.json`).
@@ -249,7 +248,7 @@ Rules:
 
 | Field                           | Value                                                                                                                                                                               |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Evidence status**             | `not-started` — no canonical intake/attach-or-create consumer; required AgentDb server verticals absent.                                                                            |
+| **Evidence status**             | `not-started` — no canonical Cogit intake/attach-or-create consumer. AgentDb server verticals (WS2-T03–T08) are on `main`.                                                          |
 | **Dependencies / gate**         | WS7-T06, WS7-T02; server: WS2-T06 attach-or-create, intake/triage verticals.                                                                                                        |
 | **Repository / write boundary** | **Cogit Runtime:** implement WS7-T06 protocols using canonical AgentDb clients. **Not** Agent SDK.                                                                                  |
 | **Purpose / outcome**           | Implement orchestrator-authority operations through AgentDb; separate principal/coordinator authority from attempt authority; support pre-case triage and attach/create resolution. |
