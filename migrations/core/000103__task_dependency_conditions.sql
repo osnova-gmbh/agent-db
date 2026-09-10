@@ -336,6 +336,34 @@ GRANT EXECUTE ON FUNCTION core.cmd_add_task_dependency(
   uuid, uuid, uuid, text, text, bytea
 ) TO agentdb_api, agentdb_coordinator;
 
+CREATE FUNCTION core.cmd_add_task_dependency(
+  p_dependency_id uuid,
+  p_successor_id uuid,
+  p_predecessor_id uuid,
+  p_idempotency_key text,
+  p_request_hash bytea
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+  SELECT core.cmd_add_task_dependency(
+    p_dependency_id,
+    p_successor_id,
+    p_predecessor_id,
+    'terminal',
+    p_idempotency_key,
+    p_request_hash
+  );
+$$;
+ALTER FUNCTION core.cmd_add_task_dependency(uuid, uuid, uuid, text, bytea)
+  OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_add_task_dependency(uuid, uuid, uuid, text, bytea)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_add_task_dependency(uuid, uuid, uuid, text, bytea)
+  TO agentdb_api, agentdb_coordinator;
+
 CREATE OR REPLACE FUNCTION core.cmd_transition_task(
   p_task_id uuid,
   p_expected_version bigint,
