@@ -58,6 +58,22 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
       stack.workerAttempt(token, 'ws3-r-exec'),
     );
     expect(exec.status).toBe(201);
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${String(exec.body['executionId'])}/checkpoints`,
+      {
+        generation: claim.body['generation'],
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'ws3-r-before-wait' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(token, 'ws3-r-checkpoint'),
+    );
+    expect(checkpoint.status).toBe(201);
     await stack.post(
       `/v1/cases/${caseId}/waits`,
       {

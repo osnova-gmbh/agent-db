@@ -90,14 +90,20 @@ export const RELEASE_MANIFEST = {
       '000102__task_settlement',
       '000103__task_dependency_conditions',
       '000104__cancellation_propagation',
+      '000105__checkpoint_format_v2',
+      '000106__signal_ingestion',
+      '000107__park_checkpoint_settlement',
+      '000108__exhausted_work_attention',
+      '000109__queue_projection',
+      '000110__dead_work_redrive',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000104__cancellation_propagation',
+    schema: '000110__dead_work_redrive',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '8363aea05ecd5c93ff18b7dc73cb85862cb05da01b47d986ec7c6746586e7f96',
+    openapi: '1e613211056a43c4bcecaed5d521487e51ba758b15ed9745ecbd75d4a9ab7464',
     sdk: '1/0.1.0',
   },
   api: {
@@ -156,7 +162,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'a9fa33512b980a70fc2b4c30ec8366a7d65a65c1b16bd2c9cee25a5642da3a67',
-    python: 'de6b72c7e028cfd20965378ffb2afe06a5a6c0c94e65b9c9d0f2517b8236a52f',
+    typescript: 'c1b7e478d22e9812513bd47ada2ccc84bc0da158af741b86f3c7fc3e70cf617c',
+    python: '41619f7b3f35533c02ae30f7dc7ed6a16681b3ef06a5a2c1df97464ae399b32d',
   },
 } as const;

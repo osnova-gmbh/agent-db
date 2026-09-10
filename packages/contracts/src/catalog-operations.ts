@@ -80,4 +80,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/case-intakes/{intakeId}/resolve","operationId":"resolveCaseIntake","response":"ResolveCaseIntakeResult","status":200,"auth":"client","request":"ResolveCaseIntakeRequest"},
   {"method":"POST","path":"/v1/case-start-templates","operationId":"createCaseStartTemplate","response":"CaseStartTemplateResource","status":201,"auth":"client","request":"CreateCaseStartTemplateRequest"},
   {"method":"GET","path":"/v1/cases/{caseId}/graph","operationId":"getCaseGraph","response":"CaseGraphPage","status":200,"auth":"client"},
+  {"method":"GET","path":"/v1/queue/items","operationId":"listQueueItems","response":"QueueItemPage","status":200,"auth":"client"},
+  {"method":"GET","path":"/v1/queue/dead-letter","operationId":"listDeadLetterWork","response":"DeadLetterPage","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/queue/dead-letter/{workItemId}/redrive","operationId":"redriveDeadLetterWork","response":"RedriveWorkResult","status":200,"auth":"client"},
 ];

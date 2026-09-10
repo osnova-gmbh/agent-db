@@ -4,6 +4,8 @@ import {
   createBoundedScheduler,
   DEFAULT_SCHEDULER_FAMILIES,
   createProviderRegistry,
+  mapRecoverability,
+  RECOVERABILITY_CONTROLLER_VERSION,
 } from '../../services/coordinator/src/main.ts';
 
 function maintenanceStub(
@@ -24,6 +26,21 @@ function maintenanceStub(
 }
 
 describe('bounded coordinator scheduler', () => {
+  it('maps every recoverability class through policy v1', () => {
+    expect(RECOVERABILITY_CONTROLLER_VERSION).toBe(1);
+    expect(mapRecoverability('automatic_retry')).toBe('retry');
+    expect(mapRecoverability('agent_replan')).toBe('replan');
+    expect(mapRecoverability('requires_user_input')).toBe('wait_for_input');
+    expect(mapRecoverability('requires_operator')).toBe('request_attention');
+    expect(mapRecoverability('nonrecoverable')).toBe('fail');
+  });
+
+  it('fails closed for an unknown recoverability policy version', () => {
+    expect(() => mapRecoverability('automatic_retry', 2)).toThrow(
+      'unsupported_recoverability_controller_version',
+    );
+  });
+
   it('covers every coordinator maintenance family', () => {
     expect(DEFAULT_SCHEDULER_FAMILIES.map((entry) => entry.family).sort()).toEqual(
       [

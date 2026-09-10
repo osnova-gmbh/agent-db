@@ -9404,6 +9404,291 @@
           }
         }
       ]
+    },
+    "/v1/queue/items": {
+      "get": {
+        "operationId": "listQueueItems",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "QueueItemPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/dead-letter": {
+      "get": {
+        "operationId": "listDeadLetterWork",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DeadLetterPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadLetterPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/dead-letter/{workItemId}/redrive": {
+      "post": {
+        "operationId": "redriveDeadLetterWork",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "RedriveWorkResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedriveWorkResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "workItemId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -10084,6 +10369,405 @@
           "expectedVersion"
         ]
       },
+      "CaseBoundedStateValue": {
+        "anyOf": [
+          {
+            "enum": [
+              null
+            ]
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "number",
+            "minimum": -1.7976931348623157e+308,
+            "maximum": 1.7976931348623157e+308
+          },
+          {
+            "type": "string",
+            "maxLength": 512
+          },
+          {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    null
+                  ]
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number",
+                  "minimum": -1.7976931348623157e+308,
+                  "maximum": 1.7976931348623157e+308
+                },
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          null
+                        ]
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1.7976931348623157e+308,
+                        "maximum": 1.7976931348623157e+308
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        },
+                        "maxProperties": 32
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-zA-Z0-9]*$"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          null
+                        ]
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1.7976931348623157e+308,
+                        "maximum": 1.7976931348623157e+308
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        },
+                        "maxProperties": 32
+                      }
+                    ]
+                  },
+                  "maxProperties": 32
+                }
+              ]
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9]*$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    null
+                  ]
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number",
+                  "minimum": -1.7976931348623157e+308,
+                  "maximum": 1.7976931348623157e+308
+                },
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          null
+                        ]
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1.7976931348623157e+308,
+                        "maximum": 1.7976931348623157e+308
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        },
+                        "maxProperties": 32
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-zA-Z0-9]*$"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          null
+                        ]
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1.7976931348623157e+308,
+                        "maximum": 1.7976931348623157e+308
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                null
+                              ]
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "number",
+                              "minimum": -1.7976931348623157e+308,
+                              "maximum": 1.7976931348623157e+308
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 512
+                            }
+                          ]
+                        },
+                        "maxProperties": 32
+                      }
+                    ]
+                  },
+                  "maxProperties": 32
+                }
+              ]
+            },
+            "maxProperties": 32
+          }
+        ]
+      },
       "CaseGraphPage": {
         "type": "object",
         "additionalProperties": true,
@@ -10569,7 +11253,8 @@
           "format": {
             "type": "string",
             "enum": [
-              "agentdb.checkpoint.v1"
+              "agentdb.checkpoint.v1",
+              "agentdb.checkpoint.v2"
             ]
           }
         },
@@ -11139,7 +11824,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000104__cancellation_propagation"
+            "const": "000110__dead_work_redrive"
           },
           "queueSurface": {
             "type": "string",
@@ -11935,18 +12620,89 @@
             "minimum": 1
           },
           "payload": {
-            "type": "object",
-            "additionalProperties": true,
-            "properties": {
-              "format": {
-                "type": "string",
-                "enum": [
-                  "agentdb.checkpoint.v1"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CaseBoundedStateValue"
+                },
+                "maxProperties": 64,
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "const": "agentdb.checkpoint.v1"
+                  }
+                },
+                "required": [
+                  "format"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CaseBoundedStateValue"
+                },
+                "maxProperties": 32,
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "const": "agentdb.checkpoint.v2"
+                  },
+                  "cursor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ]
+                  },
+                  "completedActions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CaseBoundedStateValue"
+                    },
+                    "maxItems": 4096
+                  },
+                  "pendingWaits": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CaseBoundedStateValue"
+                    },
+                    "maxItems": 4096
+                  },
+                  "pendingActions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CaseBoundedStateValue"
+                    },
+                    "maxItems": 4096
+                  },
+                  "resumeFormat": {
+                    "type": "string",
+                    "const": "agentdb.checkpoint.v2"
+                  }
+                },
+                "required": [
+                  "format",
+                  "cursor",
+                  "completedActions",
+                  "pendingWaits",
+                  "pendingActions",
+                  "resumeFormat"
                 ]
               }
-            },
-            "required": [
-              "format"
             ]
           }
         },
@@ -12362,6 +13118,27 @@
         },
         "required": [
           "kind"
+        ]
+      },
+      "DeadLetterPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueItemResource"
+            },
+            "maxItems": 1000
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "DefinitionResource": {
@@ -13539,6 +14316,200 @@
           "rootWorkItemId"
         ]
       },
+      "QueueItemPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueItemResource"
+            },
+            "maxItems": 1000
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "QueueItemResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "workItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "supersedesWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "parentShape": {
+            "type": "string",
+            "enum": [
+              "run",
+              "task",
+              "run_plus_task"
+            ]
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "taskId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "intakeId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "triageRunId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "startedWork": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "taskId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "runId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "workItemId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "dispatchId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "rootWorkItemId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              }
+            },
+            "required": [
+              "taskId",
+              "runId",
+              "workItemId",
+              "dispatchId",
+              "rootWorkItemId"
+            ]
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "queued",
+              "claimed",
+              "parked",
+              "settled",
+              "dead"
+            ]
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "settlementKind": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "superseded",
+              "continued"
+            ]
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "dispatchLifecycle": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "published",
+              "obsolete",
+              "settled"
+            ]
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "leaseExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 20,
+            "maxLength": 40
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 20,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "workItemId",
+          "rootWorkItemId",
+          "parentShape",
+          "lifecycle",
+          "generation",
+          "dispatchId",
+          "dispatchLifecycle",
+          "updatedAt"
+        ]
+      },
       "ReadyResponse": {
         "type": "object",
         "additionalProperties": true,
@@ -13710,6 +14681,55 @@
         },
         "required": [
           "mode"
+        ]
+      },
+      "RedriveWorkResult": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "workItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "dispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "rootWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "supersedesWorkItemId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lifecycle": {
+            "type": "string",
+            "const": "queued"
+          },
+          "taskReopened": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "workItemId",
+          "dispatchId",
+          "rootWorkItemId",
+          "supersedesWorkItemId",
+          "generation",
+          "lifecycle"
         ]
       },
       "RejectCaseIntakeRequest": {
@@ -14579,7 +15599,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000104__cancellation_propagation"
+            "const": "000110__dead_work_redrive"
           },
           "api": {
             "type": "string",

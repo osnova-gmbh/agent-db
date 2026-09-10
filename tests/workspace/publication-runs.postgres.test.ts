@@ -445,6 +445,22 @@ describe('publication, query, run, and worker claim', () => {
       winnerAttempt('m2-exec-stale'),
     );
     expect(staleExec.status).toBe(201);
+    const checkpoint = await post(
+      `/v1/worker/executions/${String(staleExec.body['executionId'])}/checkpoints`,
+      {
+        generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'm2-before-park' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      winnerAttempt('m2-checkpoint'),
+    );
+    expect(checkpoint.status).toBe(201);
     expect(
       (
         await post(

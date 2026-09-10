@@ -161,6 +161,12 @@ describe('production queue install and catalog audit', () => {
         '000102__task_settlement',
         '000103__task_dependency_conditions',
         '000104__cancellation_propagation',
+        '000105__checkpoint_format_v2',
+        '000106__signal_ingestion',
+        '000107__park_checkpoint_settlement',
+        '000108__exhausted_work_attention',
+        '000109__queue_projection',
+        '000110__dead_work_redrive',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
