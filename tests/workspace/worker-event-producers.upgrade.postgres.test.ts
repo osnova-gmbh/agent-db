@@ -22,6 +22,7 @@ import {
   paths,
   repoRoot,
   upgradePort,
+  upgradeVerifyPort,
 } from './worker-event-producers.helpers.ts';
 import { RESULT_SHA } from './artifact-finalize-required.helpers.ts';
 import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
@@ -313,8 +314,8 @@ describe('worker event producers populated upgrade', () => {
   it('creates execution streams transactionally for new executions after upgrade', async () => {
     const stack = await startWorkLineageStack({
       project: 'agentdb-ws1-worker-event-producers-upgrade-verify',
-      port: 55480,
-      adminPort: 18135,
+      port: upgradeVerifyPort,
+      adminPort: 18161,
     });
     try {
       const accepted = await acceptRunQuery(stack, 'post-upgrade-exec');

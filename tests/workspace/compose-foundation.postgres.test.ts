@@ -99,12 +99,14 @@ describe('compose lifecycle', () => {
       AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-first-${suffix}`,
       AGENTDB_PG_VOLUME: `agentdb_pg17_first_${suffix}`,
       AGENTDB_PG_NETWORK: `agentdb_pg17_first_${suffix}`,
+      POSTGRES_HOST_PORT: '55522',
     };
     const secondEnv = {
       ...firstEnv,
       AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-second-${suffix}`,
       AGENTDB_PG_VOLUME: `agentdb_pg17_second_${suffix}`,
       AGENTDB_PG_NETWORK: `agentdb_pg17_second_${suffix}`,
+      POSTGRES_HOST_PORT: '55523',
     };
     await composeReset({ paths, env: firstEnv }).catch(() => undefined);
     await composeReset({ paths, env: secondEnv }).catch(() => undefined);
