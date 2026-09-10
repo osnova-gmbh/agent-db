@@ -84,9 +84,17 @@ function header(request: IncomingMessage, name: string): string | undefined {
 export function parseListQuery(url: URL): {
   limit?: number;
   after?: string;
+  edgeLimit?: number;
+  edgeAfter?: string;
   purpose?: string;
 } {
-  const listQuery: { limit?: number; after?: string; purpose?: string } = {};
+  const listQuery: {
+    limit?: number;
+    after?: string;
+    edgeLimit?: number;
+    edgeAfter?: string;
+    purpose?: string;
+  } = {};
   const limitRaw = url.searchParams.get('limit');
   if (limitRaw !== null) {
     const limit = Number(limitRaw);
@@ -101,6 +109,21 @@ export function parseListQuery(url: URL): {
       throw new HttpCommandError('validation_failed', 'after');
     }
     listQuery.after = after;
+  }
+  const edgeLimitRaw = url.searchParams.get('edgeLimit');
+  if (edgeLimitRaw !== null) {
+    const edgeLimit = Number(edgeLimitRaw);
+    if (!Number.isInteger(edgeLimit) || edgeLimit < 1 || edgeLimit > 4096) {
+      throw new HttpCommandError('validation_failed', 'edgeLimit');
+    }
+    listQuery.edgeLimit = edgeLimit;
+  }
+  const edgeAfter = url.searchParams.get('edgeAfter');
+  if (edgeAfter !== null) {
+    if (edgeAfter.length === 0 || edgeAfter.length > 512) {
+      throw new HttpCommandError('validation_failed', 'edgeAfter');
+    }
+    listQuery.edgeAfter = edgeAfter;
   }
   const purpose = url.searchParams.get('purpose');
   if (
@@ -223,7 +246,8 @@ export function createAdminHttpServer(options: {
           }
         }
         const listQuery =
-          method === 'GET' && (path.endsWith('/events') || path.endsWith('/timeline'))
+          method === 'GET' &&
+          (path.endsWith('/events') || path.endsWith('/timeline') || path.endsWith('/graph'))
             ? parseListQuery(url)
             : undefined;
         return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);

@@ -442,7 +442,7 @@ BEGIN
         PERFORM core.fail_closed('capability_not_installed', 'ambiguous dependency history');
       END IF;
     ELSE
-      IF v_event.type_key = 'query.accepted' THEN
+      IF v_event.type_key IN ('query.accepted', 'intake.triage.admitted') THEN
         IF v_state IS NOT NULL OR v_event.payload ->> 'runId' <> p_scope_id::text THEN
           PERFORM core.fail_closed('validation_failed', 'run history');
         END IF;

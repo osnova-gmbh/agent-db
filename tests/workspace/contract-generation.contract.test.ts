@@ -244,6 +244,24 @@ print(type(result).__name__, result.status, result.service)
 `,
     );
     expect(typedProbe.trim()).toBe('HealthResponse alive api');
+    const omittedFieldsProbe = runPythonProbe(
+      'agentdb-omitted-fields',
+      `import json
+import sys
+
+sys.path.insert(0, 'clients/python')
+from agentdb.generated import AgentDbClient, CreateCaseStartTemplateRequest
+
+body = CreateCaseStartTemplateRequest(
+    templateKey='triage.start',
+    templateVersion=1,
+    tasks=[{'title': 'Review intake'}],
+)
+serialized = json.loads(AgentDbClient._serialize(body).decode('utf-8'))
+print('installationId' in serialized, serialized['templateKey'])
+`,
+    );
+    expect(omittedFieldsProbe.trim()).toBe('False triage.start');
   });
 
   it('passes drift checks across OpenAPI, SDK, Python, and release manifest', async () => {

@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
 import { correctAttribution, createObject, relateObjects } from './objects.js';
 import { createMembership, resolvePrincipal } from './principals.js';
-import { getCase, getCaseTimeline } from './cases.js';
+import { getCase, getCaseGraph, getCaseTimeline, type CaseGraphQuery } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
 import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
+import { dispatchM5Command } from './dispatch-m5.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
@@ -29,8 +30,8 @@ function text(record: Record<string, unknown>, key: string): string {
   return value;
 }
 
-function optionalLimit(record: Record<string, unknown>): number | undefined {
-  const value = record['limit'];
+function optionalLimit(record: Record<string, unknown>, key = 'limit'): number | undefined {
+  const value = record[key];
   if (value === undefined) return undefined;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 4096) {
     throw new Error('validation_failed');
@@ -38,8 +39,8 @@ function optionalLimit(record: Record<string, unknown>): number | undefined {
   return value;
 }
 
-function optionalAfter(record: Record<string, unknown>): string | undefined {
-  const value = record['after'];
+function optionalAfter(record: Record<string, unknown>, key = 'after'): string | undefined {
+  const value = record[key];
   if (value === undefined) return undefined;
   if (typeof value !== 'string' || value.length === 0 || value.length > 512) {
     throw new Error('validation_failed');
@@ -69,6 +70,15 @@ function timelineQuery(input: Record<string, unknown>): TimelineQuery {
   if (limit !== undefined) query.limit = limit;
   if (after !== undefined) query.after = after;
   if (purpose !== undefined) query.purpose = purpose;
+  return query;
+}
+
+function graphQuery(input: Record<string, unknown>): CaseGraphQuery {
+  const query: CaseGraphQuery = timelineQuery(input);
+  const edgeLimit = optionalLimit(input, 'edgeLimit');
+  const edgeAfter = optionalAfter(input, 'edgeAfter');
+  if (edgeLimit !== undefined) query.edgeLimit = edgeLimit;
+  if (edgeAfter !== undefined) query.edgeAfter = edgeAfter;
   return query;
 }
 
@@ -169,7 +179,8 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
           const handled =
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
-            dispatchM4Command(client, command.name, input, idempotencyKey, hash);
+            dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
+            dispatchM5Command(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
@@ -211,6 +222,9 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'cases.get') return getCase(client, text(input, 'caseId'));
       if (query.name === 'cases.timeline') {
         return getCaseTimeline(client, text(input, 'caseId'), timelineQuery(input));
+      }
+      if (query.name === 'cases.graph') {
+        return getCaseGraph(client, text(input, 'caseId'), graphQuery(input));
       }
       if (query.name === 'tenant.timeline') {
         return getAuthorizedTimeline(client, 'tenant', undefined, timelineQuery(input));

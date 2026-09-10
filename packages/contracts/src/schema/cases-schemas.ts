@@ -71,6 +71,60 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
     },
     ['caseId', 'title', 'lifecycle', 'version'],
   ),
+  CaseGraphPage: responseObject(
+    {
+      caseId: AGENTDB_ID,
+      case: { $ref: '#/components/schemas/CaseResource' },
+      redactionPolicyVersion: VERSION_INT,
+      nodes: {
+        type: 'array',
+        maxItems: 4096,
+        items: responseObject(
+          {
+            nodeId: NON_EMPTY_STRING(160),
+            kind: {
+              type: 'string',
+              enum: [
+                'participant',
+                'object',
+                'intake',
+                'task',
+                'run',
+                'wait',
+                'action',
+                'artifact',
+              ],
+            },
+            refId: AGENTDB_ID,
+            summary: NON_EMPTY_STRING(256),
+            lifecycle: NON_EMPTY_STRING(64),
+            classification: {
+              type: 'string',
+              enum: ['public', 'internal', 'confidential', 'restricted'],
+            },
+            version: VERSION_INT,
+          },
+          ['nodeId', 'kind', 'refId', 'summary'],
+        ),
+      },
+      edges: {
+        type: 'array',
+        maxItems: 4096,
+        items: responseObject(
+          {
+            edgeId: NON_EMPTY_STRING(160),
+            fromNodeId: NON_EMPTY_STRING(160),
+            toNodeId: NON_EMPTY_STRING(160),
+            kind: NON_EMPTY_STRING(64),
+          },
+          ['edgeId', 'fromNodeId', 'toNodeId', 'kind'],
+        ),
+      },
+      after: NON_EMPTY_STRING(512),
+      edgeAfter: NON_EMPTY_STRING(512),
+    },
+    ['caseId', 'case', 'redactionPolicyVersion', 'nodes', 'edges'],
+  ),
   ParticipantResource: responseObject(
     {
       participantId: AGENTDB_ID,

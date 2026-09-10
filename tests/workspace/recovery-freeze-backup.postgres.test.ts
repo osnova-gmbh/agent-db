@@ -18,7 +18,7 @@ import {
   startActionArtifactStack,
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
-import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
+import { finalizeArtifactViaApi, prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startRestoredStack } from './backup-restore-helpers.ts';
 import { startMinioFixture } from './minio-fixture.ts';
 
@@ -92,6 +92,63 @@ describe('recovery freeze and backup restore', () => {
   it('blocks dispatch while frozen and restores work after safe unfreeze', async () => {
     const frozenInput = await prepareQueryInput(stack, { text: 'frozen' }, 'm5-frozen-in');
     const thawedInput = await prepareQueryInput(stack, { text: 'thawed' }, 'm5-thawed-in');
+    const claimableInput = await prepareQueryInput(
+      stack,
+      { text: 'claimable-before-freeze' },
+      'm5-claimable-in',
+    );
+    const claimable = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: claimableInput },
+      stack.ada('m5-claimable-query'),
+    );
+    expect(claimable.status).toBe(202);
+    const acceptFrozenIntake = async (key: string) => {
+      const artifact = await finalizeArtifactViaApi(stack, `freeze:${key}`, `${key}-artifact`);
+      const response = await stack.post(
+        '/v1/case-intakes',
+        {
+          source: 'api',
+          externalEventId: key,
+          artifactId: artifact.artifactId,
+          artifact: {
+            sha256: artifact.sha256,
+            byteLength: artifact.byteLength,
+            mediaType: artifact.mediaType,
+            classification: artifact.classification,
+          },
+          sourceType: 'api.upload',
+        },
+        stack.ada(`${key}-accept`),
+      );
+      expect(response.status).toBe(201);
+      return response;
+    };
+    const triageIntake = await acceptFrozenIntake('m5-frozen-triage');
+    const resolutionIntake = await acceptFrozenIntake('m5-frozen-resolution');
+    const resolutionCandidate = await stack.post(
+      `/v1/case-intakes/${String(resolutionIntake.body['intakeId'])}/resolution-candidates`,
+      {
+        expectedVersion: 1,
+        disposition: 'create',
+        resolverVersion: 'recovery-test.v1',
+        confidence: 1,
+        evidenceRefs: [],
+      },
+      stack.ada('m5-frozen-resolution-candidate'),
+    );
+    expect(resolutionCandidate.status).toBe(201);
+    const template = await stack.post(
+      '/v1/case-start-templates',
+      {
+        templateKey: 'recovery.start',
+        templateVersion: 1,
+        installationId: stack.ids.installationA,
+        tasks: [{ title: 'Must not dispatch while frozen' }],
+      },
+      stack.ada('m5-frozen-template'),
+    );
+    expect(template.status).toBe(201);
     process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
     try {
       await stack.applyRecoveryStartup();
@@ -103,10 +160,33 @@ describe('recovery freeze and backup restore', () => {
         stack.ada('m5-frozen-q'),
       );
       expect(blocked.status).toBe(503);
-      const dispatch = await stack.ownerQuery(
-        `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at DESC LIMIT 1`,
+      const dispatchesBefore = await stack.ownerQuery(
+        `SELECT count(*)::int AS n FROM core.queue_dispatches`,
       );
-      const dispatchId = String(dispatch.rows[0]?.['dispatch_id'] ?? '');
+      const blockedTriage = await stack.post(
+        `/v1/case-intakes/${String(triageIntake.body['intakeId'])}/triage`,
+        { installationId: stack.ids.installationA },
+        stack.ada('m5-frozen-triage-admit'),
+      );
+      expect(blockedTriage.status).toBe(503);
+      const blockedTemplateResolution = await stack.post(
+        `/v1/case-intakes/${String(resolutionIntake.body['intakeId'])}/resolve`,
+        {
+          expectedVersion: 2,
+          candidateId: resolutionCandidate.body['candidateId'],
+          disposition: 'create',
+          caseTitle: 'Must not start while frozen',
+          startTemplateKey: 'recovery.start',
+          startTemplateVersion: 1,
+        },
+        stack.ada('m5-frozen-template-resolve'),
+      );
+      expect(blockedTemplateResolution.status).toBe(503);
+      const dispatchesAfter = await stack.ownerQuery(
+        `SELECT count(*)::int AS n FROM core.queue_dispatches`,
+      );
+      expect(dispatchesAfter.rows[0]?.['n']).toBe(dispatchesBefore.rows[0]?.['n']);
+      const dispatchId = String(claimable.body['dispatchId'] ?? '');
       expect(dispatchId.length).toBeGreaterThan(0);
       const claim = await stack.post(
         '/v1/worker/claims',

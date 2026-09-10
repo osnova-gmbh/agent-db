@@ -156,8 +156,14 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000076__case_task_event_producers',
         '000077__worker_event_producers',
         '000078__context_event_producers',
+        '000082__intake_acceptance_commands',
         '000083__event_timeline_projection',
         '000084__projection_rebuild',
+        '000085__triage_admission',
+        '000086__resolution_candidates',
+        '000094__attach_or_create_resolution',
+        '000095__case_start_templates',
+        '000096__case_graph_queries',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

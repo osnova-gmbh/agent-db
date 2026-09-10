@@ -42,9 +42,9 @@ describe('case intake storage migration (WS2-T02)', () => {
     await composeReset({ paths, env }).catch(() => undefined);
   }, 60_000);
 
-  it('creates case_intakes without resolution or case side tables', async () => {
+  it('creates case_intakes and the later resolution side tables', async () => {
     expect(await tableExists('case_intakes')).toBe(true);
-    expect(await tableExists('case_resolution_candidates')).toBe(false);
+    expect(await tableExists('case_resolution_candidates')).toBe(true);
   });
 
   it('records latest schema component version after full migration', async () => {
@@ -52,7 +52,7 @@ describe('case intake storage migration (WS2-T02)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000084__projection_rebuild');
+    expect(schema.stdout).toContain('000096__case_graph_queries');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {

@@ -71,9 +71,15 @@ class AgentDbClient:
     def _serialize(body: Any) -> bytes | None:
         if body is None:
             return None
-        if is_dataclass(body):
-            return json.dumps(asdict(body)).encode('utf-8')
-        return json.dumps(body).encode('utf-8')
+        def omit_none(value: Any) -> Any:
+            if is_dataclass(value):
+                value = asdict(value)
+            if isinstance(value, dict):
+                return {key: omit_none(item) for key, item in value.items() if item is not None}
+            if isinstance(value, list):
+                return [omit_none(item) for item in value]
+            return value
+        return json.dumps(omit_none(body)).encode('utf-8')
 
     def _headers(self, auth: str, options: AgentDbRequestOptions | None) -> dict[str, str]:
         headers = {'accept': 'application/json'}

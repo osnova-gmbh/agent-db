@@ -84,9 +84,11 @@ describe('claim materialization shapes (WS3-T02 postgres)', () => {
     await stack.ownerQuery(
       `INSERT INTO core.case_intakes (
          tenant_id, intake_id, source, external_event_id, artifact_id, artifact_sha256,
-         artifact_byte_length, artifact_media_type, artifact_classification, source_type, lifecycle, version
+         artifact_byte_length, artifact_media_type, artifact_classification, source_type, lifecycle, version,
+         triage_run_id, triage_work_item_id, triage_dispatch_id
        ) VALUES (
-         $1::uuid, $2::uuid, 'api', $3, $4::uuid, decode($5, 'hex'), $6, $7, $8, 'api.upload', 'accepted', 1
+         $1::uuid, $2::uuid, 'api', $3, $4::uuid, decode($5, 'hex'), $6, $7, $8,
+         'api.upload', 'accepted', 1, $9::uuid, $10::uuid, $11::uuid
        );`,
       [
         stack.ids.tenantA,
@@ -97,6 +99,9 @@ describe('claim materialization shapes (WS3-T02 postgres)', () => {
         input.byteLength,
         input.mediaType,
         input.classification,
+        query.body['runId'],
+        query.body['workItemId'],
+        query.body['dispatchId'],
       ],
     );
     const { resource } = await claimAndParse(

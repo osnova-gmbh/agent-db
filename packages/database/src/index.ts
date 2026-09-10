@@ -50,6 +50,16 @@ export {
 } from './principal-directory.js';
 export { createAttemptCredentialVerifier } from './attempt-credential.js';
 export { appendEventAttributed } from './commands/events.js';
+export {
+  acceptCaseIntake,
+  admitCaseIntakeTriage,
+  createCaseStartTemplate,
+  quarantineCaseIntake,
+  recordResolutionCandidate,
+  rejectCaseIntake,
+  resolveCaseIntake,
+  type CommandIdentity,
+} from './commands/intakes.js';
 export type {
   AppendEventAttributedResult,
   EventClassificationInput,

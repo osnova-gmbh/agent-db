@@ -1,3 +1,5 @@
+import { isCaseGraph, isPaginated } from './operation-rules.mjs';
+
 function pyLiteral(value) {
   if (typeof value === 'string') return `'${value.replace(/'/g, "\\'")}'`;
   if (value === null) return 'None';
@@ -12,7 +14,9 @@ function schemaToPyType(schema, registry, stack = new Set()) {
     return schema.enum.map((value) => pyLiteral(value)).join(' | ');
   }
   if (schema.oneOf?.length) {
-    return schema.oneOf.map((entry) => schemaToPyType(entry, registry, stack)).join(' | ');
+    return [...new Set(schema.oneOf.map((entry) => schemaToPyType(entry, registry, stack)))].join(
+      ' | ',
+    );
   }
   if (schema.type === 'array') {
     const item = schema.items ? schemaToPyType(schema.items, registry, stack) : 'Any';
@@ -25,8 +29,9 @@ function schemaToPyType(schema, registry, stack = new Set()) {
     case 'string':
       return 'str';
     case 'integer':
-    case 'number':
       return 'int';
+    case 'number':
+      return 'float';
     case 'boolean':
       return 'bool';
     default:
@@ -40,6 +45,9 @@ export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
     .sort()
     .map((name) => {
       const schema = schemaRegistry[name];
+      if (schema.oneOf?.length) {
+        return `${name} = ${schemaToPyType(schema, schemaRegistry)}`;
+      }
       if (schema.type === 'object' && schema.properties) {
         const required = new Set(schema.required ?? []);
         const requiredFields = [];
@@ -64,7 +72,7 @@ export function buildPythonDecodeBlock(schemaRegistry, schemaNames) {
     .filter((name) => name !== 'AgentDbError')
     .filter((name) => {
       const schema = schemaRegistry[name];
-      return schema.type === 'object' && schema.properties;
+      return !schema.oneOf?.length && schema.type === 'object' && schema.properties;
     })
     .sort();
   return `_DATACLASS_BY_NAME: dict[str, type] = {
@@ -105,8 +113,12 @@ export function pythonMethodSignature(operation) {
   if (operation.request) args.push(`body: ${operation.request}`);
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   for (const param of pathParams) args.push(`${param}: str`);
-  if (operation.method === 'GET' && operation.response === 'EventPage') {
-    args.push('limit: int | None = None', 'after: str | None = None', 'purpose: str | None = None');
+  if (isPaginated(operation)) {
+    args.push('limit: int | None = None', 'after: str | None = None');
+    if (isCaseGraph(operation)) {
+      args.push('edgeLimit: int | None = None', 'edgeAfter: str | None = None');
+    }
+    args.push('purpose: str | None = None');
   }
   if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
   return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:`;
@@ -137,17 +149,17 @@ export function buildPythonMethod(operation) {
       : JSON.stringify(operation.path);
   const bodyArg = operation.request ? 'body' : 'None';
   const optionsArg = operation.auth === 'public' ? 'None' : 'options';
-  const queryBlock =
-    operation.response === 'EventPage' && operation.method === 'GET'
-      ? `        params: dict[str, str] = {}
+  const queryBlock = isPaginated(operation)
+    ? `        params: dict[str, str] = {}
         if limit is not None:
             params['limit'] = str(limit)
         if after is not None:
             params['after'] = after
+${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            params['edgeLimit'] = str(edgeLimit)\n        if edgeAfter is not None:\n            params['edgeAfter'] = edgeAfter" : ''}
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
-      : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
+    : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
   const baseArgs = [];
   if (operation.request) baseArgs.push('body');
   baseArgs.push(...pathParams);
@@ -155,8 +167,10 @@ export function buildPythonMethod(operation) {
   return `    def ${operation.operationId}(self${baseArgs.length ? ', ' : ''}${[
     operation.request ? `body: ${operation.request}` : null,
     ...pathParams.map((param) => `${param}: str`),
-    operation.response === 'EventPage' && operation.method === 'GET'
-      ? 'limit: int | None = None, after: str | None = None, purpose: str | None = None'
+    isPaginated(operation)
+      ? isCaseGraph(operation)
+        ? 'limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None'
+        : 'limit: int | None = None, after: str | None = None, purpose: str | None = None'
       : null,
     operation.auth !== 'public' ? 'options: AgentDbRequestOptions | None = None' : null,
   ]

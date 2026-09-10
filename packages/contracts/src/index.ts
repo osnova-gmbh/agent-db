@@ -54,6 +54,25 @@ export {
   type TransitionTaskRequest,
 } from './cases.js';
 export {
+  parseAcceptCaseIntakeRequest,
+  parseAdmitCaseIntakeTriageRequest,
+  parseCreateCaseStartTemplateRequest,
+  parseQuarantineCaseIntakeRequest,
+  parseRecordResolutionCandidateRequest,
+  parseRejectCaseIntakeRequest,
+  parseResolveCaseIntakeRequest,
+  type AcceptCaseIntakeRequest,
+  type AdmitCaseIntakeTriageRequest,
+  type ArtifactCommitmentRequest,
+  type CaseStartTemplateTask,
+  type CreateCaseStartTemplateRequest,
+  type IntakeClassification,
+  type IntakeTransitionRequest,
+  type RecordResolutionCandidateRequest,
+  type ResolutionDisposition,
+  type ResolveCaseIntakeRequest,
+} from './intakes.js';
+export {
   CASE_TYPE_CONTRACT_VERSION,
   CASE_TYPE_LIMITS,
   type CaseBoundedStateInput,
