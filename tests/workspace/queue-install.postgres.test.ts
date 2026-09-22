@@ -167,6 +167,7 @@ describe('production queue install and catalog audit', () => {
         '000108__exhausted_work_attention',
         '000109__queue_projection',
         '000110__dead_work_redrive',
+        '000111__worker_artifact_transfer',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

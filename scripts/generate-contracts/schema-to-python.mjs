@@ -1,6 +1,7 @@
 import { isCaseGraph, isPaginated } from './operation-rules.mjs';
 
 function pyLiteral(value) {
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
   if (typeof value === 'string') return `'${value.replace(/'/g, "\\'")}'`;
   if (value === null) return 'None';
   return String(value);
@@ -9,9 +10,9 @@ function pyLiteral(value) {
 function schemaToPyType(schema, registry, stack = new Set()) {
   if (!schema) return 'Any';
   if (schema.$ref) return schema.$ref.replace('#/components/schemas/', '');
-  if (schema.const !== undefined) return pyLiteral(schema.const);
+  if (schema.const !== undefined) return `Literal[${pyLiteral(schema.const)}]`;
   if (schema.enum?.length) {
-    return schema.enum.map((value) => pyLiteral(value)).join(' | ');
+    return `Literal[${schema.enum.map((value) => pyLiteral(value)).join(', ')}]`;
   }
   if (schema.oneOf?.length) {
     return [...new Set(schema.oneOf.map((entry) => schemaToPyType(entry, registry, stack)))].join(
@@ -55,7 +56,9 @@ export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
         for (const [field, value] of Object.entries(schema.properties)) {
           const pyType = schemaToPyType(value, schemaRegistry);
           if (required.has(field)) {
-            requiredFields.push(`    ${field}: ${pyType}`);
+            requiredFields.push(
+              `    ${field}: ${pyType}${field === 'token' ? ' = field(repr=False)' : ''}`,
+            );
           } else {
             optionalFields.push(`    ${field}: ${pyType} | None = None`);
           }
@@ -81,18 +84,19 @@ ${dataclassNames.map((name) => `    '${name}': ${name},`).join('\n')}
 
 
 def _decode(value: Any, type_name: str) -> Any:
-    if value is None:
-        return None
     cls = _DATACLASS_BY_NAME.get(type_name)
     if cls is None:
         return value
     if not isinstance(value, dict):
-        return value
+        raise AgentDbProtocolError('AgentDb response does not match its contract')
     decoded: dict[str, Any] = {}
     for key, field_type in cls.__annotations__.items():
         if key not in value:
             continue
         raw = value[key]
+        if raw is None and ' | None' in field_type:
+            decoded[key] = None
+            continue
         inner = field_type.replace(' | None', '')
         if inner.startswith('list['):
             item_type = inner[5:-1]
@@ -104,7 +108,10 @@ def _decode(value: Any, type_name: str) -> Any:
             decoded[key] = _decode(raw, inner)
         else:
             decoded[key] = raw
-    return cls(**decoded)
+    try:
+        return cls(**decoded)
+    except (TypeError, ValueError):
+        raise AgentDbProtocolError('AgentDb response does not match its contract') from None
 `;
 }
 

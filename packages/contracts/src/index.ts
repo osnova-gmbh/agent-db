@@ -1,4 +1,8 @@
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
+export {
+  parseStoreExecutionArtifactRequest,
+  type StoreExecutionArtifactRequest,
+} from './worker-artifacts.js';
 export { ERROR_CODES, isErrorCode, type AgentDbError, type ErrorCode } from './errors.js';
 export {
   parseActivateTenantRequest,

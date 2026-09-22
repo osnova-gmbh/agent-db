@@ -22,6 +22,19 @@ const ACTION_PREPARE_FIELDS = {
 } as const;
 
 export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
+  StoreExecutionArtifactRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      mediaType: { type: 'string', enum: ['application/json', 'text/plain'] },
+      content: {
+        type: 'string',
+        maxLength: 65536,
+        description:
+          'At most 65536 UTF-8 bytes; valid Unicode without NUL. JSON media requires valid JSON.',
+      },
+    },
+    ['generation', 'mediaType', 'content'],
+  ),
   AllocateArtifactUploadRequest: strictRequestOptional(
     {
       mediaType: NON_EMPTY_STRING(128),

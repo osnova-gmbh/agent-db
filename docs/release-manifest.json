@@ -95,15 +95,16 @@
       "000107__park_checkpoint_settlement",
       "000108__exhausted_work_attention",
       "000109__queue_projection",
-      "000110__dead_work_redrive"
+      "000110__dead_work_redrive",
+      "000111__worker_artifact_transfer"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000110__dead_work_redrive",
+    "schema": "000111__worker_artifact_transfer",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "1e613211056a43c4bcecaed5d521487e51ba758b15ed9745ecbd75d4a9ab7464",
+    "openapi": "f202c975bb4af993fbad56680b6b6e3cbc3b9ff90cf0dc51bb8b3966828065b7",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -162,7 +163,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "c1b7e478d22e9812513bd47ada2ccc84bc0da158af741b86f3c7fc3e70cf617c",
-    "python": "41619f7b3f35533c02ae30f7dc7ed6a16681b3ef06a5a2c1df97464ae399b32d"
+    "typescript": "58aa35584f8c9cf043471eb38fddfda1238f2378f42944c1adf60ab65109dca4",
+    "python": "1c37cd54169791dce3aff4319298bdd7be5736747692c2460c422c5495a41795"
   }
 }

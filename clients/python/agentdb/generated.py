@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, asdict, is_dataclass
-from typing import Any
+import math
+from dataclasses import dataclass, asdict, is_dataclass, field
+from typing import Any, Literal
 from urllib.error import HTTPError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 PYTHON_CLIENT_SURFACE = '1/0.1.0'
 SDK_PACKAGE_VERSION = '0.1.0'
@@ -14,9 +15,9 @@ SDK_PACKAGE_VERSION = '0.1.0'
 
 @dataclass(frozen=True)
 class AgentDbRequestOptions:
-    bearer_token: str | None = None
-    service_token: str | None = None
-    attempt_token: str | None = None
+    bearer_token: str | None = field(default=None, repr=False)
+    service_token: str | None = field(default=None, repr=False)
+    attempt_token: str | None = field(default=None, repr=False)
     worker_request_id: str | None = None
     provider_signature: str | None = None
     provider_timestamp: str | None = None
@@ -65,7 +66,7 @@ class AcceptQueryRequest:
 @dataclass(frozen=True)
 class ActionResource:
     actionId: str
-    lifecycle: 'prepared' | 'approved' | 'rejected' | 'dispatching' | 'succeeded' | 'failed' | 'unknown' | 'reconciliation_required' | 'cancelled' | 'compensating'
+    lifecycle: Literal['prepared', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating']
     version: int
     caseId: str | None = None
     provider: str | None = None
@@ -86,7 +87,7 @@ class ActivateTenantRequest:
 @dataclass(frozen=True)
 class AddTaskDependencyRequest:
     predecessorTaskId: str
-    condition: 'completed' | 'terminal' | None = None
+    condition: Literal['completed', 'terminal'] | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,7 @@ class AdmitCaseIntakeTriageRequest:
 @dataclass(frozen=True)
 class AllocateArtifactUploadRequest:
     mediaType: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     sha256: str | None = None
     byteLength: int | None = None
 
@@ -109,7 +110,7 @@ class ArtifactContent:
     content: str
     byteLength: int | None = None
     mediaType: str | None = None
-    classification: 'public' | 'internal' | 'confidential' | 'restricted' | None = None
+    classification: Literal['public', 'internal', 'confidential', 'restricted'] | None = None
     handle: str | None = None
     classificationRegistryVersion: int | None = None
 
@@ -120,7 +121,7 @@ class ArtifactResource:
     sha256: str
     byteLength: int
     mediaType: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     handle: str | None = None
     classificationRegistryVersion: int | None = None
 
@@ -141,9 +142,9 @@ class AssignTaskRequest:
 class AttemptResource:
     attemptId: str
     generation: int | None = None
-    lifecycle: 'active' | 'completed' | 'failed' | 'parked' | None = None
+    lifecycle: Literal['active', 'completed', 'failed', 'parked'] | None = None
     alive: bool | None = None
-    settlementKind: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued' | None = None
+    settlementKind: Literal['succeeded', 'failed', 'cancelled', 'superseded', 'continued'] | None = None
     rootWorkItemId: str | None = None
     runId: str | None = None
     resultArtifactId: str | None = None
@@ -155,7 +156,7 @@ class AttentionResource:
     attentionId: str
     caseId: str
     reason: str
-    lifecycle: 'open' | 'resolved'
+    lifecycle: Literal['open', 'resolved']
     version: int | None = None
 
 
@@ -186,8 +187,8 @@ class CaseIntakeResource:
     artifact: dict[str, Any]
     sourceType: str
     sourceMetadata: dict[str, Any]
-    lifecycle: 'accepted' | 'normalizing' | 'resolving' | 'attached' | 'created_case' | 'unresolved' | 'rejected' | 'reattached'
-    quarantineStatus: 'none' | 'quarantined' | 'released'
+    lifecycle: Literal['accepted', 'normalizing', 'resolving', 'attached', 'created_case', 'unresolved', 'rejected', 'reattached']
+    quarantineStatus: Literal['none', 'quarantined', 'released']
     version: int
     receivedAt: str
     updatedAt: str
@@ -206,7 +207,7 @@ class CaseIntakeResource:
 class CaseResource:
     caseId: str
     title: str
-    lifecycle: 'open' | 'waiting' | 'completed' | 'cancelled'
+    lifecycle: Literal['open', 'waiting', 'completed', 'cancelled']
     version: int
     completionPolicyVersion: int | None = None
     outcome: str | None = None
@@ -235,7 +236,7 @@ class CaseStartedWorkResource:
 class CheckpointResource:
     checkpointId: str
     executionId: str
-    format: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'
+    format: Literal['agentdb.checkpoint.v1', 'agentdb.checkpoint.v2']
 
 
 @dataclass(frozen=True)
@@ -247,7 +248,7 @@ class ClaimContextDelivery:
 @dataclass(frozen=True)
 class ClaimContextManifest:
     manifestId: str
-    maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'
+    maxClassification: Literal['public', 'internal', 'confidential', 'restricted']
     classificationRegistryVersion: int
     itemCount: int
     byteLength: int
@@ -260,7 +261,7 @@ class ClaimContextSnapshot:
     sha256: str
     byteLength: int
     mediaType: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     classificationRegistryVersion: int
     snapshotId: str
     manifestId: str
@@ -296,34 +297,34 @@ class ClaimInputCommitment:
     sha256: str
     byteLength: int
     mediaType: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     classificationRegistryVersion: int
     delivery: dict[str, Any]
 
 
 @dataclass(frozen=True)
 class ClaimReleaseCompatibility:
-    productVersion: '0.1.0'
-    apiVersion: '0.1.0'
-    schemaSurface: '000110__dead_work_redrive'
-    queueSurface: '12.27.0/37'
-    sdkSurface: '1/0.1.0'
-    claimPayloadVersion: 1
+    productVersion: Literal['0.1.0']
+    apiVersion: Literal['0.1.0']
+    schemaSurface: Literal['000111__worker_artifact_transfer']
+    queueSurface: Literal['12.27.0/37']
+    sdkSurface: Literal['1/0.1.0']
+    claimPayloadVersion: Literal[1]
 
 
 @dataclass(frozen=True)
 class ClaimResource:
-    contractVersion: 'agentdb.claim-resource.v1'
+    contractVersion: Literal['agentdb.claim-resource.v1']
     tenantId: str
-    tenantDerived: true
+    tenantDerived: Literal[True]
     workItemId: str
     dispatchId: str
     attemptId: str
     generation: int
-    token: str
+    token: str = field(repr=False)
     leaseExpiresAt: str
     route: ClaimImmutableRoute
-    parentShape: 'run' | 'task' | 'run_plus_task'
+    parentShape: Literal['run', 'task', 'run_plus_task']
     parents: ClaimWorkParents
     input: ClaimInputCommitment
     context: ClaimContextDelivery
@@ -338,10 +339,10 @@ class ClaimResumeState:
     sha256: str
     byteLength: int
     mediaType: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     classificationRegistryVersion: int
     checkpointId: str
-    checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'
+    checkpointFormat: Literal['agentdb.checkpoint.v1', 'agentdb.checkpoint.v2']
     priorExecutionId: str
     delivery: dict[str, Any]
 
@@ -369,8 +370,8 @@ class CompleteAttemptRequest:
 class ContextItemResource:
     itemId: str
     itemVersion: int
-    authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    authorityClass: Literal['typed_state', 'command_guards', 'user_request', 'evidence', 'preferences', 'summaries']
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     sha256: str
     byteLength: int
     classificationRegistryVersion: int | None = None
@@ -379,7 +380,7 @@ class ContextItemResource:
 @dataclass(frozen=True)
 class ContextManifestResource:
     manifestId: str
-    maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'
+    maxClassification: Literal['public', 'internal', 'confidential', 'restricted']
     itemCount: int
     byteLength: int
     classificationRegistryVersion: int | None = None
@@ -417,9 +418,9 @@ class CreateCheckpointRequest:
 
 @dataclass(frozen=True)
 class CreateContextItemRequest:
-    authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'
+    authorityClass: Literal['typed_state', 'command_guards', 'user_request', 'evidence', 'preferences', 'summaries']
     provenance: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     purpose: str | None = None
     slot: str | None = None
     content: str | None = None
@@ -429,7 +430,7 @@ class CreateContextItemRequest:
 
 @dataclass(frozen=True)
 class CreateContextManifestRequest:
-    maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'
+    maxClassification: Literal['public', 'internal', 'confidential', 'restricted']
     caseId: str | None = None
     purpose: str | None = None
     budgetBytes: int | None = None
@@ -463,7 +464,7 @@ class CreateInstallationRequest:
 @dataclass(frozen=True)
 class CreateMembershipRequest:
     principalId: str
-    role: 'tenant_admin' | 'member' | 'viewer'
+    role: Literal['tenant_admin', 'member', 'viewer']
     workspaceId: str | None = None
     tenantId: str | None = None
 
@@ -507,7 +508,7 @@ class CreateVersionRequest:
 
 @dataclass(frozen=True)
 class CreateWaitRequest:
-    kind: 'time' | 'human' | 'api'
+    kind: Literal['time', 'human', 'api']
     dueAt: str | None = None
     mandatory: bool | None = None
     taskId: str | None = None
@@ -525,7 +526,7 @@ class DefinitionResource:
     publisherId: str
     stableKey: str
     displayName: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
     version: int
 
 
@@ -534,7 +535,7 @@ class DeploymentResource:
     deploymentId: str
     installationId: str
     poolId: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
     version: int
 
 
@@ -548,7 +549,7 @@ class EventObjectLink:
 
 @dataclass(frozen=True)
 class EventPage:
-    scopeKind: 'tenant' | 'case' | 'task' | 'run' | 'execution' | 'object'
+    scopeKind: Literal['tenant', 'case', 'task', 'run', 'execution', 'object']
     scopeId: str
     redactionPolicyVersion: int
     items: list[EventTimelineItem]
@@ -569,7 +570,7 @@ class EventTimelineItem:
     typeKey: str
     typeVersion: int
     occurredAt: str
-    classification: 'public' | 'internal' | 'confidential' | 'restricted'
+    classification: Literal['public', 'internal', 'confidential', 'restricted']
     classificationRegistryVersion: int
     retentionRegistryVersion: int
     retentionProfileVersion: int
@@ -607,7 +608,7 @@ class EvidenceResource:
 class ExecutionResource:
     executionId: str
     attemptId: str
-    lifecycle: 'running' | 'succeeded' | 'failed' | 'interrupted'
+    lifecycle: Literal['running', 'succeeded', 'failed', 'interrupted']
     checkpointId: str | None = None
     priorExecutionId: str | None = None
 
@@ -626,19 +627,19 @@ class FinalizeArtifactUploadRequest:
 @dataclass(frozen=True)
 class FinishExecutionRequest:
     generation: int
-    lifecycle: 'succeeded' | 'failed' | 'interrupted'
+    lifecycle: Literal['succeeded', 'failed', 'interrupted']
 
 
 @dataclass(frozen=True)
 class GrantRunAccessRequest:
     principalId: str
-    permissions: list['run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant']
+    permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']]
 
 
 @dataclass(frozen=True)
 class HealthResponse:
-    status: 'alive'
-    service: 'api' | 'coordinator'
+    status: Literal['alive']
+    service: Literal['api', 'coordinator']
 
 
 @dataclass(frozen=True)
@@ -646,7 +647,7 @@ class InstallationResource:
     installationId: str
     definitionId: str
     versionId: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
     version: int
 
 
@@ -654,14 +655,14 @@ class InstallationResource:
 class MembershipResource:
     membershipId: str
     principalId: str
-    role: 'tenant_admin' | 'member' | 'viewer'
+    role: Literal['tenant_admin', 'member', 'viewer']
     version: int
 
 
 @dataclass(frozen=True)
 class MutateParticipantRequest:
     principalId: str
-    role: 'owner' | 'member' | 'completer' | None = None
+    role: Literal['owner', 'member', 'completer'] | None = None
     remove: bool | None = None
 
 
@@ -670,7 +671,7 @@ class ParticipantResource:
     caseId: str
     principalId: str
     participantId: str | None = None
-    role: 'owner' | 'member' | 'completer' | None = None
+    role: Literal['owner', 'member', 'completer'] | None = None
     removed: bool | None = None
 
 
@@ -680,7 +681,7 @@ class PoolResource:
     definitionId: str
     versionId: str
     name: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
     version: int
 
 
@@ -689,7 +690,7 @@ class PoolWorkerResource:
     workerId: str
     poolId: str
     principalId: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
 
 
 @dataclass(frozen=True)
@@ -714,7 +715,7 @@ class ProviderCallbackRequest:
     operation: str
     idempotencyKey: str
     deliveryId: str
-    result: 'succeeded' | 'failed'
+    result: Literal['succeeded', 'failed']
 
 
 @dataclass(frozen=True)
@@ -722,7 +723,7 @@ class PublisherResource:
     publisherId: str
     slug: str
     displayName: str
-    status: 'active' | 'inactive'
+    status: Literal['active', 'inactive']
     version: int
 
 
@@ -735,10 +736,10 @@ class QuarantineCaseIntakeRequest:
 @dataclass(frozen=True)
 class QueryAccepted:
     runId: str
-    status: 'queued'
+    status: Literal['queued']
     version: int
     rootWorkItemId: str
-    parentShape: 'run' | 'run_plus_task' | None = None
+    parentShape: Literal['run', 'run_plus_task'] | None = None
     workItemId: str | None = None
     dispatchId: str | None = None
     links: dict[str, Any] | None = None
@@ -754,11 +755,11 @@ class QueueItemPage:
 class QueueItemResource:
     workItemId: str
     rootWorkItemId: str
-    parentShape: 'run' | 'task' | 'run_plus_task'
-    lifecycle: 'ready' | 'queued' | 'claimed' | 'parked' | 'settled' | 'dead'
+    parentShape: Literal['run', 'task', 'run_plus_task']
+    lifecycle: Literal['ready', 'queued', 'claimed', 'parked', 'settled', 'dead']
     generation: int
     dispatchId: str
-    dispatchLifecycle: 'pending' | 'published' | 'obsolete' | 'settled'
+    dispatchLifecycle: Literal['pending', 'published', 'obsolete', 'settled']
     updatedAt: str
     supersedesWorkItemId: str | None = None
     runId: str | None = None
@@ -767,14 +768,14 @@ class QueueItemResource:
     intakeId: str | None = None
     triageRunId: str | None = None
     startedWork: dict[str, Any] | None = None
-    settlementKind: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued' | None = None
+    settlementKind: Literal['succeeded', 'failed', 'cancelled', 'superseded', 'continued'] | None = None
     attemptId: str | None = None
     leaseExpiresAt: str | None = None
 
 
 @dataclass(frozen=True)
 class ReadyResponse:
-    status: 'ready' | 'unavailable'
+    status: Literal['ready', 'unavailable']
     dispatchFrozen: bool
 
 
@@ -782,7 +783,7 @@ RecordResolutionCandidateRequest = dict[str, Any]
 
 @dataclass(frozen=True)
 class RecoveryResource:
-    mode: 'active' | 'freeze'
+    mode: Literal['active', 'freeze']
 
 
 @dataclass(frozen=True)
@@ -792,7 +793,7 @@ class RedriveWorkResult:
     rootWorkItemId: str
     supersedesWorkItemId: str
     generation: int
-    lifecycle: 'queued'
+    lifecycle: Literal['queued']
     taskReopened: bool | None = None
 
 
@@ -812,7 +813,7 @@ class ResolutionCandidateResource:
     candidateId: str
     intakeId: str
     sequence: int
-    disposition: 'attach' | 'create' | 'reject' | 'unresolved'
+    disposition: Literal['attach', 'create', 'reject', 'unresolved']
     resolverVersion: str
     evidenceRefs: list[str]
     requiresAttention: bool
@@ -838,7 +839,7 @@ class ResolveCaseIntakeResult:
 class ResolvePrincipalRequest:
     issuer: str
     subject: str
-    kind: 'user' | 'agent' | 'service'
+    kind: Literal['user', 'agent', 'service']
     displayName: str
 
 
@@ -848,7 +849,7 @@ class ResumedTaskResource:
     workItemId: str
     dispatchId: str
     checkpointId: str
-    parentShape: 'task'
+    parentShape: Literal['task']
     rootWorkItemId: str
     supersedesWorkItemId: str
     manifestId: str | None = None
@@ -860,14 +861,14 @@ class ResumedTaskResource:
 class RunGrantResource:
     grantId: str
     principalId: str | None = None
-    permissions: list['run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'] | None = None
+    permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']] | None = None
     revoked: bool | None = None
 
 
 @dataclass(frozen=True)
 class RunResource:
     runId: str
-    lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+    lifecycle: Literal['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled']
     version: int
     installationId: str | None = None
     versionId: str | None = None
@@ -876,9 +877,16 @@ class RunResource:
 @dataclass(frozen=True)
 class RunResult:
     runId: str
-    lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+    lifecycle: Literal['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled']
     resultArtifactId: str
     sha256: str
+
+
+@dataclass(frozen=True)
+class StoreExecutionArtifactRequest:
+    generation: int
+    mediaType: Literal['application/json', 'text/plain']
+    content: str
 
 
 @dataclass(frozen=True)
@@ -886,7 +894,7 @@ class TaskResource:
     taskId: str
     caseId: str
     title: str
-    lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'
+    lifecycle: Literal['blocked', 'ready', 'in_progress', 'waiting', 'completed', 'failed', 'cancelled']
     version: int
     required: bool | None = None
 
@@ -894,7 +902,7 @@ class TaskResource:
 @dataclass(frozen=True)
 class TenantResource:
     tenantId: str
-    lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived'
+    lifecycle: Literal['provisioning', 'active', 'suspended', 'archived']
     version: int
     workspaceId: str | None = None
     slug: str | None = None
@@ -904,13 +912,13 @@ class TenantResource:
 @dataclass(frozen=True)
 class TransitionCaseRequest:
     expectedVersion: int
-    lifecycle: 'open' | 'waiting'
+    lifecycle: Literal['open', 'waiting']
 
 
 @dataclass(frozen=True)
 class TransitionTaskRequest:
     expectedVersion: int
-    lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'
+    lifecycle: Literal['blocked', 'ready', 'in_progress', 'waiting', 'completed', 'failed', 'cancelled']
 
 
 @dataclass(frozen=True)
@@ -920,7 +928,7 @@ class TriageAdmissionResource:
     workItemId: str
     dispatchId: str
     rootWorkItemId: str
-    parentShape: 'run'
+    parentShape: Literal['run']
 
 
 @dataclass(frozen=True)
@@ -938,25 +946,25 @@ class VersionResource:
     versionLabel: str
     executableSha256: str
     manifestSha256: str
-    status: 'published' | 'retired'
+    status: Literal['published', 'retired']
 
 
 @dataclass(frozen=True)
 class VersionResponse:
-    product: '0.1.0'
-    schema: '000110__dead_work_redrive'
-    api: '0.1.0'
-    queue: '12.27.0/37'
+    product: Literal['0.1.0']
+    schema: Literal['000111__worker_artifact_transfer']
+    api: Literal['0.1.0']
+    queue: Literal['12.27.0/37']
     openapi: str
-    sdk: '1/0.1.0'
+    sdk: Literal['1/0.1.0']
 
 
 @dataclass(frozen=True)
 class WaitResource:
     waitId: str
     caseId: str
-    kind: 'time' | 'human' | 'api'
-    lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'
+    kind: Literal['time', 'human', 'api']
+    lifecycle: Literal['pending', 'satisfied', 'expired', 'cancelled']
     dueAt: str | None = None
     mandatory: bool | None = None
     version: int | None = None
@@ -1072,6 +1080,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
+    'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
@@ -1087,18 +1096,19 @@ _DATACLASS_BY_NAME: dict[str, type] = {
 
 
 def _decode(value: Any, type_name: str) -> Any:
-    if value is None:
-        return None
     cls = _DATACLASS_BY_NAME.get(type_name)
     if cls is None:
         return value
     if not isinstance(value, dict):
-        return value
+        raise AgentDbProtocolError('AgentDb response does not match its contract')
     decoded: dict[str, Any] = {}
     for key, field_type in cls.__annotations__.items():
         if key not in value:
             continue
         raw = value[key]
+        if raw is None and ' | None' in field_type:
+            decoded[key] = None
+            continue
         inner = field_type.replace(' | None', '')
         if inner.startswith('list['):
             item_type = inner[5:-1]
@@ -1110,12 +1120,28 @@ def _decode(value: Any, type_name: str) -> Any:
             decoded[key] = _decode(raw, inner)
         else:
             decoded[key] = raw
-    return cls(**decoded)
+    try:
+        return cls(**decoded)
+    except (TypeError, ValueError):
+        raise AgentDbProtocolError('AgentDb response does not match its contract') from None
+
+
+class AgentDbProtocolError(Exception):
+    """The server response did not satisfy its advertised resource contract."""
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class AgentDbClient:
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, timeout_seconds: float = 30.0) -> None:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError('timeout_seconds must be positive')
         self._base_url = base_url.rstrip('/')
+        self._timeout_seconds = timeout_seconds
+        self._opener = build_opener(_NoRedirect())
 
     @staticmethod
     def _path(template: str, **segments: str) -> str:
@@ -1181,12 +1207,17 @@ class AgentDbClient:
             headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
-            with urlopen(request) as response:
-                text = response.read().decode('utf-8')
-                return json.loads(text) if text else None
+            with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                try:
+                    return json.loads(response.read().decode('utf-8'))
+                except (ValueError, UnicodeError):
+                    raise AgentDbProtocolError('AgentDb returned invalid JSON') from None
         except HTTPError as error:
-            text = error.read().decode('utf-8')
-            parsed = json.loads(text) if text else {}
+            text = error.read().decode('utf-8', errors='replace')
+            try:
+                parsed = json.loads(text) if text else {}
+            except (ValueError, UnicodeError):
+                parsed = {}
             if isinstance(parsed, dict) and {'code', 'message', 'correlationId', 'retryable', 'details'} <= parsed.keys():
                 raise AgentDbError(
                     error.code,
@@ -1195,7 +1226,7 @@ class AgentDbClient:
                     str(parsed['correlationId']),
                     bool(parsed['retryable']),
                     dict(parsed.get('details') or {}),
-                ) from error
+                ) from None
             raise AgentDbError(
                 error.code,
                 'validation_failed',
@@ -1203,7 +1234,7 @@ class AgentDbClient:
                 '00000000-0000-4000-8000-000000000000',
                 False,
                 {},
-            ) from error
+            ) from None
 
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')
@@ -1509,3 +1540,9 @@ class AgentDbClient:
 
     def redriveDeadLetterWork(self, workItemId: str, options: AgentDbRequestOptions | None = None) -> RedriveWorkResult:
         return _decode(self._request('POST', self._path("/v1/queue/dead-letter/{workItemId}/redrive", workItemId=workItemId), None, 'client', options), 'RedriveWorkResult')
+
+    def storeExecutionArtifact(self, body: StoreExecutionArtifactRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/artifacts", executionId=executionId), body, 'attempt', options), 'ArtifactResource')
+
+    def getClaimArtifactContent(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactContent:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content", attemptId=attemptId, artifactId=artifactId), None, 'attempt', options), 'ArtifactContent')

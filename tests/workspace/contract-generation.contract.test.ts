@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,13 @@ function runPythonProbe(name: string, script: string): string {
 }
 
 describe('contract generation', () => {
+  it('checks Python transport errors, redirects, timeouts, and resolved annotations', () => {
+    execFileSync('python', ['-m', 'unittest', 'discover', '-s', 'clients/python/tests'], {
+      cwd: repoRoot,
+      env: { ...process.env, PYTHONPATH: join(repoRoot, 'clients/python') },
+      stdio: 'pipe',
+    });
+  });
   it('generates concrete OpenAPI with security schemes and bounded schemas', () => {
     const openapi = JSON.parse(readFileSync(join(repoRoot, 'docs/openapi.json'), 'utf8')) as {
       components: {
@@ -202,7 +209,7 @@ payload = json.dumps({
 def fail(*args, **kwargs):
     raise HTTPError('http://127.0.0.1:9/v1/admin/tenants', 404, 'missing', {}, BytesIO(payload))
 
-generated.urlopen = fail
+client._opener.open = fail
 exc = None
 try:
     client.createTenant(
@@ -236,7 +243,7 @@ class FakeResp:
     def __exit__(self, *args):
         return False
 
-generated.urlopen = lambda *a, **k: FakeResp(
+client._opener.open = lambda *a, **k: FakeResp(
     json.dumps({'status': 'alive', 'service': 'api'})
 )
 result = client.getHealth()

@@ -24,6 +24,7 @@
     "test:postgres": "node scripts/suite-failure-fixture.mjs postgres && pnpm build && vitest run --project postgres",
     "test:object-store": "node scripts/suite-failure-fixture.mjs object-store && pnpm build && vitest run --project object-store",
     "test:stack": "node scripts/suite-failure-fixture.mjs stack && pnpm build && vitest run --project stack",
+    "test:runtime": "pnpm build && vitest run --config tests/runtime.config.ts",
     "test:suite-failures": "node scripts/validate-suite-failures.mjs",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",

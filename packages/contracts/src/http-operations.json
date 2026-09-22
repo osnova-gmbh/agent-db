@@ -710,5 +710,22 @@
     "response": "RedriveWorkResult",
     "status": 200,
     "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/artifacts",
+    "operationId": "storeExecutionArtifact",
+    "request": "StoreExecutionArtifactRequest",
+    "response": "ArtifactResource",
+    "status": 201,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content",
+    "operationId": "getClaimArtifactContent",
+    "response": "ArtifactContent",
+    "status": 200,
+    "auth": "attempt"
   }
 ]
