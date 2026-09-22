@@ -64,3 +64,13 @@ No unresolved security must-fix findings remain in this feature. The supported
 limits in `docs/proposals/cogit-runtime-integration.md` are part of the reviewed
 contract; continuation, binary transfer and model budgets remain unsupported by
 the first Runtime adapter.
+
+## CI follow-up: registry availability
+
+Hosted CI could no longer pull the pinned MinIO image from Docker Hub. The
+standalone topology and test fixture now use MinIO's official Quay repository
+with the identical SHA-256 manifest, so the container contents remain unchanged.
+The Quay tag API for `RELEASE.2025-09-07T16-13-09Z` confirms manifest
+`sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e`.
+This follow-up changes the download location only and preserves all object-store
+and backup checks. The registry-only diff was re-reviewed for supply-chain impact.
