@@ -9689,6 +9689,280 @@
           }
         }
       ]
+    },
+    "/v1/worker/executions/{executionId}/artifacts": {
+      "post": {
+        "operationId": "storeExecutionArtifact",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "ArtifactResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreExecutionArtifactRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content": {
+      "get": {
+        "operationId": "getClaimArtifactContent",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ArtifactContent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactContent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "attemptId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        },
+        {
+          "name": "artifactId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -11824,7 +12098,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000110__dead_work_redrive"
+            "const": "000111__worker_artifact_transfer"
           },
           "queueSurface": {
             "type": "string",
@@ -15309,6 +15583,33 @@
           "sha256"
         ]
       },
+      "StoreExecutionArtifactRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/plain"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "At most 65536 UTF-8 bytes; valid Unicode without NUL. JSON media requires valid JSON."
+          }
+        },
+        "required": [
+          "generation",
+          "mediaType",
+          "content"
+        ]
+      },
       "TaskResource": {
         "type": "object",
         "additionalProperties": true,
@@ -15599,7 +15900,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000110__dead_work_redrive"
+            "const": "000111__worker_artifact_transfer"
           },
           "api": {
             "type": "string",

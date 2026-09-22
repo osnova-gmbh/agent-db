@@ -83,4 +83,6 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"GET","path":"/v1/queue/items","operationId":"listQueueItems","response":"QueueItemPage","status":200,"auth":"client"},
   {"method":"GET","path":"/v1/queue/dead-letter","operationId":"listDeadLetterWork","response":"DeadLetterPage","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/queue/dead-letter/{workItemId}/redrive","operationId":"redriveDeadLetterWork","response":"RedriveWorkResult","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/worker/executions/{executionId}/artifacts","operationId":"storeExecutionArtifact","request":"StoreExecutionArtifactRequest","response":"ArtifactResource","status":201,"auth":"attempt"},
+  {"method":"GET","path":"/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content","operationId":"getClaimArtifactContent","response":"ArtifactContent","status":200,"auth":"attempt"},
 ];

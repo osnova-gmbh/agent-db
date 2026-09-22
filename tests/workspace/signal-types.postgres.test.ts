@@ -65,7 +65,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000110__dead_work_redrive');
+    expect(schema.stdout).toContain('000111__worker_artifact_transfer');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

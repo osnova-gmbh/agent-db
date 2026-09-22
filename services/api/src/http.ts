@@ -6,7 +6,11 @@ import type {
   TelemetryPort,
 } from '@agentdb/application';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
-import { parseFinalizeArtifactUploadRequest } from '@agentdb/contracts';
+import {
+  parseFinalizeArtifactUploadRequest,
+  parseStoreExecutionArtifactRequest,
+} from '@agentdb/contracts';
+import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
@@ -209,12 +213,32 @@ export function createAdminHttpServer(options: {
         return;
       }
       const idempotencyKey = header(request, 'idempotency-key');
+      const executionArtifact =
+        method === 'POST'
+          ? /^\/v1\/worker\/executions\/([0-9a-f-]{36})\/artifacts$/.exec(path)
+          : null;
       const body =
         method === 'POST'
           ? isProviderCallback
             ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
-            : await readJsonBody(request)
+            : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
+      if (executionArtifact) {
+        if (!idempotencyKey)
+          throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+        if (!options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
+        const artifact = await storeExecutionArtifact({
+          executionId: executionArtifact[1]!,
+          body: parseStoreExecutionArtifactRequest(body),
+          identity,
+          idempotencyKey,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+        });
+        sendJson(response, 201, artifact);
+        return;
+      }
       const finalizeMatch =
         method === 'POST' && /^\/v1\/artifact-uploads\/[0-9a-f-]{36}\/finalize$/.test(path);
       if (finalizeMatch && options.artifacts) {
@@ -256,6 +280,19 @@ export function createAdminHttpServer(options: {
             : undefined;
         return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);
       });
+      if (
+        method === 'GET' &&
+        /^\/v1\/worker\/attempts\/[^/]+\/artifacts\/[^/]+\/content$/.test(path)
+      ) {
+        if (!options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
+        sendJson(
+          response,
+          200,
+          await readClaimArtifact(result.body as Record<string, unknown>, options.artifacts),
+        );
+        return;
+      }
       if (method === 'GET' && /\/v1\/artifacts\/[^/]+\/content$/.test(path)) {
         const record = result.body as Record<string, unknown>;
         const handle = typeof record['handle'] === 'string' ? record['handle'] : '';

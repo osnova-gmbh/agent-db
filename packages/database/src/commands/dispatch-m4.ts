@@ -1,3 +1,4 @@
+import { getClaimArtifact } from './worker-artifacts.js';
 import {
   allocateArtifactUpload,
   finalizeArtifactUpload,
@@ -200,6 +201,7 @@ export async function dispatchM4Query(
   input: Record<string, unknown>,
 ): Promise<unknown | undefined> {
   if (name === 'artifacts.get') return getArtifact(client, text(input, 'artifactId'));
+  if (name === 'worker.artifacts.get') return getClaimArtifact(client, input);
   if (name === 'artifacts.upload.get') return getArtifactUpload(client, text(input, 'uploadId'));
   if (name === 'actions.get') return getAction(client, text(input, 'actionId'));
   return undefined;

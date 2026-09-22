@@ -5,5 +5,12 @@ description = "Generated AgentDb HTTP client"
 requires-python = ">=3.11"
 dependencies = []
 
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agentdb"]
+
 [tool.ruff]
 line-length = 100

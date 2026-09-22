@@ -173,6 +173,16 @@ export async function dispatchHttp(
   if (method === 'POST' && path === '/v1/worker/claims') {
     return command('worker.claims', parseClaimWorkRequest(body), 201);
   }
+  const claimArtifact = new RegExp(
+    `^/v1/worker/attempts/(${UUID})/artifacts/(${UUID})/content$`,
+  ).exec(path);
+  if (method === 'GET' && claimArtifact) {
+    return query('worker.artifacts.get', {
+      attemptId: claimArtifact[1],
+      artifactId: claimArtifact[2],
+      attemptToken: identity.attemptToken,
+    });
+  }
   const attempt = new RegExp(`^/v1/worker/attempts/(${UUID})/(heartbeat|park|complete|fail)$`).exec(
     path,
   );

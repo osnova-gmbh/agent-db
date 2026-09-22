@@ -12,11 +12,12 @@ export function buildPythonClient({ catalog, schemaRegistry, catalogSchemaNames 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, asdict, is_dataclass
-from typing import Any
+import math
+from dataclasses import dataclass, asdict, is_dataclass, field
+from typing import Any, Literal
 from urllib.error import HTTPError
 from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 PYTHON_CLIENT_SURFACE = '${catalog.sdk}'
 SDK_PACKAGE_VERSION = '${catalog.sdk.split('/')[1] ?? catalog.sdk}'
@@ -24,9 +25,9 @@ SDK_PACKAGE_VERSION = '${catalog.sdk.split('/')[1] ?? catalog.sdk}'
 
 @dataclass(frozen=True)
 class AgentDbRequestOptions:
-    bearer_token: str | None = None
-    service_token: str | None = None
-    attempt_token: str | None = None
+    bearer_token: str | None = field(default=None, repr=False)
+    service_token: str | None = field(default=None, repr=False)
+    attempt_token: str | None = field(default=None, repr=False)
     worker_request_id: str | None = None
     provider_signature: str | None = None
     provider_timestamp: str | None = None
@@ -56,9 +57,22 @@ ${types}
 
 ${decodeBlock}
 
+class AgentDbProtocolError(Exception):
+    """The server response did not satisfy its advertised resource contract."""
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class AgentDbClient:
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, timeout_seconds: float = 30.0) -> None:
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError('timeout_seconds must be positive')
         self._base_url = base_url.rstrip('/')
+        self._timeout_seconds = timeout_seconds
+        self._opener = build_opener(_NoRedirect())
 
     @staticmethod
     def _path(template: str, **segments: str) -> str:
@@ -124,12 +138,17 @@ class AgentDbClient:
             headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
-            with urlopen(request) as response:
-                text = response.read().decode('utf-8')
-                return json.loads(text) if text else None
+            with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                try:
+                    return json.loads(response.read().decode('utf-8'))
+                except (ValueError, UnicodeError):
+                    raise AgentDbProtocolError('AgentDb returned invalid JSON') from None
         except HTTPError as error:
-            text = error.read().decode('utf-8')
-            parsed = json.loads(text) if text else {}
+            text = error.read().decode('utf-8', errors='replace')
+            try:
+                parsed = json.loads(text) if text else {}
+            except (ValueError, UnicodeError):
+                parsed = {}
             if isinstance(parsed, dict) and {'code', 'message', 'correlationId', 'retryable', 'details'} <= parsed.keys():
                 raise AgentDbError(
                     error.code,
@@ -138,7 +157,7 @@ class AgentDbClient:
                     str(parsed['correlationId']),
                     bool(parsed['retryable']),
                     dict(parsed.get('details') or {}),
-                ) from error
+                ) from None
             raise AgentDbError(
                 error.code,
                 'validation_failed',
@@ -146,7 +165,7 @@ class AgentDbClient:
                 '00000000-0000-4000-8000-000000000000',
                 False,
                 {},
-            ) from error
+            ) from None
 
 ${methods}
 `;

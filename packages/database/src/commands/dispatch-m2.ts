@@ -1,3 +1,4 @@
+import { executionArtifactCommand } from './worker-artifacts.js';
 import {
   createDefinition,
   createDeployment,
@@ -179,6 +180,10 @@ export function dispatchM2Command(
         attemptId: text(input, 'attemptId'),
         generation: Number(input['generation']),
       });
+    case 'worker.artifacts.allocate':
+      return executionArtifactCommand(client, 'allocate', input);
+    case 'worker.artifacts.finalize':
+      return executionArtifactCommand(client, 'finalize', input);
     case 'worker.evidence':
       return recordEvidence(client, {
         executionId: text(input, 'executionId'),

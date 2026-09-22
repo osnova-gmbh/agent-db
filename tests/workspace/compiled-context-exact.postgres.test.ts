@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000110__dead_work_redrive');
+    expect(row.rows[0]?.['version']).toBe('000111__worker_artifact_transfer');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {
