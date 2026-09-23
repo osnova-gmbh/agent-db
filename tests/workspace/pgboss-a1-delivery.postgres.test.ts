@@ -165,6 +165,8 @@ describe('pg-boss API delivery boundary', () => {
     expect([first.status, second.status].sort()).toEqual([201, 204]);
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
+    expect((claim['release'] as Record<string, unknown>)['schemaSurface'])
+      .toBe('000122__claim_release_schema_head');
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
     const retry = await post('/v1/worker/claims', {}, worker(winningKey));

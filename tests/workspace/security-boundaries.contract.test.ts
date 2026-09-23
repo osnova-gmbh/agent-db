@@ -324,6 +324,7 @@ describe('bootstrap and queue install contracts', () => {
       '000117__pgboss_legacy_scheduler_fence',
       '000118__pgboss_publication_fence',
       '000119__pgboss_run_cancellation',
+        '000122__claim_release_schema_head',
     ]);
   });
 

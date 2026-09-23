@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000119__pgboss_run_cancellation');
+    expect(row.rows[0]?.['version']).toBe('000122__claim_release_schema_head');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

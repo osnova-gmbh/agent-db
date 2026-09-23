@@ -14912,7 +14912,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000119__pgboss_run_cancellation"
+            "const": "000122__claim_release_schema_head"
           },
           "queueSurface": {
             "type": "string",
@@ -19523,7 +19523,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000119__pgboss_run_cancellation"
+            "const": "000122__claim_release_schema_head"
           },
           "api": {
             "type": "string",

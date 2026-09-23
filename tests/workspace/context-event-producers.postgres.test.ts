@@ -437,7 +437,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000119__pgboss_run_cancellation',
+      schemaSurface: '000122__claim_release_schema_head',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.0',
       claimPayloadVersion: 1,

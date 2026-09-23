@@ -334,7 +334,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000119__pgboss_run_cancellation']
+    schemaSurface: Literal['000122__claim_release_schema_head']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -1149,7 +1149,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000119__pgboss_run_cancellation']
+    schema: Literal['000122__claim_release_schema_head']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

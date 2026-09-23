@@ -201,6 +201,7 @@ describe('core migration runner', () => {
         '000117__pgboss_legacy_scheduler_fence',
         '000118__pgboss_publication_fence',
         '000119__pgboss_run_cancellation',
+        '000122__claim_release_schema_head',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -222,7 +223,7 @@ describe('core migration runner', () => {
         'openapi=e602255f81c08de79120c82de7720f9b45da7201ee042d4570dba5bb762585b1',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000119__pgboss_run_cancellation',
+        'schema=000122__claim_release_schema_head',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

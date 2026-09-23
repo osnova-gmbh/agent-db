@@ -52,7 +52,7 @@ describe('case intake storage migration (WS2-T02)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000119__pgboss_run_cancellation');
+    expect(schema.stdout).toContain('000122__claim_release_schema_head');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {

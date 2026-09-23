@@ -183,6 +183,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000117__pgboss_legacy_scheduler_fence',
         '000118__pgboss_publication_fence',
         '000119__pgboss_run_cancellation',
+        '000122__claim_release_schema_head',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
