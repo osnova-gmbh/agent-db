@@ -93,6 +93,15 @@ class CanonicalTransportTests(unittest.TestCase):
         response(204, {})
         self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest()))
 
+    def test_live_claim_release_matches_installed_migration_head(self) -> None:
+        manifest_path = Path(__file__).resolve().parents[2] / "docs" / "release-manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        release_head = manifest["core"]["migrations"][-1]
+        self.assertEqual(release_head, manifest["components"]["schema"])
+        response(201, claim_payload())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        self.assertEqual(claim.release.schema_surface, release_head)
+
     def test_attempt_fence_and_camelcase_payload(self) -> None:
         self.error(409, "stale_attempt")
         with self.assertRaises(ConflictException) as raised:
