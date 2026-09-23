@@ -33,7 +33,7 @@ class QueueDeliveryClaim(BaseModel):
     delivery_generation: Annotated[int, Field(strict=True, ge=0)] = Field(alias="deliveryGeneration")
     business_key: Annotated[str, Field(min_length=1, strict=True, max_length=512)] = Field(alias="businessKey")
     attempt_id: UUID = Field(alias="attemptId")
-    token: Annotated[str, Field(min_length=64, strict=True, max_length=64)]
+    token: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(repr=False)
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["contractVersion", "jobId", "deliveryGeneration", "businessKey", "attemptId", "token"]
 

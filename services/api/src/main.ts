@@ -1,6 +1,7 @@
 import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
+  ApiMailboxQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   StructuredLoggingPort,
@@ -25,6 +26,7 @@ export interface ApiFactoryOptions {
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
   actionReview?: ApiActionReviewPort;
+  mailboxQueue?: ApiMailboxQueuePort;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
   auth: HttpAuthPorts;
@@ -47,6 +49,7 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
     unitOfWork: options.unitOfWork,
     ...(options.queueDelivery ? { queueDelivery: options.queueDelivery } : {}),
     ...(options.actionReview ? { actionReview: options.actionReview } : {}),
+    ...(options.mailboxQueue ? { mailboxQueue: options.mailboxQueue } : {}),
     auth: options.auth,
     port: options.adminPort,
     artifacts: options.artifacts,

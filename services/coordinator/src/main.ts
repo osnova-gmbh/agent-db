@@ -67,8 +67,10 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       options.maintenance
         ? Promise.reject(new Error('legacy queue publication is disabled'))
         : publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
-    dispatchPending: () => dispatchPendingActions(options.actionQueue, providers, options.telemetry),
-    reconcilePending: () => reconcilePendingActions(options.actionQueue, providers, options.telemetry),
+    dispatchPending: () =>
+      dispatchPendingActions(options.actionQueue, providers, options.telemetry),
+    reconcilePending: () =>
+      reconcilePendingActions(options.actionQueue, providers, options.telemetry),
     reconcileQueue: () =>
       options.maintenance
         ? Promise.reject(new Error('legacy queue replacement is disabled'))

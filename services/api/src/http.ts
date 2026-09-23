@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
+  ApiMailboxQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
@@ -32,6 +33,7 @@ import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
 import { dispatchActionReviewHttp } from './action-review-routes.js';
+import { dispatchMailboxQueueHttp } from './mailbox-queue-routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
 import { handleArtifactUploadFinalize } from './artifact-finalize.js';
@@ -161,6 +163,7 @@ export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
   actionReview?: ApiActionReviewPort;
+  mailboxQueue?: ApiMailboxQueuePort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -297,13 +300,33 @@ export function createAdminHttpServer(options: {
         return;
       }
       const reviewed = await dispatchActionReviewHttp(
-        method, path, identity, idempotencyKey, body, options.actionReview,
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.actionReview,
       );
       if (reviewed) {
         if (reviewed.status === 204) {
           response.writeHead(204);
           response.end();
         } else sendJson(response, reviewed.status, reviewed.body);
+        return;
+      }
+      const mailbox = await dispatchMailboxQueueHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.mailboxQueue,
+      );
+      if (mailbox) {
+        if (mailbox.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, mailbox.status, mailbox.body);
         return;
       }
       if (

@@ -29,7 +29,8 @@ export function createApiRequestUnitOfWork(
         await beginRequest(client, identity);
         if (options.queue) {
           await client.query('SELECT set_config($1,$2,true)', [
-            'agentdb.queue_transaction_nonce', randomUUID(),
+            'agentdb.queue_transaction_nonce',
+            randomUUID(),
           ]);
         }
         let queueDeadline: QueueDeadline | undefined;

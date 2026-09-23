@@ -35,6 +35,13 @@ export interface ApiTransactionalQueuePort {
   complete(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
   fail(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
   cancel(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  schedule(
+    queue: string,
+    cron: string,
+    data: Readonly<Record<string, unknown>>,
+    key: string,
+    db: QueueSqlExecutor,
+  ): Promise<void>;
 }
 export interface ApiQueueDeliveryPort {
   readonly capability: 'api-queue-delivery';
@@ -67,6 +74,63 @@ export interface ApiActionReviewPort {
     jobId: string,
     deliveryGeneration: number,
     decision: 'approve' | 'reject' | 'ignore',
+    idempotencyKey: string,
+  ): Promise<unknown>;
+}
+export interface ApiMailboxQueuePort {
+  readonly capability: 'api-mailbox-queue';
+  register(
+    identity: RequestIdentity,
+    input: {
+      source: string;
+      namespace: string;
+      checkpointKey: string;
+      scannerPrincipalId: string;
+    },
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  claim(
+    identity: RequestIdentity,
+    sourceId: string,
+    kind: 'scan' | 'attachment',
+    idempotencyKey: string,
+  ): Promise<unknown | undefined>;
+  heartbeat(
+    identity: RequestIdentity,
+    sourceId: string,
+    kind: 'scan' | 'attachment',
+    jobId: string,
+    deliveryGeneration: number,
+  ): Promise<unknown>;
+  completeScan(
+    identity: RequestIdentity,
+    sourceId: string,
+    input: {
+      jobId: string;
+      deliveryGeneration: number;
+      expectedVersion: number;
+      state: Readonly<Record<string, unknown>>;
+      attachments: readonly {
+        eventId: string;
+        messageId: string;
+        attachmentRef: string;
+      }[];
+    },
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  completeAttachment(
+    identity: RequestIdentity,
+    sourceId: string,
+    jobId: string,
+    deliveryGeneration: number,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  admitAttachment(
+    identity: RequestIdentity,
+    sourceId: string,
+    jobId: string,
+    deliveryGeneration: number,
+    admission: Readonly<Record<string, unknown>>,
     idempotencyKey: string,
   ): Promise<unknown>;
 }

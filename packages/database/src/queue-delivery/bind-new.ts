@@ -81,33 +81,36 @@ export async function bindNewQueueDispatches(
     await queue.ensureQueue(queueName);
     const jobId = await queue.send(
       queueName,
-      { tenantId, actionId, kind, transitionVersion,
-        businessKey: field(target, 'businessKey') },
+      { tenantId, actionId, kind, transitionVersion, businessKey: field(target, 'businessKey') },
       { retryLimit: integer(target, 'retryLimit'), retryDelay: integer(target, 'retryDelay') },
       db,
     );
-    await client.query('SELECT core.queue_bind_action_job($1::uuid,$2::uuid,$3,$4::bigint,$5::uuid)', [
-      tenantId, actionId, kind, transitionVersion, jobId,
-    ]);
+    await client.query(
+      'SELECT core.queue_bind_action_job($1::uuid,$2::uuid,$3,$4::bigint,$5::uuid)',
+      [tenantId, actionId, kind, transitionVersion, jobId],
+    );
     bound += 1;
   }
   if (role === 'agentdb_queue_api') {
-    const cancellations = await queryOne<{ targets: CancelReview[] }>(client,
-      'SELECT core.queue_action_review_cancellations() AS targets');
+    const cancellations = await queryOne<{ targets: CancelReview[] }>(
+      client,
+      'SELECT core.queue_action_review_cancellations() AS targets',
+    );
     for (const target of cancellations?.targets ?? []) {
       const jobId = field(target, 'jobId');
       const queueName = field(target, 'queueName');
-      const job = await queryOne<{ state: string }>(client,
+      const job = await queryOne<{ state: string }>(
+        client,
         'SELECT state FROM pgboss.job WHERE id=$1::uuid AND name=$2 FOR UPDATE',
-        [jobId, queueName]);
+        [jobId, queueName],
+      );
       if (!job) throw new CommandError('not_found', 'review cancellation job');
       if (job.state === 'created' || job.state === 'active' || job.state === 'retry') {
-        if (await queue.cancel(queueName, jobId, db) !== 1) {
+        if ((await queue.cancel(queueName, jobId, db)) !== 1) {
           throw new CommandError('stale_attempt', 'review cancellation');
         }
       }
-      await client.query('SELECT core.queue_finish_action_review_cancellation($1::uuid)',
-        [jobId]);
+      await client.query('SELECT core.queue_finish_action_review_cancellation($1::uuid)', [jobId]);
     }
   }
   return bound;

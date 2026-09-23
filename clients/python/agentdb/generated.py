@@ -67,7 +67,7 @@ class AcceptQueryRequest:
 @dataclass(frozen=True)
 class ActionResource:
     actionId: str
-    lifecycle: Literal['prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating']
+    lifecycle: Literal['prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'review_required', 'cancelled', 'compensating']
     version: int
     caseId: str | None = None
     provider: str | None = None
@@ -81,6 +81,26 @@ class ActionResource:
     inputAttachments: list[InputAttachment] | None = None
     evidenceArtifacts: list[InputAttachment] | None = None
     compensatesActionId: str | None = None
+
+
+@dataclass(frozen=True)
+class ActionReviewClaimRequest:
+
+
+
+@dataclass(frozen=True)
+class ActionReviewClaimResource:
+    tenantId: str
+    actionId: str
+    transitionVersion: int
+    jobId: str
+    deliveryGeneration: int
+
+
+@dataclass(frozen=True)
+class ActionReviewDecisionRequest:
+    deliveryGeneration: int
+    decision: Literal['approve', 'reject', 'ignore']
 
 
 @dataclass(frozen=True)
@@ -98,6 +118,12 @@ class AddTaskDependencyRequest:
 class AdmitCaseIntakeTriageRequest:
     installationId: str | None = None
     inputAttachments: list[InputAttachment] | None = None
+
+
+@dataclass(frozen=True)
+class AdmitMailboxAttachmentRequest:
+    deliveryGeneration: int
+    admission: AdmitProcessingIntakeRequest
 
 
 @dataclass(frozen=True)
@@ -334,7 +360,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000123__claim_release_readiness']
+    schemaSurface: Literal['000138__mailbox_fenced_processing_admission']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -394,6 +420,20 @@ class CompensateActionRequest:
 class CompleteAttemptRequest:
     generation: int
     resultSha256: str
+
+
+@dataclass(frozen=True)
+class CompleteMailboxAttachmentRequest:
+    deliveryGeneration: int
+
+
+@dataclass(frozen=True)
+class CompleteMailboxScanRequest:
+    jobId: str
+    deliveryGeneration: int
+    expectedVersion: int
+    state: dict[str, Any]
+    attachments: list[MailboxAttachmentTarget]
 
 
 @dataclass(frozen=True)
@@ -752,6 +792,80 @@ class LookupWorkerActionRequest:
 
 
 @dataclass(frozen=True)
+class MailboxAttachmentClaim:
+    tenantId: str
+    sourceId: str
+    source: str
+    namespace: str
+    kind: Literal['attachment']
+    jobId: str
+    deliveryGeneration: int
+    eventId: str
+    messageId: str
+    attachmentRef: str
+
+
+@dataclass(frozen=True)
+class MailboxAttachmentResult:
+    sourceId: str
+    eventId: str
+    intakeId: str
+    processingId: str
+
+
+@dataclass(frozen=True)
+class MailboxAttachmentTarget:
+    eventId: str
+    messageId: str
+    attachmentRef: str
+
+
+@dataclass(frozen=True)
+class MailboxClaimRequest:
+
+
+
+@dataclass(frozen=True)
+class MailboxHeartbeatRequest:
+    deliveryGeneration: int
+
+
+@dataclass(frozen=True)
+class MailboxHeartbeatResult:
+    jobId: str
+    deliveryGeneration: int
+
+
+@dataclass(frozen=True)
+class MailboxScanClaim:
+    tenantId: str
+    sourceId: str
+    source: str
+    namespace: str
+    checkpointKey: str
+    kind: Literal['scan']
+    jobId: str
+    deliveryGeneration: int
+    checkpointVersion: int
+    checkpointState: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class MailboxScanResult:
+    sourceId: str
+    checkpointVersion: int
+    attachmentJobsQueued: int
+
+
+@dataclass(frozen=True)
+class MailboxSourceResource:
+    sourceId: str
+    source: str
+    namespace: str
+    checkpointKey: str
+
+
+@dataclass(frozen=True)
 class MembershipResource:
     membershipId: str
     principalId: str
@@ -980,6 +1094,14 @@ class RedriveWorkResult:
 
 
 @dataclass(frozen=True)
+class RegisterMailboxSourceRequest:
+    source: str
+    namespace: str
+    checkpointKey: str
+    scannerPrincipalId: str
+
+
+@dataclass(frozen=True)
 class RejectCaseIntakeRequest:
     expectedVersion: int
     reasonCode: str | None = None
@@ -1149,7 +1271,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000123__claim_release_readiness']
+    schema: Literal['000138__mailbox_fenced_processing_admission']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1196,9 +1318,13 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AcceptCaseIntakeRequest': AcceptCaseIntakeRequest,
     'AcceptQueryRequest': AcceptQueryRequest,
     'ActionResource': ActionResource,
+    'ActionReviewClaimRequest': ActionReviewClaimRequest,
+    'ActionReviewClaimResource': ActionReviewClaimResource,
+    'ActionReviewDecisionRequest': ActionReviewDecisionRequest,
     'ActivateTenantRequest': ActivateTenantRequest,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
+    'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
     'AdmitProcessingIntakeRequest': AdmitProcessingIntakeRequest,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
@@ -1227,6 +1353,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimWorkRequest': ClaimWorkRequest,
     'CompensateActionRequest': CompensateActionRequest,
     'CompleteAttemptRequest': CompleteAttemptRequest,
+    'CompleteMailboxAttachmentRequest': CompleteMailboxAttachmentRequest,
+    'CompleteMailboxScanRequest': CompleteMailboxScanRequest,
     'ContextItemResource': ContextItemResource,
     'ContextManifestResource': ContextManifestResource,
     'ContextSnapshot': ContextSnapshot,
@@ -1272,6 +1400,15 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
     'LookupWorkerActionRequest': LookupWorkerActionRequest,
+    'MailboxAttachmentClaim': MailboxAttachmentClaim,
+    'MailboxAttachmentResult': MailboxAttachmentResult,
+    'MailboxAttachmentTarget': MailboxAttachmentTarget,
+    'MailboxClaimRequest': MailboxClaimRequest,
+    'MailboxHeartbeatRequest': MailboxHeartbeatRequest,
+    'MailboxHeartbeatResult': MailboxHeartbeatResult,
+    'MailboxScanClaim': MailboxScanClaim,
+    'MailboxScanResult': MailboxScanResult,
+    'MailboxSourceResource': MailboxSourceResource,
     'MembershipResource': MembershipResource,
     'MutateParticipantRequest': MutateParticipantRequest,
     'ParticipantResource': ParticipantResource,
@@ -1296,6 +1433,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ReadyResponse': ReadyResponse,
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
+    'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
@@ -1715,6 +1853,39 @@ class AgentDbClient:
 
     def approveAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/actions/{actionId}/approve", actionId=actionId), body, 'client', options), 'ActionResource')
+
+    def claimActionReview(self, body: ActionReviewClaimRequest, options: AgentDbRequestOptions | None = None) -> ActionReviewClaimResource | None:
+        result = self._request('POST', "/v1/action-reviews/claims", body, 'client', options, empty_status=204)
+        return None if result is None else _decode(result, 'ActionReviewClaimResource')
+
+    def decideActionReview(self, body: ActionReviewDecisionRequest, jobId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
+        return _decode(self._request('POST', self._path("/v1/action-reviews/{jobId}/decision", jobId=jobId), body, 'client', options), 'ActionResource')
+
+    def registerMailboxSource(self, body: RegisterMailboxSourceRequest, options: AgentDbRequestOptions | None = None) -> MailboxSourceResource:
+        return _decode(self._request('POST', "/v1/mailbox-sources", body, 'client', options), 'MailboxSourceResource')
+
+    def claimMailboxScan(self, body: MailboxClaimRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxScanClaim | None:
+        result = self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scan-claims", sourceId=sourceId), body, 'client', options, empty_status=204)
+        return None if result is None else _decode(result, 'MailboxScanClaim')
+
+    def heartbeatMailboxScan(self, body: MailboxHeartbeatRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxHeartbeatResult:
+        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scans/{jobId}/heartbeat", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxHeartbeatResult')
+
+    def completeMailboxScan(self, body: CompleteMailboxScanRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxScanResult:
+        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scan-completions", sourceId=sourceId), body, 'client', options), 'MailboxScanResult')
+
+    def claimMailboxAttachment(self, body: MailboxClaimRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxAttachmentClaim | None:
+        result = self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachment-claims", sourceId=sourceId), body, 'client', options, empty_status=204)
+        return None if result is None else _decode(result, 'MailboxAttachmentClaim')
+
+    def heartbeatMailboxAttachment(self, body: MailboxHeartbeatRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxHeartbeatResult:
+        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/heartbeat", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxHeartbeatResult')
+
+    def admitMailboxAttachment(self, body: AdmitMailboxAttachmentRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/admit", sourceId=sourceId, jobId=jobId), body, 'client', options), 'ProcessingItemResource')
+
+    def completeMailboxAttachment(self, body: CompleteMailboxAttachmentRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxAttachmentResult:
+        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/complete", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxAttachmentResult')
 
     def rejectAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/actions/{actionId}/reject", actionId=actionId), body, 'client', options), 'ActionResource')

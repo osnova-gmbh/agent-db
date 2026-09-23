@@ -107,10 +107,15 @@ describe('provider authority claim scheduling', () => {
           expect(kind).toBe(reconcile ? 'reconcile' : 'dispatch');
           events.push('claim');
           claims += 1;
-          return { ...request, tenantId: '00000000-0000-4000-8000-000000000010',
-            actionId: String(claims), generation: 1,
+          return {
+            ...request,
+            tenantId: '00000000-0000-4000-8000-000000000010',
+            actionId: String(claims),
+            generation: 1,
             queueName: `agentdb.action.${kind}`,
-            jobId: '00000000-0000-4000-8000-000000000011', deliveryGeneration: 0 };
+            jobId: '00000000-0000-4000-8000-000000000011',
+            deliveryGeneration: 0,
+          };
         },
         settle: async () => {
           events.push('record');

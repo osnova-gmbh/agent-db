@@ -50,8 +50,8 @@ class ActionResource(BaseModel):
     @field_validator('lifecycle')
     def lifecycle_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating']):
-            raise ValueError("must be one of enum values ('prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating')")
+        if value not in set(['prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'review_required', 'cancelled', 'compensating']):
+            raise ValueError("must be one of enum values ('prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'review_required', 'cancelled', 'compensating')")
         return value
 
     @field_validator('input_sha256', mode='before')

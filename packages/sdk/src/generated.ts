@@ -5,10 +5,14 @@ export const SDK_PACKAGE_VERSION = '0.1.0' as const;
 
 export type AcceptCaseIntakeRequest = { inboxId?: string; source: string; externalEventId: string; artifactId: string; artifact: { sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted' }; sourceType: string; sourceMetadata?: Record<string, unknown>; fingerprint?: string };
 export type AcceptQueryRequest = { installationId?: string; caseId?: string; taskId?: string; input: { text?: string; sha256?: string }; inputAttachments?: ReadonlyArray<InputAttachment> };
-export type ActionResource = { actionId: string; lifecycle: 'prepared' | 'awaiting_approval' | 'retry_authorized' | 'approved' | 'rejected' | 'dispatching' | 'succeeded' | 'failed' | 'unknown' | 'reconciliation_required' | 'cancelled' | 'compensating'; version: number; caseId?: string; provider?: string; credentialAccount?: string; operation?: string; idempotencyKey?: string; requiresApproval?: boolean; riskClass?: string; inputSha256?: string; inputArtifact?: InputAttachment; inputAttachments?: ReadonlyArray<InputAttachment>; evidenceArtifacts?: ReadonlyArray<InputAttachment>; compensatesActionId?: string };
+export type ActionResource = { actionId: string; lifecycle: 'prepared' | 'awaiting_approval' | 'retry_authorized' | 'approved' | 'rejected' | 'dispatching' | 'succeeded' | 'failed' | 'unknown' | 'reconciliation_required' | 'review_required' | 'cancelled' | 'compensating'; version: number; caseId?: string; provider?: string; credentialAccount?: string; operation?: string; idempotencyKey?: string; requiresApproval?: boolean; riskClass?: string; inputSha256?: string; inputArtifact?: InputAttachment; inputAttachments?: ReadonlyArray<InputAttachment>; evidenceArtifacts?: ReadonlyArray<InputAttachment>; compensatesActionId?: string };
+export type ActionReviewClaimRequest = Record<string, never>;
+export type ActionReviewClaimResource = { tenantId: string; actionId: string; transitionVersion: number; jobId: string; deliveryGeneration: number };
+export type ActionReviewDecisionRequest = { deliveryGeneration: number; decision: 'approve' | 'reject' | 'ignore' };
 export type ActivateTenantRequest = { expectedVersion: number };
 export type AddTaskDependencyRequest = { predecessorTaskId: string; condition?: 'completed' | 'terminal' };
 export type AdmitCaseIntakeTriageRequest = { installationId?: string; inputAttachments?: ReadonlyArray<InputAttachment> };
+export type AdmitMailboxAttachmentRequest = { deliveryGeneration: number; admission: AdmitProcessingIntakeRequest };
 export type AdmitProcessingIntakeRequest = { namespace: string; sourceArtifactId: string; contentSha256: string; configurationSha256: string; intake: AcceptCaseIntakeRequest; installationId?: string; inputAttachments: ReadonlyArray<InputAttachment>; maxAttempts?: number; retryDelaySeconds?: number };
 export type AllocateArtifactUploadRequest = { mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256?: string; byteLength?: number };
 export type AllocateExecutionArtifactUploadRequest = { generation: number; mediaType: string; sha256: string; byteLength: number };
@@ -33,13 +37,15 @@ export type ClaimContextSnapshot = { artifactId: string; sha256: string; byteLen
 export type ClaimContextSnapshotProvenance = { compilerVersion: number; configurationDigest: string; redactionPolicyVersion: number; modelId?: string; tokenizerId?: string };
 export type ClaimImmutableRoute = { installationId: string; definitionId: string; versionId: string; deploymentId: string; poolId: string; agentPrincipalId: string; executableSha256: string; manifestSha256: string };
 export type ClaimInputCommitment = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
-export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000123__claim_release_readiness'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
+export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000138__mailbox_fenced_processing_admission'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.0'; claimPayloadVersion: 1 };
 export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v1'; tenantId: string; tenantDerived: true; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; delivery?: QueueDeliveryClaim; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; processing?: ProcessingClaim; runId?: string };
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
 export type ClaimWorkRequest = { dispatchId?: string };
 export type CompensateActionRequest = { expectedVersion: number; inputSha256: string };
 export type CompleteAttemptRequest = { generation: number; resultSha256: string };
+export type CompleteMailboxAttachmentRequest = { deliveryGeneration: number };
+export type CompleteMailboxScanRequest = { jobId: string; deliveryGeneration: number; expectedVersion: number; state: Record<string, unknown>; attachments: ReadonlyArray<MailboxAttachmentTarget> };
 export type ContextItemResource = { itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256: string; byteLength: number; classificationRegistryVersion?: number };
 export type ContextManifestResource = { manifestId: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion?: number; itemCount: number; byteLength: number; items?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; position: number }> };
 export type ContextSnapshot = { snapshotId: string; manifestId: string; sha256: string; byteLength: number; canonicalUtf8?: string; itemVersions?: ReadonlyArray<{ itemId: string; itemVersion: number; authorityClass: 'typed_state' | 'command_guards' | 'user_request' | 'evidence' | 'preferences' | 'summaries'; sha256: string }> };
@@ -86,6 +92,15 @@ export type LookupCaseIntakeRequest = { source: string; externalEventId: string 
 export type LookupDiscoveryCheckpointRequest = { namespace: string; key: string };
 export type LookupProcessingItemRequest = { namespace: string; contentSha256: string };
 export type LookupWorkerActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string };
+export type MailboxAttachmentClaim = { tenantId: string; sourceId: string; source: string; namespace: string; kind: 'attachment'; jobId: string; deliveryGeneration: number; eventId: string; messageId: string; attachmentRef: string };
+export type MailboxAttachmentResult = { sourceId: string; eventId: string; intakeId: string; processingId: string };
+export type MailboxAttachmentTarget = { eventId: string; messageId: string; attachmentRef: string };
+export type MailboxClaimRequest = Record<string, never>;
+export type MailboxHeartbeatRequest = { deliveryGeneration: number };
+export type MailboxHeartbeatResult = { jobId: string; deliveryGeneration: number };
+export type MailboxScanClaim = { tenantId: string; sourceId: string; source: string; namespace: string; checkpointKey: string; kind: 'scan'; jobId: string; deliveryGeneration: number; checkpointVersion: number; checkpointState: Record<string, unknown> };
+export type MailboxScanResult = { sourceId: string; checkpointVersion: number; attachmentJobsQueued: number };
+export type MailboxSourceResource = { sourceId: string; source: string; namespace: string; checkpointKey: string };
 export type MembershipResource = { membershipId: string; principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; version: number };
 export type MutateParticipantRequest = { principalId: string; role?: 'owner' | 'member' | 'completer'; remove?: boolean };
 export type ParticipantResource = { participantId?: string; caseId: string; principalId: string; role?: 'owner' | 'member' | 'completer'; removed?: boolean };
@@ -112,6 +127,7 @@ export type ReadyResponse = { status: 'ready' | 'unavailable'; dispatchFrozen: b
 export type RecordResolutionCandidateRequest = { expectedVersion: number; candidateCaseId: string; disposition: 'attach'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> } | { expectedVersion: number; disposition: 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> };
 export type RecoveryResource = { mode: 'active' | 'freeze' };
 export type RedriveWorkResult = { workItemId: string; dispatchId: string; rootWorkItemId: string; supersedesWorkItemId: string; generation: number; lifecycle: 'queued'; taskReopened?: boolean };
+export type RegisterMailboxSourceRequest = { source: string; namespace: string; checkpointKey: string; scannerPrincipalId: string };
 export type RejectCaseIntakeRequest = { expectedVersion: number; reasonCode?: string };
 export type RequestAttentionRequest = { reason: string };
 export type RequeueProcessingItemRequest = { expectedVersion: number; reasonCode: string };
@@ -132,7 +148,7 @@ export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'block
 export type TriageAdmissionResource = { intakeId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string; parentShape: 'run' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000123__claim_release_readiness'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
+export type VersionResponse = { product: '0.1.0'; schema: '000138__mailbox_fenced_processing_admission'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.0' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerArtifactUploadResource = { uploadId: string; generation: number; expiresAt: string };
 export type WorkerAttemptRequest = { generation: number };
@@ -611,6 +627,46 @@ export class AgentDbClient {
 
   async approveAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
     return this.request('POST', `/v1/actions/${encodeURIComponent(path.actionId)}/approve`, input, 'client', options);
+  }
+
+  async claimActionReview(input: ActionReviewClaimRequest, options?: AgentDbRequestOptions): Promise<ActionReviewClaimResource | undefined> {
+    return this.request('POST', '/v1/action-reviews/claims', input, 'client', options);
+  }
+
+  async decideActionReview(input: ActionReviewDecisionRequest, path: { jobId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {
+    return this.request('POST', `/v1/action-reviews/${encodeURIComponent(path.jobId)}/decision`, input, 'client', options);
+  }
+
+  async registerMailboxSource(input: RegisterMailboxSourceRequest, options?: AgentDbRequestOptions): Promise<MailboxSourceResource> {
+    return this.request('POST', '/v1/mailbox-sources', input, 'client', options);
+  }
+
+  async claimMailboxScan(input: MailboxClaimRequest, path: { sourceId: string }, options?: AgentDbRequestOptions): Promise<MailboxScanClaim | undefined> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/scan-claims`, input, 'client', options);
+  }
+
+  async heartbeatMailboxScan(input: MailboxHeartbeatRequest, path: { sourceId: string; jobId: string }, options?: AgentDbRequestOptions): Promise<MailboxHeartbeatResult> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/scans/${encodeURIComponent(path.jobId)}/heartbeat`, input, 'client', options);
+  }
+
+  async completeMailboxScan(input: CompleteMailboxScanRequest, path: { sourceId: string }, options?: AgentDbRequestOptions): Promise<MailboxScanResult> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/scan-completions`, input, 'client', options);
+  }
+
+  async claimMailboxAttachment(input: MailboxClaimRequest, path: { sourceId: string }, options?: AgentDbRequestOptions): Promise<MailboxAttachmentClaim | undefined> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/attachment-claims`, input, 'client', options);
+  }
+
+  async heartbeatMailboxAttachment(input: MailboxHeartbeatRequest, path: { sourceId: string; jobId: string }, options?: AgentDbRequestOptions): Promise<MailboxHeartbeatResult> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/attachments/${encodeURIComponent(path.jobId)}/heartbeat`, input, 'client', options);
+  }
+
+  async admitMailboxAttachment(input: AdmitMailboxAttachmentRequest, path: { sourceId: string; jobId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemResource> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/attachments/${encodeURIComponent(path.jobId)}/admit`, input, 'client', options);
+  }
+
+  async completeMailboxAttachment(input: CompleteMailboxAttachmentRequest, path: { sourceId: string; jobId: string }, options?: AgentDbRequestOptions): Promise<MailboxAttachmentResult> {
+    return this.request('POST', `/v1/mailbox-sources/${encodeURIComponent(path.sourceId)}/attachments/${encodeURIComponent(path.jobId)}/complete`, input, 'client', options);
   }
 
   async rejectAction(input: ExpectedVersionRequest, path: { actionId: string }, options?: AgentDbRequestOptions): Promise<ActionResource> {

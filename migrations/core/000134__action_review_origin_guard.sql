@@ -39,7 +39,8 @@ CREATE FUNCTION core.guard_action_review_resolution() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
   IF OLD.lifecycle='review_required' AND NEW.lifecycle='reconciliation_required'
-    AND OLD.review_reason IS DISTINCT FROM 'reconciliation_retry_exhausted' THEN
+    AND OLD.review_reason IS DISTINCT FROM 'reconciliation_retry_exhausted'
+    AND OLD.review_reason IS DISTINCT FROM 'queue_defer_exhausted' THEN
     PERFORM core.fail_closed('invalid_transition',
       'approval or nonfinancial review cannot authorize reconciliation');
   END IF;

@@ -84,6 +84,8 @@ export async function startQueryWaitStack(options: {
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   approver: (key: string) => Record<string, string>;
+  scanner: (key: string) => Record<string, string>;
+  mailboxAdmin: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
   workerAttempt: (attemptToken: string, key: string, subject?: string) => Record<string, string>;
   stop: () => Promise<void>;
@@ -284,6 +286,41 @@ export async function startQueryWaitStack(options: {
     } finally {
       client.release();
     }
+    for (const [subject, role] of [
+      ['a2-scanner', 'member'],
+      ['a2-mailbox-admin', 'tenant_admin'],
+    ] as const) {
+      const resolved = await post(
+        '/v1/admin/principals/resolve',
+        {
+          issuer: 'https://idp.example',
+          subject,
+          kind: 'service',
+          displayName: subject,
+        },
+        platformHeaders(`query-wait-${subject}-${randomUUID()}`),
+      );
+      if (resolved.status !== 200) throw new Error(`${subject} principal setup failed`);
+      ids[subject] = String(resolved.body['principalId']);
+      const membership = await post(
+        '/v1/admin/memberships',
+        { tenantId: ids.tenantA, principalId: ids[subject], role },
+        platformHeaders(`query-wait-${subject}-member-${randomUUID()}`),
+      );
+      if (membership.status !== 201) throw new Error(`${subject} membership setup failed`);
+    }
+    const scannerGrants = await inspect.connect();
+    try {
+      await scannerGrants.query('SET ROLE agentdb_owner');
+      await scannerGrants.query(
+        `INSERT INTO core.capability_grants
+        (tenant_id,grant_id,principal_id,capability,scope)
+        VALUES($1,gen_random_uuid(),$2,'discovery.scan','{}'::jsonb)`,
+        [ids.tenantA, ids['a2-scanner']],
+      );
+    } finally {
+      scannerGrants.release();
+    }
   }
   return {
     ids,
@@ -294,6 +331,9 @@ export async function startQueryWaitStack(options: {
     ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
     bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
     approver: (key) => tenantHeaders('https://idp.example', 'a2-approver', ids.tenantA, key),
+    scanner: (key) => tenantHeaders('https://idp.example', 'a2-scanner', ids.tenantA, key),
+    mailboxAdmin: (key) =>
+      tenantHeaders('https://idp.example', 'a2-mailbox-admin', ids.tenantA, key),
     worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
     workerAttempt: (attemptToken, key, subject) =>
       attemptWorkerHeaders(String(attemptToken), key, subject),

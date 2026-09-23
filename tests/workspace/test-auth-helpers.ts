@@ -28,6 +28,8 @@ export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
     ['cam', { issuer: 'https://idp.example', subject: 'cam' }],
     ['frozen', { issuer: 'https://idp.example', subject: 'frozen' }],
     ['a2-approver', { issuer: 'https://idp.example', subject: 'a2-approver' }],
+    ['a2-scanner', { issuer: 'https://idp.example', subject: 'a2-scanner' }],
+    ['a2-mailbox-admin', { issuer: 'https://idp.example', subject: 'a2-mailbox-admin' }],
     ['worker-1', { issuer: 'agentdb.local', subject: 'worker-1' }],
     ['worker-2', { issuer: 'agentdb.local', subject: 'worker-2' }],
   ]);

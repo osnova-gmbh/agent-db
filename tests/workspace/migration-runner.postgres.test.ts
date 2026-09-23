@@ -201,8 +201,25 @@ describe('core migration runner', () => {
         '000117__pgboss_legacy_scheduler_fence',
         '000118__pgboss_publication_fence',
         '000119__pgboss_run_cancellation',
+        '000120__queue_transaction_capture',
+        '000121__queue_business_identity',
         '000122__claim_release_schema_head',
         '000123__claim_release_readiness',
+        '000124__queued_action_intents',
+        '000125__fetched_action_authority',
+        '000126__exact_action_delivery',
+        '000127__provider_queue_guard',
+        '000128__queued_action_settlement',
+        '000129__action_queue_review_state',
+        '000130__action_review_resolution',
+        '000131__queue_cutover_readiness',
+        '000132__action_review_delivery',
+        '000133__action_review_cancellation',
+        '000134__action_review_origin_guard',
+        '000135__mailbox_queue_sources',
+        '000136__mailbox_queue_delivery',
+        '000137__mailbox_release_readiness',
+        '000138__mailbox_fenced_processing_admission',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -221,10 +238,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=6decff17383957ee0abf4a3455a2ad4069803c45663ef01a8a0f0bf2e2b9780e',
+        'openapi=ed8e01583f4215e2e0869366ea7e02c36823fd817b3eb930d96af821cdc14b4a',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000123__claim_release_readiness',
+        'schema=000138__mailbox_fenced_processing_admission',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

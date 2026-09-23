@@ -43,7 +43,8 @@ function transactionalProducerPort(
       try {
         await client.query('BEGIN');
         await client.query('SELECT set_config($1,$2,true)', [
-          'agentdb.queue_transaction_nonce', randomUUID(),
+          'agentdb.queue_transaction_nonce',
+          randomUUID(),
         ]);
         const result = await createCoordinatorCommandPort(client, { instanceId }).execute(command);
         await bindNewQueueDispatches(client, queue, 'agentdb_queue_coordinator');
@@ -65,7 +66,8 @@ export function createCoordinatorCommandPort(
 ): CoordinatorCommandPort {
   const instanceId = options?.instanceId ?? 'coordinator';
   if (options?.queue) {
-    if (typeof (client as Pool).connect !== 'function') throw new Error('coordinator pool required');
+    if (typeof (client as Pool).connect !== 'function')
+      throw new Error('coordinator pool required');
     return transactionalProducerPort(client as Pool, options.queue, instanceId);
   }
   return {

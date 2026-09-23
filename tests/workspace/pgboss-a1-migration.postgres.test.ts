@@ -50,18 +50,26 @@ describe('queue delivery migration and role boundary', () => {
       expect(rows[0]).toEqual({ directCore: false, coreBridge: true, ownerQueueRead: true });
       const components = await admin.query(`SELECT component,version
         FROM core.component_versions ORDER BY component`);
-      expect(evaluateComponentCompatibility(RELEASE_MANIFEST.components, components.rows))
-        .toEqual({ compatible: true, failures: [] });
-      const claimRelease = await admin.query('SELECT core.claim_release_compatibility() AS release');
+      expect(evaluateComponentCompatibility(RELEASE_MANIFEST.components, components.rows)).toEqual({
+        compatible: true,
+        failures: [],
+      });
+      const claimRelease = await admin.query(
+        'SELECT core.claim_release_compatibility() AS release',
+      );
       expect(claimRelease.rows[0].release.schemaSurface).toBe(RELEASE_MANIFEST.components.schema);
       const beforeCutover = await admin.query('SELECT core.queue_cutover_readiness() AS readiness');
       expect(beforeCutover.rows[0].readiness).toMatchObject({
-        ready: false, cutoverEnabled: false, unboundRunnableDispatches: 0,
+        ready: false,
+        cutoverEnabled: false,
+        unboundRunnableDispatches: 0,
         unboundActiveAttempts: 0,
       });
       await admin.query('UPDATE core.queue_cutover_state SET enabled=true WHERE singleton');
-      expect((await admin.query('SELECT core.queue_cutover_readiness() AS readiness'))
-        .rows[0].readiness.ready).toBe(true);
+      expect(
+        (await admin.query('SELECT core.queue_cutover_readiness() AS readiness')).rows[0].readiness
+          .ready,
+      ).toBe(true);
       await admin.query('UPDATE core.queue_cutover_state SET enabled=false WHERE singleton');
       const coreRole = new pg.Client(ctx.connection('agentdb_api'));
       await coreRole.connect();
@@ -82,8 +90,9 @@ describe('queue delivery migration and role boundary', () => {
         await expect(coreRole.query('SELECT id FROM pgboss.job LIMIT 1')).rejects.toMatchObject({
           code: '42501',
         });
-        await expect(coreRole.query('SET ROLE agentdb_queue_coordinator'))
-          .rejects.toMatchObject({ code: '42501' });
+        await expect(coreRole.query('SET ROLE agentdb_queue_coordinator')).rejects.toMatchObject({
+          code: '42501',
+        });
       } finally {
         await coreRole.query('ROLLBACK').catch(() => undefined);
         await coreRole.end();
@@ -91,10 +100,12 @@ describe('queue delivery migration and role boundary', () => {
       const unrelatedRole = new pg.Client(ctx.connection('agentdb_health'));
       await unrelatedRole.connect();
       try {
-        await expect(unrelatedRole.query('SET ROLE agentdb_queue_api'))
-          .rejects.toMatchObject({ code: '42501' });
-        await expect(unrelatedRole.query('SET ROLE agentdb_queue_coordinator'))
-          .rejects.toMatchObject({ code: '42501' });
+        await expect(unrelatedRole.query('SET ROLE agentdb_queue_api')).rejects.toMatchObject({
+          code: '42501',
+        });
+        await expect(
+          unrelatedRole.query('SET ROLE agentdb_queue_coordinator'),
+        ).rejects.toMatchObject({ code: '42501' });
       } finally {
         await unrelatedRole.end();
       }

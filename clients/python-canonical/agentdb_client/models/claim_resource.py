@@ -44,7 +44,7 @@ class ClaimResource(BaseModel):
     dispatch_id: UUID = Field(alias="dispatchId")
     attempt_id: UUID = Field(alias="attemptId")
     generation: Annotated[int, Field(strict=True, ge=1)]
-    token: Annotated[str, Field(min_length=64, strict=True, max_length=64)]
+    token: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(repr=False)
     delivery: Optional[QueueDeliveryClaim] = None
     lease_expires_at: datetime = Field(alias="leaseExpiresAt")
     route: ClaimImmutableRoute
@@ -192,5 +192,3 @@ class ClaimResource(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

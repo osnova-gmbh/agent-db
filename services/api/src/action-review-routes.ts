@@ -34,11 +34,17 @@ export async function dispatchActionReviewHttp(
   }
   const generation = request['deliveryGeneration'];
   const choice = request['decision'];
-  if (Object.keys(request).length !== 2
-    || typeof generation !== 'number' || !Number.isInteger(generation) || generation < 0
-    || (choice !== 'approve' && choice !== 'reject' && choice !== 'ignore')) {
+  if (
+    Object.keys(request).length !== 2 ||
+    typeof generation !== 'number' ||
+    !Number.isInteger(generation) ||
+    generation < 0 ||
+    (choice !== 'approve' && choice !== 'reject' && choice !== 'ignore')
+  ) {
     throw new HttpCommandError('validation_failed', 'review decision');
   }
-  return { status: 200, body: await port.decide(identity, decision![1]!,
-    generation, choice, idempotencyKey) };
+  return {
+    status: 200,
+    body: await port.decide(identity, decision![1]!, generation, choice, idempotencyKey),
+  };
 }

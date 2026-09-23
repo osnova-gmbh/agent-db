@@ -62,26 +62,45 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       start: ensureApiStarted,
       async ensureQueue(queue) {
         await ensureApiStarted();
-        if (!/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue)
-          && !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue)
-          && !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue)) {
+        if (
+          !/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue) &&
+          !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue) &&
+          !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue) &&
+          !/^agentdb\.discovery\.(scan|attachment)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/.test(queue)
+        ) {
           throw new Error('invalid queue');
         }
-        if (await apiBoss.getQueue(queue)) return;
+        const existing = await apiBoss.getQueue(queue);
+        const exclusive = queue.startsWith('agentdb.discovery.scan.');
+        const oneActionReview = queue.startsWith('agentdb.action.review.');
+        if (existing) {
+          if (exclusive && existing.policy !== 'exclusive') {
+            throw new Error('mailbox scan queue policy mismatch');
+          }
+          return;
+        }
         try {
-          await apiBoss.createQueue(queue, { heartbeatSeconds: 60, expireInSeconds: 900 });
+          await apiBoss.createQueue(queue, {
+            ...(exclusive ? { policy: 'exclusive' as const } : {}),
+            ...(!oneActionReview ? { heartbeatSeconds: 60 } : {}),
+            expireInSeconds: 900,
+          });
         } catch (error) {
           if (!(await apiBoss.getQueue(queue))) throw error;
         }
       },
       async send(queue, data, policy, db) {
         await ensureApiStarted();
-        const id = await apiBoss.send(queue, { ...data }, {
-          retryLimit: policy.retryLimit,
-          retryDelay: policy.retryDelay,
-          ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
-          db: asDb(db),
-        });
+        const id = await apiBoss.send(
+          queue,
+          { ...data },
+          {
+            retryLimit: policy.retryLimit,
+            retryDelay: policy.retryDelay,
+            ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
+            db: asDb(db),
+          },
+        );
         if (!id) throw new Error('queue send did not create a job');
         return id;
       },
@@ -110,6 +129,29 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       async cancel(queue, jobId, db) {
         await ensureApiStarted();
         return affected(await apiBoss.cancel(queue, jobId, { db: asDb(db) }));
+      },
+      async schedule(queue, cron, data, key, db) {
+        await ensureApiStarted();
+        // pg-boss schedule uses its configured DB adapter. Bind that adapter to the
+        // checked-out transaction so the source registry and cron row commit together.
+        const transactionalBoss = new PgBoss({
+          db: asDb(db),
+          schema: 'pgboss',
+          migrate: false,
+          createSchema: false,
+          supervise: false,
+          schedule: false,
+        });
+        await transactionalBoss.schedule(
+          queue,
+          cron,
+          { ...data },
+          {
+            key,
+            retryLimit: 3,
+            retryDelay: 60,
+          },
+        );
       },
     }),
     createCoordinatorQueue: () => ({

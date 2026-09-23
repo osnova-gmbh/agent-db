@@ -20,6 +20,7 @@ export type { AgentDbError, AgentDbId, RequestIdentity, RequestScope } from '@ag
 export type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
+  ApiMailboxQueuePort,
   ApiCoreCommandPort,
   ApiCoreQueryPort,
   ApiQueueDeliveryPort,

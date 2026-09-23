@@ -293,3 +293,107 @@ Review v1 has no heartbeat or explicit fail endpoint. A transient read error
 leaves the delivery unacknowledged; its 900-second pg-boss deadline causes
 bounded redelivery. The approver must finish each one-action policy check
 inside that deadline and use a new claim key for the next poll.
+
+## A2 Gmail scan and exact attachment delivery
+
+The tenant administrator registers one immutable Gmail source with
+`POST /v1/mailbox-sources` and `Idempotency-Key`:
+
+```json
+{
+  "source": "gmail:<existing 64-hex library source hash>",
+  "namespace": "<existing PDF namespace>",
+  "checkpointKey": "<existing discovery checkpoint key>",
+  "scannerPrincipalId": "<separate scanner principal UUID>"
+}
+```
+
+The scanner principal must already have active tenant membership and the
+`discovery.scan` capability. The response is HTTP `201` with `sourceId`,
+`source`, `namespace`, and `checkpointKey`. Repeating the exact key and body
+returns the same source. Source, checkpoint identity, and scanner binding are
+immutable. AgentDb stores no Gmail credential. Registration creates a
+tenant/source scoped exclusive `agentdb.discovery.scan.<tenant>.<sourceId>`
+queue, a standard `agentdb.discovery.attachment.<tenant>.<sourceId>` queue,
+one immediate scan job, and a five-minute pg-boss cron schedule. The registry,
+initial job, and schedule commit in one transaction. Queue names are internal;
+no HTTP request accepts a queue name or foreign tenant selector.
+
+The authorized scanner uses `POST /v1/mailbox-sources/{sourceId}/scan-claims`
+with `{}` and an `Idempotency-Key`. The server checks current tenant/source
+binding before pg-boss fetch. HTTP `201` returns `{tenantId,sourceId,source,
+namespace,checkpointKey,kind:"scan",jobId,deliveryGeneration,
+checkpointVersion,checkpointState}`; HTTP `204` means empty. A same-key lost
+claim response replays the original live claim, without fetching a second job.
+The worker uses the existing library checkpoint semantics; the first claim
+reports version `0` and `{}` when no checkpoint exists.
+
+For a scan exceeding one minute, call
+`POST /v1/mailbox-sources/{sourceId}/scans/{jobId}/heartbeat` with
+`{deliveryGeneration}` and a request key. HTTP `200` returns `{jobId,
+deliveryGeneration}`. This touches the live fetched job and checks the
+original deadline. Heartbeats after expiry, redelivery, scanner revocation, or
+source deactivation are rejected. The same route shape with `attachments`
+instead of `scans` heartbeats an attachment delivery.
+
+The scan submits a bounded batch to
+`POST /v1/mailbox-sources/{sourceId}/scan-completions`:
+
+```json
+{
+  "jobId": "<scan job UUID>",
+  "deliveryGeneration": 0,
+  "expectedVersion": 0,
+  "state": { "historyId": "<library cursor>" },
+  "attachments": [
+    {
+      "eventId": "<existing 64-hex library event hash>",
+      "messageId": "<Gmail message ID>",
+      "attachmentRef": "<exact provider attachment ID or MIME part ID>"
+    }
+  ]
+}
+```
+
+The batch has at most 500 exact refs. The server compares the checkpoint
+version and sends each previously unseen `(tenant,source,eventId)` attachment
+job before acknowledging the scan. Checkpoint state, job sends/bindings, and
+scan acknowledgement share one PostgreSQL transaction and one checked-out
+queue role connection. Queue failure, stale delivery, or checkpoint conflict
+rolls back all of them. A duplicate event with a different message/ref is an
+idempotency conflict. HTTP `200` returns `{sourceId,checkpointVersion,
+attachmentJobsQueued}`. Retrying the exact completion key after a lost response
+returns the committed result without advancing the checkpoint again.
+
+`POST /v1/mailbox-sources/{sourceId}/attachment-claims` takes `{}` and a key;
+`201` returns `{tenantId,sourceId,source,namespace,kind:"attachment",jobId,
+deliveryGeneration,eventId,messageId,attachmentRef}`, or `204` when empty.
+The scanner calls the existing `intake_attachment(message_id, exact_ref)`
+handler and preserves its source/event and PDF content identities. After
+it verifies the provider ref and uploads/finalizes the source artifact, it
+calls `POST /v1/mailbox-sources/{sourceId}/attachments/{jobId}/admit` with
+`Idempotency-Key` and `{deliveryGeneration,admission}` where `admission` is
+the existing processing-admit request. HTTP `202` returns the usual
+`ProcessingItemResource`. The server locks the live fetched pg-boss job,
+checks scanner claim ownership and exact `(source,eventId)`, and commits the
+processing intake plus successor queue job on that same connection. It
+rechecks the original queue deadline before commit. A registered mailbox
+source is refused by ordinary `/v1/processing-items/admit`, including an
+idempotency replay without a live attachment delivery. Artifact upload before
+admission is idempotent staging; an expired delivery may leave an orphaned
+artifact for ordinary artifact cleanup, but cannot create an intake or work.
+After fenced admission commits, the scanner calls
+`POST /v1/mailbox-sources/{sourceId}/attachments/{jobId}/complete` with
+`{deliveryGeneration}` and a new key. HTTP `200` returns `{sourceId,eventId,
+intakeId,processingId}`. The acknowledgement is refused until a durable
+case-intake receipt `(tenant,source,eventId)` and processing link exist. An
+exact-key retry returns the settled result; stale generations fail `409` and
+revoked scanners fail `403`. Scan and attachment jobs have a 60-second
+heartbeat window and 900-second absolute deadline, with bounded pg-boss retry.
+
+Before registering a populated Gmail source, stop the old discovery process
+and repeat Library `drain-uploaded --apply` until no checkpoint has a
+non-null `source_artifact`. This one-shot drain admits already uploaded
+sources using their saved verified artifact and existing identity, then
+advances the old checkpoint by CAS. Registration rejects an undrained exact
+checkpoint, preventing the fenced mailbox path from stranding that state.

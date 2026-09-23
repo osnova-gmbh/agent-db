@@ -1,4 +1,8 @@
-import type { CoordinatorActionClaim, CoordinatorActionQueuePort, TelemetryPort } from '@agentdb/application';
+import type {
+  CoordinatorActionClaim,
+  CoordinatorActionQueuePort,
+  TelemetryPort,
+} from '@agentdb/application';
 import type { ProviderDispatchRequest } from './provider.js';
 import type { ProviderRegistry } from './provider-registry.js';
 import { COORDINATOR_METRICS, recordCoordinatorMetric } from './telemetry.js';
