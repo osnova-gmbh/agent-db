@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiActionReviewPort, ApiTransactionalQueuePort } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/application';
 import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 import {
   assertOriginalDeadline,

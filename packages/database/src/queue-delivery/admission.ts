@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { ApiTransactionalQueuePort } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/application';
 import { createCommandPort } from '../commands/dispatch.js';
 import { CommandError, queryOne } from '../sql.js';
 import { field, integer, withQueueTransaction, type QueueTransaction } from './transaction.js';

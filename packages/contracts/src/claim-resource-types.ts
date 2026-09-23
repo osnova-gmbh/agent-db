@@ -185,7 +185,7 @@ export interface ClaimResource {
   attemptId: AgentDbId;
   generation: number;
   token: string;
-  /** Present for a claim backed by a fetched pg-boss delivery. */
+  /** Present for a claim backed by a fetched queue delivery. */
   delivery?: QueueDeliveryClaim;
   leaseExpiresAt: IsoTimestamp;
   route: ClaimImmutableRoute;

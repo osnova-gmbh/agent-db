@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from '../commands/begin-request.js';
 import { CommandError, queryOne } from '../sql.js';
 

@@ -171,7 +171,7 @@ export interface CoordinatorTimerQueuePort {
   /** Fetch and settle at most one due timer; return 1 only when it fired. */
   releaseDue(): Promise<number>;
 }
-/** pg-boss owns the cadence and acknowledgement of coordinator maintenance. */
+/** Queue delivery owns the cadence and acknowledgement of coordinator maintenance. */
 export interface CoordinatorMaintenanceQueuePort {
   readonly capability: 'coordinator-maintenance-queue';
   startOrphanCleanup(handler: () => Promise<void>): Promise<void>;

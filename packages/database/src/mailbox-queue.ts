@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiMailboxQueuePort, ApiTransactionalQueuePort } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/application';
 import { CommandError, queryOne } from './sql.js';
 import {
   assertOriginalDeadline,
