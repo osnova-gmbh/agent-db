@@ -1,12 +1,16 @@
 -- A queue job is a delivery instance; the business key follows the root work
 -- lineage across retries, task resumes, and processing wakeups.
-ALTER TABLE core.queue_dispatches ADD COLUMN business_key text;
+-- Complete the table DDL before backfilling populated rows. The UPDATE fires
+-- pending FK trigger events; PostgreSQL rejects later ALTER TABLE in the same
+-- migration transaction while those events are queued.
+ALTER TABLE core.queue_dispatches
+  ADD COLUMN business_key text NOT NULL DEFAULT 'work:pending';
+ALTER TABLE core.queue_dispatches ALTER COLUMN business_key DROP DEFAULT;
+ALTER TABLE core.queue_dispatches ADD CONSTRAINT queue_dispatch_business_key_check
+  CHECK (length(business_key) BETWEEN 6 AND 256);
 UPDATE core.queue_dispatches d SET business_key='work:' || w.root_work_item_id::text
   FROM core.work_items w WHERE w.tenant_id=d.tenant_id
     AND w.work_item_id=d.work_item_id;
-ALTER TABLE core.queue_dispatches ALTER COLUMN business_key SET NOT NULL;
-ALTER TABLE core.queue_dispatches ADD CONSTRAINT queue_dispatch_business_key_check
-  CHECK (length(business_key) BETWEEN 6 AND 256);
 
 CREATE FUNCTION core.set_queue_business_key() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$

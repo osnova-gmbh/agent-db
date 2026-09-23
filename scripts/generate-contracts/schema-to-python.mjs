@@ -63,7 +63,8 @@ export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
             optionalFields.push(`    ${field}: ${pyType} | None = None`);
           }
         }
-        return `@dataclass(frozen=True)\nclass ${name}:\n${[...requiredFields, ...optionalFields].join('\n')}\n`;
+        const fields = [...requiredFields, ...optionalFields];
+        return `@dataclass(frozen=True)\nclass ${name}:\n${fields.length ? fields.join('\n') : '    pass'}\n`;
       }
       return `${name} = ${schemaToPyType(schema, schemaRegistry)}`;
     })

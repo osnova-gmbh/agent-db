@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000141__retire_legacy_timer_claim']):
-            raise ValueError("must be one of enum values ('000141__retire_legacy_timer_claim')")
+        if value not in set(['000142__queue_recovery_fence']):
+            raise ValueError("must be one of enum values ('000142__queue_recovery_fence')")
         return value
 
     @field_validator('api')

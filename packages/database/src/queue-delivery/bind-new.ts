@@ -46,12 +46,19 @@ export async function bindNewQueueDispatches(
   const db: QueueSqlExecutor = {
     executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
   };
+  let fenced = false;
+  const requireActive = async () => {
+    if (fenced) return;
+    await client.query('SELECT core.queue_require_recovery_active()');
+    fenced = true;
+  };
   const row = await queryOne<{ targets: NewDispatch[] }>(
     client,
     'SELECT core.queue_transaction_targets() AS targets',
   );
   let bound = 0;
   for (const target of row?.targets ?? []) {
+    await requireActive();
     const queueName = field(target, 'queueName');
     const dispatchId = field(target, 'dispatchId');
     await queue.ensureQueue(queueName);
@@ -80,6 +87,7 @@ export async function bindNewQueueDispatches(
     'SELECT core.queue_action_transaction_targets() AS targets',
   );
   for (const target of actionRow?.targets ?? []) {
+    await requireActive();
     const queueName = field(target, 'queueName');
     const tenantId = field(target, 'tenantId');
     const actionId = field(target, 'actionId');
@@ -103,6 +111,7 @@ export async function bindNewQueueDispatches(
     'SELECT core.queue_timer_transaction_targets() AS targets',
   );
   for (const target of timerRow?.targets ?? []) {
+    await requireActive();
     const queueName = field(target, 'queueName');
     if (queueName !== 'agentdb.timer') throw new CommandError('validation_failed', 'timer queue');
     const tenantId = field(target, 'tenantId');
@@ -129,6 +138,7 @@ export async function bindNewQueueDispatches(
       'SELECT core.queue_action_review_cancellations() AS targets',
     );
     for (const target of cancellations?.targets ?? []) {
+      await requireActive();
       const jobId = field(target, 'jobId');
       const queueName = field(target, 'queueName');
       const job = await queryOne<{ state: string }>(

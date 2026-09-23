@@ -85,7 +85,7 @@ class ActionResource:
 
 @dataclass(frozen=True)
 class ActionReviewClaimRequest:
-
+    pass
 
 
 @dataclass(frozen=True)
@@ -360,7 +360,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000141__retire_legacy_timer_claim']
+    schemaSurface: Literal['000142__queue_recovery_fence']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -822,7 +822,7 @@ class MailboxAttachmentTarget:
 
 @dataclass(frozen=True)
 class MailboxClaimRequest:
-
+    pass
 
 
 @dataclass(frozen=True)
@@ -1271,7 +1271,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000141__retire_legacy_timer_claim']
+    schema: Literal['000142__queue_recovery_fence']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

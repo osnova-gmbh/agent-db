@@ -346,6 +346,7 @@ describe('bootstrap and queue install contracts', () => {
       '000139__fetched_timer_delivery',
       '000140__cutover_attempt_budget',
       '000141__retire_legacy_timer_claim',
+      '000142__queue_recovery_fence',
     ]);
   });
 

@@ -39,6 +39,7 @@ export function createCoordinatorTimerQueue(
           randomUUID(),
         ]);
         await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+        await client.query('SELECT core.queue_require_recovery_active()');
         const db = sqlExecutor(client);
         await queue.ensureQueue(TIMER_QUEUE);
         const job = await queue.fetch(TIMER_QUEUE, db);

@@ -18,6 +18,9 @@ export async function withQueueTransaction<T>(
   try {
     await client.query('BEGIN');
     await beginRequest(client, identity);
+    // Hold a shared lock on recovery_state until commit. Freeze takes the
+    // conflicting update lock, so no queue mutation can straddle the switch.
+    await client.query('SELECT core.queue_require_recovery_active()');
     const db: QueueSqlExecutor = {
       executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
     };

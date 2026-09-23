@@ -223,6 +223,7 @@ describe('core migration runner', () => {
         '000139__fetched_timer_delivery',
         '000140__cutover_attempt_budget',
         '000141__retire_legacy_timer_claim',
+        '000142__queue_recovery_fence',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -241,10 +242,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=39e2cda02cd53b2a8093cf284b2a0e6b809801b6a713010377a43344bc5d0f60',
+        'openapi=2f11ed535d3b22dbf0242590a95d0a7ebf427d9fdc9245c5eb4d2d62b8c00c12',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000141__retire_legacy_timer_claim',
+        'schema=000142__queue_recovery_fence',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

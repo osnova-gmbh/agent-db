@@ -37,6 +37,8 @@ export async function admitQueueWorkInTransaction(
   input: Readonly<Record<string, unknown>>,
   idempotencyKey: string,
 ): Promise<unknown> {
+  // This entry point is also used from an existing mailbox transaction.
+  await client.query('SELECT core.queue_require_recovery_active()');
   const result = await createCommandPort(client).execute({
     name: command,
     input: { ...input, idempotencyKey },

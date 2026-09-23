@@ -91,6 +91,14 @@ describe('pg-boss API delivery boundary', () => {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
   const worker = (key: string) => workerHeaders('agentdb.local', 'worker-1', key);
+  const whileFrozen = async <T>(work: () => Promise<T>): Promise<T> => {
+    await admin.query("UPDATE core.recovery_state SET mode='freeze' WHERE state_key='singleton'");
+    try {
+      return await work();
+    } finally {
+      await admin.query("UPDATE core.recovery_state SET mode='active' WHERE state_key='singleton'");
+    }
+  };
 
   beforeAll(async () => {
     ctx = await createProofContext();
@@ -182,6 +190,21 @@ describe('pg-boss API delivery boundary', () => {
       adapters.createTransactionalApiQueue(),
     );
     expect(await timerQueue.releaseDue()).toBe(0);
+    await admin.query(
+      "UPDATE core.timers SET due_at=clock_timestamp()-interval '1 second' WHERE timer_id=$1",
+      [bound.rows[0].timer_id],
+    );
+    await admin.query(
+      "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [bound.rows[0].pgboss_job_id],
+    );
+    await whileFrozen(async () => {
+      await expect(timerQueue.releaseDue()).rejects.toThrow(/permission_denied/);
+      const unchanged = await admin.query('SELECT lifecycle FROM core.timers WHERE timer_id=$1', [
+        bound.rows[0].timer_id,
+      ]);
+      expect(unchanged.rows[0].lifecycle).toBe('scheduled');
+    });
     let released = 0;
     for (let retry = 0; retry < 8 && released === 0; retry += 1) {
       await new Promise((resolve) => setTimeout(resolve, 500));
@@ -247,7 +270,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000139__fetched_timer_delivery',
+      '000142__queue_recovery_fence',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
@@ -1374,6 +1397,19 @@ describe('pg-boss API delivery boundary', () => {
     expect((await post(claimPath, {}, ada(`a2-executor-${randomUUID()}`))).status).toBe(403);
     expect((await post(claimPath, {}, bev(`a2-foreign-${randomUUID()}`))).status).toBe(403);
     const claimHeaders = approver(`a2-review-claim-${randomUUID()}`);
+    await whileFrozen(async () => {
+      expect((await post(claimPath, {}, claimHeaders)).status).toBe(503);
+      expect(
+        (
+          await admin.query(
+            `SELECT state FROM pgboss.job j JOIN core.action_queue_jobs q
+             ON q.pgboss_job_id=j.id WHERE q.tenant_id=$1 AND q.action_id=$2
+               AND q.kind='review'`,
+            [ids.tenantA, created.body['actionId']],
+          )
+        ).rows[0].state,
+      ).toBe('created');
+    });
     const first = await post(claimPath, {}, claimHeaders);
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     expect(first.body).toMatchObject({
@@ -1393,6 +1429,20 @@ describe('pg-boss API delivery boundary', () => {
     const denied = await post(decisionPath, body, ada(`a2-executor-decision-${randomUUID()}`));
     expect(denied.status).toBe(403);
     const decideHeaders = approver(`a2-review-decision-${randomUUID()}`);
+    await whileFrozen(async () => {
+      expect((await post(decisionPath, body, decideHeaders)).status).toBe(503);
+      expect(
+        (
+          await admin.query(
+            'SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+            [ids.tenantA, created.body['actionId']],
+          )
+        ).rows[0].lifecycle,
+      ).toBe('awaiting_approval');
+      expect(
+        (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [jobId])).rows[0].state,
+      ).toBe('active');
+    });
     const decided = await post(decisionPath, body, decideHeaders);
     expect(decided.status, JSON.stringify(decided.body)).toBe(200);
     expect(decided.body['lifecycle']).toBe('approved');
@@ -1413,6 +1463,19 @@ describe('pg-boss API delivery boundary', () => {
       coordinatorPool,
       adapters.createTransactionalApiQueue(),
     );
+    await whileFrozen(async () => {
+      await expect(actionQueue.claim('dispatch')).rejects.toThrow(/permission_denied/);
+      expect(
+        (
+          await admin.query(
+            `SELECT j.state FROM core.action_queue_jobs q JOIN pgboss.job j
+             ON j.id=q.pgboss_job_id WHERE q.tenant_id=$1 AND q.action_id=$2
+               AND q.kind='dispatch'`,
+            [ids.tenantA, created.body['actionId']],
+          )
+        ).rows[0].state,
+      ).toBe('created');
+    });
     const approvedDispatch = await actionQueue.claim('dispatch');
     expect(approvedDispatch?.actionId).toBe(created.body['actionId']);
     await actionQueue.settle(approvedDispatch!, 'dispatch', 'succeeded');
@@ -1627,6 +1690,17 @@ describe('pg-boss API delivery boundary', () => {
         403,
       );
       const scanHeaders = scanner(`a2-scan-claim-${randomUUID()}`);
+      await whileFrozen(async () => {
+        expect((await post(claimPath, {}, scanHeaders)).status).toBe(503);
+        expect(
+          (
+            await admin.query(
+              "SELECT count(*)::int AS n FROM pgboss.job WHERE name=$1 AND state='created'",
+              [scanQueue],
+            )
+          ).rows[0].n,
+        ).toBeGreaterThanOrEqual(1);
+      });
       const claim = await post(claimPath, {}, scanHeaders);
       expect(claim.status, JSON.stringify(claim.body)).toBe(201);
       expect(claim.body).toMatchObject({
@@ -1661,6 +1735,16 @@ describe('pg-boss API delivery boundary', () => {
       };
       const completePath = `/v1/mailbox-sources/${sourceId}/scan-completions`;
       const completeHeaders = scanner(`a2-scan-complete-${randomUUID()}`);
+      await whileFrozen(async () => {
+        expect((await post(completePath, completion, completeHeaders)).status).toBe(503);
+        expect(
+          (
+            await admin.query('SELECT count(*)::int AS n FROM pgboss.job WHERE name=$1', [
+              attachmentQueue,
+            ])
+          ).rows[0].n,
+        ).toBe(0);
+      });
       const completed = await post(completePath, completion, completeHeaders);
       expect(completed.status, JSON.stringify(completed.body)).toBe(200);
       expect(completed.body).toMatchObject({ checkpointVersion: 1, attachmentJobsQueued: 2 });
@@ -1759,12 +1843,38 @@ describe('pg-boss API delivery boundary', () => {
         scanner(`a2-mailbox-wrong-namespace-${randomUUID()}`),
       );
       expect(wrongNamespace.status, JSON.stringify(wrongNamespace.body)).toBe(409);
+      const admitPath = `/v1/mailbox-sources/${sourceId}/attachments/${String(attachment.body['jobId'])}/admit`;
+      const admitRequest = {
+        deliveryGeneration: attachment.body['deliveryGeneration'],
+        admission,
+      };
+      await whileFrozen(async () => {
+        expect(
+          (
+            await post(
+              '/v1/processing-items/admit',
+              admission,
+              scanner(`a2-frozen-direct-${randomUUID()}`),
+            )
+          ).status,
+        ).toBe(503);
+        expect(
+          (await post(admitPath, admitRequest, scanner(`a2-frozen-admit-${randomUUID()}`))).status,
+        ).toBe(503);
+        expect(
+          (
+            await admin.query(
+              `SELECT count(*)::int AS n FROM core.processing_receipts r
+               JOIN core.case_intakes i ON i.tenant_id=r.tenant_id AND i.intake_id=r.intake_id
+               WHERE i.tenant_id=$1 AND i.source=$2 AND i.external_event_id=$3`,
+              [ids.tenantA, source, attachment.body['eventId']],
+            )
+          ).rows[0].n,
+        ).toBe(0);
+      });
       const admitted = await post(
-        `/v1/mailbox-sources/${sourceId}/attachments/${String(attachment.body['jobId'])}/admit`,
-        {
-          deliveryGeneration: attachment.body['deliveryGeneration'],
-          admission,
-        },
+        admitPath,
+        admitRequest,
         scanner(`a2-mailbox-admit-${randomUUID()}`),
       );
       expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);

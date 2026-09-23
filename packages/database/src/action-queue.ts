@@ -41,6 +41,7 @@ async function inQueueTransaction<T>(
       randomUUID(),
     ]);
     await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+    await client.query('SELECT core.queue_require_recovery_active()');
     const result = await work(client);
     await client.query('COMMIT');
     return result;

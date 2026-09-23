@@ -16284,7 +16284,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000141__retire_legacy_timer_claim"
+            "const": "000142__queue_recovery_fence"
           },
           "queueSurface": {
             "type": "string",
@@ -21277,7 +21277,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000141__retire_legacy_timer_claim"
+            "const": "000142__queue_recovery_fence"
           },
           "api": {
             "type": "string",
