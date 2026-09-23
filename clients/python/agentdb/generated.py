@@ -334,7 +334,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000114__provider_dispatch_authority']
+    schemaSurface: Literal['000119__pgboss_run_cancellation']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -357,6 +357,7 @@ class ClaimResource:
     input: ClaimInputCommitment
     context: ClaimContextDelivery
     release: ClaimReleaseCompatibility
+    delivery: QueueDeliveryClaim | None = None
     resume: ClaimResumeState | None = None
     processing: ProcessingClaim | None = None
     runId: str | None = None
@@ -917,6 +918,16 @@ class QueryAccepted:
 
 
 @dataclass(frozen=True)
+class QueueDeliveryClaim:
+    contractVersion: Literal['pgboss-1']
+    jobId: str
+    deliveryGeneration: int
+    businessKey: str
+    attemptId: str
+    token: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class QueueItemPage:
     items: list[QueueItemResource]
     after: str | None = None
@@ -1138,7 +1149,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000114__provider_dispatch_authority']
+    schema: Literal['000119__pgboss_run_cancellation']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1279,6 +1290,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
+    'QueueDeliveryClaim': QueueDeliveryClaim,
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
@@ -1413,6 +1425,7 @@ class AgentDbClient:
         params: dict[str, str] | None = None,
         content_type: str = 'application/json',
         response_binary: bool = False,
+        empty_status: int | None = None,
     ) -> Any:
         query = ''
         if params:
@@ -1427,6 +1440,8 @@ class AgentDbClient:
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                if empty_status is not None and response.status == empty_status:
+                    return None
                 if response_binary:
                     result = response.read(5000001)
                     if len(result) > 5000000:
@@ -1545,8 +1560,9 @@ class AgentDbClient:
     def revokeRunGrant(self, runId: str, grantId: str, options: AgentDbRequestOptions | None = None) -> RunGrantResource:
         return _decode(self._request('POST', self._path("/v1/runs/{runId}/grants/{grantId}/revoke", runId=runId, grantId=grantId), None, 'client', options), 'RunGrantResource')
 
-    def claimWork(self, body: ClaimWorkRequest, options: AgentDbRequestOptions | None = None) -> ClaimResource:
-        return _decode(self._request('POST', "/v1/worker/claims", body, 'poolWorker', options), 'ClaimResource')
+    def claimWork(self, body: ClaimWorkRequest, options: AgentDbRequestOptions | None = None) -> ClaimResource | None:
+        result = self._request('POST', "/v1/worker/claims", body, 'poolWorker', options, empty_status=204)
+        return None if result is None else _decode(result, 'ClaimResource')
 
     def heartbeatAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')

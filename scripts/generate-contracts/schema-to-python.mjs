@@ -161,6 +161,8 @@ export function buildPythonMethod(operation) {
       : JSON.stringify(operation.path);
   const bodyArg = operation.request ? 'body' : 'None';
   const optionsArg = operation.auth === 'public' ? 'None' : 'options';
+  const emptyStatusArg = operation.emptyStatus ? `, empty_status=${operation.emptyStatus}` : '';
+  const returnType = operation.emptyStatus ? `${operation.response} | None` : operation.response;
   const queryBlock = isPaginated(operation)
     ? `        params: dict[str, str] = {}
         if limit is not None:
@@ -171,7 +173,10 @@ ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            param
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
-    : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
+    : operation.emptyStatus
+      ? `        result = self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}${emptyStatusArg})
+        return None if result is None else _decode(result, '${operation.response}')`
+      : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
   const baseArgs = [];
   if (operation.request) baseArgs.push('body');
   baseArgs.push(...pathParams);
@@ -187,6 +192,6 @@ ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            param
     operation.auth !== 'public' ? 'options: AgentDbRequestOptions | None = None' : null,
   ]
     .filter(Boolean)
-    .join(', ')}) -> ${operation.response}:
+    .join(', ')}) -> ${returnType}:
 ${queryBlock}`;
 }

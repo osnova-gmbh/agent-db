@@ -156,3 +156,71 @@ S1 can close without an SDK change if its current `WorkOutcome` maps to the
 outcomes above. R1 consumes the candidate A1 HTTP contract, not this type file
 alone. L1 waits for A2 and R1. C1 must preserve identities, retry budgets, and
 completed effects, and must never restart old claimers during rollback.
+
+## A1 candidate handoff (2026-09-23)
+
+A1 implements transactional admission for `POST /v1/queries` and
+`POST /v1/processing-items/admit`, and queue-owned `POST /v1/worker/claims`.
+The server derives a worker's authorized pool queue before fetching. A claim
+keeps `contractVersion: agentdb.claim-resource.v1` and its existing top-level
+`attemptId`, `generation`, `token`, `parentShape`, and `parents`. Queue-backed
+claims also carry the typed `delivery` object:
+
+```json
+{
+  "contractVersion": "pgboss-1",
+  "jobId": "<pg-boss UUID>",
+  "deliveryGeneration": 0,
+  "businessKey": "<stable business key>",
+  "attemptId": "<same as claim.attemptId>",
+  "token": "<same as claim.token>"
+}
+```
+
+`deliveryGeneration` is the fetched pg-boss `retry_count`; it starts at zero.
+An empty authorized poll returns HTTP `204` with no body; the OpenAPI claim
+operation declares both `201` and `204`, so the canonical Python client returns
+`None` for no work.
+`leaseExpiresAt` remains in the existing claim for compatibility and is
+advisory for queue-backed work. The server validates the token against the
+locked live job and its original deadlines for heartbeat, generic worker
+evidence/artifact/action commands, and settlement. Pool membership and tenant
+status are checked again on follow-up requests. A same-key claim retry by the
+same authenticated worker recovers the active claim with a rotated token; a
+different worker cannot recover it.
+
+For `POST /v1/worker/attempts/{attemptId}/{heartbeat|park|complete|fail|processing-outcome}`,
+repeat the exact body, attempt token, and `Idempotency-Key` after a lost
+response. A committed terminal mutation returns its stored result, even after
+the pg-boss job is terminal. This is the read-back for an uncertain HTTP
+settlement; it does not repeat the business mutation or queue acknowledgement.
+A heartbeat replay checks the current delivery and touches it again; an expired
+or redelivered heartbeat returns `409`. `fail` on a processing item requires no
+evidence artifact and consumes pg-boss retry budget; `processing-outcome`
+`retry` requires finalized evidence. Run cancellation at
+`POST /v1/runs/{runId}/cancel` cancels bound pg-boss jobs and core state in one
+transaction, with ordinary command idempotency on replay.
+
+New bound dispatches retire their legacy `queue.publication` row with delivery
+evidence for the actual pg-boss job. Legacy outbox publishing, stale-attempt
+expiry, and dispatch reconciliation continue only for **unbound** dispatches;
+the bound paths cannot publish a second `agentdb.work` job or replace the
+authoritative job. A2 must migrate task/continuation, timer, action, redrive,
+and remaining maintenance producers before removing those selective legacy
+paths. `parentShape: task` and `run_plus_task` remain valid claim shapes, but
+A1 only binds query and processing admissions. C1 must bind or drain historical
+dispatches and preserve processing attempt counts, business identities, and
+completed effects during the cutover.
+The A1 candidate is an integration checkpoint for R1, not a deployable release:
+unbound task and continuation producers still use the legacy queue while the
+production claim handler accepts only queue-bound pool jobs. Merge A1 and A2
+through one AgentDb PR after A2 migrates those producers; do not deploy or
+release the A1 checkpoint alone.
+
+The canonical Python Runtime package is `clients/python-canonical`
+(`agentdb-client==0.2.0`, import `agentdb_client`), generated from
+`docs/openapi.json` with `node scripts/generate-python-client.mjs --quiet`.
+Build a local wheel with `uv build --wheel --out-dir dist/python-canonical
+clients/python-canonical` and pin its SHA-256. `PoolWorkerApi.claim_work`
+returns `ClaimResource` with `delivery: QueueDeliveryClaim | None`; the
+interim `clients/python/agentdb/generated.py` is a separate client.

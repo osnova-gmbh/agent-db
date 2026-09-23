@@ -128,6 +128,7 @@ class AgentDbClient:
         params: dict[str, str] | None = None,
         content_type: str = 'application/json',
         response_binary: bool = False,
+        empty_status: int | None = None,
     ) -> Any:
         query = ''
         if params:
@@ -142,6 +143,8 @@ class AgentDbClient:
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                if empty_status is not None and response.status == empty_status:
+                    return None
                 if response_binary:
                     result = response.read(5000001)
                     if len(result) > 5000000:

@@ -1,4 +1,4 @@
-import type { ApiQueuePort, CoordinatorQueuePort } from '@agentdb/application';
+import type { ApiTransactionalQueuePort, CoordinatorQueuePort } from '@agentdb/application';
 
 export interface PgBossConnection {
   host: string;
@@ -9,7 +9,7 @@ export interface PgBossConnection {
 }
 
 export interface PgBossAdapterFactories {
-  createApiQueue(): ApiQueuePort;
+  createTransactionalApiQueue(): ApiTransactionalQueuePort;
   createCoordinatorQueue(): CoordinatorQueuePort;
   stop(): Promise<void>;
 }

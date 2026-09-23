@@ -22,6 +22,7 @@ export function createDatabaseAdapters(pool: Pool): DatabaseAdapterFactories {
 }
 
 export { createApiRequestUnitOfWork } from './unit-of-work.js';
+export { createApiQueueDelivery } from './queue-delivery/index.js';
 export { beginRequest } from './commands/begin-request.js';
 export {
   createCommandPort,

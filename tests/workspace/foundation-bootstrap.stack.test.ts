@@ -178,6 +178,11 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000112__worker_binary_artifacts',
         '000113__durable_processing',
         '000114__provider_dispatch_authority',
+        '000115__pgboss_delivery_admission',
+        '000116__pgboss_attempt_authority',
+        '000117__pgboss_legacy_scheduler_fence',
+        '000118__pgboss_publication_fence',
+        '000119__pgboss_run_cancellation',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

@@ -204,6 +204,7 @@
     "operationId": "claimWork",
     "response": "ClaimResource",
     "status": 201,
+    "emptyStatus": 204,
     "auth": "poolWorker",
     "request": "ClaimWorkRequest"
   },

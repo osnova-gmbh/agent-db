@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomUUID } from 'node:crypto';
 import type {
   ApiArtifactTransferPort,
+  ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
 } from '@agentdb/application';
@@ -28,6 +29,7 @@ import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
+import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
 import { handleArtifactUploadFinalize } from './artifact-finalize.js';
@@ -155,6 +157,7 @@ export function parseListQuery(url: URL): {
 
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
+  queueDelivery?: ApiQueueDeliveryPort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -275,6 +278,21 @@ export function createAdminHttpServer(options: {
             ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
+      const queued = await dispatchQueueDeliveryHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.queueDelivery,
+      );
+      if (queued) {
+        if (queued.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, queued.status, queued.body);
+        return;
+      }
       if (
         method === 'POST' &&
         workerUpload &&

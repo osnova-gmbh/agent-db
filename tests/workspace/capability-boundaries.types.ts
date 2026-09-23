@@ -2,7 +2,7 @@ import type {
   ApiArtifactTransferPort,
   ApiCoreCommandPort,
   ApiCoreQueryPort,
-  ApiQueuePort,
+  ApiTransactionalQueuePort,
   ApiRequestScope,
   ApiRequestUnitOfWorkPort,
   CoordinatorArtifactRetentionPort,
@@ -16,7 +16,7 @@ declare const apiCommands: ApiCoreCommandPort;
 declare const coordinatorCommands: CoordinatorCommandPort;
 declare const apiArtifacts: ApiArtifactTransferPort;
 declare const coordinatorArtifacts: CoordinatorArtifactRetentionPort;
-declare const apiQueue: ApiQueuePort;
+declare const apiQueue: ApiTransactionalQueuePort;
 declare const coordinatorQueue: CoordinatorQueuePort;
 declare const migrator: SignedModuleMigratorPort;
 declare const schemaExecutor: GovernedSchemaExecutorPort;
@@ -32,7 +32,7 @@ const invalidTransfer: ApiArtifactTransferPort = coordinatorArtifacts;
 // @ts-expect-error API queue consumers cannot supervise coordinator transport.
 const invalidCoordinatorQueue: CoordinatorQueuePort = apiQueue;
 // @ts-expect-error Coordinator queue supervision cannot claim API jobs.
-const invalidApiQueue: ApiQueuePort = coordinatorQueue;
+const invalidApiQueue: ApiTransactionalQueuePort = coordinatorQueue;
 // @ts-expect-error A validated signed bundle does not grant arbitrary schema execution.
 const invalidExecutor: GovernedSchemaExecutorPort = migrator;
 // @ts-expect-error Governed schema authority cannot impersonate signed-module migration.

@@ -146,6 +146,7 @@ from agentdb_client.models.put_discovery_checkpoint_request import PutDiscoveryC
 from agentdb_client.models.quarantine_case_intake_request import QuarantineCaseIntakeRequest
 from agentdb_client.models.query_accepted import QueryAccepted
 from agentdb_client.models.query_accepted_links import QueryAcceptedLinks
+from agentdb_client.models.queue_delivery_claim import QueueDeliveryClaim
 from agentdb_client.models.queue_item_page import QueueItemPage
 from agentdb_client.models.queue_item_resource import QueueItemResource
 from agentdb_client.models.queue_item_resource_started_work import QueueItemResourceStartedWork

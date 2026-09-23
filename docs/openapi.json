@@ -2582,6 +2582,9 @@
               }
             }
           },
+          "204": {
+            "description": "No work available"
+          },
           "401": {
             "description": "AgentDb error",
             "content": {
@@ -14909,7 +14912,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000114__provider_dispatch_authority"
+            "const": "000119__pgboss_run_cancellation"
           },
           "queueSurface": {
             "type": "string",
@@ -14978,6 +14981,9 @@
             "minLength": 64,
             "maxLength": 64,
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/QueueDeliveryClaim"
           },
           "leaseExpiresAt": {
             "type": "string",
@@ -18099,6 +18105,51 @@
           "rootWorkItemId"
         ]
       },
+      "QueueDeliveryClaim": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "pgboss-1"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deliveryGeneration": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "businessKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "token": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "jobId",
+          "deliveryGeneration",
+          "businessKey",
+          "attemptId",
+          "token"
+        ]
+      },
       "QueueItemPage": {
         "type": "object",
         "additionalProperties": true,
@@ -19472,7 +19523,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000114__provider_dispatch_authority"
+            "const": "000119__pgboss_run_cancellation"
           },
           "api": {
             "type": "string",

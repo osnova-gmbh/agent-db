@@ -104,10 +104,10 @@ export const RELEASE_MANIFEST = {
   },
   components: {
     product: '0.1.0',
-    schema: '000114__provider_dispatch_authority',
+    schema: '000119__pgboss_run_cancellation',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '282bdd36b6f8cd4d13f39752e9d64734a9d18f67e07b15f60150e1ef0b1f8868',
+    openapi: 'e602255f81c08de79120c82de7720f9b45da7201ee042d4570dba5bb762585b1',
     sdk: '1/0.1.0',
   },
   api: {
@@ -166,7 +166,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '2f1f9628da6c7e3609039e63c355d8008f9c50cd7465adbb81c2e0c5a04d4576',
-    python: 'b55a5c98284c801b06a42c503363370637df422db3ddb53075049f68d19c2a81',
+    typescript: 'cd19e33f15b1338fb0b38e2e95ff6fed339fe6bbeb346044c0ccf5ba61195984',
+    python: '0e85e21ec881f284b5a2f0ae3481180f4e840e76431e19a7b34538ced81a6d55',
   },
 } as const;

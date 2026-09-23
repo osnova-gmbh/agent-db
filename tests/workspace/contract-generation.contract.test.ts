@@ -90,6 +90,9 @@ describe('contract generation', () => {
     expect(openapi.paths['/v1/worker/claims'].post.security).toEqual([
       { poolWorkerCredential: [] },
     ]);
+    expect(openapi.paths['/v1/worker/claims'].post.responses['204']).toEqual({
+      description: 'No work available',
+    });
     expect(openapi.paths['/v1/provider-callbacks/{provider}'].post.security).toEqual([
       { providerCallbackSignature: [] },
     ]);

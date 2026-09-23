@@ -7,7 +7,9 @@ import os
 import sys
 import unittest
 from datetime import UTC, datetime
+from inspect import signature
 from pathlib import Path
+from typing import Optional
 from uuid import UUID
 
 sys.path.insert(
@@ -24,6 +26,7 @@ from agentdb_client.api.pool_worker_api import PoolWorkerApi
 from agentdb_client.api.public_api import PublicApi
 from agentdb_client.exceptions import ApiException, ConflictException, UnauthorizedException
 from agentdb_client.models.claim_work_request import ClaimWorkRequest
+from agentdb_client.models.claim_resource import ClaimResource
 from agentdb_client.models.complete_attempt_request import CompleteAttemptRequest
 from agentdb_client.models.worker_attempt_request import WorkerAttemptRequest
 from transport_fixture import ID, TOKEN, Handler, claim_payload, response, serve, version_payload
@@ -83,6 +86,12 @@ class CanonicalTransportTests(unittest.TestCase):
         self.assertEqual(raised.exception.data.code, "authentication_required")
         self.assertNotIn("private-response", str(raised.exception))
         self.assertNotIn(TOKEN, str(raised.exception))
+
+    def test_empty_claim_is_typed_and_returns_none(self) -> None:
+        self.assertEqual(signature(PoolWorkerApi.claim_work).return_annotation,
+                         Optional[ClaimResource])
+        response(204, {})
+        self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest()))
 
     def test_attempt_fence_and_camelcase_payload(self) -> None:
         self.error(409, "stale_attempt")

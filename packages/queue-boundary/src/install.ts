@@ -16,6 +16,8 @@ export function queueOwnershipAndGrantStatements(): string[] {
     'REVOKE ALL ON SCHEMA pgboss FROM PUBLIC;',
     'GRANT USAGE ON SCHEMA pgboss TO agentdb_queue_api;',
     'GRANT USAGE ON SCHEMA pgboss TO agentdb_queue_coordinator;',
+    'GRANT USAGE ON SCHEMA pgboss TO agentdb_owner;',
+    'GRANT SELECT, UPDATE ON pgboss.job TO agentdb_owner;',
     'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO agentdb_queue_api;',
     'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO agentdb_queue_coordinator;',
     'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pgboss TO agentdb_queue_api;',

@@ -7,6 +7,8 @@ export interface HttpOperation {
   response: string;
   responseContentType?: 'application/octet-stream';
   status: number;
+  /** An additional successful status with no response body. */
+  emptyStatus?: 204;
   auth:
     | 'public'
     | 'platformAdmin'
@@ -24,5 +26,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.0';
 export const SDK_SURFACE = '1/0.1.0';
-export const SCHEMA_SURFACE = '000114__provider_dispatch_authority';
+export const SCHEMA_SURFACE = '000119__pgboss_run_cancellation';
 export const QUEUE_SURFACE = '12.27.0/37';

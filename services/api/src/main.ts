@@ -1,6 +1,6 @@
 import type {
   ApiArtifactTransferPort,
-  ApiQueuePort,
+  ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   StructuredLoggingPort,
   TelemetryPort,
@@ -22,7 +22,7 @@ export const API_RUNTIME_ROLES = [API_CORE_ROLE, API_QUEUE_ROLE] as const;
 
 export interface ApiFactoryOptions {
   unitOfWork: ApiRequestUnitOfWorkPort;
-  queue: ApiQueuePort;
+  queueDelivery?: ApiQueueDeliveryPort;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
   auth: HttpAuthPorts;
@@ -43,6 +43,7 @@ export interface ApiServer {
 export function createApi(options: ApiFactoryOptions): ApiServer {
   const adminOptions: Parameters<typeof createAdminHttpServer>[0] = {
     unitOfWork: options.unitOfWork,
+    ...(options.queueDelivery ? { queueDelivery: options.queueDelivery } : {}),
     auth: options.auth,
     port: options.adminPort,
     artifacts: options.artifacts,

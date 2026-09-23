@@ -54,7 +54,8 @@ ${isCaseGraph(operation) ? "    if (query?.edgeLimit !== undefined) queryParams.
   }
   const pathExpr =
     pathParams.length > 0 ? `\`${pathTemplate(operation.path)}\`` : `'${operation.path}'`;
-  return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
+  const response = operation.emptyStatus ? `${operation.response} | undefined` : operation.response;
+  return `  async ${operation.operationId}(${args.join(', ')}): Promise<${response}> {
     return this.request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
   }`;
 }

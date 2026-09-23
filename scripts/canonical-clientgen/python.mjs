@@ -56,6 +56,31 @@ function provenance(sourceDir) {
   };
 }
 
+function typeEmptyClaimResponse(sourceDir) {
+  const spec = JSON.parse(readFileSync(SHADOW_CLIENTGEN_PATHS.inputOpenApi, 'utf8'));
+  if (!spec.paths?.['/v1/worker/claims']?.post?.responses?.['204']) {
+    throw new Error('claim operation must declare its empty 204 response');
+  }
+  const path = join(sourceDir, 'agentdb_client', 'api', 'pool_worker_api.py');
+  let source = readFileSync(path, 'utf8');
+  for (const [current, replacement] of [
+    [
+      ') -> ClaimResource:\n        """claim_work',
+      ') -> Optional[ClaimResource]:\n        """claim_work',
+    ],
+    [
+      ') -> ApiResponse[ClaimResource]:\n        """claim_work',
+      ') -> ApiResponse[Optional[ClaimResource]]:\n        """claim_work',
+    ],
+  ]) {
+    if (source.split(current).length !== 2) throw new Error('unexpected generated claim signature');
+    source = source.replace(current, replacement);
+  }
+  writeFileSync(path, source);
+  const modelPath = join(sourceDir, 'agentdb_client', 'models', 'queue_delivery_claim.py');
+  writeFileSync(modelPath, `${readFileSync(modelPath, 'utf8').trimEnd()}\n`);
+}
+
 export async function generateCanonicalPythonClient(options = {}) {
   const output = assertManagedOutput();
   const expectedSpec = sha256(SHADOW_CLIENTGEN_PATHS.inputOpenApi);
@@ -67,6 +92,7 @@ export async function generateCanonicalPythonClient(options = {}) {
   if (sha256(SHADOW_CLIENTGEN_PATHS.inputOpenApi) !== expectedSpec) {
     throw new Error('OpenAPI changed during generation; retry against the final contract');
   }
+  typeEmptyClaimResponse(generated.outputDir);
   const manifest = provenance(generated.outputDir);
   // This fixed, marker-checked directory contains generated files only.
   if (existsSync(output)) rmSync(output, { recursive: true });

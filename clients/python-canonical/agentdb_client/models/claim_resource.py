@@ -29,6 +29,7 @@ from agentdb_client.models.claim_release_compatibility import ClaimReleaseCompat
 from agentdb_client.models.claim_resume_state import ClaimResumeState
 from agentdb_client.models.claim_work_parents import ClaimWorkParents
 from agentdb_client.models.processing_claim import ProcessingClaim
+from agentdb_client.models.queue_delivery_claim import QueueDeliveryClaim
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -44,6 +45,7 @@ class ClaimResource(BaseModel):
     attempt_id: UUID = Field(alias="attemptId")
     generation: Annotated[int, Field(strict=True, ge=1)]
     token: Annotated[str, Field(min_length=64, strict=True, max_length=64)]
+    delivery: Optional[QueueDeliveryClaim] = None
     lease_expires_at: datetime = Field(alias="leaseExpiresAt")
     route: ClaimImmutableRoute
     parent_shape: StrictStr = Field(alias="parentShape")
@@ -55,7 +57,7 @@ class ClaimResource(BaseModel):
     processing: Optional[ProcessingClaim] = None
     run_id: Optional[UUID] = Field(default=None, alias="runId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "workItemId", "dispatchId", "attemptId", "generation", "token", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId"]
+    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "workItemId", "dispatchId", "attemptId", "generation", "token", "delivery", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId"]
 
     @field_validator('token', mode='before')
     def token_validate_regular_expression(cls, value):
@@ -122,6 +124,9 @@ class ClaimResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of delivery
+        if self.delivery:
+            _dict['delivery'] = self.delivery.to_dict()
         # override the default output from pydantic by calling `to_dict()` of route
         if self.route:
             _dict['route'] = self.route.to_dict()
@@ -169,6 +174,7 @@ class ClaimResource(BaseModel):
             "attemptId": obj.get("attemptId"),
             "generation": obj.get("generation"),
             "token": obj.get("token"),
+            "delivery": QueueDeliveryClaim.from_dict(obj["delivery"]) if obj.get("delivery") is not None else None,
             "leaseExpiresAt": obj.get("leaseExpiresAt"),
             "route": ClaimImmutableRoute.from_dict(obj["route"]) if obj.get("route") is not None else None,
             "parentShape": obj.get("parentShape"),

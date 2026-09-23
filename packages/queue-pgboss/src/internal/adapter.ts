@@ -1,15 +1,16 @@
 import { PgBoss } from 'pg-boss';
+import type { QueueSqlExecutor } from '@agentdb/application';
 import type { PgBossAdapterFactories, PgBossConnection } from '../types.js';
 import { definePgBossAdapterFactories } from '../types.js';
 
-function createBoss(connection: PgBossConnection): PgBoss {
+function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss {
   const boss = new PgBoss({
     ...connection,
     schema: 'pgboss',
     migrate: false,
     createSchema: false,
-    supervise: false,
-    schedule: false,
+    supervise: coordinator,
+    schedule: coordinator,
   });
   boss.on('error', () => undefined);
   return boss;
@@ -20,9 +21,20 @@ function asPayload(value: unknown): object {
   return { value };
 }
 
+function affected(response: unknown): number {
+  if (!response || typeof response !== 'object' || !('affected' in response)) {
+    throw new Error('queue command did not return an affected count');
+  }
+  const count = response.affected;
+  if (typeof count !== 'number') throw new Error('invalid queue affected count');
+  return count;
+}
+
 export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapterFactories {
-  const boss = createBoss(connection);
+  const boss = createBoss(connection, true);
+  const apiBoss = createBoss(connection, false);
   let started = false;
+  let apiStarted = false;
   const ensureStarted = async () => {
     if (started) return;
     await boss.start();
@@ -33,41 +45,60 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       /* queue may already exist */
     }
   };
+  const ensureApiStarted = async () => {
+    if (apiStarted) return;
+    await apiBoss.start();
+    apiStarted = true;
+  };
+  const asDb = (db: QueueSqlExecutor) => ({
+    executeSql: (sql: string, values?: unknown[]) => db.executeSql(sql, values),
+  });
 
   return definePgBossAdapterFactories({
-    createApiQueue: () => ({
-      capability: 'api-queue',
-      async fetch(queue: string) {
+    createTransactionalApiQueue: () => ({
+      capability: 'api-transactional-queue',
+      start: ensureApiStarted,
+      async ensureQueue(queue) {
+        await ensureApiStarted();
+        if (!/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue)) throw new Error('invalid queue');
+        if (await apiBoss.getQueue(queue)) return;
         try {
-          await ensureStarted();
-          return (await boss.fetch(queue)) ?? [];
+          await apiBoss.createQueue(queue, { heartbeatSeconds: 60, expireInSeconds: 900 });
         } catch (error) {
-          throw new Error(error instanceof Error ? error.message : 'queue fetch failed');
+          if (!(await apiBoss.getQueue(queue))) throw error;
         }
       },
-      async touch(jobId: string) {
-        try {
-          await ensureStarted();
-          await boss.touch('agentdb.work', jobId);
-        } catch (error) {
-          throw new Error(error instanceof Error ? error.message : 'queue touch failed');
-        }
+      async send(queue, data, policy, db) {
+        await ensureApiStarted();
+        const id = await apiBoss.send(queue, { ...data }, { ...policy, db: asDb(db) });
+        if (!id) throw new Error('queue send did not create a job');
+        return id;
       },
-      async complete(jobId: string) {
-        try {
-          await ensureStarted();
-          await boss.complete('agentdb.work', jobId);
-        } catch (error) {
-          throw new Error(error instanceof Error ? error.message : 'queue complete failed');
-        }
+      async fetch(queue, db) {
+        await ensureApiStarted();
+        const [job] = await apiBoss.fetch<Record<string, unknown>>(queue, {
+          includeMetadata: true,
+          db: asDb(db),
+        });
+        return job ? { id: job.id, retryCount: job.retryCount, data: job.data } : undefined;
       },
-      async fail(jobId: string) {
-        try {
-          await ensureStarted();
-          await boss.fail('agentdb.work', jobId, { reason: 'worker failed' });
-        } catch (error) {
-          throw new Error(error instanceof Error ? error.message : 'queue fail failed');
-        }
+      async touch(queue, jobId, db) {
+        await ensureApiStarted();
+        return affected(await apiBoss.touch(queue, jobId, { db: asDb(db) }));
+      },
+      async complete(queue, jobId, db) {
+        await ensureApiStarted();
+        return affected(await apiBoss.complete(queue, jobId, null, { db: asDb(db) }));
+      },
+      async fail(queue, jobId, db) {
+        await ensureApiStarted();
+        return affected(
+          await apiBoss.fail(queue, jobId, { reason: 'retryable_failure' }, { db: asDb(db) }),
+        );
+      },
+      async cancel(queue, jobId, db) {
+        await ensureApiStarted();
+        return affected(await apiBoss.cancel(queue, jobId, { db: asDb(db) }));
       },
     }),
     createCoordinatorQueue: () => ({
@@ -95,13 +126,17 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       },
     }),
     async stop() {
-      if (!started) return;
-      try {
-        await boss.stop({ graceful: false, timeout: 2000 });
-      } catch {
-        /* shutdown is best-effort */
+      for (const instance of [boss, apiBoss]) {
+        if (instance === boss && !started) continue;
+        if (instance === apiBoss && !apiStarted) continue;
+        try {
+          await instance.stop({ graceful: false, timeout: 2000 });
+        } catch {
+          /* shutdown is best-effort */
+        }
       }
       started = false;
+      apiStarted = false;
     },
   });
 }

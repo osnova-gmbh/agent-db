@@ -12,12 +12,52 @@ export interface CoordinatorCommandPort {
   readonly capability: 'coordinator-command';
   execute(command: { name: string; input: unknown; fence: string }): Promise<unknown>;
 }
-export interface ApiQueuePort {
-  readonly capability: 'api-queue';
-  fetch(queue: string): Promise<unknown>;
-  touch(jobId: string): Promise<void>;
-  complete(jobId: string): Promise<void>;
-  fail(jobId: string): Promise<void>;
+export interface QueueSqlExecutor {
+  executeSql(sql: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+export interface FetchedQueueJob {
+  readonly id: string;
+  readonly retryCount: number;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+export interface ApiTransactionalQueuePort {
+  readonly capability: 'api-transactional-queue';
+  start(): Promise<void>;
+  ensureQueue(queue: string): Promise<void>;
+  send(
+    queue: string,
+    data: Readonly<Record<string, unknown>>,
+    policy: { retryLimit: number; retryDelay: number },
+    db: QueueSqlExecutor,
+  ): Promise<string>;
+  fetch(queue: string, db: QueueSqlExecutor): Promise<FetchedQueueJob | undefined>;
+  touch(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  complete(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  fail(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  cancel(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+}
+export interface ApiQueueDeliveryPort {
+  readonly capability: 'api-queue-delivery';
+  admit(
+    identity: RequestIdentity,
+    command: 'queries.accept' | 'processing.admit',
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
+  cancelRun(
+    identity: RequestIdentity,
+    runId: string,
+    expectedVersion: number,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  mutate(
+    identity: RequestIdentity,
+    action: 'heartbeat' | 'park' | 'complete' | 'fail' | 'processing.outcome',
+    attemptId: string,
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
 }
 export interface CoordinatorQueuePort {
   readonly capability: 'coordinator-queue';
