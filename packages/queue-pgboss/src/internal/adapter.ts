@@ -179,7 +179,9 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       },
       async stop() {
         if (!orphanWorkerStarted) return;
-        await boss.offWork(orphanQueueName);
+        // A stuck object-store request must not hold service shutdown. The subsequent
+        // boss.stop() fails any in-flight job so pg-boss can retry it elsewhere.
+        await boss.offWork(orphanQueueName, { wait: false });
         orphanWorkerStarted = false;
       },
     }),

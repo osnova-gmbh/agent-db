@@ -89,6 +89,31 @@ describe('pg-boss coordinator maintenance', () => {
       expect(state).toBe('completed');
       expect(calls).toBe(1);
       await maintenance.stop();
+
+      let signalStarted: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => {
+        signalStarted = resolve;
+      });
+      await maintenance.startOrphanCleanup(async () => {
+        signalStarted?.();
+        await new Promise<void>(() => undefined);
+      });
+      await sender.send(name, { kind: 'artifact_orphans' }, { retryLimit: 1 });
+      await Promise.race([
+        started,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('hanging maintenance job was not fetched')), 20_000),
+        ),
+      ]);
+      await Promise.race([
+        (async () => {
+          await maintenance.stop();
+          await adapters.stop();
+        })(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('maintenance shutdown waited for the handler')), 5_000),
+        ),
+      ]);
     } finally {
       await sender.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
       await adapters.stop().catch(() => undefined);
