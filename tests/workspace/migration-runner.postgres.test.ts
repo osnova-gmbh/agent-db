@@ -202,6 +202,7 @@ describe('core migration runner', () => {
         '000118__pgboss_publication_fence',
         '000119__pgboss_run_cancellation',
         '000122__claim_release_schema_head',
+        '000123__claim_release_readiness',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -220,10 +221,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=e602255f81c08de79120c82de7720f9b45da7201ee042d4570dba5bb762585b1',
+        'openapi=6decff17383957ee0abf4a3455a2ad4069803c45663ef01a8a0f0bf2e2b9780e',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000122__claim_release_schema_head',
+        'schema=000123__claim_release_readiness',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

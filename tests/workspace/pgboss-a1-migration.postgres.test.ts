@@ -5,10 +5,12 @@ import {
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   databaseHardenStatements,
+  evaluateComponentCompatibility,
   normalizeSecuritySnapshot,
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/index.ts';
 import {
   installQueueSchema,
   queueInstallPreludeStatements,
@@ -46,6 +48,12 @@ describe('queue delivery migration and role boundary', () => {
           'core.queue_claim_delivery(uuid,uuid,integer,text,bytea)','EXECUTE') AS "coreBridge",
         has_table_privilege('agentdb_owner','pgboss.job','SELECT') AS "ownerQueueRead"`);
       expect(rows[0]).toEqual({ directCore: false, coreBridge: true, ownerQueueRead: true });
+      const components = await admin.query(`SELECT component,version
+        FROM core.component_versions ORDER BY component`);
+      expect(evaluateComponentCompatibility(RELEASE_MANIFEST.components, components.rows))
+        .toEqual({ compatible: true, failures: [] });
+      const claimRelease = await admin.query('SELECT core.claim_release_compatibility() AS release');
+      expect(claimRelease.rows[0].release.schemaSurface).toBe(RELEASE_MANIFEST.components.schema);
       const snapshot = {
         roles: (await admin.query(SECURITY_SNAPSHOT_QUERIES.roles)).rows,
         memberships: (await admin.query(SECURITY_SNAPSHOT_QUERIES.memberships)).rows,

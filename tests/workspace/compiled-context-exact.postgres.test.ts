@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000122__claim_release_schema_head');
+    expect(row.rows[0]?.['version']).toBe('000123__claim_release_readiness');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

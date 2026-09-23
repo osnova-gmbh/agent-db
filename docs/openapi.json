@@ -14912,7 +14912,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000122__claim_release_schema_head"
+            "const": "000123__claim_release_readiness"
           },
           "queueSurface": {
             "type": "string",
@@ -19523,7 +19523,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000122__claim_release_schema_head"
+            "const": "000123__claim_release_readiness"
           },
           "api": {
             "type": "string",

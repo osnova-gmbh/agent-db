@@ -177,6 +177,7 @@ describe('production queue install and catalog audit', () => {
         '000118__pgboss_publication_fence',
         '000119__pgboss_run_cancellation',
         '000122__claim_release_schema_head',
+        '000123__claim_release_readiness',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

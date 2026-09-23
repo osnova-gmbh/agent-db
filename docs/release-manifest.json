@@ -105,15 +105,16 @@
       "000117__pgboss_legacy_scheduler_fence",
       "000118__pgboss_publication_fence",
       "000119__pgboss_run_cancellation",
-      "000122__claim_release_schema_head"
+      "000122__claim_release_schema_head",
+      "000123__claim_release_readiness"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000122__claim_release_schema_head",
+    "schema": "000123__claim_release_readiness",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "acd5d34fa7276dfedfcae7cb6aa6fc64f74b512c1cbdbe71f1221e0a534f6bc3",
+    "openapi": "6decff17383957ee0abf4a3455a2ad4069803c45663ef01a8a0f0bf2e2b9780e",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -172,7 +173,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "09e806fd7aa5cf00613ae6a797f2b21511e05a3b2a5b70c59500e03349b1453e",
-    "python": "6cb2f0ace9a1751d5c373d88e97e4ed2f85ef501122784ee959c6943e1a8044c"
+    "typescript": "e69236503fed4bd5bd77b4a06f934cbdd624f81bb4c8be1d5221761ee1d70148",
+    "python": "2d0b98d44aedb345cb4cf88c4775b4b76edb3279440ed8452f426ed296ac2840"
   }
 }
