@@ -105,14 +105,7 @@ describe('artifact finalize settlement and upload fencing', () => {
     );
     const replacement = await stack.post(
       '/v1/worker/claims',
-      {
-        dispatchId: (
-          await stack.ownerQuery(
-            `SELECT dispatch_id FROM core.work_attempts WHERE attempt_id = $1::uuid`,
-            [ctx.attemptId],
-          )
-        ).rows[0]?.['dispatch_id'],
-      },
+      {},
       stack.worker('worker-1', 'ws5-cl-replace'),
     );
     expect(replacement.status).toBe(201);

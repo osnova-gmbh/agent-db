@@ -45,13 +45,13 @@ describe.sequential('process restart recovery', () => {
         WHERE w.run_id = $1::uuid`,
       [runId],
     );
-    await stack.publishPending();
     const claimed = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: dispatch.rows[0]?.['dispatch_id'] },
+      {},
       stack.worker('worker-1', `m5-cl-${key}-${nonce}`),
     );
     expect(claimed.status, JSON.stringify(claimed.body)).toBe(201);
+    expect(claimed.body['dispatchId']).toBe(dispatch.rows[0]?.['dispatch_id']);
     const attemptId = String(claimed.body['attemptId']);
     const generation = Number(claimed.body['generation']);
     const attemptToken = String(claimed.body['token']);

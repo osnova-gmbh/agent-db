@@ -24,6 +24,7 @@ import {
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
+import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 import {
   installQueueSchema,
   queueInstallPreludeStatements,
@@ -91,6 +92,7 @@ export async function startQueryWaitStack(options: {
   workerAttempt: (attemptToken: string, key: string, subject?: string) => Record<string, string>;
   stop: () => Promise<void>;
   publishPending: () => Promise<number>;
+  admitFixtureDispatch: (dispatchId: string) => Promise<void>;
   reconcileQueue: () => Promise<number>;
   tenantCommand: (
     principalId: string,
@@ -103,6 +105,10 @@ export async function startQueryWaitStack(options: {
   restartPostgres: () => Promise<void>;
   applyRecoveryStartup: () => Promise<void>;
 }> {
+  // The worker claim endpoint fetches a pg-boss delivery. Test stacks that
+  // exercise worker flows must admit their jobs through the queue-backed unit
+  // of work, including suites written before queue ownership was introduced.
+  const queueBacked = options.queueBacked ?? true;
   const canary = `CANARY_${options.project}_do_not_print`;
   const paths = composePaths(repoRoot);
   const env = {
@@ -159,7 +165,7 @@ export async function startQueryWaitStack(options: {
     database: 'agentdb',
   });
   const transactionalQueue = adapters.createTransactionalApiQueue();
-  const actionQueue = options.queueBacked
+  const actionQueue = queueBacked
     ? createCoordinatorActionQueue(coordinatorPool, transactionalQueue)
     : undefined;
   const telemetry = options.telemetry ?? {
@@ -175,9 +181,9 @@ export async function startQueryWaitStack(options: {
   const server = createAdminHttpServer({
     unitOfWork: createApiRequestUnitOfWork(
       pool,
-      options.queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
+      queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
     ),
-    ...(options.queueBacked
+    ...(queueBacked
       ? {
           queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
           actionReview: createApiActionReview(queuePool, transactionalQueue),
@@ -253,7 +259,7 @@ export async function startQueryWaitStack(options: {
   const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>
     httpPutContent(base, path, body, headers);
   await seedPublication(post, ids);
-  if (options.queueBacked) {
+  if (queueBacked) {
     const principal = await post(
       '/v1/admin/principals/resolve',
       {
@@ -340,6 +346,56 @@ export async function startQueryWaitStack(options: {
     workerAttempt: (attemptToken, key, subject) =>
       attemptWorkerHeaders(String(attemptToken), key, subject),
     publishPending: () => coordinator.publishPending(),
+    async admitFixtureDispatch(dispatchId) {
+      // Several lineage tests create work directly with owner SQL. Give those
+      // fixtures the same queue binding that an API admission commits.
+      const owner = await inspect.connect();
+      let tenantId = '';
+      try {
+        await owner.query('SET ROLE agentdb_owner');
+        const selected = await owner.query(
+          'SELECT tenant_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+          [dispatchId],
+        );
+        tenantId = String(selected.rows[0]?.['tenant_id'] ?? '');
+      } finally {
+        owner.release();
+      }
+      if (!tenantId) throw new Error(`fixture dispatch ${dispatchId} is absent`);
+      const principalId = tenantId === ids.tenantA ? ids.ada : ids.bev;
+      await withQueueTransaction(
+        queuePool,
+        {
+          scope: 'tenant',
+          tenantId,
+          principalId,
+          requestId: randomUUID(),
+          correlationId: randomUUID(),
+        },
+        async ({ client, db }) => {
+          const row = await client.query<{
+            target: {
+              queueName: string;
+              businessKey: string;
+              jobId: string | null;
+              retryLimit: number;
+              retryDelay: number;
+            };
+          }>('SELECT core.queue_admission_target($1::uuid) AS target', [dispatchId]);
+          const target = row.rows[0]?.target;
+          if (!target) throw new Error(`fixture dispatch ${dispatchId} is unavailable`);
+          if (target.jobId) return;
+          await transactionalQueue.ensureQueue(target.queueName);
+          const jobId = await transactionalQueue.send(
+            target.queueName,
+            { dispatchId, businessKey: target.businessKey },
+            { retryLimit: target.retryLimit, retryDelay: target.retryDelay },
+            db,
+          );
+          await client.query('SELECT core.queue_bind_job($1::uuid,$2::uuid)', [dispatchId, jobId]);
+        },
+      );
+    },
     reconcileQueue: () => coordinator.reconcileQueue(),
     tenantCommand: (principalId, tenantId, name, input) =>
       createApiRequestUnitOfWork(pool).run(

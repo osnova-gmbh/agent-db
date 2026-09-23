@@ -29,15 +29,15 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
       'ws3-replay-idem',
       'claim-replay-input',
     );
-    await stack.publishPending();
     const dispatchId = String(query.body['dispatchId']);
     const headers = stack.worker('worker-1', 'ws3-replay-idem-claim');
-    const first = await stack.post('/v1/worker/claims', { dispatchId }, headers);
+    const first = await stack.post('/v1/worker/claims', {}, headers);
     expect(first.status).toBe(201);
+    expect(first.body['dispatchId']).toBe(dispatchId);
     const firstClaim = parseClaimResource(first.body);
     const before = await countAttempts(stack.ownerQuery);
 
-    const replay = await stack.post('/v1/worker/claims', { dispatchId }, headers);
+    const replay = await stack.post('/v1/worker/claims', {}, headers);
     expect(replay.status).toBe(201);
     const replayClaim = parseClaimResource(replay.body);
     expect(replayClaim.attemptId).toBe(firstClaim.attemptId);
@@ -69,29 +69,28 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
     expect(stored.rows[0]?.['response_body']?.['token']).toBeUndefined();
   });
 
-  it('rotates on same-worker redelivery with a new idempotency key', async () => {
+  it('does not reclaim an active delivery with a new idempotency key', async () => {
     const { query } = await acceptQueryWithFinalizedInput(
       stack,
       'ws3-replay-redelivery',
       'claim-redelivery-input',
     );
-    await stack.publishPending();
     const dispatchId = String(query.body['dispatchId']);
     const first = await stack.post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       stack.worker('worker-1', 'ws3-replay-redelivery-first'),
     );
     expect(first.status).toBe(201);
+    expect(first.body['dispatchId']).toBe(dispatchId);
+    const attemptsAfterFirst = await countAttempts(stack.ownerQuery);
     const second = await stack.post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       stack.worker('worker-1', 'ws3-replay-redelivery-second'),
     );
-    expect(second.status).toBe(201);
-    expect(second.body['attemptId']).toBe(first.body['attemptId']);
-    expect(second.body['generation']).toBe(first.body['generation']);
-    expect(second.body['token']).not.toBe(first.body['token']);
+    expect(second.status).toBe(204);
+    expect(await countAttempts(stack.ownerQuery)).toBe(attemptsAfterFirst);
   });
 
   it('serializes concurrent rotations so exactly one returned bearer remains current', async () => {
@@ -100,25 +99,17 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
       'ws3-replay-race',
       'claim-replay-race-input',
     );
-    await stack.publishPending();
     const dispatchId = String(query.body['dispatchId']);
     const first = await stack.post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       stack.worker('worker-1', 'ws3-replay-race-first'),
     );
+    expect(first.body['dispatchId']).toBe(dispatchId);
     const before = await countAttempts(stack.ownerQuery);
     const [left, right] = await Promise.all([
-      stack.post(
-        '/v1/worker/claims',
-        { dispatchId },
-        stack.worker('worker-1', 'ws3-replay-race-left'),
-      ),
-      stack.post(
-        '/v1/worker/claims',
-        { dispatchId },
-        stack.worker('worker-1', 'ws3-replay-race-right'),
-      ),
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws3-replay-race-first')),
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws3-replay-race-first')),
     ]);
     expect(left.status).toBe(201);
     expect(right.status).toBe(201);
@@ -168,19 +159,11 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
         triageInput.query.body['dispatchId'],
       ],
     );
-    await stack.publishPending();
     const triageHeaders = stack.worker('worker-1', 'ws3-replay-triage');
-    const triageFirst = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: triageInput.query.body['dispatchId'] },
-      triageHeaders,
-    );
-    const triageReplay = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: triageInput.query.body['dispatchId'] },
-      triageHeaders,
-    );
+    const triageFirst = await stack.post('/v1/worker/claims', {}, triageHeaders);
+    const triageReplay = await stack.post('/v1/worker/claims', {}, triageHeaders);
     expect(triageFirst.status).toBe(201);
+    expect(triageFirst.body['dispatchId']).toBe(triageInput.query.body['dispatchId']);
     expect(triageReplay.status).toBe(201);
     expect(parseClaimResource(triageReplay.body).parents).toEqual(
       parseClaimResource(triageFirst.body).parents,
@@ -208,18 +191,10 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
       'run-plus-task-input',
       { caseId, taskId },
     );
-    await stack.publishPending();
     const runTaskHeaders = stack.worker('worker-1', 'ws3-replay-run-task-claim');
-    const runTaskFirst = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: accepted.query.body['dispatchId'] },
-      runTaskHeaders,
-    );
-    const runTaskReplay = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: accepted.query.body['dispatchId'] },
-      runTaskHeaders,
-    );
+    const runTaskFirst = await stack.post('/v1/worker/claims', {}, runTaskHeaders);
+    const runTaskReplay = await stack.post('/v1/worker/claims', {}, runTaskHeaders);
+    expect(runTaskFirst.body['dispatchId']).toBe(accepted.query.body['dispatchId']);
     const firstResource = parseClaimResource(runTaskFirst.body);
     const replayResource = parseClaimResource(runTaskReplay.body);
     expect(replayResource.parents).toEqual(firstResource.parents);

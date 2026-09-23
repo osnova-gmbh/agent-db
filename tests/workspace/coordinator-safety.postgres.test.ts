@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
 import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
 import { dispatchPendingActions } from '../../services/coordinator/src/actions.ts';
 import {
@@ -43,9 +42,6 @@ describe('external actions and coordinator safety', () => {
   }, 120_000);
 
   it('unregistered provider fails closed without external effect', async () => {
-    const commands = createCoordinatorCommandPort({
-      query: (text, values) => stack.ownerQuery(text, values),
-    });
     const before = stack.provider.calls.length;
     const prepared = await stack.post(
       '/v1/actions',
@@ -59,7 +55,7 @@ describe('external actions and coordinator safety', () => {
       stack.ada('gate-f-missing'),
     );
     expect(prepared.status).toBe(201);
-    await dispatchPendingActions(commands, createProviderRegistry());
+    await dispatchPendingActions(stack.actionQueue, createProviderRegistry());
     expect(stack.provider.calls.length).toBe(before);
     const got = await stack.get(
       `/v1/actions/${String(prepared.body['actionId'])}`,

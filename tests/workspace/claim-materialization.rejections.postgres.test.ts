@@ -63,12 +63,11 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
       'stale-dispatch-input',
     );
     const dispatchId = String(query.body['dispatchId']);
-    await stack.publishPending();
     await obsoleteDispatch(stack.ownerQuery, dispatchId);
     const before = await countAttempts(stack.ownerQuery);
     const stale = await stack.post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       stack.worker('worker-1', 'ws3-cm-stale-second'),
     );
     expect([404, 409]).toContain(stale.status);
@@ -81,23 +80,15 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
       'ws3-cm-idem',
       'idempotency-input',
     );
-    await stack.publishPending();
     const headers = stack.worker('worker-1', 'ws3-cm-idem-key');
-    const first = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: query.body['dispatchId'] },
-      headers,
-    );
+    const first = await stack.post('/v1/worker/claims', {}, headers);
     expect(first.status).toBe(201);
+    expect(first.body['dispatchId']).toBe(query.body['dispatchId']);
     const resource = parseClaimResource(first.body);
     expect(resource.token).toMatch(/^[0-9a-f]{64}$/);
     expect(first.body['token']).toBe(resource.token);
     const before = await countAttempts(stack.ownerQuery);
-    const replay = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: query.body['dispatchId'] },
-      headers,
-    );
+    const replay = await stack.post('/v1/worker/claims', {}, headers);
     expect(replay.status).toBe(201);
     const replayResource = parseClaimResource(replay.body);
     expect(replayResource.attemptId).toBe(resource.attemptId);
@@ -115,19 +106,21 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
   it('issues distinct bearer secrets across separate claims', async () => {
     const firstQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-a', 'token-a-input');
     const secondQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-b', 'token-b-input');
-    await stack.publishPending();
     const first = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: firstQuery.query.body['dispatchId'] },
+      {},
       stack.worker('worker-1', 'ws3-cm-tok-a'),
     );
     const second = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: secondQuery.query.body['dispatchId'] },
+      {},
       stack.worker('worker-1', 'ws3-cm-tok-b'),
     );
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
+    expect([first.body['dispatchId'], second.body['dispatchId']].sort()).toEqual(
+      [firstQuery.query.body['dispatchId'], secondQuery.query.body['dispatchId']].sort(),
+    );
     const tokenA = String(first.body['token']);
     const tokenB = String(second.body['token']);
     expect(tokenA).toMatch(/^[0-9a-f]{64}$/);

@@ -25,7 +25,7 @@ local tunnel.
    attachment even if Gmail can no longer provide it. Register mailbox sources
    only after this drain; registration rejects a pending uploaded source.
 3. Stop the old coordinator and API admission traffic. Deploy the additive core and queue migrations
-   through `000141__retire_legacy_timer_claim`, keeping
+   through `000142__queue_recovery_fence`, keeping
    `queue_cutover_state.enabled=false`.
 4. Build the AgentDb packages, set `AGENTDB_CUTOVER_URL` in the operator shell,
    then run `node scripts/queue-cutover.mjs inventory`. Review all state counts,

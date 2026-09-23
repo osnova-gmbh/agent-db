@@ -53,7 +53,7 @@ describe('safe external actions', () => {
     expect(got.body['lifecycle']).toBe('succeeded');
   }, 120_000);
 
-  it('marks a timed-out possibly dispatched action as unknown', async () => {
+  it('requires reconciliation for a timed-out possibly dispatched action', async () => {
     stack.provider.nextDispatch.set('timeout:op-28', 'timeout');
     const prepared = await stack.post(
       '/v1/actions',
@@ -71,7 +71,7 @@ describe('safe external actions', () => {
       `/v1/actions/${String(prepared.body['actionId'])}`,
       stack.ada('m4-28-g'),
     );
-    expect(got.body['lifecycle']).toBe('unknown');
+    expect(got.body['lifecycle']).toBe('reconciliation_required');
   }, 120_000);
 
   it('blocks non-idempotent retry until reconciliation proves not_applied', async () => {
@@ -92,7 +92,7 @@ describe('safe external actions', () => {
       `/v1/actions/${String(prepared.body['actionId'])}`,
       stack.ada('m4-29-g'),
     );
-    expect(unknown.body['lifecycle']).toBe('unknown');
+    expect(unknown.body['lifecycle']).toBe('reconciliation_required');
     const replay = await stack.post(
       '/v1/actions',
       {
@@ -104,19 +104,15 @@ describe('safe external actions', () => {
       },
       stack.ada('m4-29-retry'),
     );
-    expect(replay.body['lifecycle']).toBe('unknown');
+    expect(replay.body['lifecycle']).toBe('reconciliation_required');
     expect(replay.body['actionId']).toBe(prepared.body['actionId']);
     await stack.dispatchPending();
     expect(
       (await stack.get(`/v1/actions/${String(prepared.body['actionId'])}`, stack.ada('m4-29-g2')))
         .body['lifecycle'],
-    ).toBe('unknown');
-    const req = await stack.post(
-      `/v1/actions/${String(prepared.body['actionId'])}/request-reconciliation`,
-      { expectedVersion: unknown.body['version'] },
-      stack.ada('m4-29-rec'),
-    );
-    expect(req.status).toBe(200);
+    ).toBe('reconciliation_required');
+    // Fetched dispatch marks uncertainty for reconciliation immediately.
+    // The legacy explicit transition applied only to the old unknown state.
     stack.provider.nextStatus.set('charge:op-29', 'not_applied');
     await stack.reconcilePending();
     const ready = await stack.get(
@@ -251,7 +247,7 @@ describe('safe external actions', () => {
     expect(JSON.stringify(stack.telemetry)).not.toMatch(/SEN-/);
   }, 120_000);
 
-  it('blocks case completion while a linked action is unknown', async () => {
+  it('blocks case completion while a linked action requires reconciliation', async () => {
     const caseId = await openCase('Uncertain', 'm4-case');
     stack.provider.nextDispatch.set('timeout:op-case', 'timeout');
     const action = await stack.post(
@@ -270,7 +266,7 @@ describe('safe external actions', () => {
     expect(
       (await stack.get(`/v1/actions/${String(action.body['actionId'])}`, stack.ada('m4-case-g')))
         .body['lifecycle'],
-    ).toBe('unknown');
+    ).toBe('reconciliation_required');
     const complete = await stack.post(
       `/v1/cases/${caseId}/complete`,
       { expectedVersion: 1 },

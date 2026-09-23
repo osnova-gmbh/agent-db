@@ -252,13 +252,13 @@ export async function claimWorkerRun(stack: ActionArtifactStack, key: string) {
       WHERE w.run_id = $1::uuid`,
     [query.body['runId']],
   );
-  await stack.publishPending();
   const claim = await stack.post(
     '/v1/worker/claims',
-    { dispatchId: dispatch.rows[0]?.['dispatch_id'] },
+    {},
     stack.worker('worker-1', `ws5-cl-${key}-${nonce}`),
   );
   expect(claim.status).toBe(201);
+  expect(claim.body['dispatchId']).toBe(dispatch.rows[0]?.['dispatch_id']);
   return {
     runId: String(query.body['runId']),
     attemptId: String(claim.body['attemptId']),
