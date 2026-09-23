@@ -1,7 +1,7 @@
 # AgentDb Build Specification
 
 **Status:** Active implementation specification
-**Version:** 2.3
+**Version:** 2.4
 **Execution model:** Direct development with normal CI
 **Replaces:** The Sprint 001 ticket graph as an execution plan
 
@@ -30,6 +30,13 @@ When code, old tickets, or older documents disagree with this specification:
 3. record a short decision in this document if the choice changes public
    behavior;
 4. do not create another planning system or ticket expansion.
+
+The accepted `cogit-library/docs/plans/pgboss-job-ownership.md` direction makes
+pg-boss the sole job queue. `docs/db/pgboss-job-ownership-contract.md` records
+the pinned package proof and the P0 contract. Its queue ownership rules
+supersede any older instruction here to publish through a separate outbox,
+claim an eligible core dispatch without a fetched pg-boss job, expire a core
+worker lease, compute a retry time, or create a replacement job on timeout.
 
 ### 1.1 Cogit integration scope (accepted)
 
@@ -334,12 +341,10 @@ The API does not:
 
 ### 6.3 Coordinator
 
-Publishes the outbox, creates queue jobs, releases due timers, expires stale
-attempts, reconciles queue state and uncertain actions, and performs bounded
-maintenance.
-
-Every coordinator batch is claimed with a lease and fencing generation. A stale
-coordinator cannot acknowledge work claimed by its replacement.
+Runs the designated pg-boss supervisor and scheduler, and handles concrete
+scheduled maintenance, action dispatch, and reconciliation jobs. Business
+checks and provider logic remain in the existing handlers. The coordinator
+does not independently decide job eligibility, retry timing, or worker expiry.
 
 ### 6.4 Queue adapter
 
@@ -399,7 +404,10 @@ The existing single service image may expose:
 - `agentdb verify`.
 
 API, coordinator, and migrator use separate credentials. The API and
-coordinator each use separate core and queue pools.
+coordinator retain separate core and queue pools for ordinary operations.
+Atomic core state plus queue enqueue/settlement uses **one** queue-role
+connection and narrow core SECURITY DEFINER command grants. Two pools cannot
+share a PostgreSQL transaction.
 
 Hosted shared, regulated dedicated, local shortcuts, schema judge, migration
 executor, and legacy cutover modes are deferred.
@@ -452,9 +460,16 @@ No runtime role may be a table owner, superuser, `BYPASSRLS`, all-data reader,
 or member of an owner role. `PUBLIC` receives no application table access and
 no execution on protected functions.
 
+The queue transaction roles may receive `USAGE` on `core` and `EXECUTE` on
+explicitly enumerated SECURITY DEFINER bridge commands needed to atomically
+admit or settle business work with pg-boss. They receive no direct DML on core
+tables. A pg-boss role must never rely on a second pool's transaction for the
+same atomic handoff.
+
 Pool workers have no database role or credentials. The API verifies the
-pool-worker credential, establishes a worker request context on
-`agentdb_api`, and invokes the narrow claim/attempt commands.
+pool-worker credential, establishes a worker request context on the transaction
+connection, and invokes the narrow claim/attempt commands. Queue-backed claim
+and follow-up transactions use `agentdb_queue_api` with the grants above.
 
 ### 9.3 Request context
 
@@ -748,9 +763,9 @@ the original.
 - Run: `accepted → queued`; `queued → running | cancelled`; `running ↔
 waiting`; `running | waiting → succeeded | failed | cancelled`.
   Cancellation cannot erase executions or uncertain actions.
-- Work: `ready → queued → claimed → parked | settled | dead`. Expired claims
-  return semantic work to `queued` with a replacement dispatch and higher
-  generation.
+- Work: `ready → queued → claimed → parked | settled | dead`. Queue expiry and
+  redelivery are pg-boss transitions; the core lifecycle is business/audit
+  state and never creates replacement work merely because its own clock ran out.
 - Attempt: `active → parked | succeeded | failed | expired | superseded`.
   Terminal attempts never reactivate.
 - Execution: `running → succeeded | failed | interrupted`. A production
@@ -1080,30 +1095,30 @@ Task settlement runs on work complete or fail when `work_items.task_id` is set
 
 ## 14. Queue and coordinator behavior
 
-- Queue job ID is deterministic from `queue_dispatch_id`.
-- Duplicate publication is harmless.
-- Fetching a job does not itself create canonical attempt state.
-- A fetched job may be quarantined, marked obsolete, or replaced without
-  creating an attempt. Replacement creates a new dispatch with
-  `supersedes_dispatch_id`; it never mutates the old dispatch identity.
-- Claim validates semantic dispatch before creating an attempt.
-- Stale or replaced attempts cannot heartbeat, write evidence, settle, or
-  trigger actions.
-- Heartbeat first revalidates domain attempt state, then touches transport.
-- Park commits checkpoint/wait state before transport completion and releases
-  the active lease.
-- Settle commits semantic result before transport completion.
-- Redelivery of parked or settled work returns an idempotent disposition.
-- Exhausted work becomes `dead`, creates attention, and retains inspectable
-  semantic state. Redrive creates a new work item generation; it never revives
-  the dead row (§10.11).
-- Missing or duplicate queue jobs reconcile from semantic dispatch state.
-- Wait continuation and projection rebuild run as fenced coordinator jobs
-  (§10.11).
-- A coordinator crash after outbox commit republishes safely.
-- A worker crash after claim allows expiry and a higher fencing generation.
-- No non-idempotent external effect is retried merely because queue delivery
-  repeated.
+- Every executable job is first enqueued in pg-boss. A worker claim fetches a
+  real job from a server-selected queue authorized for its pool and tenant.
+  The caller cannot choose another tenant's queue or job. Core dispatch rows
+  may remain as audit/projection data, but cannot independently grant work.
+- Persist the real pg-boss job ID separately from the stable business key.
+  Bind the attempt token to the fetched job and its delivery generation.
+  Validate the current pg-boss row and deadlines atomically before heartbeat,
+  evidence writes, action preparation, settlement, or cancellation. The exact
+  transaction/column contract is in `docs/db/pgboss-job-ownership-contract.md`.
+- Save business admission or a stage result and enqueue its pg-boss job or
+  successor in one short same-database transaction through the supported
+  pg-boss `{ db }` option. Never hold this transaction during external I/O.
+- pg-boss owns concurrency, heartbeat, expiration, retry limit, retry delay,
+  cancellation, and dead-letter handling. A total of three attempts maps to
+  `retryLimit: 2`. Exhausted delivery remains visible for business review.
+- Waiting and approval review save business state and complete the current
+  delivery. A later event creates one new job using a durable transition key.
+  Redelivery first checks the durable outcome. Queue completion alone never
+  proves an external financial effect.
+- The coordinator runs pg-boss supervision and schedules on its designated
+  instance. Maintenance, provider dispatch, uncertain-effect reconciliation,
+  and projection rebuild consume concrete pg-boss jobs. No independent core
+  timer, retry, expiry, replacement-dispatch, or queue-publication loop remains
+  active after cutover.
 
 ## 15. Safe external actions
 
