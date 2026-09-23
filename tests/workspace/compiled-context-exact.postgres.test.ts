@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000139__fetched_timer_delivery');
+    expect(row.rows[0]?.['version']).toBe('000140__cutover_attempt_budget');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

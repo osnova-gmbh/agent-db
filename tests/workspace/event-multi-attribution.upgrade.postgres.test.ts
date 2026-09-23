@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000139__fetched_timer_delivery';
+const SCHEMA_HEAD = '000140__cutover_attempt_budget';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

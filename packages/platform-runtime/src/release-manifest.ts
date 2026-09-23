@@ -129,10 +129,10 @@ export const RELEASE_MANIFEST = {
   },
   components: {
     product: '0.1.0',
-    schema: '000139__fetched_timer_delivery',
+    schema: '000140__cutover_attempt_budget',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ee40c3ef0c96b2fa8b3b19ad97ad523b8b1a71f4e07d9a30715513350c8d1115',
+    openapi: 'd7a351c76e87e9bd39a8393dbd59f0246529ec8a0c98e5585e43b69f39508247',
     sdk: '1/0.1.0',
   },
   api: {
@@ -191,7 +191,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '6ce062e1a009f158e53ad6677d8fc517faf952d35d607c73fdd73d648f680486',
-    python: 'c86a663794e4120596acdb6117ad474801da74764d5f19affe12ecb3d392a70b',
+    typescript: 'bbb38bf073a0b82520c6412583b53f3a16ed6d1a5b77a478ca79ea0158547a8d',
+    python: '2878523f1b84644767e06dfd974c2ef7425fdf0ab829c5289c0b7c96d9a10432',
   },
 } as const;

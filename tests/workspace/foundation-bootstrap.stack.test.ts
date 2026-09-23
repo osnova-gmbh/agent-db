@@ -203,6 +203,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000137__mailbox_release_readiness',
         '000138__mailbox_fenced_processing_admission',
         '000139__fetched_timer_delivery',
+        '000140__cutover_attempt_budget',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
