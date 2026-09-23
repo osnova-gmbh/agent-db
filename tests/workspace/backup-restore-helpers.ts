@@ -12,6 +12,8 @@ import {
   createApiQueueDelivery,
   createApiActionReview,
   createApiMailboxQueue,
+  createCoordinatorActionQueue,
+  createCoordinatorTimerQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import {
@@ -230,6 +232,8 @@ export async function startRestoredStack(options: {
   });
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(coordinatorPool),
+    actionQueue: createCoordinatorActionQueue(coordinatorPool, transactionalQueue),
+    timerQueue: createCoordinatorTimerQueue(coordinatorPool, transactionalQueue),
     queue: adapters.createCoordinatorQueue(),
     artifacts: {
       capability: 'coordinator-artifact-retention',
