@@ -919,7 +919,8 @@ BEGIN
     SELECT o.outbox_id
       FROM core.outbox_messages o
      WHERE o.destination = 'queue.publication'
-       AND EXISTS (SELECT 1 FROM core.queue_dispatches d WHERE d.dispatch_id = (o.payload->>'dispatchId')::uuid
+       AND EXISTS (SELECT 1 FROM core.queue_dispatches d WHERE d.tenant_id = o.tenant_id
+         AND d.dispatch_id = (o.payload->>'dispatchId')::uuid
          AND d.lifecycle IN ('pending','published') AND d.eligible_at <= core.now())
        AND (
          o.lifecycle = 'pending'

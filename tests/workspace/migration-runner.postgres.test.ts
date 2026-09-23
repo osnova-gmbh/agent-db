@@ -193,6 +193,9 @@ describe('core migration runner', () => {
         '000109__queue_projection',
         '000110__dead_work_redrive',
         '000111__worker_artifact_transfer',
+        '000112__worker_binary_artifacts',
+        '000113__durable_processing',
+        '000114__provider_dispatch_authority',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -211,10 +214,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=f202c975bb4af993fbad56680b6b6e3cbc3b9ff90cf0dc51bb8b3966828065b7',
+        'openapi=282bdd36b6f8cd4d13f39752e9d64734a9d18f67e07b15f60150e1ef0b1f8868',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000111__worker_artifact_transfer',
+        'schema=000114__provider_dispatch_authority',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

@@ -75,13 +75,15 @@ export async function getArtifactUpload(
     byteLength: string | number | null;
     lifecycle: string;
     expiresAt: Date | string;
+    expired: boolean;
   }>(
     client,
     `SELECT handle,
             encode(sha256, 'hex') AS sha256,
             byte_length AS "byteLength",
             lifecycle,
-            expires_at AS "expiresAt"
+            expires_at AS "expiresAt",
+            expires_at <= core.now() AS expired
        FROM core.artifact_uploads
       WHERE upload_id = $1::uuid`,
     [uploadId],

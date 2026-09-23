@@ -24,15 +24,19 @@ export async function dispatchPendingActions(
   providers: ProviderRegistry,
   telemetry?: TelemetryPort,
 ): Promise<number> {
-  const claimed = asRows(
-    await commands.execute({
-      name: 'coordinator.actions.claim',
-      // Authorities expire after five minutes; claim only when ready to call the provider.
-      input: { limit: 1 },
-      fence: 'dispatch',
-    }),
-  );
-  for (const row of claimed) {
+  let processed = 0;
+  for (let index = 0; index < 10; index += 1) {
+    const claimed = asRows(
+      await commands.execute({
+        name: 'coordinator.actions.claim',
+        // Authorities expire after five minutes; claim only when ready to call the provider.
+        input: { limit: 1 },
+        fence: 'dispatch',
+      }),
+    );
+    const row = claimed[0];
+    if (!row) break;
+    processed += 1;
     const request = requestFrom(row);
     let lifecycle = 'failed';
     const adapter = providers.resolve(request.provider);
@@ -71,7 +75,7 @@ export async function dispatchPendingActions(
       fence: 'dispatch',
     });
   }
-  return claimed.length;
+  return processed;
 }
 
 export async function reconcilePendingActions(
@@ -79,15 +83,19 @@ export async function reconcilePendingActions(
   providers: ProviderRegistry,
   telemetry?: TelemetryPort,
 ): Promise<number> {
-  const claimed = asRows(
-    await commands.execute({
-      name: 'coordinator.actions.claim_reconcile',
-      // Authorities expire after five minutes; claim only when ready to call the provider.
-      input: { limit: 1 },
-      fence: 'reconcile',
-    }),
-  );
-  for (const row of claimed) {
+  let processed = 0;
+  for (let index = 0; index < 10; index += 1) {
+    const claimed = asRows(
+      await commands.execute({
+        name: 'coordinator.actions.claim_reconcile',
+        // Authorities expire after five minutes; claim only when ready to call the provider.
+        input: { limit: 1 },
+        fence: 'reconcile',
+      }),
+    );
+    const row = claimed[0];
+    if (!row) break;
+    processed += 1;
     const request = requestFrom(row);
     let outcome: 'applied' | 'not_applied' | 'unknown' = 'unknown';
     const adapter = providers.resolve(request.provider);
@@ -115,5 +123,5 @@ export async function reconcilePendingActions(
       outcome,
     });
   }
-  return claimed.length;
+  return processed;
 }

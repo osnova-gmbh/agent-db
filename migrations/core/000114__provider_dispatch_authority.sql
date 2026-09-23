@@ -306,7 +306,7 @@ BEGIN
     UPDATE core.action_attempts SET lifecycle='failed',outcome='unknown',completed_at=clock_timestamp() WHERE tenant_id=v_row.tenant_id AND attempt_id=v_row.current_attempt_id;
     UPDATE core.actions SET lifecycle='unknown',version=version+1,updated_at=clock_timestamp() WHERE tenant_id=v_row.tenant_id AND action_id=v_row.action_id;
     DELETE FROM core.provider_resource_ownership WHERE resource_key=v_row.resource_key AND NOT quarantined;
-    PERFORM core.append_event(v_row.tenant_id,gen_random_uuid(),'action.unknown',jsonb_build_object('actionId',v_row.action_id,'attemptId',v_row.current_attempt_id),v_row.action_id,'subject',NULL,NULL,NULL,NULL);
+    PERFORM core.append_action_attributed_event(v_row.tenant_id,gen_random_uuid(),'action.unknown',jsonb_build_object('actionId',v_row.action_id,'attemptId',v_row.current_attempt_id),v_row.action_id,'[]'::jsonb,'internal',1,NULL,NULL,'action:expired:'||v_row.current_attempt_id::text,NULL);
   END LOOP;
 END; $$;
 ALTER FUNCTION core.expire_provider_dispatches() OWNER TO agentdb_owner;
@@ -362,12 +362,13 @@ BEGIN
       INSERT INTO core.provider_dispatch_authorities(tenant_id,attempt_id,token_hash,resource_key,expires_at) VALUES(v_action.tenant_id,v_attempt,sha256(convert_to(v_token,'UTF8')),v_resource,clock_timestamp()+interval '5 minutes');
       INSERT INTO core.provider_resource_ownership VALUES(v_resource,v_action.tenant_id,v_action.action_id,v_attempt,false);
     END IF;
-    PERFORM core.append_event(
+    PERFORM core.append_action_attributed_event(
       v_action.tenant_id, gen_random_uuid(), 'action.dispatching',
       jsonb_build_object(
         'actionId', v_action.action_id, 'attemptId', v_attempt, 'generation', v_generation
       ),
-      v_action.action_id, 'subject', NULL, NULL, NULL, NULL
+      v_action.action_id, '[]'::jsonb, 'internal', 1, NULL, NULL,
+      'action:dispatch:' || v_action.action_id::text || ':' || v_generation::text, NULL
     );
     UPDATE core.outbox_messages
        SET lifecycle = 'published', updated_at = core.now()

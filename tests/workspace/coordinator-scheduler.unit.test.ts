@@ -96,6 +96,7 @@ describe('bounded coordinator scheduler', () => {
       execute: maintenanceStub(async (command) => {
         if (command.name === 'coordinator.recovery.mode') return 'active';
         if (command.name === 'coordinator.actions.claim') {
+          if (recorded.length > 0) return [];
           return [
             {
               actionId: 'a1',

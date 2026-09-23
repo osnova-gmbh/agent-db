@@ -1,4 +1,10 @@
 import { createServer, type Server } from 'node:http';
+import type { CoordinatorCommandPort } from '@agentdb/application';
+import {
+  dispatchPendingActions,
+  reconcilePendingActions,
+} from '../../services/coordinator/src/actions.ts';
+import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHttpActionProviderAdapter } from '../../services/coordinator/src/http-provider.ts';
 
@@ -88,4 +94,51 @@ describe('fixed provider authority transport', () => {
       await expect(adapter.dispatch(request)).rejects.toThrow();
     expect(calls).toBe(3);
   });
+});
+
+describe('provider authority claim scheduling', () => {
+  for (const reconcile of [false, true]) {
+    it(`claims immediately before each ${reconcile ? 'reconciliation' : 'dispatch'} and caps the batch`, async () => {
+      const events: string[] = [];
+      let claims = 0;
+      const claimName = reconcile
+        ? 'coordinator.actions.claim_reconcile'
+        : 'coordinator.actions.claim';
+      const recordName = reconcile
+        ? 'coordinator.actions.record_reconcile'
+        : 'coordinator.actions.record';
+      const commands: CoordinatorCommandPort = {
+        capability: 'coordinator-command',
+        execute: async (command) => {
+          if (command.name === claimName) {
+            expect(command.input).toEqual({ limit: 1 });
+            events.push('claim');
+            claims += 1;
+            return [{ ...request, actionId: String(claims), generation: 1 }];
+          }
+          expect(command.name).toBe(recordName);
+          events.push('record');
+          return {};
+        },
+      };
+      const providers = createProviderRegistry({
+        test: {
+          dispatch: async () => {
+            events.push('provider');
+            return { status: 'succeeded' };
+          },
+          lookupStatus: async () => {
+            events.push('provider');
+            return 'applied';
+          },
+        },
+      });
+      expect(
+        await (reconcile ? reconcilePendingActions : dispatchPendingActions)(commands, providers),
+      ).toBe(10);
+      expect(events).toEqual(
+        Array.from({ length: 10 }, () => ['claim', 'provider', 'record']).flat(),
+      );
+    });
+  }
 });

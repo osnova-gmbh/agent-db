@@ -1,3 +1,4 @@
+import './existing-postgres.setup.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,7 +14,7 @@ import { composePaths, composeQuery, composeReset, composeUp } from '../../scrip
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
-const port = 55488;
+const port = process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55488;
 const CANARY = 'CANARY_scheduler_security_do_not_print';
 const env = {
   ...process.env,
@@ -166,6 +167,53 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     return { workspaceId, caseId, taskId, workItemId };
   }
 
+  async function seedQueuePublication(
+    tenantId: string,
+    options: {
+      leaseSeconds?: number;
+      generation?: number;
+      eligibleAfterSeconds?: number;
+      dispatchLifecycle?: 'pending' | 'obsolete';
+    } = {},
+  ) {
+    const { workItemId } = await seedTaskWorkItem(tenantId);
+    const dispatchId = randomUUID();
+    const outboxId = randomUUID();
+    await ownerQuery(
+      `INSERT INTO core.queue_dispatches (
+         tenant_id, dispatch_id, work_item_id, queue_name, job_id, generation, lifecycle, eligible_at
+       ) VALUES ($1::uuid, $2::uuid, $3::uuid, 'agentdb.work', core.queue_job_id($2::uuid), 1,
+         $4, clock_timestamp() + make_interval(secs => $5::integer))`,
+      [
+        tenantId,
+        dispatchId,
+        workItemId,
+        options.dispatchLifecycle ?? 'pending',
+        options.eligibleAfterSeconds ?? 0,
+      ],
+    );
+    await ownerQuery(
+      `INSERT INTO core.outbox_messages (
+         tenant_id, outbox_id, destination, payload, lifecycle, generation, lease_expires_at, claimed_by
+       ) VALUES ($1::uuid, $2::uuid, 'queue.publication',
+         jsonb_build_object('kind', 'queue.publication', 'dispatchId', $3::uuid,
+           'jobId', core.queue_job_id($3::uuid), 'queueName', 'agentdb.work', 'workItemId', $4::uuid),
+         $5, $6, CASE WHEN $7::integer IS NULL THEN NULL
+           ELSE clock_timestamp() + make_interval(secs => $7::integer) END, $8)`,
+      [
+        tenantId,
+        outboxId,
+        dispatchId,
+        workItemId,
+        options.leaseSeconds === undefined ? 'pending' : 'publishing',
+        options.generation ?? 1,
+        options.leaseSeconds ?? null,
+        options.leaseSeconds === undefined ? null : 'old-coordinator',
+      ],
+    );
+    return { outboxId, dispatchId };
+  }
+
   beforeAll(async () => {
     await composeReset({ paths, env }).catch(() => undefined);
     await composeUp({ paths, env });
@@ -262,27 +310,17 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
 
   it('claims only caller-owned outbox rows and reclaims expired publishing leases', async () => {
     const tenantId = await insertTenant('outbox-tenant-a');
-    const pendingIds = [randomUUID(), randomUUID()];
-    for (const outboxId of pendingIds) {
-      await ownerQuery(
-        `INSERT INTO core.outbox_messages (tenant_id, outbox_id, destination, payload, lifecycle, generation)
-         VALUES ($1::uuid, $2::uuid, 'queue.publication', '{"jobId":"j"}'::jsonb, 'pending', 1)`,
-        [tenantId, outboxId],
-      );
-    }
-    const expiredId = randomUUID();
+    const pending = [await seedQueuePublication(tenantId), await seedQueuePublication(tenantId)];
+    const expired = await seedQueuePublication(tenantId, { leaseSeconds: -60, generation: 2 });
+    const live = await seedQueuePublication(tenantId, { leaseSeconds: 300, generation: 3 });
+    const delayed = await seedQueuePublication(tenantId, { eligibleAfterSeconds: 300 });
+    const obsolete = await seedQueuePublication(tenantId, { dispatchLifecycle: 'obsolete' });
+    const foreignTenantId = await insertTenant('outbox-tenant-b');
+    const mismatched = await seedQueuePublication(foreignTenantId);
     await ownerQuery(
-      `INSERT INTO core.outbox_messages (
-         tenant_id, outbox_id, destination, payload, lifecycle, generation, lease_expires_at, claimed_by
-       ) VALUES ($1::uuid, $2::uuid, 'queue.publication', '{"jobId":"expired"}'::jsonb, 'publishing', 2, now() - interval '1 minute', 'stale-coordinator')`,
-      [tenantId, expiredId],
-    );
-    const liveId = randomUUID();
-    await ownerQuery(
-      `INSERT INTO core.outbox_messages (
-         tenant_id, outbox_id, destination, payload, lifecycle, generation, lease_expires_at, claimed_by
-       ) VALUES ($1::uuid, $2::uuid, 'queue.publication', '{"jobId":"live"}'::jsonb, 'publishing', 3, now() + interval '5 minutes', 'other-coordinator')`,
-      [tenantId, liveId],
+      `UPDATE core.outbox_messages SET payload = jsonb_set(payload, '{dispatchId}', to_jsonb($2::text))
+        WHERE outbox_id = $1::uuid`,
+      [mismatched.outboxId, live.dispatchId],
     );
     const tokenA = hashToken(randomBytes(32));
     const tokenB = hashToken(randomBytes(32));
@@ -307,8 +345,28 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     expect(idsA.length).toBeGreaterThan(0);
     expect(idsB.length).toBeGreaterThan(0);
     expect(idsA.some((id) => idsB.includes(id))).toBe(false);
-    expect([...idsA, ...idsB]).toContain(expiredId);
-    expect([...idsA, ...idsB]).not.toContain(liveId);
+    expect([...idsA, ...idsB].sort()).toEqual(
+      [...pending.map((row) => row.outboxId), expired.outboxId].sort(),
+    );
+    for (const row of [live, delayed, obsolete, mismatched]) {
+      expect([...idsA, ...idsB]).not.toContain(row.outboxId);
+    }
+    const leases = await ownerQuery<{
+      outbox_id: string;
+      claimed_by: string;
+      claim_token_hash: Buffer;
+      generation: number;
+    }>(
+      `SELECT outbox_id, claimed_by, claim_token_hash, generation FROM core.outbox_messages
+        WHERE outbox_id = ANY($1::uuid[])`,
+      [[...idsA, ...idsB]],
+    );
+    for (const lease of leases.rows) {
+      const ownedByA = idsA.includes(lease.outbox_id);
+      expect(lease.claimed_by).toBe(ownedByA ? 'coord-a' : 'coord-b');
+      expect(lease.claim_token_hash).toEqual(ownedByA ? tokenA : tokenB);
+      expect(lease.generation).toBe(lease.outbox_id === expired.outboxId ? 3 : 2);
+    }
   });
 
   it('does not overwrite a satisfied wait during due timer processing', async () => {

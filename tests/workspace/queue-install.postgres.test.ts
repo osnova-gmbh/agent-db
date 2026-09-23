@@ -168,6 +168,9 @@ describe('production queue install and catalog audit', () => {
         '000109__queue_projection',
         '000110__dead_work_redrive',
         '000111__worker_artifact_transfer',
+        '000112__worker_binary_artifacts',
+        '000113__durable_processing',
+        '000114__provider_dispatch_authority',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
