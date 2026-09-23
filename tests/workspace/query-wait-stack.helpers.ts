@@ -18,6 +18,7 @@ import {
 import {
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
+  createApiActionReview,
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
@@ -45,6 +46,7 @@ import {
   tenantHeaders,
   workerHeaders,
   attemptWorkerHeaders,
+  platformHeaders,
 } from './publication-stack.helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
 
@@ -81,6 +83,7 @@ export async function startQueryWaitStack(options: {
   actionQueue?: ReturnType<typeof createCoordinatorActionQueue>;
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
+  approver: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
   workerAttempt: (attemptToken: string, key: string, subject?: string) => Record<string, string>;
   stop: () => Promise<void>;
@@ -126,9 +129,12 @@ export async function startQueryWaitStack(options: {
     max: 8,
   });
   const queuePool = new pg.Pool({
-    host: '127.0.0.1', port: options.port,
-    user: 'agentdb_queue_api', password: canary,
-    database: 'agentdb', max: 8,
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_queue_api',
+    password: canary,
+    database: 'agentdb',
+    max: 8,
   });
   const inspect = new pg.Pool({
     host: '127.0.0.1',
@@ -151,7 +157,8 @@ export async function startQueryWaitStack(options: {
   });
   const transactionalQueue = adapters.createTransactionalApiQueue();
   const actionQueue = options.queueBacked
-    ? createCoordinatorActionQueue(coordinatorPool, transactionalQueue) : undefined;
+    ? createCoordinatorActionQueue(coordinatorPool, transactionalQueue)
+    : undefined;
   const telemetry = options.telemetry ?? {
     capability: 'redacted-telemetry',
     record: () => undefined,
@@ -163,10 +170,15 @@ export async function startQueryWaitStack(options: {
       : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
   const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
   const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(pool,
-      options.queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {}),
+    unitOfWork: createApiRequestUnitOfWork(
+      pool,
+      options.queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
+    ),
     ...(options.queueBacked
-      ? { queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue) }
+      ? {
+          queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
+          actionReview: createApiActionReview(queuePool, transactionalQueue),
+        }
       : {}),
     auth: createIntegrationTestAuthPorts(pool),
     port: options.adminPort,
@@ -237,6 +249,42 @@ export async function startQueryWaitStack(options: {
   const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>
     httpPutContent(base, path, body, headers);
   await seedPublication(post, ids);
+  if (options.queueBacked) {
+    const principal = await post(
+      '/v1/admin/principals/resolve',
+      {
+        issuer: 'https://idp.example',
+        subject: 'a2-approver',
+        kind: 'service',
+        displayName: 'Separate action approver',
+      },
+      platformHeaders(`query-wait-approver-${randomUUID()}`),
+    );
+    if (principal.status !== 200) throw new Error('approver principal setup failed');
+    ids.approver = String(principal.body['principalId']);
+    const membership = await post(
+      '/v1/admin/memberships',
+      {
+        tenantId: ids.tenantA,
+        principalId: ids.approver,
+        role: 'member',
+      },
+      platformHeaders(`query-wait-approver-member-${randomUUID()}`),
+    );
+    if (membership.status !== 201) throw new Error('approver membership setup failed');
+    const client = await inspect.connect();
+    try {
+      await client.query('SET ROLE agentdb_owner');
+      await client.query(
+        `INSERT INTO core.capability_grants
+        (tenant_id,grant_id,principal_id,capability,scope)
+        VALUES($1,gen_random_uuid(),$2,'action.approve','{}'::jsonb)`,
+        [ids.tenantA, ids.approver],
+      );
+    } finally {
+      client.release();
+    }
+  }
   return {
     ids,
     ...(actionQueue ? { actionQueue } : {}),
@@ -245,6 +293,7 @@ export async function startQueryWaitStack(options: {
     putContent,
     ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
     bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
+    approver: (key) => tenantHeaders('https://idp.example', 'a2-approver', ids.tenantA, key),
     worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
     workerAttempt: (attemptToken, key, subject) =>
       attemptWorkerHeaders(String(attemptToken), key, subject),
