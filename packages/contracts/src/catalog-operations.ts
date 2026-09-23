@@ -65,6 +65,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/actions","operationId":"prepareAction","response":"ActionResource","status":201,"auth":"client","request":"PrepareActionRequest"},
   {"method":"GET","path":"/v1/actions/{actionId}","operationId":"getAction","response":"ActionResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/actions/{actionId}/approve","operationId":"approveAction","response":"ActionResource","status":200,"auth":"client","request":"ExpectedVersionRequest"},
+  {"method":"POST","path":"/v1/action-reviews/claims","operationId":"claimActionReview","response":"ActionReviewClaimResource","status":201,"emptyStatus":204,"auth":"client","request":"ActionReviewClaimRequest"},
+  {"method":"POST","path":"/v1/action-reviews/{jobId}/decision","operationId":"decideActionReview","response":"ActionResource","status":200,"auth":"client","request":"ActionReviewDecisionRequest"},
   {"method":"POST","path":"/v1/actions/{actionId}/reject","operationId":"rejectAction","response":"ActionResource","status":200,"auth":"client","request":"ExpectedVersionRequest"},
   {"method":"POST","path":"/v1/actions/{actionId}/cancel","operationId":"cancelAction","response":"ActionResource","status":200,"auth":"client","request":"ExpectedVersionRequest"},
   {"method":"POST","path":"/v1/actions/{actionId}/request-reconciliation","operationId":"requestActionReconciliation","response":"ActionResource","status":200,"auth":"client","request":"ExpectedVersionRequest"},

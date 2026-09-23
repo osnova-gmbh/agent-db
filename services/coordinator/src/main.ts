@@ -95,6 +95,9 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       return claimed.length;
     },
     async start() {
+      if (options.maintenance && !options.actionQueue) {
+        throw new Error('pg-boss action queue is required for production coordinator');
+      }
       scheduler = createBoundedScheduler({
         commands: options.commands,
         ...(options.actionQueue ? { actionQueue: options.actionQueue } : {}),

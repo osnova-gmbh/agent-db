@@ -6,6 +6,20 @@ CREATE OR REPLACE FUNCTION core.cmd_transition_action(
 DECLARE v_tenant uuid:=core.current_tenant_id(); v_actor uuid:=core.current_principal_id();
   v_action core.actions%ROWTYPE; v_replay jsonb; v_result jsonb;
 BEGIN
+  IF p_lifecycle IN ('approved','rejected') THEN
+    PERFORM core.require_scope('tenant');
+    IF NOT EXISTS(SELECT 1 FROM core.principals p
+      JOIN core.memberships m ON m.principal_id=p.principal_id
+        AND m.tenant_id=v_tenant
+      JOIN core.capability_grants g ON g.principal_id=p.principal_id
+        AND g.tenant_id=v_tenant
+      WHERE p.principal_id=v_actor AND p.status='active'
+        AND m.revoked_at IS NULL AND m.valid_from<=core.now()
+        AND (m.valid_until IS NULL OR m.valid_until>core.now())
+        AND g.revoked_at IS NULL AND g.capability='action.approve') THEN
+      PERFORM core.fail_closed('permission_denied','action approver');
+    END IF;
+  END IF;
   IF p_lifecycle='reconciliation_required' THEN
     PERFORM core.require_scope('tenant');
     SELECT * INTO v_action FROM core.actions

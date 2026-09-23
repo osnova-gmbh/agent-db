@@ -307,6 +307,18 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
     },
     ['actionId', 'lifecycle', 'version'],
   ),
+  ActionReviewClaimRequest: strictRequestOptional({}),
+  ActionReviewClaimResource: responseObject({
+    tenantId: AGENTDB_ID,
+    actionId: AGENTDB_ID,
+    transitionVersion: VERSION_INT,
+    jobId: AGENTDB_ID,
+    deliveryGeneration: NON_NEGATIVE_INT,
+  }, ['tenantId', 'actionId', 'transitionVersion', 'jobId', 'deliveryGeneration']),
+  ActionReviewDecisionRequest: strictRequest({
+    deliveryGeneration: NON_NEGATIVE_INT,
+    decision: { type: 'string', enum: ['approve', 'reject', 'ignore'] },
+  }, ['deliveryGeneration', 'decision']),
   RecoveryResource: responseObject(
     {
       mode: { type: 'string', enum: ['active', 'freeze'] },

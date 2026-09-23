@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomUUID } from 'node:crypto';
 import type {
   ApiArtifactTransferPort,
+  ApiActionReviewPort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
@@ -30,6 +31,7 @@ import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
+import { dispatchActionReviewHttp } from './action-review-routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
 import { handleArtifactUploadFinalize } from './artifact-finalize.js';
@@ -158,6 +160,7 @@ export function parseListQuery(url: URL): {
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
+  actionReview?: ApiActionReviewPort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -291,6 +294,16 @@ export function createAdminHttpServer(options: {
           response.writeHead(204);
           response.end();
         } else sendJson(response, queued.status, queued.body);
+        return;
+      }
+      const reviewed = await dispatchActionReviewHttp(
+        method, path, identity, idempotencyKey, body, options.actionReview,
+      );
+      if (reviewed) {
+        if (reviewed.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, reviewed.status, reviewed.body);
         return;
       }
       if (

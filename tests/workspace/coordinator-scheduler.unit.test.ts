@@ -39,6 +39,16 @@ describe('bounded coordinator scheduler', () => {
     ]);
   });
 
+  it('refuses production startup without a fetched action queue', async () => {
+    const coordinator = createCoordinator({
+      maintenance: { capability: 'coordinator-maintenance-queue',
+        startOrphanCleanup: async () => undefined, stop: async () => undefined },
+    } as unknown as Parameters<typeof createCoordinator>[0]);
+    await expect(coordinator.start()).rejects.toThrow(
+      'pg-boss action queue is required for production coordinator',
+    );
+  });
+
   it('skips dispatch families while recovery freeze applies', async () => {
     const commands = {
       capability: 'coordinator-command' as const,

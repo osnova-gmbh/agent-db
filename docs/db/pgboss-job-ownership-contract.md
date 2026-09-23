@@ -260,3 +260,36 @@ Build a local wheel with `uv build --wheel --out-dir dist/python-canonical
 clients/python-canonical` and pin its SHA-256. `PoolWorkerApi.claim_work`
 returns `ClaimResource` with `delivery: QueueDeliveryClaim | None`; the
 interim `clients/python/agentdb/generated.py` is a separate client.
+
+## A2 tenant action review delivery
+
+An approver uses a separate tenant client credential whose active principal has
+an active tenant membership and the `action.approve` capability. An
+`action.execute` grant alone cannot claim or decide reviews. The API derives
+`agentdb.action.review.<authenticated tenantId>`; callers cannot select a
+tenant, action, queue, or job at claim time.
+
+`POST /v1/action-reviews/claims` takes `{}` and an `Idempotency-Key`. It returns
+HTTP `201` with `{tenantId, actionId, transitionVersion, jobId,
+deliveryGeneration}`, or `204` when the tenant queue is empty. Repeating the
+same key while the fetched delivery is live recovers that exact claim. The
+server locks the bound intent and actual pg-boss row before returning it.
+
+`POST /v1/action-reviews/{jobId}/decision` takes
+`{deliveryGeneration, decision}` where decision is `approve`, `reject`, or
+`ignore`, plus a new `Idempotency-Key` and the same approver credential. The
+caller must own the fetched generation. The action transition, dispatch
+successor if approved, and pg-boss acknowledgement commit in one database
+transaction. `ignore` records visible `review_required` attention and
+acknowledges the review job; it does not consume repeated queue retries while
+waiting for a human. An exact-key retry after a lost decision response returns
+the committed ActionResource. An expired or redelivered generation returns
+`409`; a revoked approver grant returns `403`, including on receipt replay.
+Approved, rejected, or cancelled actions reached through existing authorized
+routes cancel their now obsolete review job in the same transaction. Review
+redelivery that exhausts the queue budget records `review_required` rather
+than leaving a pending approval with a failed invisible queue row.
+Review v1 has no heartbeat or explicit fail endpoint. A transient read error
+leaves the delivery unacknowledged; its 900-second pg-boss deadline causes
+bounded redelivery. The approver must finish each one-action policy check
+inside that deadline and use a new claim key for the next poll.

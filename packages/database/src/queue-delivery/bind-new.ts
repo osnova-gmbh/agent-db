@@ -24,6 +24,10 @@ interface NewAction extends Record<string, unknown> {
   retryLimit: number;
   retryDelay: number;
 }
+interface CancelReview extends Record<string, unknown> {
+  jobId: string;
+  queueName: string;
+}
 
 /** Invoke only after a core command tagged its new dispatches in this transaction. */
 export async function bindNewQueueDispatches(
@@ -86,6 +90,25 @@ export async function bindNewQueueDispatches(
       tenantId, actionId, kind, transitionVersion, jobId,
     ]);
     bound += 1;
+  }
+  if (role === 'agentdb_queue_api') {
+    const cancellations = await queryOne<{ targets: CancelReview[] }>(client,
+      'SELECT core.queue_action_review_cancellations() AS targets');
+    for (const target of cancellations?.targets ?? []) {
+      const jobId = field(target, 'jobId');
+      const queueName = field(target, 'queueName');
+      const job = await queryOne<{ state: string }>(client,
+        'SELECT state FROM pgboss.job WHERE id=$1::uuid AND name=$2 FOR UPDATE',
+        [jobId, queueName]);
+      if (!job) throw new CommandError('not_found', 'review cancellation job');
+      if (job.state === 'created' || job.state === 'active' || job.state === 'retry') {
+        if (await queue.cancel(queueName, jobId, db) !== 1) {
+          throw new CommandError('stale_attempt', 'review cancellation');
+        }
+      }
+      await client.query('SELECT core.queue_finish_action_review_cancellation($1::uuid)',
+        [jobId]);
+    }
   }
   return bound;
 }

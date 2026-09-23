@@ -19,6 +19,7 @@ export type {
 export type { AgentDbError, AgentDbId, RequestIdentity, RequestScope } from '@agentdb/contracts';
 export type {
   ApiArtifactTransferPort,
+  ApiActionReviewPort,
   ApiCoreCommandPort,
   ApiCoreQueryPort,
   ApiQueueDeliveryPort,

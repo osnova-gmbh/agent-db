@@ -59,6 +59,17 @@ export interface ApiQueueDeliveryPort {
     idempotencyKey: string,
   ): Promise<unknown>;
 }
+export interface ApiActionReviewPort {
+  readonly capability: 'api-action-review';
+  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
+  decide(
+    identity: RequestIdentity,
+    jobId: string,
+    deliveryGeneration: number,
+    decision: 'approve' | 'reject' | 'ignore',
+    idempotencyKey: string,
+  ): Promise<unknown>;
+}
 export interface CoordinatorQueuePort {
   readonly capability: 'coordinator-queue';
   start(): Promise<void>;

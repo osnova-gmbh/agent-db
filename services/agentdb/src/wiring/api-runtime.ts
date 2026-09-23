@@ -6,6 +6,7 @@ import {
 import {
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
+  createApiActionReview,
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
   createProviderDispatchCredentialVerifier,
@@ -135,6 +136,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
           queue,
         }),
         queueDelivery: createApiQueueDelivery(pools.queue as Pool, queue),
+        actionReview: createApiActionReview(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),
         telemetry: telemetryRuntime.telemetry,
         auth,

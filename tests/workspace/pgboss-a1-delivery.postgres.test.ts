@@ -17,6 +17,7 @@ import {
 } from '../../packages/artifact-store/src/index.ts';
 import {
   createApiQueueDelivery,
+  createApiActionReview,
   createApiRequestUnitOfWork,
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
@@ -109,6 +110,7 @@ describe('pg-boss API delivery boundary', () => {
     server = createAdminHttpServer({
       unitOfWork: createApiRequestUnitOfWork(corePool, { fenceQueueAttempts: true, queue }),
       queueDelivery: createApiQueueDelivery(queuePool, queue),
+      actionReview: createApiActionReview(queuePool, queue),
       auth: createIntegrationTestAuthPorts(corePool),
       artifacts: createApiTransfer(createLocalArtifactStore(artifactsDir)),
       port: 0,
@@ -133,6 +135,13 @@ describe('pg-boss API delivery boundary', () => {
     await admin?.end().catch(() => undefined);
     if (ctx) await closeProofContext(ctx);
     if (artifactsDir) await rm(artifactsDir, { recursive: true, force: true });
+  }, 120_000);
+
+  it('treats a not-yet-created action queue as an empty poll', async () => {
+    const actionQueue = createCoordinatorActionQueue(coordinatorPool,
+      adapters.createTransactionalApiQueue());
+    expect(await actionQueue.claim('dispatch')).toBeUndefined();
+    expect(await actionQueue.claim('reconcile')).toBeUndefined();
   }, 120_000);
 
   it('requires a real admitted job and gives it to one worker', async () => {
@@ -833,6 +842,12 @@ describe('pg-boss API delivery boundary', () => {
       [ids.tenantB, actionId])).rows[0].lifecycle).toBe('succeeded');
     expect((await admin.query('SELECT state FROM core.processing_items WHERE processing_id=$1',
       [processingB.body['processingId']])).rows[0].state).toBe('paused');
+    const readback = await peerAction.claim('reconcile');
+    expect(readback?.actionId).toBe(actionId);
+    expect(readback?.tenantId).toBe(ids.tenantA);
+    await peerAction.settle(readback!, 'reconcile', 'applied');
+    expect((await admin.query('SELECT state FROM core.processing_items WHERE processing_id=$1',
+      [processingB.body['processingId']])).rows[0].state).toBe('paused');
   }, 120_000);
 
   it('surfaces exhausted action deferral for tenant-admin review and replays resolution', async () => {
@@ -895,11 +910,134 @@ describe('pg-boss API delivery boundary', () => {
       expect((await admin.query(`SELECT count(*)::int AS n FROM core.action_queue_jobs
         WHERE tenant_id=$1 AND action_id=$2 AND kind='reconcile'`,
       [ids.tenantA, actionId])).rows[0].n).toBe(1);
+      const actionQueue = createCoordinatorActionQueue(coordinatorPool,
+        adapters.createTransactionalApiQueue());
+      const readback = await actionQueue.claim('reconcile');
+      expect(readback?.actionId).toBe(actionId);
+      await actionQueue.settle(readback!, 'reconcile', 'applied');
     } finally {
       await admin.query(`UPDATE core.memberships SET role_name='member'
         WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL`,
       [ids.tenantA, ids.ada]);
     }
+  }, 120_000);
+
+  it('delivers one tenant-scoped review to a separate approver and replays its decision', async () => {
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.execute','{}'::jsonb)
+      ON CONFLICT DO NOTHING`, [ids.tenantA, ids.ada]);
+    const principal = await post('/v1/admin/principals/resolve', {
+      issuer: 'https://idp.example', subject: 'a2-approver', kind: 'service',
+      displayName: 'A2 Approver',
+    }, platformHeaders(`a2-approver-principal-${randomUUID()}`));
+    expect(principal.status, JSON.stringify(principal.body)).toBe(200);
+    const approverId = String(principal.body['principalId']);
+    const membership = await post('/v1/admin/memberships', {
+      tenantId: ids.tenantA, principalId: approverId, role: 'member',
+    }, platformHeaders(`a2-approver-member-${randomUUID()}`));
+    expect(membership.status, JSON.stringify(membership.body)).toBe(201);
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.approve','{}'::jsonb)`,
+    [ids.tenantA, approverId]);
+    const approver = (key: string) =>
+      tenantHeaders('https://idp.example', 'a2-approver', ids.tenantA, key);
+    const commands = createCoordinatorCommandPort(coordinatorPool);
+    await commands.execute({ name: 'coordinator.providers.operation',
+      input: { provider: 'test', operation: 'a2-approve', idempotent: true,
+        hasStatusLookup: true, requiresApproval: true, riskClass: 'low' },
+      fence: 'action' });
+    const created = await post('/v1/actions', {
+      provider: 'test', credentialAccount: 'review-only', operation: 'a2-approve',
+      idempotencyKey: `a2-review-${randomUUID()}`, inputSha256: SHA,
+    }, ada(`a2-review-create-${randomUUID()}`));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body['lifecycle']).toBe('awaiting_approval');
+    const claimPath = '/v1/action-reviews/claims';
+    expect((await post(claimPath, {}, ada(`a2-executor-${randomUUID()}`))).status).toBe(403);
+    expect((await post(claimPath, {}, bev(`a2-foreign-${randomUUID()}`))).status).toBe(403);
+    const claimHeaders = approver(`a2-review-claim-${randomUUID()}`);
+    const first = await post(claimPath, {}, claimHeaders);
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(first.body).toMatchObject({ tenantId: ids.tenantA,
+      actionId: created.body['actionId'], transitionVersion: created.body['version'],
+      deliveryGeneration: 0 });
+    expect(await post(claimPath, {}, claimHeaders)).toEqual(first);
+    const jobId = String(first.body['jobId']);
+    const decisionPath = `/v1/action-reviews/${jobId}/decision`;
+    const body = { deliveryGeneration: 0, decision: 'approve' };
+    const denied = await post(decisionPath, body, ada(`a2-executor-decision-${randomUUID()}`));
+    expect(denied.status).toBe(403);
+    const decideHeaders = approver(`a2-review-decision-${randomUUID()}`);
+    const decided = await post(decisionPath, body, decideHeaders);
+    expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+    expect(decided.body['lifecycle']).toBe('approved');
+    expect(await post(decisionPath, body, decideHeaders)).toEqual(decided);
+    expect((await admin.query('SELECT state FROM pgboss.job WHERE id=$1',
+      [jobId])).rows[0].state).toBe('completed');
+    expect((await admin.query(`SELECT count(*)::int AS n FROM core.action_queue_jobs
+      WHERE tenant_id=$1 AND action_id=$2 AND kind='dispatch' AND pgboss_job_id IS NOT NULL`,
+    [ids.tenantA, created.body['actionId']])).rows[0].n).toBe(1);
+    const actionQueue = createCoordinatorActionQueue(coordinatorPool,
+      adapters.createTransactionalApiQueue());
+    const approvedDispatch = await actionQueue.claim('dispatch');
+    expect(approvedDispatch?.actionId).toBe(created.body['actionId']);
+    await actionQueue.settle(approvedDispatch!, 'dispatch', 'succeeded');
+    const second = await post('/v1/actions', {
+      provider: 'test', credentialAccount: 'review-only', operation: 'a2-approve',
+      idempotencyKey: `a2-review-reject-${randomUUID()}`, inputSha256: SHA,
+    }, ada(`a2-review-create-second-${randomUUID()}`));
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    const secondJob = await admin.query(`SELECT pgboss_job_id FROM core.action_queue_jobs
+      WHERE tenant_id=$1 AND action_id=$2 AND kind='review'`,
+    [ids.tenantA, second.body['actionId']]);
+    const rejected = await post(`/v1/actions/${String(second.body['actionId'])}/reject`,
+      { expectedVersion: second.body['version'] },
+      approver(`a2-review-ordinary-reject-${randomUUID()}`));
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body['lifecycle']).toBe('rejected');
+    expect((await admin.query('SELECT state FROM pgboss.job WHERE id=$1',
+      [secondJob.rows[0].pgboss_job_id])).rows[0].state).toBe('cancelled');
+    const third = await post('/v1/actions', {
+      provider: 'test', credentialAccount: 'review-only', operation: 'a2-approve',
+      idempotencyKey: `a2-review-ignore-${randomUUID()}`, inputSha256: SHA,
+    }, ada(`a2-review-create-third-${randomUUID()}`));
+    expect(third.status, JSON.stringify(third.body)).toBe(201);
+    const thirdClaimHeaders = approver(`a2-review-stale-${randomUUID()}`);
+    const thirdClaim = await post(claimPath, {}, thirdClaimHeaders);
+    expect(thirdClaim.status, JSON.stringify(thirdClaim.body)).toBe(201);
+    const thirdJobId = String(thirdClaim.body['jobId']);
+    await admin.query(`UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
+      expire_seconds=1,retry_delay=0 WHERE id=$1`, [thirdJobId]);
+    expect((await post(claimPath, {}, thirdClaimHeaders)).status).toBe(409);
+    expect((await post(`/v1/action-reviews/${thirdJobId}/decision`,
+      { deliveryGeneration: 0, decision: 'ignore' },
+      approver(`a2-review-stale-decision-${randomUUID()}`))).status).toBe(409);
+    const supervisor = new PgBoss({ ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss', migrate: false, createSchema: false,
+      supervise: false, schedule: false });
+    await supervisor.start();
+    try {
+      await supervisor.supervise(`agentdb.action.review.${ids.tenantA}`);
+    } finally {
+      await supervisor.stop({ graceful: false, timeout: 1000 });
+    }
+    const next = await post(claimPath, {}, approver(`a2-review-next-${randomUUID()}`));
+    expect(next.status, JSON.stringify(next.body)).toBe(201);
+    expect(next.body).toMatchObject({ jobId: thirdJobId, deliveryGeneration: 1,
+      actionId: third.body['actionId'] });
+    const ignored = await post(`/v1/action-reviews/${thirdJobId}/decision`,
+      { deliveryGeneration: 1, decision: 'ignore' },
+      approver(`a2-review-ignore-decision-${randomUUID()}`));
+    expect(ignored.status, JSON.stringify(ignored.body)).toBe(200);
+    expect(ignored.body['lifecycle']).toBe('review_required');
+    expect((await admin.query('SELECT state FROM pgboss.job WHERE id=$1',
+      [thirdJobId])).rows[0].state).toBe('completed');
+    await admin.query(`UPDATE core.capability_grants SET revoked_at=clock_timestamp()
+      WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.approve'`,
+    [ids.tenantA, approverId]);
+    expect((await post(decisionPath, body, decideHeaders)).status).toBe(403);
   }, 120_000);
 
   it('fences provider tokens at queue expiry and reconciles redelivery before another write', async () => {
@@ -953,6 +1091,10 @@ describe('pg-boss API delivery boundary', () => {
       content })).toBe(409);
     await admin.query(`UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
       expire_seconds=1,retry_delay=0 WHERE id=$1`, [claim!.jobId]);
+    await admin.query('RESET ROLE');
+    await admin.query(`UPDATE pgboss.queue SET monitor_on=NULL
+      WHERE name='agentdb.action.dispatch'`);
+    await admin.query('SET ROLE agentdb_owner');
     const supervisor = new PgBoss({ ...ctx.connection('agentdb_queue_coordinator'),
       schema: 'pgboss', migrate: false, createSchema: false,
       supervise: false, schedule: false });

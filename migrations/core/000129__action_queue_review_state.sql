@@ -27,7 +27,8 @@ CREATE FUNCTION core.queue_project_action_review(
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_item core.processing_items; v_work core.work_items;
 BEGIN
-  IF p_reason NOT IN ('queue_defer_exhausted','reconciliation_retry_exhausted') THEN
+  IF p_reason NOT IN ('queue_defer_exhausted','reconciliation_retry_exhausted',
+    'approval_delivery_exhausted','approval_ignored') THEN
     PERFORM core.fail_closed('validation_failed','review reason'); END IF;
   UPDATE core.actions SET lifecycle='review_required',current_attempt_id=NULL,
     version=version+1,updated_at=clock_timestamp()

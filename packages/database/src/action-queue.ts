@@ -92,6 +92,7 @@ export function createCoordinatorActionQueue(
       return inQueueTransaction(pool, async (client) => {
         const db = sqlExecutor(client);
         const queueName = `agentdb.action.${kind}`;
+        await queue.ensureQueue(queueName);
         const fetched = await queue.fetch(queueName, db);
         if (!fetched) return undefined;
         const { tenantId, actionId, transitionVersion } = jobSelector(fetched.data, kind);
