@@ -10,13 +10,14 @@ export async function acceptQuery(
     taskId?: string;
     inputSha256?: string;
     inputText?: string;
+    inputAttachments?: unknown[];
     idempotencyKey: string;
     requestHash: Buffer;
   },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_accept_query: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9, $10::uuid, $11::uuid)`,
+    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9, $10::uuid, $11::uuid, $12::jsonb)`,
     [
       randomUUID(),
       randomUUID(),
@@ -29,6 +30,7 @@ export async function acceptQuery(
       input.requestHash,
       input.caseId ?? null,
       input.taskId ?? null,
+      JSON.stringify(input.inputAttachments ?? []),
     ],
   );
   return row?.cmd_accept_query ?? {};

@@ -96,15 +96,17 @@
       "000108__exhausted_work_attention",
       "000109__queue_projection",
       "000110__dead_work_redrive",
-      "000111__worker_artifact_transfer"
+      "000111__worker_artifact_transfer",
+      "000112__worker_binary_artifacts",
+      "000113__durable_processing"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000111__worker_artifact_transfer",
+    "schema": "000114__provider_dispatch_authority",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "f202c975bb4af993fbad56680b6b6e3cbc3b9ff90cf0dc51bb8b3966828065b7",
+    "openapi": "282bdd36b6f8cd4d13f39752e9d64734a9d18f67e07b15f60150e1ef0b1f8868",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -163,7 +165,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "58aa35584f8c9cf043471eb38fddfda1238f2378f42944c1adf60ab65109dca4",
-    "python": "1c37cd54169791dce3aff4319298bdd7be5736747692c2460c422c5495a41795"
+    "typescript": "2f1f9628da6c7e3609039e63c355d8008f9c50cd7465adbb81c2e0c5a04d4576",
+    "python": "b55a5c98284c801b06a42c503363370637df422db3ddb53075049f68d19c2a81"
   }
 }

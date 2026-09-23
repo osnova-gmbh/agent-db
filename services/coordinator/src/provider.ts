@@ -1,4 +1,6 @@
 export interface ProviderDispatchRequest {
+  attemptId?: string;
+  dispatchToken?: string;
   provider: string;
   operation: string;
   credentialAccount: string;
@@ -11,6 +13,8 @@ export interface ProviderDispatchResult {
 }
 
 export interface ProviderStatusRequest {
+  attemptId?: string;
+  dispatchToken?: string;
   provider: string;
   operation: string;
   credentialAccount: string;

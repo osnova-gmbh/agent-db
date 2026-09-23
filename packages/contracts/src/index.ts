@@ -1,3 +1,13 @@
+export {
+  MAX_WORKER_ARTIFACT_BYTES,
+  MAX_INPUT_ATTACHMENTS,
+  parseInputAttachments,
+  parseAllocateExecutionArtifactUploadRequest,
+  parseFinalizeExecutionArtifactUploadRequest,
+  type InputAttachment,
+  type AllocateExecutionArtifactUploadRequest,
+  type FinalizeExecutionArtifactUploadRequest,
+} from './binary-artifacts.js';
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
 export {
   parseStoreExecutionArtifactRequest,
@@ -328,3 +338,5 @@ export interface ArtifactDescriptor {
   classification: string;
 }
 export { VERSION_INT_MAX } from './event-parse-primitives.js';
+
+export * from './processing.js';

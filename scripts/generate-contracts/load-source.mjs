@@ -47,7 +47,18 @@ export async function loadContractSource(root) {
   const registryUrl = pathToFileURL(join(root, 'packages/contracts/dist/schema/registry.js')).href;
   const registryMod = await import(registryUrl);
   const schemaRegistry = registryMod.CONTRACT_SCHEMA_REGISTRY;
-  const catalogSchemaNames = registryMod.collectCatalogSchemaNames();
+  const catalogSchemaNames = registryMod.expandCatalogSchemaNames(
+    new Set([
+      'AgentDbError',
+      'HealthResponse',
+      'ReadyResponse',
+      'VersionResponse',
+      ...operations.flatMap((operation) => [
+        operation.response,
+        ...(operation.request ? [operation.request] : []),
+      ]),
+    ]),
+  );
   for (const name of catalogSchemaNames) {
     if (!schemaRegistry[name]) {
       throw new Error(`CONTRACT_SCHEMA_REGISTRY missing catalog schema ${name}`);

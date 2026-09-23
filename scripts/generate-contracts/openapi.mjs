@@ -42,7 +42,7 @@ function buildOperation(operation) {
       [String(operation.status)]: {
         description: operation.response,
         content: {
-          'application/json': {
+          [operation.responseContentType ?? 'application/json']: {
             schema: { $ref: `#/components/schemas/${operation.response}` },
           },
         },

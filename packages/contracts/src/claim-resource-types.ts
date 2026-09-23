@@ -190,6 +190,15 @@ export interface ClaimResource {
   parents: ClaimWorkParents;
   input: ClaimInputCommitment;
   context: ClaimContextDelivery;
+  processing?: {
+    processingId: string;
+    namespace: string;
+    contentSha256: string;
+    configurationSha256: string;
+    sourceArtifactId: string;
+    attempts: number;
+    maxAttempts: number;
+  };
   resume?: ClaimResumeState;
   release: ClaimReleaseCompatibility;
   runId?: AgentDbId;

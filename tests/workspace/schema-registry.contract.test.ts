@@ -120,7 +120,7 @@ describe('contract schema registry', () => {
     for (const [name, schema] of Object.entries(CONTRACT_SCHEMA_REGISTRY)) {
       expect(isEmptyObjectSchema(schema), `${name} is an empty object schema`).toBe(false);
       expect(schemaHasBounds(schema), `${name} lacks bounds`).toBe(true);
-      if (name.endsWith('Request') || name.endsWith('Input')) {
+      if (name.endsWith('Request') || name.endsWith('Input') || name === 'InputAttachment') {
         expectStrictRequest(schema);
       } else if (
         name.startsWith('Event') &&
@@ -151,6 +151,12 @@ describe('contract schema registry', () => {
         } else {
           expectStrictRequest(schema);
         }
+      } else if (name === 'ProviderDispatchResource') {
+        expect(schema.allOf).toHaveLength(2);
+        expect(schema.allOf?.[0]).toEqual({ $ref: '#/components/schemas/ActionResource' });
+        expectResponse(schema.allOf![1]);
+      } else if (name === 'ArtifactBytes') {
+        expect(schema).toEqual({ type: 'string', format: 'binary' });
       } else if (name === 'AgentDbError') {
         expectResponse(schema);
         const details = schema.properties?.details;

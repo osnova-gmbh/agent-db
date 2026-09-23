@@ -8,6 +8,7 @@ import {
 import {
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
+  createProviderDispatchCredentialVerifier,
 } from '../../packages/database/src/index.ts';
 import type { HttpAuthPorts } from '../../services/api/src/auth-edge.ts';
 
@@ -54,6 +55,7 @@ export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
       },
     },
     attemptCredential: createAttemptCredentialVerifier(pool),
+    providerDispatchCredential: createProviderDispatchCredentialVerifier(pool),
     providerCallbackVerification: createProviderCallbackVerifier({
       signingSecret: process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
       replayWindowSeconds: 300,

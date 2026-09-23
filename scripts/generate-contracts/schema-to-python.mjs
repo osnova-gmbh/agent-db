@@ -136,6 +136,11 @@ function pythonPathFormat(path) {
 }
 
 export function buildPythonMethod(operation) {
+  if (operation.responseContentType === 'application/octet-stream') {
+    const params = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+    return `    def ${operation.operationId}(self, ${params.map((p) => p + ': str').join(', ')}, options: AgentDbRequestOptions | None = None) -> bytes:
+        return self._request('GET', self._path(${JSON.stringify(operation.path)}, ${params.map((p) => p + '=' + p).join(', ')}), None, '${operation.auth}', options, response_binary=True)`;
+  }
   if (operation.requestContentType === 'application/octet-stream') {
     const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
     const formatArgs = pathParams.map((param) => `${param}=${param}`).join(', ');

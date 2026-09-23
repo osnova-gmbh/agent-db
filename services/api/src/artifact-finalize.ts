@@ -56,9 +56,8 @@ export async function handleArtifactUploadFinalize(input: {
           error instanceof Error ? error.message : 'artifact verification failed',
         );
       }
-      if (code !== 'not_found') {
-        throw error;
-      }
+      // A missing object cannot satisfy a finalized content commitment.
+      throw error;
     }
   }
   return input.unitOfWork.run(input.identity, async (scope) =>

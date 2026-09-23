@@ -9,6 +9,8 @@ export async function prepareAction(
     operation: string;
     actionKey: string;
     inputSha256: string;
+    inputArtifactId?: string;
+    inputAttachments?: unknown[];
     caseId?: string;
     executionId?: string;
     compensatesActionId?: string;
@@ -19,7 +21,7 @@ export async function prepareAction(
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_prepare_action: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_prepare_action($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8::uuid, $9::uuid, $10, $11, $12)`,
+    `SELECT core.cmd_prepare_action($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8::uuid, $9::uuid, $10, $11, $12, $13::uuid, $14::jsonb)`,
     [
       randomUUID(),
       input.provider,
@@ -33,6 +35,8 @@ export async function prepareAction(
       input.generation ?? null,
       input.idempotencyKey,
       input.requestHash,
+      input.inputArtifactId ?? null,
+      JSON.stringify(input.inputAttachments ?? []),
     ],
   );
   return row?.cmd_prepare_action ?? {};

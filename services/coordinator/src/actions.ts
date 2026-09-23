@@ -9,6 +9,8 @@ function asRows(value: unknown): Record<string, unknown>[] {
 
 function requestFrom(row: Record<string, unknown>): ProviderDispatchRequest {
   return {
+    ...(typeof row['attemptId'] === 'string' ? { attemptId: row['attemptId'] } : {}),
+    ...(typeof row['dispatchToken'] === 'string' ? { dispatchToken: row['dispatchToken'] } : {}),
     provider: String(row['provider']),
     operation: String(row['operation']),
     credentialAccount: String(row['credentialAccount']),
@@ -25,7 +27,8 @@ export async function dispatchPendingActions(
   const claimed = asRows(
     await commands.execute({
       name: 'coordinator.actions.claim',
-      input: { limit: 10 },
+      // Authorities expire after five minutes; claim only when ready to call the provider.
+      input: { limit: 1 },
       fence: 'dispatch',
     }),
   );
@@ -79,7 +82,8 @@ export async function reconcilePendingActions(
   const claimed = asRows(
     await commands.execute({
       name: 'coordinator.actions.claim_reconcile',
-      input: { limit: 10 },
+      // Authorities expire after five minutes; claim only when ready to call the provider.
+      input: { limit: 1 },
       fence: 'reconcile',
     }),
   );

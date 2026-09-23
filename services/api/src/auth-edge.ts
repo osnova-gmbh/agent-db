@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type {
   AttemptCredentialPort,
+  ProviderDispatchCredentialPort,
   PoolWorkerCredentialPort,
   ProviderCallbackVerificationPort,
   RequestAuthenticationPort,
@@ -26,6 +27,7 @@ export interface HttpAuthPorts {
   readonly requestAuthentication: RequestAuthenticationPort;
   readonly poolWorkerCredential: PoolWorkerCredentialPort;
   readonly attemptCredential: AttemptCredentialPort;
+  readonly providerDispatchCredential?: ProviderDispatchCredentialPort;
   readonly providerCallbackVerification: ProviderCallbackVerificationPort;
   readonly providerCallbackPrincipalId: string;
 }
@@ -42,6 +44,19 @@ export async function authenticateHttpRequest(
     return undefined;
   }
   const ids = requestIds(request);
+  if (authClass === 'providerDispatch') {
+    const attemptId = /^\/v1\/provider-dispatches\/([0-9a-f-]{36})(?:\/|$)/.exec(path)?.[1];
+    if (!attemptId || !ports.providerDispatchCredential)
+      throw new HttpCommandError('authentication_required', 'provider authority');
+    const identity = await ports.providerDispatchCredential.verify({
+      authorizationHeader: header(request, 'authorization'),
+      attemptId,
+      ...ids,
+    });
+    const token = header(request, 'authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+    if (!token) throw new HttpCommandError('authentication_required', 'provider authority');
+    return { ...identity, providerToken: token };
+  }
   if (authClass === 'providerCallback') {
     if (!rawBody) {
       throw new HttpCommandError('authentication_required', 'callback body required');

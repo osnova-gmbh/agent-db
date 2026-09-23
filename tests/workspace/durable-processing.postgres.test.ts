@@ -1,0 +1,305 @@
+import './existing-postgres.setup.ts';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  startClaimMaterializationStack,
+  type ClaimMaterializationStack,
+} from './claim-materialization.helpers.ts';
+import {
+  assertProcessingAudit,
+  assertProcessingReadDenied,
+  processingFixture,
+} from './durable-processing.helpers.ts';
+import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+
+describe('durable generic content processing', () => {
+  let stack: ClaimMaterializationStack;
+  let fixture: ReturnType<typeof processingFixture>;
+  beforeAll(async () => {
+    stack = await startClaimMaterializationStack({
+      project: 'agentdb-durable-processing',
+      port: process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55529,
+      adminPort: 18179,
+    });
+    fixture = processingFixture(stack);
+  }, 240_000);
+  afterAll(async () => {
+    await stack?.stop();
+  }, 120_000);
+
+  it('atomically shares one work across immutable duplicate receipts and isolates namespaces', async () => {
+    const body = await fixture.admission('dedup-' + randomUUID());
+    const results = await Promise.all(
+      [1, 2].map((n) =>
+        stack.post(
+          '/v1/processing-items/admit',
+          {
+            ...body,
+            intake: { ...body.intake, externalEventId: body.intake.externalEventId + n },
+          },
+          stack.ada('dedup-' + n),
+        ),
+      ),
+    );
+    for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(202);
+    expect(results[0].body['processingId']).toBe(results[1].body['processingId']);
+    const rows = await stack.ownerQuery(
+      'SELECT count(*)::int AS n FROM core.processing_receipts WHERE processing_id=$1::uuid',
+      [results[0].body['processingId']],
+    );
+    expect(rows.rows[0]['n']).toBe(2);
+    expect(
+      (
+        await stack.post(
+          '/v1/processing-items/admit',
+          { ...body, configurationSha256: 'b'.repeat(64) },
+          stack.ada('changed-config'),
+        )
+      ).status,
+    ).toBe(409);
+    const other = await stack.post(
+      '/v1/processing-items/admit',
+      { ...body, namespace: 'another-account' },
+      stack.ada('other-namespace'),
+    );
+    expect(other.status, JSON.stringify(other.body)).toBe(202);
+    expect(other.body['processingId']).not.toBe(results[0].body['processingId']);
+    expect(
+      (
+        await stack.get(
+          '/v1/processing-items/' + results[0].body['processingId'],
+          stack.bev('cross-tenant'),
+        )
+      ).status,
+    ).toBe(404);
+    await assertProcessingReadDenied(stack, results[0].body, body);
+    const receipt = await stack.post(
+      '/v1/case-intakes/lookup',
+      { source: 'test', externalEventId: body.intake.externalEventId + '1' },
+      stack.ada('receipt'),
+    );
+    expect(receipt.body['processingId']).toBe(results[0].body['processingId']);
+    expect(receipt.body['artifactId']).toBe(body.intake.artifactId);
+    expect(
+      (
+        await stack.post(
+          `/v1/case-intakes/${receipt.body['intakeId']}/triage`,
+          { installationId: stack.ids.installationA },
+          stack.ada('managed-triage'),
+        )
+      ).status,
+    ).toBe(409);
+    await expect(
+      stack.ownerQuery('DELETE FROM core.processing_receipts WHERE intake_id=$1::uuid', [
+        receipt.body['intakeId'],
+      ]),
+    ).rejects.toThrow();
+  });
+
+  it('fences ordinary settlement and consumes exactly three attempts with a server-enforced delay', async () => {
+    let { item } = await fixture.admit('retries-' + randomUUID());
+    for (let n = 1; n <= 3; n++) {
+      const active = await fixture.claim(item, 'budget-claim-' + n);
+      expect(active.processing?.attempts).toBe(n);
+      expect(active).not.toHaveProperty('resume');
+      const replay = await fixture.claim(item, 'budget-claim-' + n);
+      expect(replay.processing?.attempts).toBe(n);
+      expect(
+        (
+          await stack.post(
+            `/v1/worker/attempts/${active.attemptId}/fail`,
+            { generation: active.generation },
+            stack.workerAttempt(replay.token, 'ordinary-' + n),
+          )
+        ).status,
+      ).toBe(409);
+      const result = await fixture.workerEvidence(replay, 'retry-evidence-' + n);
+      if (n === 1) {
+        const unrelated = await finalizeArtifactViaApi(stack, 'unrelated-evidence', 'unrelated');
+        const forged = await stack.post(
+          `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
+          {
+            generation: active.generation,
+            outcome: 'completed',
+            reasonCode: 'forged',
+            resultArtifactId: unrelated.artifactId,
+          },
+          stack.workerAttempt(replay.token, 'forged-result'),
+        );
+        expect(forged.status).toBe(404);
+        const cancelled = await stack.post(
+          `/v1/runs/${active.runId}/cancel`,
+          { expectedVersion: 1 },
+          stack.ada('ordinary-cancel'),
+        );
+        expect(cancelled.status).toBe(409);
+      }
+      const settled = await stack.post(
+        `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
+        {
+          generation: active.generation,
+          outcome: 'retry',
+          reasonCode: 'temporary_failure',
+          resultArtifactId: result['artifactId'],
+        },
+        stack.workerAttempt(replay.token, 'retry-outcome-' + n),
+      );
+      expect(settled.status, JSON.stringify(settled.body)).toBe(200);
+      item = settled.body;
+      expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
+      expect(item['attempts']).toBe(n);
+      if (n < 3) {
+        expect(new Date(String(item['retryAt'])).getTime()).toBeGreaterThan(Date.now() + 50_000);
+        const early = await stack.post(
+          '/v1/worker/claims',
+          { dispatchId: item['dispatchId'] },
+          stack.worker('worker-1', 'early-' + n),
+        );
+        expect(early.status).toBe(404);
+        if (n === 1) {
+          const replacement = randomUUID();
+          await stack.coordinatorQuery('SELECT core.cmd_replace_dispatch($1::uuid,$2::uuid)', [
+            item['dispatchId'],
+            replacement,
+          ]);
+          item = (
+            await stack.get('/v1/processing-items/' + item['processingId'], stack.ada('reconciled'))
+          ).body;
+          expect(item['dispatchId']).toBe(replacement);
+          expect(
+            (
+              await stack.post(
+                '/v1/worker/claims',
+                { dispatchId: replacement },
+                stack.worker('worker-1', 'early-replacement'),
+              )
+            ).status,
+          ).toBe(404);
+        }
+        await fixture.makeDue(item);
+      }
+    }
+    const requeue = await stack.post(
+      `/v1/processing-items/${item['processingId']}/requeue`,
+      { expectedVersion: item['version'], reasonCode: 'operator_fixed' },
+      stack.ada('requeue'),
+    );
+    expect(requeue.status, JSON.stringify(requeue.body)).toBe(202);
+    expect(requeue.body['attempts']).toBe(0);
+    expect((await fixture.claim(requeue.body, 'requeued')).processing?.attempts).toBe(1);
+  });
+
+  it('pauses without spending an attempt and resumes after an explicit versioned requeue', async () => {
+    const admitted = await fixture.admit('pause-' + randomUUID());
+    const paused = await fixture.outcome(admitted.item, 'paused', 'paused');
+    expect(paused.item['state']).toBe('paused');
+    expect(paused.item['attempts']).toBe(0);
+    expect(
+      (
+        await stack.post(
+          `/v1/processing-items/${paused.item['processingId']}/requeue`,
+          { expectedVersion: paused.item['version'], reasonCode: 'unauthorized' },
+          stack.cam('no-grant-requeue'),
+        )
+      ).status,
+    ).toBe(404);
+    const bad = await stack.post(
+      `/v1/processing-items/${paused.item['processingId']}/requeue`,
+      { expectedVersion: 1, reasonCode: 'auth_restored' },
+      stack.ada('stale-requeue'),
+    );
+    expect(bad.status).toBe(409);
+    const resumed = await stack.post(
+      `/v1/processing-items/${paused.item['processingId']}/requeue`,
+      { expectedVersion: paused.item['version'], reasonCode: 'auth_restored' },
+      stack.ada('resume'),
+    );
+    expect(resumed.status).toBe(202);
+    await assertProcessingAudit(stack, 'processing.requeued', paused.item, resumed.body);
+    const replay = await stack.post(
+      `/v1/processing-items/${paused.item['processingId']}/requeue`,
+      { expectedVersion: paused.item['version'], reasonCode: 'auth_restored' },
+      stack.ada('resume'),
+    );
+    expect(replay.body).toEqual(resumed.body);
+    await assertProcessingAudit(stack, 'processing.requeued', paused.item, resumed.body);
+    expect((await fixture.claim(resumed.body, 'resumed')).processing?.attempts).toBe(1);
+  });
+
+  it('recovers expired processing attempts with the same budget', async () => {
+    let { item } = await fixture.admit('expiry-' + randomUUID());
+    for (let n = 1; n <= 3; n++) {
+      const active = await fixture.claim(item, 'expire-claim-' + n);
+      await stack.ownerQuery(
+        "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1::uuid",
+        [active.attemptId],
+      );
+      await stack.coordinatorQuery('SELECT core.cmd_expire_stale_work_attempts(100)');
+      const current = await stack.get(
+        '/v1/processing-items/' + item['processingId'],
+        stack.ada('expired-' + n),
+      );
+      expect(current.status, JSON.stringify(current.body)).toBe(200);
+      item = current.body;
+      expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
+      expect(item['attempts']).toBe(n);
+      if (n < 3) await fixture.makeDue(item);
+    }
+  });
+
+  it('uses compare-and-set discovery checkpoints and persists terminal imports without dispatching', async () => {
+    const checkpoint = {
+      namespace: 'account',
+      key: randomUUID(),
+      expectedVersion: 0,
+      state: { cursor: 'one' },
+    };
+    const race = await Promise.all(
+      [1, 2].map((n) =>
+        stack.post('/v1/discovery-checkpoints', checkpoint, stack.ada('checkpoint-' + n)),
+      ),
+    );
+    expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+    const found = await stack.post(
+      '/v1/discovery-checkpoints/lookup',
+      { namespace: checkpoint.namespace, key: checkpoint.key },
+      stack.ada('lookup'),
+    );
+    expect(found.body['state']).toEqual({ cursor: 'one' });
+    await stack.ownerQuery(
+      "UPDATE core.memberships SET role_name='tenant_admin' WHERE tenant_id=$1::uuid AND principal_id=$2::uuid",
+      [stack.ids.tenantA, stack.ids.ada],
+    );
+    const body = await fixture.admission('legacy-' + randomUUID());
+    const evidence = await finalizeArtifactViaApi(stack, 'legacy-confirmed', 'legacy-result');
+    const imported = await stack.post(
+      '/v1/processing-items/import',
+      {
+        admission: body,
+        state: 'completed',
+        reasonCode: 'legacy_import',
+        resultArtifactId: evidence.artifactId,
+        attempts: 1,
+        legacyId: 'sqlite:record:1',
+      },
+      stack.ada('import'),
+    );
+    expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+    expect(imported.body['state']).toBe('completed');
+    await assertProcessingAudit(
+      stack,
+      'processing.imported',
+      { state: 'queued', version: 1, attempts: 0 },
+      imported.body,
+    );
+    expect(
+      (
+        await stack.post(
+          '/v1/worker/claims',
+          { dispatchId: imported.body['dispatchId'] },
+          stack.worker('worker-1', 'import-claim'),
+        )
+      ).status,
+    ).toBe(404);
+  });
+});

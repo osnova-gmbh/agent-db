@@ -90,6 +90,11 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       caseId: AGENTDB_ID,
       taskId: AGENTDB_ID,
       input: QUERY_INPUT,
+      inputAttachments: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/InputAttachment' },
+        maxItems: 32,
+      },
     },
     ['input'],
   ),
@@ -204,7 +209,7 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       generation: POSITIVE_INT,
       lifecycle: {
         type: 'string',
-        enum: ['active', 'completed', 'failed', 'parked'],
+        enum: ['active', 'completed', 'succeeded', 'failed', 'parked', 'expired', 'superseded'],
       },
       alive: { type: 'boolean' },
       settlementKind: SETTLEMENT_KIND,

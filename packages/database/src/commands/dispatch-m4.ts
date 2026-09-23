@@ -1,4 +1,4 @@
-import { getClaimArtifact } from './worker-artifacts.js';
+import { getClaimArtifact, getExecutionArtifactUpload } from './worker-artifacts.js';
 import {
   allocateArtifactUpload,
   finalizeArtifactUpload,
@@ -14,7 +14,7 @@ import {
   recoveryUnfreeze,
   transitionAction,
 } from './actions.js';
-import type { SqlClient } from '../sql.js';
+import { queryOne, type SqlClient } from '../sql.js';
 
 function text(record: Record<string, unknown>, key: string): string {
   const value = record[key];
@@ -132,6 +132,8 @@ export function dispatchM4Command(
         operation: string;
         actionKey: string;
         inputSha256: string;
+        inputArtifactId?: string;
+        inputAttachments?: unknown[];
         idempotencyKey: string;
         requestHash: Buffer;
         caseId?: string;
@@ -148,6 +150,10 @@ export function dispatchM4Command(
       };
       const caseId = optionalText(input, 'caseId');
       const executionId = optionalText(input, 'executionId');
+      const inputArtifactId = optionalText(input, 'inputArtifactId');
+      if (inputArtifactId) action.inputArtifactId = inputArtifactId;
+      if (Array.isArray(input['inputAttachments']))
+        action.inputAttachments = input['inputAttachments'];
       if (caseId) action.caseId = caseId;
       if (executionId) action.executionId = executionId;
       if (typeof input['generation'] === 'number') action.generation = input['generation'];
@@ -201,8 +207,25 @@ export async function dispatchM4Query(
   input: Record<string, unknown>,
 ): Promise<unknown | undefined> {
   if (name === 'artifacts.get') return getArtifact(client, text(input, 'artifactId'));
+  if (name === 'worker.artifacts.upload.get') return getExecutionArtifactUpload(client, input);
   if (name === 'worker.artifacts.get') return getClaimArtifact(client, input);
   if (name === 'artifacts.upload.get') return getArtifactUpload(client, text(input, 'uploadId'));
   if (name === 'actions.get') return getAction(client, text(input, 'actionId'));
+  if (name === 'worker.actions.get') {
+    const row = await queryOne<{ result: unknown }>(
+      client,
+      'SELECT core.cmd_get_worker_action($1::uuid,$2::uuid,$3,$4,$5,$6,$7) AS result',
+      [
+        input['attemptId'],
+        input['actionId'] ?? null,
+        input['attemptToken'],
+        input['provider'] ?? null,
+        input['credentialAccount'] ?? null,
+        input['operation'] ?? null,
+        input['idempotencyKey'] ?? null,
+      ],
+    );
+    return row?.result;
+  }
   return undefined;
 }

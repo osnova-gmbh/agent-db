@@ -1,5 +1,6 @@
 export type {
   AttemptCredentialPort,
+  ProviderDispatchCredentialPort,
   AuthenticatedRequestContext,
   PoolWorkerCredentialPort,
   ProviderCallbackVerificationPort,

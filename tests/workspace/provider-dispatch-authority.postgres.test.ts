@@ -1,0 +1,517 @@
+import './existing-postgres.setup.ts';
+import { createHash } from 'node:crypto';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import { processingFixture } from './durable-processing.helpers.ts';
+import {
+  startClaimMaterializationStack,
+  acceptQueryWithFinalizedInput,
+  claimAndParse,
+  finalizeArtifactViaApi,
+  type ClaimMaterializationStack,
+} from './claim-materialization.helpers.ts';
+const BASE = 'http://127.0.0.1:18174';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+type Dispatch = {
+  actionId: string;
+  attemptId: string;
+  generation: number;
+  dispatchToken: string;
+  inputSha256: string;
+};
+describe('provider dispatch authority', () => {
+  let stack: ClaimMaterializationStack;
+  beforeAll(async () => {
+    stack = await startClaimMaterializationStack({
+      project: 'agentdb-provider-authority',
+      port: 55524,
+      adminPort: 18174,
+    });
+    await stack.ownerQuery(
+      "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,'action.execute','{}')",
+      [stack.ids.tenantA, stack.ids.worker1],
+    );
+  }, 240000);
+  afterAll(async () => {
+    await stack?.stop();
+  }, 120000);
+  async function configure(account: string, resource = account) {
+    await stack.coordinatorQuery(
+      'SELECT core.cmd_configure_provider_resource($1,$2,$3,$4)',
+      [stack.ids.tenantA, 'test', account, resource],
+    );
+  }
+  async function prepare(key: string, account = key, operation = 'succeed') {
+    await configure(account);
+    const input = await finalizeArtifactViaApi(
+      stack,
+      JSON.stringify({ key, plan: 'fixture' }),
+      'provider-' + key,
+      { mediaType: 'application/json' },
+    );
+    const body = {
+      provider: 'test',
+      credentialAccount: account,
+      operation,
+      idempotencyKey: key,
+      inputSha256: input.sha256,
+      inputArtifactId: input.artifactId,
+      inputAttachments: [],
+    };
+    const response = await stack.post(
+      '/v1/actions',
+      body,
+      stack.ada('prepare-' + key),
+    );
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
+    return { action: response.body, input, body };
+  }
+  async function claims() {
+    return (
+      await stack.coordinatorQuery(
+        'SELECT core.cmd_claim_action_dispatch(30) AS result',
+      )
+    ).rows[0].result as Dispatch[];
+  }
+  async function call(d: Dispatch, suffix: string, body?: unknown) {
+    const r = await fetch(
+      BASE + '/v1/provider-dispatches/' + d.attemptId + suffix,
+      {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {
+          authorization: 'Bearer ' + d.dispatchToken,
+          'content-type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+    );
+    return {
+      status: r.status,
+      body: (await r.json()) as Record<string, unknown>,
+    };
+  }
+  async function consume(d: Dispatch) {
+    return call(d, '/consume', {
+      generation: d.generation,
+      inputSha256: d.inputSha256,
+    });
+  }
+  async function evidence(d: Dispatch, label: string) {
+    const content = JSON.stringify({
+      schema_version: 'invoice.provider-result.v1',
+      status: label,
+    });
+    const r = await call(d, '/evidence', {
+      generation: d.generation,
+      mediaType: 'application/json',
+      sha256: sha(content),
+      content,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    return r.body;
+  }
+  async function record(d: Dispatch, lifecycle: string) {
+    return (
+      await stack.coordinatorQuery(
+        'SELECT core.cmd_record_action_result($1,$2,$3,$4,NULL) AS result',
+        [d.actionId, d.attemptId, d.generation, lifecycle],
+      )
+    ).rows[0].result as Record<string, unknown>;
+  }
+  it('requires approval, validates exact refs, and consumes only once across concurrent callers', async () => {
+    const p = await prepare(
+      'approved-authority',
+      'approved-authority',
+      'approve_me',
+    );
+    expect((await claims()).some((d) => d.actionId === p.action.actionId)).toBe(
+      false,
+    );
+    const approved = await stack.post(
+      '/v1/actions/' + p.action.actionId + '/approve',
+      { expectedVersion: p.action.version },
+      stack.ada('approval'),
+    );
+    expect(approved.status).toBe(200);
+    const d = (await claims()).find((x) => x.actionId === p.action.actionId)!;
+    expect(Boolean(d)).toBe(true);
+    const context = await call(d, '');
+    expect(context.status).toBe(200);
+    expect(context.body.inputArtifact).toMatchObject({
+      artifactId: p.input.artifactId,
+      sha256: p.input.sha256,
+    });
+    expect(
+      (
+        await call(d, '/validate', {
+          generation: d.generation,
+          inputSha256: '0'.repeat(64),
+        })
+      ).status,
+    ).toBe(409);
+    const unrelated = await finalizeArtifactViaApi(
+      stack,
+      'unrelated',
+      'unrelated-provider',
+    );
+    expect(
+      (await call(d, '/artifacts/' + unrelated.artifactId + '/bytes')).status,
+    ).toBe(404);
+    const consumed = await Promise.all([consume(d), consume(d)]);
+    expect(consumed.map((x) => x.body.consumed).sort()).toEqual([false, true]);
+    const ref = await evidence(d, 'succeeded');
+    const writes = vi.spyOn(stack.store, 'write');
+    expect(await evidence(d, 'succeeded')).toEqual(ref);
+    expect(writes).not.toHaveBeenCalled();
+    writes.mockRestore();
+    const done = await record(d, 'succeeded');
+    expect(done.lifecycle).toBe('succeeded');
+    expect(done.evidenceArtifacts).toEqual([ref]);
+    expect([401, 409]).toContain((await consume(d)).status);
+    const replay = await stack.post(
+      '/v1/actions',
+      p.body,
+      stack.ada('prepare-approved-authority'),
+    );
+    expect(replay.body.actionId).toBe(d.actionId);
+    expect(
+      (
+        await stack.post(
+          '/v1/actions',
+          {
+            ...p.body,
+            inputAttachments: [
+              {
+                artifactId: unrelated.artifactId,
+                sha256: unrelated.sha256,
+                byteLength: unrelated.byteLength,
+                mediaType: unrelated.mediaType,
+              },
+            ],
+          },
+          stack.ada('prepare-approved-authority'),
+        )
+      ).status,
+    ).toBe(409);
+  }, 60000);
+  it('retains uncertain resource ownership across aliases and rejects unfounded success', async () => {
+    const p = await prepare('quarantine-a');
+    await configure('quarantine-b', 'quarantine-a');
+    const input = await finalizeArtifactViaApi(
+      stack,
+      '{"plan":"second"}',
+      'quarantine-second',
+      { mediaType: 'application/json' },
+    );
+    const b = await stack.post(
+      '/v1/actions',
+      {
+        provider: 'test',
+        credentialAccount: 'quarantine-b',
+        operation: 'succeed',
+        idempotencyKey: 'quarantine-b',
+        inputSha256: input.sha256,
+        inputArtifactId: input.artifactId,
+      },
+      stack.ada('quarantine-b'),
+    );
+    expect(b.status).toBe(201);
+    const d = (await claims()).find((x) => x.actionId === p.action.actionId)!;
+    expect(Boolean(d)).toBe(true);
+    expect((await consume(d)).body.consumed).toBe(true);
+    // No evidence: a provider success assertion must remain unknown.
+    const unknown = await record(d, 'succeeded');
+    expect(unknown.lifecycle).toBe('unknown');
+    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(
+      false,
+    );
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT quarantined FROM core.provider_resource_ownership WHERE resource_key=$1',
+          ['quarantine-a'],
+        )
+      ).rows[0].quarantined,
+    ).toBe(true);
+    const eligible = await prepare('eligible-after-blocked');
+    const limited = (
+      await stack.coordinatorQuery(
+        'SELECT core.cmd_claim_action_dispatch(1) AS result',
+      )
+    ).rows[0].result as Dispatch[];
+    expect(limited.map((x) => x.actionId)).toEqual([eligible.action.actionId]);
+    const requested = await stack.post(
+      '/v1/actions/' + d.actionId + '/request-reconciliation',
+      { expectedVersion: unknown.version },
+      stack.ada('reconcile-unknown'),
+    );
+    expect(requested.status).toBe(200);
+    const r = (
+      (
+        await stack.coordinatorQuery(
+          'SELECT core.cmd_claim_action_reconcile(10) AS result',
+        )
+      ).rows[0].result as Dispatch[]
+    ).find((x) => x.actionId === d.actionId)!;
+    expect((await consume(r)).status).toBe(403);
+    await evidence(r, 'not_applied');
+    const unresolved = (
+      await stack.coordinatorQuery(
+        'SELECT core.cmd_record_action_reconciliation($1,$2,$3,$4) AS result',
+        [r.actionId, r.attemptId, r.generation, 'not_applied'],
+      )
+    ).rows[0].result;
+    expect(unresolved.lifecycle).toBe('unknown');
+    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(
+      false,
+    );
+  }, 60000);
+  it('binds worker lookup and evidence reads to the active work identity', async () => {
+    await configure('worker-bound');
+    const admitted = await acceptQueryWithFinalizedInput(
+      stack,
+      'worker-bound',
+      '{"work":"bound"}',
+    );
+    const { resource: c } = await claimAndParse(
+      stack,
+      String(admitted.query.body.dispatchId),
+      'worker-bound-claim',
+    );
+    const started = await stack.post(
+      '/v1/worker/attempts/' + c.attemptId + '/executions',
+      { generation: c.generation },
+      stack.workerAttempt(c.token, 'worker-bound-exec'),
+    );
+    expect(started.status).toBe(201);
+    const stored = await stack.post(
+      '/v1/worker/executions/' + started.body.executionId + '/artifacts',
+      {
+        generation: c.generation,
+        mediaType: 'application/json',
+        content: '{"plan":"worker"}',
+      },
+      stack.workerAttempt(c.token, 'worker-bound-plan'),
+    );
+    expect(stored.status).toBe(201);
+    const body = {
+      provider: 'test',
+      credentialAccount: 'worker-bound',
+      operation: 'succeed',
+      idempotencyKey: 'worker-bound',
+      inputSha256: stored.body.sha256,
+      inputArtifactId: stored.body.artifactId,
+      generation: c.generation,
+    };
+    await stack.ownerQuery(
+      "UPDATE core.capability_grants SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.execute'",
+      [stack.ids.tenantA, stack.ids.worker1],
+    );
+    const withoutManifest = { ...body, inputArtifactId: undefined };
+    expect(
+      (
+        await stack.post(
+          '/v1/worker/executions/' + started.body.executionId + '/actions',
+          withoutManifest,
+          stack.workerAttempt(c.token, 'worker-no-grant'),
+        )
+      ).status,
+    ).toBe(403);
+    await stack.ownerQuery(
+      "UPDATE core.capability_grants SET revoked_at=NULL WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.execute'",
+      [stack.ids.tenantA, stack.ids.worker1],
+    );
+    const action = await stack.post(
+      '/v1/worker/executions/' + started.body.executionId + '/actions',
+      body,
+      stack.workerAttempt(c.token, 'worker-bound-prepare'),
+    );
+    expect(action.status, JSON.stringify(action.body)).toBe(201);
+    const key = {
+      provider: 'test',
+      credentialAccount: 'worker-bound',
+      operation: 'succeed',
+      idempotencyKey: 'worker-bound',
+    };
+    const lookup = await stack.post(
+      '/v1/worker/attempts/' + c.attemptId + '/actions/lookup',
+      key,
+      stack.workerAttempt(c.token, 'lookup'),
+    );
+    expect(lookup.body.actionId).toBe(action.body.actionId);
+    const d = (await claims()).find(
+      (x) => x.actionId === action.body.actionId,
+    )!;
+    expect((await consume(d)).body.consumed).toBe(true);
+    const ref = await evidence(d, 'succeeded');
+    await record(d, 'succeeded');
+    const response = await fetch(
+      BASE +
+        '/v1/worker/attempts/' +
+        c.attemptId +
+        '/artifacts/' +
+        ref.artifactId +
+        '/bytes',
+      { headers: stack.workerAttempt(c.token, 'worker-evidence') },
+    );
+    expect(response.status).toBe(200);
+    expect(sha(await response.text())).toBe(ref.sha256);
+    const other = await acceptQueryWithFinalizedInput(
+      stack,
+      'unrelated-work',
+      '{"work":"other"}',
+    );
+    const { resource: o } = await claimAndParse(
+      stack,
+      String(other.query.body.dispatchId),
+      'unrelated-claim',
+    );
+    expect(
+      (
+        await stack.get(
+          '/v1/worker/attempts/' +
+            o.attemptId +
+            '/actions/' +
+            action.body.actionId,
+          stack.workerAttempt(o.token, 'unrelated-action'),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await stack.get(
+          '/v1/worker/attempts/' + o.attemptId + '/artifacts/' + ref.artifactId,
+          stack.workerAttempt(o.token, 'unrelated-ref'),
+        )
+      ).status,
+    ).toBe(404);
+    await stack.ownerQuery(
+      "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1",
+      [c.attemptId],
+    );
+    expect([401, 409]).toContain(
+      (
+        await stack.get(
+          '/v1/worker/attempts/' +
+            c.attemptId +
+            '/actions/' +
+            action.body.actionId,
+          stack.workerAttempt(c.token, 'stale-action'),
+        )
+      ).status,
+    );
+  }, 60000);
+
+  it('wakes only the exact awaited action once, including the terminal-before-pause race', async () => {
+    const fixture = processingFixture(stack);
+    async function managed(key: string) {
+      await configure(key);
+      const { item } = await fixture.admit(key);
+      const c = await fixture.claim(item, key + '-claim');
+      const execution = await stack.post(
+        '/v1/worker/attempts/' + c.attemptId + '/executions',
+        { generation: c.generation },
+        stack.workerAttempt(c.token, key + '-exec'),
+      );
+      expect(execution.status).toBe(201);
+      const stored = await stack.post(
+        '/v1/worker/executions/' + execution.body.executionId + '/artifacts',
+        {
+          generation: c.generation,
+          mediaType: 'application/json',
+          content: JSON.stringify({ key }),
+        },
+        stack.workerAttempt(c.token, key + '-manifest'),
+      );
+      expect(stored.status).toBe(201);
+      async function action(suffix: string) {
+        const response = await stack.post(
+          '/v1/worker/executions/' + execution.body.executionId + '/actions',
+          {
+            generation: c.generation,
+            provider: 'test',
+            credentialAccount: key,
+            operation: 'succeed',
+            idempotencyKey: key + suffix,
+            inputSha256: stored.body.sha256,
+            inputArtifactId: stored.body.artifactId,
+          },
+          stack.workerAttempt(c.token, key + suffix),
+        );
+        expect(response.status, JSON.stringify(response.body)).toBe(201);
+        return response.body;
+      }
+      async function settle(
+        awaited: Record<string, unknown>,
+        reasonCode = 'awaiting_action',
+      ) {
+        return stack.post(
+          '/v1/worker/attempts/' + c.attemptId + '/processing-outcome',
+          {
+            generation: c.generation,
+            outcome: 'paused',
+            reasonCode,
+            resultArtifactId: stored.body.artifactId,
+            awaitedActionId: awaited.actionId,
+          },
+          stack.workerAttempt(c.token, key + '-pause'),
+        );
+      }
+      async function read() {
+        return (
+          await stack.get(
+            '/v1/processing-items/' + item.processingId,
+            stack.ada(key + '-read'),
+          )
+        ).body;
+      }
+      return { item, action, settle, read };
+    }
+    async function succeed(action: Record<string, unknown>) {
+      const d = (await claims()).find((x) => x.actionId === action.actionId)!;
+      expect(Boolean(d)).toBe(true);
+      expect((await consume(d)).body.consumed).toBe(true);
+      await evidence(d, 'succeeded');
+      expect((await record(d, 'succeeded')).lifecycle).toBe('succeeded');
+    }
+    const normal = await managed('managed-wake');
+    const prior = await normal.action('-ingest');
+    await succeed(prior);
+    const awaited = await normal.action('-assign');
+    const paused = await normal.settle(awaited);
+    expect(paused.status, JSON.stringify(paused.body)).toBe(200);
+    expect((await normal.read()).state).toBe('paused');
+    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [
+      prior.actionId,
+    ]);
+    expect((await normal.read()).state).toBe('paused');
+    await succeed(awaited);
+    const resumed = await normal.read();
+    expect(resumed.state).toBe('queued');
+    expect(resumed.attempts).toBe(0);
+    expect(resumed.dispatchId).not.toBe(normal.item.dispatchId);
+    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [
+      awaited.actionId,
+    ]);
+    expect((await normal.read()).dispatchId).toBe(resumed.dispatchId);
+    expect(
+      (
+        await stack.ownerQuery(
+          "SELECT count(*)::int n FROM core.events WHERE type_key='processing.action_resumed' AND payload->'current'->>'processingId'=$1",
+          [normal.item.processingId],
+        )
+      ).rows[0].n,
+    ).toBe(1);
+    const raced = await managed('managed-race');
+    const terminal = await raced.action('-terminal');
+    await succeed(terminal);
+    expect((await raced.settle(terminal)).status).toBe(200);
+    expect((await raced.read()).state).toBe('queued');
+    const unrelated = await managed('managed-other-reason');
+    const ignored = await unrelated.action('-terminal');
+    expect(
+      (await unrelated.settle(ignored, 'credentials_unavailable')).status,
+    ).toBe(200);
+    await succeed(ignored);
+    expect((await unrelated.read()).state).toBe('paused');
+  }, 60000);
+});

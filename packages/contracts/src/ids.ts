@@ -10,4 +10,5 @@ export interface RequestIdentity {
   tenantId?: AgentDbId;
   attemptId?: AgentDbId;
   attemptToken?: string;
+  providerToken?: string;
 }

@@ -6,6 +6,12 @@ function pathTemplate(template) {
 }
 
 function buildMethod(operation) {
+  if (operation.responseContentType === 'application/octet-stream') {
+    const params = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
+    return `  async ${operation.operationId}(path: { ${params.map((p) => p + ': string').join('; ')} }, options?: AgentDbRequestOptions): Promise<Uint8Array> {
+      return this.readBinary(\`${pathTemplate(operation.path)}\`, '${operation.auth}', options);
+    }`;
+  }
   if (operation.requestContentType === 'application/octet-stream') {
     const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
     const args = ['body: Uint8Array | ArrayBuffer | string'];
@@ -57,7 +63,7 @@ export function buildTypeScriptClient({ catalog, schemaRegistry, catalogSchemaNa
   const typeBlock = buildTypeAliases(schemaRegistry, catalogSchemaNames);
   const methods = catalog.operations.map((operation) => buildMethod(operation)).join('\n\n');
   const authClasses =
-    "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'poolWorker' | 'attempt' | 'providerCallback'";
+    "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'poolWorker' | 'attempt' | 'providerCallback' | 'providerDispatch'";
 
   return `import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
 
@@ -104,7 +110,7 @@ export interface AgentDbClientOptions {
 function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): Record<string, string> {
   const headers: Record<string, string> = {};
   if (!options) return headers;
-  if (['platformAdmin', 'tenantAdmin', 'client'].includes(auth) && options.bearerToken) {
+  if (['platformAdmin', 'tenantAdmin', 'client', 'providerDispatch'].includes(auth) && options.bearerToken) {
     headers.authorization = \`Bearer \${options.bearerToken}\`;
   }
   if (auth === 'poolWorker' && options.serviceToken) {
@@ -177,6 +183,30 @@ export class AgentDbClient {
       retryable: false,
       details: {},
     });
+  }
+
+  async readBinary(path: string, auth: AgentDbAuthClass, options?: AgentDbRequestOptions): Promise<Uint8Array> {
+    const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, { headers: { accept: 'application/octet-stream', ...authHeaders(auth, options) } });
+    if (!response.ok) {
+      const error: unknown = await response.json();
+      if (isAgentDbError(error)) throw new AgentDbClientError(response.status, error);
+      throw new Error('Unexpected artifact error response');
+    }
+    if (!response.body) throw new Error('Missing artifact body');
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.length;
+      if (size > (auth === 'client' ? 104857600 : 5000000)) { await reader.cancel(); throw new Error('Artifact exceeds limit'); }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    return bytes;
   }
 
   async requestBinary<T>(

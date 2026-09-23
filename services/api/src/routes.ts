@@ -25,6 +25,7 @@ import { HttpCommandError } from './errors.js';
 import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
+import { dispatchProcessingHttp } from './routes-processing.js';
 import { dispatchQueueHttp } from './routes-queue.js';
 
 const UUID = '[0-9a-f-]{36}';
@@ -125,6 +126,7 @@ export async function dispatchHttp(
         taskId: parsed.taskId,
         inputSha256: parsed.input?.sha256,
         inputText: parsed.input?.text,
+        inputAttachments: parsed.inputAttachments,
       },
       202,
     );
@@ -174,8 +176,35 @@ export async function dispatchHttp(
     return command('worker.claims', parseClaimWorkRequest(body), 201);
   }
   const claimArtifact = new RegExp(
-    `^/v1/worker/attempts/(${UUID})/artifacts/(${UUID})/content$`,
+    `^/v1/worker/attempts/(${UUID})/artifacts/(${UUID})(?:/content|/bytes)?$`,
   ).exec(path);
+  const workerActionGet = new RegExp(`^/v1/worker/attempts/(${UUID})/actions/(${UUID})$`).exec(
+    path,
+  );
+  if (method === 'GET' && workerActionGet)
+    return query('worker.actions.get', {
+      attemptId: workerActionGet[1],
+      actionId: workerActionGet[2],
+      attemptToken: identity.attemptToken,
+    });
+  const workerActionLookup = new RegExp(`^/v1/worker/attempts/(${UUID})/actions/lookup$`).exec(
+    path,
+  );
+  if (method === 'POST' && workerActionLookup) {
+    const record = body as Record<string, unknown>;
+    for (const key of ['provider', 'credentialAccount', 'operation', 'idempotencyKey']) {
+      if (typeof record?.[key] !== 'string' || !record[key] || record[key].length > 256)
+        throw new HttpCommandError('validation_failed', key);
+    }
+    return query('worker.actions.get', {
+      attemptId: workerActionLookup[1],
+      attemptToken: identity.attemptToken,
+      provider: record['provider'],
+      credentialAccount: record['credentialAccount'],
+      operation: record['operation'],
+      idempotencyKey: record['idempotencyKey'],
+    });
+  }
   if (method === 'GET' && claimArtifact) {
     return query('worker.artifacts.get', {
       attemptId: claimArtifact[1],
@@ -228,6 +257,8 @@ export async function dispatchHttp(
       200,
     );
   }
+  const processing = await dispatchProcessingHttp(method, path, body, command, query);
+  if (processing) return processing;
   const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));
   if (queue) return queue;
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);

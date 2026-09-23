@@ -1,0 +1,141 @@
+"""Verify generated version/auth/error behavior over real loopback HTTP."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import unittest
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import UUID
+
+sys.path.insert(
+    0,
+    os.environ.get(
+        "AGENTDB_CANONICAL_TEST_ROOT", str(Path(__file__).resolve().parents[1] / "python-canonical")
+    ),
+)
+
+import agentdb_client
+from agentdb_client import ApiClient, Configuration
+from agentdb_client.api.attempt_api import AttemptApi
+from agentdb_client.api.pool_worker_api import PoolWorkerApi
+from agentdb_client.api.public_api import PublicApi
+from agentdb_client.exceptions import ApiException, ConflictException, UnauthorizedException
+from agentdb_client.models.claim_work_request import ClaimWorkRequest
+from agentdb_client.models.complete_attempt_request import CompleteAttemptRequest
+from agentdb_client.models.worker_attempt_request import WorkerAttemptRequest
+from transport_fixture import ID, TOKEN, Handler, claim_payload, response, serve, version_payload
+
+
+class CanonicalTransportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server, cls.thread, cls.url = serve()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def setUp(self) -> None:
+        self.client = ApiClient(
+            Configuration(host=self.url, access_token="worker-token", retries=0)
+        )
+        self.client.set_default_header("X-AgentDb-Api-Version", "0.1.0")
+        self.client.set_default_header("Idempotency-Key", "stable-request")
+        response(200, {})
+
+    def tearDown(self) -> None:
+        self.client.rest_client.pool_manager.clear()
+
+    def error(self, status: int, code: str) -> None:
+        response(
+            status,
+            {
+                "code": code,
+                "message": "private-response",
+                "correlationId": ID,
+                "retryable": False,
+                "details": {},
+            },
+            **{"X-AgentDb-Attempt-Token": TOKEN},
+        )
+
+    def test_version_and_package_identity(self) -> None:
+        response(200, version_payload())
+        version = PublicApi(self.client).get_version()
+        self.assertEqual(agentdb_client.__version__, "0.2.0")
+        self.assertEqual(version.api, "0.1.0")
+        self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
+        self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
+
+    def test_pool_credential_and_error_mapping(self) -> None:
+        self.error(401, "authentication_required")
+        with self.assertRaises(UnauthorizedException) as raised:
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        method, path, headers, body = Handler.requests[0]
+        self.assertEqual((method, path, json.loads(body)), ("POST", "/v1/worker/claims", {}))
+        self.assertEqual(headers["Authorization"], "Bearer worker-token")
+        self.assertEqual(headers["Idempotency-Key"], "stable-request")
+        self.assertEqual(raised.exception.data.code, "authentication_required")
+        self.assertNotIn("private-response", str(raised.exception))
+        self.assertNotIn(TOKEN, str(raised.exception))
+
+    def test_attempt_fence_and_camelcase_payload(self) -> None:
+        self.error(409, "stale_attempt")
+        with self.assertRaises(ConflictException) as raised:
+            AttemptApi(self.client).heartbeat_attempt(
+                UUID(ID),
+                TOKEN,
+                WorkerAttemptRequest(generation=3),
+                x_agent_db_worker_request_id=UUID(ID),
+            )
+        method, path, headers, body = Handler.requests[0]
+        self.assertEqual(method, "POST")
+        self.assertEqual(path, f"/v1/worker/attempts/{ID}/heartbeat")
+        self.assertEqual(headers["X-AgentDb-Attempt-Token"], TOKEN)
+        self.assertEqual(headers["X-AgentDb-Worker-Request-Id"], ID)
+        self.assertEqual(json.loads(body), {"generation": 3})
+        self.assertEqual(raised.exception.data.code, "stale_attempt")
+
+    def test_complete_accepts_persisted_succeeded_lifecycle(self) -> None:
+        response(200, {"attemptId": ID, "runId": ID, "lifecycle": "succeeded",
+                       "settlementKind": "succeeded", "resultArtifactId": ID})
+        result = AttemptApi(self.client).complete_attempt(
+            UUID(ID), TOKEN, CompleteAttemptRequest(generation=1, result_sha256="b" * 64)
+        )
+        self.assertEqual(result.lifecycle, "succeeded")
+
+    def test_rejects_unexpected_success_without_retry(self) -> None:
+        response(200, claim_payload())
+        with self.assertRaises(ApiException) as raised:
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        self.assertEqual(raised.exception.status, 502)
+        self.assertEqual(len(Handler.requests), 1)
+
+    def test_does_not_follow_redirect_with_credentials(self) -> None:
+        response(302, b"", Location=f"{self.url}/credential-sink")
+        with self.assertRaises(ApiException):
+            AttemptApi(self.client).heartbeat_attempt(
+                UUID(ID), TOKEN, WorkerAttemptRequest(generation=1)
+            )
+        self.assertEqual(len(Handler.requests), 1)
+
+    def test_datetime_pattern_validates_wire_text_before_parsing(self) -> None:
+        response(201, claim_payload())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        self.assertEqual(claim.lease_expires_at, datetime(2026, 9, 23, 12, tzinfo=UTC))
+        self.assertEqual(claim.parents.to_dict()["intakeId"], UUID(ID))
+        self.assertEqual(claim.to_dict()["futureAdditiveField"], "preserved")
+        malformed = claim_payload()
+        malformed["leaseExpiresAt"] = "2026-09-23T12:00:00+00:00"
+        response(201, malformed)
+        with self.assertRaises(ValueError):
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+
+
+if __name__ == "__main__":
+    unittest.main()

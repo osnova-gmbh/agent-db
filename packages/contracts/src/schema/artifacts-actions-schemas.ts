@@ -18,10 +18,60 @@ const ACTION_PREPARE_FIELDS = {
   operation: NON_EMPTY_STRING(64),
   idempotencyKey: NON_EMPTY_STRING(256),
   inputSha256: SHA256_SCHEMA,
+  inputArtifactId: AGENTDB_ID,
+  inputAttachments: {
+    type: 'array',
+    maxItems: 32,
+    items: { $ref: '#/components/schemas/InputAttachment' },
+  },
   caseId: AGENTDB_ID,
 } as const;
 
 export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
+  LookupWorkerActionRequest: strictRequest(
+    {
+      provider: NON_EMPTY_STRING(64),
+      credentialAccount: NON_EMPTY_STRING(128),
+      operation: NON_EMPTY_STRING(64),
+      idempotencyKey: NON_EMPTY_STRING(256),
+    },
+    ['provider', 'credentialAccount', 'operation', 'idempotencyKey'],
+  ),
+  InputAttachment: strictRequest(
+    {
+      artifactId: AGENTDB_ID,
+      sha256: SHA256_SCHEMA,
+      byteLength: { type: 'integer', minimum: 0, maximum: 5000000 },
+      mediaType: NON_EMPTY_STRING(128),
+    },
+    ['artifactId', 'sha256', 'byteLength', 'mediaType'],
+  ),
+  AllocateExecutionArtifactUploadRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      mediaType: NON_EMPTY_STRING(128),
+      sha256: SHA256_SCHEMA,
+      byteLength: { type: 'integer', minimum: 0, maximum: 5000000 },
+    },
+    ['generation', 'mediaType', 'sha256', 'byteLength'],
+  ),
+  FinalizeExecutionArtifactUploadRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      sha256: SHA256_SCHEMA,
+      byteLength: { type: 'integer', minimum: 0, maximum: 5000000 },
+    },
+    ['generation', 'sha256', 'byteLength'],
+  ),
+  WorkerArtifactUploadResource: responseObject(
+    {
+      uploadId: AGENTDB_ID,
+      generation: POSITIVE_INT,
+      expiresAt: { type: 'string', format: 'date-time' },
+    },
+    ['uploadId', 'generation', 'expiresAt'],
+  ),
+  ArtifactBytes: { type: 'string', format: 'binary' },
   StoreExecutionArtifactRequest: strictRequest(
     {
       generation: POSITIVE_INT,
@@ -219,6 +269,8 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
         type: 'string',
         enum: [
           'prepared',
+          'awaiting_approval',
+          'retry_authorized',
           'approved',
           'rejected',
           'dispatching',
@@ -239,6 +291,17 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
       requiresApproval: { type: 'boolean' },
       riskClass: { type: 'string', maxLength: 64 },
       inputSha256: SHA256_SCHEMA,
+      inputArtifact: { $ref: '#/components/schemas/InputAttachment' },
+      inputAttachments: {
+        type: 'array',
+        maxItems: 32,
+        items: { $ref: '#/components/schemas/InputAttachment' },
+      },
+      evidenceArtifacts: {
+        type: 'array',
+        maxItems: 128,
+        items: { $ref: '#/components/schemas/InputAttachment' },
+      },
       compensatesActionId: AGENTDB_ID,
     },
     ['actionId', 'lifecycle', 'version'],

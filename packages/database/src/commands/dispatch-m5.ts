@@ -88,6 +88,9 @@ export function dispatchM5Command(
         requestHash: hash,
       };
       const installationId = optionalText(input, 'installationId');
+      commandInput.inputAttachments = Array.isArray(input['inputAttachments'])
+        ? input['inputAttachments']
+        : [];
       if (installationId !== undefined) commandInput.installationId = installationId;
       return admitCaseIntakeTriage(client, commandInput);
     }

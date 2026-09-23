@@ -27,6 +27,19 @@ export async function executionArtifactCommand(
   return (await queryOne<{ result: unknown }>(client, sql, values))?.result;
 }
 
+export async function getExecutionArtifactUpload(
+  client: SqlClient,
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  return (
+    await queryOne<{ result: unknown }>(
+      client,
+      'SELECT core.cmd_get_execution_artifact_upload($1::uuid, $2::uuid, $3) AS result',
+      [input['executionId'], input['uploadId'], input['attemptToken']],
+    )
+  )?.result;
+}
+
 export async function getClaimArtifact(
   client: SqlClient,
   input: Record<string, unknown>,

@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { configureActionProviders } from './action-providers.js';
 import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
@@ -65,10 +66,17 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
         port: config.coordinator.probePort,
       });
       await probes.listen();
+      const commands = createCoordinatorCommandPort(pools.core as Pool, {
+        instanceId: `coordinator-${process.pid}`,
+      });
+      await configureActionProviders(
+        commands,
+        providers,
+        env['AGENTDB_ACTION_PROVIDERS_JSON'],
+        config.mode === 'test',
+      );
       coordinator = createCoordinator({
-        commands: createCoordinatorCommandPort(pools.core as Pool, {
-          instanceId: `coordinator-${process.pid}`,
-        }),
+        commands,
         queue: queue.createCoordinatorQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
         telemetry: telemetryRuntime.telemetry,

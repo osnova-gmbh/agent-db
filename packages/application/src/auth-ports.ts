@@ -78,3 +78,14 @@ export interface AttemptCredentialPort {
     correlationId: string;
   }): Promise<VerifiedAttemptCredentialContext>;
 }
+
+/** Verifies an opaque provider token bound to one current action attempt. */
+export interface ProviderDispatchCredentialPort {
+  readonly capability: 'provider-dispatch-credential';
+  verify(input: {
+    authorizationHeader: string | undefined;
+    attemptId: string;
+    requestId: string;
+    correlationId: string;
+  }): Promise<AuthenticatedRequestContext>;
+}

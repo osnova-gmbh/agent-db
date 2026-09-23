@@ -55,6 +55,7 @@ describe('contract generation', () => {
       'oidcBearer',
       'poolWorkerCredential',
       'providerCallbackSignature',
+      'providerDispatchCredential',
     ]);
     expect(openapi.components.schemas.CreateTenantRequest).toMatchObject({
       type: 'object',
