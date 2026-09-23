@@ -43,7 +43,7 @@ async function retireDispatch(ctx: CutoverContext, row: LegacyDispatch): Promise
        WHERE tenant_id=$1::uuid AND dispatch_id=$2::uuid`,
     [row.tenantId, row.dispatchId],
   );
-  await retireOutbox(ctx.client, 'queue.publication', 'dispatchId', row.dispatchId);
+  await retireOutbox(ctx.client, row.tenantId, 'queue.publication', 'dispatchId', row.dispatchId);
 }
 
 async function markExhausted(

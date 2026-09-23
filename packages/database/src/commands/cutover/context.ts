@@ -65,6 +65,7 @@ export async function requireNoActiveLegacyAttempts(client: PoolClient): Promise
 
 export async function retireOutbox(
   client: PoolClient,
+  tenantId: string,
   destination: string,
   key: string,
   value: string,
@@ -72,7 +73,8 @@ export async function retireOutbox(
   await client.query(
     `UPDATE core.outbox_messages SET lifecycle='dead',updated_at=clock_timestamp(),
        lease_expires_at=NULL,claimed_by=NULL,claim_token_hash=NULL
-       WHERE destination=$1 AND payload->>$2=$3 AND lifecycle IN ('pending','publishing')`,
-    [destination, key, value],
+       WHERE tenant_id=$1::uuid AND destination=$2 AND payload->>$3=$4
+         AND lifecycle IN ('pending','publishing')`,
+    [tenantId, destination, key, value],
   );
 }
