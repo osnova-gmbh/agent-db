@@ -35,10 +35,12 @@ describe('provider dispatch authority', () => {
     await stack?.stop();
   }, 120000);
   async function configure(account: string, resource = account) {
-    await stack.coordinatorQuery(
-      'SELECT core.cmd_configure_provider_resource($1,$2,$3,$4)',
-      [stack.ids.tenantA, 'test', account, resource],
-    );
+    await stack.coordinatorQuery('SELECT core.cmd_configure_provider_resource($1,$2,$3,$4)', [
+      stack.ids.tenantA,
+      'test',
+      account,
+      resource,
+    ]);
   }
   async function prepare(key: string, account = key, operation = 'succeed') {
     await configure(account);
@@ -57,33 +59,23 @@ describe('provider dispatch authority', () => {
       inputArtifactId: input.artifactId,
       inputAttachments: [],
     };
-    const response = await stack.post(
-      '/v1/actions',
-      body,
-      stack.ada('prepare-' + key),
-    );
+    const response = await stack.post('/v1/actions', body, stack.ada('prepare-' + key));
     expect(response.status, JSON.stringify(response.body)).toBe(201);
     return { action: response.body, input, body };
   }
   async function claims() {
-    return (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_claim_action_dispatch(30) AS result',
-      )
-    ).rows[0].result as Dispatch[];
+    return (await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(30) AS result'))
+      .rows[0].result as Dispatch[];
   }
   async function call(d: Dispatch, suffix: string, body?: unknown) {
-    const r = await fetch(
-      BASE + '/v1/provider-dispatches/' + d.attemptId + suffix,
-      {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: {
-          authorization: 'Bearer ' + d.dispatchToken,
-          'content-type': 'application/json',
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    const r = await fetch(BASE + '/v1/provider-dispatches/' + d.attemptId + suffix, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: 'Bearer ' + d.dispatchToken,
+        'content-type': 'application/json',
       },
-    );
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
     return {
       status: r.status,
       body: (await r.json()) as Record<string, unknown>,
@@ -118,14 +110,8 @@ describe('provider dispatch authority', () => {
     ).rows[0].result as Record<string, unknown>;
   }
   it('requires approval, validates exact refs, and consumes only once across concurrent callers', async () => {
-    const p = await prepare(
-      'approved-authority',
-      'approved-authority',
-      'approve_me',
-    );
-    expect((await claims()).some((d) => d.actionId === p.action.actionId)).toBe(
-      false,
-    );
+    const p = await prepare('approved-authority', 'approved-authority', 'approve_me');
+    expect((await claims()).some((d) => d.actionId === p.action.actionId)).toBe(false);
     const approved = await stack.post(
       '/v1/actions/' + p.action.actionId + '/approve',
       { expectedVersion: p.action.version },
@@ -148,14 +134,8 @@ describe('provider dispatch authority', () => {
         })
       ).status,
     ).toBe(409);
-    const unrelated = await finalizeArtifactViaApi(
-      stack,
-      'unrelated',
-      'unrelated-provider',
-    );
-    expect(
-      (await call(d, '/artifacts/' + unrelated.artifactId + '/bytes')).status,
-    ).toBe(404);
+    const unrelated = await finalizeArtifactViaApi(stack, 'unrelated', 'unrelated-provider');
+    expect((await call(d, '/artifacts/' + unrelated.artifactId + '/bytes')).status).toBe(404);
     const consumed = await Promise.all([consume(d), consume(d)]);
     expect(consumed.map((x) => x.body.consumed).sort()).toEqual([false, true]);
     const ref = await evidence(d, 'succeeded');
@@ -167,11 +147,7 @@ describe('provider dispatch authority', () => {
     expect(done.lifecycle).toBe('succeeded');
     expect(done.evidenceArtifacts).toEqual([ref]);
     expect([401, 409]).toContain((await consume(d)).status);
-    const replay = await stack.post(
-      '/v1/actions',
-      p.body,
-      stack.ada('prepare-approved-authority'),
-    );
+    const replay = await stack.post('/v1/actions', p.body, stack.ada('prepare-approved-authority'));
     expect(replay.body.actionId).toBe(d.actionId);
     expect(
       (
@@ -196,12 +172,9 @@ describe('provider dispatch authority', () => {
   it('retains uncertain resource ownership across aliases and rejects unfounded success', async () => {
     const p = await prepare('quarantine-a');
     await configure('quarantine-b', 'quarantine-a');
-    const input = await finalizeArtifactViaApi(
-      stack,
-      '{"plan":"second"}',
-      'quarantine-second',
-      { mediaType: 'application/json' },
-    );
+    const input = await finalizeArtifactViaApi(stack, '{"plan":"second"}', 'quarantine-second', {
+      mediaType: 'application/json',
+    });
     const b = await stack.post(
       '/v1/actions',
       {
@@ -221,9 +194,7 @@ describe('provider dispatch authority', () => {
     // No evidence: a provider success assertion must remain unknown.
     const unknown = await record(d, 'succeeded');
     expect(unknown.lifecycle).toBe('unknown');
-    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(
-      false,
-    );
+    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
     expect(
       (
         await stack.ownerQuery(
@@ -234,9 +205,7 @@ describe('provider dispatch authority', () => {
     ).toBe(true);
     const eligible = await prepare('eligible-after-blocked');
     const limited = (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_claim_action_dispatch(1) AS result',
-      )
+      await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(1) AS result')
     ).rows[0].result as Dispatch[];
     expect(limited.map((x) => x.actionId)).toEqual([eligible.action.actionId]);
     const requested = await stack.post(
@@ -246,11 +215,8 @@ describe('provider dispatch authority', () => {
     );
     expect(requested.status).toBe(200);
     const r = (
-      (
-        await stack.coordinatorQuery(
-          'SELECT core.cmd_claim_action_reconcile(10) AS result',
-        )
-      ).rows[0].result as Dispatch[]
+      (await stack.coordinatorQuery('SELECT core.cmd_claim_action_reconcile(10) AS result')).rows[0]
+        .result as Dispatch[]
     ).find((x) => x.actionId === d.actionId)!;
     expect((await consume(r)).status).toBe(403);
     await evidence(r, 'not_applied');
@@ -261,17 +227,11 @@ describe('provider dispatch authority', () => {
       )
     ).rows[0].result;
     expect(unresolved.lifecycle).toBe('unknown');
-    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(
-      false,
-    );
+    expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
   }, 60000);
   it('binds worker lookup and evidence reads to the active work identity', async () => {
     await configure('worker-bound');
-    const admitted = await acceptQueryWithFinalizedInput(
-      stack,
-      'worker-bound',
-      '{"work":"bound"}',
-    );
+    const admitted = await acceptQueryWithFinalizedInput(stack, 'worker-bound', '{"work":"bound"}');
     const { resource: c } = await claimAndParse(
       stack,
       String(admitted.query.body.dispatchId),
@@ -338,28 +298,17 @@ describe('provider dispatch authority', () => {
       stack.workerAttempt(c.token, 'lookup'),
     );
     expect(lookup.body.actionId).toBe(action.body.actionId);
-    const d = (await claims()).find(
-      (x) => x.actionId === action.body.actionId,
-    )!;
+    const d = (await claims()).find((x) => x.actionId === action.body.actionId)!;
     expect((await consume(d)).body.consumed).toBe(true);
     const ref = await evidence(d, 'succeeded');
     await record(d, 'succeeded');
     const response = await fetch(
-      BASE +
-        '/v1/worker/attempts/' +
-        c.attemptId +
-        '/artifacts/' +
-        ref.artifactId +
-        '/bytes',
+      BASE + '/v1/worker/attempts/' + c.attemptId + '/artifacts/' + ref.artifactId + '/bytes',
       { headers: stack.workerAttempt(c.token, 'worker-evidence') },
     );
     expect(response.status).toBe(200);
     expect(sha(await response.text())).toBe(ref.sha256);
-    const other = await acceptQueryWithFinalizedInput(
-      stack,
-      'unrelated-work',
-      '{"work":"other"}',
-    );
+    const other = await acceptQueryWithFinalizedInput(stack, 'unrelated-work', '{"work":"other"}');
     const { resource: o } = await claimAndParse(
       stack,
       String(other.query.body.dispatchId),
@@ -368,10 +317,7 @@ describe('provider dispatch authority', () => {
     expect(
       (
         await stack.get(
-          '/v1/worker/attempts/' +
-            o.attemptId +
-            '/actions/' +
-            action.body.actionId,
+          '/v1/worker/attempts/' + o.attemptId + '/actions/' + action.body.actionId,
           stack.workerAttempt(o.token, 'unrelated-action'),
         )
       ).status,
@@ -391,10 +337,7 @@ describe('provider dispatch authority', () => {
     expect([401, 409]).toContain(
       (
         await stack.get(
-          '/v1/worker/attempts/' +
-            c.attemptId +
-            '/actions/' +
-            action.body.actionId,
+          '/v1/worker/attempts/' + c.attemptId + '/actions/' + action.body.actionId,
           stack.workerAttempt(c.token, 'stale-action'),
         )
       ).status,
@@ -440,10 +383,7 @@ describe('provider dispatch authority', () => {
         expect(response.status, JSON.stringify(response.body)).toBe(201);
         return response.body;
       }
-      async function settle(
-        awaited: Record<string, unknown>,
-        reasonCode = 'awaiting_action',
-      ) {
+      async function settle(awaited: Record<string, unknown>, reasonCode = 'awaiting_action') {
         return stack.post(
           '/v1/worker/attempts/' + c.attemptId + '/processing-outcome',
           {
@@ -458,10 +398,7 @@ describe('provider dispatch authority', () => {
       }
       async function read() {
         return (
-          await stack.get(
-            '/v1/processing-items/' + item.processingId,
-            stack.ada(key + '-read'),
-          )
+          await stack.get('/v1/processing-items/' + item.processingId, stack.ada(key + '-read'))
         ).body;
       }
       return { item, action, settle, read };
@@ -480,18 +417,14 @@ describe('provider dispatch authority', () => {
     const paused = await normal.settle(awaited);
     expect(paused.status, JSON.stringify(paused.body)).toBe(200);
     expect((await normal.read()).state).toBe('paused');
-    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [
-      prior.actionId,
-    ]);
+    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [prior.actionId]);
     expect((await normal.read()).state).toBe('paused');
     await succeed(awaited);
     const resumed = await normal.read();
     expect(resumed.state).toBe('queued');
     expect(resumed.attempts).toBe(0);
     expect(resumed.dispatchId).not.toBe(normal.item.dispatchId);
-    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [
-      awaited.actionId,
-    ]);
+    await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [awaited.actionId]);
     expect((await normal.read()).dispatchId).toBe(resumed.dispatchId);
     expect(
       (
@@ -508,9 +441,7 @@ describe('provider dispatch authority', () => {
     expect((await raced.read()).state).toBe('queued');
     const unrelated = await managed('managed-other-reason');
     const ignored = await unrelated.action('-terminal');
-    expect(
-      (await unrelated.settle(ignored, 'credentials_unavailable')).status,
-    ).toBe(200);
+    expect((await unrelated.settle(ignored, 'credentials_unavailable')).status).toBe(200);
     await succeed(ignored);
     expect((await unrelated.read()).state).toBe('paused');
   }, 60000);

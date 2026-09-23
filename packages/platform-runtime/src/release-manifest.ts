@@ -99,6 +99,7 @@ export const RELEASE_MANIFEST = {
       '000111__worker_artifact_transfer',
       '000112__worker_binary_artifacts',
       '000113__durable_processing',
+      '000114__provider_dispatch_authority',
     ],
   },
   components: {

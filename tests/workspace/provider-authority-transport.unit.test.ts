@@ -23,8 +23,7 @@ async function local(handler: Parameters<typeof createServer>[0]) {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string')
-    throw new Error('test listen failed');
+  if (!address || typeof address === 'string') throw new Error('test listen failed');
   return 'http://127.0.0.1:' + address.port;
 }
 describe('fixed provider authority transport', () => {
@@ -63,8 +62,7 @@ describe('fixed provider authority transport', () => {
       {
         path: '/dispatch',
         body: {
-          dispatchContextUrl:
-            endpoint + '/v1/provider-dispatches/' + request.attemptId,
+          dispatchContextUrl: endpoint + '/v1/provider-dispatches/' + request.attemptId,
           dispatchToken: request.dispatchToken,
         },
       },
@@ -79,10 +77,7 @@ describe('fixed provider authority transport', () => {
         res.writeHead(307, { location: '/redirected' });
         res.end();
       } else if (mode === 'lost') res.destroy();
-      else
-        res.end(
-          JSON.stringify({ status: 'succeeded', padding: 'x'.repeat(65536) }),
-        );
+      else res.end(JSON.stringify({ status: 'succeeded', padding: 'x'.repeat(65536) }));
     });
     const adapter = createHttpActionProviderAdapter({
       endpoint,

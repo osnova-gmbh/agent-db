@@ -1,10 +1,7 @@
 import './existing-postgres.setup.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  parseClaimResource,
-  type InputAttachment,
-} from '../../packages/contracts/src/index.ts';
+import { parseClaimResource, type InputAttachment } from '../../packages/contracts/src/index.ts';
 import {
   acceptQueryWithFinalizedInput,
   claimAndParse,
@@ -13,16 +10,14 @@ import {
 } from './claim-materialization.helpers.ts';
 
 const BASE = 'http://127.0.0.1:18169';
-const digest = (bytes: Buffer) =>
-  createHash('sha256').update(bytes).digest('hex');
+const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 describe('attempt-authorized binary artifacts', () => {
   let stack: ClaimMaterializationStack;
   beforeAll(async () => {
     stack = await startClaimMaterializationStack({
       project: 'agentdb-binary-artifacts',
-      port:
-        process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55519,
+      port: process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55519,
       adminPort: 18169,
     });
   }, 240_000);
@@ -48,10 +43,9 @@ describe('attempt-authorized binary artifacts', () => {
     );
     expect(allocation.status).toBe(201);
     const upload = `/v1/artifact-uploads/${allocation.body['uploadId']}`;
-    expect(
-      (await stack.putContent(upload + '/content', bytes, auth(key + '-put')))
-        .status,
-    ).toBe(200);
+    expect((await stack.putContent(upload + '/content', bytes, auth(key + '-put'))).status).toBe(
+      200,
+    );
     const result = await stack.post(
       upload + '/finalize',
       { sha256: commitment.sha256, byteLength: bytes.length },
@@ -72,9 +66,7 @@ describe('attempt-authorized binary artifacts', () => {
       JSON.stringify({ instruction: key, artifactId: embeddedId }),
       { inputAttachments },
     );
-    expect(admitted.query.status, JSON.stringify(admitted.query.body)).toBe(
-      202,
-    );
+    expect(admitted.query.status, JSON.stringify(admitted.query.body)).toBe(202);
     const { resource } = await claimAndParse(
       stack,
       String(admitted.query.body['dispatchId']),
@@ -123,19 +115,15 @@ describe('attempt-authorized binary artifacts', () => {
     expect(finalized.status).toBe(404);
     expect(
       (
-        await stack.ownerQuery(
-          'SELECT lifecycle FROM core.artifact_uploads WHERE upload_id=$1',
-          [allocation.body.uploadId],
-        )
+        await stack.ownerQuery('SELECT lifecycle FROM core.artifact_uploads WHERE upload_id=$1', [
+          allocation.body.uploadId,
+        ])
       ).rows[0].lifecycle,
     ).toBe('allocated');
   });
 
   it('reuses finalized canonical host content and rejects changed metadata', async () => {
-    const body = Buffer.concat([
-      Buffer.from('%PDF-host-dedup\n'),
-      Buffer.alloc(80_000, 71),
-    ]);
+    const body = Buffer.concat([Buffer.from('%PDF-host-dedup\n'), Buffer.alloc(80_000, 71)]);
     const results = [
       await hostArtifact(body, 'host-dedup-a'),
       await hostArtifact(body, 'host-dedup-b'),
@@ -150,10 +138,7 @@ describe('attempt-authorized binary artifacts', () => {
       byteLength: body.length,
       classification: 'restricted',
     });
-    for (const changed of [
-      { mediaType: 'application/json' },
-      { classification: 'public' },
-    ]) {
+    for (const changed of [{ mediaType: 'application/json' }, { classification: 'public' }]) {
       const key = 'host-incompatible-' + Object.keys(changed)[0];
       const allocated = await stack.post(
         '/v1/artifact-uploads',
@@ -169,13 +154,7 @@ describe('attempt-authorized binary artifacts', () => {
       expect(allocated.status).toBe(201);
       const prefix = `/v1/artifact-uploads/${allocated.body['uploadId']}`;
       expect(
-        (
-          await stack.putContent(
-            prefix + '/content',
-            body,
-            stack.ada(key + '-put'),
-          )
-        ).status,
+        (await stack.putContent(prefix + '/content', body, stack.ada(key + '-put'))).status,
       ).toBe(200);
       expect(
         (
@@ -189,10 +168,7 @@ describe('attempt-authorized binary artifacts', () => {
     }
     expect(
       (
-        await rawGet(
-          `/v1/artifacts/${results[0].artifactId}/bytes`,
-          stack.ada('host-dedup-bytes'),
-        )
+        await rawGet(`/v1/artifacts/${results[0].artifactId}/bytes`, stack.ada('host-dedup-bytes'))
       ).bytes.equals(body),
     ).toBe(true);
   }, 30_000);
@@ -202,12 +178,9 @@ describe('attempt-authorized binary artifacts', () => {
     source.write('%PDF-1.7\n');
     const ref = await hostArtifact(source, 'binary-source');
     const active = await execution('binary-round-trip', [ref]);
-    const auth = (key: string) =>
-      stack.workerAttempt(active.resource.token, key);
+    const auth = (key: string) => stack.workerAttempt(active.resource.token, key);
     const readPath = `/v1/worker/attempts/${active.resource.attemptId}/artifacts/${ref.artifactId}`;
-    expect(
-      (await stack.get(readPath, auth('metadata'))).body,
-    ).not.toHaveProperty('handle');
+    expect((await stack.get(readPath, auth('metadata'))).body).not.toHaveProperty('handle');
     const fetched = await rawGet(readPath + '/bytes', auth('source'));
     expect(fetched.status).toBe(200);
     expect(fetched.type).toBe('application/octet-stream');
@@ -224,35 +197,21 @@ describe('attempt-authorized binary artifacts', () => {
     const allocation = await stack.post(prefix, body, auth('allocate'));
     expect(allocation.status, JSON.stringify(allocation.body)).toBe(201);
     expect(allocation.body).not.toHaveProperty('handle');
-    expect(await stack.post(prefix, body, auth('allocate'))).toEqual(
-      allocation,
-    );
+    expect(await stack.post(prefix, body, auth('allocate'))).toEqual(allocation);
     expect(
-      (
-        await stack.post(
-          prefix,
-          { ...body, sha256: 'a'.repeat(64) },
-          auth('allocate'),
-        )
-      ).status,
+      (await stack.post(prefix, { ...body, sha256: 'a'.repeat(64) }, auth('allocate'))).status,
     ).toBe(409);
     const upload = prefix + '/' + allocation.body['uploadId'];
-    expect(
-      (await stack.putContent(upload + '/content', output, auth('put'))).status,
-    ).toBe(200);
+    expect((await stack.putContent(upload + '/content', output, auth('put'))).status).toBe(200);
     // Lost upload response: the same bytes may safely be uploaded again before finalization.
-    expect(
-      (await stack.putContent(upload + '/content', output, auth('put'))).status,
-    ).toBe(200);
+    expect((await stack.putContent(upload + '/content', output, auth('put'))).status).toBe(200);
     const finish = {
       generation: body.generation,
       sha256: body.sha256,
       byteLength: body.byteLength,
     };
     const results = await Promise.all(
-      [1, 2].map(() =>
-        stack.post(upload + '/finalize', finish, auth('finalize')),
-      ),
+      [1, 2].map(() => stack.post(upload + '/finalize', finish, auth('finalize'))),
     );
     expect(results[0].status, JSON.stringify(results[0].body)).toBe(201);
     expect(results[1]).toEqual(results[0]);
@@ -292,28 +251,17 @@ describe('attempt-authorized binary artifacts', () => {
     expect((await rawGet(readPath + '/bytes', auth('old'))).status).toBe(401);
     expect(
       (
-        await rawGet(
-          readPath + '/bytes',
-          stack.workerAttempt(replacement.token, 'replacement'),
-        )
+        await rawGet(readPath + '/bytes', stack.workerAttempt(replacement.token, 'replacement'))
       ).bytes.equals(source),
     ).toBe(true);
   }, 60_000);
 
   it('never authorizes IDs merely embedded in JSON and freezes admitted attachment sets', async () => {
-    const ref = await hostArtifact(
-      Buffer.from('%PDF-unrelated\xff', 'latin1'),
-      'unrelated',
-    );
+    const ref = await hostArtifact(Buffer.from('%PDF-unrelated\xff', 'latin1'), 'unrelated');
     const active = await execution('unrelated-reference', [], ref.artifactId);
     const path = `/v1/worker/attempts/${active.resource.attemptId}/artifacts/${ref.artifactId}/bytes`;
     expect(
-      (
-        await rawGet(
-          path,
-          stack.workerAttempt(active.resource.token, 'not-admitted'),
-        )
-      ).status,
+      (await rawGet(path, stack.workerAttempt(active.resource.token, 'not-admitted'))).status,
     ).toBe(404);
     const intake = await stack.post(
       '/v1/case-intakes',
@@ -368,11 +316,7 @@ describe('attempt-authorized binary artifacts', () => {
         )
       ).status,
     ).toBe(200);
-    const foreign = await hostArtifact(
-      Buffer.from('%PDF-foreign'),
-      'foreign',
-      true,
-    );
+    const foreign = await hostArtifact(Buffer.from('%PDF-foreign'), 'foreign', true);
     for (const bad of [
       foreign,
       { ...ref, sha256: 'a'.repeat(64) },
@@ -404,13 +348,7 @@ describe('attempt-authorized binary artifacts', () => {
     };
     const prefix = `/v1/worker/executions/${active.executionId}/artifact-uploads`;
     expect(
-      (
-        await stack.post(
-          prefix,
-          { ...body, byteLength: 5_000_001 },
-          auth('oversized'),
-        )
-      ).status,
+      (await stack.post(prefix, { ...body, byteLength: 5_000_001 }, auth('oversized'))).status,
     ).toBe(400);
     const allocation = await stack.post(prefix, body, auth('allocate-invalid'));
     expect(allocation.status).toBe(201);
@@ -420,35 +358,17 @@ describe('attempt-authorized binary artifacts', () => {
       sha256: body.sha256,
       byteLength: body.byteLength,
     };
+    expect((await stack.post(upload + '/finalize', finish, auth('no-bytes'))).status).not.toBe(201);
     expect(
-      (await stack.post(upload + '/finalize', finish, auth('no-bytes'))).status,
-    ).not.toBe(201);
-    expect(
-      (
-        await stack.putContent(
-          upload + '/content',
-          Buffer.alloc(bytes.length),
-          auth('bad-hash'),
-        )
-      ).status,
+      (await stack.putContent(upload + '/content', Buffer.alloc(bytes.length), auth('bad-hash')))
+        .status,
     ).toBe(400);
     expect(
-      (
-        await stack.putContent(
-          upload + '/content',
-          bytes.subarray(1),
-          auth('short'),
-        )
-      ).status,
+      (await stack.putContent(upload + '/content', bytes.subarray(1), auth('short'))).status,
     ).toBe(400);
     expect(
-      (
-        await stack.putContent(
-          upload + '/content',
-          Buffer.concat([bytes, bytes]),
-          auth('long'),
-        )
-      ).status,
+      (await stack.putContent(upload + '/content', Buffer.concat([bytes, bytes]), auth('long')))
+        .status,
     ).toBe(400);
     const originalWrite = stack.store.write;
     stack.store.write = async (handle: string, bodyBytes: Uint8Array) => {
@@ -462,21 +382,13 @@ describe('attempt-authorized binary artifacts', () => {
     };
     try {
       expect([401, 409]).toContain(
-        (
-          await stack.putContent(
-            upload + '/content',
-            bytes,
-            auth('rotated-during-upload'),
-          )
-        ).status,
+        (await stack.putContent(upload + '/content', bytes, auth('rotated-during-upload'))).status,
       );
     } finally {
       stack.store.write = originalWrite;
     }
     const stale = stack.workerAttempt(active.resource.token, 'stale-finalize');
-    expect([401, 409]).toContain(
-      (await stack.post(upload + '/finalize', finish, stale)).status,
-    );
+    expect([401, 409]).toContain((await stack.post(upload + '/finalize', finish, stale)).status);
     expect(
       (
         await stack.post(
@@ -486,18 +398,15 @@ describe('attempt-authorized binary artifacts', () => {
         )
       ).status,
     ).toBe(400);
-    expect(
-      (await stack.post(upload + '/finalize', finish, auth('current-finalize')))
-        .status,
-    ).toBe(201);
+    expect((await stack.post(upload + '/finalize', finish, auth('current-finalize'))).status).toBe(
+      201,
+    );
     await stack.post(
       `/v1/worker/executions/${active.executionId}/finish`,
       { generation: current.generation, lifecycle: 'succeeded' },
       auth('finish-execution'),
     );
-    expect((await stack.post(prefix, body, auth('after-finish'))).status).toBe(
-      409,
-    );
+    expect((await stack.post(prefix, body, auth('after-finish'))).status).toBe(409);
   }, 60_000);
 
   it('reconciles a deduplicated finalization after temporary upload cleanup', async () => {
@@ -505,8 +414,7 @@ describe('attempt-authorized binary artifacts', () => {
     bytes.write('%PDF-deduplicated');
     const ref = await hostArtifact(bytes, 'deduplicated-source');
     const active = await execution('deduplicated-publication', [ref]);
-    const auth = (key: string) =>
-      stack.workerAttempt(active.resource.token, key);
+    const auth = (key: string) => stack.workerAttempt(active.resource.token, key);
     const prefix = `/v1/worker/executions/${active.executionId}/artifact-uploads`;
     const body = {
       generation: active.resource.generation,
@@ -517,20 +425,15 @@ describe('attempt-authorized binary artifacts', () => {
     const allocation = await stack.post(prefix, body, auth('dedup-allocate'));
     expect(allocation.status).toBe(201);
     const upload = `${prefix}/${allocation.body['uploadId']}`;
-    expect(
-      (await stack.putContent(upload + '/content', bytes, auth('dedup-put')))
-        .status,
-    ).toBe(200);
+    expect((await stack.putContent(upload + '/content', bytes, auth('dedup-put'))).status).toBe(
+      200,
+    );
     const finish = {
       generation: body.generation,
       sha256: body.sha256,
       byteLength: body.byteLength,
     };
-    const finalized = await stack.post(
-      upload + '/finalize',
-      finish,
-      auth('dedup-finalize'),
-    );
+    const finalized = await stack.post(upload + '/finalize', finish, auth('dedup-finalize'));
     expect(finalized.status, JSON.stringify(finalized.body)).toBe(201);
     expect(finalized.body['artifactId']).toBe(ref.artifactId);
     const temporary = await stack.ownerQuery(
@@ -539,13 +442,11 @@ describe('attempt-authorized binary artifacts', () => {
     );
     expect(temporary.rows[0]['lifecycle']).toBe('expired');
     await stack.cleanupOrphans();
-    await expect(
-      stack.store.read(String(temporary.rows[0]['handle'])),
-    ).rejects.toMatchObject({
+    await expect(stack.store.read(String(temporary.rows[0]['handle']))).rejects.toMatchObject({
       code: 'not_found',
     });
-    expect(
-      await stack.post(upload + '/finalize', finish, auth('dedup-finalize')),
-    ).toEqual(finalized);
+    expect(await stack.post(upload + '/finalize', finish, auth('dedup-finalize'))).toEqual(
+      finalized,
+    );
   }, 60_000);
 });
