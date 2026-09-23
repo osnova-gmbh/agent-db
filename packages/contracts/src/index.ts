@@ -10,6 +10,14 @@ export {
 } from './binary-artifacts.js';
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
 export {
+  QUEUE_DELIVERY_CONTRACT_VERSION,
+  type QueueJobKind,
+  type QueueDeliveryIdentity,
+  type QueueDeliveryClaim,
+  type QueueDeliveryOutcome,
+  type QueueContinuationIdentity,
+} from './queue-delivery-contract.js';
+export {
   parseStoreExecutionArtifactRequest,
   type StoreExecutionArtifactRequest,
 } from './worker-artifacts.js';

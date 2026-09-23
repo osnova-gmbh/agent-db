@@ -1,0 +1,158 @@
+# P0: pg-boss job ownership contract
+
+Baseline: `origin/main` at `c00dec833007efac478f28c23ba58f221e3e78b` on
+2026-09-23. This contract implements the direction in
+`cogit-library/docs/plans/pgboss-job-ownership.md`. The local `cb9250d` commit
+is an unrelated, unmerged provider/artifact fix and is excluded from this branch.
+The source type contract is `packages/contracts/src/queue-delivery-contract.ts`.
+
+## Proven package and topology
+
+- Keep `pg-boss@12.27.0`, schema 37, PostgreSQL 17, Node 22. The package pin
+  remains exact in `packages/queue-pgboss/package.json` and
+  `packages/queue-boundary/package.json`; no upgrade is required.
+- `node scripts/pgboss-capability-proof.mjs` uses a disposable real PostgreSQL
+  Compose project. It proves `send(..., { db })` and `complete(..., { db })` share
+  a caller transaction with a protected `core` command. Both rollback and commit
+  were observed. It also exercises `touch`, `fail`, and `cancel` with `{ db }`,
+  including cancellation rollback. The script reads installed package metadata,
+  checks PostgreSQL `server_version_num`, and verifies Node 22. The API and
+  coordinator configurations use the same database
+  name; separate pools do **not** share a transaction. Admission and each atomic
+  handoff must use one checked-out PostgreSQL connection.
+- The proof's transaction role is `agentdb_queue_api`. It can execute one
+  allowlisted `core` SECURITY DEFINER fixture function after `GRANT USAGE ON
+SCHEMA core`, while direct `SELECT` on the protected table is denied. A1 must
+  grant only the required core admission/evidence/settlement bridge functions
+  to the queue transaction roles, never protected-table DML, ownership,
+  `BYPASSRLS`, or blanket function execution. Core functions must establish and
+  validate request/tenant context on that same connection. The API's ordinary
+  `agentdb_api` pool remains for core-only reads/commands.
+- A1's additive migration grants `USAGE` on `core` and `EXECUTE` on each named
+  bridge function to `agentdb_queue_api` (and only the coordinator-specific
+  bridge functions to `agentdb_queue_coordinator`). Each bridge function is
+  owned by `agentdb_owner`, is `SECURITY DEFINER`, has a fixed safe
+  `search_path`, validates the authenticated request context and tenant, and
+  receives only bounded IDs/values. The queue roles remain non-owner, cannot
+  `SET ROLE` to either owner, and get no direct core-table privilege. The
+  existing pg-boss grants give them schema DML needed by the library but no
+  DDL. pg-boss tables have no per-tenant SQL grant boundary, so the HTTP server
+  must enforce queue selection before every fetch and follow-up operation.
+- Run pg-boss supervision and cron on the designated coordinator instance. API
+  instances use `migrate:false`, `createSchema:false`, `supervise:false`, and
+  `schedule:false`. The queue migrator alone changes pg-boss schema objects.
+
+## Delivery authority
+
+The real fetched pg-boss job ID is a UUID and is **not** the stable business key
+or the old deterministic `queue_dispatches.job_id`. Persist it separately.
+For 12.27.0, one delivery is `(queue name, job ID, retry_count)`. `retry_count`
+starts at zero and increments on redelivery. A random attempt credential is
+issued only after a successful fetch and stored as a hash with that exact tuple,
+the authenticated worker, tenant, pool, and business target. Never accept a
+client-selected tenant, queue, pool, job ID, or retry count as routing authority.
+
+For every heartbeat, evidence/action write, completion, failure, cancellation,
+or handoff, the server must validate the attempt credential, worker, and target;
+lock the actual `pgboss.job` row on the same database transaction; compare its
+`name`, `id`, `state`, and `retry_count` columns; and check the pg-boss
+`started_on + expire_seconds` and optional `heartbeat_on + heartbeat_seconds`
+deadlines with the database clock. Invoke the corresponding supported pg-boss
+method with `{ db }` on that same connection and require `affected === 1`.
+Recheck the original expiration and heartbeat deadlines immediately before the
+mutator and again before commit; if business work consumed the remaining time,
+roll back both the core write and queue mutation. A new `touch` must not make
+an already expired old heartbeat valid retroactively. Keep the transaction
+short, and never do external I/O while it is open.
+For business mutations, call the narrow core SECURITY DEFINER function in the
+same transaction. Expired, retried, cancelled, or completed deliveries fail
+closed. The copied `leaseExpiresAt` value in current HTTP resources is advisory
+only and cannot authorize a mutation. Never use `complete(...,
+{ includeQueued:true })` for an ordinary worker acknowledgement.
+
+The real-Postgres proof rejected an old delivery both after its deadline but
+before supervision and after redelivery. It also demonstrated the hazard:
+plain `pg-boss.touch(queue, oldJobId)` affected the **new** active delivery.
+The installed package's native touch/complete/fail SQL checks only name, ID,
+and active state; it has no delivery-generation compare-and-swap argument.
+Therefore the guarded transaction is mandatory. An attempt token plus a copied
+deadline alone is insufficient.
+
+The A1 transaction order is: (1) authenticate and select an authorized queue;
+(2) `BEGIN` on one queue-role connection; (3) establish/verify core request
+context; (4) lock the named `pgboss.job` row with `FOR UPDATE`; (5) validate
+the exact columns above, tenant/pool/business target, and stored token hash;
+(6) run the narrow core business command and recheck the original deadlines;
+(7) call pg-boss with `{ db }` and require one affected row; (8) recheck the
+original deadlines and `COMMIT`. On any mismatch or exception, roll back.
+Admission uses the same connection: run the core admission command, call
+`send(..., { db })`, save the returned real job ID next to the stable business
+key, then commit. The real-Postgres test rejects stale touch, complete, fail,
+and a protected business write before supervision and after redelivery.
+It also makes a business write, crosses the pg-boss deadline while holding the
+transaction, and proves the write rolls back without settling the job.
+Separately, it lets a real 10-second heartbeat window lapse while the maximum
+execution expiration remains in the future, then rejects stale operations
+before and after pg-boss supervision/redelivery.
+
+## HTTP and business outcomes
+
+- The server selects an authorized queue from tenant, worker pool, deployment,
+  and job kind **before** `fetch`. Do not fetch from a shared queue and discard
+  a foreign job afterward. The fetched payload supplies only a bounded,
+  concrete target ID; resolve and authorize it in core.
+- Return `jobId`, `deliveryGeneration` (the fetched `retry_count`), stable
+  `businessKey`, `attemptId`, and a one-time random attempt token in a claim.
+  Keep the internal queue name and database credentials out of HTTP and SDK
+  contracts. Existing execution-scoped artifact/action APIs remain usable after
+  their attempt authority is rebound.
+- `completed`: save the durable result and acknowledge that delivery.
+  `retryable_failure`: call pg-boss fail and let its retry policy decide delay,
+  budget, and terminal failure. A total of three attempts means `retryLimit:2`.
+  `waiting` or `review_required`: save durable business state and complete the
+  current job; the later event creates a successor. `cancelled`: persist business
+  cancellation and cancel/complete the applicable queue job under the same
+  authority. A queue acknowledgement is never proof of booking/payment.
+- A successor uses a durable unique key `(tenantId, businessKey, transition,
+transitionVersion)`, independent of pg-boss singleton windows or retention.
+  State change and successor enqueue commit together. Redelivery checks the
+  durable transition/effect before any external write. Unknown provider results
+  create reconciliation work; a write is repeated only after read-back proves
+  `not_applied`.
+- pg-boss alone controls delivery eligibility, concurrency, heartbeat,
+  expiration, retries, retry delay, and dead-letter routing. Historical dispatch
+  and attempt rows may remain for audit or a rebuildable status projection.
+  No old scheduler, lease expiry, replacement dispatch, or processing `retry_at`
+  path may execute a job after cutover.
+
+## Producer and scheduler inventory at P0
+
+| Existing path                                                                                | Current behavior                                                                          | Target classification                                                                |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `core.cmd_accept_query`, intake triage, `core.cmd_admit_processing_intake`                   | Create run/work/dispatch and outbox publication; processing stores independent retry time | pg-boss producers in the admission transaction                                       |
+| Task creation, dependency settlement, explicit resume, wait satisfaction, signals            | Materialize or resume work/continuations through core dispatch/outbox                     | pg-boss continuation producers with stable transition keys                           |
+| `core.cmd_redrive_dead_work`, processing requeue                                             | Create replacement dispatch or reset processing eligibility                               | explicit authorized pg-boss redrive/new job producers; no automatic core retry clock |
+| `services/api` worker claim and `core.cmd_claim_work`                                        | Can select eligible core dispatch without a fetched queue job                             | obsolete claim selection; handler admission must require fetched job                 |
+| `services/coordinator/src/publish.ts` and outbox family                                      | Publish job after core transaction                                                        | obsolete publication mechanism once transactional enqueue covers all producers       |
+| Coordinator `timers` family and `core.cmd_claim_due_timers`                                  | Poll due timers and create continuation work                                              | pg-boss scheduled/delayed producer                                                   |
+| Coordinator `stale_attempts` and `core.cmd_expire_stale_work_attempts`                       | Expire core lease and create replacement dispatch                                         | obsolete queue mechanism; pg-boss supervision owns expiration                        |
+| Coordinator `queue_reconcile`                                                                | Repair missing/duplicate jobs from core dispatch state                                    | obsolete queue repair; retain read-only drift/recovery diagnostics if needed         |
+| Coordinator `action_dispatch` / `action_reconcile` and `services/coordinator/src/actions.ts` | Poll, claim, and call provider or read-back                                               | handlers invoked by concrete pg-boss jobs                                            |
+| Coordinator `artifact_orphans` and projection rebuild                                        | Poll maintenance claims                                                                   | pg-boss scheduled maintenance handlers; business safety checks remain                |
+| Coordinator `compatibility`                                                                  | Periodic compatibility telemetry                                                          | pg-boss scheduled maintenance handler or readiness probe                             |
+| `core.processing_items` retry fields and `eligible_at`                                       | Decide retries/claim eligibility independently                                            | business audit/projection only after migration; no execution authority               |
+| Current `packages/queue-pgboss` adapter                                                      | Fetches arbitrary queue; id-only touch/complete/fail; publisher uses singleton key        | replace with server-selected queue and guarded delivery operations in A1             |
+
+## Migration ownership and consumer handoff
+
+The highest merged core migration at this baseline is `000114`. One AgentDb
+owner serializes all subsequent core migrations, queue grants, generated
+contracts, and lockfile changes for A1, A2, and C1. The owner assigns the next
+free number after refreshing remote and reviewing concurrent PRs; downstream
+agents must not independently claim `000115` or edit an applied migration.
+Open PRs #221 and #222 existed during P0; #222 also edits contract surfaces.
+
+S1 can close without an SDK change if its current `WorkOutcome` maps to the
+outcomes above. R1 consumes the candidate A1 HTTP contract, not this type file
+alone. L1 waits for A2 and R1. C1 must preserve identities, retry budgets, and
+completed effects, and must never restart old claimers during rollback.
