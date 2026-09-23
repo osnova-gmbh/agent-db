@@ -1,0 +1,62 @@
+# Durable content processing
+
+Processing identity is `(tenant, namespace, contentSha256)`. The namespace includes
+the host's account boundary. `configurationSha256`, installation, retry limit and
+retry delay are immutable. Admission validates finalized source attachments, accepts
+an immutable intake receipt, and creates one canonical fresh run atomically.
+Every duplicate receipt links to that identity without creating another run.
+
+## Operations
+
+- `admitProcessingIntake`: defaults to three processing attempts and a 60 second delay.
+- `lookupCaseIntake`: retrieves the original receipt commitments before a crash replay.
+- `lookupProcessingItem` / `getProcessingItem`: current shared state, or 404 if absent.
+- `settleProcessingAttempt`: an active, fenced worker records `completed`, `retry`,
+  `review_required`, or `paused`, with finalized evidence from that same attempt.
+- `requeueProcessingItem`: explicit host recovery of paused/review items using their
+  current version and a reason. Review resets the budget; pause preserves it.
+- `putDiscoveryCheckpoint` / `lookupDiscoveryCheckpoint`: tenant/account keyed JSON
+  state with compare-and-set versioning. Version zero creates; conflicts return 409.
+- `importProcessingItem`: tenant administrator only; imports completed/review state
+  plus finalized source, receipt and result evidence before live admissions.
+
+The optional `claim.processing` field identifies managed work. Claiming charges one
+attempt; claim replay does not charge again. A pause refunds that charge. Retry and
+lease expiry share the same budget and database-enforced eligibility time. Each
+retry receives a new dispatch/generation with no checkpoint resume data. Worker
+outcomes atomically settle the attempt and update processing/run/work state.
+Ordinary completion, failure, parking, cancellation and direct receipt triage
+cannot bypass managed processing state.
+
+Imported history requires a stable `legacyId`; changed import evidence fails closed.
+Imports create terminal work inside one transaction, so no worker can claim it.
+Imports preserve evidence; they do not assert or recreate provider side effects.
+Cutover must reconcile those effects before enabling new admissions.
+
+`sourceArtifactId` must match a finalized attachment and `contentSha256`. AgentDb
+preserves the exact envelope and attachment commitments. The processor validates
+the domain-specific envelope contents against those commitments before acting.
+Discovery checkpoint JSON is limited to 65536 UTF-8 bytes; secrets must remain in
+the host credential store.
+
+PostgreSQL coverage: concurrent receipts/content deduplication, tenant isolation,
+config conflicts, immutable links, direct-settlement rejection, result-evidence
+fencing, delayed retries, exhaustion, pause/refund, versioned requeue, lease expiry,
+checkpoint creation races, and terminal import scheduling.
+
+## Access, recovery, and action waits
+
+Processing reads and linked receipt lookup require the existing run.read grant.
+Requeue requires run.cancel; duplicate admission must also hold run.read on the
+canonical work. Imports require an active tenant administrator membership.
+Requeue and import append attributed immutable events with actor, previous/current
+state, version, attempt budget, reason and evidence. Idempotent replay adds no event.
+
+Managed claims carry configurationSha256 and sourceArtifactId alongside the content
+identity. A paused awaiting_action outcome must provide awaitedActionId bound to the
+same work. Only that terminal action can resume the item. A review_required outcome
+with reason action_reconciliation_required likewise names its awaited action; it
+resumes automatically only after that action succeeds. These waits refund the
+processing attempt. Both terminal completion and settlement check the wait, including
+completion before the pause transaction. Automatic recovery records
+processing.action_resumed and preserves the canonical run/work identity.

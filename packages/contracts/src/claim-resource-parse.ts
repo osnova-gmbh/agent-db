@@ -225,6 +225,21 @@ export function parseClaimResource(value: unknown): ClaimResource {
     if (!expectedRunId || claim.runId !== expectedRunId) throw new Error('validation_failed');
   }
 
+  if (record['processing'] !== undefined) {
+    const p = asRecord(record['processing']);
+    const sha = requireString(p, 'contentSha256', 64);
+    const configurationSha = requireString(p, 'configurationSha256', 64);
+    if (!SHA256.test(sha) || !SHA256.test(configurationSha)) throw new Error('validation_failed');
+    claim.processing = {
+      processingId: requireUuid(p, 'processingId'),
+      namespace: requireString(p, 'namespace', 128),
+      contentSha256: sha,
+      configurationSha256: configurationSha,
+      sourceArtifactId: requireUuid(p, 'sourceArtifactId'),
+      attempts: requirePositiveInt(p, 'attempts'),
+      maxAttempts: requirePositiveInt(p, 'maxAttempts'),
+    };
+  }
   if (record['resume'] !== undefined) {
     claim.resume = parseResumeState(record['resume']);
   }

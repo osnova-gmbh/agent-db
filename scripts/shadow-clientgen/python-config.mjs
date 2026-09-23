@@ -11,6 +11,8 @@ additionalProperties:
   projectName: ${pins.pythonDistribution}
   packageVersion: ${pins.pythonPackageVersion}
   packageUrl: ${pins.repositoryUrl}
+  gitUserId: osnova-gmbh
+  gitRepoId: agent-db
   library: urllib3
   hideGenerationTimestamp: "true"
   useOneOfDiscriminatorLookup: "true"

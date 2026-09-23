@@ -61,12 +61,13 @@ class AcceptQueryRequest:
     installationId: str | None = None
     caseId: str | None = None
     taskId: str | None = None
+    inputAttachments: list[InputAttachment] | None = None
 
 
 @dataclass(frozen=True)
 class ActionResource:
     actionId: str
-    lifecycle: Literal['prepared', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating']
+    lifecycle: Literal['prepared', 'awaiting_approval', 'retry_authorized', 'approved', 'rejected', 'dispatching', 'succeeded', 'failed', 'unknown', 'reconciliation_required', 'cancelled', 'compensating']
     version: int
     caseId: str | None = None
     provider: str | None = None
@@ -76,6 +77,9 @@ class ActionResource:
     requiresApproval: bool | None = None
     riskClass: str | None = None
     inputSha256: str | None = None
+    inputArtifact: InputAttachment | None = None
+    inputAttachments: list[InputAttachment] | None = None
+    evidenceArtifacts: list[InputAttachment] | None = None
     compensatesActionId: str | None = None
 
 
@@ -93,6 +97,20 @@ class AddTaskDependencyRequest:
 @dataclass(frozen=True)
 class AdmitCaseIntakeTriageRequest:
     installationId: str | None = None
+    inputAttachments: list[InputAttachment] | None = None
+
+
+@dataclass(frozen=True)
+class AdmitProcessingIntakeRequest:
+    namespace: str
+    sourceArtifactId: str
+    contentSha256: str
+    configurationSha256: str
+    intake: AcceptCaseIntakeRequest
+    inputAttachments: list[InputAttachment]
+    installationId: str | None = None
+    maxAttempts: int | None = None
+    retryDelaySeconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +120,16 @@ class AllocateArtifactUploadRequest:
     sha256: str | None = None
     byteLength: int | None = None
 
+
+@dataclass(frozen=True)
+class AllocateExecutionArtifactUploadRequest:
+    generation: int
+    mediaType: str
+    sha256: str
+    byteLength: int
+
+
+ArtifactBytes = str
 
 @dataclass(frozen=True)
 class ArtifactContent:
@@ -142,7 +170,7 @@ class AssignTaskRequest:
 class AttemptResource:
     attemptId: str
     generation: int | None = None
-    lifecycle: Literal['active', 'completed', 'failed', 'parked'] | None = None
+    lifecycle: Literal['active', 'completed', 'succeeded', 'failed', 'parked', 'expired', 'superseded'] | None = None
     alive: bool | None = None
     settlementKind: Literal['succeeded', 'failed', 'cancelled', 'superseded', 'continued'] | None = None
     rootWorkItemId: str | None = None
@@ -306,7 +334,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000111__worker_artifact_transfer']
+    schemaSurface: Literal['000114__provider_dispatch_authority']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -330,6 +358,7 @@ class ClaimResource:
     context: ClaimContextDelivery
     release: ClaimReleaseCompatibility
     resume: ClaimResumeState | None = None
+    processing: ProcessingClaim | None = None
     runId: str | None = None
 
 
@@ -539,6 +568,14 @@ class DeploymentResource:
     version: int
 
 
+@dataclass(frozen=True)
+class DiscoveryCheckpointResource:
+    namespace: str
+    key: str
+    version: int
+    state: dict[str, Any]
+
+
 EventBoundedPayloadValue = Any
 
 @dataclass(frozen=True)
@@ -625,6 +662,13 @@ class FinalizeArtifactUploadRequest:
 
 
 @dataclass(frozen=True)
+class FinalizeExecutionArtifactUploadRequest:
+    generation: int
+    sha256: str
+    byteLength: int
+
+
+@dataclass(frozen=True)
 class FinishExecutionRequest:
     generation: int
     lifecycle: Literal['succeeded', 'failed', 'interrupted']
@@ -643,12 +687,67 @@ class HealthResponse:
 
 
 @dataclass(frozen=True)
+class ImportProcessingItemRequest:
+    admission: AdmitProcessingIntakeRequest
+    state: Literal['completed', 'review_required']
+    reasonCode: str
+    resultArtifactId: str
+    attempts: int
+    legacyId: str
+
+
+@dataclass(frozen=True)
+class InputAttachment:
+    artifactId: str
+    sha256: str
+    byteLength: int
+    mediaType: str
+
+
+@dataclass(frozen=True)
 class InstallationResource:
     installationId: str
     definitionId: str
     versionId: str
     status: Literal['active', 'inactive']
     version: int
+
+
+@dataclass(frozen=True)
+class IntakeReceiptResource:
+    intakeId: str
+    source: str
+    externalEventId: str
+    artifactId: str
+    sourceMetadata: dict[str, Any]
+    processingId: str | None = None
+    artifact: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class LookupCaseIntakeRequest:
+    source: str
+    externalEventId: str
+
+
+@dataclass(frozen=True)
+class LookupDiscoveryCheckpointRequest:
+    namespace: str
+    key: str
+
+
+@dataclass(frozen=True)
+class LookupProcessingItemRequest:
+    namespace: str
+    contentSha256: str
+
+
+@dataclass(frozen=True)
+class LookupWorkerActionRequest:
+    provider: str
+    credentialAccount: str
+    operation: str
+    idempotencyKey: str
 
 
 @dataclass(frozen=True)
@@ -700,6 +799,8 @@ class PrepareActionRequest:
     operation: str
     idempotencyKey: str
     inputSha256: str
+    inputArtifactId: str | None = None
+    inputAttachments: list[InputAttachment] | None = None
     caseId: str | None = None
 
 
@@ -707,6 +808,39 @@ class PrepareActionRequest:
 class PrincipalResource:
     principalId: str
     created: bool
+
+
+@dataclass(frozen=True)
+class ProcessingClaim:
+    processingId: str
+    namespace: str
+    contentSha256: str
+    configurationSha256: str
+    sourceArtifactId: str
+    attempts: int
+    maxAttempts: int
+
+
+@dataclass(frozen=True)
+class ProcessingItemResource:
+    processingId: str
+    namespace: str
+    contentSha256: str
+    configurationSha256: str
+    sourceArtifactId: str
+    intakeId: str
+    runId: str
+    workItemId: str
+    dispatchId: str
+    state: Literal['queued', 'processing', 'retry', 'completed', 'review_required', 'paused']
+    attempts: int
+    maxAttempts: int
+    retryDelaySeconds: int
+    version: int
+    retryAt: str | None = None
+    reasonCode: str | None = None
+    resultArtifactId: str | None = None
+    awaitedActionId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -719,12 +853,49 @@ class ProviderCallbackRequest:
 
 
 @dataclass(frozen=True)
+class ProviderConsumeResource:
+    consumed: bool
+    receiptId: str
+
+
+@dataclass(frozen=True)
+class ProviderDispatchRequest:
+    generation: int
+    inputSha256: str
+
+
+ProviderDispatchResource = Any
+
+@dataclass(frozen=True)
+class ProviderEvidenceRequest:
+    generation: int
+    mediaType: Literal['application/json']
+    sha256: str
+    content: str
+
+
+@dataclass(frozen=True)
+class ProviderValidationResource:
+    valid: bool
+    consumed: bool
+    receiptId: str
+
+
+@dataclass(frozen=True)
 class PublisherResource:
     publisherId: str
     slug: str
     displayName: str
     status: Literal['active', 'inactive']
     version: int
+
+
+@dataclass(frozen=True)
+class PutDiscoveryCheckpointRequest:
+    namespace: str
+    key: str
+    expectedVersion: int
+    state: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -809,6 +980,12 @@ class RequestAttentionRequest:
 
 
 @dataclass(frozen=True)
+class RequeueProcessingItemRequest:
+    expectedVersion: int
+    reasonCode: str
+
+
+@dataclass(frozen=True)
 class ResolutionCandidateResource:
     candidateId: str
     intakeId: str
@@ -883,6 +1060,15 @@ class RunResult:
 
 
 @dataclass(frozen=True)
+class SettleProcessingAttemptRequest:
+    generation: int
+    outcome: Literal['completed', 'retry', 'review_required', 'paused']
+    reasonCode: str
+    resultArtifactId: str
+    awaitedActionId: str | None = None
+
+
+@dataclass(frozen=True)
 class StoreExecutionArtifactRequest:
     generation: int
     mediaType: Literal['application/json', 'text/plain']
@@ -952,7 +1138,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000111__worker_artifact_transfer']
+    schema: Literal['000114__provider_dispatch_authority']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -971,6 +1157,13 @@ class WaitResource:
 
 
 @dataclass(frozen=True)
+class WorkerArtifactUploadResource:
+    uploadId: str
+    generation: int
+    expiresAt: str
+
+
+@dataclass(frozen=True)
 class WorkerAttemptRequest:
     generation: int
 
@@ -983,6 +1176,8 @@ class WorkerPrepareActionRequest:
     idempotencyKey: str
     inputSha256: str
     generation: int
+    inputArtifactId: str | None = None
+    inputAttachments: list[InputAttachment] | None = None
     caseId: str | None = None
 
 
@@ -993,7 +1188,9 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ActivateTenantRequest': ActivateTenantRequest,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
+    'AdmitProcessingIntakeRequest': AdmitProcessingIntakeRequest,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
+    'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
     'ArtifactContent': ArtifactContent,
     'ArtifactResource': ArtifactResource,
     'ArtifactUploadContentResult': ArtifactUploadContentResult,
@@ -1041,6 +1238,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'DeadLetterPage': DeadLetterPage,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
+    'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
     'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
     'EventPayloadArtifactRef': EventPayloadArtifactRef,
@@ -1051,10 +1249,18 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ExecutionResource': ExecutionResource,
     'ExpectedVersionRequest': ExpectedVersionRequest,
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
+    'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
+    'ImportProcessingItemRequest': ImportProcessingItemRequest,
+    'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
+    'IntakeReceiptResource': IntakeReceiptResource,
+    'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
+    'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
+    'LookupProcessingItemRequest': LookupProcessingItemRequest,
+    'LookupWorkerActionRequest': LookupWorkerActionRequest,
     'MembershipResource': MembershipResource,
     'MutateParticipantRequest': MutateParticipantRequest,
     'ParticipantResource': ParticipantResource,
@@ -1062,8 +1268,15 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
     'PrincipalResource': PrincipalResource,
+    'ProcessingClaim': ProcessingClaim,
+    'ProcessingItemResource': ProcessingItemResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
+    'ProviderConsumeResource': ProviderConsumeResource,
+    'ProviderDispatchRequest': ProviderDispatchRequest,
+    'ProviderEvidenceRequest': ProviderEvidenceRequest,
+    'ProviderValidationResource': ProviderValidationResource,
     'PublisherResource': PublisherResource,
+    'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
     'QueueItemPage': QueueItemPage,
@@ -1073,6 +1286,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RedriveWorkResult': RedriveWorkResult,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
+    'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
     'ResolutionCandidateResource': ResolutionCandidateResource,
     'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
@@ -1080,6 +1294,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
+    'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
     'TenantResource': TenantResource,
@@ -1090,6 +1305,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'VersionResource': VersionResource,
     'VersionResponse': VersionResponse,
     'WaitResource': WaitResource,
+    'WorkerArtifactUploadResource': WorkerArtifactUploadResource,
     'WorkerAttemptRequest': WorkerAttemptRequest,
     'WorkerPrepareActionRequest': WorkerPrepareActionRequest,
 }
@@ -1168,7 +1384,7 @@ class AgentDbClient:
         headers = {'accept': 'application/json'}
         if not options:
             return headers
-        if auth in {'platformAdmin', 'tenantAdmin', 'client'} and options.bearer_token:
+        if auth in {'platformAdmin', 'tenantAdmin', 'client', 'providerDispatch'} and options.bearer_token:
             headers['authorization'] = f'Bearer {options.bearer_token}'
         if auth == 'poolWorker' and options.service_token:
             headers['authorization'] = f'Bearer {options.service_token}'
@@ -1196,6 +1412,7 @@ class AgentDbClient:
         options: AgentDbRequestOptions | None,
         params: dict[str, str] | None = None,
         content_type: str = 'application/json',
+        response_binary: bool = False,
     ) -> Any:
         query = ''
         if params:
@@ -1203,11 +1420,18 @@ class AgentDbClient:
         url = f'{self._base_url}{path}{query}'
         payload = body if content_type != 'application/json' else self._serialize(body)
         headers = self._headers(auth, options)
+        if response_binary:
+            headers['accept'] = 'application/octet-stream'
         if method != 'GET':
             headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                if response_binary:
+                    result = response.read(5000001)
+                    if len(result) > 5000000:
+                        raise AgentDbProtocolError('AgentDb binary response exceeds limit')
+                    return result
                 try:
                     return json.loads(response.read().decode('utf-8'))
                 except (ValueError, UnicodeError):
@@ -1546,3 +1770,69 @@ class AgentDbClient:
 
     def getClaimArtifactContent(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactContent:
         return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content", attemptId=attemptId, artifactId=artifactId), None, 'attempt', options), 'ArtifactContent')
+
+    def allocateExecutionArtifactUpload(self, body: AllocateExecutionArtifactUploadRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> WorkerArtifactUploadResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/artifact-uploads", executionId=executionId), body, 'attempt', options), 'WorkerArtifactUploadResource')
+
+    def putExecutionArtifactUploadContent(self, body: bytes, executionId, uploadId, options: AgentDbRequestOptions | None = None) -> ArtifactUploadContentResult:
+        return _decode(self._request('PUT', self._path("/v1/worker/executions/{executionId}/artifact-uploads/{uploadId}/content", executionId=executionId, uploadId=uploadId), body, 'attempt', options, content_type='application/octet-stream'), 'ArtifactUploadContentResult')
+
+    def finalizeExecutionArtifactUpload(self, body: FinalizeExecutionArtifactUploadRequest, executionId: str, uploadId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/artifact-uploads/{uploadId}/finalize", executionId=executionId, uploadId=uploadId), body, 'attempt', options), 'ArtifactResource')
+
+    def getClaimArtifact(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/artifacts/{artifactId}", attemptId=attemptId, artifactId=artifactId), None, 'attempt', options), 'ArtifactResource')
+
+    def getClaimArtifactBytes(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> bytes:
+        return self._request('GET', self._path("/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/bytes", attemptId=attemptId, artifactId=artifactId), None, 'attempt', options, response_binary=True)
+
+    def getArtifactBytes(self, artifactId: str, options: AgentDbRequestOptions | None = None) -> bytes:
+        return self._request('GET', self._path("/v1/artifacts/{artifactId}/bytes", artifactId=artifactId), None, 'client', options, response_binary=True)
+
+    def admitProcessingIntake(self, body: AdmitProcessingIntakeRequest, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', "/v1/processing-items/admit", body, 'client', options), 'ProcessingItemResource')
+
+    def lookupProcessingItem(self, body: LookupProcessingItemRequest, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', "/v1/processing-items/lookup", body, 'client', options), 'ProcessingItemResource')
+
+    def getProcessingItem(self, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('GET', self._path("/v1/processing-items/{processingId}", processingId=processingId), None, 'client', options), 'ProcessingItemResource')
+
+    def requeueProcessingItem(self, body: RequeueProcessingItemRequest, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/requeue", processingId=processingId), body, 'client', options), 'ProcessingItemResource')
+
+    def settleProcessingAttempt(self, body: SettleProcessingAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/processing-outcome", attemptId=attemptId), body, 'attempt', options), 'ProcessingItemResource')
+
+    def lookupCaseIntake(self, body: LookupCaseIntakeRequest, options: AgentDbRequestOptions | None = None) -> IntakeReceiptResource:
+        return _decode(self._request('POST', "/v1/case-intakes/lookup", body, 'client', options), 'IntakeReceiptResource')
+
+    def lookupDiscoveryCheckpoint(self, body: LookupDiscoveryCheckpointRequest, options: AgentDbRequestOptions | None = None) -> DiscoveryCheckpointResource:
+        return _decode(self._request('POST', "/v1/discovery-checkpoints/lookup", body, 'client', options), 'DiscoveryCheckpointResource')
+
+    def putDiscoveryCheckpoint(self, body: PutDiscoveryCheckpointRequest, options: AgentDbRequestOptions | None = None) -> DiscoveryCheckpointResource:
+        return _decode(self._request('POST', "/v1/discovery-checkpoints", body, 'client', options), 'DiscoveryCheckpointResource')
+
+    def importProcessingItem(self, body: ImportProcessingItemRequest, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
+        return _decode(self._request('POST', "/v1/processing-items/import", body, 'tenantAdmin', options), 'ProcessingItemResource')
+
+    def getWorkerAction(self, attemptId: str, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/actions/{actionId}", attemptId=attemptId, actionId=actionId), None, 'attempt', options), 'ActionResource')
+
+    def lookupWorkerAction(self, body: LookupWorkerActionRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/actions/lookup", attemptId=attemptId), body, 'attempt', options), 'ActionResource')
+
+    def getProviderDispatch(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderDispatchResource:
+        return _decode(self._request('GET', self._path("/v1/provider-dispatches/{attemptId}", attemptId=attemptId), None, 'providerDispatch', options), 'ProviderDispatchResource')
+
+    def getProviderArtifactBytes(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> bytes:
+        return self._request('GET', self._path("/v1/provider-dispatches/{attemptId}/artifacts/{artifactId}/bytes", attemptId=attemptId, artifactId=artifactId), None, 'providerDispatch', options, response_binary=True)
+
+    def validateProviderDispatch(self, body: ProviderDispatchRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderValidationResource:
+        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/validate", attemptId=attemptId), body, 'providerDispatch', options), 'ProviderValidationResource')
+
+    def consumeProviderDispatch(self, body: ProviderDispatchRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderConsumeResource:
+        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/consume", attemptId=attemptId), body, 'providerDispatch', options), 'ProviderConsumeResource')
+
+    def recordProviderEvidence(self, body: ProviderEvidenceRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> InputAttachment:
+        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/evidence", attemptId=attemptId), body, 'providerDispatch', options), 'InputAttachment')

@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000111__worker_artifact_transfer';
+const SCHEMA_HEAD = '000114__provider_dispatch_authority';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

@@ -1,3 +1,4 @@
+import { parseInputAttachments, type InputAttachment } from './binary-artifacts.js';
 import type { AgentDbId } from './ids.js';
 import {
   asRecord,
@@ -36,6 +37,7 @@ export interface IntakeTransitionRequest {
 }
 
 export interface AdmitCaseIntakeTriageRequest {
+  inputAttachments?: InputAttachment[];
   installationId?: AgentDbId;
 }
 
@@ -200,9 +202,13 @@ export function parseQuarantineCaseIntakeRequest(value: unknown): IntakeTransiti
 export function parseAdmitCaseIntakeTriageRequest(value: unknown): AdmitCaseIntakeTriageRequest {
   const record = asRecord(value);
   rejectCallerIdentity(record);
-  only(record, ['installationId']);
+  only(record, ['installationId', 'inputAttachments']);
   const installationId = optionalUuid(record, 'installationId');
-  return installationId === undefined ? {} : { installationId };
+  const result: AdmitCaseIntakeTriageRequest =
+    installationId === undefined ? {} : { installationId };
+  if ('inputAttachments' in record)
+    result.inputAttachments = parseInputAttachments(record['inputAttachments']);
+  return result;
 }
 
 export function parseRecordResolutionCandidateRequest(

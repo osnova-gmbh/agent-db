@@ -141,3 +141,8 @@ export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Pr
     },
   });
 }
+
+export {
+  createHttpActionProviderAdapter,
+  type HttpActionProviderOptions,
+} from './http-provider.js';

@@ -15,7 +15,7 @@ import { claimMaintenance, failMaintenance, finishMaintenance } from './maintena
 import { rebuildProjection, recordProjectionRebuildFailure } from './projection-rebuild.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
-import type { SqlClient } from '../sql.js';
+import { queryOne, type SqlClient } from '../sql.js';
 
 export function createCoordinatorCommandPort(
   client: SqlClient,
@@ -109,6 +109,28 @@ export function createCoordinatorCommandPort(
       if (command.name === 'coordinator.recovery.mode') {
         return readRecoveryMode(client);
       }
+      if (command.name === 'coordinator.providers.operation')
+        return queryOne(client, 'SELECT core.cmd_configure_provider_operation($1,$2,$3,$4,$5,$6)', [
+          input['provider'],
+          input['operation'],
+          input['idempotent'],
+          input['hasStatusLookup'],
+          input['requiresApproval'],
+          input['riskClass'],
+        ]);
+      if (command.name === 'coordinator.providers.configure')
+        return queryOne(client, 'SELECT core.cmd_configure_provider_resource($1::uuid,$2,$3,$4)', [
+          input['tenantId'],
+          input['provider'],
+          input['credentialAccount'],
+          input['resourceKey'],
+        ]);
+      if (command.name === 'coordinator.providers.executor_stopped')
+        return queryOne(
+          client,
+          'SELECT core.cmd_confirm_provider_executor_stopped($1::uuid,$2::uuid,$3,$4)',
+          [input['actionId'], input['attemptId'], input['generation'], input['reason']],
+        );
       if (command.name === 'coordinator.actions.claim') {
         return claimActionDispatch(client, Number(input['limit'] ?? 10));
       }

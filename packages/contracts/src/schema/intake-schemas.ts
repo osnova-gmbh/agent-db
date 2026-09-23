@@ -83,6 +83,11 @@ export const INTAKE_SCHEMAS: ContractSchemaRegistry = {
   ),
   AdmitCaseIntakeTriageRequest: strictRequestOptional({
     installationId: AGENTDB_ID,
+    inputAttachments: {
+      type: 'array',
+      items: { $ref: '#/components/schemas/InputAttachment' },
+      maxItems: 32,
+    },
   }),
   RecordResolutionCandidateRequest: {
     type: 'object',

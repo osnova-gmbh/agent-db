@@ -37,7 +37,7 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
 {{#vars}}
     {{#vendorExtensions.x-regex}}
 
-    @field_validator('{{{name}}}')
+    @field_validator('{{{name}}}', mode='before')
     def {{{name}}}_validate_regular_expression(cls, value):
         """Validates the regular expression"""
         {{^required}}
@@ -52,7 +52,16 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
 
         {{/isNullable}}
         {{/required}}
-        if not re.match(r"{{{.}}}", value{{#vendorExtensions.x-modifiers}} ,re.{{{.}}}{{/vendorExtensions.x-modifiers}}):
+        candidate = value
+        {{#isDateTime}}
+        if isinstance(value, datetime):
+            candidate = value.isoformat().replace('+00:00', 'Z')
+        {{/isDateTime}}
+        {{#isDate}}
+        if isinstance(value, date):
+            candidate = value.isoformat()
+        {{/isDate}}
+        if not isinstance(candidate, str) or not re.match(r"{{{.}}}", candidate{{#vendorExtensions.x-modifiers}} ,re.{{{.}}}{{/vendorExtensions.x-modifiers}}):
             raise ValueError(r"must validate the regular expression {{{vendorExtensions.x-pattern}}}")
         return value
     {{/vendorExtensions.x-regex}}
@@ -97,6 +106,9 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
         populate_by_name=True,
         validate_assignment=True,
         protected_namespaces=(),
+        {{#vendorExtensions.x-agentdb-closed-object}}
+        extra='forbid',
+        {{/vendorExtensions.x-agentdb-closed-object}}
     )
 
 
@@ -277,6 +289,11 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
 
         if not isinstance(obj, dict):
             return cls.model_validate(obj)
+
+        {{#vendorExtensions.x-agentdb-closed-object}}
+        if set(obj) - set(cls.__properties):
+            raise ValueError('Unexpected property in a closed object')
+        {{/vendorExtensions.x-agentdb-closed-object}}
 
         {{#disallowAdditionalPropertiesIfNotPresent}}
         {{^isAdditionalPropertiesTrue}}

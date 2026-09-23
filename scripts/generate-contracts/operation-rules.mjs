@@ -33,6 +33,8 @@ export function securityForAuth(auth) {
       return [{ poolWorkerCredential: [] }];
     case 'attempt':
       return [{ attemptAuth: [] }];
+    case 'providerDispatch':
+      return [{ providerDispatchCredential: [] }];
     case 'providerCallback':
       return [{ providerCallbackSignature: [] }];
     default:
@@ -145,6 +147,11 @@ export const OPENAPI_SECURITY_SCHEMES = {
     type: 'http',
     scheme: 'bearer',
     description: 'Pool-worker credential plus current attempt bearer token.',
+  },
+  providerDispatchCredential: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'Opaque credential restricted to one current provider action attempt.',
   },
   providerCallbackSignature: {
     type: 'apiKey',

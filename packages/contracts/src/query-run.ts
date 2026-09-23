@@ -1,3 +1,4 @@
+import { parseInputAttachments, type InputAttachment } from './binary-artifacts.js';
 import type { AgentDbId } from './ids.js';
 import { createHash } from 'node:crypto';
 import { assertExactKeys } from './event-parse-primitives.js';
@@ -15,6 +16,7 @@ export interface AcceptQueryRequest {
   caseId?: AgentDbId;
   taskId?: AgentDbId;
   input: { text?: string; sha256?: string };
+  inputAttachments?: InputAttachment[];
 }
 
 export interface CancelRunRequest {
@@ -56,7 +58,13 @@ export interface FinishExecutionRequest {
 const RUN_PERMS = new Set(['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']);
 
 const QUERY_INPUT_KEYS = ['text', 'sha256'] as const;
-const ACCEPT_QUERY_KEYS = ['installationId', 'caseId', 'taskId', 'input'] as const;
+const ACCEPT_QUERY_KEYS = [
+  'installationId',
+  'caseId',
+  'taskId',
+  'input',
+  'inputAttachments',
+] as const;
 
 function parseQueryInputBody(value: unknown): { text?: string; sha256?: string } {
   const body = asRecord(value);
@@ -92,6 +100,8 @@ export function parseAcceptQueryRequest(value: unknown): AcceptQueryRequest {
   const request: AcceptQueryRequest = {
     input: parseQueryInputBody(record['input']),
   };
+  if ('inputAttachments' in record)
+    request.inputAttachments = parseInputAttachments(record['inputAttachments']);
   const installationId = optionalString(record, 'installationId');
   const caseId = optionalString(record, 'caseId');
   const taskId = optionalString(record, 'taskId');

@@ -1,0 +1,25 @@
+[project]
+name = "{{{projectName}}}"
+version = "{{{packageVersion}}}"
+description = "Generated AgentDb HTTP client"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+  "urllib3>=2.1.0,<3.0.0",
+  "python-dateutil>=2.8.2",
+  "pydantic>=2",
+  "typing-extensions>=4.7.1",
+]
+
+[project.urls]
+Repository = "{{{packageUrl}}}"
+
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["{{{packageName}}}*"]
+
+[tool.setuptools.package-data]
+"{{{packageName}}}" = ["py.typed", "candidate.json"]

@@ -1,3 +1,4 @@
+import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
 import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
 import { correctAttribution, createObject, relateObjects } from './objects.js';
@@ -8,6 +9,7 @@ import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
+import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
@@ -184,10 +186,12 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
           });
         default: {
           const handled =
+            dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
-            dispatchM5Command(client, command.name, input, idempotencyKey, hash);
+            dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
+            dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
@@ -265,6 +269,10 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'queue.dead_letter') {
         return listDeadLetterWork(client, timelineQuery(input));
       }
+      const provider = await dispatchProviderQuery(client, query.name, input);
+      if (provider !== undefined) return provider;
+      const processing = await dispatchProcessingQuery(client, query.name, input);
+      if (processing) return processing;
       const m4 = await dispatchM4Query(client, query.name, input);
       if (m4) return m4;
       throw new Error('route_not_found');

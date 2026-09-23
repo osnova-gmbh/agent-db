@@ -29,7 +29,7 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_artifact_finalize_upgrade_net',
 };
 const TARGET_PRE = '000071__case_intake_storage';
-const SCHEMA_HEAD = '000111__worker_artifact_transfer';
+const SCHEMA_HEAD = '000114__provider_dispatch_authority';
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const LEGACY_EVIDENCE = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const FINAL_ARTIFACT = '22222222-2222-4222-8222-222222222222';

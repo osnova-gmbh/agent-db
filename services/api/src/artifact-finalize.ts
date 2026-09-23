@@ -8,6 +8,7 @@ type UploadAllocation = {
   byteLength?: number | null;
   lifecycle?: string;
   expiresAt?: string;
+  expired?: boolean;
 };
 
 export async function handleArtifactUploadFinalize(input: {
@@ -30,6 +31,10 @@ export async function handleArtifactUploadFinalize(input: {
     throw new HttpCommandError('not_found', 'upload');
   }
   if (allocation.lifecycle === 'allocated') {
+    // Use the database clock and reject an expired lease before touching storage.
+    if (allocation.expired === true) {
+      throw new HttpCommandError('invalid_transition', 'upload lease');
+    }
     if (allocation.sha256 && allocation.sha256 !== input.sha256) {
       throw new HttpCommandError('validation_failed', 'hash mismatch');
     }
@@ -56,9 +61,8 @@ export async function handleArtifactUploadFinalize(input: {
           error instanceof Error ? error.message : 'artifact verification failed',
         );
       }
-      if (code !== 'not_found') {
-        throw error;
-      }
+      // A missing object cannot satisfy a finalized content commitment.
+      throw error;
     }
   }
   return input.unitOfWork.run(input.identity, async (scope) =>

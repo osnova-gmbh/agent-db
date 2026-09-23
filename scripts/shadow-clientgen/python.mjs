@@ -50,6 +50,18 @@ function copyOutOfContainer(containerName, containerPath, hostPath) {
   runDocker(['cp', `${containerName}:${containerPath}/.`, hostPath], { quiet: true });
 }
 
+export function annotateClosedPythonSchemas(value) {
+  if (Array.isArray(value)) return value.map(annotateClosedPythonSchemas);
+  if (value === null || typeof value !== 'object') return value;
+  const result = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, annotateClosedPythonSchemas(child)]),
+  );
+  // Generator 7.16 loses closed-object metadata for some OpenAPI 3.1 schemas.
+  // Preserve the existing constraint as a vendor annotation for our template.
+  if (value.additionalProperties === false) result['x-agentdb-closed-object'] = true;
+  return result;
+}
+
 export function buildPythonShadowGenerationCommand(options = {}) {
   const pins = options.pins ?? SHADOW_CLIENTGEN_PINS;
   const inputOpenApi = options.inputOpenApi ?? SHADOW_CLIENTGEN_PATHS.inputOpenApi;
@@ -86,7 +98,8 @@ export async function generatePythonShadowClient(options = {}) {
       const templatesPath = join(stagingDir, 'templates');
       const generatedPath = join(stagingDir, 'generated');
 
-      writeFileSync(specPath, readFileSync(inputOpenApi));
+      const spec = JSON.parse(readFileSync(inputOpenApi, 'utf8'));
+      writeFileSync(specPath, `${JSON.stringify(annotateClosedPythonSchemas(spec))}\n`);
       writeFileSync(configPath, generatorYaml);
       cpSync(SHADOW_CLIENTGEN_PATHS.pythonTemplates, templatesPath, { recursive: true });
 

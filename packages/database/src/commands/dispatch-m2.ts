@@ -104,9 +104,13 @@ export function dispatchM2Command(
         installationId?: string;
         inputSha256?: string;
         inputText?: string;
+        inputAttachments?: unknown[];
         caseId?: string;
         taskId?: string;
       } = { idempotencyKey, requestHash: hash };
+      query.inputAttachments = Array.isArray(input['inputAttachments'])
+        ? input['inputAttachments']
+        : [];
       const installationId = optionalText(input, 'installationId');
       const inputSha256 = optionalText(input, 'inputSha256');
       const inputText = optionalText(input, 'inputText');

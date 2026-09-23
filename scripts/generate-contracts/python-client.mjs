@@ -99,7 +99,7 @@ class AgentDbClient:
         headers = {'accept': 'application/json'}
         if not options:
             return headers
-        if auth in {'platformAdmin', 'tenantAdmin', 'client'} and options.bearer_token:
+        if auth in {'platformAdmin', 'tenantAdmin', 'client', 'providerDispatch'} and options.bearer_token:
             headers['authorization'] = f'Bearer {options.bearer_token}'
         if auth == 'poolWorker' and options.service_token:
             headers['authorization'] = f'Bearer {options.service_token}'
@@ -127,6 +127,7 @@ class AgentDbClient:
         options: AgentDbRequestOptions | None,
         params: dict[str, str] | None = None,
         content_type: str = 'application/json',
+        response_binary: bool = False,
     ) -> Any:
         query = ''
         if params:
@@ -134,11 +135,18 @@ class AgentDbClient:
         url = f'{self._base_url}{path}{query}'
         payload = body if content_type != 'application/json' else self._serialize(body)
         headers = self._headers(auth, options)
+        if response_binary:
+            headers['accept'] = 'application/octet-stream'
         if method != 'GET':
             headers['content-type'] = content_type
         request = Request(url, data=payload, headers=headers, method=method)
         try:
             with self._opener.open(request, timeout=self._timeout_seconds) as response:
+                if response_binary:
+                    result = response.read(5000001)
+                    if len(result) > 5000000:
+                        raise AgentDbProtocolError('AgentDb binary response exceeds limit')
+                    return result
                 try:
                     return json.loads(response.read().decode('utf-8'))
                 except (ValueError, UnicodeError):

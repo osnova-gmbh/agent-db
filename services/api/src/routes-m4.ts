@@ -34,7 +34,7 @@ export async function dispatchM4Http(
   }
   const artifact = new RegExp(`^/v1/artifacts/(${UUID})$`).exec(path);
   if (method === 'GET' && artifact) return query('artifacts.get', { artifactId: artifact[1] });
-  const content = new RegExp(`^/v1/artifacts/(${UUID})/content$`).exec(path);
+  const content = new RegExp(`^/v1/artifacts/(${UUID})/(?:content|bytes)$`).exec(path);
   if (method === 'GET' && content) return query('artifacts.get', { artifactId: content[1] });
   if (method === 'POST' && path === '/v1/context-items') {
     return command('context.items.create', parseCreateContextItemRequest(body), 201);
@@ -56,6 +56,8 @@ export async function dispatchM4Http(
         operation: parsed.operation,
         actionKey: parsed.idempotencyKey,
         inputSha256: parsed.inputSha256,
+        inputArtifactId: parsed.inputArtifactId,
+        inputAttachments: parsed.inputAttachments,
         caseId: parsed.caseId,
       },
       201,
@@ -113,6 +115,8 @@ export async function dispatchM4Http(
         operation: parsed.operation,
         actionKey: parsed.idempotencyKey,
         inputSha256: parsed.inputSha256,
+        inputArtifactId: parsed.inputArtifactId,
+        inputAttachments: parsed.inputAttachments,
         caseId: parsed.caseId,
         executionId: workerAction[1],
         generation: parsed.generation,

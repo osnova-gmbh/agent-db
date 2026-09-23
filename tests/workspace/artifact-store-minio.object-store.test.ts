@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   createApiTransfer,
@@ -121,4 +122,25 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
 
     await expect(store.read('missing/object/key')).rejects.toMatchObject({ code: 'not_found' });
   }, 60_000);
+
+  it('preserves a 5,000,000-byte binary artifact through streaming transfer and restart', async () => {
+    if (!fixture) throw new Error('MinIO fixture unavailable');
+    const store = createS3ArtifactStore(fixture.config);
+    const transfer = createApiTransfer(store);
+    const body = Buffer.alloc(5_000_000, 255);
+    body.write('%PDF-1.7\n');
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    const handle = `t/test/u/${Date.now()}/g/binary`;
+    const written = await transfer.writeHandle(handle, bytesToAsyncIterable(body), {
+      sha256,
+      size: body.length,
+    });
+    expect(written).toEqual({ sha256, size: body.length });
+    await fixture.stopContainer();
+    await fixture.startContainer();
+    await transfer.verifyHandle(handle, { sha256, size: body.length });
+    const chunks: Buffer[] = [];
+    for await (const chunk of await transfer.get(handle)) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks).equals(body)).toBe(true);
+  }, 180_000);
 });

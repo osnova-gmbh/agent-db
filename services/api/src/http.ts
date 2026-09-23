@@ -1,3 +1,4 @@
+import { handleProviderDispatch } from './provider-dispatch.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -9,6 +10,18 @@ import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import {
   parseFinalizeArtifactUploadRequest,
   parseStoreExecutionArtifactRequest,
+} from '@agentdb/contracts';
+import {
+  allocateExecutionArtifactUpload,
+  putExecutionArtifactUploadContent,
+  finalizeExecutionArtifactUpload,
+  artifactMetadata,
+  readArtifactBytes,
+} from './worker-binary-artifacts.js';
+import {
+  parseAllocateExecutionArtifactUploadRequest,
+  parseFinalizeExecutionArtifactUploadRequest,
+  MAX_WORKER_ARTIFACT_BYTES,
 } from '@agentdb/contracts';
 import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
@@ -204,12 +217,51 @@ export function createAdminHttpServer(options: {
         sendJson(response, 200, result);
         return;
       }
+      const workerUpload =
+        /^\/v1\/worker\/executions\/([0-9a-f-]{36})\/artifact-uploads(?:\/([0-9a-f-]{36})\/(content|finalize))?$/.exec(
+          path,
+        );
+      if (method === 'PUT' && workerUpload?.[3] === 'content' && identity && options.artifacts) {
+        assertContentLengthWithin(request, MAX_WORKER_ARTIFACT_BYTES);
+        const result = await putExecutionArtifactUploadContent({
+          executionId: workerUpload[1]!,
+          uploadId: workerUpload[2]!,
+          request,
+          identity,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+        });
+        sendJson(response, 200, result);
+        return;
+      }
       if (method !== 'POST' && method !== 'GET') {
         sendJson(response, 404, errorBody('route_not_found', correlationId));
         return;
       }
       if (!identity) {
         sendJson(response, 401, errorBody('authentication_required', correlationId));
+        return;
+      }
+      if (path.startsWith('/v1/provider-dispatches/')) {
+        if (!options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
+        const result = await handleProviderDispatch({
+          method,
+          path,
+          identity,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+          body: method === 'POST' ? await readJsonBody(request, 6_100_000) : {},
+        });
+        if (result.bytes) {
+          response.writeHead(200, {
+            'content-type': 'application/octet-stream',
+            'content-length': result.bytes.length,
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          });
+          response.end(result.bytes);
+        } else sendJson(response, result.status, result.body);
         return;
       }
       const idempotencyKey = header(request, 'idempotency-key');
@@ -223,6 +275,36 @@ export function createAdminHttpServer(options: {
             ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
+      if (
+        method === 'POST' &&
+        workerUpload &&
+        (!workerUpload[3] || workerUpload[3] === 'finalize')
+      ) {
+        if (!idempotencyKey)
+          throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+        if (!options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
+        const common = {
+          executionId: workerUpload[1]!,
+          identity,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+          idempotencyKey,
+        };
+        const result =
+          workerUpload[3] === 'finalize'
+            ? await finalizeExecutionArtifactUpload({
+                ...common,
+                uploadId: workerUpload[2]!,
+                body: parseFinalizeExecutionArtifactUploadRequest(body),
+              })
+            : await allocateExecutionArtifactUpload({
+                ...common,
+                body: parseAllocateExecutionArtifactUploadRequest(body),
+              });
+        sendJson(response, 201, result);
+        return;
+      }
       if (executionArtifact) {
         if (!idempotencyKey)
           throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
@@ -280,6 +362,35 @@ export function createAdminHttpServer(options: {
             : undefined;
         return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);
       });
+      if (
+        method === 'GET' &&
+        /^\/v1\/(?:worker\/attempts\/[^/]+\/)?artifacts\/[^/]+\/bytes$/.test(path)
+      ) {
+        if (!options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
+        const bytes = await readArtifactBytes(
+          result.body as Record<string, unknown>,
+          options.artifacts,
+          path.startsWith('/v1/worker/') ? MAX_WORKER_ARTIFACT_BYTES : MAX_ARTIFACT_UPLOAD_BYTES,
+        );
+        // Recheck attempt authority after reading storage, before releasing any bytes.
+        if (path.startsWith('/v1/worker/'))
+          await options.unitOfWork.run(identity, (scope) =>
+            dispatchHttp(method, path, identity, idempotencyKey, body, scope),
+          );
+        response.writeHead(200, {
+          'content-type': 'application/octet-stream',
+          'content-length': bytes.length,
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        });
+        response.end(bytes);
+        return;
+      }
+      if (method === 'GET' && /^\/v1\/worker\/attempts\/[^/]+\/artifacts\/[^/]+$/.test(path)) {
+        sendJson(response, 200, artifactMetadata(result.body as Record<string, unknown>));
+        return;
+      }
       if (
         method === 'GET' &&
         /^\/v1\/worker\/attempts\/[^/]+\/artifacts\/[^/]+\/content$/.test(path)

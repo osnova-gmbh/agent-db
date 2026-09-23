@@ -95,12 +95,16 @@ export async function quarantineCaseIntake(
 
 export async function admitCaseIntakeTriage(
   client: SqlClient,
-  input: CommandIdentity & { intakeId: string; installationId?: string },
+  input: CommandIdentity & {
+    intakeId: string;
+    installationId?: string;
+    inputAttachments?: unknown[];
+  },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_admit_case_intake_triage: Record<string, unknown> }>(
     client,
     `SELECT core.cmd_admit_case_intake_triage(
-       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7, $8
+       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7, $8, $9::jsonb
      )`,
     [
       input.intakeId,
@@ -111,6 +115,7 @@ export async function admitCaseIntakeTriage(
       input.installationId ?? null,
       input.idempotencyKey,
       input.requestHash,
+      JSON.stringify(input.inputAttachments ?? []),
     ],
   );
   return row?.cmd_admit_case_intake_triage ?? {};

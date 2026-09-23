@@ -7,6 +7,7 @@ import {
   createApiRequestUnitOfWork,
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
+  createProviderDispatchCredentialVerifier,
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
@@ -99,6 +100,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
     requestAuthentication,
     poolWorkerCredential: productionAuth.poolWorkerCredential,
     attemptCredential: createAttemptCredentialVerifier(pools.core as Pool),
+    providerDispatchCredential: createProviderDispatchCredentialVerifier(pools.core as Pool),
     providerCallbackVerification: productionAuth.providerCallbackVerification,
     providerCallbackPrincipalId,
   };

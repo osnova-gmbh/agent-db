@@ -727,5 +727,199 @@
     "response": "ArtifactContent",
     "status": 200,
     "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/artifact-uploads",
+    "operationId": "allocateExecutionArtifactUpload",
+    "request": "AllocateExecutionArtifactUploadRequest",
+    "response": "WorkerArtifactUploadResource",
+    "status": 201,
+    "auth": "attempt"
+  },
+  {
+    "method": "PUT",
+    "path": "/v1/worker/executions/{executionId}/artifact-uploads/{uploadId}/content",
+    "operationId": "putExecutionArtifactUploadContent",
+    "requestContentType": "application/octet-stream",
+    "response": "ArtifactUploadContentResult",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/artifact-uploads/{uploadId}/finalize",
+    "operationId": "finalizeExecutionArtifactUpload",
+    "request": "FinalizeExecutionArtifactUploadRequest",
+    "response": "ArtifactResource",
+    "status": 201,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}",
+    "operationId": "getClaimArtifact",
+    "response": "ArtifactResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/bytes",
+    "operationId": "getClaimArtifactBytes",
+    "response": "ArtifactBytes",
+    "responseContentType": "application/octet-stream",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/artifacts/{artifactId}/bytes",
+    "operationId": "getArtifactBytes",
+    "response": "ArtifactBytes",
+    "responseContentType": "application/octet-stream",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/processing-items/admit",
+    "operationId": "admitProcessingIntake",
+    "response": "ProcessingItemResource",
+    "status": 202,
+    "auth": "client",
+    "request": "AdmitProcessingIntakeRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/processing-items/lookup",
+    "operationId": "lookupProcessingItem",
+    "response": "ProcessingItemResource",
+    "status": 200,
+    "auth": "client",
+    "request": "LookupProcessingItemRequest"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/processing-items/{processingId}",
+    "operationId": "getProcessingItem",
+    "response": "ProcessingItemResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/processing-items/{processingId}/requeue",
+    "operationId": "requeueProcessingItem",
+    "response": "ProcessingItemResource",
+    "status": 202,
+    "auth": "client",
+    "request": "RequeueProcessingItemRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/processing-outcome",
+    "operationId": "settleProcessingAttempt",
+    "response": "ProcessingItemResource",
+    "status": 200,
+    "auth": "attempt",
+    "request": "SettleProcessingAttemptRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/case-intakes/lookup",
+    "operationId": "lookupCaseIntake",
+    "response": "IntakeReceiptResource",
+    "status": 200,
+    "auth": "client",
+    "request": "LookupCaseIntakeRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/discovery-checkpoints/lookup",
+    "operationId": "lookupDiscoveryCheckpoint",
+    "response": "DiscoveryCheckpointResource",
+    "status": 200,
+    "auth": "client",
+    "request": "LookupDiscoveryCheckpointRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/discovery-checkpoints",
+    "operationId": "putDiscoveryCheckpoint",
+    "response": "DiscoveryCheckpointResource",
+    "status": 200,
+    "auth": "client",
+    "request": "PutDiscoveryCheckpointRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/processing-items/import",
+    "operationId": "importProcessingItem",
+    "request": "ImportProcessingItemRequest",
+    "response": "ProcessingItemResource",
+    "status": 201,
+    "auth": "tenantAdmin"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/actions/{actionId}",
+    "operationId": "getWorkerAction",
+    "response": "ActionResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/actions/lookup",
+    "operationId": "lookupWorkerAction",
+    "request": "LookupWorkerActionRequest",
+    "response": "ActionResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/provider-dispatches/{attemptId}",
+    "operationId": "getProviderDispatch",
+    "response": "ProviderDispatchResource",
+    "status": 200,
+    "auth": "providerDispatch"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/provider-dispatches/{attemptId}/artifacts/{artifactId}/bytes",
+    "operationId": "getProviderArtifactBytes",
+    "response": "ArtifactBytes",
+    "responseContentType": "application/octet-stream",
+    "status": 200,
+    "auth": "providerDispatch"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/provider-dispatches/{attemptId}/validate",
+    "operationId": "validateProviderDispatch",
+    "request": "ProviderDispatchRequest",
+    "response": "ProviderValidationResource",
+    "status": 200,
+    "auth": "providerDispatch"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/provider-dispatches/{attemptId}/consume",
+    "operationId": "consumeProviderDispatch",
+    "request": "ProviderDispatchRequest",
+    "response": "ProviderConsumeResource",
+    "status": 200,
+    "auth": "providerDispatch"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/provider-dispatches/{attemptId}/evidence",
+    "operationId": "recordProviderEvidence",
+    "request": "ProviderEvidenceRequest",
+    "response": "InputAttachment",
+    "status": 201,
+    "auth": "providerDispatch"
   }
 ]

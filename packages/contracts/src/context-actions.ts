@@ -1,4 +1,5 @@
 import type { AgentDbId } from './ids.js';
+import { parseInputAttachments, type InputAttachment } from './binary-artifacts.js';
 import {
   asRecord,
   optionalString,
@@ -58,6 +59,8 @@ export interface PrepareActionRequest {
   operation: string;
   idempotencyKey: string;
   inputSha256: string;
+  inputArtifactId?: AgentDbId;
+  inputAttachments?: InputAttachment[];
   caseId?: AgentDbId;
 }
 
@@ -169,6 +172,10 @@ export function parsePrepareActionRequest(value: unknown): PrepareActionRequest 
   };
   const caseId = optionalString(record, 'caseId');
   if (caseId) request.caseId = caseId;
+  const inputArtifactId = optionalString(record, 'inputArtifactId');
+  if (inputArtifactId) request.inputArtifactId = inputArtifactId;
+  const inputAttachments = parseInputAttachments(record['inputAttachments']);
+  if (inputAttachments !== undefined) request.inputAttachments = inputAttachments;
   return request;
 }
 
