@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
-import { readFile } from 'node:fs/promises';
+import { readFile, unlink } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import pg from 'pg';
-import {
-  composePaths,
-  composeQuery,
-  composeReset,
-  composeUp,
-  readComposeEnv,
-} from '../compose.mjs';
+import { composeConfig, composeReset, composeUp, readComposeEnv } from '../compose.mjs';
 import {
   databaseHardenStatements,
   provisionRoleStatements,
@@ -21,42 +14,12 @@ import {
   queueInstallPreludeStatements,
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/dist/install.js';
+export { createProofContext } from './fixture.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const packageRoot = join(root, 'packages', 'queue-boundary', 'node_modules', 'pg-boss');
 const { PgBoss } = await import(pathToFileURL(join(packageRoot, 'dist', 'index.js')).href);
 export const queueName = 'agentdb.p0.proof';
-
-async function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => resolve(address.port));
-    });
-  });
-}
-
-export async function createProofContext() {
-  const port = await freePort();
-  const id = randomBytes(5).toString('hex');
-  const password = randomBytes(16).toString('hex');
-  return {
-    paths: composePaths(root),
-    env: {
-      ...process.env,
-      AGENTDB_ROLE_CANARY: password,
-      AGENTDB_COMPOSE_PROJECT: `agentdb-p0-${id}`,
-      POSTGRES_HOST_PORT: String(port),
-      AGENTDB_PG_VOLUME: `agentdb_p0_${id}_pg`,
-      AGENTDB_PG_NETWORK: `agentdb_p0_${id}_net`,
-    },
-    connection: (user) => ({ host: '127.0.0.1', port, database: 'agentdb', user, password }),
-    boss: undefined,
-    adminClient: undefined,
-  };
-}
 
 export async function withClient(ctx, user, work) {
   const client = new pg.Client(ctx.connection(user));
@@ -85,21 +48,34 @@ export async function transaction(ctx, user, work, commit = true) {
 
 async function installSchemas(ctx) {
   const { paths, env } = ctx;
+  const rendered = await composeConfig({ paths, env });
+  if (!/host_ip:\s*127\.0\.0\.1/.test(rendered.stdout)) {
+    throw new Error('proof Compose port must bind to 127.0.0.1');
+  }
   await composeUp({ paths, env });
   const values = readComposeEnv(paths);
   assert.equal(values.POSTGRES_DB, 'agentdb');
-  for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-  for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-  for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
+  const admin = values.POSTGRES_USER || 'agentdb_local';
+  ctx.adminClient = new pg.Client({ ...ctx.connection(admin), password: env.POSTGRES_PASSWORD });
+  await ctx.adminClient.connect();
+  for (const [index, sql] of provisionRoleStatements(env).entries()) {
+    try {
+      await ctx.adminClient.query(sql);
+    } catch (error) {
+      throw new Error(`fixture role statement ${index} failed (${error.code ?? 'unknown'})`);
+    }
+  }
+  for (const sql of databaseHardenStatements()) await ctx.adminClient.query(sql);
+  for (const sql of queueInstallPreludeStatements()) await ctx.adminClient.query(sql);
   const { schemaVersion } = await installQueueSchema(ctx.connection('agentdb_queue_migrator'));
   assert.equal(schemaVersion, 37);
-  for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
-  return { values, schemaVersion };
+  for (const sql of queueOwnershipAndGrantStatements()) await ctx.adminClient.query(sql);
+  return { schemaVersion };
 }
 
 async function installCoreFixture(ctx) {
   // Queue role can execute one protected command but has no direct core DML.
-  await composeQuery(
+  await ctx.adminClient.query(
     `CREATE SCHEMA core AUTHORIZATION agentdb_owner;
      CREATE TABLE core.p0_receipts (id uuid PRIMARY KEY, outcome text NOT NULL);
      ALTER TABLE core.p0_receipts OWNER TO agentdb_owner;
@@ -112,7 +88,6 @@ async function installCoreFixture(ctx) {
      REVOKE ALL ON FUNCTION core.p0_record(uuid, text) FROM PUBLIC;
      GRANT USAGE ON SCHEMA core TO agentdb_queue_api;
      GRANT EXECUTE ON FUNCTION core.p0_record(uuid, text) TO agentdb_queue_api;`,
-    { paths: ctx.paths, env: ctx.env },
   );
   const topology = await withClient(ctx, 'agentdb_queue_api', async (client) => {
     const { rows } = await client.query(
@@ -132,7 +107,7 @@ async function installCoreFixture(ctx) {
   return topology;
 }
 
-async function openRuntime(ctx, values) {
+async function openRuntime(ctx) {
   ctx.boss = new PgBoss({
     ...ctx.connection('agentdb_queue_api'),
     schema: 'pgboss',
@@ -145,15 +120,12 @@ async function openRuntime(ctx, values) {
   ctx.boss.on('error', () => undefined);
   await ctx.boss.start();
   await ctx.boss.createQueue(queueName, { retryLimit: 1, retryDelay: 0, expireInSeconds: 1 });
-  const admin = values.POSTGRES_USER || 'agentdb_local';
-  ctx.adminClient = new pg.Client({ ...ctx.connection(admin), password: values.POSTGRES_PASSWORD });
-  await ctx.adminClient.connect();
 }
 
 export async function prepareProofContext(ctx) {
-  const { values, schemaVersion } = await installSchemas(ctx);
+  const { schemaVersion } = await installSchemas(ctx);
   const topology = await installCoreFixture(ctx);
-  await openRuntime(ctx, values);
+  await openRuntime(ctx);
   const metadata = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
   assert.equal(metadata.version, '12.27.0');
   const { rows } = await ctx.adminClient.query('SHOW server_version_num');
@@ -170,9 +142,33 @@ export async function prepareProofContext(ctx) {
 }
 
 export async function closeProofContext(ctx) {
-  await ctx.adminClient?.end().catch(() => undefined);
-  await ctx.boss?.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
-  await composeReset({ paths: ctx.paths, env: ctx.env }).catch(() => undefined);
+  const failures = [];
+  try {
+    await ctx.adminClient?.end();
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await ctx.boss?.stop({ graceful: false, timeout: 1000 });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await composeReset({ paths: ctx.paths, env: ctx.env });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await unlink(ctx.paths.envFile);
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await unlink(ctx.paths.composeFile);
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length) throw new AggregateError(failures, 'proof cleanup failed');
 }
 
 class StaleDelivery extends Error {}
