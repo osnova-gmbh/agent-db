@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type {
   CoordinatorArtifactRetentionPort,
+  CoordinatorActionQueuePort,
   CoordinatorCommandPort,
   CoordinatorQueuePort,
   TelemetryPort,
@@ -31,6 +32,7 @@ export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUE
 
 export interface CoordinatorFactoryOptions {
   commands: CoordinatorCommandPort;
+  actionQueue?: CoordinatorActionQueuePort;
   queue: CoordinatorQueuePort;
   artifacts: CoordinatorArtifactRetentionPort;
   telemetry: TelemetryPort;
@@ -61,8 +63,8 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
     running: false,
     publishPending: () =>
       publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
-    dispatchPending: () => dispatchPendingActions(options.commands, providers, options.telemetry),
-    reconcilePending: () => reconcilePendingActions(options.commands, providers, options.telemetry),
+    dispatchPending: () => dispatchPendingActions(options.actionQueue, providers, options.telemetry),
+    reconcilePending: () => reconcilePendingActions(options.actionQueue, providers, options.telemetry),
     reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),
     rebuildProjection: (request) => runProjectionRebuild(options.commands, instanceId, request),
     runSchedulerFamily: (family) => scheduler?.runOnce(family) ?? Promise.resolve(0),
@@ -81,6 +83,7 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       scheduler = createBoundedScheduler({
         instanceId,
         commands: options.commands,
+        ...(options.actionQueue ? { actionQueue: options.actionQueue } : {}),
         queue: options.queue,
         artifacts: options.artifacts,
         providers,

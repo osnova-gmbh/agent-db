@@ -60,7 +60,11 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       start: ensureApiStarted,
       async ensureQueue(queue) {
         await ensureApiStarted();
-        if (!/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue)) throw new Error('invalid queue');
+        if (!/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue)
+          && !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue)
+          && !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue)) {
+          throw new Error('invalid queue');
+        }
         if (await apiBoss.getQueue(queue)) return;
         try {
           await apiBoss.createQueue(queue, { heartbeatSeconds: 60, expireInSeconds: 900 });
@@ -70,7 +74,12 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       },
       async send(queue, data, policy, db) {
         await ensureApiStarted();
-        const id = await apiBoss.send(queue, { ...data }, { ...policy, db: asDb(db) });
+        const id = await apiBoss.send(queue, { ...data }, {
+          retryLimit: policy.retryLimit,
+          retryDelay: policy.retryDelay,
+          ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
+          db: asDb(db),
+        });
         if (!id) throw new Error('queue send did not create a job');
         return id;
       },

@@ -1,4 +1,5 @@
 import type {
+  CoordinatorActionQueuePort,
   CoordinatorCommandPort,
   CoordinatorQueuePort,
   TelemetryPort,
@@ -109,6 +110,7 @@ export const DEFAULT_SCHEDULER_FAMILIES: readonly SchedulerFamilyConfig[] = [
 export interface BoundedSchedulerOptions {
   readonly instanceId: string;
   readonly commands: CoordinatorCommandPort;
+  readonly actionQueue?: CoordinatorActionQueuePort;
   readonly queue: CoordinatorQueuePort;
   readonly artifacts: {
     deleteClaimed(input: {
@@ -186,7 +188,7 @@ async function runFamily(
   options: BoundedSchedulerOptions,
 ): Promise<number> {
   return withMaintenanceFence(config, options, async () => {
-    const { commands, queue, artifacts, providers, telemetry } = options;
+    const { commands, queue, actionQueue, artifacts, providers, telemetry } = options;
     if (config.dispatchFamily && (await readRecoveryMode(commands)) === 'freeze') {
       recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.queueClaim, {
         queue: config.family,
@@ -221,9 +223,9 @@ async function runFamily(
       case 'queue_reconcile':
         return reconcileQueueDispatches(commands, queue);
       case 'action_dispatch':
-        return dispatchPendingActions(commands, providers, telemetry);
+        return dispatchPendingActions(actionQueue, providers, telemetry);
       case 'action_reconcile':
-        return reconcilePendingActions(commands, providers, telemetry);
+        return reconcilePendingActions(actionQueue, providers, telemetry);
       case 'artifact_orphans': {
         const claimed = (await commands.execute({
           name: 'coordinator.artifacts.claim_orphans',

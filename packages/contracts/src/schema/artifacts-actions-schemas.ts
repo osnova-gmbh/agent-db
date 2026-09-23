@@ -278,6 +278,7 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
           'failed',
           'unknown',
           'reconciliation_required',
+          'review_required',
           'cancelled',
           'compensating',
         ],

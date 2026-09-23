@@ -27,7 +27,7 @@ export interface ApiTransactionalQueuePort {
   send(
     queue: string,
     data: Readonly<Record<string, unknown>>,
-    policy: { retryLimit: number; retryDelay: number },
+    policy: { retryLimit: number; retryDelay: number; startAfter?: string },
     db: QueueSqlExecutor,
   ): Promise<string>;
   fetch(queue: string, db: QueueSqlExecutor): Promise<FetchedQueueJob | undefined>;
@@ -66,6 +66,30 @@ export interface CoordinatorQueuePort {
   schedule(queue: string, at: string): Promise<void>;
   redrive(jobId: string): Promise<void>;
   reconcile(): Promise<void>;
+}
+export interface CoordinatorActionClaim {
+  readonly tenantId: string;
+  readonly actionId: string;
+  readonly attemptId: string;
+  readonly generation: number;
+  readonly queueName: string;
+  readonly jobId: string;
+  readonly deliveryGeneration: number;
+  readonly provider: string;
+  readonly operation: string;
+  readonly credentialAccount: string;
+  readonly idempotencyKey: string;
+  readonly inputSha256: string;
+  readonly dispatchToken?: string;
+}
+export interface CoordinatorActionQueuePort {
+  readonly capability: 'coordinator-action-queue';
+  claim(kind: 'dispatch' | 'reconcile'): Promise<CoordinatorActionClaim | undefined>;
+  settle(
+    claim: CoordinatorActionClaim,
+    kind: 'dispatch' | 'reconcile',
+    result: string,
+  ): Promise<void>;
 }
 export interface ApiArtifactTransferPort {
   readonly capability: 'api-artifact-transfer';

@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
+import { randomUUID } from 'node:crypto';
+import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from './commands/begin-request.js';
@@ -6,10 +8,11 @@ import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import { CommandError } from './sql.js';
 import { queryOne } from './sql.js';
 import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
+import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 
 export function createApiRequestUnitOfWork(
   pool: Pool,
-  options: { fenceQueueAttempts?: boolean } = {},
+  options: { fenceQueueAttempts?: boolean; queue?: ApiTransactionalQueuePort } = {},
 ): ApiRequestUnitOfWorkPort {
   return {
     capability: 'api-request-unit-of-work',
@@ -24,6 +27,11 @@ export function createApiRequestUnitOfWork(
           throw new CommandError('authentication_required', 'tenant context requires tenant');
         }
         await beginRequest(client, identity);
+        if (options.queue) {
+          await client.query('SELECT set_config($1,$2,true)', [
+            'agentdb.queue_transaction_nonce', randomUUID(),
+          ]);
+        }
         let queueDeadline: QueueDeadline | undefined;
         if (options.fenceQueueAttempts && identity.scope === 'worker' && identity.attemptId) {
           if (!identity.attemptToken)
@@ -47,6 +55,10 @@ export function createApiRequestUnitOfWork(
         };
         const result = await work(scope);
         if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
+        if (options.queue) {
+          await bindNewQueueDispatches(client, options.queue, 'agentdb_queue_api');
+          if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
+        }
         await client.query('COMMIT');
         return result;
       } catch (error) {

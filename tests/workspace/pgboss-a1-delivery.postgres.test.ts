@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,8 +18,12 @@ import {
 import {
   createApiQueueDelivery,
   createApiRequestUnitOfWork,
+  createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
+import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
+import { createCommandPort } from '../../packages/database/src/commands/dispatch.ts';
+import { bindNewQueueDispatches } from '../../packages/database/src/queue-delivery/bind-new.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import {
   installQueueSchema,
@@ -34,7 +39,7 @@ import {
   finalizeArtifactViaApi,
   seedFinalizedArtifact,
 } from './artifact-finalize-required.helpers.ts';
-import { attemptWorkerHeaders, tenantHeaders, workerHeaders } from './publication-stack.helpers.ts';
+import { attemptWorkerHeaders, platformHeaders, tenantHeaders, workerHeaders } from './publication-stack.helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 
@@ -64,6 +69,7 @@ describe('pg-boss API delivery boundary', () => {
     };
   };
   const ada = (key: string) => tenantHeaders('https://idp.example', 'ada', ids.tenantA!, key);
+  const bev = (key: string) => tenantHeaders('https://idp.example', 'bev', ids.tenantB!, key);
   const putContent = async (
     path: string,
     body: string | Buffer,
@@ -101,7 +107,7 @@ describe('pg-boss API delivery boundary', () => {
     await queue.start();
     artifactsDir = await mkdtemp(join(tmpdir(), 'agentdb-a1-artifacts-'));
     server = createAdminHttpServer({
-      unitOfWork: createApiRequestUnitOfWork(corePool, { fenceQueueAttempts: true }),
+      unitOfWork: createApiRequestUnitOfWork(corePool, { fenceQueueAttempts: true, queue }),
       queueDelivery: createApiQueueDelivery(queuePool, queue),
       auth: createIntegrationTestAuthPorts(corePool),
       artifacts: createApiTransfer(createLocalArtifactStore(artifactsDir)),
@@ -468,5 +474,572 @@ describe('pg-boss API delivery boundary', () => {
         ])
       ).rows[0].state,
     ).toBe('review_required');
+  }, 120_000);
+
+  it('binds nested core producers in the caller transaction and replays without another job', async () => {
+    const uow = createApiRequestUnitOfWork(corePool, {
+      queue: adapters.createTransactionalApiQueue(),
+    });
+    const command = {
+      name: 'queries.accept',
+      input: { installationId: ids.installationA, inputSha256: SHA, idempotencyKey: 'a2-capture' },
+    };
+    const invoke = () => uow.run({
+      scope: 'tenant', tenantId: ids.tenantA!, principalId: ids.ada!,
+      requestId: randomUUID(), correlationId: randomUUID(),
+    }, (scope) => scope.commands.execute(command));
+    const before = Number((await admin.query('SELECT count(*) AS n FROM pgboss.job')).rows[0].n);
+    const first = await invoke() as Record<string, unknown>;
+    const job = await admin.query('SELECT id FROM pgboss.job j WHERE j.data->>\'dispatchId\'=$1',
+      [first['dispatchId']]);
+    expect(job.rows).toHaveLength(1);
+    expect((await admin.query('SELECT pgboss_job_id FROM core.queue_dispatches WHERE dispatch_id=$1',
+      [first['dispatchId']])).rows[0].pgboss_job_id).toBe(job.rows[0].id);
+    const replay = await invoke();
+    expect(replay).toEqual(first);
+    expect(Number((await admin.query('SELECT count(*) AS n FROM pgboss.job')).rows[0].n)).toBe(before + 1);
+  }, 120_000);
+
+  it('captures a dispatch inserted in a SAVEPOINT and commits one stable business key', async () => {
+    const client = await corePool.connect();
+    const key = `a2-savepoint-${randomUUID()}`;
+    const nonce = randomUUID();
+    let dispatchId = '';
+    try {
+      await client.query('BEGIN');
+      await beginRequest(client, {
+        scope: 'tenant', tenantId: ids.tenantA!, principalId: ids.ada!,
+        requestId: randomUUID(), correlationId: randomUUID(),
+      });
+      await client.query('SELECT set_config($1,$2,true)', [
+        'agentdb.queue_transaction_nonce', nonce,
+      ]);
+      await client.query('SAVEPOINT nested_producer');
+      const result = await createCommandPort(client).execute({
+        name: 'queries.accept',
+        input: { installationId: ids.installationA, inputSha256: SHA, idempotencyKey: key },
+      }) as Record<string, unknown>;
+      dispatchId = String(result['dispatchId']);
+      await client.query('RELEASE SAVEPOINT nested_producer');
+      expect((await client.query(`SELECT dispatch_id FROM core.queue_dispatches
+        WHERE queue_transaction_nonce=$1`, [nonce])).rows).toHaveLength(1);
+      expect(await bindNewQueueDispatches(client, adapters.createTransactionalApiQueue(),
+        'agentdb_queue_api')).toBe(1);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    const row = await admin.query(`SELECT d.business_key,d.job_id,w.root_work_item_id,
+      j.data->>'businessKey' AS payload_key,t.transition_version
+      FROM core.queue_dispatches d JOIN core.work_items w USING(tenant_id,work_item_id)
+      JOIN pgboss.job j ON j.id=d.pgboss_job_id
+      JOIN core.queue_transition_keys t USING(tenant_id,dispatch_id)
+      WHERE d.dispatch_id=$1`, [dispatchId]);
+    expect(row.rows).toHaveLength(1);
+    expect(row.rows[0].business_key).toBe(`work:${row.rows[0].root_work_item_id}`);
+    expect(row.rows[0].payload_key).toBe(row.rows[0].business_key);
+    expect(row.rows[0].job_id).not.toBe(row.rows[0].business_key);
+    expect(row.rows[0].transition_version).toBe(1);
+  }, 120_000);
+
+  it('rolls back the core command when queue send fails', async () => {
+    const queue = adapters.createTransactionalApiQueue();
+    const brokenQueue = { ...queue, async send(): Promise<string> {
+      throw new Error('injected queue outage');
+    } };
+    const uow = createApiRequestUnitOfWork(corePool, { queue: brokenQueue });
+    const before = await admin.query(`SELECT
+      (SELECT count(*)::int FROM core.queue_dispatches) AS dispatches,
+      (SELECT count(*)::int FROM pgboss.job) AS jobs`);
+    await expect(uow.run({
+      scope: 'tenant', tenantId: ids.tenantA!, principalId: ids.ada!,
+      requestId: randomUUID(), correlationId: randomUUID(),
+    }, (scope) => scope.commands.execute({
+      name: 'queries.accept',
+      input: { installationId: ids.installationA, inputSha256: SHA,
+        idempotencyKey: `a2-outage-${randomUUID()}` },
+    }))).rejects.toThrow('injected queue outage');
+    const after = await admin.query(`SELECT
+      (SELECT count(*)::int FROM core.queue_dispatches) AS dispatches,
+      (SELECT count(*)::int FROM pgboss.job) AS jobs`);
+    expect(after.rows[0]).toEqual(before.rows[0]);
+  }, 120_000);
+
+  it('rejects tagged unbound and post-cutover untagged SQL producers at commit', async () => {
+    const before = Number((await admin.query('SELECT count(*)::int AS n FROM core.queue_dispatches'))
+      .rows[0].n);
+    const directProducer = async (tagged: boolean) => {
+      const client = await corePool.connect();
+      try {
+        await client.query('BEGIN');
+        await beginRequest(client, {
+          scope: 'tenant', tenantId: ids.tenantA!, principalId: ids.ada!,
+          requestId: randomUUID(), correlationId: randomUUID(),
+        });
+        if (tagged) await client.query('SELECT set_config($1,$2,true)', [
+          'agentdb.queue_transaction_nonce', randomUUID(),
+        ]);
+        await createCommandPort(client).execute({
+          name: 'queries.accept',
+          input: { installationId: ids.installationA, inputSha256: SHA,
+            idempotencyKey: `a2-unbound-${randomUUID()}` },
+        });
+        await expect(client.query('COMMIT')).rejects.toThrow();
+      } finally {
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release();
+      }
+    };
+    await directProducer(true);
+    await admin.query('UPDATE core.queue_cutover_state SET enabled=true WHERE singleton');
+    try {
+      await directProducer(false);
+    } finally {
+      await admin.query('UPDATE core.queue_cutover_state SET enabled=false WHERE singleton');
+    }
+    expect(Number((await admin.query('SELECT count(*)::int AS n FROM core.queue_dispatches'))
+      .rows[0].n)).toBe(before);
+  }, 120_000);
+
+  it('binds coordinator successors and reuses the same lineage transition', async () => {
+    const client = await corePool.connect();
+    let oldDispatch = '';
+    try {
+      await client.query('BEGIN');
+      await beginRequest(client, {
+        scope: 'tenant', tenantId: ids.tenantA!, principalId: ids.ada!,
+        requestId: randomUUID(), correlationId: randomUUID(),
+      });
+      const created = await createCommandPort(client).execute({
+        name: 'queries.accept',
+        input: { installationId: ids.installationA, inputSha256: SHA,
+          idempotencyKey: `a2-legacy-${randomUUID()}` },
+      }) as Record<string, unknown>;
+      oldDispatch = String(created['dispatchId']);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    const coordinator = createCoordinatorCommandPort(coordinatorPool, {
+      queue: adapters.createTransactionalApiQueue(),
+    });
+    const successor = await coordinator.execute({
+      name: 'coordinator.dispatches.replace',
+      input: { dispatchId: oldDispatch }, fence: 'reconcile',
+    }) as Record<string, unknown>;
+    const successorId = String(successor['dispatchId']);
+    const bound = await admin.query(`SELECT d.business_key,d.pgboss_job_id,t.transition_version
+      FROM core.queue_dispatches d JOIN core.queue_transition_keys t USING(tenant_id,dispatch_id)
+      WHERE d.dispatch_id=$1`, [successorId]);
+    expect(bound.rows[0].pgboss_job_id).toBeTruthy();
+    expect(bound.rows[0].transition_version).toBe(2);
+    expect((await admin.query('SELECT business_key FROM core.queue_dispatches WHERE dispatch_id=$1',
+      [oldDispatch])).rows[0].business_key).toBe(bound.rows[0].business_key);
+    const replay = await coordinator.execute({
+      name: 'coordinator.dispatches.replace',
+      input: { dispatchId: oldDispatch }, fence: 'reconcile',
+    }) as Record<string, unknown>;
+    expect(replay['dispatchId']).toBe(successorId);
+    expect((await admin.query(`SELECT count(*)::int AS n FROM core.queue_transition_keys
+      WHERE business_key=$1 AND transition='successor' AND transition_version=2`,
+      [bound.rows[0].business_key])).rows[0].n).toBe(1);
+  }, 120_000);
+
+  it('enqueues one exact provider action in the preparation transaction', async () => {
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.execute','{}'::jsonb)
+      ON CONFLICT DO NOTHING`, [ids.tenantA, ids.ada]);
+    await createCoordinatorCommandPort(coordinatorPool).execute({
+      name: 'coordinator.providers.operation',
+      input: { provider: 'test', operation: 'a2-queue', idempotent: true,
+        hasStatusLookup: true, requiresApproval: false, riskClass: 'low' },
+      fence: 'action',
+    });
+    const body = { provider: 'test', credentialAccount: 'a2-account',
+      operation: 'a2-queue', idempotencyKey: `a2-action-${randomUUID()}`, inputSha256: SHA };
+    const key = `a2-action-prepare-${randomUUID()}`;
+    const first = await post('/v1/actions', body, ada(key));
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const actionId = String(first.body['actionId']);
+    const jobs = await admin.query(`SELECT q.kind,q.queue_name,q.pgboss_job_id,j.data
+      FROM core.action_queue_jobs q JOIN pgboss.job j ON j.id=q.pgboss_job_id
+      WHERE q.action_id=$1`, [actionId]);
+    expect(jobs.rows).toHaveLength(1);
+    expect(jobs.rows[0].kind).toBe('dispatch');
+    expect(jobs.rows[0].queue_name).toBe('agentdb.action.dispatch');
+    expect(jobs.rows[0].data.actionId).toBe(actionId);
+    const replay = await post('/v1/actions', body, ada(key));
+    expect(replay).toEqual(first);
+    expect((await admin.query('SELECT count(*)::int AS n FROM core.action_queue_jobs WHERE action_id=$1',
+      [actionId])).rows[0].n).toBe(1);
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.execute','{}'::jsonb)
+      ON CONFLICT DO NOTHING`, [ids.tenantB, ids.bev]);
+    const peer = await corePool.connect();
+    try {
+      await peer.query('BEGIN');
+      await beginRequest(peer, {
+        scope: 'tenant', tenantId: ids.tenantB!, principalId: ids.bev!,
+        requestId: randomUUID(), correlationId: randomUUID(),
+      });
+      await peer.query('SELECT set_config($1,$2,true)', [
+        'agentdb.queue_transaction_nonce', randomUUID(),
+      ]);
+      await peer.query(`SELECT core.cmd_prepare_action($1::uuid,$2,$3,$4,$5,$6,
+        $7::uuid,$8::uuid,$9::uuid,$10,$11,$12,$13::uuid,$14::jsonb)`,
+      [actionId, 'test', 'a2-account-b', 'a2-queue', `a2-peer-${randomUUID()}`,
+        SHA, null, null, null, null, `a2-peer-request-${randomUUID()}`,
+        Buffer.from(SHA, 'hex'), null, '[]']);
+      expect(await bindNewQueueDispatches(peer, adapters.createTransactionalApiQueue(),
+        'agentdb_queue_api')).toBe(1);
+      await peer.query('COMMIT');
+    } catch (error) {
+      await peer.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      peer.release();
+    }
+    await admin.query(`SELECT core.write_outbox_dest($1::uuid,'action.dispatch',
+      jsonb_build_object('kind','action.dispatch','actionId',$2::uuid))`,
+    [ids.tenantB, actionId]);
+    const peerOutbox = await admin.query(`SELECT outbox_id,lifecycle FROM core.outbox_messages
+      WHERE tenant_id=$1 AND destination='action.dispatch' AND lifecycle='pending'
+      AND payload->>'actionId'=$2`, [ids.tenantB, actionId]);
+    expect(peerOutbox.rows).toHaveLength(1);
+    const client = await coordinatorPool.connect();
+    let claim: Record<string, unknown> = {};
+    let fetchedJobId = '';
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+      const db = { executeSql: async (sql: string, values?: unknown[]) => ({
+        rows: (await client.query(sql, values)).rows,
+      }) };
+      const fetched = await adapters.createTransactionalApiQueue().fetch('agentdb.action.dispatch', db);
+      expect(fetched).toBeTruthy();
+      fetchedJobId = fetched!.id;
+      const result = await client.query(`SELECT core.queue_claim_action_delivery(
+        $1::uuid,$2::uuid,'dispatch',$3::bigint,$4::uuid,$5::integer) AS claim`,
+      [ids.tenantA, actionId, String(jobs.rows[0].data.transitionVersion),
+        fetched!.id, fetched!.retryCount]);
+      claim = result.rows[0].claim;
+      expect(claim.disposition).toBe('claimed');
+      expect(claim.actionId).toBe(actionId);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    expect(fetchedJobId).toBeTruthy();
+    expect((await admin.query('SELECT lifecycle FROM core.outbox_messages WHERE outbox_id=$1',
+      [peerOutbox.rows[0].outbox_id])).rows[0].lifecycle).toBe('pending');
+    expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+      [ids.tenantB, actionId])).rows[0].lifecycle).toBe('prepared');
+    const peerAction = createCoordinatorActionQueue(coordinatorPool,
+      adapters.createTransactionalApiQueue());
+    const peerClaim = await peerAction.claim('dispatch');
+    expect(peerClaim?.tenantId).toBe(ids.tenantB);
+    expect(peerClaim?.actionId).toBe(actionId);
+    await peerAction.settle(peerClaim!, 'dispatch', 'succeeded');
+    expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+      [ids.tenantB, actionId])).rows[0].lifecycle).toBe('succeeded');
+    const deployment = await admin.query(`SELECT definition_id,version_id,pool_id
+      FROM core.deployment_pools LIMIT 1`);
+    const installationB = await post('/v1/admin/installations', {
+      tenantId: ids.tenantB, definitionId: deployment.rows[0].definition_id,
+      versionId: deployment.rows[0].version_id, agentPrincipalId: ids.agent,
+    }, platformHeaders(`a2-install-b-${randomUUID()}`));
+    expect(installationB.status, JSON.stringify(installationB.body)).toBe(201);
+    const deployB = await post('/v1/admin/deployments', {
+      tenantId: ids.tenantB, installationId: installationB.body['installationId'],
+      poolId: deployment.rows[0].pool_id,
+    }, platformHeaders(`a2-deploy-b-${randomUUID()}`));
+    expect(deployB.status, JSON.stringify(deployB.body)).toBe(201);
+    const sourceB = await finalizeArtifactViaApi({ post, putContent, ada: bev },
+      `A2 peer source ${randomUUID()}`, `a2-peer-source-${randomUUID()}`);
+    const envelopeB = await finalizeArtifactViaApi({ post, putContent, ada: bev },
+      JSON.stringify({ sourceArtifactId: sourceB.artifactId }),
+      `a2-peer-envelope-${randomUUID()}`);
+    const processingB = await post('/v1/processing-items/admit', {
+      namespace: 'a2:peer-pause', sourceArtifactId: sourceB.artifactId,
+      contentSha256: sourceB.sha256, configurationSha256: 'a'.repeat(64),
+      installationId: installationB.body['installationId'],
+      maxAttempts: 2, retryDelaySeconds: 1,
+      inputAttachments: [{ artifactId: sourceB.artifactId,
+        sha256: sourceB.sha256, byteLength: sourceB.byteLength,
+        mediaType: sourceB.mediaType }],
+      intake: { source: 'test', externalEventId: `a2-peer-${randomUUID()}`,
+        artifactId: envelopeB.artifactId, sourceType: 'test.document',
+        artifact: { sha256: envelopeB.sha256, byteLength: envelopeB.byteLength,
+          mediaType: envelopeB.mediaType, classification: envelopeB.classification } },
+    }, bev(`a2-processing-b-${randomUUID()}`));
+    expect(processingB.status, JSON.stringify(processingB.body)).toBe(202);
+    const pausedB = await admin.query(`UPDATE core.processing_items SET state='paused',
+      reason_code='awaiting_action',awaited_action_id=$2
+      WHERE processing_id=$1 RETURNING tenant_id,work_item_id`,
+    [processingB.body['processingId'], actionId]);
+    await admin.query(`INSERT INTO core.action_work_bindings(tenant_id,action_id,work_item_id)
+      VALUES($1,$2,$3)`, [ids.tenantB, actionId, pausedB.rows[0].work_item_id]);
+    expect((await admin.query(`SELECT pgboss_job_id FROM core.action_attempts
+      WHERE attempt_id=$1`, [claim.attemptId])).rows[0].pgboss_job_id).toBe(fetchedJobId);
+    await admin.query(`UPDATE pgboss.job SET heartbeat_on=clock_timestamp()-interval '90 seconds'
+      WHERE id=$1`, [fetchedJobId]);
+    await expect(corePool.query('SELECT core.queue_action_delivery_target($1::uuid)',
+      [claim.attemptId])).rejects.toThrow();
+    await admin.query('UPDATE pgboss.job SET heartbeat_on=clock_timestamp() WHERE id=$1',
+      [fetchedJobId]);
+    const settle = await coordinatorPool.connect();
+    try {
+      await settle.query('BEGIN');
+      await settle.query('SELECT set_config($1,$2,true)', [
+        'agentdb.queue_transaction_nonce', randomUUID(),
+      ]);
+      await settle.query('SET LOCAL ROLE agentdb_queue_coordinator');
+      await settle.query(`SELECT core.queue_record_action_delivery(
+        $1::uuid,$2::uuid,$3::uuid,$4::integer,'dispatch','unknown')`,
+      [ids.tenantA, actionId, claim.attemptId, claim.generation]);
+      expect(await bindNewQueueDispatches(settle, adapters.createTransactionalApiQueue(),
+        'agentdb_queue_coordinator')).toBe(1);
+      const db = { executeSql: async (sql: string, values?: unknown[]) => ({
+        rows: (await settle.query(sql, values)).rows,
+      }) };
+      expect(await adapters.createTransactionalApiQueue().complete(
+        'agentdb.action.dispatch', fetchedJobId, db)).toBe(1);
+      await settle.query('COMMIT');
+    } catch (error) {
+      await settle.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      settle.release();
+    }
+    expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+      [ids.tenantA, actionId])).rows[0].lifecycle).toBe('reconciliation_required');
+    const reconciles = await admin.query(`SELECT q.pgboss_job_id,j.state FROM core.action_queue_jobs q
+      JOIN pgboss.job j ON j.id=q.pgboss_job_id WHERE q.tenant_id=$1 AND q.action_id=$2
+      AND q.kind='reconcile'`, [ids.tenantA, actionId]);
+    expect(reconciles.rows).toHaveLength(1);
+    expect(reconciles.rows[0].state).toBe('created');
+    expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+      [ids.tenantB, actionId])).rows[0].lifecycle).toBe('succeeded');
+    expect((await admin.query('SELECT state FROM core.processing_items WHERE processing_id=$1',
+      [processingB.body['processingId']])).rows[0].state).toBe('paused');
+  }, 120_000);
+
+  it('surfaces exhausted action deferral for tenant-admin review and replays resolution', async () => {
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.execute','{}'::jsonb)
+      ON CONFLICT DO NOTHING`, [ids.tenantA, ids.ada]);
+    const commands = createCoordinatorCommandPort(coordinatorPool);
+    await commands.execute({ name: 'coordinator.providers.operation',
+      input: { provider: 'test', operation: 'a2-defer', idempotent: true,
+        hasStatusLookup: true, requiresApproval: false, riskClass: 'low' },
+      fence: 'action' });
+    await commands.execute({ name: 'coordinator.providers.configure',
+      input: { tenantId: ids.tenantA, provider: 'test', credentialAccount: 'a2-blocked',
+        resourceKey: `a2-blocked-${randomUUID()}` }, fence: 'action' });
+    const created = await post('/v1/actions', {
+      provider: 'test', credentialAccount: 'a2-blocked', operation: 'a2-defer',
+      idempotencyKey: `a2-defer-${randomUUID()}`, inputSha256: SHA,
+    }, ada(`a2-defer-create-${randomUUID()}`));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const actionId = String(created.body['actionId']);
+    const job = await admin.query(`SELECT j.id FROM pgboss.job j
+      JOIN core.action_queue_jobs q ON q.pgboss_job_id=j.id
+      WHERE q.tenant_id=$1 AND q.action_id=$2 AND q.kind='dispatch'`,
+    [ids.tenantA, actionId]);
+    await admin.query('UPDATE pgboss.job SET retry_delay=0 WHERE id=$1', [job.rows[0].id]);
+    const actionQueue = createCoordinatorActionQueue(coordinatorPool,
+      adapters.createTransactionalApiQueue());
+    const supervisor = new PgBoss({ ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss', migrate: false, createSchema: false,
+      supervise: false, schedule: false });
+    await supervisor.start();
+    try {
+      for (let generation = 0; generation < 3; generation++) {
+        expect(await actionQueue.claim('dispatch')).toBeUndefined();
+        if (generation < 2) await supervisor.supervise('agentdb.action.dispatch');
+      }
+    } finally {
+      await supervisor.stop({ graceful: false, timeout: 1000 });
+    }
+    expect((await admin.query('SELECT state,retry_count FROM pgboss.job WHERE id=$1',
+      [job.rows[0].id])).rows[0]).toEqual({ state: 'completed', retry_count: 2 });
+    const read = await fetch(`${base}/v1/actions/${actionId}`, { headers: ada('a2-review-read') });
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as Record<string, unknown>)['lifecycle']).toBe('review_required');
+    const path = `/v1/actions/${actionId}/request-reconciliation`;
+    const denied = await post(path, { expectedVersion: 2 }, ada('a2-review-member'));
+    expect(denied.status).toBe(403);
+    await admin.query(`UPDATE core.memberships SET role_name='tenant_admin'
+      WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL`,
+    [ids.tenantA, ids.ada]);
+    try {
+      const version = (await admin.query('SELECT version FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+        [ids.tenantA, actionId])).rows[0].version;
+      const headers = ada(`a2-review-resolve-${randomUUID()}`);
+      const first = await post(path, { expectedVersion: Number(version) }, headers);
+      expect(first.status, JSON.stringify(first.body)).toBe(200);
+      expect(first.body['lifecycle']).toBe('reconciliation_required');
+      expect(await post(path, { expectedVersion: Number(version) }, headers)).toEqual(first);
+      expect((await admin.query(`SELECT count(*)::int AS n FROM core.action_queue_jobs
+        WHERE tenant_id=$1 AND action_id=$2 AND kind='reconcile'`,
+      [ids.tenantA, actionId])).rows[0].n).toBe(1);
+    } finally {
+      await admin.query(`UPDATE core.memberships SET role_name='member'
+        WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL`,
+      [ids.tenantA, ids.ada]);
+    }
+  }, 120_000);
+
+  it('fences provider tokens at queue expiry and reconciles redelivery before another write', async () => {
+    await admin.query(`INSERT INTO core.capability_grants
+      (tenant_id,grant_id,principal_id,capability,scope)
+      VALUES($1,gen_random_uuid(),$2,'action.execute','{}'::jsonb)
+      ON CONFLICT DO NOTHING`, [ids.tenantA, ids.ada]);
+    const commands = createCoordinatorCommandPort(coordinatorPool);
+    await commands.execute({ name: 'coordinator.providers.operation',
+      input: { provider: 'test', operation: 'a2-authority', idempotent: true,
+        hasStatusLookup: true, requiresApproval: false, riskClass: 'low' },
+      fence: 'action' });
+    await commands.execute({ name: 'coordinator.providers.configure',
+      input: { tenantId: ids.tenantA, provider: 'test', credentialAccount: 'a2-authority',
+        resourceKey: `a2-provider-${randomUUID()}` }, fence: 'action' });
+    const manifest = await finalizeArtifactViaApi({ post, putContent, ada },
+      JSON.stringify({ operation: 'a2-authority', nonce: randomUUID() }),
+      `a2-provider-manifest-${randomUUID()}`, { mediaType: 'application/json' });
+    const created = await post('/v1/actions', {
+      provider: 'test', credentialAccount: 'a2-authority', operation: 'a2-authority',
+      idempotencyKey: `a2-authority-${randomUUID()}`,
+      inputSha256: manifest.sha256, inputArtifactId: manifest.artifactId,
+      inputAttachments: [],
+    }, ada(`a2-authority-create-${randomUUID()}`));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const actionQueue = createCoordinatorActionQueue(coordinatorPool,
+      adapters.createTransactionalApiQueue());
+    const claim = await actionQueue.claim('dispatch');
+    expect(claim?.actionId).toBe(created.body['actionId']);
+    expect(claim?.dispatchToken).toMatch(/^[0-9a-f]{64}$/);
+    const invoke = async (suffix: string, body?: unknown) => {
+      const response = await fetch(`${base}/v1/provider-dispatches/${claim!.attemptId}${suffix}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { authorization: `Bearer ${claim!.dispatchToken}`,
+          'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+    expect(await invoke('')).toBe(200);
+    await admin.query(`UPDATE pgboss.job SET heartbeat_on=clock_timestamp()-interval '90 seconds'
+      WHERE id=$1`, [claim!.jobId]);
+    expect(await invoke('')).toBe(409);
+    expect(await invoke('/validate', { generation: claim!.generation,
+      inputSha256: manifest.sha256 })).toBe(409);
+    expect(await invoke('/consume', { generation: claim!.generation,
+      inputSha256: manifest.sha256 })).toBe(409);
+    const content = JSON.stringify({ status: 'not_applied' });
+    expect(await invoke('/evidence', { generation: claim!.generation,
+      mediaType: 'application/json', sha256: createHash('sha256').update(content).digest('hex'),
+      content })).toBe(409);
+    await admin.query(`UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
+      expire_seconds=1,retry_delay=0 WHERE id=$1`, [claim!.jobId]);
+    const supervisor = new PgBoss({ ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss', migrate: false, createSchema: false,
+      supervise: false, schedule: false });
+    await supervisor.start();
+    try {
+      await supervisor.supervise('agentdb.action.dispatch');
+    } finally {
+      await supervisor.stop({ graceful: false, timeout: 1000 });
+    }
+    const redeliveryState = (await admin.query(`SELECT state,retry_count,retry_limit,
+      started_on,expire_seconds,heartbeat_on,heartbeat_seconds,completed_on
+      FROM pgboss.job WHERE id=$1`, [claim!.jobId])).rows[0];
+    expect(redeliveryState).toMatchObject({ state: 'retry', retry_count: 0 });
+    expect(await actionQueue.claim('dispatch')).toBeUndefined();
+    expect((await admin.query('SELECT retry_count FROM pgboss.job WHERE id=$1',
+      [claim!.jobId])).rows[0].retry_count).toBe(1);
+    expect(await invoke('')).toBe(409);
+    const review = await admin.query(`SELECT a.lifecycle,q.pgboss_job_id
+      FROM core.actions a JOIN core.action_queue_jobs q USING(tenant_id,action_id)
+      WHERE a.tenant_id=$1 AND a.action_id=$2 AND q.kind='reconcile'`,
+    [ids.tenantA, claim!.actionId]);
+    expect(review.rows[0].lifecycle).toBe('reconciliation_required');
+    expect(review.rows[0].pgboss_job_id).toBeTruthy();
+    expect((await admin.query(`SELECT quarantined FROM core.provider_resource_ownership
+      WHERE tenant_id=$1 AND action_id=$2`,
+    [ids.tenantA, claim!.actionId])).rows[0].quarantined).toBe(true);
+    const source = await finalizeArtifactViaApi({ post, putContent, ada },
+      `A2 reconciliation source ${randomUUID()}`, `a2-recon-source-${randomUUID()}`);
+    const envelope = await finalizeArtifactViaApi({ post, putContent, ada },
+      JSON.stringify({ sourceArtifactId: source.artifactId }),
+      `a2-recon-envelope-${randomUUID()}`);
+    const processing = await post('/v1/processing-items/admit', {
+      namespace: 'a2:reconciliation-review', sourceArtifactId: source.artifactId,
+      contentSha256: source.sha256, configurationSha256: 'a'.repeat(64),
+      installationId: ids.installationA, maxAttempts: 2, retryDelaySeconds: 1,
+      inputAttachments: [{ artifactId: source.artifactId,
+        sha256: source.sha256, byteLength: source.byteLength,
+        mediaType: source.mediaType }],
+      intake: { source: 'test', externalEventId: `a2-recon-${randomUUID()}`,
+        artifactId: envelope.artifactId, sourceType: 'test.document',
+        artifact: { sha256: envelope.sha256, byteLength: envelope.byteLength,
+          mediaType: envelope.mediaType, classification: envelope.classification } },
+    }, ada(`a2-recon-processing-${randomUUID()}`));
+    expect(processing.status, JSON.stringify(processing.body)).toBe(202);
+    const paused = await admin.query(`UPDATE core.processing_items SET state='paused',
+      reason_code='awaiting_action',awaited_action_id=$2
+      WHERE processing_id=$1 RETURNING work_item_id`,
+    [processing.body['processingId'], claim!.actionId]);
+    await admin.query(`INSERT INTO core.action_work_bindings(tenant_id,action_id,work_item_id)
+      VALUES($1,$2,$3)`, [ids.tenantA, claim!.actionId, paused.rows[0].work_item_id]);
+    const reconcileJobId = review.rows[0].pgboss_job_id;
+    await admin.query('UPDATE pgboss.job SET retry_delay=0 WHERE id=$1', [reconcileJobId]);
+    const reconcileSupervisor = new PgBoss({ ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss', migrate: false, createSchema: false,
+      supervise: false, schedule: false });
+    await reconcileSupervisor.start();
+    try {
+      for (let generation = 0; generation < 3; generation++) {
+        const readback = await actionQueue.claim('reconcile');
+        expect(readback?.jobId).toBe(reconcileJobId);
+        expect(readback?.deliveryGeneration).toBe(generation);
+        // Missing evidence downgrades "applied". Even with evidence, a
+        // quarantined resource downgrades "not_applied". Both retain the
+        // same bounded read-back job rather than acknowledging uncertainty.
+        if (generation === 1) await admin.query(`INSERT INTO core.action_evidence_artifacts
+          (tenant_id,action_id,attempt_id,artifact_id) VALUES($1,$2,$3,$4)`,
+        [ids.tenantA, claim!.actionId, readback!.attemptId, manifest.artifactId]);
+        await actionQueue.settle(readback!, 'reconcile',
+          (['applied', 'not_applied', 'unknown'] as const)[generation]!);
+        if (generation < 2) {
+          expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+            [ids.tenantA, claim!.actionId])).rows[0].lifecycle).toBe('reconciliation_required');
+        }
+        if (generation < 2) await reconcileSupervisor.supervise('agentdb.action.reconcile');
+      }
+    } finally {
+      await reconcileSupervisor.stop({ graceful: false, timeout: 1000 });
+    }
+    expect((await admin.query('SELECT state,retry_count FROM pgboss.job WHERE id=$1',
+      [reconcileJobId])).rows[0]).toEqual({ state: 'failed', retry_count: 2 });
+    expect((await admin.query('SELECT lifecycle FROM core.actions WHERE tenant_id=$1 AND action_id=$2',
+      [ids.tenantA, claim!.actionId])).rows[0].lifecycle).toBe('review_required');
+    expect((await admin.query('SELECT state,reason_code FROM core.processing_items WHERE processing_id=$1',
+      [processing.body['processingId']])).rows[0]).toEqual({ state: 'review_required',
+      reason_code: 'action_reconciliation_retry_exhausted' });
+    expect((await admin.query(`SELECT count(*)::int AS n FROM core.action_queue_jobs
+      WHERE tenant_id=$1 AND action_id=$2 AND kind='reconcile'`,
+    [ids.tenantA, claim!.actionId])).rows[0].n).toBe(1);
   }, 120_000);
 });

@@ -4,7 +4,7 @@ import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
 } from '@agentdb/artifact-store';
-import { createCoordinatorCommandPort } from '@agentdb/database';
+import { createCoordinatorActionQueue, createCoordinatorCommandPort } from '@agentdb/database';
 import {
   createCoordinator,
   createFakeProviderAdapter,
@@ -47,6 +47,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
     user: config.coordinator.queueRole,
     password: env[config.coordinator.queuePassword.envVar] ?? '',
   });
+  const transactionalQueue = queue.createTransactionalApiQueue();
   const providers = createProviderRegistry();
   if (config.mode === 'test') {
     providers.register('test', createFakeProviderAdapter());
@@ -68,6 +69,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await probes.listen();
       const commands = createCoordinatorCommandPort(pools.core as Pool, {
         instanceId: `coordinator-${process.pid}`,
+        queue: transactionalQueue,
       });
       await configureActionProviders(
         commands,
@@ -77,6 +79,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       );
       coordinator = createCoordinator({
         commands,
+        actionQueue: createCoordinatorActionQueue(pools.core as Pool, transactionalQueue),
         queue: queue.createCoordinatorQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
         telemetry: telemetryRuntime.telemetry,

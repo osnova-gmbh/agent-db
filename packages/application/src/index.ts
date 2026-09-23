@@ -29,6 +29,8 @@ export type {
   ApiRequestUnitOfWorkPort,
   ClockPort,
   CoordinatorArtifactRetentionPort,
+  CoordinatorActionClaim,
+  CoordinatorActionQueuePort,
   CoordinatorCommandPort,
   CoordinatorQueuePort,
   GovernedSchemaExecutorPort,

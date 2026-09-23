@@ -1,0 +1,91 @@
+import type { PoolClient } from 'pg';
+import type { ApiTransactionalQueuePort, QueueSqlExecutor } from '@agentdb/application';
+import { CommandError, queryOne } from '../sql.js';
+import { field, integer } from './transaction.js';
+
+export type QueueRuntimeRole = 'agentdb_queue_api' | 'agentdb_queue_coordinator';
+
+interface NewDispatch extends Record<string, unknown> {
+  dispatchId: string;
+  queueName: string;
+  businessKey: string;
+  retryLimit: number;
+  retryDelay: number;
+  startAfter: string | null;
+}
+
+interface NewAction extends Record<string, unknown> {
+  tenantId: string;
+  actionId: string;
+  kind: string;
+  transitionVersion: string;
+  queueName: string;
+  businessKey: string;
+  retryLimit: number;
+  retryDelay: number;
+}
+
+/** Invoke only after a core command tagged its new dispatches in this transaction. */
+export async function bindNewQueueDispatches(
+  client: PoolClient,
+  queue: ApiTransactionalQueuePort,
+  role: QueueRuntimeRole,
+): Promise<number> {
+  await client.query(`SET LOCAL ROLE ${role}`);
+  const db: QueueSqlExecutor = {
+    executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
+  };
+  const row = await queryOne<{ targets: NewDispatch[] }>(
+    client,
+    'SELECT core.queue_transaction_targets() AS targets',
+  );
+  let bound = 0;
+  for (const target of row?.targets ?? []) {
+    const queueName = field(target, 'queueName');
+    const dispatchId = field(target, 'dispatchId');
+    await queue.ensureQueue(queueName);
+    const startAfter = target.startAfter;
+    if (startAfter !== null && typeof startAfter !== 'string') {
+      throw new CommandError('validation_failed', 'queue startAfter');
+    }
+    const jobId = await queue.send(
+      queueName,
+      { dispatchId, businessKey: field(target, 'businessKey') },
+      {
+        retryLimit: integer(target, 'retryLimit'),
+        retryDelay: integer(target, 'retryDelay'),
+        ...(startAfter ? { startAfter } : {}),
+      },
+      db,
+    );
+    await client.query('SELECT core.queue_bind_transaction_job($1::uuid,$2::uuid)', [
+      dispatchId,
+      jobId,
+    ]);
+    bound += 1;
+  }
+  const actionRow = await queryOne<{ targets: NewAction[] }>(
+    client,
+    'SELECT core.queue_action_transaction_targets() AS targets',
+  );
+  for (const target of actionRow?.targets ?? []) {
+    const queueName = field(target, 'queueName');
+    const tenantId = field(target, 'tenantId');
+    const actionId = field(target, 'actionId');
+    const kind = field(target, 'kind');
+    const transitionVersion = field(target, 'transitionVersion');
+    await queue.ensureQueue(queueName);
+    const jobId = await queue.send(
+      queueName,
+      { tenantId, actionId, kind, transitionVersion,
+        businessKey: field(target, 'businessKey') },
+      { retryLimit: integer(target, 'retryLimit'), retryDelay: integer(target, 'retryDelay') },
+      db,
+    );
+    await client.query('SELECT core.queue_bind_action_job($1::uuid,$2::uuid,$3,$4::bigint,$5::uuid)', [
+      tenantId, actionId, kind, transitionVersion, jobId,
+    ]);
+    bound += 1;
+  }
+  return bound;
+}

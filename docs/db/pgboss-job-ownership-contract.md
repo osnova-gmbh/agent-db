@@ -157,6 +157,42 @@ outcomes above. R1 consumes the candidate A1 HTTP contract, not this type file
 alone. L1 waits for A2 and R1. C1 must preserve identities, retry budgets, and
 completed effects, and must never restart old claimers during rollback.
 
+## A2 transaction topology revision
+
+A2 captures dispatches produced by existing nested core commands, including
+commands that use savepoints. The producer and `pg-boss.send(..., { db })` must
+run on the same checked-out connection. Production starts the request as
+`agentdb_api` or `agentdb_coordinator`, records a transaction-local random
+nonce, executes the core command, then uses a fixed `SET LOCAL ROLE
+agentdb_queue_api` or `agentdb_queue_coordinator` to bind only the nonce-tagged
+targets and enqueue jobs. The role reset is automatic at transaction end.
+Unbound tagged work fails at the deferred commit fence. Queue outage rolls back
+the core command and job together.
+
+This changes the P0 role assumption above: the two core login roles receive
+`SET TRUE, INHERIT FALSE` membership in their corresponding queue role. Normal
+core statements cannot inherit pg-boss privileges, but possession of either
+core login credential permits an explicit `SET ROLE` and pg-boss DML. Treat
+these credentials as queue-privileged secrets. This is a wider credential trust
+boundary than the P0 queue-origin fixture. A second queue connection cannot
+join the caller transaction, and migrating every existing generic core command
+to a queue-origin pool would require broad new core function grants. The
+runtime role switch is a static string, never interpolated from a request;
+neither queue role owns pg-boss or core tables, has DDL/BYPASSRLS, or can
+assume an owner role. Security tests assert direct queue access is denied
+before the switch, allowed only in the local role scope, and denied again
+after commit/rollback. Unrelated login roles cannot switch to either queue
+role. The core bridge EXECUTE allowlist remains exact.
+
+Action dispatch and reconciliation use trusted global coordinator queues
+`agentdb.action.dispatch` and `agentdb.action.reconcile`. A review queue is
+partitioned by tenant as `agentdb.action.review.<tenantId>`; an approver must
+receive its tenant-authorized queue name from the server before fetch. Queue
+payloads contain bounded selectors (`tenantId`, `actionId`, `kind`,
+`transitionVersion`) and never grant authority alone. Core validates the
+fetched job ID, queue name, state, retry generation and deadlines against the
+durable action intent under row locks before minting a provider authority.
+
 ## A1 candidate handoff (2026-09-23)
 
 A1 implements transactional admission for `POST /v1/queries` and

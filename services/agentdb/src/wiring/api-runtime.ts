@@ -130,7 +130,10 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
       probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
       await probes.listen();
       apiServer = createApi({
-        unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, { fenceQueueAttempts: true }),
+        unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
+          fenceQueueAttempts: true,
+          queue,
+        }),
         queueDelivery: createApiQueueDelivery(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),
         telemetry: telemetryRuntime.telemetry,

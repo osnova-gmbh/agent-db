@@ -17,6 +17,8 @@ import {
 } from '../../packages/db-core/src/index.ts';
 import {
   createApiRequestUnitOfWork,
+  createApiQueueDelivery,
+  createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
@@ -57,6 +59,7 @@ export async function startQueryWaitStack(options: {
   artifacts?: ApiArtifactTransferPort;
   store?: LocalArtifactStore;
   telemetry?: TelemetryPort;
+  queueBacked?: boolean;
 }): Promise<{
   ids: Record<string, string>;
   post: (
@@ -75,6 +78,7 @@ export async function startQueryWaitStack(options: {
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
+  actionQueue?: ReturnType<typeof createCoordinatorActionQueue>;
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   worker: (subject: string, key: string) => Record<string, string>;
@@ -121,6 +125,11 @@ export async function startQueryWaitStack(options: {
     database: 'agentdb',
     max: 8,
   });
+  const queuePool = new pg.Pool({
+    host: '127.0.0.1', port: options.port,
+    user: 'agentdb_queue_api', password: canary,
+    database: 'agentdb', max: 8,
+  });
   const inspect = new pg.Pool({
     host: '127.0.0.1',
     port: options.port,
@@ -131,6 +140,7 @@ export async function startQueryWaitStack(options: {
   });
   pool.on('error', () => undefined);
   coordinatorPool.on('error', () => undefined);
+  queuePool.on('error', () => undefined);
   inspect.on('error', () => undefined);
   const adapters = createPgBossAdapters({
     host: '127.0.0.1',
@@ -139,6 +149,9 @@ export async function startQueryWaitStack(options: {
     password: canary,
     database: 'agentdb',
   });
+  const transactionalQueue = adapters.createTransactionalApiQueue();
+  const actionQueue = options.queueBacked
+    ? createCoordinatorActionQueue(coordinatorPool, transactionalQueue) : undefined;
   const telemetry = options.telemetry ?? {
     capability: 'redacted-telemetry',
     record: () => undefined,
@@ -150,7 +163,11 @@ export async function startQueryWaitStack(options: {
       : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
   const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
   const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(pool),
+    unitOfWork: createApiRequestUnitOfWork(pool,
+      options.queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {}),
+    ...(options.queueBacked
+      ? { queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue) }
+      : {}),
     auth: createIntegrationTestAuthPorts(pool),
     port: options.adminPort,
     artifacts,
@@ -171,6 +188,7 @@ export async function startQueryWaitStack(options: {
   const base = `http://127.0.0.1:${options.adminPort}`;
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: options.project }),
+    ...(actionQueue ? { actionQueue } : {}),
     queue: adapters.createCoordinatorQueue(),
     artifacts: {
       capability: 'coordinator-artifact-retention',
@@ -221,6 +239,7 @@ export async function startQueryWaitStack(options: {
   await seedPublication(post, ids);
   return {
     ids,
+    ...(actionQueue ? { actionQueue } : {}),
     post,
     get,
     putContent,
@@ -306,6 +325,7 @@ export async function startQueryWaitStack(options: {
       await server.close().catch(() => undefined);
       await pool.end().catch(() => undefined);
       await coordinatorPool.end().catch(() => undefined);
+      await queuePool.end().catch(() => undefined);
       await inspect.end().catch(() => undefined);
       await composeReset({ paths, env }).catch(() => undefined);
     },
