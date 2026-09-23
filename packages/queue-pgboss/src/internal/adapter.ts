@@ -53,6 +53,8 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
   const asDb = (db: QueueSqlExecutor) => ({
     executeSql: (sql: string, values?: unknown[]) => db.executeSql(sql, values),
   });
+  const orphanQueueName = 'agentdb.maintenance.artifact_orphans';
+  let orphanWorkerStarted = false;
 
   return definePgBossAdapterFactories({
     createTransactionalApiQueue: () => ({
@@ -134,6 +136,53 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         await ensureStarted();
       },
     }),
+    createCoordinatorMaintenanceQueue: () => ({
+      capability: 'coordinator-maintenance-queue',
+      async startOrphanCleanup(handler) {
+        await ensureStarted();
+        if (orphanWorkerStarted) return;
+        const existing = await boss.getQueue(orphanQueueName);
+        if (existing && existing.policy !== 'exclusive') {
+          throw new Error('orphan maintenance queue policy mismatch');
+        }
+        if (!existing) {
+          await boss.createQueue(orphanQueueName, {
+            policy: 'exclusive',
+            heartbeatSeconds: 60,
+            expireInSeconds: 900,
+          });
+        }
+        await boss.schedule(
+          orphanQueueName,
+          '* * * * *',
+          { kind: 'artifact_orphans' },
+          {
+            retryLimit: 3,
+            retryDelay: 60,
+          },
+        );
+        await boss.work<{ kind: string }>(
+          orphanQueueName,
+          {
+            batchSize: 1,
+            localConcurrency: 1,
+            pollingIntervalSeconds: 5,
+          },
+          async (jobs) => {
+            if (jobs.length !== 1 || jobs[0]?.data?.kind !== 'artifact_orphans') {
+              throw new Error('invalid orphan maintenance delivery');
+            }
+            await handler();
+          },
+        );
+        orphanWorkerStarted = true;
+      },
+      async stop() {
+        if (!orphanWorkerStarted) return;
+        await boss.offWork(orphanQueueName);
+        orphanWorkerStarted = false;
+      },
+    }),
     async stop() {
       for (const instance of [boss, apiBoss]) {
         if (instance === boss && !started) continue;
@@ -146,6 +195,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       }
       started = false;
       apiStarted = false;
+      orphanWorkerStarted = false;
     },
   });
 }

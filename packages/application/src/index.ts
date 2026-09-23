@@ -32,6 +32,7 @@ export type {
   CoordinatorActionClaim,
   CoordinatorActionQueuePort,
   CoordinatorCommandPort,
+  CoordinatorMaintenanceQueuePort,
   CoordinatorQueuePort,
   GovernedSchemaExecutorPort,
   IdPort,

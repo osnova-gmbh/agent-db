@@ -1,7 +1,7 @@
-import { Buffer } from 'node:buffer';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createBoundedScheduler,
+  createCoordinator,
   DEFAULT_SCHEDULER_FAMILIES,
   createProviderRegistry,
   mapRecoverability,
@@ -12,15 +12,6 @@ function maintenanceStub(
   handler: (command: { name: string; input: Record<string, unknown> }) => unknown,
 ) {
   return vi.fn(async (command: { name: string; input: Record<string, unknown> }) => {
-    if (command.name === 'coordinator.maintenance.claim') {
-      return { claimId: 'claim-1', generation: 1, token: Buffer.alloc(32), renewed: false };
-    }
-    if (
-      command.name === 'coordinator.maintenance.finish' ||
-      command.name === 'coordinator.maintenance.fail'
-    ) {
-      return {};
-    }
     return handler(command);
   });
 }
@@ -41,19 +32,11 @@ describe('bounded coordinator scheduler', () => {
     );
   });
 
-  it('covers every coordinator maintenance family', () => {
-    expect(DEFAULT_SCHEDULER_FAMILIES.map((entry) => entry.family).sort()).toEqual(
-      [
-        'action_dispatch',
-        'action_reconcile',
-        'artifact_orphans',
-        'compatibility',
-        'outbox',
-        'queue_reconcile',
-        'stale_attempts',
-        'timers',
-      ].sort(),
-    );
+  it('polls only fetched action queues, not legacy eligibility loops', () => {
+    expect(DEFAULT_SCHEDULER_FAMILIES.map((entry) => entry.family).sort()).toEqual([
+      'action_dispatch',
+      'action_reconcile',
+    ]);
   });
 
   it('skips dispatch families while recovery freeze applies', async () => {
@@ -73,16 +56,13 @@ describe('bounded coordinator scheduler', () => {
       reconcile: vi.fn(),
     };
     const scheduler = createBoundedScheduler({
-      instanceId: 'test-coordinator',
       commands,
       queue,
-      artifacts: { deleteClaimed: vi.fn() },
       providers: createProviderRegistry(),
       telemetry: { capability: 'redacted-telemetry', record: () => undefined },
     });
     await scheduler.start();
     expect(await scheduler.runOnce('action_dispatch')).toBe(0);
-    expect(await scheduler.runOnce('outbox')).toBe(0);
     expect(commands.execute).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'coordinator.recovery.mode' }),
     );
@@ -118,7 +98,6 @@ describe('bounded coordinator scheduler', () => {
       }),
     };
     const scheduler = createBoundedScheduler({
-      instanceId: 'test-coordinator',
       commands,
       queue: {
         capability: 'coordinator-queue',
@@ -128,7 +107,6 @@ describe('bounded coordinator scheduler', () => {
         redrive: async () => undefined,
         reconcile: async () => undefined,
       },
-      artifacts: { deleteClaimed: async () => undefined },
       providers: createProviderRegistry(),
       telemetry: { capability: 'redacted-telemetry', record: () => undefined },
     });
@@ -136,23 +114,17 @@ describe('bounded coordinator scheduler', () => {
     expect(recorded).toEqual([expect.objectContaining({ actionId: 'a1', lifecycle: 'failed' })]);
   });
 
-  it('drains in-flight work on stop without abandoning claims mid-record', async () => {
-    let resolvePublish: (() => void) | undefined;
-    const publishGate = new Promise<void>((resolve) => {
-      resolvePublish = resolve;
-    });
+  it('runs orphan cleanup only inside the pg-boss maintenance handler', async () => {
+    let handler: (() => Promise<void>) | undefined;
+    let frozen = false;
     const commands = {
       capability: 'coordinator-command' as const,
       execute: maintenanceStub(async (command) => {
-        if (command.name === 'coordinator.recovery.mode') return 'active';
-        if (command.name === 'coordinator.outbox.claim') {
-          return [{ outboxId: 'o1', generation: 1, payload: { queueName: 'q', jobId: 'j1' } }];
+        if (command.name === 'coordinator.recovery.mode') return frozen ? 'freeze' : 'active';
+        if (command.name === 'coordinator.artifacts.claim_orphans') {
+          return [{ handle: 'orphan-1', retentionClaimId: 'claim-1', auditId: 'audit-1' }];
         }
-        if (command.name === 'coordinator.outbox.finish') {
-          await publishGate;
-          return {};
-        }
-        return [];
+        throw new Error(`unexpected ${command.name}`);
       }),
     };
     const queue = {
@@ -163,28 +135,46 @@ describe('bounded coordinator scheduler', () => {
       redrive: vi.fn(),
       reconcile: vi.fn(),
     };
-    const scheduler = createBoundedScheduler({
-      instanceId: 'test-coordinator',
+    const deleted = vi.fn(async () => undefined);
+    const maintenance = {
+      capability: 'coordinator-maintenance-queue' as const,
+      startOrphanCleanup: vi.fn(async (work: () => Promise<void>) => {
+        handler = work;
+      }),
+      stop: vi.fn(async () => undefined),
+    };
+    const coordinator = createCoordinator({
       commands,
       queue,
-      artifacts: { deleteClaimed: async () => undefined },
-      providers: createProviderRegistry(),
+      maintenance,
+      artifacts: {
+        capability: 'coordinator-artifact-retention',
+        deleteClaimed: deleted,
+        reconcile: async () => undefined,
+      },
       telemetry: { capability: 'redacted-telemetry', record: () => undefined },
-      families: DEFAULT_SCHEDULER_FAMILIES.filter((entry) => entry.family === 'outbox'),
     });
-    await scheduler.start();
-    const run = scheduler.runOnce('outbox');
-    resolvePublish?.();
-    await run;
-    await scheduler.stop();
-    expect(commands.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'coordinator.outbox.finish',
-        input: { outboxId: 'o1', generation: 1 },
-      }),
+    await coordinator.start();
+    await expect(coordinator.publishPending()).rejects.toThrow(
+      'legacy queue publication is disabled',
     );
-    expect(commands.execute).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'coordinator.maintenance.finish' }),
+    await expect(coordinator.reconcileQueue()).rejects.toThrow(
+      'legacy queue replacement is disabled',
     );
+    expect(deleted).not.toHaveBeenCalled();
+    await handler?.();
+    frozen = true;
+    await handler?.();
+    await coordinator.stop();
+    expect(deleted).toHaveBeenCalledWith({
+      handle: 'orphan-1',
+      retentionClaimId: 'claim-1',
+      auditId: 'audit-1',
+    });
+    expect(commands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.artifacts.claim_orphans' }),
+    );
+    expect(maintenance.stop).toHaveBeenCalledOnce();
+    expect(deleted).toHaveBeenCalledOnce();
   });
 });

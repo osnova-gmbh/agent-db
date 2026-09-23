@@ -91,6 +91,12 @@ export interface CoordinatorActionQueuePort {
     result: string,
   ): Promise<void>;
 }
+/** pg-boss owns the cadence and acknowledgement of coordinator maintenance. */
+export interface CoordinatorMaintenanceQueuePort {
+  readonly capability: 'coordinator-maintenance-queue';
+  startOrphanCleanup(handler: () => Promise<void>): Promise<void>;
+  stop(): Promise<void>;
+}
 export interface ApiArtifactTransferPort {
   readonly capability: 'api-artifact-transfer';
   put(
