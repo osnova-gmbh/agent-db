@@ -1656,7 +1656,7 @@ describe('pg-boss API delivery boundary', () => {
         `a2-mailbox-envelope-${randomUUID()}`,
       );
       const admission = {
-        namespace: `mailbox:${sourceId}`,
+        namespace: 'gmail:invoice',
         sourceArtifactId: pdf.artifactId,
         contentSha256: pdf.sha256,
         configurationSha256: 'a'.repeat(64),
@@ -1693,6 +1693,15 @@ describe('pg-boss API delivery boundary', () => {
           )
         ).status,
       ).toBe(409);
+      const wrongNamespace = await post(
+        `/v1/mailbox-sources/${sourceId}/attachments/${String(attachment.body['jobId'])}/admit`,
+        {
+          deliveryGeneration: attachment.body['deliveryGeneration'],
+          admission: { ...admission, namespace: 'other-tenant-processing' },
+        },
+        scanner(`a2-mailbox-wrong-namespace-${randomUUID()}`),
+      );
+      expect(wrongNamespace.status, JSON.stringify(wrongNamespace.body)).toBe(409);
       const admitted = await post(
         `/v1/mailbox-sources/${sourceId}/attachments/${String(attachment.body['jobId'])}/admit`,
         {
@@ -1710,7 +1719,7 @@ describe('pg-boss API delivery boundary', () => {
       expect(receiptLookup.status, JSON.stringify(receiptLookup.body)).toBe(200);
       const processingLookup = await post(
         '/v1/processing-items/lookup',
-        { namespace: `mailbox:${sourceId}`, contentSha256: pdf.sha256 },
+        { namespace: 'gmail:invoice', contentSha256: pdf.sha256 },
         scanner(`a2-mailbox-processing-lookup-${randomUUID()}`),
       );
       expect(processingLookup.status, JSON.stringify(processingLookup.body)).toBe(200);

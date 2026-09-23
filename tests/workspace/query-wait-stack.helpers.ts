@@ -19,6 +19,7 @@ import {
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
   createApiActionReview,
+  createApiMailboxQueue,
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
@@ -180,6 +181,7 @@ export async function startQueryWaitStack(options: {
       ? {
           queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
           actionReview: createApiActionReview(queuePool, transactionalQueue),
+          mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
         }
       : {}),
     auth: createIntegrationTestAuthPorts(pool),

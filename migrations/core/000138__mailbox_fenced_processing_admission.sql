@@ -38,7 +38,8 @@ BEGIN
   PERFORM core.mailbox_claim_owner(v_source.source_id,'attachment',
     v_job::uuid,v_retry::integer);
   IF v_target->>'source' IS DISTINCT FROM p->'intake'->>'source' OR
-    v_target->>'eventId' IS DISTINCT FROM p->'intake'->>'externalEventId' THEN
+    v_target->>'eventId' IS DISTINCT FROM p->'intake'->>'externalEventId' OR
+    v_source.namespace IS DISTINCT FROM p->>'namespace' THEN
     PERFORM core.fail_closed('idempotency_conflict','mailbox admission identity'); END IF;
 END; $$;
 

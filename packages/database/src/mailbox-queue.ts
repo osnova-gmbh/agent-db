@@ -319,7 +319,8 @@ export function createApiMailboxQueue(
         if (
           !target?.result ||
           intakeRecord['source'] !== target.result['source'] ||
-          intakeRecord['externalEventId'] !== target.result['eventId']
+          intakeRecord['externalEventId'] !== target.result['eventId'] ||
+          admission['namespace'] !== target.result['namespace']
         ) {
           throw new CommandError('idempotency_conflict', 'attachment admission identity');
         }
