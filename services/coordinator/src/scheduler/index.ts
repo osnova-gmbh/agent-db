@@ -2,14 +2,15 @@ import type {
   CoordinatorActionQueuePort,
   CoordinatorCommandPort,
   CoordinatorQueuePort,
+  CoordinatorTimerQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
 import { dispatchPendingActions, reconcilePendingActions } from '../actions.js';
 import type { ProviderRegistry } from '../provider-registry.js';
 import { COORDINATOR_METRICS, recordCoordinatorMetric } from '../telemetry.js';
 
-/** These loops only poll pg-boss for already eligible action deliveries. */
-export type SchedulerFamily = 'action_dispatch' | 'action_reconcile';
+/** These loops only poll pg-boss for already eligible deliveries. */
+export type SchedulerFamily = 'action_dispatch' | 'action_reconcile' | 'timer';
 
 export interface SchedulerFamilyConfig {
   readonly family: SchedulerFamily;
@@ -28,11 +29,17 @@ export const DEFAULT_SCHEDULER_FAMILIES: readonly SchedulerFamilyConfig[] = [
     intervalMs: 2000,
     backoffMs: [2000, 5000, 10000],
   },
+  {
+    family: 'timer',
+    intervalMs: 1000,
+    backoffMs: [1000, 2000, 5000],
+  },
 ] as const;
 
 export interface BoundedSchedulerOptions {
   readonly commands: CoordinatorCommandPort;
   readonly actionQueue?: CoordinatorActionQueuePort;
+  readonly timerQueue?: CoordinatorTimerQueuePort;
   readonly queue: CoordinatorQueuePort;
   readonly providers: ProviderRegistry;
   readonly telemetry: TelemetryPort;
@@ -56,7 +63,7 @@ async function runFamily(
   config: SchedulerFamilyConfig,
   options: BoundedSchedulerOptions,
 ): Promise<number> {
-  const { actionQueue, commands, providers, telemetry } = options;
+  const { actionQueue, commands, providers, telemetry, timerQueue } = options;
   if ((await readRecoveryMode(commands)) === 'freeze') {
     recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.queueClaim, {
       queue: config.family,
@@ -69,6 +76,8 @@ async function runFamily(
       return dispatchPendingActions(actionQueue, providers, telemetry);
     case 'action_reconcile':
       return reconcilePendingActions(actionQueue, providers, telemetry);
+    case 'timer':
+      return timerQueue?.releaseDue() ?? 0;
   }
 }
 

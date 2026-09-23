@@ -32,10 +32,11 @@ describe('bounded coordinator scheduler', () => {
     );
   });
 
-  it('polls only fetched action queues, not legacy eligibility loops', () => {
+  it('polls only fetched action and timer queues, not legacy eligibility loops', () => {
     expect(DEFAULT_SCHEDULER_FAMILIES.map((entry) => entry.family).sort()).toEqual([
       'action_dispatch',
       'action_reconcile',
+      'timer',
     ]);
   });
 
@@ -49,6 +50,58 @@ describe('bounded coordinator scheduler', () => {
     } as unknown as Parameters<typeof createCoordinator>[0]);
     await expect(coordinator.start()).rejects.toThrow(
       'pg-boss action queue is required for production coordinator',
+    );
+  });
+
+  it('refuses production startup without a fetched timer queue', async () => {
+    const coordinator = createCoordinator({
+      maintenance: {
+        capability: 'coordinator-maintenance-queue',
+        startOrphanCleanup: async () => undefined,
+        stop: async () => undefined,
+      },
+      actionQueue: {
+        capability: 'coordinator-action-queue',
+        claim: async () => undefined,
+        settle: async () => undefined,
+      },
+    } as unknown as Parameters<typeof createCoordinator>[0]);
+    await expect(coordinator.start()).rejects.toThrow(
+      'pg-boss timer queue is required for production coordinator',
+    );
+  });
+
+  it('releases one fetched timer only while recovery is active', async () => {
+    let frozen = true;
+    const commands = {
+      capability: 'coordinator-command' as const,
+      execute: maintenanceStub(async (command) => {
+        if (command.name === 'coordinator.recovery.mode') return frozen ? 'freeze' : 'active';
+        throw new Error(`unexpected ${command.name}`);
+      }),
+    };
+    const releaseDue = vi.fn(async () => 1);
+    const scheduler = createBoundedScheduler({
+      commands,
+      queue: {
+        capability: 'coordinator-queue',
+        start: async () => undefined,
+        publish: async () => undefined,
+        schedule: async () => undefined,
+        redrive: async () => undefined,
+        reconcile: async () => undefined,
+      },
+      timerQueue: { capability: 'coordinator-timer-queue', releaseDue },
+      providers: createProviderRegistry(),
+      telemetry: { capability: 'redacted-telemetry', record: () => undefined },
+    });
+    expect(await scheduler.runOnce('timer')).toBe(0);
+    expect(releaseDue).not.toHaveBeenCalled();
+    frozen = false;
+    expect(await scheduler.runOnce('timer')).toBe(1);
+    expect(releaseDue).toHaveBeenCalledOnce();
+    expect(commands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.recovery.mode' }),
     );
   });
 
@@ -88,30 +141,37 @@ describe('bounded coordinator scheduler', () => {
       capability: 'coordinator-command' as const,
       execute: maintenanceStub(async (command) => {
         if (command.name === 'coordinator.recovery.mode') return 'active';
-        if (command.name === 'coordinator.actions.claim') {
-          if (recorded.length > 0) return [];
-          return [
-            {
-              actionId: 'a1',
-              attemptId: 't1',
-              generation: 1,
-              provider: 'missing',
-              operation: 'op',
-              credentialAccount: 'acct',
-              idempotencyKey: 'key',
-              inputSha256: 'abc',
-            },
-          ];
-        }
-        if (command.name === 'coordinator.actions.record') {
-          recorded.push(command.input);
-          return {};
-        }
-        return [];
+        throw new Error(`unexpected ${command.name}`);
       }),
     };
+    const claim = {
+      tenantId: 'tenant-1',
+      actionId: 'a1',
+      attemptId: 't1',
+      generation: 1,
+      queueName: 'agentdb.action.dispatch',
+      jobId: 'job-1',
+      deliveryGeneration: 0,
+      provider: 'missing',
+      operation: 'op',
+      credentialAccount: 'acct',
+      idempotencyKey: 'key',
+      inputSha256: 'abc',
+    };
+    let fetched = false;
     const scheduler = createBoundedScheduler({
       commands,
+      actionQueue: {
+        capability: 'coordinator-action-queue',
+        claim: async () => {
+          if (fetched) return undefined;
+          fetched = true;
+          return claim;
+        },
+        settle: async (row, _kind, lifecycle) => {
+          recorded.push({ ...row, lifecycle });
+        },
+      },
       queue: {
         capability: 'coordinator-queue',
         start: async () => undefined,
@@ -160,6 +220,15 @@ describe('bounded coordinator scheduler', () => {
       commands,
       queue,
       maintenance,
+      actionQueue: {
+        capability: 'coordinator-action-queue',
+        claim: async () => undefined,
+        settle: async () => undefined,
+      },
+      timerQueue: {
+        capability: 'coordinator-timer-queue',
+        releaseDue: async () => 0,
+      },
       artifacts: {
         capability: 'coordinator-artifact-retention',
         deleteClaimed: deleted,

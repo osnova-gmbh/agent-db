@@ -6,6 +6,7 @@ import type {
   CoordinatorCommandPort,
   CoordinatorMaintenanceQueuePort,
   CoordinatorQueuePort,
+  CoordinatorTimerQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
 import {
@@ -34,6 +35,7 @@ export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUE
 export interface CoordinatorFactoryOptions {
   commands: CoordinatorCommandPort;
   actionQueue?: CoordinatorActionQueuePort;
+  timerQueue?: CoordinatorTimerQueuePort;
   queue: CoordinatorQueuePort;
   maintenance?: CoordinatorMaintenanceQueuePort;
   artifacts: CoordinatorArtifactRetentionPort;
@@ -100,9 +102,13 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       if (options.maintenance && !options.actionQueue) {
         throw new Error('pg-boss action queue is required for production coordinator');
       }
+      if (options.maintenance && !options.timerQueue) {
+        throw new Error('pg-boss timer queue is required for production coordinator');
+      }
       scheduler = createBoundedScheduler({
         commands: options.commands,
         ...(options.actionQueue ? { actionQueue: options.actionQueue } : {}),
+        ...(options.timerQueue ? { timerQueue: options.timerQueue } : {}),
         queue: options.queue,
         providers,
         telemetry: options.telemetry,

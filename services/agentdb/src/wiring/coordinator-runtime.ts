@@ -4,7 +4,11 @@ import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
 } from '@agentdb/artifact-store';
-import { createCoordinatorActionQueue, createCoordinatorCommandPort } from '@agentdb/database';
+import {
+  createCoordinatorActionQueue,
+  createCoordinatorCommandPort,
+  createCoordinatorTimerQueue,
+} from '@agentdb/database';
 import {
   createCoordinator,
   createFakeProviderAdapter,
@@ -82,6 +86,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       coordinator = createCoordinator({
         commands,
         actionQueue: createCoordinatorActionQueue(pools.core as Pool, transactionalQueue),
+        timerQueue: createCoordinatorTimerQueue(pools.core as Pool, transactionalQueue),
         queue: queue.createCoordinatorQueue(),
         maintenance: queue.createCoordinatorMaintenanceQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
