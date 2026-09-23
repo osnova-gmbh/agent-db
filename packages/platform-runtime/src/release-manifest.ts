@@ -124,14 +124,15 @@ export const RELEASE_MANIFEST = {
       '000136__mailbox_queue_delivery',
       '000137__mailbox_release_readiness',
       '000138__mailbox_fenced_processing_admission',
+      '000139__fetched_timer_delivery',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000138__mailbox_fenced_processing_admission',
+    schema: '000139__fetched_timer_delivery',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ed8e01583f4215e2e0869366ea7e02c36823fd817b3eb930d96af821cdc14b4a',
+    openapi: 'ee40c3ef0c96b2fa8b3b19ad97ad523b8b1a71f4e07d9a30715513350c8d1115',
     sdk: '1/0.1.0',
   },
   api: {
@@ -190,7 +191,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '9b7e4a0f70a873d2dc3416afcb613ff40cdd0280a0473534b99fe2f407c75211',
-    python: '128c351f4ef013e58dbc3cea4a51f1871d519cd18b39ec35b219c8b1809aef72',
+    typescript: '6ce062e1a009f158e53ad6677d8fc517faf952d35d607c73fdd73d648f680486',
+    python: 'c86a663794e4120596acdb6117ad474801da74764d5f19affe12ecb3d392a70b',
   },
 } as const;

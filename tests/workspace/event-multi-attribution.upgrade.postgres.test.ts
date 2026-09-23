@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000138__mailbox_fenced_processing_admission';
+const SCHEMA_HEAD = '000139__fetched_timer_delivery';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

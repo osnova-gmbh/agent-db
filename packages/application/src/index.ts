@@ -33,6 +33,7 @@ export type {
   CoordinatorArtifactRetentionPort,
   CoordinatorActionClaim,
   CoordinatorActionQueuePort,
+  CoordinatorTimerQueuePort,
   CoordinatorCommandPort,
   CoordinatorMaintenanceQueuePort,
   CoordinatorQueuePort,

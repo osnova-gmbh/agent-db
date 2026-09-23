@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000138__mailbox_fenced_processing_admission']):
-            raise ValueError("must be one of enum values ('000138__mailbox_fenced_processing_admission')")
+        if value not in set(['000139__fetched_timer_delivery']):
+            raise ValueError("must be one of enum values ('000139__fetched_timer_delivery')")
         return value
 
     @field_validator('api')

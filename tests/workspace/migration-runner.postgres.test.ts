@@ -220,6 +220,7 @@ describe('core migration runner', () => {
         '000136__mailbox_queue_delivery',
         '000137__mailbox_release_readiness',
         '000138__mailbox_fenced_processing_admission',
+        '000139__fetched_timer_delivery',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -238,10 +239,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=ed8e01583f4215e2e0869366ea7e02c36823fd817b3eb930d96af821cdc14b4a',
+        'openapi=ee40c3ef0c96b2fa8b3b19ad97ad523b8b1a71f4e07d9a30715513350c8d1115',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000138__mailbox_fenced_processing_admission',
+        'schema=000139__fetched_timer_delivery',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

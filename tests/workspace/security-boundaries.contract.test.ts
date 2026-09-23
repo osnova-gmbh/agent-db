@@ -343,6 +343,7 @@ describe('bootstrap and queue install contracts', () => {
       '000136__mailbox_queue_delivery',
       '000137__mailbox_release_readiness',
       '000138__mailbox_fenced_processing_admission',
+      '000139__fetched_timer_delivery',
     ]);
   });
 

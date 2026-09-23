@@ -21,6 +21,7 @@ import {
   createApiMailboxQueue,
   createApiRequestUnitOfWork,
   createCoordinatorActionQueue,
+  createCoordinatorTimerQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
@@ -153,6 +154,60 @@ describe('pg-boss API delivery boundary', () => {
     expect(await actionQueue.claim('reconcile')).toBeUndefined();
   }, 120_000);
 
+  it('binds a delayed timer and fires its exact wait only after fetched delivery', async () => {
+    const opened = await post(
+      '/v1/cases',
+      { title: 'Queued timer' },
+      ada(`timer-case-${randomUUID()}`),
+    );
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    const caseId = String(opened.body['caseId']);
+    const dueAt = new Date(Date.now() + 2_000).toISOString();
+    const wait = await post(
+      `/v1/cases/${caseId}/waits`,
+      { kind: 'time', dueAt, mandatory: true },
+      ada(`timer-wait-${randomUUID()}`),
+    );
+    expect(wait.status, JSON.stringify(wait.body)).toBe(201);
+    const bound = await admin.query(
+      `SELECT t.timer_id,t.pgboss_job_id,j.name,j.state
+       FROM core.timers t JOIN pgboss.job j ON j.id=t.pgboss_job_id
+       WHERE t.wait_id=$1::uuid`,
+      [wait.body['waitId']],
+    );
+    expect(bound.rows).toHaveLength(1);
+    expect(bound.rows[0]).toMatchObject({ name: 'agentdb.timer', state: 'created' });
+    const timerQueue = createCoordinatorTimerQueue(
+      coordinatorPool,
+      adapters.createTransactionalApiQueue(),
+    );
+    expect(await timerQueue.releaseDue()).toBe(0);
+    let released = 0;
+    for (let retry = 0; retry < 8 && released === 0; retry += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      released = await timerQueue.releaseDue();
+    }
+    expect(released).toBe(1);
+    expect(await timerQueue.releaseDue()).toBe(0);
+    const state = await admin.query(
+      `SELECT t.lifecycle AS timer,w.lifecycle AS wait,j.state AS queue
+       FROM core.timers t JOIN core.waits w USING(tenant_id,wait_id)
+       JOIN pgboss.job j ON j.id=t.pgboss_job_id WHERE t.timer_id=$1::uuid`,
+      [bound.rows[0].timer_id],
+    );
+    expect(state.rows[0]).toEqual({ timer: 'fired', wait: 'expired', queue: 'completed' });
+    const events = await admin.query(
+      `SELECT type_key,count(*)::integer AS n FROM core.events
+       WHERE tenant_id=$1 AND payload->>'waitId'=$2
+         AND type_key IN ('timer.fired','wait.expired') GROUP BY type_key ORDER BY type_key`,
+      [ids.tenantA, wait.body['waitId']],
+    );
+    expect(events.rows).toEqual([
+      { type_key: 'timer.fired', n: 1 },
+      { type_key: 'wait.expired', n: 1 },
+    ]);
+  }, 120_000);
+
   it('requires a real admitted job and gives it to one worker', async () => {
     expect((await post('/v1/worker/claims', {}, worker('empty'))).status).toBe(204);
     const admitted = await post(
@@ -164,7 +219,9 @@ describe('pg-boss API delivery boundary', () => {
       ada('admit-1'),
     );
     expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
-    const jobs = await admin.query('SELECT id,name,state,retry_count FROM pgboss.job');
+    const jobs = await admin.query(
+      "SELECT id,name,state,retry_count FROM pgboss.job WHERE name LIKE 'agentdb.work.%'",
+    );
     expect(jobs.rows).toHaveLength(1);
     const commands = createCoordinatorCommandPort(coordinatorPool);
     const legacyQueue = adapters.createCoordinatorQueue();
@@ -190,7 +247,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000138__mailbox_fenced_processing_admission',
+      '000139__fetched_timer_delivery',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);

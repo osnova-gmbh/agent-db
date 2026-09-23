@@ -28,6 +28,13 @@ interface CancelReview extends Record<string, unknown> {
   jobId: string;
   queueName: string;
 }
+interface NewTimer extends Record<string, unknown> {
+  tenantId: string;
+  timerId: string;
+  waitId: string;
+  queueName: string;
+  startAfter: string;
+}
 
 /** Invoke only after a core command tagged its new dispatches in this transaction. */
 export async function bindNewQueueDispatches(
@@ -89,6 +96,31 @@ export async function bindNewQueueDispatches(
       'SELECT core.queue_bind_action_job($1::uuid,$2::uuid,$3,$4::bigint,$5::uuid)',
       [tenantId, actionId, kind, transitionVersion, jobId],
     );
+    bound += 1;
+  }
+  const timerRow = await queryOne<{ targets: NewTimer[] }>(
+    client,
+    'SELECT core.queue_timer_transaction_targets() AS targets',
+  );
+  for (const target of timerRow?.targets ?? []) {
+    const queueName = field(target, 'queueName');
+    if (queueName !== 'agentdb.timer') throw new CommandError('validation_failed', 'timer queue');
+    const tenantId = field(target, 'tenantId');
+    const timerId = field(target, 'timerId');
+    const waitId = field(target, 'waitId');
+    const startAfter = field(target, 'startAfter');
+    await queue.ensureQueue(queueName);
+    const jobId = await queue.send(
+      queueName,
+      { tenantId, timerId, waitId },
+      { retryLimit: 3, retryDelay: 60, startAfter },
+      db,
+    );
+    await client.query('SELECT core.queue_bind_timer_job($1::uuid,$2::uuid,$3::uuid)', [
+      tenantId,
+      timerId,
+      jobId,
+    ]);
     bound += 1;
   }
   if (role === 'agentdb_queue_api') {

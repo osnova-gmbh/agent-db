@@ -65,7 +65,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000138__mailbox_fenced_processing_admission');
+    expect(schema.stdout).toContain('000139__fetched_timer_delivery');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

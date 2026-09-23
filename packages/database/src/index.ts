@@ -24,6 +24,7 @@ export function createDatabaseAdapters(pool: Pool): DatabaseAdapterFactories {
 export { createApiRequestUnitOfWork } from './unit-of-work.js';
 export { createApiQueueDelivery } from './queue-delivery/index.js';
 export { createCoordinatorActionQueue } from './action-queue.js';
+export { createCoordinatorTimerQueue } from './timer-queue.js';
 export { createApiActionReview } from './action-review.js';
 export { createApiMailboxQueue } from './mailbox-queue.js';
 export { beginRequest } from './commands/begin-request.js';
