@@ -954,6 +954,14 @@ describe('pg-boss API delivery boundary', () => {
     }, ada(`a2-review-create-${randomUUID()}`));
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body['lifecycle']).toBe('awaiting_approval');
+    for (const transition of ['approve', 'reject']) {
+      const unauthorized = await post(
+        `/v1/actions/${String(created.body['actionId'])}/${transition}`,
+        { expectedVersion: created.body['version'] },
+        ada(`a2-executor-${transition}-${randomUUID()}`),
+      );
+      expect(unauthorized.status, JSON.stringify(unauthorized.body)).toBe(403);
+    }
     const claimPath = '/v1/action-reviews/claims';
     expect((await post(claimPath, {}, ada(`a2-executor-${randomUUID()}`))).status).toBe(403);
     expect((await post(claimPath, {}, bev(`a2-foreign-${randomUUID()}`))).status).toBe(403);
@@ -1034,6 +1042,30 @@ describe('pg-boss API delivery boundary', () => {
     expect(ignored.body['lifecycle']).toBe('review_required');
     expect((await admin.query('SELECT state FROM pgboss.job WHERE id=$1',
       [thirdJobId])).rows[0].state).toBe('completed');
+    await admin.query(`UPDATE core.memberships SET role_name='tenant_admin'
+      WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL`,
+    [ids.tenantA, ids.ada]);
+    try {
+      const bypass = await post(
+        `/v1/actions/${String(third.body['actionId'])}/request-reconciliation`,
+        { expectedVersion: ignored.body['version'] },
+        ada(`a2-ignored-approval-bypass-${randomUUID()}`),
+      );
+      expect(bypass.status, JSON.stringify(bypass.body)).toBe(409);
+      expect((await admin.query(`SELECT lifecycle,review_reason FROM core.actions
+        WHERE tenant_id=$1 AND action_id=$2`,
+      [ids.tenantA, third.body['actionId']])).rows[0]).toMatchObject({
+        lifecycle: 'review_required', review_reason: 'approval_ignored',
+      });
+      expect(Number((await admin.query(`SELECT count(*)::integer AS n
+        FROM core.action_queue_jobs WHERE tenant_id=$1 AND action_id=$2
+          AND kind='dispatch'`,
+      [ids.tenantA, third.body['actionId']])).rows[0].n)).toBe(0);
+    } finally {
+      await admin.query(`UPDATE core.memberships SET role_name='member'
+        WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL`,
+      [ids.tenantA, ids.ada]);
+    }
     await admin.query(`UPDATE core.capability_grants SET revoked_at=clock_timestamp()
       WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.approve'`,
     [ids.tenantA, approverId]);
