@@ -16284,7 +16284,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000140__cutover_attempt_budget"
+            "const": "000141__retire_legacy_timer_claim"
           },
           "queueSurface": {
             "type": "string",
@@ -21277,7 +21277,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000140__cutover_attempt_budget"
+            "const": "000141__retire_legacy_timer_claim"
           },
           "api": {
             "type": "string",

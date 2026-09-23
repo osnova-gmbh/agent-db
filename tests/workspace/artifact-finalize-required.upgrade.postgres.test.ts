@@ -29,7 +29,7 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_artifact_finalize_upgrade_net',
 };
 const TARGET_PRE = '000071__case_intake_storage';
-const SCHEMA_HEAD = '000140__cutover_attempt_budget';
+const SCHEMA_HEAD = '000141__retire_legacy_timer_claim';
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const LEGACY_EVIDENCE = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const FINAL_ARTIFACT = '22222222-2222-4222-8222-222222222222';

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createQueueCutover } from '../../packages/database/src/index.ts';
+import {
+  createCoordinatorTimerQueue,
+  createQueueCutover,
+} from '../../packages/database/src/index.ts';
 import { tenantHeaders } from './publication-stack.helpers.ts';
 import { startCutoverFixture } from './pgboss-cutover.helpers.ts';
 import { proveLegacyDispatches } from './pgboss-cutover-dispatch-proof.ts';
@@ -155,6 +158,40 @@ describe('populated pg-boss cutover', () => {
     const prepared = await f.prepareLegacyAction();
     const uncertain = await f.prepareLegacyAction();
     const completed = await f.prepareLegacyAction();
+    const timedOut = await f.prepareLegacyAction();
+    const timedOutAttempt = randomUUID();
+    await admin.query(
+      `INSERT INTO core.action_attempts
+       (tenant_id,attempt_id,action_id,kind,generation,lifecycle)
+       VALUES($1::uuid,$2::uuid,$3::uuid,'dispatch',1,'active')`,
+      [ids.tenantA, timedOutAttempt, timedOut],
+    );
+    await admin.query(
+      `UPDATE core.actions SET lifecycle='dispatching',current_attempt_id=$3::uuid,
+         version=version+1 WHERE tenant_id=$1::uuid AND action_id=$2::uuid`,
+      [ids.tenantA, timedOut, timedOutAttempt],
+    );
+    await admin.query(
+      `INSERT INTO core.provider_dispatch_authorities
+       (tenant_id,attempt_id,token_hash,resource_key,expires_at,consumed_at)
+       VALUES($1::uuid,$2::uuid,decode(repeat('d',64),'hex'),$3,
+         clock_timestamp()-interval '1 minute',clock_timestamp()-interval '2 minutes')`,
+      [ids.tenantA, timedOutAttempt, `cutover-provider:${timedOut}`],
+    );
+    await expect(cutover.step()).rejects.toThrow('invalid_transition');
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SELECT core.adopt_system_context()');
+      await admin.query('SELECT core.expire_provider_dispatches()');
+      await admin.query('COMMIT');
+    } catch (error) {
+      await admin.query('ROLLBACK');
+      throw error;
+    }
+    expect(
+      (await admin.query('SELECT lifecycle FROM core.actions WHERE action_id=$1', [timedOut]))
+        .rows[0].lifecycle,
+    ).toBe('unknown');
     await admin.query(
       `UPDATE core.actions SET lifecycle='unknown',version=version+1
        WHERE tenant_id=$1::uuid AND action_id=$2::uuid`,
@@ -181,7 +218,7 @@ describe('populated pg-boss cutover', () => {
     expect((await cutover.inventory()).unboundRunnableActions).toBeGreaterThanOrEqual(2);
     await expect(cutover.enable()).rejects.toThrow();
     const operations: string[] = [];
-    for (let index = 0; index < 12; index += 1) {
+    for (let index = 0; index < 20; index += 1) {
       const operation = await cutover.step();
       if (!operation) break;
       operations.push(operation);
@@ -193,13 +230,14 @@ describe('populated pg-boss cutover', () => {
     const actionJobs = await admin.query(
       `SELECT action_id,kind FROM core.action_queue_jobs
        WHERE tenant_id=$1::uuid AND pgboss_job_id IS NOT NULL
-         AND action_id IN ($2::uuid,$3::uuid,$4::uuid) ORDER BY action_id`,
-      [ids.tenantA, prepared, uncertain, completed],
+         AND action_id IN ($2::uuid,$3::uuid,$4::uuid,$5::uuid) ORDER BY action_id`,
+      [ids.tenantA, prepared, uncertain, completed, timedOut],
     );
     expect(actionJobs.rows).toEqual(
       expect.arrayContaining([
         { action_id: prepared, kind: 'dispatch' },
         { action_id: uncertain, kind: 'reconcile' },
+        { action_id: timedOut, kind: 'reconcile' },
       ]),
     );
     expect(actionJobs.rows.some((row) => row.action_id === completed)).toBe(false);
@@ -233,5 +271,38 @@ describe('populated pg-boss cutover', () => {
       pendingLegacyPublications: 0,
     });
     expect((await admin.query('SELECT core.recovery_predicates_ok() AS ok')).rows[0].ok).toBe(true);
+    expect(
+      (
+        await admin.query(
+          `SELECT has_function_privilege('agentdb_coordinator',
+            'core.cmd_claim_due_timers_before_cutover(integer)','EXECUTE') AS allowed`,
+        )
+      ).rows[0].allowed,
+    ).toBe(false);
+    await admin.query(
+      "UPDATE core.timers SET due_at=clock_timestamp()-interval '1 second' WHERE wait_id=$1::uuid",
+      [wait.body['waitId']],
+    );
+    await admin.query(
+      "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [timer.rows[0].pgboss_job_id],
+    );
+    await admin.query('BEGIN');
+    try {
+      await admin.query('SET LOCAL ROLE agentdb_coordinator');
+      await expect(admin.query('SELECT core.cmd_claim_due_timers(1)')).rejects.toThrow(
+        'invalid_transition',
+      );
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+    expect(await createCoordinatorTimerQueue(operator, queue).releaseDue()).toBe(1);
+    expect(
+      (
+        await admin.query('SELECT lifecycle FROM core.timers WHERE wait_id=$1::uuid', [
+          wait.body['waitId'],
+        ])
+      ).rows[0].lifecycle,
+    ).toBe('fired');
   }, 120_000);
 });

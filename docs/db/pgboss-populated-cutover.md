@@ -9,17 +9,23 @@ local tunnel.
 
 ## Before the switch
 
-1. Stop old automated discovery, coordinator, worker, timer and provider action
-   claimers. Keep the old API reachable for the checkpoint predrain. Do not
-   start the new coordinator yet. Wait for active legacy work and provider
-   action attempts to finish or expire. The cutover refuses to run while either
-   remains active.
+1. Quiesce new admissions, worker claims and provider dispatches. Keep the old
+   API reachable for the checkpoint predrain and keep the old coordinator's
+   attempt expiry/reconciliation path running. Do not start the new coordinator.
+   Drain active legacy work and action attempts to **terminal lifecycle rows**;
+   passage of the lease deadline alone does not change an active row. The old
+   coordinator command `core.cmd_expire_stale_work_attempts` fences elapsed
+   unbound work attempts and records their retry successor. Expired provider
+   authority must pass through the old action expiry/read-back path to `unknown`
+   or another durable outcome; never assume an external financial write failed.
+   Check `core.work_attempts` and `core.action_attempts` for remaining active,
+   unbound rows. Resolve any residual before stopping the old coordinator.
 2. Run the Library `drain-uploaded --apply` operation until no discovery
    checkpoint has a saved `source_artifact`. This preserves an already uploaded
    attachment even if Gmail can no longer provide it. Register mailbox sources
    only after this drain; registration rejects a pending uploaded source.
-3. Stop old admission traffic. Deploy the additive core and queue migrations
-   through `000140__cutover_attempt_budget`, keeping
+3. Stop the old coordinator and API admission traffic. Deploy the additive core and queue migrations
+   through `000141__retire_legacy_timer_claim`, keeping
    `queue_cutover_state.enabled=false`.
 4. Build the AgentDb packages, set `AGENTDB_CUTOVER_URL` in the operator shell,
    then run `node scripts/queue-cutover.mjs inventory`. Review all state counts,

@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000140__cutover_attempt_budget']):
-            raise ValueError("must be one of enum values ('000140__cutover_attempt_budget')")
+        if value not in set(['000141__retire_legacy_timer_claim']):
+            raise ValueError("must be one of enum values ('000141__retire_legacy_timer_claim')")
         return value
 
     @field_validator('queue_surface')

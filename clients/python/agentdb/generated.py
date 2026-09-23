@@ -360,7 +360,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000140__cutover_attempt_budget']
+    schemaSurface: Literal['000141__retire_legacy_timer_claim']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -1271,7 +1271,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000140__cutover_attempt_budget']
+    schema: Literal['000141__retire_legacy_timer_claim']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

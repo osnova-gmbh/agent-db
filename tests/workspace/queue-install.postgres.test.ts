@@ -197,6 +197,7 @@ describe('production queue install and catalog audit', () => {
         '000138__mailbox_fenced_processing_admission',
         '000139__fetched_timer_delivery',
         '000140__cutover_attempt_budget',
+        '000141__retire_legacy_timer_claim',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

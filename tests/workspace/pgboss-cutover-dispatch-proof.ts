@@ -118,7 +118,7 @@ export async function proveLegacyDispatches(
        (tenant_id,attempt_id,work_item_id,dispatch_id,worker_principal_id,generation,
          token_hash,lease_expires_at,lifecycle)
        VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::integer,
-         decode(repeat('b',64),'hex'),clock_timestamp()+interval '5 minutes','active')`,
+         decode(repeat('b',64),'hex'),clock_timestamp()-interval '1 minute','active')`,
     [
       ids.tenantA,
       activeAttempt,
@@ -134,13 +134,15 @@ export async function proveLegacyDispatches(
     [activeWork.work_item_id, activeAttempt],
   );
   await expect(cutover.step()).rejects.toThrow('invalid_transition');
-  await admin.query(`UPDATE core.work_attempts SET lifecycle='expired' WHERE attempt_id=$1::uuid`, [
-    activeAttempt,
-  ]);
-  await admin.query(
-    `UPDATE core.work_items SET lifecycle='queued',current_attempt_id=NULL
-       WHERE work_item_id=$1::uuid`,
-    [activeWork.work_item_id],
-  );
+  await admin.query('BEGIN');
+  try {
+    await admin.query('SET LOCAL ROLE agentdb_coordinator');
+    const drained = await admin.query('SELECT core.cmd_expire_stale_work_attempts(1) AS result');
+    expect(drained.rows[0].result).toHaveLength(1);
+    await admin.query('COMMIT');
+  } catch (error) {
+    await admin.query('ROLLBACK');
+    throw error;
+  }
   expect(await cutover.step()).toBe('bound-dispatch');
 }

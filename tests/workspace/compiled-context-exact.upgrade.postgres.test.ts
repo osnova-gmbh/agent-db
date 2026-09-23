@@ -30,7 +30,7 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_ws5_compiled_context_exact_upgrade_net',
 };
 const TARGET_PRE = '000072__artifact_finalize_required';
-const SCHEMA_HEAD = '000140__cutover_attempt_budget';
+const SCHEMA_HEAD = '000141__retire_legacy_timer_claim';
 const LEGACY_SNAPSHOT = '88888888-8888-4888-8888-888888888888';
 const LEGACY_MANIFEST = '99999999-9999-4999-8999-999999999999';
 const LEGACY_ITEM = 'aaaa0000-0000-4000-8000-000000000001';

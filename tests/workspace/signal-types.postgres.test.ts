@@ -65,7 +65,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000140__cutover_attempt_budget');
+    expect(schema.stdout).toContain('000141__retire_legacy_timer_claim');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {
