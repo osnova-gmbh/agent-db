@@ -111,20 +111,21 @@ describe('attempt-scoped Runtime artifacts', () => {
     expect([401, 409]).toContain((await stack.post(path, body, auth('after-complete'))).status);
   }, 60_000);
 
-  it('rechecks a rotated token after object storage and allows one concurrent replay', async () => {
-    const { resource, executionId } = await execution('runtime-transfer-race');
+  it('rejects an expired delivery after object storage and replays evidence on its successor', async () => {
+    const { resource, executionId, query } = await execution('runtime-transfer-race');
     const path = `/v1/worker/executions/${executionId}/artifacts`;
     const body = { generation: resource.generation, mediaType: 'text/plain', content: 'race' };
     const originalWrite = stack.store.write;
     let current = resource;
     stack.store.write = async (handle: string, bytes: Uint8Array): Promise<void> => {
       await originalWrite(handle, bytes);
-      const replay = await stack.post(
-        '/v1/worker/claims',
-        {},
-        stack.worker('worker-1', 'runtime-transfer-race-claim'),
+      await stack.expireFixtureAttempt(resource.attemptId);
+      const replay = await claimAndParse(
+        stack,
+        String(query.body['dispatchId']),
+        'runtime-transfer-race-claim',
       );
-      current = parseClaimResource(replay.body);
+      current = replay.resource;
     };
     try {
       const stale = await stack.post(path, body, stack.workerAttempt(resource.token, 'race-write'));
@@ -137,14 +138,25 @@ describe('attempt-scoped Runtime artifacts', () => {
       [executionId],
     );
     expect(before.rows[0]['n']).toBe(0);
+    const started = await stack.post(
+      `/v1/worker/attempts/${current.attemptId}/executions`,
+      { generation: current.generation },
+      stack.workerAttempt(current.token, 'race-successor-start'),
+    );
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const successorExecutionId = String(started.body['executionId']);
+    const successorPath = `/v1/worker/executions/${successorExecutionId}/artifacts`;
+    const successorBody = { ...body, generation: current.generation };
     const responses = await Promise.all(
-      [1, 2].map(() => stack.post(path, body, stack.workerAttempt(current.token, 'race-write'))),
+      [1, 2].map(() =>
+        stack.post(successorPath, successorBody, stack.workerAttempt(current.token, 'race-write')),
+      ),
     );
     expect(responses[0].status).toBe(201);
     expect(responses[1]).toEqual(responses[0]);
     const after = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.events WHERE type_key = 'execution.evidence' AND payload->>'executionId' = $1`,
-      [executionId],
+      [successorExecutionId],
     );
     expect(after.rows[0]['n']).toBe(1);
   }, 60_000);
@@ -182,18 +194,18 @@ describe('attempt-scoped Runtime artifacts', () => {
         )
       ).status,
     ).toBe(400);
-    const replay = await stack.post(
-      '/v1/worker/claims',
-      {},
-      stack.worker('worker-1', 'runtime-fencing-claim'),
+    await stack.expireFixtureAttempt(first.resource.attemptId);
+    const { resource: current } = await claimAndParse(
+      stack,
+      String(first.query.body['dispatchId']),
+      'runtime-fencing-claim',
     );
-    const current = parseClaimResource(replay.body);
     expect(current.token).not.toBe(first.resource.token);
     expect([401, 409]).toContain(
       (await stack.post(path, body, stack.workerAttempt(first.resource.token, 'stale'))).status,
     );
     expect(
-      (await stack.post(path, body, stack.workerAttempt(current.token, 'current'))).status,
-    ).toBe(201);
+      (await stack.post(path, body, stack.workerAttempt(current.token, 'wrong-execution'))).status,
+    ).toBe(409);
   }, 60_000);
 });

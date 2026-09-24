@@ -6,6 +6,7 @@ import {
   PRODUCER_FUNCTIONS,
   PUBLIC_COORDINATOR_COMMANDS,
   PUBLIC_TENANT_COMMANDS,
+  RETIRED_COORDINATOR_ACTION_COMMANDS,
   allocateUpload,
   eventPayload,
   finalizeUpload,
@@ -349,6 +350,10 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
         expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
       }
     }
+    for (const command of RETIRED_COORDINATOR_ACTION_COMMANDS) {
+      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(false);
+    }
+    expect(stack.actionQueue).toBeDefined();
   }, 60_000);
 
   it('rejects action admission during freeze while blocking public append and dispatch', async () => {
@@ -582,44 +587,24 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       ]),
     );
 
+    await stack.dispatchPending();
+
     const ctx = await runPlusTaskFlow(stack, 'cep-result');
     const resultActionKey = 'cep-result-op';
-    const resultActionId = randomUUID();
-    await withTenantRequest(stack, async (client) => {
-      await client.query(
-        `SELECT core.cmd_prepare_action(
-           $1::uuid, 'test', 'cep-result', 'succeed', $2, $3,
-           NULL, $4::uuid, NULL, NULL, 'cep-result-prep', $5
-         )`,
-        [
-          resultActionId,
-          resultActionKey,
-          sha256Hex('cep-result-input'),
-          ctx.executionId,
-          requestHash('cep-result-prep'),
-        ],
-      );
-    });
-    await stack.ownerQuery(`SELECT core.cmd_claim_action_dispatch(50)`);
-    const attemptRow = await stack.ownerQuery(
-      `SELECT current_attempt_id::text AS attempt_id FROM core.actions
-        WHERE tenant_id = $1::uuid AND action_id = $2::uuid AND lifecycle = 'dispatching'`,
-      [tenantId, resultActionId],
-    );
-    const attemptId = String(attemptRow.rows[0]?.['attempt_id']);
-    const generation = Number(
-      (
-        await stack.ownerQuery(
-          `SELECT generation::int AS n FROM core.action_attempts
-            WHERE tenant_id = $1::uuid AND attempt_id = $2::uuid`,
-          [tenantId, attemptId],
-        )
-      ).rows[0]?.['n'],
-    );
-    await stack.ownerQuery(
-      `SELECT core.cmd_record_action_result($1::uuid, $2::uuid, $3::int, 'succeeded', 'applied')`,
-      [resultActionId, attemptId, generation],
-    );
+    const resultAction = (await stack.tenantCommand(stack.ids.ada, tenantId, 'actions.prepare', {
+      provider: 'test',
+      credentialAccount: 'cep-result',
+      operation: 'succeed',
+      actionKey: resultActionKey,
+      inputSha256: sha256Hex('cep-result-input'),
+      executionId: ctx.executionId,
+    })) as Record<string, unknown>;
+    const resultActionId = String(resultAction['actionId']);
+    const resultClaim = await stack.actionQueue!.claim('dispatch');
+    expect(resultClaim?.actionId).toBe(resultActionId);
+    await stack.actionQueue!.settle(resultClaim!, 'dispatch', 'succeeded');
+    const attemptId = resultClaim!.attemptId;
+    const generation = resultClaim!.generation;
     const resultEventId = await latestEventId(
       stack,
       tenantId,

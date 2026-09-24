@@ -186,7 +186,7 @@ describe('provider dispatch authority', () => {
     const approved = await stack.post(
       '/v1/actions/' + p.action.actionId + '/approve',
       { expectedVersion: p.action.version },
-      stack.ada('approval'),
+      stack.approver('approval'),
     );
     expect(approved.status).toBe(200);
     const d = (await claims()).find((x) => x.actionId === p.action.actionId)!;
@@ -393,10 +393,7 @@ describe('provider dispatch authority', () => {
         )
       ).status,
     ).toBe(404);
-    await stack.ownerQuery(
-      "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1",
-      [c.attemptId],
-    );
+    await stack.expireFixtureAttempt(c.attemptId);
     expect([401, 409]).toContain(
       (
         await stack.get(

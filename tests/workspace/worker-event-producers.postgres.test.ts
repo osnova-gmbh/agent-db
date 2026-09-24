@@ -269,30 +269,35 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     120_000,
   );
 
-  it('emits task-only work.settled on fail without null subject', async () => {
+  it('emits task-only work.dead on final queue failure without null subject', async () => {
     const key = 'wep-task-fail';
     const ctx = await taskOnlyFlow(stack, key);
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
+    );
     const fail = await failAttempt(stack, ctx, `${key}-fail`);
     expect(fail.status).toBe(200);
-    const settledId = await latestEventId(
+    const deadId = await latestEventId(
       stack,
       stack.ids.tenantA,
-      'work.settled',
-      `payload ->> 'attemptId' = '${ctx.attemptId}' AND payload ->> 'settlementKind' = 'failed'`,
+      'work.dead',
+      `payload ->> 'attemptId' = '${ctx.attemptId}'`,
     );
-    expect(await eventPayload(stack, stack.ids.tenantA, settledId)).toMatchObject({
+    expect(await eventPayload(stack, stack.ids.tenantA, deadId)).toMatchObject({
       workItemId: ctx.workItemId,
       dispatchId: ctx.dispatchId,
       attemptId: ctx.attemptId,
-      settlementKind: 'failed',
-      executionId: ctx.executionId,
+      recoverability: 'requires_operator',
     });
-    const links = await objectLinks(stack, stack.ids.tenantA, settledId);
+    const links = await objectLinks(stack, stack.ids.tenantA, deadId);
     expect(links).toEqual(shapeLinks('task', { caseId: ctx.caseId, taskId: ctx.taskId }));
     expect(links.every((l) => l.objectId)).toBe(true);
     expect(
-      (await streamPositions(stack, stack.ids.tenantA, settledId)).map((s) => s.streamKey).sort(),
-    ).toEqual(settlementStreamKeys('task', ctx, ctx.executionId));
+      (await streamPositions(stack, stack.ids.tenantA, deadId)).map((s) => s.streamKey).sort(),
+    ).toEqual(shapeStreamKeys('task', ctx));
     expect(await eventCountForType(stack, stack.ids.tenantA, 'run.failed')).toBe(0);
   }, 60_000);
 
@@ -351,15 +356,21 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     );
   }, 60_000);
 
-  it('causes run.failed from work.settled on run-only fail with full parent shape', async () => {
+  it('causes run.failed from work.dead on final run-only failure', async () => {
     const key = 'wep-run-fail';
     const ctx = await runOnlyFlow(stack, key);
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
+    );
     await failAttempt(stack, ctx, `${key}-fail`);
-    const settledId = await latestEventId(
+    const deadId = await latestEventId(
       stack,
       stack.ids.tenantA,
-      'work.settled',
-      `payload ->> 'attemptId' = '${ctx.attemptId}' AND payload ->> 'settlementKind' = 'failed'`,
+      'work.dead',
+      `payload ->> 'attemptId' = '${ctx.attemptId}'`,
     );
     const failedId = await latestEventId(
       stack,
@@ -384,7 +395,7 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
       `SELECT causation_id::text FROM core.events WHERE event_id = $1::uuid`,
       [failedId],
     );
-    expect(causation).toBe(settledId);
+    expect(causation).toBe(deadId);
   }, 60_000);
 
   it('replays accept idempotently without advancing stream positions', async () => {
@@ -464,23 +475,18 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     expect(posAfter).toEqual(posBefore);
   }, 60_000);
 
-  it('attributes coordinator attempt expiry with stable source identity and tenant isolation', async () => {
+  it('attributes terminal queue expiry with stable source identity and tenant isolation', async () => {
     const key = 'wep-expire';
     const ctx = await runOnlyFlow(stack, key);
     await stack.ownerQuery(
-      `UPDATE core.work_attempts
-          SET lease_expires_at = now() - interval '5 minutes'
-        WHERE tenant_id = $1::uuid AND attempt_id = $2::uuid`,
-      [stack.ids.tenantA, ctx.attemptId],
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
     );
     const beforeTenantB = await queryCounts(stack, stack.ids.tenantB);
-    const expired = await coordinatorQuery(
-      stack,
-      `SELECT core.cmd_expire_stale_work_attempts($1) AS claimed`,
-      [5],
-    );
-    const claimed = expired.rows[0]?.['claimed'] as Array<{ attemptId: string }> | undefined;
-    expect(claimed?.some((row) => row.attemptId === ctx.attemptId)).toBe(true);
+    await stack.expireFixtureAttempt(ctx.attemptId);
+    await stack.projectFailedFixtureJobs();
     const eventId = await latestEventId(
       stack,
       stack.ids.tenantA,
@@ -492,7 +498,7 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
       attemptId: ctx.attemptId,
       dispatchId: ctx.dispatchId,
       generation: ctx.generation,
-      replacementDispatchId: expect.any(String),
+      exhausted: true,
     });
     const source = await sqlScalar<string>(
       stack,

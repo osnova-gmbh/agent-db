@@ -74,10 +74,14 @@ export const PUBLIC_TENANT_COMMANDS = [
 
 export const PUBLIC_COORDINATOR_COMMANDS = [
   'cmd_claim_orphan_artifacts',
+  'cmd_provider_callback',
+] as const;
+
+export const RETIRED_COORDINATOR_ACTION_COMMANDS = [
   'cmd_claim_action_dispatch',
+  'cmd_claim_action_reconcile',
   'cmd_record_action_result',
   'cmd_record_action_reconciliation',
-  'cmd_provider_callback',
 ] as const;
 
 export type ContextEventStack = ActionArtifactStack;

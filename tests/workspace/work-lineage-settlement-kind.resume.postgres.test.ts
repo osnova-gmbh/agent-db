@@ -118,6 +118,6 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
       [resumed.body['dispatchId']],
     );
     expect(newDispatch.rows[0]?.['supersedes_dispatch_id']).toBe(genesisDispatch);
-    expect(newDispatch.rows[0]?.['lifecycle']).toBe('pending');
+    expect(newDispatch.rows[0]?.['lifecycle']).toBe('published');
   });
 });

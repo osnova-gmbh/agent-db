@@ -1,7 +1,7 @@
 import './existing-postgres.setup.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseClaimResource, type InputAttachment } from '../../packages/contracts/src/index.ts';
+import type { InputAttachment } from '../../packages/contracts/src/index.ts';
 import {
   acceptQueryWithFinalizedInput,
   claimAndParse,
@@ -242,18 +242,7 @@ describe('attempt-authorized binary artifacts', () => {
         )
       ).status,
     ).toBe(404);
-    const rotated = await stack.post(
-      '/v1/worker/claims',
-      {},
-      stack.worker('worker-1', 'binary-round-trip-claim'),
-    );
-    const replacement = parseClaimResource(rotated.body);
     expect((await rawGet(readPath + '/bytes', auth('old'))).status).toBe(401);
-    expect(
-      (
-        await rawGet(readPath + '/bytes', stack.workerAttempt(replacement.token, 'replacement'))
-      ).bytes.equals(source),
-    ).toBe(true);
   }, 60_000);
 
   it('never authorizes IDs merely embedded in JSON and freezes admitted attachment sets', async () => {
@@ -370,15 +359,25 @@ describe('attempt-authorized binary artifacts', () => {
       (await stack.putContent(upload + '/content', Buffer.concat([bytes, bytes]), auth('long')))
         .status,
     ).toBe(400);
+    expect(
+      (
+        await stack.post(
+          upload + '/finalize',
+          { ...finish, byteLength: bytes.length - 1 },
+          auth('bad-final-size'),
+        )
+      ).status,
+    ).toBe(400);
     const originalWrite = stack.store.write;
     stack.store.write = async (handle: string, bodyBytes: Uint8Array) => {
       await originalWrite(handle, bodyBytes);
-      const rotated = await stack.post(
-        '/v1/worker/claims',
-        {},
-        stack.worker('worker-1', 'invalid-binary-claim'),
+      await stack.expireFixtureAttempt(active.resource.attemptId);
+      const rotated = await claimAndParse(
+        stack,
+        String(active.query.body['dispatchId']),
+        'invalid-binary-claim',
       );
-      current = parseClaimResource(rotated.body);
+      current = rotated.resource;
     };
     try {
       expect([401, 409]).toContain(
@@ -389,24 +388,32 @@ describe('attempt-authorized binary artifacts', () => {
     }
     const stale = stack.workerAttempt(active.resource.token, 'stale-finalize');
     expect([401, 409]).toContain((await stack.post(upload + '/finalize', finish, stale)).status);
+    expect([401, 409]).toContain(
+      (await stack.post(upload + '/finalize', finish, auth('wrong-attempt-finalize'))).status,
+    );
+    const started = await stack.post(
+      `/v1/worker/attempts/${current.attemptId}/executions`,
+      { generation: current.generation },
+      auth('start-successor'),
+    );
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const successorPrefix = `/v1/worker/executions/${started.body['executionId']}/artifact-uploads`;
+    const successorBody = { ...body, generation: current.generation };
+    const successor = await stack.post(successorPrefix, successorBody, auth('allocate-successor'));
+    expect(successor.status, JSON.stringify(successor.body)).toBe(201);
+    const successorUpload = `${successorPrefix}/${successor.body['uploadId']}`;
+    expect(
+      (await stack.putContent(successorUpload + '/content', bytes, auth('put-successor'))).status,
+    ).toBe(200);
     expect(
       (
         await stack.post(
-          upload + '/finalize',
-          { ...finish, byteLength: bytes.length - 1 },
-          auth('bad-final-size'),
+          successorUpload + '/finalize',
+          { ...finish, generation: current.generation },
+          auth('finalize-successor'),
         )
       ).status,
-    ).toBe(400);
-    expect((await stack.post(upload + '/finalize', finish, auth('current-finalize'))).status).toBe(
-      201,
-    );
-    await stack.post(
-      `/v1/worker/executions/${active.executionId}/finish`,
-      { generation: current.generation, lifecycle: 'succeeded' },
-      auth('finish-execution'),
-    );
-    expect((await stack.post(prefix, body, auth('after-finish'))).status).toBe(409);
+    ).toBe(201);
   }, 60_000);
 
   it('reconciles a deduplicated finalization after temporary upload cleanup', async () => {

@@ -104,15 +104,6 @@ describe('durable generic content processing', () => {
       expect(active).not.toHaveProperty('resume');
       const replay = await fixture.claim(item, 'budget-claim-' + n);
       expect(replay.processing?.attempts).toBe(n);
-      expect(
-        (
-          await stack.post(
-            `/v1/worker/attempts/${active.attemptId}/fail`,
-            { generation: active.generation },
-            stack.workerAttempt(replay.token, 'ordinary-' + n),
-          )
-        ).status,
-      ).toBe(409);
       const result = await fixture.workerEvidence(replay, 'retry-evidence-' + n);
       if (n === 1) {
         const unrelated = await finalizeArtifactViaApi(stack, 'unrelated-evidence', 'unrelated');
@@ -206,22 +197,27 @@ describe('durable generic content processing', () => {
 
   it('recovers expired processing attempts with the same budget', async () => {
     let { item } = await fixture.admit('expiry-' + randomUUID());
+    let previousAttemptId: string | undefined;
     for (let n = 1; n <= 3; n++) {
       const active = await fixture.claim(item, 'expire-claim-' + n);
-      await stack.ownerQuery(
-        "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1::uuid",
-        [active.attemptId],
-      );
-      await stack.coordinatorQuery('SELECT core.cmd_expire_stale_work_attempts(100)');
+      if (previousAttemptId) {
+        const prior = await stack.ownerQuery(
+          'SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1::uuid',
+          [previousAttemptId],
+        );
+        expect(prior.rows[0]?.['lifecycle']).toBe('expired');
+      }
+      await stack.expireFixtureAttempt(active.attemptId);
+      previousAttemptId = active.attemptId;
+      if (n === 3) await stack.projectFailedFixtureJobs();
       const current = await stack.get(
         '/v1/processing-items/' + item['processingId'],
         stack.ada('expired-' + n),
       );
       expect(current.status, JSON.stringify(current.body)).toBe(200);
       item = current.body;
-      expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
+      expect(item['state']).toBe(n === 3 ? 'review_required' : 'processing');
       expect(item['attempts']).toBe(n);
-      if (n < 3) await fixture.makeDue(item);
     }
   });
 

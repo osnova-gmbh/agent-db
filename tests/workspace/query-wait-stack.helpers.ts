@@ -96,6 +96,7 @@ export async function startQueryWaitStack(options: {
   admitFixtureDispatch: (dispatchId: string) => Promise<void>;
   withOnlyFixtureDispatch: <T>(dispatchId: string, claim: () => Promise<T>) => Promise<T>;
   expireFixtureAttempt: (attemptId: string) => Promise<void>;
+  projectFailedFixtureJobs: () => Promise<void>;
   reconcileQueue: () => Promise<number>;
   tenantCommand: (
     principalId: string,
@@ -474,6 +475,10 @@ export async function startQueryWaitStack(options: {
         owner.release();
       }
       if (!queueName) throw new Error(`fixture attempt ${attemptId} has no active queue job`);
+      await queuePool.query(
+        "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
+        [queueName],
+      );
       const supervisor = new PgBoss({
         host: '127.0.0.1',
         port: options.port,
@@ -494,9 +499,59 @@ export async function startQueryWaitStack(options: {
         await supervisor.stop({ graceful: false, timeout: 1000 });
       }
     },
+    async projectFailedFixtureJobs() {
+      const maintenance = adapters.createCoordinatorMaintenanceQueue();
+      const sender = new PgBoss({
+        host: '127.0.0.1',
+        port: options.port,
+        user: 'agentdb_queue_coordinator',
+        password: canary,
+        database: 'agentdb',
+        schema: 'pgboss',
+        migrate: false,
+        createSchema: false,
+        supervise: false,
+        schedule: false,
+      });
+      sender.on('error', () => undefined);
+      try {
+        await maintenance.startFailedWorkProjection(async () => {
+          await createCoordinatorCommandPort(coordinatorPool).execute({
+            name: 'coordinator.queue.project_failed',
+            input: { limit: 20 },
+            fence: 'queue',
+          });
+        });
+        await sender.start();
+        const jobId = await sender.send(
+          'agentdb.maintenance.failed_work',
+          { kind: 'failed_work' },
+          { retryLimit: 0 },
+        );
+        if (!jobId) throw new Error('failed-work fixture maintenance job was not sent');
+        const deadline = Date.now() + 20_000;
+        while (Date.now() < deadline) {
+          const result = await inspect.query<{ state: string }>(
+            'SELECT state FROM pgboss.job WHERE id=$1::uuid',
+            [jobId],
+          );
+          const state = result.rows[0]?.state;
+          if (state === 'completed') return;
+          if (state === 'failed') throw new Error('failed-work fixture maintenance failed');
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        throw new Error('failed-work fixture maintenance timed out');
+      } finally {
+        await maintenance.stop().catch(() => undefined);
+        await sender.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
+      }
+    },
     reconcileQueue: () => coordinator.reconcileQueue(),
     tenantCommand: (principalId, tenantId, name, input) =>
-      createApiRequestUnitOfWork(pool).run(
+      createApiRequestUnitOfWork(
+        pool,
+        queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
+      ).run(
         {
           scope: 'tenant',
           tenantId,
