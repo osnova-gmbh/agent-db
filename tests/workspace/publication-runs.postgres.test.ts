@@ -17,6 +17,9 @@ import {
 } from '../../packages/db-core/src/index.ts';
 import {
   createApiRequestUnitOfWork,
+  createApiQueueDelivery,
+  createApiActionReview,
+  createApiMailboxQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
@@ -76,6 +79,14 @@ describe('publication, query, run, and worker claim', () => {
     database: 'agentdb',
     max: 8,
   });
+  const queuePool = new pg.Pool({
+    host: '127.0.0.1',
+    port,
+    user: 'agentdb_queue_api',
+    password: CANARY,
+    database: 'agentdb',
+    max: 8,
+  });
   const inspect = new pg.Pool({
     host: '127.0.0.1',
     port,
@@ -94,6 +105,7 @@ describe('publication, query, run, and worker claim', () => {
   let server: ReturnType<typeof createAdminHttpServer>;
   const base = `http://127.0.0.1:${adminPort}`;
   const queue = adapters.createCoordinatorQueue();
+  const transactionalQueue = adapters.createTransactionalApiQueue();
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(coordinatorPool, {
       instanceId: 'agentdb-publication-runs',
@@ -129,7 +141,13 @@ describe('publication, query, run, and worker claim', () => {
     });
     for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
     server = createAdminHttpServer({
-      unitOfWork: createApiRequestUnitOfWork(pool),
+      unitOfWork: createApiRequestUnitOfWork(pool, {
+        queue: transactionalQueue,
+        fenceQueueAttempts: true,
+      }),
+      queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
+      actionReview: createApiActionReview(queuePool, transactionalQueue),
+      mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
       auth: createIntegrationTestAuthPorts(pool),
       port: adminPort,
       artifacts: createApiTransfer(
@@ -146,6 +164,7 @@ describe('publication, query, run, and worker claim', () => {
     await server.close().catch(() => undefined);
     await pool.end().catch(() => undefined);
     await coordinatorPool.end().catch(() => undefined);
+    await queuePool.end().catch(() => undefined);
     await inspect.end().catch(() => undefined);
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
@@ -333,7 +352,9 @@ describe('publication, query, run, and worker claim', () => {
          (SELECT count(*)::int FROM core.work_items WHERE run_id = $1::uuid) AS work,
          (SELECT count(*)::int FROM core.queue_dispatches d
             JOIN core.work_items w ON w.work_item_id = d.work_item_id WHERE w.run_id = $1::uuid) AS dispatches,
-         (SELECT count(*)::int FROM core.outbox_messages WHERE destination = 'queue.publication') AS outbox,
+         (SELECT count(*)::int FROM core.queue_dispatches d
+           JOIN core.work_items w ON w.work_item_id = d.work_item_id
+          WHERE w.run_id = $1::uuid AND d.pgboss_job_id IS NOT NULL) AS admitted,
          (SELECT count(*)::int FROM core.work_attempts) AS attempts,
          (SELECT count(*)::int FROM core.executions) AS executions`,
       [ids.run],
@@ -346,7 +367,7 @@ describe('publication, query, run, and worker claim', () => {
       attempts: 0,
       executions: 0,
     });
-    expect(Number(counts.rows[0]?.['outbox'])).toBeGreaterThan(0);
+    expect(counts.rows[0]?.['admitted']).toBe(1);
   }, 120_000);
 
   it('hides runs across tenants and after grant revoke', async () => {
@@ -412,17 +433,40 @@ describe('publication, query, run, and worker claim', () => {
       [runId],
     );
     const dispatchId = String(dispatch.rows[0]?.['dispatch_id']);
-    expect(await coordinator.publishPending()).toBeGreaterThan(0);
+    const earlier = await ownerQuery(
+      `SELECT d.pgboss_job_id, j.start_after
+         FROM core.queue_dispatches d
+         JOIN core.work_items w ON w.work_item_id=d.work_item_id
+         JOIN pgboss.job j ON j.id=d.pgboss_job_id
+        WHERE w.run_id=$1::uuid`,
+      [ids.run],
+    );
+    const priorJob = earlier.rows[0];
+    await ownerQuery(
+      `UPDATE pgboss.job SET start_after=clock_timestamp()+interval '1 day'
+        WHERE id=$1::uuid AND state IN ('created','retry')`,
+      [priorJob['pgboss_job_id']],
+    );
     const w1 = workerHeaders('agentdb.local', 'worker-1', 'm2-claim-1');
     const w2 = workerHeaders('agentdb.local', 'worker-2', 'm2-claim-2');
-    const [c1, c2] = await Promise.all([
-      post('/v1/worker/claims', { dispatchId }, w1),
-      post('/v1/worker/claims', { dispatchId }, w2),
-    ]);
+    let c1: Awaited<ReturnType<typeof post>>;
+    let c2: Awaited<ReturnType<typeof post>>;
+    try {
+      [c1, c2] = await Promise.all([
+        post('/v1/worker/claims', {}, w1),
+        post('/v1/worker/claims', {}, w2),
+      ]);
+    } finally {
+      await ownerQuery(`UPDATE pgboss.job SET start_after=$2::timestamptz WHERE id=$1::uuid`, [
+        priorJob['pgboss_job_id'],
+        priorJob['start_after'],
+      ]);
+    }
     const winner = c1.status === 201 ? c1 : c2;
     const loser = c1.status === 201 ? c2 : c1;
     expect(winner.status).toBe(201);
-    expect([409, 404]).toContain(loser.status);
+    expect(winner.body['dispatchId']).toBe(dispatchId);
+    expect(loser.status).toBe(204);
     const attemptId = String(winner.body['attemptId']);
     const generation = Number(winner.body['generation']);
     const winnerToken = String(winner.body['token']);
@@ -472,7 +516,7 @@ describe('publication, query, run, and worker claim', () => {
     ).toBe(200);
     const replacement = await post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       { ...staleWorker, 'idempotency-key': 'm2-claim-replace' },
     );
     expect(replacement.status).toBe(201);

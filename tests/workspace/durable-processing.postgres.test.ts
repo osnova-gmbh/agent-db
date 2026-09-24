@@ -150,32 +150,10 @@ describe('durable generic content processing', () => {
       expect(item['attempts']).toBe(n);
       if (n < 3) {
         expect(new Date(String(item['retryAt'])).getTime()).toBeGreaterThan(Date.now() + 50_000);
-        const early = await stack.post(
-          '/v1/worker/claims',
-          { dispatchId: item['dispatchId'] },
-          stack.worker('worker-1', 'early-' + n),
+        const early = await stack.withOnlyFixtureDispatch(String(item['dispatchId']), () =>
+          stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'early-' + n)),
         );
-        expect(early.status).toBe(404);
-        if (n === 1) {
-          const replacement = randomUUID();
-          await stack.coordinatorQuery('SELECT core.cmd_replace_dispatch($1::uuid,$2::uuid)', [
-            item['dispatchId'],
-            replacement,
-          ]);
-          item = (
-            await stack.get('/v1/processing-items/' + item['processingId'], stack.ada('reconciled'))
-          ).body;
-          expect(item['dispatchId']).toBe(replacement);
-          expect(
-            (
-              await stack.post(
-                '/v1/worker/claims',
-                { dispatchId: replacement },
-                stack.worker('worker-1', 'early-replacement'),
-              )
-            ).status,
-          ).toBe(404);
-        }
+        expect(early.status).toBe(204);
         await fixture.makeDue(item);
       }
     }
@@ -292,14 +270,12 @@ describe('durable generic content processing', () => {
       { state: 'queued', version: 1, attempts: 0 },
       imported.body,
     );
-    expect(
-      (
-        await stack.post(
-          '/v1/worker/claims',
-          { dispatchId: imported.body['dispatchId'] },
-          stack.worker('worker-1', 'import-claim'),
-        )
-      ).status,
-    ).toBe(404);
+    const queued = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.queue_dispatches d
+         JOIN pgboss.job j ON j.id=d.pgboss_job_id
+        WHERE d.dispatch_id=$1::uuid AND j.state IN ('created','retry','active')`,
+      [imported.body['dispatchId']],
+    );
+    expect(queued.rows[0]?.['n']).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 import './existing-postgres.setup.ts';
 import { createHash } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import type { CoordinatorActionClaim } from '../../packages/application/src/index.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
 import {
   startClaimMaterializationStack,
@@ -11,13 +12,7 @@ import {
 } from './claim-materialization.helpers.ts';
 const BASE = 'http://127.0.0.1:18174';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-type Dispatch = {
-  actionId: string;
-  attemptId: string;
-  generation: number;
-  dispatchToken: string;
-  inputSha256: string;
-};
+type Dispatch = CoordinatorActionClaim;
 describe('provider dispatch authority', () => {
   let stack: ClaimMaterializationStack;
   beforeAll(async () => {
@@ -65,7 +60,7 @@ describe('provider dispatch authority', () => {
   }
   async function claims() {
     const claim = await stack.actionQueue!.claim('dispatch');
-    return claim ? [claim as Dispatch] : [];
+    return claim ? [claim] : [];
   }
   async function call(d: Dispatch, suffix: string, body?: unknown) {
     const r = await fetch(BASE + '/v1/provider-dispatches/' + d.attemptId + suffix, {
@@ -102,10 +97,11 @@ describe('provider dispatch authority', () => {
     return r.body;
   }
   async function record(d: Dispatch, lifecycle: string) {
+    await stack.actionQueue!.settle(d, 'dispatch', lifecycle);
     return (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_record_action_result($1,$2,$3,$4,NULL) AS result',
-        [d.actionId, d.attemptId, d.generation, lifecycle],
+      await stack.ownerQuery(
+        'SELECT core.action_json(a) AS result FROM core.actions a WHERE a.action_id=$1::uuid',
+        [d.actionId],
       )
     ).rows[0].result as Record<string, unknown>;
   }
@@ -212,16 +208,16 @@ describe('provider dispatch authority', () => {
       stack.ada('reconcile-unknown'),
     );
     expect(requested.status).toBe(200);
-    const r = (
-      (await stack.coordinatorQuery('SELECT core.cmd_claim_action_reconcile(10) AS result')).rows[0]
-        .result as Dispatch[]
-    ).find((x) => x.actionId === d.actionId)!;
+    const r = await stack.actionQueue!.claim('reconcile');
+    expect(r?.actionId).toBe(d.actionId);
+    if (!r) throw new Error('reconciliation delivery was not fetched');
     expect((await consume(r)).status).toBe(403);
     await evidence(r, 'not_applied');
+    await stack.actionQueue!.settle(r, 'reconcile', 'not_applied');
     const unresolved = (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_record_action_reconciliation($1,$2,$3,$4) AS result',
-        [r.actionId, r.attemptId, r.generation, 'not_applied'],
+      await stack.ownerQuery(
+        'SELECT core.action_json(a) AS result FROM core.actions a WHERE a.action_id=$1::uuid',
+        [r.actionId],
       )
     ).rows[0].result;
     expect(unresolved.lifecycle).toBe('unknown');

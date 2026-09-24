@@ -75,6 +75,12 @@ export function processingFixture(stack: ClaimMaterializationStack) {
       'UPDATE core.processing_items SET retry_at = core.now() WHERE processing_id = $1::uuid',
       [item['processingId']],
     );
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET start_after=clock_timestamp()
+         FROM core.queue_dispatches d
+        WHERE d.dispatch_id=$1::uuid AND j.id=d.pgboss_job_id AND j.state='retry'`,
+      [item['dispatchId']],
+    );
   }
   async function workerEvidence(active: Awaited<ReturnType<typeof claim>>, key: string) {
     const headers = (suffix: string) => stack.workerAttempt(active.token, key + suffix);

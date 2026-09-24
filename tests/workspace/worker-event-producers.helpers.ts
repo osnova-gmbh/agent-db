@@ -45,11 +45,7 @@ export const PRODUCER_FUNCTIONS = [
   'cmd_claim_due_timers',
 ] as const;
 
-export const PUBLIC_WORKER_COMMANDS = [
-  'cmd_claim_work',
-  'cmd_start_execution',
-  'cmd_complete_attempt',
-] as const;
+export const PUBLIC_WORKER_COMMANDS = ['cmd_start_execution', 'cmd_complete_attempt'] as const;
 
 export const PUBLIC_TENANT_COMMANDS = ['cmd_cancel_run', 'cmd_grant_run_access'] as const;
 

@@ -3,6 +3,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
+import { PgBoss } from 'pg-boss';
 import { fileURLToPath } from 'node:url';
 import {
   createApiTransfer,
@@ -94,6 +95,7 @@ export async function startQueryWaitStack(options: {
   publishPending: () => Promise<number>;
   admitFixtureDispatch: (dispatchId: string) => Promise<void>;
   withOnlyFixtureDispatch: <T>(dispatchId: string, claim: () => Promise<T>) => Promise<T>;
+  expireFixtureAttempt: (attemptId: string) => Promise<void>;
   reconcileQueue: () => Promise<number>;
   tenantCommand: (
     principalId: string,
@@ -451,6 +453,45 @@ export async function startQueryWaitStack(options: {
             [queueName, job.id, job.start_after],
           );
         }
+      }
+    },
+    async expireFixtureAttempt(attemptId) {
+      const owner = await inspect.connect();
+      let queueName = '';
+      try {
+        await owner.query('SET ROLE agentdb_owner');
+        const job = await owner.query<{ name: string }>(
+          `UPDATE pgboss.job j
+              SET started_on=clock_timestamp()-interval '3 seconds',
+                  expire_seconds=1,retry_delay=0
+             FROM core.work_attempts a
+            WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id AND j.state='active'
+           RETURNING j.name`,
+          [attemptId],
+        );
+        queueName = job.rows[0]?.name ?? '';
+      } finally {
+        owner.release();
+      }
+      if (!queueName) throw new Error(`fixture attempt ${attemptId} has no active queue job`);
+      const supervisor = new PgBoss({
+        host: '127.0.0.1',
+        port: options.port,
+        user: 'agentdb_queue_coordinator',
+        password: canary,
+        database: 'agentdb',
+        schema: 'pgboss',
+        migrate: false,
+        createSchema: false,
+        supervise: false,
+        schedule: false,
+      });
+      supervisor.on('error', () => undefined);
+      try {
+        await supervisor.start();
+        await supervisor.supervise(queueName);
+      } finally {
+        await supervisor.stop({ graceful: false, timeout: 1000 });
       }
     },
     reconcileQueue: () => coordinator.reconcileQueue(),

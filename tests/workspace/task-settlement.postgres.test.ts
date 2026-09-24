@@ -128,6 +128,12 @@ describe('deterministic task settlement (WS3-T06 postgres)', () => {
 
   it('lets a failed current leaf outrank a succeeded lineage', async () => {
     const flow = await createClaimedRoots('ws3-settle-precedence', 2);
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [flow.roots[1]!.attemptId],
+    );
     expect(
       (await completeAttemptWithResult(stack, flow.roots[0]!, 'ws3-settle-precedence-complete'))
         .status,
@@ -141,18 +147,19 @@ describe('deterministic task settlement (WS3-T06 postgres)', () => {
 
   it('keeps a task non-terminal when an expired attempt is requeued', async () => {
     const flow = await createClaimedRoots('ws3-settle-retryable', 1);
-    await stack.ownerQuery(
-      `UPDATE core.work_attempts
-          SET lease_expires_at = clock_timestamp() - interval '1 minute'
-        WHERE attempt_id = $1::uuid`,
+    await stack.expireFixtureAttempt(flow.roots[0]!.attemptId);
+    const retried = await claimDispatch(
+      stack,
+      flow.roots[0]!.dispatchId,
+      'ws3-settle-retryable-redelivery',
+    );
+    expect(retried.status).toBe(201);
+    expect(retried.body['attemptId']).not.toBe(flow.roots[0]!.attemptId);
+    const expired = await stack.ownerQuery(
+      'SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1::uuid',
       [flow.roots[0]!.attemptId],
     );
-    const expired = await stack.coordinatorQuery(
-      `SELECT core.cmd_expire_stale_work_attempts(5) AS expired`,
-    );
-    expect(expired.rows[0]?.['expired']).toEqual(
-      expect.arrayContaining([expect.objectContaining({ attemptId: flow.roots[0]!.attemptId })]),
-    );
+    expect(expired.rows[0]?.['lifecycle']).toBe('expired');
     expect((await readTask(flow.taskId))['lifecycle']).not.toBe('failed');
     expect(await settledEventCount(flow.taskId)).toBe(0);
   });
