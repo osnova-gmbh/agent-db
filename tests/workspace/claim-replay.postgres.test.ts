@@ -60,13 +60,14 @@ describe('same-worker claim replay (WS3-T03 postgres)', () => {
     expect(current.status).toBe(200);
 
     const stored = await stack.ownerQuery(
-      `SELECT response_status, response_body
-         FROM core.idempotency_records
-        WHERE operation = 'worker.claims' AND idempotency_key = $1`,
-      ['ws3-replay-idem-claim'],
+      `SELECT claim_key, dispatch_id, pgboss_job_id
+         FROM core.queue_claim_receipts WHERE attempt_id = $1::uuid`,
+      [firstClaim.attemptId],
     );
-    expect(stored.rows[0]?.['response_status']).toBe(200);
-    expect(stored.rows[0]?.['response_body']?.['token']).toBeUndefined();
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0]?.['dispatch_id']).toBe(dispatchId);
+    expect(stored.rows[0]?.['pgboss_job_id']).toBeTruthy();
+    expect(JSON.stringify(stored.rows[0])).not.toContain(replayClaim.token);
   });
 
   it('does not reclaim an active delivery with a new idempotency key', async () => {

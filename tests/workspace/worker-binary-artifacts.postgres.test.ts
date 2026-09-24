@@ -244,7 +244,7 @@ describe('attempt-authorized binary artifacts', () => {
     ).toBe(404);
     const rotated = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: active.resource.dispatchId },
+      {},
       stack.worker('worker-1', 'binary-round-trip-claim'),
     );
     const replacement = parseClaimResource(rotated.body);
@@ -375,7 +375,7 @@ describe('attempt-authorized binary artifacts', () => {
       await originalWrite(handle, bodyBytes);
       const rotated = await stack.post(
         '/v1/worker/claims',
-        { dispatchId: current.dispatchId },
+        {},
         stack.worker('worker-1', 'invalid-binary-claim'),
       );
       current = parseClaimResource(rotated.body);

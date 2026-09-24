@@ -81,7 +81,9 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
       'idempotency-input',
     );
     const headers = stack.worker('worker-1', 'ws3-cm-idem-key');
-    const first = await stack.post('/v1/worker/claims', {}, headers);
+    const first = await stack.withOnlyFixtureDispatch(String(query.body['dispatchId']), () =>
+      stack.post('/v1/worker/claims', {}, headers),
+    );
     expect(first.status).toBe(201);
     expect(first.body['dispatchId']).toBe(query.body['dispatchId']);
     const resource = parseClaimResource(first.body);
@@ -106,15 +108,13 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
   it('issues distinct bearer secrets across separate claims', async () => {
     const firstQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-a', 'token-a-input');
     const secondQuery = await acceptQueryWithFinalizedInput(stack, 'ws3-cm-tok-b', 'token-b-input');
-    const first = await stack.post(
-      '/v1/worker/claims',
-      {},
-      stack.worker('worker-1', 'ws3-cm-tok-a'),
+    const first = await stack.withOnlyFixtureDispatch(
+      String(firstQuery.query.body['dispatchId']),
+      () => stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws3-cm-tok-a')),
     );
-    const second = await stack.post(
-      '/v1/worker/claims',
-      {},
-      stack.worker('worker-1', 'ws3-cm-tok-b'),
+    const second = await stack.withOnlyFixtureDispatch(
+      String(secondQuery.query.body['dispatchId']),
+      () => stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws3-cm-tok-b')),
     );
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);

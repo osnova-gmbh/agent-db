@@ -93,6 +93,7 @@ export async function startQueryWaitStack(options: {
   stop: () => Promise<void>;
   publishPending: () => Promise<number>;
   admitFixtureDispatch: (dispatchId: string) => Promise<void>;
+  withOnlyFixtureDispatch: <T>(dispatchId: string, claim: () => Promise<T>) => Promise<T>;
   reconcileQueue: () => Promise<number>;
   tenantCommand: (
     principalId: string,
@@ -395,6 +396,62 @@ export async function startQueryWaitStack(options: {
           await client.query('SELECT core.queue_bind_job($1::uuid,$2::uuid)', [dispatchId, jobId]);
         },
       );
+    },
+    async withOnlyFixtureDispatch(dispatchId, claim) {
+      // Worker claims are deliberately untargeted. Older integration cases
+      // often leave other ready jobs in this same test pool; temporarily
+      // defer them so the case exercises its own admitted dispatch.
+      const owner = await inspect.connect();
+      let queueName = '';
+      let jobId = '';
+      try {
+        await owner.query('SET ROLE agentdb_owner');
+        const selected = await owner.query(
+          `SELECT queue_name,pgboss_job_id FROM core.queue_dispatches
+           WHERE dispatch_id=$1::uuid`,
+          [dispatchId],
+        );
+        queueName = String(selected.rows[0]?.['queue_name'] ?? '');
+        jobId = String(selected.rows[0]?.['pgboss_job_id'] ?? '');
+      } finally {
+        owner.release();
+      }
+      if (!queueName || !jobId) throw new Error(`fixture dispatch ${dispatchId} is not bound`);
+      const queueClient = await queuePool.connect();
+      let deferred: Array<{ id: string; start_after: Date }> = [];
+      try {
+        await queueClient.query('BEGIN');
+        const updated = await queueClient.query<{ id: string; start_after: Date }>(
+          `WITH other_jobs AS (
+             SELECT id,start_after FROM pgboss.job
+              WHERE name=$1 AND id<>$2::uuid AND state IN ('created','retry')
+              FOR UPDATE
+           )
+           UPDATE pgboss.job j
+              SET start_after=clock_timestamp()+interval '1 day'
+             FROM other_jobs o WHERE j.id=o.id
+           RETURNING o.id,o.start_after`,
+          [queueName, jobId],
+        );
+        deferred = updated.rows;
+        await queueClient.query('COMMIT');
+      } catch (error) {
+        await queueClient.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        queueClient.release();
+      }
+      try {
+        return await claim();
+      } finally {
+        for (const job of deferred) {
+          await queuePool.query(
+            `UPDATE pgboss.job SET start_after=$3::timestamptz
+             WHERE name=$1 AND id=$2::uuid AND state IN ('created','retry')`,
+            [queueName, job.id, job.start_after],
+          );
+        }
+      }
     },
     reconcileQueue: () => coordinator.reconcileQueue(),
     tenantCommand: (principalId, tenantId, name, input) =>

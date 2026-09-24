@@ -121,7 +121,7 @@ describe('attempt-scoped Runtime artifacts', () => {
       await originalWrite(handle, bytes);
       const replay = await stack.post(
         '/v1/worker/claims',
-        { dispatchId: resource.dispatchId },
+        {},
         stack.worker('worker-1', 'runtime-transfer-race-claim'),
       );
       current = parseClaimResource(replay.body);
@@ -184,7 +184,7 @@ describe('attempt-scoped Runtime artifacts', () => {
     ).toBe(400);
     const replay = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: first.resource.dispatchId },
+      {},
       stack.worker('worker-1', 'runtime-fencing-claim'),
     );
     const current = parseClaimResource(replay.body);

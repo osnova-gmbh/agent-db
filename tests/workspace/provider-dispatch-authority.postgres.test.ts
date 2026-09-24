@@ -64,8 +64,8 @@ describe('provider dispatch authority', () => {
     return { action: response.body, input, body };
   }
   async function claims() {
-    return (await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(30) AS result'))
-      .rows[0].result as Dispatch[];
+    const claim = await stack.actionQueue!.claim('dispatch');
+    return claim ? [claim as Dispatch] : [];
   }
   async function call(d: Dispatch, suffix: string, body?: unknown) {
     const r = await fetch(BASE + '/v1/provider-dispatches/' + d.attemptId + suffix, {
@@ -204,9 +204,7 @@ describe('provider dispatch authority', () => {
       ).rows[0].quarantined,
     ).toBe(true);
     const eligible = await prepare('eligible-after-blocked');
-    const limited = (
-      await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(1) AS result')
-    ).rows[0].result as Dispatch[];
+    const limited = await claims();
     expect(limited.map((x) => x.actionId)).toEqual([eligible.action.actionId]);
     const requested = await stack.post(
       '/v1/actions/' + d.actionId + '/request-reconciliation',

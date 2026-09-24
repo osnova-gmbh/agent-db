@@ -70,7 +70,9 @@ export async function claimDispatch(stack: WorkLineageStack, dispatchId: string,
   if (!bound.rows[0]?.['pgboss_job_id']) {
     await stack.admitFixtureDispatch(dispatchId);
   }
-  const claim = await stack.post('/v1/worker/claims', {}, stack.worker('worker-1', key));
+  const claim = await stack.withOnlyFixtureDispatch(dispatchId, () =>
+    stack.post('/v1/worker/claims', {}, stack.worker('worker-1', key)),
+  );
   if (claim.status === 201 && claim.body['dispatchId'] !== dispatchId) {
     throw new Error(`claimed a different dispatch than ${dispatchId}`);
   }
