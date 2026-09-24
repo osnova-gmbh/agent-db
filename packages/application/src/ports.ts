@@ -175,6 +175,7 @@ export interface CoordinatorTimerQueuePort {
 export interface CoordinatorMaintenanceQueuePort {
   readonly capability: 'coordinator-maintenance-queue';
   startOrphanCleanup(handler: () => Promise<void>): Promise<void>;
+  startFailedWorkProjection(handler: () => Promise<void>): Promise<void>;
   stop(): Promise<void>;
 }
 export interface ApiArtifactTransferPort {

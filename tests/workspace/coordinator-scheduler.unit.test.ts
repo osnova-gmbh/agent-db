@@ -189,6 +189,7 @@ describe('bounded coordinator scheduler', () => {
 
   it('runs orphan cleanup only inside the pg-boss maintenance handler', async () => {
     let handler: (() => Promise<void>) | undefined;
+    let failedWorkHandler: (() => Promise<void>) | undefined;
     let frozen = false;
     const commands = {
       capability: 'coordinator-command' as const,
@@ -197,6 +198,7 @@ describe('bounded coordinator scheduler', () => {
         if (command.name === 'coordinator.artifacts.claim_orphans') {
           return [{ handle: 'orphan-1', retentionClaimId: 'claim-1', auditId: 'audit-1' }];
         }
+        if (command.name === 'coordinator.queue.project_failed') return [];
         throw new Error(`unexpected ${command.name}`);
       }),
     };
@@ -213,6 +215,9 @@ describe('bounded coordinator scheduler', () => {
       capability: 'coordinator-maintenance-queue' as const,
       startOrphanCleanup: vi.fn(async (work: () => Promise<void>) => {
         handler = work;
+      }),
+      startFailedWorkProjection: vi.fn(async (work: () => Promise<void>) => {
+        failedWorkHandler = work;
       }),
       stop: vi.fn(async () => undefined),
     };
@@ -244,7 +249,11 @@ describe('bounded coordinator scheduler', () => {
       'legacy queue replacement is disabled',
     );
     expect(deleted).not.toHaveBeenCalled();
+    expect(commands.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.queue.project_failed' }),
+    );
     await handler?.();
+    await failedWorkHandler?.();
     frozen = true;
     await handler?.();
     await coordinator.stop();
@@ -255,6 +264,9 @@ describe('bounded coordinator scheduler', () => {
     });
     expect(commands.execute).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'coordinator.artifacts.claim_orphans' }),
+    );
+    expect(commands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.queue.project_failed' }),
     );
     expect(maintenance.stop).toHaveBeenCalledOnce();
     expect(deleted).toHaveBeenCalledOnce();

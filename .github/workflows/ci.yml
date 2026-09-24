@@ -51,30 +51,6 @@ jobs:
       - run: pnpm check:generated-contracts
       - run: pnpm test:contract
 
-  # Temporary: recover the pinned canonical candidate while local Docker Desktop is unavailable.
-  canonical-candidate:
-    name: canonical-candidate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: b61cd4206ad78a60b7db59f7e55aeefc98804d28
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.28.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/generate-python-client.mjs --quiet
-      - uses: actions/upload-artifact@v4
-        with:
-          name: agentdb-canonical-python-candidate
-          path: clients/python-canonical
-          if-no-files-found: error
-          include-hidden-files: true
-
   architecture:
     name: architecture
     runs-on: ubuntu-latest

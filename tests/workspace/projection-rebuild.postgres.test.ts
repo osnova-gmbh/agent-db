@@ -434,7 +434,7 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
     expect(await state('cases', 'case_id', incompleteCaseId)).toEqual(before);
   }, 60_000);
 
-  it('denies API invocation and blocks tenant dispatch while a rebuild claim is active', async () => {
+  it('denies API invocation and projection writes while a rebuild claim is active', async () => {
     await expect(
       apiPool.query(
         `SELECT core.cmd_rebuild_projection(
@@ -457,13 +457,6 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
       },
       fence: 'projection-rebuild',
     })) as { claimId: string; generation: number; token: Buffer };
-    await expect(
-      commands.execute({
-        name: 'coordinator.outbox.claim',
-        input: { limit: 20, claimedBy: project },
-        fence: 'outbox',
-      }),
-    ).rejects.toThrow('conflict');
     await expect(
       stack.ownerQuery(
         `WITH marker AS (

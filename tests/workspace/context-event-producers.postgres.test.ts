@@ -351,8 +351,20 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     }
   }, 60_000);
 
-  it('allows tenant action prepare during freeze while blocking public append and dispatch', async () => {
+  it('rejects action admission during freeze while blocking public append and dispatch', async () => {
     const tenantId = stack.ids.tenantA;
+    const existing = await stack.post(
+      '/v1/actions',
+      {
+        provider: 'test',
+        credentialAccount: 'cep-acct',
+        operation: 'succeed',
+        idempotencyKey: 'cep-freeze-existing',
+        inputSha256: sha256Hex('cep-freeze-existing'),
+      },
+      stack.ada('cep-freeze-existing'),
+    );
+    expect(existing.status).toBe(201);
     await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
     try {
       const prepared = await stack.post(
@@ -366,8 +378,13 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
         },
         stack.ada('cep-freeze-prepare'),
       );
-      expect(prepared.status).toBe(201);
-      expect(prepared.body['lifecycle']).toBe('prepared');
+      expect(prepared.status).toBe(503);
+      const denied = await stack.ownerQuery(
+        `SELECT count(*)::integer AS n FROM core.actions
+         WHERE tenant_id=$1::uuid AND idempotency_key='cep-freeze-prepare'`,
+        [tenantId],
+      );
+      expect(denied.rows[0]?.['n']).toBe(0);
 
       await expect(
         withTenantRequest(stack, async (client) => {
@@ -384,7 +401,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
                'internal', 1, 1, 1,
                NULL, 'cep-freeze-public-append', NULL, NULL, NULL
              )`,
-            [tenantId, randomUUID(), prepared.body['actionId'], audit.rows[0]?.['id']],
+            [tenantId, randomUUID(), existing.body['actionId'], audit.rows[0]?.['id']],
           );
         }),
       ).rejects.toThrow(/permission_denied|recovery freeze/i);
@@ -437,7 +454,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000143__worker_queue_freeze_guards',
+      schemaSurface: '000144__queue_terminal_projection',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.0',
       claimPayloadVersion: 1,

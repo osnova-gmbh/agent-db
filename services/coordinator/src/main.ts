@@ -118,7 +118,15 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
         await options.maintenance?.startOrphanCleanup(async () => {
           await coordinator.cleanupOrphans();
         });
+        await options.maintenance?.startFailedWorkProjection(async () => {
+          await options.commands.execute({
+            name: 'coordinator.queue.project_failed',
+            input: { limit: 20 },
+            fence: 'queue',
+          });
+        });
       } catch (error) {
+        await options.maintenance?.stop().catch(() => undefined);
         await scheduler.stop();
         scheduler = undefined;
         throw error;

@@ -65,7 +65,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000143__worker_queue_freeze_guards');
+    expect(schema.stdout).toContain('000144__queue_terminal_projection');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

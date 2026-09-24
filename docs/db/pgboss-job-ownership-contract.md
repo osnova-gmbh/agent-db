@@ -125,6 +125,17 @@ transitionVersion)`, independent of pg-boss singleton windows or retention.
   No old scheduler, lease expiry, replacement dispatch, or processing `retry_at`
   path may execute a job after cutover.
 
+For an explicit final failure, the queue transaction projects `work.dead`, a
+normalized retry-budget signal, case attention when applicable, and task
+settlement before failing the pg-boss delivery. If pg-boss supervision itself
+ends a delivery without another worker request, a fetched exclusive maintenance
+job reads only terminal `pgboss.job.state='failed'` rows and applies the same
+projection once. It does not inspect the old lease clock or enqueue a retry.
+Parking a live fetched attempt requires its current checkpoint; without a
+pending wait, it binds one successor in the same transaction and carries the
+remaining queue attempt budget. Same-key settlement replay returns the prior
+receipt without creating a second successor.
+
 ## Producer and scheduler inventory at P0
 
 | Existing path                                                                                | Current behavior                                                                          | Target classification                                                                |

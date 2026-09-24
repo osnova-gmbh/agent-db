@@ -65,7 +65,6 @@ describe('external actions and coordinator safety', () => {
   }, 120_000);
 
   it('recovery freeze prevents coordinator dispatch', async () => {
-    await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
     const prepared = await stack.post(
       '/v1/actions',
       {
@@ -78,20 +77,36 @@ describe('external actions and coordinator safety', () => {
       stack.ada('gate-f-freeze'),
     );
     expect(prepared.status).toBe(201);
-    const before = stack.provider.calls.length;
-    await expect(stack.dispatchPending()).rejects.toThrow();
-    expect(stack.provider.calls.length).toBe(before);
-    expect(
-      (
-        await stack.get(
-          `/v1/actions/${String(prepared.body['actionId'])}`,
-          stack.ada('gate-f-freeze-g'),
-        )
-      ).body['lifecycle'],
-    ).toBe('prepared');
-    await stack.ownerQuery(
-      `UPDATE core.recovery_state SET mode = 'active', updated_at = core.now() WHERE state_key = 'singleton'`,
-    );
+    await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
+    try {
+      const frozenAdmission = await stack.post(
+        '/v1/actions',
+        {
+          provider: 'test',
+          credentialAccount: 'acct-1',
+          operation: 'succeed',
+          idempotencyKey: 'gate-f-freeze-new',
+          inputSha256: sha256Hex('gate-f-freeze-new'),
+        },
+        stack.ada('gate-f-freeze-new'),
+      );
+      expect(frozenAdmission.status).toBe(503);
+      const before = stack.provider.calls.length;
+      await expect(stack.dispatchPending()).rejects.toThrow();
+      expect(stack.provider.calls.length).toBe(before);
+      expect(
+        (
+          await stack.get(
+            `/v1/actions/${String(prepared.body['actionId'])}`,
+            stack.ada('gate-f-freeze-g'),
+          )
+        ).body['lifecycle'],
+      ).toBe('prepared');
+    } finally {
+      await stack.ownerQuery(
+        `UPDATE core.recovery_state SET mode = 'active', updated_at = core.now() WHERE state_key = 'singleton'`,
+      );
+    }
     await stack.dispatchPending();
   }, 120_000);
 

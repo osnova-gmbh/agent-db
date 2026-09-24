@@ -360,7 +360,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000143__worker_queue_freeze_guards']
+    schemaSurface: Literal['000144__queue_terminal_projection']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -1271,7 +1271,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000143__worker_queue_freeze_guards']
+    schema: Literal['000144__queue_terminal_projection']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

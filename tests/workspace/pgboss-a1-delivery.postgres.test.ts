@@ -171,6 +171,7 @@ describe('pg-boss API delivery boundary', () => {
     const calls: Array<[pg.Pool, string]> = [
       [corePool, `SELECT core.queue_delivery_target(${id},${id},'token')`],
       [queuePool, `SELECT core.queue_fail_attempt(${id},0,'token','retry',NULL::uuid)`],
+      [queuePool, `SELECT core.queue_park_attempt(${id},0,'token')`],
       [queuePool, `SELECT core.queue_admission_target(${id})`],
       [queuePool, `SELECT core.queue_bind_job(${id},${id})`],
       [queuePool, 'SELECT core.queue_transaction_targets()'],
@@ -200,6 +201,7 @@ describe('pg-boss API delivery boundary', () => {
         `SELECT core.mailbox_record_result(${id},'scan',${id},0,'key',${hash},'{}'::jsonb)`,
       ],
       [queuePool, `SELECT core.queue_finish_action_review_cancellation(${id})`],
+      [coordinatorPool, 'SELECT core.queue_project_failed_jobs(20)'],
     ];
     await whileFrozen(async () => {
       for (const [pool, sql] of calls) {
@@ -326,7 +328,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000143__worker_queue_freeze_guards',
+      '000144__queue_terminal_projection',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
@@ -629,6 +631,194 @@ describe('pg-boss API delivery boundary', () => {
         ])
       ).rows[0].state,
     ).toBe('review_required');
+    const terminal = await admin.query(
+      `SELECT w.work_item_id,
+        (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
+          AND e.type_key='work.dead' AND e.payload->>'workItemId'=w.work_item_id::text) AS dead_events,
+        (SELECT count(*)::int FROM core.signals s WHERE s.tenant_id=w.tenant_id
+          AND s.normalized_code='WORK_RETRY_BUDGET_EXHAUSTED'
+          AND s.source_identity='work:exhausted:'||w.root_work_item_id::text||':policy:1') AS signals
+       FROM core.processing_items p JOIN core.work_items w USING(tenant_id,work_item_id)
+       WHERE p.processing_id=$1`,
+      [admitted.body['processingId']],
+    );
+    expect(terminal.rows[0]).toMatchObject({ dead_events: 1, signals: 1 });
+  }, 120_000);
+
+  it('projects a terminal pg-boss timeout only from a fetched maintenance job, exactly once', async () => {
+    const admitted = await post(
+      '/v1/queries',
+      { installationId: ids.installationA, input: { sha256: SHA } },
+      ada(`terminal-timeout-${randomUUID()}`),
+    );
+    expect(admitted.status).toBe(202);
+    const claim = await post('/v1/worker/claims', {}, worker(`terminal-claim-${randomUUID()}`));
+    expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+    const jobId = String((claim.body['delivery'] as Record<string, unknown>)['jobId']);
+    const job = await admin.query('SELECT name,state FROM pgboss.job WHERE id=$1', [jobId]);
+    expect(job.rows[0].state).toBe('active');
+    const project = () =>
+      createCoordinatorCommandPort(coordinatorPool).execute({
+        name: 'coordinator.queue.project_failed',
+        input: { limit: 20 },
+        fence: 'queue',
+      });
+    expect(await project()).toEqual([]);
+    expect(
+      (
+        await admin.query('SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1', [
+          claim.body['attemptId'],
+        ])
+      ).rows[0].lifecycle,
+    ).toBe('active');
+    await admin.query(
+      `UPDATE pgboss.job SET retry_limit=0,retry_delay=0,
+        started_on=clock_timestamp()-interval '3 seconds',expire_seconds=1
+       WHERE id=$1`,
+      [jobId],
+    );
+    const supervisor = new PgBoss({
+      ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss',
+      migrate: false,
+      createSchema: false,
+      supervise: false,
+      schedule: false,
+    });
+    try {
+      await supervisor.start();
+      await supervisor.supervise(String(job.rows[0].name));
+    } finally {
+      await supervisor.stop({ graceful: false, timeout: 1000 });
+    }
+    expect(
+      (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [jobId])).rows[0].state,
+    ).toBe('failed');
+    expect(
+      (
+        await admin.query('SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1', [
+          claim.body['attemptId'],
+        ])
+      ).rows[0].lifecycle,
+    ).toBe('active');
+    const maintenanceAdapters = createPgBossAdapters(ctx.connection('agentdb_queue_coordinator'));
+    const maintenance = maintenanceAdapters.createCoordinatorMaintenanceQueue();
+    const sender = new PgBoss({
+      ...ctx.connection('agentdb_queue_coordinator'),
+      schema: 'pgboss',
+      migrate: false,
+      createSchema: false,
+      supervise: false,
+      schedule: false,
+    });
+    try {
+      await maintenance.startFailedWorkProjection(async () => {
+        await project();
+      });
+      await sender.start();
+      for (let n = 0; n < 2; n++) {
+        const maintenanceId = await sender.send(
+          'agentdb.maintenance.failed_work',
+          { kind: 'failed_work' },
+          { retryLimit: 0 },
+        );
+        const deadline = Date.now() + 20_000;
+        let state = '';
+        while (Date.now() < deadline) {
+          state =
+            (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [maintenanceId])).rows[0]
+              ?.state ?? '';
+          if (state === 'completed') break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        expect(state).toBe('completed');
+      }
+    } finally {
+      await maintenance.stop().catch(() => undefined);
+      await maintenanceAdapters.stop().catch(() => undefined);
+      await sender.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
+    }
+    const projected = await admin.query(
+      `SELECT a.lifecycle AS attempt,w.lifecycle AS work,r.lifecycle AS run,
+         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
+           AND e.type_key='work.dead' AND e.payload->>'workItemId'=w.work_item_id::text) AS dead_events,
+         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
+           AND e.type_key='attempt.expired' AND e.payload->>'attemptId'=a.attempt_id::text) AS expired_events,
+         (SELECT count(*)::int FROM core.signals s WHERE s.tenant_id=w.tenant_id
+           AND s.normalized_code='WORK_RETRY_BUDGET_EXHAUSTED'
+           AND s.source_identity='work:exhausted:'||w.root_work_item_id::text||':policy:1') AS signals
+       FROM core.work_attempts a JOIN core.work_items w USING(tenant_id,work_item_id)
+       JOIN core.runs r ON r.tenant_id=w.tenant_id AND r.run_id=w.run_id
+       WHERE a.attempt_id=$1`,
+      [claim.body['attemptId']],
+    );
+    expect(projected.rows[0]).toMatchObject({
+      attempt: 'expired',
+      work: 'dead',
+      run: 'failed',
+      dead_events: 1,
+      expired_events: 1,
+      signals: 1,
+    });
+    expect(await project()).toEqual([]);
+  }, 120_000);
+
+  it('parks a fetched attempt with one atomically bound successor and replays once', async () => {
+    const admitted = await post(
+      '/v1/queries',
+      { installationId: ids.installationA, input: { sha256: SHA } },
+      ada(`park-admit-${randomUUID()}`),
+    );
+    expect(admitted.status).toBe(202);
+    const claim = await post('/v1/worker/claims', {}, worker(`park-claim-${randomUUID()}`));
+    expect(claim.status).toBe(201);
+    const attemptId = String(claim.body['attemptId']);
+    const token = String(claim.body['token']);
+    const execution = await post(
+      `/v1/worker/attempts/${attemptId}/executions`,
+      { generation: claim.body['generation'] },
+      attemptWorkerHeaders(token, `park-exec-${randomUUID()}`),
+    );
+    expect(execution.status).toBe(201);
+    const checkpoint = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      {
+        generation: claim.body['generation'],
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'park' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      attemptWorkerHeaders(token, `park-checkpoint-${randomUUID()}`),
+    );
+    expect(checkpoint.status).toBe(201);
+    const path = `/v1/worker/attempts/${attemptId}/park`;
+    const headers = attemptWorkerHeaders(token, `park-settle-${randomUUID()}`);
+    const parked = await post(path, { generation: claim.body['generation'] }, headers);
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    expect(parked.body['waiting']).toBe(false);
+    expect(await post(path, { generation: claim.body['generation'] }, headers)).toEqual(parked);
+    const bound = await admin.query(
+      `SELECT d.dispatch_id,d.pgboss_job_id,j.state,j.retry_limit,
+         d.cutover_attempts_consumed,d.cutover_max_attempts
+       FROM core.queue_dispatches d JOIN pgboss.job j ON j.id=d.pgboss_job_id
+       WHERE d.supersedes_dispatch_id=$1`,
+      [claim.body['dispatchId']],
+    );
+    expect(bound.rows).toHaveLength(1);
+    expect(bound.rows[0].state).toBe('created');
+    expect(bound.rows[0]).toMatchObject({
+      retry_limit: 1,
+      cutover_attempts_consumed: 1,
+      cutover_max_attempts: 3,
+    });
+    const successor = await post('/v1/worker/claims', {}, worker(`park-next-${randomUUID()}`));
+    expect(successor.status, JSON.stringify(successor.body)).toBe(201);
+    expect(successor.body['dispatchId']).toBe(bound.rows[0].dispatch_id);
   }, 120_000);
 
   it('binds nested core producers in the caller transaction and replays without another job', async () => {

@@ -212,6 +212,14 @@ export function createCoordinatorCommandPort(
       if (command.name === 'coordinator.artifacts.claim_orphans') {
         return claimOrphanArtifacts(client, Number(input['limit'] ?? 20));
       }
+      if (command.name === 'coordinator.queue.project_failed') {
+        const row = await queryOne<{ projected: unknown }>(
+          client,
+          'SELECT core.queue_project_failed_jobs($1::integer) AS projected',
+          [Number(input['limit'] ?? 20)],
+        );
+        return row?.projected ?? [];
+      }
       if (command.name === 'coordinator.dispatches.list') {
         return listPendingDispatches(client);
       }

@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiQueueDeliveryPort, ApiTransactionalQueuePort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { createCommandPort } from '../commands/dispatch.js';
 import { CommandError, queryOne } from '../sql.js';
+import { bindNewQueueDispatches } from './bind-new.js';
 import {
   assertOriginalDeadline,
   field,
@@ -40,6 +41,14 @@ async function businessMutation(
     );
     return row?.result;
   }
+  if (action === 'park') {
+    const row = await queryOne<{ result: unknown }>(
+      client,
+      'SELECT core.queue_park_attempt($1::uuid,$2,$3) AS result',
+      [attemptId, generation, identity.attemptToken],
+    );
+    return row?.result;
+  }
   const command = action === 'processing.outcome' ? action : `worker.${action}`;
   return createCommandPort(client).execute({
     name: command,
@@ -65,6 +74,10 @@ export async function mutateQueueDelivery(
     throw new CommandError('authentication_required', 'queue attempt');
   }
   return withQueueTransaction(pool, identity, async ({ client, db }) => {
+    await client.query('SELECT set_config($1,$2,true)', [
+      'agentdb.queue_transaction_nonce',
+      randomUUID(),
+    ]);
     const hash = createHash('sha256').update(JSON.stringify({ action, attemptId, input })).digest();
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
       `${identity.principalId}:${action}:${idempotencyKey}`,
@@ -118,6 +131,7 @@ export async function mutateQueueDelivery(
       input,
       idempotencyKey,
     );
+    await bindNewQueueDispatches(client, queue, 'agentdb_queue_api');
     await queryOne(
       client,
       'SELECT core.queue_finish_mutation($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb)',

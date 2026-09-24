@@ -133,10 +133,10 @@
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000143__worker_queue_freeze_guards",
+    "schema": "000144__queue_terminal_projection",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "382c29e583a967af863a9fbe9666a6807e313bc25b4759196d1e8f8837415cad",
+    "openapi": "49158216f616a6737aaa2d514987a2968000fa3500e4e942f15a79941cf4168c",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -195,7 +195,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "72f78ee718983259e7d41c5a8c525204c5e3ff51f45df9060766fbaf87127553",
-    "python": "b484f85d3da9c0f584f6edbce8b7938d52d67a67efe1462d3a7ec0e96bb4fa9c"
+    "typescript": "37df4fef600378d93ff18d6c9aca0d85e36e9b446eaa10860eb37abc1313f086",
+    "python": "ce0bcbe0ec053daa10403278d1e5769d0c6272a1c848aa3a05da491bf74a78e2"
   }
 }

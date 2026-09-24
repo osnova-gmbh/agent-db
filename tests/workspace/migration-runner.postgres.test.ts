@@ -225,6 +225,7 @@ describe('core migration runner', () => {
         '000141__retire_legacy_timer_claim',
         '000142__queue_recovery_fence',
         '000143__worker_queue_freeze_guards',
+        '000144__queue_terminal_projection',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -243,10 +244,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=382c29e583a967af863a9fbe9666a6807e313bc25b4759196d1e8f8837415cad',
+        'openapi=49158216f616a6737aaa2d514987a2968000fa3500e4e942f15a79941cf4168c',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000143__worker_queue_freeze_guards',
+        'schema=000144__queue_terminal_projection',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

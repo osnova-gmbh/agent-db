@@ -54,7 +54,39 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
     executeSql: (sql: string, values?: unknown[]) => db.executeSql(sql, values),
   });
   const orphanQueueName = 'agentdb.maintenance.artifact_orphans';
-  let orphanWorkerStarted = false;
+  const failedWorkQueueName = 'agentdb.maintenance.failed_work';
+  const maintenanceWorkers = new Set<string>();
+  const startMaintenance = async (
+    queueName: string,
+    kind: string,
+    handler: () => Promise<void>,
+  ): Promise<void> => {
+    await ensureStarted();
+    if (maintenanceWorkers.has(queueName)) return;
+    const existing = await boss.getQueue(queueName);
+    if (existing && existing.policy !== 'exclusive') {
+      throw new Error('maintenance queue policy mismatch');
+    }
+    if (!existing) {
+      await boss.createQueue(queueName, {
+        policy: 'exclusive',
+        heartbeatSeconds: 60,
+        expireInSeconds: 900,
+      });
+    }
+    await boss.schedule(queueName, '* * * * *', { kind }, { retryLimit: 3, retryDelay: 60 });
+    await boss.work<{ kind: string }>(
+      queueName,
+      { batchSize: 1, localConcurrency: 1, pollingIntervalSeconds: 5 },
+      async (jobs) => {
+        if (jobs.length !== 1 || jobs[0]?.data?.kind !== kind) {
+          throw new Error('invalid maintenance delivery');
+        }
+        await handler();
+      },
+    );
+    maintenanceWorkers.add(queueName);
+  };
 
   return definePgBossAdapterFactories({
     createTransactionalApiQueue: () => ({
@@ -182,50 +214,18 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
     createCoordinatorMaintenanceQueue: () => ({
       capability: 'coordinator-maintenance-queue',
       async startOrphanCleanup(handler) {
-        await ensureStarted();
-        if (orphanWorkerStarted) return;
-        const existing = await boss.getQueue(orphanQueueName);
-        if (existing && existing.policy !== 'exclusive') {
-          throw new Error('orphan maintenance queue policy mismatch');
-        }
-        if (!existing) {
-          await boss.createQueue(orphanQueueName, {
-            policy: 'exclusive',
-            heartbeatSeconds: 60,
-            expireInSeconds: 900,
-          });
-        }
-        await boss.schedule(
-          orphanQueueName,
-          '* * * * *',
-          { kind: 'artifact_orphans' },
-          {
-            retryLimit: 3,
-            retryDelay: 60,
-          },
-        );
-        await boss.work<{ kind: string }>(
-          orphanQueueName,
-          {
-            batchSize: 1,
-            localConcurrency: 1,
-            pollingIntervalSeconds: 5,
-          },
-          async (jobs) => {
-            if (jobs.length !== 1 || jobs[0]?.data?.kind !== 'artifact_orphans') {
-              throw new Error('invalid orphan maintenance delivery');
-            }
-            await handler();
-          },
-        );
-        orphanWorkerStarted = true;
+        await startMaintenance(orphanQueueName, 'artifact_orphans', handler);
+      },
+      async startFailedWorkProjection(handler) {
+        await startMaintenance(failedWorkQueueName, 'failed_work', handler);
       },
       async stop() {
-        if (!orphanWorkerStarted) return;
         // A stuck object-store request must not hold service shutdown. The subsequent
         // boss.stop() fails any in-flight job so pg-boss can retry it elsewhere.
-        await boss.offWork(orphanQueueName, { wait: false });
-        orphanWorkerStarted = false;
+        for (const queueName of maintenanceWorkers) {
+          await boss.offWork(queueName, { wait: false });
+          maintenanceWorkers.delete(queueName);
+        }
       },
     }),
     async stop() {
@@ -240,7 +240,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       }
       started = false;
       apiStarted = false;
-      orphanWorkerStarted = false;
+      maintenanceWorkers.clear();
     },
   });
 }
