@@ -489,12 +489,16 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(approval.status).toBe(201);
     expect(approval.body['lifecycle']).toBe('awaiting_approval');
     const approvalId = String(approval.body['actionId']);
-    await withTenantRequest(stack, async (client) => {
-      await client.query(
-        `SELECT core.cmd_transition_action($1::uuid, $2::bigint, 'approved', $3, $4)`,
-        [approvalId, approval.body['version'], 'cep-approve-tr', requestHash('cep-approve-tr')],
-      );
-    });
+    await withTenantRequest(
+      stack,
+      async (client) => {
+        await client.query(
+          `SELECT core.cmd_transition_action($1::uuid, $2::bigint, 'approved', $3, $4)`,
+          [approvalId, approval.body['version'], 'cep-approve-tr', requestHash('cep-approve-tr')],
+        );
+      },
+      { principalId: stack.ids.approver },
+    );
     const approvedEventId = await latestEventId(
       stack,
       tenantId,
