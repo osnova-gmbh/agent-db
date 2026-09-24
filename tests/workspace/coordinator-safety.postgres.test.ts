@@ -94,14 +94,12 @@ describe('external actions and coordinator safety', () => {
       const before = stack.provider.calls.length;
       await expect(stack.dispatchPending()).rejects.toThrow();
       expect(stack.provider.calls.length).toBe(before);
-      expect(
-        (
-          await stack.get(
-            `/v1/actions/${String(prepared.body['actionId'])}`,
-            stack.ada('gate-f-freeze-g'),
-          )
-        ).body['lifecycle'],
-      ).toBe('prepared');
+      const frozenRead = await stack.get(
+        `/v1/actions/${String(prepared.body['actionId'])}`,
+        stack.ada('gate-f-freeze-g'),
+      );
+      expect(frozenRead.status, JSON.stringify(frozenRead.body)).toBe(200);
+      expect(frozenRead.body['lifecycle']).toBe('prepared');
     } finally {
       await stack.ownerQuery(
         `UPDATE core.recovery_state SET mode = 'active', updated_at = core.now() WHERE state_key = 'singleton'`,

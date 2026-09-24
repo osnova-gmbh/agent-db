@@ -49,14 +49,22 @@ export function createApiRequestUnitOfWork(
         if (failpoint) {
           await client.query('SELECT set_config($1, $2, true)', ['agentdb.failpoint', failpoint]);
         }
+        let commandIssued = false;
+        const commandPort = createCommandPort(client);
         const scope: ApiRequestScope = {
-          commands: createCommandPort(client),
+          commands: {
+            capability: commandPort.capability,
+            execute: async (command) => {
+              commandIssued = true;
+              return commandPort.execute(command);
+            },
+          },
           queries: createQueryPort(client),
           authorize: async () => undefined,
         };
         const result = await work(scope);
         if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
-        if (options.queue) {
+        if (options.queue && commandIssued) {
           await bindNewQueueDispatches(client, options.queue, 'agentdb_queue_api');
           if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
         }
