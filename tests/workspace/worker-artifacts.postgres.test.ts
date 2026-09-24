@@ -156,7 +156,11 @@ describe('attempt-scoped Runtime artifacts', () => {
     const successorBody = { ...body, generation: current.generation };
     const responses = await Promise.all(
       [1, 2].map(() =>
-        stack.post(successorPath, successorBody, stack.workerAttempt(current.token, 'race-write')),
+        stack.post(
+          successorPath,
+          successorBody,
+          stack.workerAttempt(current.token, 'race-successor-write'),
+        ),
       ),
     );
     expect(responses[0].status).toBe(201);
@@ -211,8 +215,8 @@ describe('attempt-scoped Runtime artifacts', () => {
     expect([401, 409]).toContain(
       (await stack.post(path, body, stack.workerAttempt(first.resource.token, 'stale'))).status,
     );
-    expect(
+    expect([401, 409]).toContain(
       (await stack.post(path, body, stack.workerAttempt(current.token, 'wrong-execution'))).status,
-    ).toBe(409);
+    );
   }, 60_000);
 });

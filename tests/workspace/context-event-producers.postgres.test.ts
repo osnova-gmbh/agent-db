@@ -553,8 +553,18 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       },
       stack.ada('cep-comp-prep'),
     );
-    await stack.dispatchPending();
     const compSourceId = String(succeeded.body['actionId']);
+    let compLifecycle = '';
+    for (let index = 0; index < 10; index += 1) {
+      await stack.dispatchPending();
+      const current = await stack.get(
+        `/v1/actions/${compSourceId}`,
+        stack.ada(`cep-comp-state-${index}`),
+      );
+      compLifecycle = String(current.body['lifecycle'] ?? '');
+      if (compLifecycle === 'succeeded') break;
+    }
+    expect(compLifecycle).toBe('succeeded');
     const compVersion = Number(
       (await stack.get(`/v1/actions/${compSourceId}`, stack.ada('cep-comp-get'))).body['version'],
     );

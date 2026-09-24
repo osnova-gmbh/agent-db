@@ -92,6 +92,43 @@ describe('pg-boss API delivery boundary', () => {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
   const worker = (key: string) => workerHeaders('agentdb.local', 'worker-1', key);
+  const claimBoundDispatch = async (dispatchId: string, key: string) => {
+    // Claims are intentionally untargeted. Isolate this fixture's job from
+    // earlier cases that left other ready work in the same authorized pool.
+    const selected = await admin.query(
+      'SELECT queue_name,pgboss_job_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+      [dispatchId],
+    );
+    const queueName = String(selected.rows[0]?.queue_name ?? '');
+    const jobId = String(selected.rows[0]?.pgboss_job_id ?? '');
+    if (!queueName || !jobId) throw new Error(`fixture dispatch ${dispatchId} is not bound`);
+    const deferred = await queuePool.query<{ id: string; start_after: Date }>(
+      `WITH other_jobs AS (
+         SELECT id,start_after FROM pgboss.job
+          WHERE name=$1 AND id<>$2::uuid AND state IN ('created','retry')
+          FOR UPDATE
+       )
+       UPDATE pgboss.job j SET start_after=clock_timestamp()+interval '1 day'
+         FROM other_jobs o WHERE j.id=o.id
+       RETURNING o.id,o.start_after`,
+      [queueName, jobId],
+    );
+    try {
+      const claimed = await post('/v1/worker/claims', {}, worker(key));
+      if (claimed.status === 201 && claimed.body['dispatchId'] !== dispatchId) {
+        throw new Error(`claimed a different dispatch than ${dispatchId}`);
+      }
+      return claimed;
+    } finally {
+      for (const job of deferred.rows) {
+        await queuePool.query(
+          `UPDATE pgboss.job SET start_after=$3::timestamptz
+            WHERE name=$1 AND id=$2::uuid AND state IN ('created','retry')`,
+          [queueName, job.id, job.start_after],
+        );
+      }
+    }
+  };
   const whileFrozen = async <T>(work: () => Promise<T>): Promise<T> => {
     await admin.query("UPDATE core.recovery_state SET mode='freeze' WHERE state_key='singleton'");
     try {
@@ -782,7 +819,10 @@ describe('pg-boss API delivery boundary', () => {
       ada(`park-admit-${randomUUID()}`),
     );
     expect(admitted.status).toBe(202);
-    const claim = await post('/v1/worker/claims', {}, worker(`park-claim-${randomUUID()}`));
+    const claim = await claimBoundDispatch(
+      String(admitted.body['dispatchId']),
+      `park-claim-${randomUUID()}`,
+    );
     expect(claim.status).toBe(201);
     const attemptId = String(claim.body['attemptId']);
     const token = String(claim.body['token']);
@@ -828,7 +868,10 @@ describe('pg-boss API delivery boundary', () => {
       cutover_attempts_consumed: 1,
       cutover_max_attempts: 3,
     });
-    const successor = await post('/v1/worker/claims', {}, worker(`park-next-${randomUUID()}`));
+    const successor = await claimBoundDispatch(
+      String(bound.rows[0].dispatch_id),
+      `park-next-${randomUUID()}`,
+    );
     expect(successor.status, JSON.stringify(successor.body)).toBe(201);
     expect(successor.body['dispatchId']).toBe(bound.rows[0].dispatch_id);
   }, 120_000);
@@ -879,7 +922,10 @@ describe('pg-boss API delivery boundary', () => {
       ada(`processing-park-admit-${suffix}`),
     );
     expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
-    const first = await post('/v1/worker/claims', {}, worker(`processing-park-claim-${suffix}`));
+    const first = await claimBoundDispatch(
+      String(admitted.body['dispatchId']),
+      `processing-park-claim-${suffix}`,
+    );
     expect(first.status).toBe(201);
     const attemptId = String(first.body['attemptId']);
     const token = String(first.body['token']);
@@ -922,7 +968,10 @@ describe('pg-boss API delivery boundary', () => {
     );
     expect(successor.rows[0]).toMatchObject({ state: 'retry', attempts: 1, retry_limit: 1 });
     expect(successor.rows[0].dispatch_id).not.toBe(first.body['dispatchId']);
-    const second = await post('/v1/worker/claims', {}, worker(`processing-park-next-${suffix}`));
+    const second = await claimBoundDispatch(
+      String(successor.rows[0].dispatch_id),
+      `processing-park-next-${suffix}`,
+    );
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     expect(second.body['dispatchId']).toBe(successor.rows[0].dispatch_id);
     expect(

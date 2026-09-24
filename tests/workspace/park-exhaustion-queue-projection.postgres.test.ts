@@ -255,16 +255,23 @@ describe('park settlement, work exhaustion, and queue projection', () => {
     expect(attributed.rows[0]).toMatchObject({ events: 2, links: 4 });
   }, 120_000);
 
-  it('marks work dead after five expirations and requires authorized redrive', async () => {
+  it('marks work dead after three queue-owned attempts and requires authorized redrive', async () => {
     const work = await createClaimedWork('exhaust-dead');
+    const budget = await stack.ownerQuery(
+      `SELECT j.retry_count,j.retry_limit FROM pgboss.job j
+         JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+        WHERE a.attempt_id=$1::uuid`,
+      [work.attemptId],
+    );
+    expect(budget.rows[0]).toMatchObject({ retry_count: 0, retry_limit: 2 });
     let current = work;
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 3; index += 1) {
       const expired = await expireCurrentAttempt(current);
-      expect(expired.state).toBe(index < 4 ? 'retry' : 'failed');
+      expect(expired.state).toBe(index < 2 ? 'retry' : 'failed');
       // pg-boss increments retry_count when the retry is fetched, not when
       // supervision first moves the expired delivery into retry state.
-      expect(expired.retry_count).toBe(index < 4 ? index : expired.retry_limit);
-      if (index < 4) {
+      expect(expired.retry_count).toBe(index < 2 ? index : expired.retry_limit);
+      if (index < 2) {
         const next = await claimDispatch(stack, current.dispatchId, `exhaust-reclaim-${index}`);
         expect(next.status).toBe(201);
         const previous = await stack.ownerQuery(
