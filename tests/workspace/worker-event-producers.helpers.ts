@@ -64,7 +64,7 @@ export async function startWorkerEventStack(): Promise<WorkerEventStack> {
   return startWorkLineageStack({
     project: 'agentdb-ws1-worker-event-producers',
     port,
-    adminPort: 18132,
+    adminPort: 18232,
   });
 }
 

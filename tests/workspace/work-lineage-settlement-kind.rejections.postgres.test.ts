@@ -257,7 +257,7 @@ describe('work lineage resume ambiguous multi-lineage (WS3-T04 postgres)', () =>
     stack = await startWorkLineageStack({
       project: 'agentdb-ws3-work-lineage-ambiguous',
       port: 55693,
-      adminPort: 18133,
+      adminPort: 18233,
     });
   }, 240_000);
 
@@ -295,7 +295,7 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
     stack = await startWorkLineageStack({
       project: 'agentdb-ws3-work-lineage-cp-bind',
       port: 55494,
-      adminPort: 18134,
+      adminPort: 18234,
     });
   }, 240_000);
 

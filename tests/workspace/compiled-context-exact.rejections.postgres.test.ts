@@ -23,7 +23,7 @@ import {
   stopCompiledContextExactStack,
 } from './compiled-context-exact.stack.ts';
 
-const stackEnv = createCompiledContextExactEnv('rej', 55488);
+const stackEnv = createCompiledContextExactEnv('rej', 55788);
 const owner = (text: string, values?: unknown[]) => ownerQuery(text, values, stackEnv);
 
 describe('compiled context exact rejections', () => {

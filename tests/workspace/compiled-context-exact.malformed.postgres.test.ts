@@ -10,7 +10,7 @@ import {
   stopCompiledContextExactStack,
 } from './compiled-context-exact.stack.ts';
 
-const stackEnv = createCompiledContextExactEnv('mal', 55492);
+const stackEnv = createCompiledContextExactEnv('mal', 55792);
 const owner = (text: string, values?: unknown[]) => ownerQuery(text, values, stackEnv);
 const ITEM = '44444444-4444-4444-8444-444444444444';
 const baseRedaction = { redactedFieldCount: 0, digest: REDACTION_DIGEST };

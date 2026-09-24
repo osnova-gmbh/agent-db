@@ -31,7 +31,7 @@ export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 export const paths = composePaths(repoRoot);
 export const port = 55480;
 export const upgradePort = 55481;
-export const upgradeConflictPort = 55482;
+export const upgradeConflictPort = 55682;
 export const CANARY = 'CANARY_agentdb-ws1-context-event-producers_do_not_print';
 export const UPGRADE_CANARY = 'CANARY_agentdb-ws1-context-event-producers-upgrade_do_not_print';
 

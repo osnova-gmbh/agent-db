@@ -14,7 +14,7 @@ describe('external actions and coordinator safety', () => {
     stack = await startActionArtifactStack({
       project: 'agentdb-gate-f',
       port: 55492,
-      adminPort: 18122,
+      adminPort: 18222,
     });
   }, 240_000);
 
