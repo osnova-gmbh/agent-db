@@ -821,6 +821,108 @@ describe('pg-boss API delivery boundary', () => {
     expect(successor.body['dispatchId']).toBe(bound.rows[0].dispatch_id);
   }, 120_000);
 
+  it('moves a processing item to the bound successor when its worker parks', async () => {
+    const suffix = randomUUID();
+    const source = await finalizeArtifactViaApi(
+      { post, putContent, ada },
+      `processing park source ${suffix}`,
+      `processing-park-source-${suffix}`,
+    );
+    const envelope = await finalizeArtifactViaApi(
+      { post, putContent, ada },
+      JSON.stringify({ sourceArtifactId: source.artifactId }),
+      `processing-park-envelope-${suffix}`,
+    );
+    const admitted = await post(
+      '/v1/processing-items/admit',
+      {
+        namespace: 'a1:park',
+        sourceArtifactId: source.artifactId,
+        contentSha256: source.sha256,
+        configurationSha256: 'a'.repeat(64),
+        installationId: ids.installationA,
+        maxAttempts: 3,
+        retryDelaySeconds: 1,
+        inputAttachments: [
+          {
+            artifactId: source.artifactId,
+            sha256: source.sha256,
+            byteLength: source.byteLength,
+            mediaType: source.mediaType,
+          },
+        ],
+        intake: {
+          source: 'test',
+          externalEventId: `processing-park-${suffix}`,
+          artifactId: envelope.artifactId,
+          sourceType: 'test.document',
+          artifact: {
+            sha256: envelope.sha256,
+            byteLength: envelope.byteLength,
+            mediaType: envelope.mediaType,
+            classification: envelope.classification,
+          },
+        },
+      },
+      ada(`processing-park-admit-${suffix}`),
+    );
+    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
+    const first = await post('/v1/worker/claims', {}, worker(`processing-park-claim-${suffix}`));
+    expect(first.status).toBe(201);
+    const attemptId = String(first.body['attemptId']);
+    const token = String(first.body['token']);
+    const execution = await post(
+      `/v1/worker/attempts/${attemptId}/executions`,
+      { generation: first.body['generation'] },
+      attemptWorkerHeaders(token, `processing-park-exec-${suffix}`),
+    );
+    expect(execution.status).toBe(201);
+    const checkpoint = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      {
+        generation: first.body['generation'],
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'park' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      attemptWorkerHeaders(token, `processing-park-checkpoint-${suffix}`),
+    );
+    expect(checkpoint.status).toBe(201);
+    const parked = await post(
+      `/v1/worker/attempts/${attemptId}/park`,
+      { generation: first.body['generation'] },
+      attemptWorkerHeaders(token, `processing-park-settle-${suffix}`),
+    );
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    expect(parked.body['waiting']).toBe(false);
+    const successor = await admin.query(
+      `SELECT p.state,p.attempts,p.dispatch_id,d.pgboss_job_id,j.retry_limit
+       FROM core.processing_items p JOIN core.queue_dispatches d
+         ON d.tenant_id=p.tenant_id AND d.dispatch_id=p.dispatch_id
+       JOIN pgboss.job j ON j.id=d.pgboss_job_id
+       WHERE p.processing_id=$1`,
+      [admitted.body['processingId']],
+    );
+    expect(successor.rows[0]).toMatchObject({ state: 'retry', attempts: 1, retry_limit: 1 });
+    expect(successor.rows[0].dispatch_id).not.toBe(first.body['dispatchId']);
+    const second = await post('/v1/worker/claims', {}, worker(`processing-park-next-${suffix}`));
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    expect(second.body['dispatchId']).toBe(successor.rows[0].dispatch_id);
+    expect(
+      (
+        await admin.query(
+          'SELECT state,attempts FROM core.processing_items WHERE processing_id=$1',
+          [admitted.body['processingId']],
+        )
+      ).rows[0],
+    ).toMatchObject({ state: 'processing', attempts: 2 });
+  }, 120_000);
+
   it('binds nested core producers in the caller transaction and replays without another job', async () => {
     const uow = createApiRequestUnitOfWork(corePool, {
       queue: adapters.createTransactionalApiQueue(),

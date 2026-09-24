@@ -181,7 +181,13 @@ BEGIN
     WHERE id=v_attempt.pgboss_job_id AND name=v_dispatch.queue_name FOR UPDATE;
   UPDATE core.queue_dispatches SET lifecycle='obsolete'
     WHERE tenant_id=v_dispatch.tenant_id AND dispatch_id=v_dispatch.dispatch_id;
-  IF (v_result->>'waiting')::boolean THEN RETURN v_result; END IF;
+  IF (v_result->>'waiting')::boolean THEN
+    IF EXISTS(SELECT 1 FROM core.processing_items WHERE tenant_id=v_attempt.tenant_id
+      AND work_item_id=v_attempt.work_item_id) THEN
+      PERFORM core.fail_closed('invalid_transition','processing wait requires outcome');
+    END IF;
+    RETURN v_result;
+  END IF;
   IF v_dispatch.pgboss_attempt_base+v_delivery.retry_count+1 >=
       v_dispatch.pgboss_attempt_base+v_delivery.retry_limit+1 THEN
     PERFORM core.fail_closed('invalid_transition','park attempt budget exhausted'); END IF;
@@ -193,6 +199,11 @@ BEGIN
       v_job,v_dispatch.generation+1,'pending',v_dispatch.dispatch_id,core.now(),
       v_dispatch.pgboss_attempt_base+v_delivery.retry_count+1,
       v_dispatch.pgboss_attempt_base+v_delivery.retry_limit+1);
+  UPDATE core.processing_items SET dispatch_id=v_new,state='retry',retry_at=NULL,
+    attempts=GREATEST(attempts,
+      v_dispatch.pgboss_attempt_base+v_delivery.retry_count+1),version=version+1
+    WHERE tenant_id=v_dispatch.tenant_id AND dispatch_id=v_dispatch.dispatch_id
+      AND state='processing';
   PERFORM core.write_outbox_dest(v_dispatch.tenant_id,'queue.publication',
     jsonb_build_object('kind','queue.publication','dispatchId',v_new,'jobId',v_job,
       'queueName',v_dispatch.queue_name,'workItemId',v_dispatch.work_item_id));
