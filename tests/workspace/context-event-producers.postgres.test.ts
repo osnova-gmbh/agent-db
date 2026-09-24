@@ -668,16 +668,13 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     );
     await stack.dispatchPending();
     const reconcileActionId = String(reconcilePrep.body['actionId']);
-    const unknown = await stack.get(
+    const reconciliation = await stack.get(
       `/v1/actions/${reconcileActionId}`,
       stack.ada('cep-reconcile-get'),
     );
-    expect(unknown.body['lifecycle']).toBe('unknown');
-    await stack.post(
-      `/v1/actions/${reconcileActionId}/request-reconciliation`,
-      { expectedVersion: unknown.body['version'] },
-      stack.ada('cep-reconcile-req'),
-    );
+    // The fetched provider delivery now enters reconciliation directly on an
+    // uncertain result; the old explicit transition from `unknown` is obsolete.
+    expect(reconciliation.body['lifecycle']).toBe('reconciliation_required');
     stack.provider.nextStatus.set('charge:cep-reconcile', 'not_applied');
     await stack.reconcilePending();
     const reconcileEventId = await latestEventId(
