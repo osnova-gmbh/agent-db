@@ -57,6 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: b61cd4206ad78a60b7db59f7e55aeefc98804d28
       - uses: pnpm/action-setup@v4
         with:
           version: 10.28.0
