@@ -125,7 +125,7 @@ describe('attempt-scoped Runtime artifacts', () => {
         const replay = await claimAndParse(
           stack,
           String(query.body['dispatchId']),
-          'runtime-transfer-race-claim',
+          'runtime-transfer-race-redelivery',
         );
         current = replay.resource;
       } catch (error) {
@@ -205,7 +205,7 @@ describe('attempt-scoped Runtime artifacts', () => {
     const { resource: current } = await claimAndParse(
       stack,
       String(first.query.body['dispatchId']),
-      'runtime-fencing-claim',
+      'runtime-fencing-redelivery',
     );
     expect(current.token).not.toBe(first.resource.token);
     expect([401, 409]).toContain(

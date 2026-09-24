@@ -389,7 +389,7 @@ describe('attempt-authorized binary artifacts', () => {
         const rotated = await claimAndParse(
           stack,
           String(active.query.body['dispatchId']),
-          'invalid-binary-claim',
+          'invalid-binary-redelivery',
         );
         current = rotated.resource;
       } catch (error) {
