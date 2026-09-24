@@ -51,26 +51,6 @@ jobs:
       - run: pnpm check:generated-contracts
       - run: pnpm test:contract
 
-  # Temporary recovery path while the local Docker Desktop engine is unavailable.
-  canonical-candidate:
-    name: canonical-candidate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 71c1f0a9dfc7ad545635c0b4cbb5779de423f37b
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: corepack enable && corepack pnpm i --frozen-lockfile
-      - run: node scripts/generate-python-client.mjs --quiet
-      - uses: actions/upload-artifact@v4
-        with:
-          name: agentdb-canonical-python-candidate-000144
-          path: clients/python-canonical
-          if-no-files-found: error
-          include-hidden-files: true
-
   architecture:
     name: architecture
     runs-on: ubuntu-latest
