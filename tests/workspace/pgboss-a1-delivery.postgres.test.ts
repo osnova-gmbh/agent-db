@@ -60,6 +60,7 @@ describe('pg-boss API delivery boundary', () => {
   let corePool: pg.Pool;
   let queuePool: pg.Pool;
   let coordinatorPool: pg.Pool;
+  let queueCoordinatorPool: pg.Pool;
   let adapters: ReturnType<typeof createPgBossAdapters>;
   let server: ReturnType<typeof createAdminHttpServer>;
   let base: string;
@@ -118,6 +119,7 @@ describe('pg-boss API delivery boundary', () => {
     corePool = new pg.Pool({ ...ctx.connection('agentdb_api'), max: 8 });
     queuePool = new pg.Pool({ ...ctx.connection('agentdb_queue_api'), max: 8 });
     coordinatorPool = new pg.Pool({ ...ctx.connection('agentdb_coordinator'), max: 4 });
+    queueCoordinatorPool = new pg.Pool({ ...ctx.connection('agentdb_queue_coordinator'), max: 2 });
     adapters = createPgBossAdapters(ctx.connection('agentdb_queue_api'));
     const queue = adapters.createTransactionalApiQueue();
     await queue.start();
@@ -148,6 +150,7 @@ describe('pg-boss API delivery boundary', () => {
     await corePool?.end().catch(() => undefined);
     await queuePool?.end().catch(() => undefined);
     await coordinatorPool?.end().catch(() => undefined);
+    await queueCoordinatorPool?.end().catch(() => undefined);
     await admin?.end().catch(() => undefined);
     if (ctx) await closeProofContext(ctx);
     if (artifactsDir) await rm(artifactsDir, { recursive: true, force: true });
@@ -160,6 +163,59 @@ describe('pg-boss API delivery boundary', () => {
     );
     expect(await actionQueue.claim('dispatch')).toBeUndefined();
     expect(await actionQueue.claim('reconcile')).toBeUndefined();
+  }, 120_000);
+
+  it('fences direct queue-role SQL mutations during recovery freeze', async () => {
+    const id = "'00000000-0000-4000-8000-000000000001'::uuid";
+    const hash = "decode('00','hex')";
+    const calls: Array<[pg.Pool, string]> = [
+      [corePool, `SELECT core.queue_delivery_target(${id},${id},'token')`],
+      [queuePool, `SELECT core.queue_fail_attempt(${id},0,'token','retry',NULL::uuid)`],
+      [queuePool, `SELECT core.queue_admission_target(${id})`],
+      [queuePool, `SELECT core.queue_bind_job(${id},${id})`],
+      [queuePool, 'SELECT core.queue_transaction_targets()'],
+      [queuePool, `SELECT core.queue_bind_transaction_job(${id},${id})`],
+      [queuePool, `SELECT core.queue_reserve_mutation(${id},${id},'token','fail','key',${hash})`],
+      [
+        queuePool,
+        `SELECT core.queue_finish_mutation(${id},${id},'fail','key',${hash},'{}'::jsonb)`,
+      ],
+      [queuePool, `SELECT core.queue_finalize_run_cancel(${id})`],
+      [corePool, `SELECT core.cmd_cancel_run(${id},0::bigint,'key',${hash})`],
+      [queueCoordinatorPool, `SELECT core.queue_action_delivery_target(${id})`],
+      [
+        queueCoordinatorPool,
+        `SELECT core.queue_record_action_delivery(${id},${id},${id},0,'dispatch','unknown')`,
+      ],
+      [
+        queueCoordinatorPool,
+        `SELECT core.queue_claim_action_delivery(${id},${id},'dispatch',1::bigint,${id},0)`,
+      ],
+      [queuePool, 'SELECT core.queue_action_transaction_targets()'],
+      [queuePool, `SELECT core.queue_bind_action_job(${id},${id},'dispatch',1::bigint,${id})`],
+      [queueCoordinatorPool, 'SELECT core.queue_timer_transaction_targets()'],
+      [queueCoordinatorPool, `SELECT core.queue_bind_timer_job(${id},${id},${id})`],
+      [
+        queuePool,
+        `SELECT core.mailbox_record_result(${id},'scan',${id},0,'key',${hash},'{}'::jsonb)`,
+      ],
+      [queuePool, `SELECT core.queue_finish_action_review_cancellation(${id})`],
+    ];
+    await whileFrozen(async () => {
+      for (const [pool, sql] of calls) {
+        await expect(pool.query(sql)).rejects.toMatchObject({
+          message: 'permission_denied',
+          detail: 'recovery freeze',
+        });
+      }
+    });
+    const aliases = await admin.query(`SELECT count(*)::integer AS checked,
+      bool_and(NOT has_function_privilege(role_name::name,p.oid,'EXECUTE')) AS sealed
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      CROSS JOIN (VALUES ('agentdb_api'),('agentdb_coordinator'),
+        ('agentdb_queue_api'),('agentdb_queue_coordinator')) roles(role_name)
+      WHERE n.nspname='core' AND p.proname LIKE '%_before_freeze_guard'`);
+    expect(aliases.rows[0]).toMatchObject({ checked: 76, sealed: true });
   }, 120_000);
 
   it('binds a delayed timer and fires its exact wait only after fetched delivery', async () => {
@@ -270,7 +326,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000142__queue_recovery_fence',
+      '000143__worker_queue_freeze_guards',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);

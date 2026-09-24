@@ -206,6 +206,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000140__cutover_attempt_budget',
         '000141__retire_legacy_timer_claim',
         '000142__queue_recovery_fence',
+        '000143__worker_queue_freeze_guards',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

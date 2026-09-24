@@ -128,14 +128,15 @@ export const RELEASE_MANIFEST = {
       '000140__cutover_attempt_budget',
       '000141__retire_legacy_timer_claim',
       '000142__queue_recovery_fence',
+      '000143__worker_queue_freeze_guards',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000142__queue_recovery_fence',
+    schema: '000143__worker_queue_freeze_guards',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '2f11ed535d3b22dbf0242590a95d0a7ebf427d9fdc9245c5eb4d2d62b8c00c12',
+    openapi: '382c29e583a967af863a9fbe9666a6807e313bc25b4759196d1e8f8837415cad',
     sdk: '1/0.1.0',
   },
   api: {
@@ -194,7 +195,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '2e55b0bfe424765bd480ecd3c687588b77e7453134ca979cfbe5651ae4c8a93a',
-    python: '5ee5a0b8079d9fb7de49242ccc39f2ff82d8168a922d6792bc835b9c197eb3dc',
+    typescript: '72f78ee718983259e7d41c5a8c525204c5e3ff51f45df9060766fbaf87127553',
+    python: 'b484f85d3da9c0f584f6edbce8b7938d52d67a67efe1462d3a7ec0e96bb4fa9c',
   },
 } as const;

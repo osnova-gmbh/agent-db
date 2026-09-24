@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000142__queue_recovery_fence');
+    expect(row.rows[0]?.['version']).toBe('000143__worker_queue_freeze_guards');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

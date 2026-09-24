@@ -52,7 +52,7 @@ describe('case intake storage migration (WS2-T02)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000142__queue_recovery_fence');
+    expect(schema.stdout).toContain('000143__worker_queue_freeze_guards');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {
