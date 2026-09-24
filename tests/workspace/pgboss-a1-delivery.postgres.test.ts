@@ -677,6 +677,13 @@ describe('pg-boss API delivery boundary', () => {
        WHERE id=$1`,
       [jobId],
     );
+    // pg-boss gates supervision per queue, and earlier tests may have advanced
+    // monitor_on for this shared worker queue.
+    await admin.query(
+      `UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes'
+       WHERE name=$1`,
+      [job.rows[0].name],
+    );
     const supervisor = new PgBoss({
       ...ctx.connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
