@@ -16284,7 +16284,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000144__queue_terminal_projection"
+            "const": "000145__provider_consume_freeze_guard"
           },
           "queueSurface": {
             "type": "string",
@@ -21277,7 +21277,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000144__queue_terminal_projection"
+            "const": "000145__provider_consume_freeze_guard"
           },
           "api": {
             "type": "string",

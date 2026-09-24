@@ -1,6 +1,7 @@
 import './existing-postgres.setup.ts';
 import { createHash } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
 import type { CoordinatorActionClaim } from '../../packages/application/src/index.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
 import {
@@ -105,6 +106,80 @@ describe('provider dispatch authority', () => {
       )
     ).rows[0].result as Record<string, unknown>;
   }
+  it('serializes provider consumption with recovery freeze', async () => {
+    const prepared = await prepare('freeze-consume-authority');
+    const delivery = (await claims()).find((claim) => claim.actionId === prepared.action.actionId);
+    expect(delivery).toBeDefined();
+    const d = delivery!;
+    const connection = {
+      host: '127.0.0.1',
+      port: 55524,
+      user: 'agentdb_api',
+      password: 'CANARY_agentdb-provider-authority_do_not_print',
+      database: 'agentdb',
+    };
+    const consumer = new pg.Client(connection);
+    const freezer = new pg.Client(connection);
+    await consumer.connect();
+    await freezer.connect();
+    let consumerOpen = false;
+    try {
+      const alias = await stack.ownerQuery(
+        `SELECT has_function_privilege('agentdb_api',
+          'core.cmd_validate_provider_dispatch_before_freeze_guard(uuid,integer,text,text,boolean)',
+          'EXECUTE') AS allowed`,
+      );
+      expect(alias.rows[0]?.['allowed']).toBe(false);
+      await consumer.query('BEGIN');
+      consumerOpen = true;
+      const committed = await consumer.query(
+        'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,true) AS result',
+        [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+      );
+      expect(committed.rows[0]?.['result']).toMatchObject({ consumed: true });
+      await freezer.query("SET lock_timeout='250ms'");
+      await expect(freezer.query('SELECT core.enter_recovery_freeze()')).rejects.toMatchObject({
+        code: '55P03',
+      });
+      await consumer.query('COMMIT');
+      consumerOpen = false;
+      await freezer.query('SELECT core.enter_recovery_freeze()');
+      const frozen = await consume(d);
+      expect([403, 503]).toContain(frozen.status);
+      const direct = freezer.query(
+        'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,true)',
+        [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+      );
+      await expect(direct).rejects.toMatchObject({
+        message: 'permission_denied',
+        detail: 'recovery freeze',
+      });
+      await expect(
+        freezer.query(
+          'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,NULL::boolean)',
+          [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+        ),
+      ).rejects.toMatchObject({
+        message: 'validation_failed',
+        detail: 'provider consume mode',
+      });
+      const events = await stack.ownerQuery(
+        `SELECT count(*)::integer AS n FROM core.events
+          WHERE type_key='action.dispatch_consumed' AND payload->>'attemptId'=$1`,
+        [d.attemptId],
+      );
+      expect(events.rows[0]?.['n']).toBe(1);
+    } finally {
+      if (consumerOpen) await consumer.query('ROLLBACK').catch(() => undefined);
+      await stack.ownerQuery(
+        "UPDATE core.recovery_state SET mode='active' WHERE state_key='singleton'",
+      );
+      await consumer.end();
+      await freezer.end();
+    }
+    expect((await consume(d)).body.consumed).toBe(false);
+  }, 120_000);
+
   it('requires approval, validates exact refs, and consumes only once across concurrent callers', async () => {
     const p = await prepare('approved-authority', 'approved-authority', 'approve_me');
     expect((await claims()).some((d) => d.actionId === p.action.actionId)).toBe(false);

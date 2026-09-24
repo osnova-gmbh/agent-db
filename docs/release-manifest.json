@@ -129,15 +129,16 @@
       "000141__retire_legacy_timer_claim",
       "000142__queue_recovery_fence",
       "000143__worker_queue_freeze_guards",
-      "000144__queue_terminal_projection"
+      "000144__queue_terminal_projection",
+      "000145__provider_consume_freeze_guard"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000144__queue_terminal_projection",
+    "schema": "000145__provider_consume_freeze_guard",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "49158216f616a6737aaa2d514987a2968000fa3500e4e942f15a79941cf4168c",
+    "openapi": "12364ee10033500a21c14f8f25c71663e03eaefced2cd50ef29733b1ec63c145",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -196,7 +197,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "37df4fef600378d93ff18d6c9aca0d85e36e9b446eaa10860eb37abc1313f086",
-    "python": "ce0bcbe0ec053daa10403278d1e5769d0c6272a1c848aa3a05da491bf74a78e2"
+    "typescript": "4b7e288a47d65fe440cdafa612151dbb6c24d37af8ef7984e2d92c6c587dcedb",
+    "python": "2b2b4aeba1a9fb755e36bddaa71ad070ba52529cce8d6565689e43d98df1acab"
   }
 }

@@ -328,7 +328,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000144__queue_terminal_projection',
+      '000145__provider_consume_freeze_guard',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
@@ -635,6 +635,8 @@ describe('pg-boss API delivery boundary', () => {
       `SELECT w.work_item_id,
         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
           AND e.type_key='work.dead' AND e.payload->>'workItemId'=w.work_item_id::text) AS dead_events,
+        (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
+          AND e.type_key='run.failed' AND e.payload->>'workItemId'=w.work_item_id::text) AS run_failed_events,
         (SELECT count(*)::int FROM core.signals s WHERE s.tenant_id=w.tenant_id
           AND s.normalized_code='WORK_RETRY_BUDGET_EXHAUSTED'
           AND s.source_identity='work:exhausted:'||w.root_work_item_id::text||':policy:1') AS signals
@@ -642,7 +644,7 @@ describe('pg-boss API delivery boundary', () => {
        WHERE p.processing_id=$1`,
       [admitted.body['processingId']],
     );
-    expect(terminal.rows[0]).toMatchObject({ dead_events: 1, signals: 1 });
+    expect(terminal.rows[0]).toMatchObject({ dead_events: 1, run_failed_events: 1, signals: 1 });
   }, 120_000);
 
   it('projects a terminal pg-boss timeout only from a fetched maintenance job, exactly once', async () => {
@@ -750,6 +752,8 @@ describe('pg-boss API delivery boundary', () => {
          (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
            AND e.type_key='work.dead' AND e.payload->>'workItemId'=w.work_item_id::text) AS dead_events,
          (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
+           AND e.type_key='run.failed' AND e.payload->>'workItemId'=w.work_item_id::text) AS run_failed_events,
+         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
            AND e.type_key='attempt.expired' AND e.payload->>'attemptId'=a.attempt_id::text) AS expired_events,
          (SELECT count(*)::int FROM core.signals s WHERE s.tenant_id=w.tenant_id
            AND s.normalized_code='WORK_RETRY_BUDGET_EXHAUSTED'
@@ -764,6 +768,7 @@ describe('pg-boss API delivery boundary', () => {
       work: 'dead',
       run: 'failed',
       dead_events: 1,
+      run_failed_events: 1,
       expired_events: 1,
       signals: 1,
     });

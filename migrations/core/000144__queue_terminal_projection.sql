@@ -5,6 +5,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_attempt core.work_attempts%ROWTYPE; v_work core.work_items%ROWTYPE;
   v_dispatch core.queue_dispatches%ROWTYPE; v_job record; v_count integer;
   v_cause uuid; v_dead uuid:=gen_random_uuid(); v_hash text;
+  v_execution_id uuid;
 BEGIN
   SELECT * INTO v_attempt FROM core.work_attempts WHERE attempt_id=p_attempt FOR UPDATE;
   SELECT * INTO v_work FROM core.work_items WHERE tenant_id=v_attempt.tenant_id
@@ -37,6 +38,17 @@ BEGIN
       'reasonCode',p_reason),
     v_work.parent_shape,v_work.run_id,v_work.case_id,v_work.task_id,NULL,NULL,
     'work:dead:'||v_work.work_item_id::text,v_cause);
+  IF v_work.run_id IS NOT NULL AND EXISTS(
+    SELECT 1 FROM core.runs WHERE tenant_id=v_work.tenant_id AND run_id=v_work.run_id
+      AND lifecycle='failed') THEN
+    v_execution_id:=core.latest_attempt_execution_id(v_work.tenant_id,p_attempt);
+    PERFORM core.append_work_shape_attributed_event(v_work.tenant_id,gen_random_uuid(),
+      'run.failed',jsonb_strip_nulls(jsonb_build_object('runId',v_work.run_id,
+        'workItemId',v_work.work_item_id,'attemptId',p_attempt,
+        'executionId',v_execution_id)),v_work.parent_shape,v_work.run_id,
+      v_work.case_id,v_work.task_id,v_execution_id,NULL,
+      'run:failed:queue:'||v_work.work_item_id::text,v_dead);
+  END IF;
   v_hash:=encode(sha256(convert_to(core.rfc8785_jsonb(jsonb_build_object(
     'rootWorkItemId',v_work.root_work_item_id,'expirationCount',v_count,
     'retryPolicyVersion',1,'recoverability','requires_operator')),'UTF8')),'hex');

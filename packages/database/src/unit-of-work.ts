@@ -49,22 +49,31 @@ export function createApiRequestUnitOfWork(
         if (failpoint) {
           await client.query('SELECT set_config($1, $2, true)', ['agentdb.failpoint', failpoint]);
         }
-        let commandIssued = false;
+        let mutationIssued = false;
         const commandPort = createCommandPort(client);
+        const queryPort = createQueryPort(client);
         const scope: ApiRequestScope = {
           commands: {
             capability: commandPort.capability,
             execute: async (command) => {
-              commandIssued = true;
+              mutationIssued = true;
               return commandPort.execute(command);
             },
           },
-          queries: createQueryPort(client),
+          queries: {
+            capability: queryPort.capability,
+            execute: async (query) => {
+              // Provider consumption is exposed through the query port for its
+              // response shape, but it commits authority for an external write.
+              if (query.name === 'provider.dispatch.consume') mutationIssued = true;
+              return queryPort.execute(query);
+            },
+          },
           authorize: async () => undefined,
         };
         const result = await work(scope);
         if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
-        if (options.queue && commandIssued) {
+        if (options.queue && mutationIssued) {
           await bindNewQueueDispatches(client, options.queue, 'agentdb_queue_api');
           if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
         }

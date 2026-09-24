@@ -349,6 +349,7 @@ describe('bootstrap and queue install contracts', () => {
       '000142__queue_recovery_fence',
       '000143__worker_queue_freeze_guards',
       '000144__queue_terminal_projection',
+      '000145__provider_consume_freeze_guard',
     ]);
   });
 
