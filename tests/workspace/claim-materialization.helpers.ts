@@ -56,7 +56,7 @@ export async function claimAndParse(
   key: string,
 ) {
   const claim = await claimDispatch(stack, dispatchId, key);
-  expect(claim.status).toBe(201);
+  expect(claim.status, JSON.stringify(claim.body)).toBe(201);
   const resource = parseClaimResource(claim.body);
   expect(claim.body['token']).toBe(resource.token);
   expect(claim.body['tenantDerived']).toBe(true);

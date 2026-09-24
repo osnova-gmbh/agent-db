@@ -68,25 +68,25 @@ describe('recovery freeze and backup restore', () => {
     expect(Number(counts.rows[0]?.['published'])).toBeGreaterThanOrEqual(1);
   });
 
-  it('converges missing jobs through supersedes_dispatch_id', async () => {
+  it('does not replace a dispatch already bound to a pg-boss job', async () => {
     const dispatch = await stack.ownerQuery(
       `SELECT dispatch_id FROM core.queue_dispatches ORDER BY created_at LIMIT 1`,
     );
     const oldId = String(dispatch.rows[0]?.['dispatch_id']);
-    const replaced = await stack.ownerQuery(
-      `SELECT core.cmd_replace_dispatch($1::uuid, gen_random_uuid())`,
+    const before = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.queue_dispatches
+       WHERE supersedes_dispatch_id=$1::uuid`,
       [oldId],
     );
-    expect(JSON.stringify(replaced.rows[0])).toMatch(
-      /supersedesDispatchId|supersedes_dispatch_id/i,
-    );
+    await expect(
+      stack.ownerQuery(`SELECT core.cmd_replace_dispatch($1::uuid, gen_random_uuid())`, [oldId]),
+    ).rejects.toThrow(/invalid_transition/);
     const row = await stack.ownerQuery(
-      `SELECT supersedes_dispatch_id IS NOT NULL AS replaced
-         FROM core.queue_dispatches
-        WHERE supersedes_dispatch_id = $1::uuid`,
+      `SELECT count(*)::int AS n FROM core.queue_dispatches
+       WHERE supersedes_dispatch_id=$1::uuid`,
       [oldId],
     );
-    expect(row.rows[0]?.['replaced']).toBe(true);
+    expect(row.rows[0]?.['n']).toBe(before.rows[0]?.['n']);
   });
 
   it('blocks dispatch while frozen and restores work after safe unfreeze', async () => {
@@ -160,6 +160,16 @@ describe('recovery freeze and backup restore', () => {
         stack.ada('m5-frozen-q'),
       );
       expect(blocked.status).toBe(503);
+      await expect(
+        stack.ownerQuery(
+          `INSERT INTO core.queue_dispatches
+            (tenant_id,dispatch_id,work_item_id,queue_name,job_id,generation,lifecycle)
+           SELECT tenant_id,gen_random_uuid(),work_item_id,queue_name,
+             'frozen-direct-'||gen_random_uuid()::text,generation+1,'pending'
+           FROM core.queue_dispatches WHERE dispatch_id=$1::uuid`,
+          [claimable.body['dispatchId']],
+        ),
+      ).rejects.toThrow(/permission_denied/);
       const dispatchesBefore = await stack.ownerQuery(
         `SELECT count(*)::int AS n FROM core.queue_dispatches`,
       );
@@ -188,24 +198,31 @@ describe('recovery freeze and backup restore', () => {
       expect(dispatchesAfter.rows[0]?.['n']).toBe(dispatchesBefore.rows[0]?.['n']);
       const dispatchId = String(claimable.body['dispatchId'] ?? '');
       expect(dispatchId.length).toBeGreaterThan(0);
+      const claimBefore = await stack.ownerQuery(
+        `SELECT d.pgboss_job_id,j.state,j.retry_count,
+          (SELECT count(*)::int FROM core.work_attempts a
+           WHERE a.dispatch_id=d.dispatch_id) AS attempts
+         FROM core.queue_dispatches d JOIN pgboss.job j
+           ON j.id=d.pgboss_job_id AND j.name=d.queue_name
+         WHERE d.dispatch_id=$1::uuid`,
+        [dispatchId],
+      );
       const claim = await stack.post(
         '/v1/worker/claims',
-        { dispatchId },
+        {},
         stack.worker('worker-1', 'm5-frozen-c'),
       );
-      expect([401, 503]).toContain(claim.status);
-      await stack.ownerQuery(
-        `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
-         SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
-           FROM core.outbox_messages
-          WHERE lifecycle = 'published'
-         ON CONFLICT DO NOTHING`,
+      expect(claim.status).toBe(503);
+      const claimAfter = await stack.ownerQuery(
+        `SELECT d.pgboss_job_id,j.state,j.retry_count,
+          (SELECT count(*)::int FROM core.work_attempts a
+           WHERE a.dispatch_id=d.dispatch_id) AS attempts
+         FROM core.queue_dispatches d JOIN pgboss.job j
+           ON j.id=d.pgboss_job_id AND j.name=d.queue_name
+         WHERE d.dispatch_id=$1::uuid`,
+        [dispatchId],
       );
-      await stack.ownerQuery(
-        `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
-         SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
-         ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
-      );
+      expect(claimAfter.rows).toEqual(claimBefore.rows);
       const unfreeze = await stack.post(
         '/v1/admin/recovery/unfreeze',
         {},
@@ -363,18 +380,6 @@ describe('recovery freeze and backup restore', () => {
             restored.ada('m5-restore-blocked'),
           );
           expect(blocked.status).toBe(503);
-          await restored.ownerQuery(
-            `INSERT INTO core.outbox_delivery_evidence (outbox_id, job_id)
-             SELECT outbox_id, COALESCE(payload ->> 'jobId', outbox_id::text)
-               FROM core.outbox_messages
-              WHERE lifecycle = 'published'
-             ON CONFLICT DO NOTHING`,
-          );
-          await restored.ownerQuery(
-            `INSERT INTO core.dispatch_job_observations (dispatch_id, live_job_count)
-             SELECT dispatch_id, 1 FROM core.queue_dispatches WHERE lifecycle IN ('pending', 'published')
-             ON CONFLICT (dispatch_id) DO UPDATE SET live_job_count = 1`,
-          );
           const unfreeze = await restored.post(
             '/v1/admin/recovery/unfreeze',
             {},

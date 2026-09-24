@@ -174,7 +174,7 @@ describe('work lineage settlement kind (WS3-T04 postgres)', () => {
     expect(payload['runId']).toBe(runId);
   });
 
-  it('records settlement_kind on complete and fail without task settlement', async () => {
+  it('records successful settlement and projects final queue failure as dead work', async () => {
     const accepted = await acceptRunQuery(stack, 'ws3-settle');
     const claim = await claimDispatch(
       stack,
@@ -214,6 +214,12 @@ describe('work lineage settlement kind (WS3-T04 postgres)', () => {
       String(failAccepted.body['dispatchId']),
       'ws3-fail-claim',
     );
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [failClaim.body['attemptId']],
+    );
     const failed = await failAttempt(
       stack,
       {
@@ -224,12 +230,18 @@ describe('work lineage settlement kind (WS3-T04 postgres)', () => {
       'ws3-fail',
     );
     expect(failed.status).toBe(200);
-    expect(failed.body['settlementKind']).toBe('failed');
+    expect(failed.body['outcome']).toBe('review_required');
     const failedWork = await readWorkLineage(
       stack.ownerQuery,
       String(failAccepted.body['workItemId']),
     );
-    expect(failedWork['settlement_kind']).toBe('failed');
+    expect(failedWork['lifecycle']).toBe('dead');
+    const deadEvent = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.events
+        WHERE type_key='work.dead' AND payload->>'workItemId'=$1`,
+      [failAccepted.body['workItemId']],
+    );
+    expect(deadEvent.rows[0]?.['n']).toBe(1);
     const tasks = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.tasks WHERE lifecycle = 'completed'`,
     );

@@ -81,6 +81,79 @@ const QUEUE_ROLES = [
   'agentdb_queue_coordinator',
 ] as const;
 
+// Cross-schema bridge: the core function owner locks one pg-boss row while the
+// API queue role can invoke only named SECURITY DEFINER entry points.
+const CROSS_SCHEMA_PRIVILEGES = new Set([
+  'agentdb_owner:pgboss:pgboss:USAGE',
+  'agentdb_owner:pgboss:job:SELECT',
+  'agentdb_owner:pgboss:job:UPDATE',
+  'agentdb_queue_api:core:core:USAGE',
+  'agentdb_queue_coordinator:core:core:USAGE',
+  'agentdb_queue_coordinator:core:queue_require_recovery_active():EXECUTE',
+  'agentdb_queue_coordinator:core:queue_transaction_targets():EXECUTE',
+  'agentdb_queue_coordinator:core:queue_bind_transaction_job(uuid, uuid):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_action_transaction_targets():EXECUTE',
+  'agentdb_queue_coordinator:core:queue_bind_action_job(uuid, uuid, text, bigint, uuid):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_claim_action_delivery(uuid, uuid, text, bigint, uuid, integer):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_action_delivery_target(uuid):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_record_action_delivery(uuid, uuid, uuid, integer, text, text):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_timer_transaction_targets():EXECUTE',
+  'agentdb_queue_coordinator:core:queue_bind_timer_job(uuid, uuid, uuid):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_release_timer(uuid, uuid, uuid, uuid, integer):EXECUTE',
+  ...[
+    'queue_transaction_targets()',
+    'queue_bind_transaction_job(uuid, uuid)',
+    'queue_action_transaction_targets()',
+    'queue_bind_action_job(uuid, uuid, text, bigint, uuid)',
+    'queue_timer_transaction_targets()',
+    'queue_bind_timer_job(uuid, uuid, uuid)',
+    'queue_admission_target(uuid)',
+    'queue_require_recovery_active()',
+    'queue_bind_job(uuid, uuid)',
+    'worker_queue_names()',
+    'queue_claim_delivery(uuid, uuid, integer, text, bytea)',
+    'queue_replay_claim(text, bytea)',
+    'queue_delivery_target(uuid, uuid, text)',
+    'queue_fail_attempt(uuid, integer, text, text, uuid)',
+    'queue_park_attempt(uuid, integer, text)',
+    'queue_mutation_replay(uuid, uuid, text, text, text, bytea)',
+    'queue_reserve_mutation(uuid, uuid, text, text, text, bytea)',
+    'queue_finish_mutation(uuid, uuid, text, text, bytea, jsonb)',
+    'queue_run_cancel_jobs(uuid)',
+    'queue_finalize_run_cancel(uuid)',
+    'require_action_approver()',
+    'action_review_queue_name()',
+    'queue_replay_action_review_claim(text)',
+    'queue_claim_action_review(uuid, integer, text)',
+    'queue_replay_action_review_decision(text, bytea)',
+    'queue_decide_action_review(uuid, integer, text, text, bytea)',
+    'queue_action_review_cancellations()',
+    'queue_finish_action_review_cancellation(uuid)',
+    'require_mailbox_scanner(uuid)',
+    'register_mailbox_queue_source(uuid, text, text, text, uuid, text, bytea)',
+    'mailbox_queue_name(uuid, text)',
+    'mailbox_live_delivery(uuid, text, uuid, integer)',
+    'mailbox_replay_claim(uuid, text, text)',
+    'mailbox_claim_delivery(uuid, text, uuid, integer, text)',
+    'mailbox_replay_result(uuid, text, text, bytea)',
+    'mailbox_record_result(uuid, text, uuid, integer, text, bytea, jsonb)',
+    'mailbox_advance_scan_checkpoint(uuid, uuid, integer, integer, jsonb)',
+    'mailbox_existing_attachment(uuid, text, text, text)',
+    'mailbox_bind_attachment(uuid, text, text, text, uuid)',
+    'mailbox_confirm_attachment(uuid, uuid, integer)',
+    'mailbox_claim_owner(uuid, text, uuid, integer)',
+    'cmd_cancel_run(uuid, bigint, text, bytea)',
+    'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
+    'recovery_mode()',
+    'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb)',
+    'cmd_admit_processing_intake(jsonb, text, bytea)',
+    'cmd_heartbeat_attempt(uuid, integer)',
+    'cmd_park_attempt(uuid, integer)',
+    'cmd_complete_attempt(uuid, integer, text, text, bytea)',
+    'cmd_settle_processing_attempt(jsonb, text, bytea)',
+  ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
+]);
+
 export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {
   const sortBy = <T>(rows: T[], keys: (keyof T)[]) =>
     [...rows].sort(
@@ -154,11 +227,22 @@ export function assertSecurityInvariants(snapshot: SecuritySnapshot): void {
     }
   }
   for (const priv of snapshot.privileges) {
-    if ((CORE_ROLES as readonly string[]).includes(priv.grantee) && priv.schema === 'pgboss') {
-      throw new Error(`core role ${priv.grantee} has ${priv.privilege} on pgboss`);
+    const bridge = CROSS_SCHEMA_PRIVILEGES.has(
+      `${priv.grantee}:${priv.schema}:${priv.name}:${priv.privilege}`,
+    );
+    if (
+      (CORE_ROLES as readonly string[]).includes(priv.grantee) &&
+      priv.schema === 'pgboss' &&
+      !bridge
+    ) {
+      throw new Error(`core role ${priv.grantee} has ${priv.privilege} on pgboss.${priv.name}`);
     }
-    if ((QUEUE_ROLES as readonly string[]).includes(priv.grantee) && priv.schema === 'core') {
-      throw new Error(`queue role ${priv.grantee} has ${priv.privilege} on core`);
+    if (
+      (QUEUE_ROLES as readonly string[]).includes(priv.grantee) &&
+      priv.schema === 'core' &&
+      !bridge
+    ) {
+      throw new Error(`queue role ${priv.grantee} has ${priv.privilege} on core.${priv.name}`);
     }
   }
   for (const dp of snapshot.defaultPrivileges) {
@@ -245,7 +329,7 @@ ORDER BY 1, 2, 3;
 `,
   privileges: `
 SELECT CASE p.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END AS grantee,
-       n.nspname AS schema, n.nspname AS name, p.privilege_type AS privilege
+       n.nspname AS schema, n.nspname::text AS name, p.privilege_type AS privilege
 FROM pg_namespace n
 CROSS JOIN LATERAL aclexplode(n.nspacl) AS p
 LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
@@ -258,6 +342,18 @@ JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN LATERAL aclexplode(c.relacl) AS p
 LEFT JOIN pg_roles grantee ON grantee.oid = p.grantee
 WHERE n.nspname IN ('core', 'pgboss') AND c.relkind IN ('r', 'p')
+UNION ALL
+SELECT CASE acl.grantee WHEN 0 THEN 'public' ELSE grantee.rolname END,
+       n.nspname, p.proname || '(' || COALESCE((
+         SELECT string_agg(a.arg::regtype::text, ', ' ORDER BY a.ordinality)
+         FROM unnest(p.proargtypes::oid[]) WITH ORDINALITY AS a(arg, ordinality)
+       ), '') || ')',
+       acl.privilege_type
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+CROSS JOIN LATERAL aclexplode(p.proacl) AS acl
+LEFT JOIN pg_roles grantee ON grantee.oid = acl.grantee
+WHERE n.nspname IN ('core', 'pgboss')
 ORDER BY 1, 2, 3, 4;
 `,
   defaultPrivileges: `

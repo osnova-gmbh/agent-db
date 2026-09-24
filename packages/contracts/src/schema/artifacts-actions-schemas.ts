@@ -278,6 +278,7 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
           'failed',
           'unknown',
           'reconciliation_required',
+          'review_required',
           'cancelled',
           'compensating',
         ],
@@ -305,6 +306,24 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
       compensatesActionId: AGENTDB_ID,
     },
     ['actionId', 'lifecycle', 'version'],
+  ),
+  ActionReviewClaimRequest: strictRequestOptional({}),
+  ActionReviewClaimResource: responseObject(
+    {
+      tenantId: AGENTDB_ID,
+      actionId: AGENTDB_ID,
+      transitionVersion: VERSION_INT,
+      jobId: AGENTDB_ID,
+      deliveryGeneration: NON_NEGATIVE_INT,
+    },
+    ['tenantId', 'actionId', 'transitionVersion', 'jobId', 'deliveryGeneration'],
+  ),
+  ActionReviewDecisionRequest: strictRequest(
+    {
+      deliveryGeneration: NON_NEGATIVE_INT,
+      decision: { type: 'string', enum: ['approve', 'reject', 'ignore'] },
+    },
+    ['deliveryGeneration', 'decision'],
   ),
   RecoveryResource: responseObject(
     {

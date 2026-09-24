@@ -14,7 +14,7 @@ import { composePaths, composeQuery, composeReset, composeUp } from '../../scrip
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
-const port = process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55488;
+const port = process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55688;
 const CANARY = 'CANARY_scheduler_security_do_not_print';
 const env = {
   ...process.env,

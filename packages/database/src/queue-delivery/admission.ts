@@ -1,0 +1,68 @@
+import type { Pool } from 'pg';
+import type { ApiTransactionalQueuePort } from '@agentdb/application';
+import type { RequestIdentity } from '@agentdb/application';
+import { createCommandPort } from '../commands/dispatch.js';
+import { CommandError, queryOne } from '../sql.js';
+import { field, integer, withQueueTransaction, type QueueTransaction } from './transaction.js';
+
+interface AdmissionTarget extends Record<string, unknown> {
+  queueName: string;
+  dispatchId: string;
+  businessKey: string;
+  jobId: string | null;
+  retryLimit: number;
+  retryDelay: number;
+}
+
+export async function admitQueueWork(
+  pool: Pool,
+  queue: ApiTransactionalQueuePort,
+  identity: RequestIdentity,
+  command: 'queries.accept' | 'processing.admit',
+  input: Readonly<Record<string, unknown>>,
+  idempotencyKey: string,
+): Promise<unknown> {
+  if (identity.scope !== 'tenant' || !idempotencyKey) {
+    throw new CommandError('permission_denied', 'tenant admission');
+  }
+  return withQueueTransaction(pool, identity, (tx) =>
+    admitQueueWorkInTransaction(queue, tx, command, input, idempotencyKey),
+  );
+}
+
+export async function admitQueueWorkInTransaction(
+  queue: ApiTransactionalQueuePort,
+  { client, db }: QueueTransaction,
+  command: 'queries.accept' | 'processing.admit',
+  input: Readonly<Record<string, unknown>>,
+  idempotencyKey: string,
+): Promise<unknown> {
+  // This entry point is also used from an existing mailbox transaction.
+  await client.query('SELECT core.queue_require_recovery_active()');
+  const result = await createCommandPort(client).execute({
+    name: command,
+    input: { ...input, idempotencyKey },
+  });
+  if (!result || typeof result !== 'object') {
+    throw new CommandError('validation_failed', 'admission result');
+  }
+  const dispatchId = field(result as Record<string, unknown>, 'dispatchId');
+  const row = await queryOne<{ target: AdmissionTarget }>(
+    client,
+    'SELECT core.queue_admission_target($1::uuid) AS target',
+    [dispatchId],
+  );
+  if (!row) throw new CommandError('not_found', 'admission target');
+  const target = row.target;
+  const queueName = field(target, 'queueName');
+  if (target.jobId !== null) return result;
+  await queue.ensureQueue(queueName);
+  const jobId = await queue.send(
+    queueName,
+    { dispatchId, businessKey: field(target, 'businessKey') },
+    { retryLimit: integer(target, 'retryLimit'), retryDelay: integer(target, 'retryDelay') },
+    db,
+  );
+  await queryOne(client, 'SELECT core.queue_bind_job($1::uuid,$2::uuid)', [dispatchId, jobId]);
+  return result;
+}

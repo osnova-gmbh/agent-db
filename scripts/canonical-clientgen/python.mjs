@@ -56,6 +56,78 @@ function provenance(sourceDir) {
   };
 }
 
+function typeEmptyClaimResponses(sourceDir) {
+  const spec = JSON.parse(readFileSync(SHADOW_CLIENTGEN_PATHS.inputOpenApi, 'utf8'));
+  for (const [route, file, method, model] of [
+    ['/v1/worker/claims', 'pool_worker_api.py', 'claim_work', 'ClaimResource'],
+    [
+      '/v1/action-reviews/claims',
+      'client_api.py',
+      'claim_action_review',
+      'ActionReviewClaimResource',
+    ],
+    [
+      '/v1/mailbox-sources/{sourceId}/scan-claims',
+      'client_api.py',
+      'claim_mailbox_scan',
+      'MailboxScanClaim',
+    ],
+    [
+      '/v1/mailbox-sources/{sourceId}/attachment-claims',
+      'client_api.py',
+      'claim_mailbox_attachment',
+      'MailboxAttachmentClaim',
+    ],
+  ]) {
+    if (!spec.paths?.[route]?.post?.responses?.['204']) {
+      throw new Error(`${route} must declare its empty 204 response`);
+    }
+    const path = join(sourceDir, 'agentdb_client', 'api', file);
+    let source = readFileSync(path, 'utf8');
+    for (const [current, replacement] of [
+      [`) -> ${model}:\n        """${method}`, `) -> Optional[${model}]:\n        """${method}`],
+      [
+        `) -> ApiResponse[${model}]:\n        """${method}`,
+        `) -> ApiResponse[Optional[${model}]]:\n        """${method}`,
+      ],
+    ]) {
+      if (source.split(current).length !== 2) {
+        throw new Error(`unexpected generated ${method} signature`);
+      }
+      source = source.replace(current, replacement);
+    }
+    writeFileSync(path, source);
+  }
+  for (const file of ['claim_resource.py', 'queue_delivery_claim.py']) {
+    const path = join(sourceDir, 'agentdb_client', 'models', file);
+    const source = readFileSync(path, 'utf8');
+    const marker = '    token: Annotated[str, Field(min_length=64, strict=True, max_length=64)]';
+    if (source.split(marker).length !== 2) throw new Error(`unexpected ${file} token field`);
+    writeFileSync(path, `${source.replace(marker, `${marker} = Field(repr=False)`).trimEnd()}\n`);
+  }
+  for (const file of [
+    'action_review_claim_resource.py',
+    'action_review_decision_request.py',
+    'admit_mailbox_attachment_request.py',
+    'complete_mailbox_attachment_request.py',
+    'complete_mailbox_scan_request.py',
+    'mailbox_attachment_claim.py',
+    'mailbox_attachment_result.py',
+    'mailbox_attachment_target.py',
+    'mailbox_heartbeat_request.py',
+    'mailbox_heartbeat_result.py',
+    'mailbox_scan_claim.py',
+    'mailbox_scan_result.py',
+    'mailbox_source_resource.py',
+    'register_mailbox_source_request.py',
+  ]) {
+    const path = join(sourceDir, 'agentdb_client', 'models', file);
+    writeFileSync(path, `${readFileSync(path, 'utf8').trimEnd()}\n`);
+  }
+  const clientPath = join(sourceDir, 'agentdb_client', 'api', 'client_api.py');
+  writeFileSync(clientPath, readFileSync(clientPath, 'utf8').replace(/[ \t]+$/gm, ''));
+}
+
 export async function generateCanonicalPythonClient(options = {}) {
   const output = assertManagedOutput();
   const expectedSpec = sha256(SHADOW_CLIENTGEN_PATHS.inputOpenApi);
@@ -67,6 +139,7 @@ export async function generateCanonicalPythonClient(options = {}) {
   if (sha256(SHADOW_CLIENTGEN_PATHS.inputOpenApi) !== expectedSpec) {
     throw new Error('OpenAPI changed during generation; retry against the final contract');
   }
+  typeEmptyClaimResponses(generated.outputDir);
   const manifest = provenance(generated.outputDir);
   // This fixed, marker-checked directory contains generated files only.
   if (existsSync(output)) rmSync(output, { recursive: true });

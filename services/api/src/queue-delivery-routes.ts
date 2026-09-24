@@ -1,0 +1,100 @@
+import type { ApiQueueDeliveryPort } from '@agentdb/application';
+import {
+  parseAcceptQueryRequest,
+  parseAdmitProcessingIntakeRequest,
+  parseClaimWorkRequest,
+  parseCancelRunRequest,
+  parseCompleteAttemptRequest,
+  parseSettleProcessingAttemptRequest,
+  parseWorkerAttemptRequest,
+  type RequestIdentity,
+} from '@agentdb/contracts';
+import { HttpCommandError } from './errors.js';
+
+type Response = { status: number; body: unknown };
+
+export async function dispatchQueueDeliveryHttp(
+  method: string,
+  path: string,
+  identity: RequestIdentity,
+  idempotencyKey: string | undefined,
+  body: unknown,
+  port: ApiQueueDeliveryPort | undefined,
+): Promise<Response | undefined> {
+  if (method !== 'POST') return undefined;
+  const admission = path === '/v1/queries' || path === '/v1/processing-items/admit';
+  const claim = path === '/v1/worker/claims';
+  const cancellation = /^\/v1\/runs\/([0-9a-f-]{36})\/cancel$/.exec(path);
+  const attempt =
+    /^\/v1\/worker\/attempts\/([0-9a-f-]{36})\/(heartbeat|park|complete|fail|processing-outcome)$/.exec(
+      path,
+    );
+  if (!admission && !claim && !attempt && !cancellation) return undefined;
+  if (!port) throw new HttpCommandError('invalid_transition', 'queue delivery unavailable', 503);
+  if (!idempotencyKey) throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+  if (path === '/v1/queries') {
+    const parsed = parseAcceptQueryRequest(body);
+    return {
+      status: 202,
+      body: await port.admit(
+        identity,
+        'queries.accept',
+        {
+          installationId: parsed.installationId,
+          caseId: parsed.caseId,
+          taskId: parsed.taskId,
+          inputSha256: parsed.input?.sha256,
+          inputText: parsed.input?.text,
+          inputAttachments: parsed.inputAttachments,
+        },
+        idempotencyKey,
+      ),
+    };
+  }
+  if (path === '/v1/processing-items/admit') {
+    return {
+      status: 202,
+      body: await port.admit(
+        identity,
+        'processing.admit',
+        parseAdmitProcessingIntakeRequest(body),
+        idempotencyKey,
+      ),
+    };
+  }
+  if (claim) {
+    if (parseClaimWorkRequest(body).dispatchId) {
+      throw new HttpCommandError('validation_failed', 'worker cannot select a dispatch');
+    }
+    const result = await port.claim(identity, idempotencyKey);
+    return { status: result === undefined ? 204 : 201, body: result ?? null };
+  }
+  if (cancellation) {
+    const parsed = parseCancelRunRequest(body);
+    return {
+      status: 200,
+      body: await port.cancelRun(
+        identity,
+        cancellation[1]!,
+        parsed.expectedVersion,
+        idempotencyKey,
+      ),
+    };
+  }
+  const attemptId = attempt![1]!;
+  const verb = attempt![2]!;
+  const input =
+    verb === 'complete'
+      ? parseCompleteAttemptRequest(body)
+      : verb === 'processing-outcome'
+        ? parseSettleProcessingAttemptRequest(body)
+        : parseWorkerAttemptRequest(body);
+  const action =
+    verb === 'processing-outcome'
+      ? 'processing.outcome'
+      : (verb as 'heartbeat' | 'park' | 'complete' | 'fail');
+  return {
+    status: 200,
+    body: await port.mutate(identity, action, attemptId, { ...input }, idempotencyKey),
+  };
+}

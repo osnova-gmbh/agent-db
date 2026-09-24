@@ -28,16 +28,16 @@ describe('claim materialization concurrency (WS3-T02 postgres)', () => {
       'concurrency-input',
     );
     const dispatchId = String(query.body['dispatchId']);
-    await stack.publishPending();
     const before = await countAttempts(stack.ownerQuery);
     const [c1, c2] = await Promise.all([
-      stack.post('/v1/worker/claims', { dispatchId }, stack.worker('worker-1', 'ws3-cm-race-1')),
-      stack.post('/v1/worker/claims', { dispatchId }, stack.worker('worker-2', 'ws3-cm-race-2')),
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws3-cm-race-1')),
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-2', 'ws3-cm-race-2')),
     ]);
     const winner = c1.status === 201 ? c1 : c2;
     const loser = c1.status === 201 ? c2 : c1;
     expect(winner.status).toBe(201);
-    expect([404, 409]).toContain(loser.status);
+    expect(winner.body['dispatchId']).toBe(dispatchId);
+    expect(loser.status).toBe(204);
     expect(await countAttempts(stack.ownerQuery)).toBe(before + 1);
     parseClaimResourceSafe(winner.body);
   });

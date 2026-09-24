@@ -52,10 +52,9 @@ describe('query and wait cases, completion, and tenancy', () => {
       [query.body['runId']],
     );
     await stack.publishPending();
-    const claim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: dispatch.rows[0]?.['dispatch_id'] },
-      stack.worker('worker-1', 'm3-19-claim'),
+    const claim = await stack.withOnlyFixtureDispatch(
+      String(dispatch.rows[0]?.['dispatch_id']),
+      () => stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'm3-19-claim')),
     );
     const attemptToken = String(claim.body['token']);
     const exec = await stack.post(

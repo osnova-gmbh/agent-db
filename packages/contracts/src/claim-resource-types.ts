@@ -1,4 +1,5 @@
 import type { AgentDbId, IsoTimestamp } from './ids.js';
+import type { QueueDeliveryClaim } from './queue-delivery-contract.js';
 import type {
   API_VERSION,
   PRODUCT_VERSION,
@@ -184,6 +185,8 @@ export interface ClaimResource {
   attemptId: AgentDbId;
   generation: number;
   token: string;
+  /** Present for a claim backed by a fetched queue delivery. */
+  delivery?: QueueDeliveryClaim;
   leaseExpiresAt: IsoTimestamp;
   route: ClaimImmutableRoute;
   parentShape: ClaimParentShape;

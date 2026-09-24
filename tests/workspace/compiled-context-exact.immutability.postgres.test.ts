@@ -16,7 +16,7 @@ import {
 } from './compiled-context-exact.stack.ts';
 import { readSnapshot } from './compiled-context-exact.read.ts';
 
-const stackEnv = createCompiledContextExactEnv('imm', 55489);
+const stackEnv = createCompiledContextExactEnv('imm', 55789);
 
 describe('compiled context exact immutability and history', () => {
   beforeAll(async () => {

@@ -3,6 +3,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomUUID } from 'node:crypto';
 import type {
   ApiArtifactTransferPort,
+  ApiActionReviewPort,
+  ApiMailboxQueuePort,
+  ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
 } from '@agentdb/application';
@@ -28,6 +31,9 @@ import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
+import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
+import { dispatchActionReviewHttp } from './action-review-routes.js';
+import { dispatchMailboxQueueHttp } from './mailbox-queue-routes.js';
 import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
 import { handleArtifactUploadFinalize } from './artifact-finalize.js';
@@ -155,6 +161,9 @@ export function parseListQuery(url: URL): {
 
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
+  queueDelivery?: ApiQueueDeliveryPort;
+  actionReview?: ApiActionReviewPort;
+  mailboxQueue?: ApiMailboxQueuePort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -275,6 +284,62 @@ export function createAdminHttpServer(options: {
             ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
+      if (method === 'POST' && isFrozenDispatchPath(path)) {
+        await options.unitOfWork.run(identity, async (scope) => {
+          const status = (await scope.queries.execute({
+            name: 'recovery.status',
+            input: {},
+          })) as { dispatchFrozen?: boolean };
+          if (status.dispatchFrozen) {
+            throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
+          }
+        });
+      }
+      const queued = await dispatchQueueDeliveryHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.queueDelivery,
+      );
+      if (queued) {
+        if (queued.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, queued.status, queued.body);
+        return;
+      }
+      const reviewed = await dispatchActionReviewHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.actionReview,
+      );
+      if (reviewed) {
+        if (reviewed.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, reviewed.status, reviewed.body);
+        return;
+      }
+      const mailbox = await dispatchMailboxQueueHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.mailboxQueue,
+      );
+      if (mailbox) {
+        if (mailbox.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, mailbox.status, mailbox.body);
+        return;
+      }
       if (
         method === 'POST' &&
         workerUpload &&
@@ -342,7 +407,7 @@ export function createAdminHttpServer(options: {
         return;
       }
       const result = await options.unitOfWork.run(identity, async (scope) => {
-        if (isFrozenDispatchPath(path)) {
+        if (method === 'POST' && isFrozenDispatchPath(path)) {
           const status = (await scope.queries.execute({
             name: 'recovery.status',
             input: {},

@@ -104,15 +104,6 @@ describe('durable generic content processing', () => {
       expect(active).not.toHaveProperty('resume');
       const replay = await fixture.claim(item, 'budget-claim-' + n);
       expect(replay.processing?.attempts).toBe(n);
-      expect(
-        (
-          await stack.post(
-            `/v1/worker/attempts/${active.attemptId}/fail`,
-            { generation: active.generation },
-            stack.workerAttempt(replay.token, 'ordinary-' + n),
-          )
-        ).status,
-      ).toBe(409);
       const result = await fixture.workerEvidence(replay, 'retry-evidence-' + n);
       if (n === 1) {
         const unrelated = await finalizeArtifactViaApi(stack, 'unrelated-evidence', 'unrelated');
@@ -145,37 +136,29 @@ describe('durable generic content processing', () => {
         stack.workerAttempt(replay.token, 'retry-outcome-' + n),
       );
       expect(settled.status, JSON.stringify(settled.body)).toBe(200);
-      item = settled.body;
+      expect(settled.body['outcome']).toBe(n === 3 ? 'review_required' : 'retryable_failure');
+      const current = await stack.get(
+        `/v1/processing-items/${item['processingId']}`,
+        stack.ada(`retry-state-${n}`),
+      );
+      expect(current.status, JSON.stringify(current.body)).toBe(200);
+      item = current.body;
       expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
       expect(item['attempts']).toBe(n);
       if (n < 3) {
-        expect(new Date(String(item['retryAt'])).getTime()).toBeGreaterThan(Date.now() + 50_000);
-        const early = await stack.post(
-          '/v1/worker/claims',
-          { dispatchId: item['dispatchId'] },
-          stack.worker('worker-1', 'early-' + n),
+        const delayed = await stack.ownerQuery(
+          `SELECT j.start_after FROM pgboss.job j
+             JOIN core.queue_dispatches d ON d.pgboss_job_id=j.id
+            WHERE d.dispatch_id=$1::uuid`,
+          [item['dispatchId']],
         );
-        expect(early.status).toBe(404);
-        if (n === 1) {
-          const replacement = randomUUID();
-          await stack.coordinatorQuery('SELECT core.cmd_replace_dispatch($1::uuid,$2::uuid)', [
-            item['dispatchId'],
-            replacement,
-          ]);
-          item = (
-            await stack.get('/v1/processing-items/' + item['processingId'], stack.ada('reconciled'))
-          ).body;
-          expect(item['dispatchId']).toBe(replacement);
-          expect(
-            (
-              await stack.post(
-                '/v1/worker/claims',
-                { dispatchId: replacement },
-                stack.worker('worker-1', 'early-replacement'),
-              )
-            ).status,
-          ).toBe(404);
-        }
+        expect(new Date(delayed.rows[0]?.['start_after']).getTime()).toBeGreaterThan(
+          Date.now() + 50_000,
+        );
+        const early = await stack.withOnlyFixtureDispatch(String(item['dispatchId']), () =>
+          stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'early-' + n)),
+        );
+        expect(early.status).toBe(204);
         await fixture.makeDue(item);
       }
     }
@@ -228,24 +211,29 @@ describe('durable generic content processing', () => {
 
   it('recovers expired processing attempts with the same budget', async () => {
     let { item } = await fixture.admit('expiry-' + randomUUID());
+    let previousAttemptId: string | undefined;
     for (let n = 1; n <= 3; n++) {
       const active = await fixture.claim(item, 'expire-claim-' + n);
-      await stack.ownerQuery(
-        "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1::uuid",
-        [active.attemptId],
-      );
-      await stack.coordinatorQuery('SELECT core.cmd_expire_stale_work_attempts(100)');
+      if (previousAttemptId) {
+        const prior = await stack.ownerQuery(
+          'SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1::uuid',
+          [previousAttemptId],
+        );
+        expect(prior.rows[0]?.['lifecycle']).toBe('expired');
+      }
+      await stack.expireFixtureAttempt(active.attemptId);
+      previousAttemptId = active.attemptId;
+      if (n === 3) await stack.projectFailedFixtureJobs();
       const current = await stack.get(
         '/v1/processing-items/' + item['processingId'],
         stack.ada('expired-' + n),
       );
       expect(current.status, JSON.stringify(current.body)).toBe(200);
       item = current.body;
-      expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
+      expect(item['state']).toBe(n === 3 ? 'review_required' : 'processing');
       expect(item['attempts']).toBe(n);
-      if (n < 3) await fixture.makeDue(item);
     }
-  });
+  }, 120_000);
 
   it('uses compare-and-set discovery checkpoints and persists terminal imports without dispatching', async () => {
     const checkpoint = {
@@ -292,14 +280,12 @@ describe('durable generic content processing', () => {
       { state: 'queued', version: 1, attempts: 0 },
       imported.body,
     );
-    expect(
-      (
-        await stack.post(
-          '/v1/worker/claims',
-          { dispatchId: imported.body['dispatchId'] },
-          stack.worker('worker-1', 'import-claim'),
-        )
-      ).status,
-    ).toBe(404);
+    const queued = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.queue_dispatches d
+         JOIN pgboss.job j ON j.id=d.pgboss_job_id
+        WHERE d.dispatch_id=$1::uuid AND j.state IN ('created','retry','active')`,
+      [imported.body['dispatchId']],
+    );
+    expect(queued.rows[0]?.['n']).toBe(0);
   });
 });

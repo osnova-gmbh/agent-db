@@ -5,11 +5,15 @@ import {
 } from '@agentdb/artifact-store';
 import {
   createApiRequestUnitOfWork,
+  createApiQueueDelivery,
+  createApiActionReview,
+  createApiMailboxQueue,
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
   createProviderDispatchCredentialVerifier,
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
+import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
@@ -73,6 +77,14 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
   const env = runtimeEnvFromConfig(config, process.env, 'api');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
   const pools = createRuntimePools({ service: 'api', env });
+  const queueAdapters = createPgBossAdapters({
+    host: config.core.host,
+    port: config.core.port,
+    database: config.core.database,
+    user: config.api.queueRole,
+    password: env[config.api.queuePassword.envVar] ?? '',
+  });
+  const queue = queueAdapters.createTransactionalApiQueue();
   const directory = createPrincipalMembershipDirectory(pools.core as Pool);
   const workerPrincipalId =
     readEnv(env, 'AGENTDB_WORKER_PRINCIPAL_ID') ?? '44444444-4444-4444-4444-444444444444';
@@ -109,25 +121,24 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
   const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
   let apiServer: ReturnType<typeof createApi> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
-  const noopQueue = {
-    capability: 'api-queue' as const,
-    fetch: async () => undefined,
-    touch: async () => undefined,
-    complete: async () => undefined,
-    fail: async () => undefined,
-  };
   return {
     async start() {
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
+      await queue.start();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
       probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
       await probes.listen();
       apiServer = createApi({
-        unitOfWork: createApiRequestUnitOfWork(pools.core as Pool),
-        queue: noopQueue,
+        unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
+          fenceQueueAttempts: true,
+          queue,
+        }),
+        queueDelivery: createApiQueueDelivery(pools.queue as Pool, queue),
+        actionReview: createApiActionReview(pools.queue as Pool, queue),
+        mailboxQueue: createApiMailboxQueue(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),
         telemetry: telemetryRuntime.telemetry,
         auth,
@@ -158,6 +169,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
       await probes?.close().catch(() => undefined);
       await artifacts.close?.().catch(() => undefined);
       await pools.close().catch(() => undefined);
+      await queueAdapters.stop().catch(() => undefined);
       await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
     },
   };

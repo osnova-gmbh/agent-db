@@ -55,6 +55,9 @@ function buildOperation(operation) {
       default: errorResponse(),
     },
   };
+  if (operation.emptyStatus) {
+    item.responses[String(operation.emptyStatus)] = { description: 'No work available' };
+  }
   if (parameters.length > 0) item.parameters = parameters;
   if (operation.requestContentType === 'application/octet-stream') {
     item.requestBody = {

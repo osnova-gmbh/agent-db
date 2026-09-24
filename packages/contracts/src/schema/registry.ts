@@ -16,6 +16,7 @@ import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import { PROCESSING_SCHEMAS } from './processing-schemas.js';
 import { INTAKE_SCHEMAS } from './intake-schemas.js';
+import { MAILBOX_QUEUE_SCHEMAS } from './mailbox-queue-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
@@ -29,6 +30,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   CASES_SCHEMAS,
   INTAKE_SCHEMAS,
   PROCESSING_SCHEMAS,
+  MAILBOX_QUEUE_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,
   SIGNAL_TYPE_SCHEMAS,

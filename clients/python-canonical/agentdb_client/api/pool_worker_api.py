@@ -53,7 +53,7 @@ class PoolWorkerApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ClaimResource:
+    ) -> Optional[ClaimResource]:
         """claim_work
 
 
@@ -91,6 +91,7 @@ class PoolWorkerApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '201': "ClaimResource",
+            '204': None,
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -124,7 +125,7 @@ class PoolWorkerApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[ClaimResource]:
+    ) -> ApiResponse[Optional[ClaimResource]]:
         """claim_work
 
 
@@ -162,6 +163,7 @@ class PoolWorkerApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '201': "ClaimResource",
+            '204': None,
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -233,6 +235,7 @@ class PoolWorkerApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '201': "ClaimResource",
+            '204': None,
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",

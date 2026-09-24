@@ -120,7 +120,12 @@ describe('contract schema registry', () => {
     for (const [name, schema] of Object.entries(CONTRACT_SCHEMA_REGISTRY)) {
       expect(isEmptyObjectSchema(schema), `${name} is an empty object schema`).toBe(false);
       expect(schemaHasBounds(schema), `${name} lacks bounds`).toBe(true);
-      if (name.endsWith('Request') || name.endsWith('Input') || name === 'InputAttachment') {
+      if (
+        name.endsWith('Request') ||
+        name.endsWith('Input') ||
+        name === 'InputAttachment' ||
+        name === 'MailboxAttachmentTarget'
+      ) {
         expectStrictRequest(schema);
       } else if (
         name.startsWith('Event') &&

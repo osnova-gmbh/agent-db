@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareQueryInput, RESULT_SHA } from './artifact-finalize-required.helpers.ts';
 import {
@@ -8,7 +7,6 @@ import {
   PUBLIC_COORDINATOR_COMMANDS,
   PUBLIC_TENANT_COMMANDS,
   PUBLIC_WORKER_COMMANDS,
-  CANARY,
   completeFlow,
   coordinatorQuery,
   eventCountForType,
@@ -19,7 +17,6 @@ import {
   objectLinks,
   producerUsesLegacyAppend,
   queryCounts,
-  requestHash,
   roleCanExecuteFunction,
   runOnlyFlow,
   runPlusTaskFlow,
@@ -272,30 +269,35 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     120_000,
   );
 
-  it('emits task-only work.settled on fail without null subject', async () => {
+  it('emits task-only work.dead on final queue failure without null subject', async () => {
     const key = 'wep-task-fail';
     const ctx = await taskOnlyFlow(stack, key);
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
+    );
     const fail = await failAttempt(stack, ctx, `${key}-fail`);
     expect(fail.status).toBe(200);
-    const settledId = await latestEventId(
+    const deadId = await latestEventId(
       stack,
       stack.ids.tenantA,
-      'work.settled',
-      `payload ->> 'attemptId' = '${ctx.attemptId}' AND payload ->> 'settlementKind' = 'failed'`,
+      'work.dead',
+      `payload ->> 'attemptId' = '${ctx.attemptId}'`,
     );
-    expect(await eventPayload(stack, stack.ids.tenantA, settledId)).toMatchObject({
+    expect(await eventPayload(stack, stack.ids.tenantA, deadId)).toMatchObject({
       workItemId: ctx.workItemId,
       dispatchId: ctx.dispatchId,
       attemptId: ctx.attemptId,
-      settlementKind: 'failed',
-      executionId: ctx.executionId,
+      recoverability: 'requires_operator',
     });
-    const links = await objectLinks(stack, stack.ids.tenantA, settledId);
+    const links = await objectLinks(stack, stack.ids.tenantA, deadId);
     expect(links).toEqual(shapeLinks('task', { caseId: ctx.caseId, taskId: ctx.taskId }));
     expect(links.every((l) => l.objectId)).toBe(true);
     expect(
-      (await streamPositions(stack, stack.ids.tenantA, settledId)).map((s) => s.streamKey).sort(),
-    ).toEqual(settlementStreamKeys('task', ctx, ctx.executionId));
+      (await streamPositions(stack, stack.ids.tenantA, deadId)).map((s) => s.streamKey).sort(),
+    ).toEqual(shapeStreamKeys('task', ctx));
     expect(await eventCountForType(stack, stack.ids.tenantA, 'run.failed')).toBe(0);
   }, 60_000);
 
@@ -354,15 +356,21 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     );
   }, 60_000);
 
-  it('causes run.failed from work.settled on run-only fail with full parent shape', async () => {
+  it('causes run.failed from work.dead on final run-only failure', async () => {
     const key = 'wep-run-fail';
     const ctx = await runOnlyFlow(stack, key);
+    await stack.ownerQuery(
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
+    );
     await failAttempt(stack, ctx, `${key}-fail`);
-    const settledId = await latestEventId(
+    const deadId = await latestEventId(
       stack,
       stack.ids.tenantA,
-      'work.settled',
-      `payload ->> 'attemptId' = '${ctx.attemptId}' AND payload ->> 'settlementKind' = 'failed'`,
+      'work.dead',
+      `payload ->> 'attemptId' = '${ctx.attemptId}'`,
     );
     const failedId = await latestEventId(
       stack,
@@ -387,7 +395,7 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
       `SELECT causation_id::text FROM core.events WHERE event_id = $1::uuid`,
       [failedId],
     );
-    expect(causation).toBe(settledId);
+    expect(causation).toBe(deadId);
   }, 60_000);
 
   it('replays accept idempotently without advancing stream positions', async () => {
@@ -467,23 +475,18 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     expect(posAfter).toEqual(posBefore);
   }, 60_000);
 
-  it('attributes coordinator attempt expiry with stable source identity and tenant isolation', async () => {
+  it('attributes terminal queue expiry with stable source identity and tenant isolation', async () => {
     const key = 'wep-expire';
     const ctx = await runOnlyFlow(stack, key);
     await stack.ownerQuery(
-      `UPDATE core.work_attempts
-          SET lease_expires_at = now() - interval '5 minutes'
-        WHERE tenant_id = $1::uuid AND attempt_id = $2::uuid`,
-      [stack.ids.tenantA, ctx.attemptId],
+      `UPDATE pgboss.job j SET retry_limit=0
+         FROM core.work_attempts a
+        WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id`,
+      [ctx.attemptId],
     );
     const beforeTenantB = await queryCounts(stack, stack.ids.tenantB);
-    const expired = await coordinatorQuery(
-      stack,
-      `SELECT core.cmd_expire_stale_work_attempts($1) AS claimed`,
-      [5],
-    );
-    const claimed = expired.rows[0]?.['claimed'] as Array<{ attemptId: string }> | undefined;
-    expect(claimed?.some((row) => row.attemptId === ctx.attemptId)).toBe(true);
+    await stack.expireFixtureAttempt(ctx.attemptId);
+    await stack.projectFailedFixtureJobs();
     const eventId = await latestEventId(
       stack,
       stack.ids.tenantA,
@@ -495,7 +498,7 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
       attemptId: ctx.attemptId,
       dispatchId: ctx.dispatchId,
       generation: ctx.generation,
-      replacementDispatchId: expect.any(String),
+      exhausted: true,
     });
     const source = await sqlScalar<string>(
       stack,
@@ -517,30 +520,32 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     const accepted = await acceptRunQuery(stack, key);
     expect(accepted.status).toBe(202);
     await stack.publishPending();
-    const dispatchId = String(accepted.body['dispatchId']);
+    const claim = await stack.withOnlyFixtureDispatch(String(accepted.body['dispatchId']), () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', `${key}-claim`)),
+    );
+    expect(claim.status).toBe(201);
     const before = await queryCounts(stack, stack.ids.tenantA);
-    const attemptId = randomUUID();
+    const executionId = randomUUID();
     await expect(
       withWorkerRequest(
         stack,
         async (client) => {
-          await client.query(`SELECT core.cmd_claim_work($1::uuid, $2::uuid, $3, $4)`, [
-            attemptId,
-            dispatchId,
-            `${key}-claim`,
-            requestHash(`${key}-claim`),
+          await client.query(`SELECT core.cmd_start_execution($1::uuid, $2::uuid, $3::integer)`, [
+            executionId,
+            claim.body['attemptId'],
+            claim.body['generation'],
           ]);
         },
         { failpoint: 'after_attributed_event_insert' },
       ),
     ).rejects.toThrow();
     expect(await queryCounts(stack, stack.ids.tenantA)).toEqual(before);
-    const attempt = await sqlScalar<number>(
+    const execution = await sqlScalar<number>(
       stack,
-      `SELECT count(*)::int FROM core.work_attempts WHERE attempt_id = $1::uuid`,
-      [attemptId],
+      `SELECT count(*)::int FROM core.executions WHERE execution_id = $1::uuid`,
+      [executionId],
     );
-    expect(attempt).toBe(0);
+    expect(execution).toBe(0);
   }, 60_000);
 
   it('timer claim emits two distinct events on exact applicable streams', async () => {
@@ -614,6 +619,8 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
   }, 60_000);
 
   it('retains runtime execute grants on representative public commands', async () => {
+    expect(await roleCanExecuteFunction('agentdb_api', 'cmd_claim_work')).toBe(false);
+    expect(await roleCanExecuteFunction('agentdb_coordinator', 'cmd_claim_work')).toBe(false);
     for (const command of PUBLIC_WORKER_COMMANDS) {
       expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
       expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(true);
@@ -631,64 +638,15 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     const key = 'wep-deadlock';
     const accepted = await acceptRunQuery(stack, key);
     expect(accepted.status).toBe(202);
-    await stack.publishPending();
     const runId = String(accepted.body['runId']);
     const dispatchId = String(accepted.body['dispatchId']);
-    const clientA = new pg.Client({
-      host: '127.0.0.1',
-      port: 55478,
-      user: 'agentdb_api',
-      password: CANARY,
-      database: 'agentdb',
-    });
-    const clientB = new pg.Client({
-      host: '127.0.0.1',
-      port: 55478,
-      user: 'agentdb_api',
-      password: CANARY,
-      database: 'agentdb',
-    });
-    await clientA.connect();
-    await clientB.connect();
-    try {
-      const runCancel = async (client: pg.Client) => {
-        await client.query('BEGIN');
-        await client.query(
-          `SELECT core.begin_request($1, $2::uuid, $3::uuid, $4::uuid, $5::uuid, NULL)`,
-          ['tenant', stack.ids.tenantA, stack.ids.ada, randomUUID(), randomUUID()],
-        );
-        await client.query(`SELECT core.cmd_cancel_run($1::uuid, 1, $2, $3)`, [
-          runId,
-          `${key}-cancel`,
-          Buffer.from(`${key}-cancel`),
-        ]);
-        return client;
-      };
-      const runClaim = async (client: pg.Client) => {
-        await client.query('BEGIN');
-        await client.query(
-          `SELECT core.begin_request($1, NULL, $2::uuid, $3::uuid, $4::uuid, NULL)`,
-          ['worker', stack.ids.worker1, randomUUID(), randomUUID()],
-        );
-        await client.query(`SELECT core.cmd_claim_work($1::uuid, $2::uuid, $3, $4)`, [
-          randomUUID(),
-          dispatchId,
-          `${key}-claim2`,
-          Buffer.from(`${key}-claim2`),
-        ]);
-        return client;
-      };
-      const pendingA = runCancel(clientA);
-      const pendingB = runClaim(clientB);
-      const first = await Promise.race([pendingA, pendingB]);
-      await first.query('COMMIT');
-      const second = first === (await pendingA) ? await pendingB : await pendingA;
-      await second.query('COMMIT').catch(async () => {
-        await second.query('ROLLBACK');
-      });
-    } finally {
-      await clientA.end().catch(() => undefined);
-      await clientB.end().catch(() => undefined);
-    }
+    const [cancel, claim] = await Promise.all([
+      stack.post(`/v1/runs/${runId}/cancel`, { expectedVersion: 1 }, stack.ada(`${key}-cancel`)),
+      stack.withOnlyFixtureDispatch(dispatchId, () =>
+        stack.post('/v1/worker/claims', {}, stack.worker('worker-1', `${key}-claim2`)),
+      ),
+    ]);
+    expect([200, 409]).toContain(cancel.status);
+    expect([201, 204, 404, 409]).toContain(claim.status);
   }, 60_000);
 });

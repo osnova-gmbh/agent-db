@@ -22,6 +22,12 @@ export function createDatabaseAdapters(pool: Pool): DatabaseAdapterFactories {
 }
 
 export { createApiRequestUnitOfWork } from './unit-of-work.js';
+export { createApiQueueDelivery } from './queue-delivery/index.js';
+export { createCoordinatorActionQueue } from './action-queue.js';
+export { createCoordinatorTimerQueue } from './timer-queue.js';
+export { createQueueCutover, type CutoverInventory } from './commands/cutover/index.js';
+export { createApiActionReview } from './action-review.js';
+export { createApiMailboxQueue } from './mailbox-queue.js';
 export { beginRequest } from './commands/begin-request.js';
 export {
   createCommandPort,

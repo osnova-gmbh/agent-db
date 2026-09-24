@@ -12,12 +12,127 @@ export interface CoordinatorCommandPort {
   readonly capability: 'coordinator-command';
   execute(command: { name: string; input: unknown; fence: string }): Promise<unknown>;
 }
-export interface ApiQueuePort {
-  readonly capability: 'api-queue';
-  fetch(queue: string): Promise<unknown>;
-  touch(jobId: string): Promise<void>;
-  complete(jobId: string): Promise<void>;
-  fail(jobId: string): Promise<void>;
+export interface QueueSqlExecutor {
+  executeSql(sql: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+export interface FetchedQueueJob {
+  readonly id: string;
+  readonly retryCount: number;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+export interface ApiTransactionalQueuePort {
+  readonly capability: 'api-transactional-queue';
+  start(): Promise<void>;
+  ensureQueue(queue: string): Promise<void>;
+  send(
+    queue: string,
+    data: Readonly<Record<string, unknown>>,
+    policy: { retryLimit: number; retryDelay: number; startAfter?: string },
+    db: QueueSqlExecutor,
+  ): Promise<string>;
+  fetch(queue: string, db: QueueSqlExecutor): Promise<FetchedQueueJob | undefined>;
+  touch(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  complete(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  fail(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  cancel(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
+  schedule(
+    queue: string,
+    cron: string,
+    data: Readonly<Record<string, unknown>>,
+    key: string,
+    db: QueueSqlExecutor,
+  ): Promise<void>;
+}
+export interface ApiQueueDeliveryPort {
+  readonly capability: 'api-queue-delivery';
+  admit(
+    identity: RequestIdentity,
+    command: 'queries.accept' | 'processing.admit',
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
+  cancelRun(
+    identity: RequestIdentity,
+    runId: string,
+    expectedVersion: number,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  mutate(
+    identity: RequestIdentity,
+    action: 'heartbeat' | 'park' | 'complete' | 'fail' | 'processing.outcome',
+    attemptId: string,
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+}
+export interface ApiActionReviewPort {
+  readonly capability: 'api-action-review';
+  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
+  decide(
+    identity: RequestIdentity,
+    jobId: string,
+    deliveryGeneration: number,
+    decision: 'approve' | 'reject' | 'ignore',
+    idempotencyKey: string,
+  ): Promise<unknown>;
+}
+export interface ApiMailboxQueuePort {
+  readonly capability: 'api-mailbox-queue';
+  register(
+    identity: RequestIdentity,
+    input: {
+      source: string;
+      namespace: string;
+      checkpointKey: string;
+      scannerPrincipalId: string;
+    },
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  claim(
+    identity: RequestIdentity,
+    sourceId: string,
+    kind: 'scan' | 'attachment',
+    idempotencyKey: string,
+  ): Promise<unknown | undefined>;
+  heartbeat(
+    identity: RequestIdentity,
+    sourceId: string,
+    kind: 'scan' | 'attachment',
+    jobId: string,
+    deliveryGeneration: number,
+  ): Promise<unknown>;
+  completeScan(
+    identity: RequestIdentity,
+    sourceId: string,
+    input: {
+      jobId: string;
+      deliveryGeneration: number;
+      expectedVersion: number;
+      state: Readonly<Record<string, unknown>>;
+      attachments: readonly {
+        eventId: string;
+        messageId: string;
+        attachmentRef: string;
+      }[];
+    },
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  completeAttachment(
+    identity: RequestIdentity,
+    sourceId: string,
+    jobId: string,
+    deliveryGeneration: number,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  admitAttachment(
+    identity: RequestIdentity,
+    sourceId: string,
+    jobId: string,
+    deliveryGeneration: number,
+    admission: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
 }
 export interface CoordinatorQueuePort {
   readonly capability: 'coordinator-queue';
@@ -26,6 +141,42 @@ export interface CoordinatorQueuePort {
   schedule(queue: string, at: string): Promise<void>;
   redrive(jobId: string): Promise<void>;
   reconcile(): Promise<void>;
+}
+export interface CoordinatorActionClaim {
+  readonly tenantId: string;
+  readonly actionId: string;
+  readonly attemptId: string;
+  readonly generation: number;
+  readonly queueName: string;
+  readonly jobId: string;
+  readonly deliveryGeneration: number;
+  readonly provider: string;
+  readonly operation: string;
+  readonly credentialAccount: string;
+  readonly idempotencyKey: string;
+  readonly inputSha256: string;
+  readonly dispatchToken?: string;
+}
+export interface CoordinatorActionQueuePort {
+  readonly capability: 'coordinator-action-queue';
+  claim(kind: 'dispatch' | 'reconcile'): Promise<CoordinatorActionClaim | undefined>;
+  settle(
+    claim: CoordinatorActionClaim,
+    kind: 'dispatch' | 'reconcile',
+    result: string,
+  ): Promise<void>;
+}
+export interface CoordinatorTimerQueuePort {
+  readonly capability: 'coordinator-timer-queue';
+  /** Fetch and settle at most one due timer; return 1 only when it fired. */
+  releaseDue(): Promise<number>;
+}
+/** Queue delivery owns the cadence and acknowledgement of coordinator maintenance. */
+export interface CoordinatorMaintenanceQueuePort {
+  readonly capability: 'coordinator-maintenance-queue';
+  startOrphanCleanup(handler: () => Promise<void>): Promise<void>;
+  startFailedWorkProjection(handler: () => Promise<void>): Promise<void>;
+  stop(): Promise<void>;
 }
 export interface ApiArtifactTransferPort {
   readonly capability: 'api-artifact-transfer';

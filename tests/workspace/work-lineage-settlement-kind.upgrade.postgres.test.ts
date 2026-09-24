@@ -236,7 +236,7 @@ describe('work lineage populated upgrade (WS3-T04)', () => {
 });
 
 describe('work lineage upgrade rejects ambiguous settled rows', () => {
-  const rejectPort = 55491;
+  const rejectPort = 55691;
   const rejectEnv = {
     ...env,
     AGENTDB_COMPOSE_PROJECT: 'agentdb-ws3-work-lineage-upgrade-reject',

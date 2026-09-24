@@ -99,15 +99,46 @@
       "000111__worker_artifact_transfer",
       "000112__worker_binary_artifacts",
       "000113__durable_processing",
-      "000114__provider_dispatch_authority"
+      "000114__provider_dispatch_authority",
+      "000115__pgboss_delivery_admission",
+      "000116__pgboss_attempt_authority",
+      "000117__pgboss_legacy_scheduler_fence",
+      "000118__pgboss_publication_fence",
+      "000119__pgboss_run_cancellation",
+      "000120__queue_transaction_capture",
+      "000121__queue_business_identity",
+      "000122__claim_release_schema_head",
+      "000123__claim_release_readiness",
+      "000124__queued_action_intents",
+      "000125__fetched_action_authority",
+      "000126__exact_action_delivery",
+      "000127__provider_queue_guard",
+      "000128__queued_action_settlement",
+      "000129__action_queue_review_state",
+      "000130__action_review_resolution",
+      "000131__queue_cutover_readiness",
+      "000132__action_review_delivery",
+      "000133__action_review_cancellation",
+      "000134__action_review_origin_guard",
+      "000135__mailbox_queue_sources",
+      "000136__mailbox_queue_delivery",
+      "000137__mailbox_release_readiness",
+      "000138__mailbox_fenced_processing_admission",
+      "000139__fetched_timer_delivery",
+      "000140__cutover_attempt_budget",
+      "000141__retire_legacy_timer_claim",
+      "000142__queue_recovery_fence",
+      "000143__worker_queue_freeze_guards",
+      "000144__queue_terminal_projection",
+      "000145__provider_consume_freeze_guard"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000114__provider_dispatch_authority",
+    "schema": "000145__provider_consume_freeze_guard",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "282bdd36b6f8cd4d13f39752e9d64734a9d18f67e07b15f60150e1ef0b1f8868",
+    "openapi": "12364ee10033500a21c14f8f25c71663e03eaefced2cd50ef29733b1ec63c145",
     "sdk": "1/0.1.0"
   },
   "api": {
@@ -166,7 +197,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "2f1f9628da6c7e3609039e63c355d8008f9c50cd7465adbb81c2e0c5a04d4576",
-    "python": "b55a5c98284c801b06a42c503363370637df422db3ddb53075049f68d19c2a81"
+    "typescript": "4b7e288a47d65fe440cdafa612151dbb6c24d37af8ef7984e2d92c6c587dcedb",
+    "python": "2b2b4aeba1a9fb755e36bddaa71ad070ba52529cce8d6565689e43d98df1acab"
   }
 }

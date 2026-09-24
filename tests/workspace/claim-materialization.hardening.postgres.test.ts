@@ -150,11 +150,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       caseId,
       taskId,
     });
-    await stack.publishPending();
+    expect(query.status).toBe(202);
     const before = await countAttempts(stack.ownerQuery);
     const claim = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: query.body['dispatchId'] },
+      {},
       stack.worker('worker-1', 'ws3-hc-big-claim'),
     );
     expect(claim.status).toBe(400);
@@ -367,14 +367,20 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
        ) VALUES ($1::uuid, $2::uuid, $3::uuid, 'agentdb.work', $4, 1, 'published')`,
       [stack.ids.tenantB, tenantBDispatch, tenantBWork, `job:${tenantBDispatch}`],
     );
-    const before = await countAttempts(stack.ownerQuery);
+    await stack.admitFixtureDispatch(tenantBDispatch);
     const denied = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: tenantBDispatch },
+      {},
       stack.worker('worker-1', 'ws3-hc-pool-claim'),
     );
-    expect(denied.status).toBe(404);
-    expect(await countAttempts(stack.ownerQuery)).toBe(before);
+    // An untargeted poll can also encounter another tenant-A test job.
+    expect([201, 204, 400]).toContain(denied.status);
+    if (denied.status === 201) expect(denied.body['dispatchId']).not.toBe(tenantBDispatch);
+    const tenantBAttempts = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.work_attempts WHERE dispatch_id=$1::uuid`,
+      [tenantBDispatch],
+    );
+    expect(tenantBAttempts.rows[0]?.['n']).toBe(0);
   });
 
   it('does not grant runtime roles execute on claim helpers', async () => {
@@ -463,11 +469,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       caseId,
       taskId,
     });
-    await stack.publishPending();
+    expect(query.status).toBe(202);
     const before = await countAttempts(stack.ownerQuery);
     const claim = await stack.post(
       '/v1/worker/claims',
-      { dispatchId: query.body['dispatchId'] },
+      {},
       stack.worker('worker-1', 'ws3-hc-many-claim'),
     );
     expect(claim.status).toBe(400);
@@ -580,11 +586,11 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
         checkpointId,
       ],
     );
-    await stack.publishPending();
+    await stack.admitFixtureDispatch(dispatchId);
     const before = await countAttempts(stack.ownerQuery);
     const claim = await stack.post(
       '/v1/worker/claims',
-      { dispatchId },
+      {},
       stack.worker('worker-1', 'ws3-hc-resume-claim'),
     );
     expect(claim.status).toBe(400);

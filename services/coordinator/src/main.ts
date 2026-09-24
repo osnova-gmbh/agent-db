@@ -2,8 +2,11 @@ import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import type {
   CoordinatorArtifactRetentionPort,
+  CoordinatorActionQueuePort,
   CoordinatorCommandPort,
+  CoordinatorMaintenanceQueuePort,
   CoordinatorQueuePort,
+  CoordinatorTimerQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
 import {
@@ -31,7 +34,10 @@ export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUE
 
 export interface CoordinatorFactoryOptions {
   commands: CoordinatorCommandPort;
+  actionQueue?: CoordinatorActionQueuePort;
+  timerQueue?: CoordinatorTimerQueuePort;
   queue: CoordinatorQueuePort;
+  maintenance?: CoordinatorMaintenanceQueuePort;
   artifacts: CoordinatorArtifactRetentionPort;
   telemetry: TelemetryPort;
   providers?: ProviderRegistry;
@@ -60,13 +66,28 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
     kind: 'agentdb-coordinator',
     running: false,
     publishPending: () =>
-      publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
-    dispatchPending: () => dispatchPendingActions(options.commands, providers, options.telemetry),
-    reconcilePending: () => reconcilePendingActions(options.commands, providers, options.telemetry),
-    reconcileQueue: () => reconcileQueueDispatches(options.commands, options.queue),
+      options.maintenance
+        ? Promise.reject(new Error('legacy queue publication is disabled'))
+        : publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
+    dispatchPending: () =>
+      dispatchPendingActions(options.actionQueue, providers, options.telemetry),
+    reconcilePending: () =>
+      reconcilePendingActions(options.actionQueue, providers, options.telemetry),
+    reconcileQueue: () =>
+      options.maintenance
+        ? Promise.reject(new Error('legacy queue replacement is disabled'))
+        : reconcileQueueDispatches(options.commands, options.queue),
     rebuildProjection: (request) => runProjectionRebuild(options.commands, instanceId, request),
     runSchedulerFamily: (family) => scheduler?.runOnce(family) ?? Promise.resolve(0),
     async cleanupOrphans() {
+      if (
+        (await options.commands.execute({
+          name: 'coordinator.recovery.mode',
+          input: {},
+          fence: 'recovery',
+        })) === 'freeze'
+      )
+        return 0;
       const claimed = (await options.commands.execute({
         name: 'coordinator.artifacts.claim_orphans',
         input: { limit: 20 },
@@ -78,20 +99,47 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       return claimed.length;
     },
     async start() {
+      if (options.maintenance && !options.actionQueue) {
+        throw new Error('pg-boss action queue is required for production coordinator');
+      }
+      if (options.maintenance && !options.timerQueue) {
+        throw new Error('pg-boss timer queue is required for production coordinator');
+      }
       scheduler = createBoundedScheduler({
-        instanceId,
         commands: options.commands,
+        ...(options.actionQueue ? { actionQueue: options.actionQueue } : {}),
+        ...(options.timerQueue ? { timerQueue: options.timerQueue } : {}),
         queue: options.queue,
-        artifacts: options.artifacts,
         providers,
         telemetry: options.telemetry,
       });
       await scheduler.start();
+      try {
+        await options.maintenance?.startOrphanCleanup(async () => {
+          await coordinator.cleanupOrphans();
+        });
+        await options.maintenance?.startFailedWorkProjection(async () => {
+          await options.commands.execute({
+            name: 'coordinator.queue.project_failed',
+            input: { limit: 20 },
+            fence: 'queue',
+          });
+        });
+      } catch (error) {
+        await options.maintenance?.stop().catch(() => undefined);
+        await scheduler.stop();
+        scheduler = undefined;
+        throw error;
+      }
       coordinator.running = true;
     },
     async stop() {
       coordinator.running = false;
-      await scheduler?.stop();
+      try {
+        await options.maintenance?.stop();
+      } finally {
+        await scheduler?.stop();
+      }
       scheduler = undefined;
     },
   };

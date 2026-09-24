@@ -41,9 +41,12 @@ __all__ = [
     "AcceptQueryRequest",
     "AcceptQueryRequestInput",
     "ActionResource",
+    "ActionReviewClaimResource",
+    "ActionReviewDecisionRequest",
     "ActivateTenantRequest",
     "AddTaskDependencyRequest",
     "AdmitCaseIntakeTriageRequest",
+    "AdmitMailboxAttachmentRequest",
     "AdmitProcessingIntakeRequest",
     "AgentDbError",
     "AgentDbErrorDetailsValue",
@@ -96,6 +99,8 @@ __all__ = [
     "ClaimWorkRequest",
     "CompensateActionRequest",
     "CompleteAttemptRequest",
+    "CompleteMailboxAttachmentRequest",
+    "CompleteMailboxScanRequest",
     "ContextItemResource",
     "ContextManifestResource",
     "ContextManifestResourceItemsInner",
@@ -149,6 +154,14 @@ __all__ = [
     "LookupDiscoveryCheckpointRequest",
     "LookupProcessingItemRequest",
     "LookupWorkerActionRequest",
+    "MailboxAttachmentClaim",
+    "MailboxAttachmentResult",
+    "MailboxAttachmentTarget",
+    "MailboxHeartbeatRequest",
+    "MailboxHeartbeatResult",
+    "MailboxScanClaim",
+    "MailboxScanResult",
+    "MailboxSourceResource",
     "MembershipResource",
     "MutateParticipantRequest",
     "ParticipantResource",
@@ -169,6 +182,7 @@ __all__ = [
     "QuarantineCaseIntakeRequest",
     "QueryAccepted",
     "QueryAcceptedLinks",
+    "QueueDeliveryClaim",
     "QueueItemPage",
     "QueueItemResource",
     "QueueItemResourceStartedWork",
@@ -178,6 +192,7 @@ __all__ = [
     "RecordResolutionCandidateRequestOneOf1",
     "RecoveryResource",
     "RedriveWorkResult",
+    "RegisterMailboxSourceRequest",
     "RejectCaseIntakeRequest",
     "RequestAttentionRequest",
     "RequeueProcessingItemRequest",
@@ -236,9 +251,12 @@ from agentdb_client.models.accept_case_intake_request_artifact import AcceptCase
 from agentdb_client.models.accept_query_request import AcceptQueryRequest as AcceptQueryRequest
 from agentdb_client.models.accept_query_request_input import AcceptQueryRequestInput as AcceptQueryRequestInput
 from agentdb_client.models.action_resource import ActionResource as ActionResource
+from agentdb_client.models.action_review_claim_resource import ActionReviewClaimResource as ActionReviewClaimResource
+from agentdb_client.models.action_review_decision_request import ActionReviewDecisionRequest as ActionReviewDecisionRequest
 from agentdb_client.models.activate_tenant_request import ActivateTenantRequest as ActivateTenantRequest
 from agentdb_client.models.add_task_dependency_request import AddTaskDependencyRequest as AddTaskDependencyRequest
 from agentdb_client.models.admit_case_intake_triage_request import AdmitCaseIntakeTriageRequest as AdmitCaseIntakeTriageRequest
+from agentdb_client.models.admit_mailbox_attachment_request import AdmitMailboxAttachmentRequest as AdmitMailboxAttachmentRequest
 from agentdb_client.models.admit_processing_intake_request import AdmitProcessingIntakeRequest as AdmitProcessingIntakeRequest
 from agentdb_client.models.agent_db_error import AgentDbError as AgentDbError
 from agentdb_client.models.agent_db_error_details_value import AgentDbErrorDetailsValue as AgentDbErrorDetailsValue
@@ -291,6 +309,8 @@ from agentdb_client.models.claim_work_parents_one_of3 import ClaimWorkParentsOne
 from agentdb_client.models.claim_work_request import ClaimWorkRequest as ClaimWorkRequest
 from agentdb_client.models.compensate_action_request import CompensateActionRequest as CompensateActionRequest
 from agentdb_client.models.complete_attempt_request import CompleteAttemptRequest as CompleteAttemptRequest
+from agentdb_client.models.complete_mailbox_attachment_request import CompleteMailboxAttachmentRequest as CompleteMailboxAttachmentRequest
+from agentdb_client.models.complete_mailbox_scan_request import CompleteMailboxScanRequest as CompleteMailboxScanRequest
 from agentdb_client.models.context_item_resource import ContextItemResource as ContextItemResource
 from agentdb_client.models.context_manifest_resource import ContextManifestResource as ContextManifestResource
 from agentdb_client.models.context_manifest_resource_items_inner import ContextManifestResourceItemsInner as ContextManifestResourceItemsInner
@@ -344,6 +364,14 @@ from agentdb_client.models.lookup_case_intake_request import LookupCaseIntakeReq
 from agentdb_client.models.lookup_discovery_checkpoint_request import LookupDiscoveryCheckpointRequest as LookupDiscoveryCheckpointRequest
 from agentdb_client.models.lookup_processing_item_request import LookupProcessingItemRequest as LookupProcessingItemRequest
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest as LookupWorkerActionRequest
+from agentdb_client.models.mailbox_attachment_claim import MailboxAttachmentClaim as MailboxAttachmentClaim
+from agentdb_client.models.mailbox_attachment_result import MailboxAttachmentResult as MailboxAttachmentResult
+from agentdb_client.models.mailbox_attachment_target import MailboxAttachmentTarget as MailboxAttachmentTarget
+from agentdb_client.models.mailbox_heartbeat_request import MailboxHeartbeatRequest as MailboxHeartbeatRequest
+from agentdb_client.models.mailbox_heartbeat_result import MailboxHeartbeatResult as MailboxHeartbeatResult
+from agentdb_client.models.mailbox_scan_claim import MailboxScanClaim as MailboxScanClaim
+from agentdb_client.models.mailbox_scan_result import MailboxScanResult as MailboxScanResult
+from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest as MutateParticipantRequest
 from agentdb_client.models.participant_resource import ParticipantResource as ParticipantResource
@@ -364,6 +392,7 @@ from agentdb_client.models.put_discovery_checkpoint_request import PutDiscoveryC
 from agentdb_client.models.quarantine_case_intake_request import QuarantineCaseIntakeRequest as QuarantineCaseIntakeRequest
 from agentdb_client.models.query_accepted import QueryAccepted as QueryAccepted
 from agentdb_client.models.query_accepted_links import QueryAcceptedLinks as QueryAcceptedLinks
+from agentdb_client.models.queue_delivery_claim import QueueDeliveryClaim as QueueDeliveryClaim
 from agentdb_client.models.queue_item_page import QueueItemPage as QueueItemPage
 from agentdb_client.models.queue_item_resource import QueueItemResource as QueueItemResource
 from agentdb_client.models.queue_item_resource_started_work import QueueItemResourceStartedWork as QueueItemResourceStartedWork
@@ -373,6 +402,7 @@ from agentdb_client.models.record_resolution_candidate_request_one_of import Rec
 from agentdb_client.models.record_resolution_candidate_request_one_of1 import RecordResolutionCandidateRequestOneOf1 as RecordResolutionCandidateRequestOneOf1
 from agentdb_client.models.recovery_resource import RecoveryResource as RecoveryResource
 from agentdb_client.models.redrive_work_result import RedriveWorkResult as RedriveWorkResult
+from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest as RegisterMailboxSourceRequest
 from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeRequest as RejectCaseIntakeRequest
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
 from agentdb_client.models.requeue_processing_item_request import RequeueProcessingItemRequest as RequeueProcessingItemRequest

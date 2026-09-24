@@ -39,10 +39,8 @@ describe('waits, resume, and replacement', () => {
     );
     expect(work.rows[0]?.['parent_shape']).toBe('run_plus_task');
     await stack.publishPending();
-    const claim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: work.rows[0]?.['dispatch_id'] },
-      stack.worker('worker-1', 'm3-22-claim'),
+    const claim = await stack.withOnlyFixtureDispatch(String(work.rows[0]?.['dispatch_id']), () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'm3-22-claim')),
     );
     const attemptToken = String(claim.body['token']);
     const exec = await stack.post(
@@ -112,10 +110,8 @@ describe('waits, resume, and replacement', () => {
       stack.workerAttempt(attemptToken, 'm3-22-stale'),
     );
     expect(stale.status).toBe(409);
-    const next = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: resumed.body['dispatchId'] },
-      stack.worker('worker-2', 'm3-22-replace'),
+    const next = await stack.withOnlyFixtureDispatch(String(resumed.body['dispatchId']), () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-2', 'm3-22-replace')),
     );
     expect(next.status, JSON.stringify(next.body)).toBe(201);
     const nextToken = String(next.body['token']);

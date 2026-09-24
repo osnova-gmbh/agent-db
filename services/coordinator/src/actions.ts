@@ -1,40 +1,33 @@
-import type { CoordinatorCommandPort, TelemetryPort } from '@agentdb/application';
+import type {
+  CoordinatorActionClaim,
+  CoordinatorActionQueuePort,
+  TelemetryPort,
+} from '@agentdb/application';
 import type { ProviderDispatchRequest } from './provider.js';
 import type { ProviderRegistry } from './provider-registry.js';
 import { COORDINATOR_METRICS, recordCoordinatorMetric } from './telemetry.js';
 
-function asRows(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-}
-
-function requestFrom(row: Record<string, unknown>): ProviderDispatchRequest {
+function requestFrom(row: CoordinatorActionClaim): ProviderDispatchRequest {
   return {
-    ...(typeof row['attemptId'] === 'string' ? { attemptId: row['attemptId'] } : {}),
-    ...(typeof row['dispatchToken'] === 'string' ? { dispatchToken: row['dispatchToken'] } : {}),
-    provider: String(row['provider']),
-    operation: String(row['operation']),
-    credentialAccount: String(row['credentialAccount']),
-    idempotencyKey: String(row['idempotencyKey']),
-    inputSha256: String(row['inputSha256'] ?? ''),
+    attemptId: row.attemptId,
+    ...(row.dispatchToken ? { dispatchToken: row.dispatchToken } : {}),
+    provider: row.provider,
+    operation: row.operation,
+    credentialAccount: row.credentialAccount,
+    idempotencyKey: row.idempotencyKey,
+    inputSha256: row.inputSha256,
   };
 }
 
 export async function dispatchPendingActions(
-  commands: CoordinatorCommandPort,
+  queue: CoordinatorActionQueuePort | undefined,
   providers: ProviderRegistry,
   telemetry?: TelemetryPort,
 ): Promise<number> {
+  if (!queue) return 0;
   let processed = 0;
   for (let index = 0; index < 10; index += 1) {
-    const claimed = asRows(
-      await commands.execute({
-        name: 'coordinator.actions.claim',
-        // Authorities expire after five minutes; claim only when ready to call the provider.
-        input: { limit: 1 },
-        fence: 'dispatch',
-      }),
-    );
-    const row = claimed[0];
+    const row = await queue.claim('dispatch');
     if (!row) break;
     processed += 1;
     const request = requestFrom(row);
@@ -64,36 +57,20 @@ export async function dispatchPendingActions(
         });
       }
     }
-    await commands.execute({
-      name: 'coordinator.actions.record',
-      input: {
-        actionId: row['actionId'],
-        attemptId: row['attemptId'],
-        generation: row['generation'],
-        lifecycle,
-      },
-      fence: 'dispatch',
-    });
+    await queue.settle(row, 'dispatch', lifecycle);
   }
   return processed;
 }
 
 export async function reconcilePendingActions(
-  commands: CoordinatorCommandPort,
+  queue: CoordinatorActionQueuePort | undefined,
   providers: ProviderRegistry,
   telemetry?: TelemetryPort,
 ): Promise<number> {
+  if (!queue) return 0;
   let processed = 0;
   for (let index = 0; index < 10; index += 1) {
-    const claimed = asRows(
-      await commands.execute({
-        name: 'coordinator.actions.claim_reconcile',
-        // Authorities expire after five minutes; claim only when ready to call the provider.
-        input: { limit: 1 },
-        fence: 'reconcile',
-      }),
-    );
-    const row = claimed[0];
+    const row = await queue.claim('reconcile');
     if (!row) break;
     processed += 1;
     const request = requestFrom(row);
@@ -108,16 +85,7 @@ export async function reconcilePendingActions(
         outcome = 'unknown';
       }
     }
-    await commands.execute({
-      name: 'coordinator.actions.record_reconcile',
-      input: {
-        actionId: row['actionId'],
-        attemptId: row['attemptId'],
-        generation: row['generation'],
-        outcome,
-      },
-      fence: 'reconcile',
-    });
+    await queue.settle(row, 'reconcile', outcome);
     recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.actionReconciliation, {
       provider: request.provider,
       outcome,

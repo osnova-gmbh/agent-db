@@ -1,4 +1,6 @@
-import type { CoordinatorCommandPort } from '@agentdb/application';
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import type { ApiTransactionalQueuePort, CoordinatorCommandPort } from '@agentdb/application';
 import { claimOrphanArtifacts } from './artifacts.js';
 import {
   claimActionDispatch,
@@ -16,12 +18,58 @@ import { rebuildProjection, recordProjectionRebuildFailure } from './projection-
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
+import { bindNewQueueDispatches } from '../queue-delivery/bind-new.js';
+
+const DISPATCH_PRODUCERS = new Set([
+  'coordinator.timers.release',
+  'coordinator.attempts.expire',
+  'coordinator.actions.record',
+  'coordinator.actions.record_reconcile',
+  'coordinator.dispatches.replace',
+]);
+
+function transactionalProducerPort(
+  pool: Pool,
+  queue: ApiTransactionalQueuePort,
+  instanceId: string,
+): CoordinatorCommandPort {
+  return {
+    capability: 'coordinator-command',
+    async execute(command) {
+      if (!DISPATCH_PRODUCERS.has(command.name)) {
+        return createCoordinatorCommandPort(pool, { instanceId }).execute(command);
+      }
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT set_config($1,$2,true)', [
+          'agentdb.queue_transaction_nonce',
+          randomUUID(),
+        ]);
+        const result = await createCoordinatorCommandPort(client, { instanceId }).execute(command);
+        await bindNewQueueDispatches(client, queue, 'agentdb_queue_coordinator');
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  };
+}
 
 export function createCoordinatorCommandPort(
   client: SqlClient,
-  options?: { readonly instanceId?: string },
+  options?: { readonly instanceId?: string; readonly queue?: ApiTransactionalQueuePort },
 ): CoordinatorCommandPort {
   const instanceId = options?.instanceId ?? 'coordinator';
+  if (options?.queue) {
+    if (typeof (client as Pool).connect !== 'function')
+      throw new Error('coordinator pool required');
+    return transactionalProducerPort(client as Pool, options.queue, instanceId);
+  }
   return {
     capability: 'coordinator-command',
     async execute(command) {
@@ -163,6 +211,14 @@ export function createCoordinatorCommandPort(
       }
       if (command.name === 'coordinator.artifacts.claim_orphans') {
         return claimOrphanArtifacts(client, Number(input['limit'] ?? 20));
+      }
+      if (command.name === 'coordinator.queue.project_failed') {
+        const row = await queryOne<{ projected: unknown }>(
+          client,
+          'SELECT core.queue_project_failed_jobs($1::integer) AS projected',
+          [Number(input['limit'] ?? 20)],
+        );
+        return row?.projected ?? [];
       }
       if (command.name === 'coordinator.dispatches.list') {
         return listPendingDispatches(client);

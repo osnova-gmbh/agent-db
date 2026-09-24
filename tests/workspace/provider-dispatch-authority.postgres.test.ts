@@ -1,6 +1,8 @@
 import './existing-postgres.setup.ts';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
+import pg from 'pg';
+import type { CoordinatorActionClaim } from '../../packages/application/src/index.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
 import {
   startClaimMaterializationStack,
@@ -11,13 +13,7 @@ import {
 } from './claim-materialization.helpers.ts';
 const BASE = 'http://127.0.0.1:18174';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-type Dispatch = {
-  actionId: string;
-  attemptId: string;
-  generation: number;
-  dispatchToken: string;
-  inputSha256: string;
-};
+type Dispatch = CoordinatorActionClaim;
 describe('provider dispatch authority', () => {
   let stack: ClaimMaterializationStack;
   beforeAll(async () => {
@@ -64,8 +60,8 @@ describe('provider dispatch authority', () => {
     return { action: response.body, input, body };
   }
   async function claims() {
-    return (await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(30) AS result'))
-      .rows[0].result as Dispatch[];
+    const claim = await stack.actionQueue!.claim('dispatch');
+    return claim ? [claim] : [];
   }
   async function call(d: Dispatch, suffix: string, body?: unknown) {
     const r = await fetch(BASE + '/v1/provider-dispatches/' + d.attemptId + suffix, {
@@ -102,20 +98,110 @@ describe('provider dispatch authority', () => {
     return r.body;
   }
   async function record(d: Dispatch, lifecycle: string) {
+    await stack.actionQueue!.settle(d, 'dispatch', lifecycle);
     return (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_record_action_result($1,$2,$3,$4,NULL) AS result',
-        [d.actionId, d.attemptId, d.generation, lifecycle],
+      await stack.ownerQuery(
+        'SELECT core.action_json(a) AS result FROM core.actions a WHERE a.action_id=$1::uuid',
+        [d.actionId],
       )
     ).rows[0].result as Record<string, unknown>;
   }
+  it('serializes provider consumption with recovery freeze', async () => {
+    const prepared = await prepare('freeze-consume-authority');
+    const delivery = (await claims()).find((claim) => claim.actionId === prepared.action.actionId);
+    expect(delivery).toBeDefined();
+    const d = delivery!;
+    const connection = {
+      host: '127.0.0.1',
+      port: 55524,
+      user: 'agentdb_api',
+      password: 'CANARY_agentdb-provider-authority_do_not_print',
+      database: 'agentdb',
+    };
+    const consumer = new pg.Client(connection);
+    const freezer = new pg.Client(connection);
+    await consumer.connect();
+    await freezer.connect();
+    let consumerOpen = false;
+    try {
+      const alias = await stack.ownerQuery(
+        `SELECT has_function_privilege('agentdb_api',
+          'core.cmd_validate_provider_dispatch_before_freeze_guard(uuid,integer,text,text,boolean)',
+          'EXECUTE') AS allowed`,
+      );
+      expect(alias.rows[0]?.['allowed']).toBe(false);
+      await consumer.query('BEGIN');
+      consumerOpen = true;
+      const authority = await consumer.query(
+        'SELECT core.cmd_get_provider_dispatch($1::uuid,$2) AS result',
+        [d.attemptId, d.dispatchToken],
+      );
+      const identity = authority.rows[0]?.['result'] as Record<string, unknown>;
+      await consumer.query(
+        'SELECT core.begin_request($1,$2::uuid,$3::uuid,$4::uuid,$5::uuid,NULL)',
+        [
+          identity['requestScope'],
+          identity['requestScope'] === 'tenant' ? identity['tenantId'] : null,
+          identity['principalId'],
+          randomUUID(),
+          randomUUID(),
+        ],
+      );
+      const committed = await consumer.query(
+        'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,true) AS result',
+        [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+      );
+      expect(committed.rows[0]?.['result']).toMatchObject({ consumed: true });
+      await freezer.query("SET lock_timeout='250ms'");
+      await expect(freezer.query('SELECT core.enter_recovery_freeze()')).rejects.toMatchObject({
+        code: '55P03',
+      });
+      await consumer.query('COMMIT');
+      consumerOpen = false;
+      await freezer.query('SELECT core.enter_recovery_freeze()');
+      const frozen = await consume(d);
+      expect([403, 503]).toContain(frozen.status);
+      const direct = freezer.query(
+        'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,true)',
+        [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+      );
+      await expect(direct).rejects.toMatchObject({
+        message: 'permission_denied',
+        detail: 'recovery freeze',
+      });
+      await expect(
+        freezer.query(
+          'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,NULL::boolean)',
+          [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
+        ),
+      ).rejects.toMatchObject({
+        message: 'validation_failed',
+        detail: 'provider consume mode',
+      });
+      const events = await stack.ownerQuery(
+        `SELECT count(*)::integer AS n FROM core.events
+          WHERE type_key='action.dispatch_consumed' AND payload->>'attemptId'=$1`,
+        [d.attemptId],
+      );
+      expect(events.rows[0]?.['n']).toBe(1);
+    } finally {
+      if (consumerOpen) await consumer.query('ROLLBACK').catch(() => undefined);
+      await stack.ownerQuery(
+        "UPDATE core.recovery_state SET mode='active' WHERE state_key='singleton'",
+      );
+      await consumer.end();
+      await freezer.end();
+    }
+    expect((await consume(d)).body.consumed).toBe(false);
+  }, 120_000);
+
   it('requires approval, validates exact refs, and consumes only once across concurrent callers', async () => {
     const p = await prepare('approved-authority', 'approved-authority', 'approve_me');
     expect((await claims()).some((d) => d.actionId === p.action.actionId)).toBe(false);
     const approved = await stack.post(
       '/v1/actions/' + p.action.actionId + '/approve',
       { expectedVersion: p.action.version },
-      stack.ada('approval'),
+      stack.approver('approval'),
     );
     expect(approved.status).toBe(200);
     const d = (await claims()).find((x) => x.actionId === p.action.actionId)!;
@@ -193,7 +279,7 @@ describe('provider dispatch authority', () => {
     expect((await consume(d)).body.consumed).toBe(true);
     // No evidence: a provider success assertion must remain unknown.
     const unknown = await record(d, 'succeeded');
-    expect(unknown.lifecycle).toBe('unknown');
+    expect(unknown.lifecycle).toBe('reconciliation_required');
     expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
     expect(
       (
@@ -204,29 +290,21 @@ describe('provider dispatch authority', () => {
       ).rows[0].quarantined,
     ).toBe(true);
     const eligible = await prepare('eligible-after-blocked');
-    const limited = (
-      await stack.coordinatorQuery('SELECT core.cmd_claim_action_dispatch(1) AS result')
-    ).rows[0].result as Dispatch[];
+    const limited = await claims();
     expect(limited.map((x) => x.actionId)).toEqual([eligible.action.actionId]);
-    const requested = await stack.post(
-      '/v1/actions/' + d.actionId + '/request-reconciliation',
-      { expectedVersion: unknown.version },
-      stack.ada('reconcile-unknown'),
-    );
-    expect(requested.status).toBe(200);
-    const r = (
-      (await stack.coordinatorQuery('SELECT core.cmd_claim_action_reconcile(10) AS result')).rows[0]
-        .result as Dispatch[]
-    ).find((x) => x.actionId === d.actionId)!;
+    const r = await stack.actionQueue!.claim('reconcile');
+    expect(r?.actionId).toBe(d.actionId);
+    if (!r) throw new Error('reconciliation delivery was not fetched');
     expect((await consume(r)).status).toBe(403);
     await evidence(r, 'not_applied');
+    await stack.actionQueue!.settle(r, 'reconcile', 'not_applied');
     const unresolved = (
-      await stack.coordinatorQuery(
-        'SELECT core.cmd_record_action_reconciliation($1,$2,$3,$4) AS result',
-        [r.actionId, r.attemptId, r.generation, 'not_applied'],
+      await stack.ownerQuery(
+        'SELECT core.action_json(a) AS result FROM core.actions a WHERE a.action_id=$1::uuid',
+        [r.actionId],
       )
     ).rows[0].result;
-    expect(unresolved.lifecycle).toBe('unknown');
+    expect(unresolved.lifecycle).toBe('reconciliation_required');
     expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
   }, 60000);
   it('binds worker lookup and evidence reads to the active work identity', async () => {
@@ -330,10 +408,7 @@ describe('provider dispatch authority', () => {
         )
       ).status,
     ).toBe(404);
-    await stack.ownerQuery(
-      "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE attempt_id=$1",
-      [c.attemptId],
-    );
+    await stack.expireFixtureAttempt(c.attemptId);
     expect([401, 409]).toContain(
       (
         await stack.get(

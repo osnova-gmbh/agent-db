@@ -6,6 +6,7 @@ import {
   PRODUCER_FUNCTIONS,
   PUBLIC_COORDINATOR_COMMANDS,
   PUBLIC_TENANT_COMMANDS,
+  RETIRED_COORDINATOR_ACTION_COMMANDS,
   allocateUpload,
   eventPayload,
   finalizeUpload,
@@ -349,10 +350,26 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
         expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
       }
     }
+    for (const command of RETIRED_COORDINATOR_ACTION_COMMANDS) {
+      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(false);
+    }
+    expect(stack.actionQueue).toBeDefined();
   }, 60_000);
 
-  it('allows tenant action prepare during freeze while blocking public append and dispatch', async () => {
+  it('rejects action admission during freeze while blocking public append and dispatch', async () => {
     const tenantId = stack.ids.tenantA;
+    const existing = await stack.post(
+      '/v1/actions',
+      {
+        provider: 'test',
+        credentialAccount: 'cep-acct',
+        operation: 'succeed',
+        idempotencyKey: 'cep-freeze-existing',
+        inputSha256: sha256Hex('cep-freeze-existing'),
+      },
+      stack.ada('cep-freeze-existing'),
+    );
+    expect(existing.status).toBe(201);
     await stack.ownerQuery(`SELECT core.enter_recovery_freeze()`);
     try {
       const prepared = await stack.post(
@@ -366,8 +383,13 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
         },
         stack.ada('cep-freeze-prepare'),
       );
-      expect(prepared.status).toBe(201);
-      expect(prepared.body['lifecycle']).toBe('prepared');
+      expect(prepared.status).toBe(503);
+      const denied = await stack.ownerQuery(
+        `SELECT count(*)::integer AS n FROM core.actions
+         WHERE tenant_id=$1::uuid AND idempotency_key='cep-freeze-prepare'`,
+        [tenantId],
+      );
+      expect(denied.rows[0]?.['n']).toBe(0);
 
       await expect(
         withTenantRequest(stack, async (client) => {
@@ -384,7 +406,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
                'internal', 1, 1, 1,
                NULL, 'cep-freeze-public-append', NULL, NULL, NULL
              )`,
-            [tenantId, randomUUID(), prepared.body['actionId'], audit.rows[0]?.['id']],
+            [tenantId, randomUUID(), existing.body['actionId'], audit.rows[0]?.['id']],
           );
         }),
       ).rejects.toThrow(/permission_denied|recovery freeze/i);
@@ -437,7 +459,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000114__provider_dispatch_authority',
+      schemaSurface: '000145__provider_consume_freeze_guard',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.0',
       claimPayloadVersion: 1,
@@ -467,12 +489,16 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(approval.status).toBe(201);
     expect(approval.body['lifecycle']).toBe('awaiting_approval');
     const approvalId = String(approval.body['actionId']);
-    await withTenantRequest(stack, async (client) => {
-      await client.query(
-        `SELECT core.cmd_transition_action($1::uuid, $2::bigint, 'approved', $3, $4)`,
-        [approvalId, approval.body['version'], 'cep-approve-tr', requestHash('cep-approve-tr')],
-      );
-    });
+    await withTenantRequest(
+      stack,
+      async (client) => {
+        await client.query(
+          `SELECT core.cmd_transition_action($1::uuid, $2::bigint, 'approved', $3, $4)`,
+          [approvalId, approval.body['version'], 'cep-approve-tr', requestHash('cep-approve-tr')],
+        );
+      },
+      { principalId: stack.ids.approver },
+    );
     const approvedEventId = await latestEventId(
       stack,
       tenantId,
@@ -527,8 +553,18 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       },
       stack.ada('cep-comp-prep'),
     );
-    await stack.dispatchPending();
     const compSourceId = String(succeeded.body['actionId']);
+    let compLifecycle = '';
+    for (let index = 0; index < 10; index += 1) {
+      await stack.dispatchPending();
+      const current = await stack.get(
+        `/v1/actions/${compSourceId}`,
+        stack.ada(`cep-comp-state-${index}`),
+      );
+      compLifecycle = String(current.body['lifecycle'] ?? '');
+      if (compLifecycle === 'succeeded') break;
+    }
+    expect(compLifecycle).toBe('succeeded');
     const compVersion = Number(
       (await stack.get(`/v1/actions/${compSourceId}`, stack.ada('cep-comp-get'))).body['version'],
     );
@@ -565,44 +601,24 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       ]),
     );
 
+    await stack.dispatchPending();
+
     const ctx = await runPlusTaskFlow(stack, 'cep-result');
     const resultActionKey = 'cep-result-op';
-    const resultActionId = randomUUID();
-    await withTenantRequest(stack, async (client) => {
-      await client.query(
-        `SELECT core.cmd_prepare_action(
-           $1::uuid, 'test', 'cep-result', 'succeed', $2, $3,
-           NULL, $4::uuid, NULL, NULL, 'cep-result-prep', $5
-         )`,
-        [
-          resultActionId,
-          resultActionKey,
-          sha256Hex('cep-result-input'),
-          ctx.executionId,
-          requestHash('cep-result-prep'),
-        ],
-      );
-    });
-    await stack.ownerQuery(`SELECT core.cmd_claim_action_dispatch(50)`);
-    const attemptRow = await stack.ownerQuery(
-      `SELECT current_attempt_id::text AS attempt_id FROM core.actions
-        WHERE tenant_id = $1::uuid AND action_id = $2::uuid AND lifecycle = 'dispatching'`,
-      [tenantId, resultActionId],
-    );
-    const attemptId = String(attemptRow.rows[0]?.['attempt_id']);
-    const generation = Number(
-      (
-        await stack.ownerQuery(
-          `SELECT generation::int AS n FROM core.action_attempts
-            WHERE tenant_id = $1::uuid AND attempt_id = $2::uuid`,
-          [tenantId, attemptId],
-        )
-      ).rows[0]?.['n'],
-    );
-    await stack.ownerQuery(
-      `SELECT core.cmd_record_action_result($1::uuid, $2::uuid, $3::int, 'succeeded', 'applied')`,
-      [resultActionId, attemptId, generation],
-    );
+    const resultAction = (await stack.tenantCommand(stack.ids.ada, tenantId, 'actions.prepare', {
+      provider: 'test',
+      credentialAccount: 'cep-result',
+      operation: 'succeed',
+      actionKey: resultActionKey,
+      inputSha256: sha256Hex('cep-result-input'),
+      executionId: ctx.executionId,
+    })) as Record<string, unknown>;
+    const resultActionId = String(resultAction['actionId']);
+    const resultClaim = await stack.actionQueue!.claim('dispatch');
+    expect(resultClaim?.actionId).toBe(resultActionId);
+    await stack.actionQueue!.settle(resultClaim!, 'dispatch', 'succeeded');
+    const attemptId = resultClaim!.attemptId;
+    const generation = resultClaim!.generation;
     const resultEventId = await latestEventId(
       stack,
       tenantId,
@@ -652,16 +668,13 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     );
     await stack.dispatchPending();
     const reconcileActionId = String(reconcilePrep.body['actionId']);
-    const unknown = await stack.get(
+    const reconciliation = await stack.get(
       `/v1/actions/${reconcileActionId}`,
       stack.ada('cep-reconcile-get'),
     );
-    expect(unknown.body['lifecycle']).toBe('unknown');
-    await stack.post(
-      `/v1/actions/${reconcileActionId}/request-reconciliation`,
-      { expectedVersion: unknown.body['version'] },
-      stack.ada('cep-reconcile-req'),
-    );
+    // The fetched provider delivery now enters reconciliation directly on an
+    // uncertain result; the old explicit transition from `unknown` is obsolete.
+    expect(reconciliation.body['lifecycle']).toBe('reconciliation_required');
     stack.provider.nextStatus.set('charge:cep-reconcile', 'not_applied');
     await stack.reconcilePending();
     const reconcileEventId = await latestEventId(

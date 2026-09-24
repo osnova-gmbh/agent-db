@@ -4,7 +4,11 @@ import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
 } from '@agentdb/artifact-store';
-import { createCoordinatorCommandPort } from '@agentdb/database';
+import {
+  createCoordinatorActionQueue,
+  createCoordinatorCommandPort,
+  createCoordinatorTimerQueue,
+} from '@agentdb/database';
 import {
   createCoordinator,
   createFakeProviderAdapter,
@@ -15,6 +19,7 @@ import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode } from './recovery-startup.js';
+import { requireQueueCutoverReadiness } from './queue-cutover-readiness.js';
 import {
   buildServiceTelemetry,
   startServiceTelemetry,
@@ -47,6 +52,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
     user: config.coordinator.queueRole,
     password: env[config.coordinator.queuePassword.envVar] ?? '',
   });
+  const transactionalQueue = queue.createTransactionalApiQueue();
   const providers = createProviderRegistry();
   if (config.mode === 'test') {
     providers.register('test', createFakeProviderAdapter());
@@ -58,6 +64,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
+      await requireQueueCutoverReadiness(pools.core as Pool, config.mode);
       const storeReady = await objectStoreProbe.check();
       if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
       probes = createProbeServer({
@@ -68,6 +75,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await probes.listen();
       const commands = createCoordinatorCommandPort(pools.core as Pool, {
         instanceId: `coordinator-${process.pid}`,
+        queue: transactionalQueue,
       });
       await configureActionProviders(
         commands,
@@ -77,7 +85,10 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       );
       coordinator = createCoordinator({
         commands,
+        actionQueue: createCoordinatorActionQueue(pools.core as Pool, transactionalQueue),
+        timerQueue: createCoordinatorTimerQueue(pools.core as Pool, transactionalQueue),
         queue: queue.createCoordinatorQueue(),
+        maintenance: queue.createCoordinatorMaintenanceQueue(),
         artifacts: artifacts.createCoordinatorRetention(),
         telemetry: telemetryRuntime.telemetry,
         providers,

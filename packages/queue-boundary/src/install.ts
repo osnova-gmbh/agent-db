@@ -16,6 +16,12 @@ export function queueOwnershipAndGrantStatements(): string[] {
     'REVOKE ALL ON SCHEMA pgboss FROM PUBLIC;',
     'GRANT USAGE ON SCHEMA pgboss TO agentdb_queue_api;',
     'GRANT USAGE ON SCHEMA pgboss TO agentdb_queue_coordinator;',
+    'GRANT USAGE ON SCHEMA pgboss TO agentdb_owner;',
+    'GRANT SELECT, UPDATE ON pgboss.job TO agentdb_owner;',
+    // Core role may temporarily SET ROLE to its queue peer within one transaction.
+    // INHERIT FALSE keeps ordinary core statements unable to access pg-boss.
+    'GRANT agentdb_queue_api TO agentdb_api WITH INHERIT FALSE, SET TRUE;',
+    'GRANT agentdb_queue_coordinator TO agentdb_coordinator WITH INHERIT FALSE, SET TRUE;',
     'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO agentdb_queue_api;',
     'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO agentdb_queue_coordinator;',
     'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pgboss TO agentdb_queue_api;',

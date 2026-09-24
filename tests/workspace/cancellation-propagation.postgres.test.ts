@@ -14,7 +14,7 @@ describe('case cancellation propagation (WS3-T09 postgres)', () => {
   beforeAll(async () => {
     stack = await startWorkLineageStack({
       project: 'agentdb-ws3-cancel-propagation',
-      port: 55504,
+      port: 55604,
       adminPort: 18144,
     });
   }, 240_000);

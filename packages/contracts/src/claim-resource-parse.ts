@@ -16,6 +16,7 @@ import {
   type ClaimWorkParents,
 } from './claim-resource-types.js';
 import { parseClaimContextDelivery } from './claim-resource-parse-context.js';
+import { QUEUE_DELIVERY_CONTRACT_VERSION } from './queue-delivery-contract.js';
 import {
   parseClaimArtifactCommitment,
   parseClaimDeliverableContent,
@@ -183,6 +184,37 @@ function requireToken(record: Record<string, unknown>): string {
   return token;
 }
 
+function parseDelivery(value: unknown, attemptId: string, token: string) {
+  const record = asRecord(value);
+  assertExactKeys(record, [
+    'contractVersion',
+    'jobId',
+    'deliveryGeneration',
+    'businessKey',
+    'attemptId',
+    'token',
+  ]);
+  if (record['contractVersion'] !== QUEUE_DELIVERY_CONTRACT_VERSION) {
+    throw new Error('validation_failed');
+  }
+  const deliveryGeneration = record['deliveryGeneration'];
+  if (!Number.isInteger(deliveryGeneration) || (deliveryGeneration as number) < 0) {
+    throw new Error('validation_failed');
+  }
+  const delivery = {
+    contractVersion: QUEUE_DELIVERY_CONTRACT_VERSION,
+    jobId: requireUuid(record, 'jobId'),
+    deliveryGeneration: deliveryGeneration as number,
+    businessKey: requireString(record, 'businessKey', 512),
+    attemptId: requireUuid(record, 'attemptId'),
+    token: requireToken(record),
+  };
+  if (delivery.attemptId !== attemptId || delivery.token !== token) {
+    throw new Error('validation_failed');
+  }
+  return delivery;
+}
+
 export function parseClaimResource(value: unknown): ClaimResource {
   const record = asRecord(value);
   rejectQueuePayloadFields(record);
@@ -213,6 +245,10 @@ export function parseClaimResource(value: unknown): ClaimResource {
     context: parseClaimContextDelivery(record['context']),
     release: parseReleaseCompatibility(record['release']),
   };
+
+  if (record['delivery'] !== undefined) {
+    claim.delivery = parseDelivery(record['delivery'], claim.attemptId, claim.token);
+  }
 
   if (parentShape === 'task') {
     if ('runId' in record) throw new Error('validation_failed');

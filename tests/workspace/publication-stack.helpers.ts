@@ -84,7 +84,10 @@ export async function httpJson(
     headers: { 'content-type': 'application/json', ...headers },
     body: method === 'GET' ? undefined : JSON.stringify(body),
   });
-  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  return {
+    status: response.status,
+    body: response.status === 204 ? {} : ((await response.json()) as Record<string, unknown>),
+  };
 }
 
 export async function httpPutContent(

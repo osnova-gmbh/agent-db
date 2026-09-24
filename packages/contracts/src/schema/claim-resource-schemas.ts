@@ -6,6 +6,7 @@ import {
   SDK_SURFACE,
 } from '../catalog.js';
 import { CLAIM_RESOURCE_CONTRACT_VERSION, CLAIM_RESOURCE_LIMITS } from '../claim-resource-types.js';
+import { QUEUE_DELIVERY_CONTRACT_VERSION } from '../queue-delivery-contract.js';
 import { RFC3339_UTC_TIMESTAMP } from './event-schemas.js';
 import { ifThen } from './conditional-schema.js';
 import { AGENTDB_ID, POSITIVE_INT } from './primitives.js';
@@ -43,6 +44,18 @@ const CLAIM_PARENT_SHAPE = {
   enum: ['run', 'task', 'run_plus_task'],
 } as const;
 
+export const QUEUE_DELIVERY_CLAIM: JsonSchema = responseObject(
+  {
+    contractVersion: { type: 'string', const: QUEUE_DELIVERY_CONTRACT_VERSION },
+    jobId: AGENTDB_ID,
+    deliveryGeneration: { type: 'integer', minimum: 0 },
+    businessKey: { type: 'string', minLength: 1, maxLength: 512 },
+    attemptId: AGENTDB_ID,
+    token: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' },
+  },
+  ['contractVersion', 'jobId', 'deliveryGeneration', 'businessKey', 'attemptId', 'token'],
+);
+
 export const CLAIM_RELEASE_COMPATIBILITY: JsonSchema = {
   type: 'object',
   additionalProperties: false,
@@ -65,6 +78,7 @@ export const CLAIM_RELEASE_COMPATIBILITY: JsonSchema = {
 };
 
 export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
+  QueueDeliveryClaim: QUEUE_DELIVERY_CLAIM,
   ClaimArtifactCommitment: CLAIM_ARTIFACT_COMMITMENT,
   ClaimAuthorizedFetchRef: CLAIM_AUTHORIZED_FETCH_REF,
   ClaimDeliverableContent: CLAIM_DELIVERABLE_CONTENT,
@@ -91,6 +105,7 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
         attemptId: AGENTDB_ID,
         generation: POSITIVE_INT,
         token: { type: 'string', minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' },
+        delivery: { $ref: '#/components/schemas/QueueDeliveryClaim' },
         leaseExpiresAt: RFC3339_UTC_TIMESTAMP,
         route: { $ref: '#/components/schemas/ClaimImmutableRoute' },
         parentShape: CLAIM_PARENT_SHAPE,

@@ -93,16 +93,14 @@ describe('park settlement, work exhaustion, and queue projection', () => {
   }
 
   async function expireCurrentAttempt(work: ClaimedWork) {
-    await stack.ownerQuery(
-      `UPDATE core.work_attempts
-          SET lease_expires_at = clock_timestamp() - interval '1 minute'
-        WHERE attempt_id = $1::uuid`,
+    await stack.expireFixtureAttempt(work.attemptId);
+    const job = await stack.ownerQuery(
+      `SELECT j.state,j.retry_count,j.retry_limit FROM pgboss.job j
+         JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+        WHERE a.attempt_id=$1::uuid`,
       [work.attemptId],
     );
-    const expired = await stack.coordinatorQuery(
-      `SELECT core.cmd_expire_stale_work_attempts(5) AS expired`,
-    );
-    return (expired.rows[0]?.['expired'] as Array<Record<string, unknown>>) ?? [];
+    return job.rows[0] as { state: string; retry_count: number; retry_limit: number };
   }
 
   it('rejects park without a current v2 checkpoint and releases every lease after a valid park', async () => {
@@ -257,27 +255,32 @@ describe('park settlement, work exhaustion, and queue projection', () => {
     expect(attributed.rows[0]).toMatchObject({ events: 2, links: 4 });
   }, 120_000);
 
-  it('marks work dead after five expirations and requires authorized redrive', async () => {
+  it('marks work dead after three queue-owned attempts and requires authorized redrive', async () => {
     const work = await createClaimedWork('exhaust-dead');
+    const budget = await stack.ownerQuery(
+      `SELECT j.retry_count,j.retry_limit FROM pgboss.job j
+         JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+        WHERE a.attempt_id=$1::uuid`,
+      [work.attemptId],
+    );
+    expect(budget.rows[0]).toMatchObject({ retry_count: 0, retry_limit: 2 });
     let current = work;
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 3; index += 1) {
       const expired = await expireCurrentAttempt(current);
-      expect(expired).toEqual(
-        expect.arrayContaining([expect.objectContaining({ attemptId: current.attemptId })]),
-      );
-      if (index < 4) {
-        const replacement = expired.find((row) => row['attemptId'] === current.attemptId);
-        expect(replacement?.['replacementDispatchId']).toBeTruthy();
-        expect((await readWork(current.workItemId))['lifecycle']).toBe('queued');
-        const next = await claimDispatch(
-          stack,
-          String(replacement!['replacementDispatchId']),
-          `exhaust-reclaim-${index}`,
-        );
+      expect(expired.state).toBe(index < 2 ? 'retry' : 'failed');
+      // pg-boss increments retry_count when the retry is fetched, not when
+      // supervision first moves the expired delivery into retry state.
+      expect(expired.retry_count).toBe(index < 2 ? index : expired.retry_limit);
+      if (index < 2) {
+        const next = await claimDispatch(stack, current.dispatchId, `exhaust-reclaim-${index}`);
         expect(next.status).toBe(201);
+        const previous = await stack.ownerQuery(
+          'SELECT lifecycle FROM core.work_attempts WHERE attempt_id=$1::uuid',
+          [current.attemptId],
+        );
+        expect(previous.rows[0]?.['lifecycle']).toBe('expired');
         current = {
           ...current,
-          dispatchId: String(replacement!['replacementDispatchId']),
           attemptId: String(next.body['attemptId']),
           generation: Number(next.body['generation']),
           token: String(next.body['token']),
@@ -285,9 +288,11 @@ describe('park settlement, work exhaustion, and queue projection', () => {
       }
     }
 
+    await stack.projectFailedFixtureJobs();
+
     const dead = await readWork(work.workItemId);
     expect(dead['lifecycle']).toBe('dead');
-    expect(dead['dispatch_lifecycle']).toBe('obsolete');
+    expect(dead['dispatch_lifecycle']).toBe('settled');
     const attention = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.attention_items
         WHERE case_id = $1::uuid AND lifecycle = 'open'`,

@@ -9,6 +9,11 @@ import {
 } from '../../packages/db-core/src/index.ts';
 import {
   createApiRequestUnitOfWork,
+  createApiQueueDelivery,
+  createApiActionReview,
+  createApiMailboxQueue,
+  createCoordinatorActionQueue,
+  createCoordinatorTimerQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import {
@@ -165,8 +170,17 @@ export async function startRestoredStack(options: {
     max: 4,
     options: '-c search_path=core,pg_catalog',
   });
+  const queuePool = new pg.Pool({
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_queue_api',
+    password: `${canary}-api-queue`,
+    database: 'agentdb',
+    max: 4,
+  });
   apiPool.on('error', () => undefined);
   coordinatorPool.on('error', () => undefined);
+  queuePool.on('error', () => undefined);
 
   const apiQuery = async (text: string, values: unknown[] = []) => apiPool.query(text, values);
   const coordinatorQuery = async (text: string, values: unknown[] = []) =>
@@ -196,8 +210,15 @@ export async function startRestoredStack(options: {
     password: `${canary}-coord-queue`,
     database: 'agentdb',
   });
+  const transactionalQueue = adapters.createTransactionalApiQueue();
   const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(apiPool),
+    unitOfWork: createApiRequestUnitOfWork(apiPool, {
+      queue: transactionalQueue,
+      fenceQueueAttempts: true,
+    }),
+    queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
+    actionReview: createApiActionReview(queuePool, transactionalQueue),
+    mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
     auth: createIntegrationTestAuthPorts(apiPool),
     port: options.adminPort,
     artifacts: createApiTransfer(store),
@@ -211,6 +232,8 @@ export async function startRestoredStack(options: {
   });
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(coordinatorPool),
+    actionQueue: createCoordinatorActionQueue(coordinatorPool, transactionalQueue),
+    timerQueue: createCoordinatorTimerQueue(coordinatorPool, transactionalQueue),
     queue: adapters.createCoordinatorQueue(),
     artifacts: {
       capability: 'coordinator-artifact-retention',
@@ -247,6 +270,7 @@ export async function startRestoredStack(options: {
       await adapters.stop().catch(() => undefined);
       await server.close().catch(() => undefined);
       await apiPool.end().catch(() => undefined);
+      await queuePool.end().catch(() => undefined);
       await coordinatorPool.end().catch(() => undefined);
       await inspect.end().catch(() => undefined);
       await composeReset({ paths, env }).catch(() => undefined);

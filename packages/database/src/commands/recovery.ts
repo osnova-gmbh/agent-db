@@ -65,7 +65,7 @@ export async function listPendingDispatches(
   const result = await client.query<{ dispatchId: string; jobId: string; lifecycle: string }>(
     `SELECT dispatch_id AS "dispatchId", job_id AS "jobId", lifecycle
        FROM core.queue_dispatches
-      WHERE lifecycle IN ('pending', 'published')
+      WHERE lifecycle IN ('pending', 'published') AND pgboss_job_id IS NULL
       ORDER BY created_at`,
   );
   return result.rows;

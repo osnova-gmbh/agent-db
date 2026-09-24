@@ -117,10 +117,8 @@ describe('WS2 intake, resolution, templates, and graph (Gate 2)', () => {
     expect(triage.status).toBe(202);
     expect(triage.body).toMatchObject({ intakeId, parentShape: 'run' });
     await stack.publishPending();
-    const claim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: triage.body['dispatchId'] },
-      stack.worker('worker-1', 'ws2-triage-claim'),
+    const claim = await stack.withOnlyFixtureDispatch(String(triage.body['dispatchId']), () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws2-triage-claim')),
     );
     expect(claim.status).toBe(201);
     expect(claim.body['parents']).toMatchObject({
@@ -198,20 +196,20 @@ describe('WS2 intake, resolution, templates, and graph (Gate 2)', () => {
     );
     expect(resolvedBeforeClaim.status).toBe(200);
     await stack.publishPending();
-    const resolvedClaim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: retry.body['dispatchId'] },
-      stack.worker('worker-1', 'ws2-triage-resolved-claim'),
+    const resolvedClaim = await stack.withOnlyFixtureDispatch(
+      String(retry.body['dispatchId']),
+      () =>
+        stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws2-triage-resolved-claim')),
     );
     expect(resolvedClaim.status).toBe(201);
     expect(resolvedClaim.body['parents']).toMatchObject({
       intakeId: rollbackId,
       runId: retry.body['runId'],
     });
-    const sharedClaim = await stack.post(
-      '/v1/worker/claims',
-      { dispatchId: sharedTriage.body['dispatchId'] },
-      stack.worker('worker-1', 'ws2-triage-shared-claim'),
+    const sharedClaim = await stack.withOnlyFixtureDispatch(
+      String(sharedTriage.body['dispatchId']),
+      () =>
+        stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'ws2-triage-shared-claim')),
     );
     expect(sharedClaim.status).toBe(201);
     expect(sharedClaim.body['parents']).toMatchObject({
@@ -673,10 +671,12 @@ describe('WS2 intake, resolution, templates, and graph (Gate 2)', () => {
     for (const [index, item] of (
       resolved.body['startedWork'] as Array<Record<string, unknown>>
     ).entries()) {
-      const claim = await stack.post(
-        '/v1/worker/claims',
-        { dispatchId: item['dispatchId'] },
-        stack.worker('worker-1', `ws2-template-claim-${index}`),
+      const claim = await stack.withOnlyFixtureDispatch(String(item['dispatchId']), () =>
+        stack.post(
+          '/v1/worker/claims',
+          {},
+          stack.worker('worker-1', `ws2-template-claim-${index}`),
+        ),
       );
       expect(claim.status).toBe(201);
       expect(claim.body['parents']).toMatchObject({

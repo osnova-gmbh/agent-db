@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import type { CoordinatorCommandPort } from '@agentdb/application';
+import type { CoordinatorActionQueuePort } from '@agentdb/application';
 import {
   dispatchPendingActions,
   reconcilePendingActions,
@@ -101,24 +101,24 @@ describe('provider authority claim scheduling', () => {
     it(`claims immediately before each ${reconcile ? 'reconciliation' : 'dispatch'} and caps the batch`, async () => {
       const events: string[] = [];
       let claims = 0;
-      const claimName = reconcile
-        ? 'coordinator.actions.claim_reconcile'
-        : 'coordinator.actions.claim';
-      const recordName = reconcile
-        ? 'coordinator.actions.record_reconcile'
-        : 'coordinator.actions.record';
-      const commands: CoordinatorCommandPort = {
-        capability: 'coordinator-command',
-        execute: async (command) => {
-          if (command.name === claimName) {
-            expect(command.input).toEqual({ limit: 1 });
-            events.push('claim');
-            claims += 1;
-            return [{ ...request, actionId: String(claims), generation: 1 }];
-          }
-          expect(command.name).toBe(recordName);
+      const queue: CoordinatorActionQueuePort = {
+        capability: 'coordinator-action-queue',
+        claim: async (kind) => {
+          expect(kind).toBe(reconcile ? 'reconcile' : 'dispatch');
+          events.push('claim');
+          claims += 1;
+          return {
+            ...request,
+            tenantId: '00000000-0000-4000-8000-000000000010',
+            actionId: String(claims),
+            generation: 1,
+            queueName: `agentdb.action.${kind}`,
+            jobId: '00000000-0000-4000-8000-000000000011',
+            deliveryGeneration: 0,
+          };
+        },
+        settle: async () => {
           events.push('record');
-          return {};
         },
       };
       const providers = createProviderRegistry({
@@ -134,7 +134,7 @@ describe('provider authority claim scheduling', () => {
         },
       });
       expect(
-        await (reconcile ? reconcilePendingActions : dispatchPendingActions)(commands, providers),
+        await (reconcile ? reconcilePendingActions : dispatchPendingActions)(queue, providers),
       ).toBe(10);
       expect(events).toEqual(
         Array.from({ length: 10 }, () => ['claim', 'provider', 'record']).flat(),

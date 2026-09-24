@@ -46,6 +46,7 @@ export async function startActionArtifactStack(options: {
   const telemetry: ActionArtifactStack['telemetry'] = [];
   const stack = await startQueryWaitStack({
     ...options,
+    queueBacked: true,
     artifacts: createApiTransfer(store),
     telemetry: {
       capability: 'redacted-telemetry',
@@ -82,28 +83,12 @@ export async function startActionArtifactStack(options: {
     provider,
     telemetry,
     dispatchPending: async () => {
-      const { createCoordinatorCommandPort } = await import(
-        '../../packages/database/src/commands/coordinator.ts'
-      );
       const { dispatchPendingActions } = await import('../../services/coordinator/src/actions.ts');
-      return dispatchPendingActions(
-        createCoordinatorCommandPort({
-          query: (text, values) => stack.ownerQuery(text, values),
-        }),
-        providers,
-      );
+      return dispatchPendingActions(stack.actionQueue, providers);
     },
     reconcilePending: async () => {
-      const { createCoordinatorCommandPort } = await import(
-        '../../packages/database/src/commands/coordinator.ts'
-      );
       const { reconcilePendingActions } = await import('../../services/coordinator/src/actions.ts');
-      return reconcilePendingActions(
-        createCoordinatorCommandPort({
-          query: (text, values) => stack.ownerQuery(text, values),
-        }),
-        providers,
-      );
+      return reconcilePendingActions(stack.actionQueue, providers);
     },
     cleanupOrphans: async () => {
       const { createCoordinatorCommandPort } = await import(
