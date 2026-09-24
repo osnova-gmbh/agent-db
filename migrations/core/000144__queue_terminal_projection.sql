@@ -103,12 +103,14 @@ GRANT EXECUTE ON FUNCTION core.queue_fail_attempt(uuid,integer,text,text,uuid)
 -- It checks pg-boss's terminal state under lock, not a core lease clock.
 CREATE FUNCTION core.queue_project_failed_jobs(p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE v_row record; v_work core.work_items%ROWTYPE; v_projected jsonb:='[]'::jsonb;
+DECLARE v_row record; v_job record; v_work core.work_items%ROWTYPE;
+  v_projected jsonb:='[]'::jsonb;
 BEGIN
   PERFORM core.require_coordinator_role();
   PERFORM core.queue_require_recovery_active();
   PERFORM core.adopt_system_context();
   FOR v_row IN SELECT d.tenant_id,d.dispatch_id,d.work_item_id,d.pgboss_job_id,
+      d.queue_name,
       a.attempt_id,a.pgboss_retry_count,j.retry_count,j.state
     FROM core.queue_dispatches d JOIN pgboss.job j
       ON j.id=d.pgboss_job_id AND j.name=d.queue_name
@@ -121,11 +123,14 @@ BEGIN
       AND w.current_attempt_id=a.attempt_id AND w.lifecycle='claimed'
     ORDER BY d.created_at,d.dispatch_id
     LIMIT LEAST(GREATEST(COALESCE(p_limit,20),1),100)
-    FOR UPDATE OF j SKIP LOCKED
+    FOR UPDATE OF a SKIP LOCKED
   LOOP
-    -- A failed job cannot be in flight; retry and dispatch bindings still
-    -- prevent a stale predecessor from changing a newer delivery.
-    IF v_row.pgboss_retry_count IS DISTINCT FROM v_row.retry_count THEN
+    -- Follow the worker's attempt -> pg-boss job lock order. The candidate
+    -- read is rechecked after locking the actual queue row.
+    SELECT state,retry_count INTO v_job FROM pgboss.job
+      WHERE id=v_row.pgboss_job_id AND name=v_row.queue_name FOR UPDATE;
+    IF v_job.state IS DISTINCT FROM 'failed' OR
+      v_row.pgboss_retry_count IS DISTINCT FROM v_job.retry_count THEN
       CONTINUE; END IF;
     SELECT * INTO v_work FROM core.work_items WHERE tenant_id=v_row.tenant_id
       AND work_item_id=v_row.work_item_id FOR UPDATE;
