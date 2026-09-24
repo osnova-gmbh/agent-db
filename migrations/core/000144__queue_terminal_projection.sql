@@ -169,6 +169,7 @@ CREATE FUNCTION core.queue_park_attempt(p_attempt uuid,p_generation integer,p_to
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_attempt core.work_attempts%ROWTYPE; v_dispatch core.queue_dispatches%ROWTYPE;
   v_result jsonb; v_new uuid; v_job text; v_delivery record;
+  v_processing_exists boolean; v_updated integer;
 BEGIN
   PERFORM core.queue_delivery_target(p_attempt,core.current_principal_id(),p_token);
   SELECT * INTO v_attempt FROM core.work_attempts WHERE attempt_id=p_attempt FOR UPDATE;
@@ -199,11 +200,16 @@ BEGIN
       v_job,v_dispatch.generation+1,'pending',v_dispatch.dispatch_id,core.now(),
       v_dispatch.pgboss_attempt_base+v_delivery.retry_count+1,
       v_dispatch.pgboss_attempt_base+v_delivery.retry_limit+1);
+  SELECT EXISTS(SELECT 1 FROM core.processing_items WHERE tenant_id=v_dispatch.tenant_id
+    AND work_item_id=v_dispatch.work_item_id) INTO v_processing_exists;
   UPDATE core.processing_items SET dispatch_id=v_new,state='retry',retry_at=NULL,
     attempts=GREATEST(attempts,
       v_dispatch.pgboss_attempt_base+v_delivery.retry_count+1),version=version+1
     WHERE tenant_id=v_dispatch.tenant_id AND dispatch_id=v_dispatch.dispatch_id
-      AND state='processing';
+      AND work_item_id=v_dispatch.work_item_id AND state='processing';
+  GET DIAGNOSTICS v_updated=ROW_COUNT;
+  IF v_processing_exists AND v_updated<>1 THEN
+    PERFORM core.fail_closed('invalid_transition','processing park state'); END IF;
   PERFORM core.write_outbox_dest(v_dispatch.tenant_id,'queue.publication',
     jsonb_build_object('kind','queue.publication','dispatchId',v_new,'jobId',v_job,
       'queueName',v_dispatch.queue_name,'workItemId',v_dispatch.work_item_id));
