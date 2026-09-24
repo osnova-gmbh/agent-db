@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cda706065115440ee5c1f12eba1ace91021f6596
+          ref: 71c1f0a9dfc7ad545635c0b4cbb5779de423f37b
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
