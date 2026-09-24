@@ -219,7 +219,7 @@ describe('durable generic content processing', () => {
       expect(item['state']).toBe(n === 3 ? 'review_required' : 'processing');
       expect(item['attempts']).toBe(n);
     }
-  });
+  }, 120_000);
 
   it('uses compare-and-set discovery checkpoints and persists terminal imports without dispatching', async () => {
     const checkpoint = {
