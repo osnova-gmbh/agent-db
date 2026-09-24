@@ -256,7 +256,7 @@ describe('work lineage resume ambiguous multi-lineage (WS3-T04 postgres)', () =>
   beforeAll(async () => {
     stack = await startWorkLineageStack({
       project: 'agentdb-ws3-work-lineage-ambiguous',
-      port: 55493,
+      port: 55693,
       adminPort: 18133,
     });
   }, 240_000);

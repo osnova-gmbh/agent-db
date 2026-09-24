@@ -16,7 +16,7 @@ describe('claim materialization rejections (WS3-T02 postgres)', () => {
   beforeAll(async () => {
     stack = await startClaimMaterializationStack({
       project: 'agentdb-ws3-claim-materialization-reject',
-      port: 55492,
+      port: 55692,
       adminPort: 18132,
     });
   }, 240_000);
