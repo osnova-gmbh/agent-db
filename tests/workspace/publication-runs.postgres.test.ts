@@ -119,6 +119,7 @@ describe('publication, query, run, and worker claim', () => {
     telemetry: { capability: 'redacted-telemetry', record: () => undefined },
   });
   const ids: Record<string, string> = {};
+  let deferredPriorJob: { id: string; startAfter: Date } | undefined;
 
   beforeAll(async () => {
     await composeReset({ paths, env }).catch(() => undefined);
@@ -159,6 +160,12 @@ describe('publication, query, run, and worker claim', () => {
   }, 240_000);
 
   afterAll(async () => {
+    if (deferredPriorJob) {
+      await ownerQuery('UPDATE pgboss.job SET start_after=$2::timestamptz WHERE id=$1::uuid', [
+        deferredPriorJob.id,
+        deferredPriorJob.startAfter,
+      ]).catch(() => undefined);
+    }
     await coordinator.stop().catch(() => undefined);
     await adapters.stop().catch(() => undefined);
     await server.close().catch(() => undefined);
@@ -442,6 +449,10 @@ describe('publication, query, run, and worker claim', () => {
       [ids.run],
     );
     const priorJob = earlier.rows[0];
+    deferredPriorJob = {
+      id: String(priorJob['pgboss_job_id']),
+      startAfter: priorJob['start_after'] as Date,
+    };
     await ownerQuery(
       `UPDATE pgboss.job SET start_after=clock_timestamp()+interval '1 day'
         WHERE id=$1::uuid AND state IN ('created','retry')`,
@@ -449,19 +460,10 @@ describe('publication, query, run, and worker claim', () => {
     );
     const w1 = workerHeaders('agentdb.local', 'worker-1', 'm2-claim-1');
     const w2 = workerHeaders('agentdb.local', 'worker-2', 'm2-claim-2');
-    let c1: Awaited<ReturnType<typeof post>>;
-    let c2: Awaited<ReturnType<typeof post>>;
-    try {
-      [c1, c2] = await Promise.all([
-        post('/v1/worker/claims', {}, w1),
-        post('/v1/worker/claims', {}, w2),
-      ]);
-    } finally {
-      await ownerQuery(`UPDATE pgboss.job SET start_after=$2::timestamptz WHERE id=$1::uuid`, [
-        priorJob['pgboss_job_id'],
-        priorJob['start_after'],
-      ]);
-    }
+    const [c1, c2] = await Promise.all([
+      post('/v1/worker/claims', {}, w1),
+      post('/v1/worker/claims', {}, w2),
+    ]);
     const winner = c1.status === 201 ? c1 : c2;
     const loser = c1.status === 201 ? c2 : c1;
     expect(winner.status).toBe(201);
