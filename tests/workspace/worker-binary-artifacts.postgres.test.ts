@@ -242,7 +242,19 @@ describe('attempt-authorized binary artifacts', () => {
         )
       ).status,
     ).toBe(404);
-    expect((await rawGet(readPath + '/bytes', auth('old'))).status).toBe(401);
+    await stack.expireFixtureAttempt(active.resource.attemptId);
+    const successor = await claimAndParse(
+      stack,
+      String(active.query.body['dispatchId']),
+      'binary-round-trip-successor',
+    );
+    expect([401, 409]).toContain((await rawGet(readPath + '/bytes', auth('old'))).status);
+    const successorRead = await rawGet(
+      `/v1/worker/attempts/${successor.resource.attemptId}/artifacts/${ref.artifactId}/bytes`,
+      stack.workerAttempt(successor.resource.token, 'binary-round-trip-replacement'),
+    );
+    expect(successorRead.status).toBe(200);
+    expect(successorRead.bytes.equals(source)).toBe(true);
   }, 60_000);
 
   it('never authorizes IDs merely embedded in JSON and freezes admitted attachment sets', async () => {
@@ -369,20 +381,30 @@ describe('attempt-authorized binary artifacts', () => {
       ).status,
     ).toBe(400);
     const originalWrite = stack.store.write;
+    let rotationError: unknown;
     stack.store.write = async (handle: string, bodyBytes: Uint8Array) => {
       await originalWrite(handle, bodyBytes);
-      await stack.expireFixtureAttempt(active.resource.attemptId);
-      const rotated = await claimAndParse(
-        stack,
-        String(active.query.body['dispatchId']),
-        'invalid-binary-claim',
-      );
-      current = rotated.resource;
+      try {
+        await stack.expireFixtureAttempt(active.resource.attemptId);
+        const rotated = await claimAndParse(
+          stack,
+          String(active.query.body['dispatchId']),
+          'invalid-binary-claim',
+        );
+        current = rotated.resource;
+      } catch (error) {
+        rotationError = error;
+        throw error;
+      }
     };
     try {
-      expect([401, 409]).toContain(
-        (await stack.putContent(upload + '/content', bytes, auth('rotated-during-upload'))).status,
+      const staleWrite = await stack.putContent(
+        upload + '/content',
+        bytes,
+        auth('rotated-during-upload'),
       );
+      if (rotationError) throw rotationError;
+      expect([401, 409], JSON.stringify(staleWrite.body)).toContain(staleWrite.status);
     } finally {
       stack.store.write = originalWrite;
     }

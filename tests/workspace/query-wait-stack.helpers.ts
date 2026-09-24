@@ -459,22 +459,30 @@ export async function startQueryWaitStack(options: {
     async expireFixtureAttempt(attemptId) {
       const owner = await inspect.connect();
       let queueName = '';
+      let jobId = '';
+      let originalExpireSeconds = 0;
       try {
         await owner.query('SET ROLE agentdb_owner');
-        const job = await owner.query<{ name: string }>(
-          `UPDATE pgboss.job j
-              SET started_on=clock_timestamp()-interval '3 seconds',
-                  expire_seconds=1,retry_delay=0
-             FROM core.work_attempts a
-            WHERE a.attempt_id=$1::uuid AND j.id=a.pgboss_job_id AND j.state='active'
-           RETURNING j.name`,
+        const job = await owner.query<{ id: string; name: string; expire_seconds: number }>(
+          `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
+             JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+            WHERE a.attempt_id=$1::uuid AND j.state='active'`,
           [attemptId],
         );
         queueName = job.rows[0]?.name ?? '';
+        jobId = job.rows[0]?.id ?? '';
+        originalExpireSeconds = Number(job.rows[0]?.expire_seconds ?? 0);
+        if (!queueName || !jobId || !originalExpireSeconds) {
+          throw new Error(`fixture attempt ${attemptId} has no active queue job`);
+        }
+        await owner.query(
+          `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
+             expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND state='active'`,
+          [jobId],
+        );
       } finally {
         owner.release();
       }
-      if (!queueName) throw new Error(`fixture attempt ${attemptId} has no active queue job`);
       await queuePool.query(
         "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
         [queueName],
@@ -496,7 +504,14 @@ export async function startQueryWaitStack(options: {
         await supervisor.start();
         await supervisor.supervise(queueName);
       } finally {
-        await supervisor.stop({ graceful: false, timeout: 1000 });
+        await supervisor.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
+        // A one-second deadline is only a test trigger. The next fetched
+        // delivery must use the queue's original worker timeout.
+        await queuePool.query(
+          `UPDATE pgboss.job SET expire_seconds=$2
+            WHERE id=$1::uuid AND state IN ('retry','failed')`,
+          [jobId, originalExpireSeconds],
+        );
       }
     },
     async projectFailedFixtureJobs() {

@@ -261,7 +261,9 @@ describe('park settlement, work exhaustion, and queue projection', () => {
     for (let index = 0; index < 5; index += 1) {
       const expired = await expireCurrentAttempt(current);
       expect(expired.state).toBe(index < 4 ? 'retry' : 'failed');
-      expect(expired.retry_count).toBe(index < 4 ? index + 1 : expired.retry_limit);
+      // pg-boss increments retry_count when the retry is fetched, not when
+      // supervision first moves the expired delivery into retry state.
+      expect(expired.retry_count).toBe(index < 4 ? index : expired.retry_limit);
       if (index < 4) {
         const next = await claimDispatch(stack, current.dispatchId, `exhaust-reclaim-${index}`);
         expect(next.status).toBe(201);

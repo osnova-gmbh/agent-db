@@ -136,11 +136,25 @@ describe('durable generic content processing', () => {
         stack.workerAttempt(replay.token, 'retry-outcome-' + n),
       );
       expect(settled.status, JSON.stringify(settled.body)).toBe(200);
-      item = settled.body;
+      expect(settled.body['outcome']).toBe(n === 3 ? 'review_required' : 'retryable_failure');
+      const current = await stack.get(
+        `/v1/processing-items/${item['processingId']}`,
+        stack.ada(`retry-state-${n}`),
+      );
+      expect(current.status, JSON.stringify(current.body)).toBe(200);
+      item = current.body;
       expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
       expect(item['attempts']).toBe(n);
       if (n < 3) {
-        expect(new Date(String(item['retryAt'])).getTime()).toBeGreaterThan(Date.now() + 50_000);
+        const delayed = await stack.ownerQuery(
+          `SELECT j.start_after FROM pgboss.job j
+             JOIN core.queue_dispatches d ON d.pgboss_job_id=j.id
+            WHERE d.dispatch_id=$1::uuid`,
+          [item['dispatchId']],
+        );
+        expect(new Date(delayed.rows[0]?.['start_after']).getTime()).toBeGreaterThan(
+          Date.now() + 50_000,
+        );
         const early = await stack.withOnlyFixtureDispatch(String(item['dispatchId']), () =>
           stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'early-' + n)),
         );

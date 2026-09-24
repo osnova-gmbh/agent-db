@@ -117,19 +117,26 @@ describe('attempt-scoped Runtime artifacts', () => {
     const body = { generation: resource.generation, mediaType: 'text/plain', content: 'race' };
     const originalWrite = stack.store.write;
     let current = resource;
+    let rotationError: unknown;
     stack.store.write = async (handle: string, bytes: Uint8Array): Promise<void> => {
       await originalWrite(handle, bytes);
-      await stack.expireFixtureAttempt(resource.attemptId);
-      const replay = await claimAndParse(
-        stack,
-        String(query.body['dispatchId']),
-        'runtime-transfer-race-claim',
-      );
-      current = replay.resource;
+      try {
+        await stack.expireFixtureAttempt(resource.attemptId);
+        const replay = await claimAndParse(
+          stack,
+          String(query.body['dispatchId']),
+          'runtime-transfer-race-claim',
+        );
+        current = replay.resource;
+      } catch (error) {
+        rotationError = error;
+        throw error;
+      }
     };
     try {
       const stale = await stack.post(path, body, stack.workerAttempt(resource.token, 'race-write'));
-      expect([401, 409]).toContain(stale.status);
+      if (rotationError) throw rotationError;
+      expect([401, 409], JSON.stringify(stale.body)).toContain(stale.status);
     } finally {
       stack.store.write = originalWrite;
     }
