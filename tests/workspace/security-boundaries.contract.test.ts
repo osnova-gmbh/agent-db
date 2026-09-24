@@ -367,6 +367,10 @@ describe('bootstrap and queue install contracts', () => {
       await readFile(join(repoRoot, 'docs', 'release-manifest.json'), 'utf8'),
     );
     expect(manifest.core.schema).toBe('core');
+    expect(manifest.core.migrations).toEqual(
+      discoverCoreMigrations(repoRoot).map((migration) => migration.identity),
+    );
+    expect(manifest.components.schema).toBe(manifest.core.migrations.at(-1));
     expect(Object.keys(manifest.components)).toEqual([
       'product',
       'schema',
