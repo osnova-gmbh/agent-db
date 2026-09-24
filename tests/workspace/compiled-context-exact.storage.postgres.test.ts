@@ -11,7 +11,7 @@ import {
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
 
-const port = 55490;
+const port = 55690;
 const CANARY = 'CANARY_agentdb-ws5-compiled-context-exact-storage_do_not_print';
 
 async function recordExactViaDb(
