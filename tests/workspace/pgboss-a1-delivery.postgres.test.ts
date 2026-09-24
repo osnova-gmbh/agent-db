@@ -217,7 +217,7 @@ describe('pg-boss API delivery boundary', () => {
       CROSS JOIN (VALUES ('agentdb_api'),('agentdb_coordinator'),
         ('agentdb_queue_api'),('agentdb_queue_coordinator')) roles(role_name)
       WHERE n.nspname='core' AND p.proname LIKE '%_before_freeze_guard'`);
-    expect(aliases.rows[0]).toMatchObject({ checked: 76, sealed: true });
+    expect(aliases.rows[0]).toMatchObject({ checked: 80, sealed: true });
   }, 120_000);
 
   it('binds a delayed timer and fires its exact wait only after fetched delivery', async () => {
@@ -681,7 +681,7 @@ describe('pg-boss API delivery boundary', () => {
     );
     // pg-boss gates supervision per queue, and earlier tests may have advanced
     // monitor_on for this shared worker queue.
-    await admin.query(
+    await queueCoordinatorPool.query(
       `UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes'
        WHERE name=$1`,
       [job.rows[0].name],

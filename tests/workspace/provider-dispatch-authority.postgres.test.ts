@@ -1,5 +1,5 @@
 import './existing-postgres.setup.ts';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import type { CoordinatorActionClaim } from '../../packages/application/src/index.ts';
@@ -132,6 +132,21 @@ describe('provider dispatch authority', () => {
       expect(alias.rows[0]?.['allowed']).toBe(false);
       await consumer.query('BEGIN');
       consumerOpen = true;
+      const authority = await consumer.query(
+        'SELECT core.cmd_get_provider_dispatch($1::uuid,$2) AS result',
+        [d.attemptId, d.dispatchToken],
+      );
+      const identity = authority.rows[0]?.['result'] as Record<string, unknown>;
+      await consumer.query(
+        'SELECT core.begin_request($1,$2::uuid,$3::uuid,$4::uuid,$5::uuid,NULL)',
+        [
+          identity['requestScope'],
+          identity['requestScope'] === 'tenant' ? identity['tenantId'] : null,
+          identity['principalId'],
+          randomUUID(),
+          randomUUID(),
+        ],
+      );
       const committed = await consumer.query(
         'SELECT core.cmd_validate_provider_dispatch($1::uuid,$2,$3,$4,true) AS result',
         [d.attemptId, d.generation, d.inputSha256, d.dispatchToken],
