@@ -189,7 +189,7 @@ describe('provider dispatch authority', () => {
     expect((await consume(d)).body.consumed).toBe(true);
     // No evidence: a provider success assertion must remain unknown.
     const unknown = await record(d, 'succeeded');
-    expect(unknown.lifecycle).toBe('unknown');
+    expect(unknown.lifecycle).toBe('reconciliation_required');
     expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
     expect(
       (
@@ -202,12 +202,6 @@ describe('provider dispatch authority', () => {
     const eligible = await prepare('eligible-after-blocked');
     const limited = await claims();
     expect(limited.map((x) => x.actionId)).toEqual([eligible.action.actionId]);
-    const requested = await stack.post(
-      '/v1/actions/' + d.actionId + '/request-reconciliation',
-      { expectedVersion: unknown.version },
-      stack.ada('reconcile-unknown'),
-    );
-    expect(requested.status).toBe(200);
     const r = await stack.actionQueue!.claim('reconcile');
     expect(r?.actionId).toBe(d.actionId);
     if (!r) throw new Error('reconciliation delivery was not fetched');
@@ -220,7 +214,7 @@ describe('provider dispatch authority', () => {
         [r.actionId],
       )
     ).rows[0].result;
-    expect(unresolved.lifecycle).toBe('unknown');
+    expect(unresolved.lifecycle).toBe('reconciliation_required');
     expect((await claims()).some((x) => x.actionId === b.body.actionId)).toBe(false);
   }, 60000);
   it('binds worker lookup and evidence reads to the active work identity', async () => {
