@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000144__queue_terminal_projection']):
-            raise ValueError("must be one of enum values ('000144__queue_terminal_projection')")
+        if value not in set(['000145__provider_consume_freeze_guard']):
+            raise ValueError("must be one of enum values ('000145__provider_consume_freeze_guard')")
         return value
 
     @field_validator('api')

@@ -34,7 +34,7 @@ describe('artifact finalize required success paths', () => {
     const row = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
     );
-    expect(row.rows[0]?.['version']).toBe('000144__queue_terminal_projection');
+    expect(row.rows[0]?.['version']).toBe('000145__provider_consume_freeze_guard');
   });
 
   it('records evidence via allocate, upload, finalize, and links without new artifact rows', async () => {
