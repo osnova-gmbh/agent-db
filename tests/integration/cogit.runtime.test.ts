@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, unlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
+import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { expect, it } from 'vitest';
 import { disposableComposeProjectName } from '../../packages/deployment/src/index.ts';
 import { ensureEnv, envFile, readEnvFile, runCompose } from '../../scripts/hndb.mjs';
@@ -51,6 +52,60 @@ function pythonProbe(
     });
     child.stdin.end(JSON.stringify({ config, abandon }));
   });
+}
+
+async function expirePgBossAttempt(
+  db: pg.Client,
+  attemptId: string,
+  database: string,
+  queuePassword: string,
+): Promise<void> {
+  const bound = await db.query<{ id: string; name: string; expire_seconds: number }>(
+    `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
+       JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+      WHERE a.attempt_id=$1::uuid AND j.state='active'`,
+    [attemptId],
+  );
+  expect(bound.rows).toHaveLength(1);
+  const job = bound.rows[0]!;
+  await db.query(
+    `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
+       expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND state='active'`,
+    [job.id],
+  );
+  await db.query(
+    "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
+    [job.name],
+  );
+  const supervisor = new PgBoss({
+    host: '127.0.0.1',
+    port: 55519,
+    user: 'agentdb_queue_coordinator',
+    password: queuePassword,
+    database,
+    schema: 'pgboss',
+    migrate: false,
+    createSchema: false,
+    supervise: false,
+    schedule: false,
+  });
+  supervisor.on('error', () => undefined);
+  try {
+    await supervisor.start();
+    await supervisor.supervise(job.name);
+  } finally {
+    await supervisor.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
+    await db.query(
+      `UPDATE pgboss.job SET expire_seconds=$2
+        WHERE id=$1::uuid AND state IN ('retry','failed')`,
+      [job.id, job.expire_seconds],
+    );
+  }
+  const expired = await db.query('SELECT state,retry_count FROM pgboss.job WHERE id=$1::uuid', [
+    job.id,
+  ]);
+  // pg-boss increments retry_count when the next worker fetches this retry.
+  expect(expired.rows[0]).toMatchObject({ state: 'retry', retry_count: 0 });
 }
 
 it('executes through a real Runtime process and preserves recovery across container recreation', async () => {
@@ -148,29 +203,26 @@ it('executes through a real Runtime process and preserves recovery across contai
 
     const runId = await enqueue('Persist a deterministic answer');
     const abandoned = await pythonProbe(root, config, true);
-    // Accelerate only the abandoned lease; the real coordinator performs expiration/requeue.
-    await db.query(
-      "UPDATE core.work_attempts SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE attempt_id = $1",
-      [abandoned['attemptId']],
+    await expirePgBossAttempt(
+      db,
+      String(abandoned['attemptId']),
+      String(env.POSTGRES_DB),
+      String(env.AGENTDB_PASSWORD_agentdb_queue_coordinator),
     );
     await runCompose(
       ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api', 'coordinator'],
       false,
       env,
     );
-    await expect
-      .poll(
-        async () => {
-          const row = await db!.query(
-            'SELECT lifecycle FROM core.work_attempts WHERE attempt_id = $1',
-            [abandoned['attemptId']],
-          );
-          return row.rows[0]?.lifecycle;
-        },
-        { timeout: 30_000, interval: 500 },
-      )
-      .toBe('expired');
     expect(await pythonProbe(root, config)).toMatchObject({ claimed: 1, completed: 1 });
+    const redelivery = await db.query(
+      `SELECT count(*)::integer AS n FROM core.work_attempts next
+         JOIN core.work_attempts prior ON prior.pgboss_job_id=next.pgboss_job_id
+        WHERE prior.attempt_id=$1::uuid AND next.attempt_id<>prior.attempt_id
+          AND next.pgboss_retry_count=1`,
+      [abandoned['attemptId']],
+    );
+    expect(redelivery.rows[0].n).toBe(1);
     const stale = await httpJson(
       base,
       'POST',
