@@ -11,6 +11,7 @@ export interface JwksCacheOptions {
   readonly maxEntries: number;
   readonly fetcher: JwksFetcher;
   readonly requireHttps: boolean;
+  readonly minRefreshIntervalMs?: number;
 }
 
 export class JwksCache {
@@ -20,12 +21,16 @@ export class JwksCache {
   private readonly fetcher: JwksFetcher;
   private readonly requireHttps: boolean;
   private lastRefreshAt: number | undefined;
+  private readonly minRefreshIntervalMs: number;
+  private readonly refreshes = new Map<string, Promise<void>>();
+  private readonly refreshAttempts = new Map<string, number>();
 
   constructor(options: JwksCacheOptions) {
     this.ttlMs = options.ttlMs;
     this.maxEntries = options.maxEntries;
     this.fetcher = options.fetcher;
     this.requireHttps = options.requireHttps;
+    this.minRefreshIntervalMs = options.minRefreshIntervalMs ?? 30_000;
   }
 
   get lastRefreshTimestamp(): number | undefined {
@@ -55,17 +60,7 @@ export class JwksCache {
   }
 
   async refreshOnUnknownKid(jwksUri: string, kid: string): Promise<JwkRsaPublicKey> {
-    this.assertJwksPolicy(jwksUri);
-    const cached = this.readFreshEntry(jwksUri);
-    if (cached?.keys.has(kid)) {
-      return cached.keys.get(kid) as JwkRsaPublicKey;
-    }
-    await this.refresh(jwksUri);
-    const resolved = this.readFreshEntry(jwksUri)?.keys.get(kid);
-    if (!resolved) {
-      throw authenticationRequired('signing key not found after refresh');
-    }
-    return resolved;
+    return this.getKey(jwksUri, kid);
   }
 
   private assertJwksPolicy(jwksUri: string): void {
@@ -94,6 +89,29 @@ export class JwksCache {
 
   private async refresh(jwksUri: string): Promise<void> {
     this.assertJwksPolicy(jwksUri);
+    const pending = this.refreshes.get(jwksUri);
+    if (pending) {
+      return pending;
+    }
+    const lastAttempt = this.refreshAttempts.get(jwksUri);
+    if (lastAttempt !== undefined && Date.now() - lastAttempt < this.minRefreshIntervalMs) {
+      return;
+    }
+    this.refreshAttempts.delete(jwksUri);
+    this.refreshAttempts.set(jwksUri, Date.now());
+    while (this.refreshAttempts.size > this.maxEntries) {
+      this.refreshAttempts.delete(this.refreshAttempts.keys().next().value as string);
+    }
+    const refresh = this.fetchKeys(jwksUri);
+    this.refreshes.set(jwksUri, refresh);
+    try {
+      await refresh;
+    } finally {
+      this.refreshes.delete(jwksUri);
+    }
+  }
+
+  private async fetchKeys(jwksUri: string): Promise<void> {
     let document: JwksDocument;
     try {
       document = await this.fetcher.fetch(jwksUri);
@@ -121,7 +139,10 @@ export class JwksCache {
 export function createHttpJwksFetcher(fetchImpl: typeof fetch = fetch): JwksFetcher {
   return {
     async fetch(jwksUri: string): Promise<JwksDocument> {
-      const response = await fetchImpl(jwksUri, { method: 'GET' });
+      const response = await fetchImpl(jwksUri, {
+        method: 'GET',
+        signal: AbortSignal.timeout(5000),
+      });
       if (!response.ok) {
         throw new Error('jwks fetch failed');
       }

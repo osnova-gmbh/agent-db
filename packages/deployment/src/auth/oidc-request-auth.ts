@@ -15,7 +15,7 @@ import {
   verifyJwtSignature,
 } from './jwt.js';
 import { assertPlatformAdminBinding, resolveRequestScope } from './scope.js';
-import { AuthError, authenticationRequired } from './errors.js';
+import { authenticationRequired } from './errors.js';
 
 export interface OidcRequestAuthenticatorOptions {
   readonly config: OidcAuthRuntimeConfig;
@@ -44,15 +44,7 @@ export function createOidcRequestAuthenticator(
         algorithms: options.config.algorithms,
       });
       assertJwtTimeClaims(decoded.payload, now(), options.config.clockSkewSeconds);
-      let jwk;
-      try {
-        jwk = await options.jwksCache.getKey(options.config.jwksUri, kid);
-      } catch (error) {
-        if (!(error instanceof AuthError) || !error.message.includes('signing key not found')) {
-          throw error;
-        }
-        jwk = await options.jwksCache.refreshOnUnknownKid(options.config.jwksUri, kid);
-      }
+      const jwk = await options.jwksCache.getKey(options.config.jwksUri, kid);
       verifyJwtSignature(decoded.header.alg ?? '', decoded.signingInput, decoded.signature, jwk);
       const issuer = normalizeIssuer(claims.issuer);
       const subject = normalizeSubject(claims.subject);
