@@ -9,7 +9,7 @@ import { SHADOW_CLIENTGEN_PINS } from '../../scripts/shadow-clientgen/pins.mjs';
 describe('canonical Python candidate generation', () => {
   it('keeps the interim distribution tree and shadow defaults separate', () => {
     expect(CANONICAL_PYTHON_PATH.replaceAll('\\', '/')).toMatch(/clients\/python-canonical$/);
-    expect(CANONICAL_PYTHON_PINS.pythonPackageVersion).toBe('0.2.0');
+    expect(CANONICAL_PYTHON_PINS.pythonPackageVersion).toBe('0.2.1');
     expect(CANONICAL_PYTHON_PINS.pythonImportPackage).toBe('agentdb_client');
     expect(SHADOW_CLIENTGEN_PINS.pythonPackageVersion).toBe('0.2.0.dev0');
   });
