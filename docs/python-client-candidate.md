@@ -1,6 +1,6 @@
 # Canonical Python client candidate
 
-`clients/python-canonical` contains the unpublished `agentdb-client==0.2.0`
+`clients/python-canonical` contains the unpublished `agentdb-client==0.2.2`
 candidate, importing `agentdb_client`. It is generated from AgentDb's authoritative
 `docs/openapi.json` by OpenAPI Generator 7.16.0 using the existing vendored Python
 templates. `clients/python/agentdb` remains available for interim consumers.

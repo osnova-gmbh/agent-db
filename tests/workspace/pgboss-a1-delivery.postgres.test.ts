@@ -50,6 +50,7 @@ import {
 } from './publication-stack.helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
+import { proveReconciliationBoundary } from './reconciliation-boundary.proof.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const SHA = 'e'.repeat(64);
@@ -192,6 +193,10 @@ describe('pg-boss API delivery boundary', () => {
     if (ctx) await closeProofContext(ctx);
     if (artifactsDir) await rm(artifactsDir, { recursive: true, force: true });
   }, 120_000);
+
+  it('isolates reconciliation reads and rejects unfenced runtime writes', async () => {
+    await proveReconciliationBoundary(admin, ctx.connection, ids);
+  });
 
   it('treats a not-yet-created action queue as an empty poll', async () => {
     const actionQueue = createCoordinatorActionQueue(
@@ -365,7 +370,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000145__provider_consume_freeze_guard',
+      '000146__reconciliation_tenant_boundary',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);

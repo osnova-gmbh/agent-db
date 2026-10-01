@@ -163,7 +163,7 @@ export class AgentDbClient {
       accept: 'application/json',
       ...authHeaders(auth, requestOptions),
     };
-    const init: RequestInit = { method, headers };
+    const init: RequestInit = { method, headers, redirect: 'error' };
     if (method !== 'GET') {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(input ?? {});
@@ -187,7 +187,7 @@ export class AgentDbClient {
   }
 
   async readBinary(path: string, auth: AgentDbAuthClass, options?: AgentDbRequestOptions): Promise<Uint8Array> {
-    const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, { headers: { accept: 'application/octet-stream', ...authHeaders(auth, options) } });
+    const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, { redirect: 'error', headers: { accept: 'application/octet-stream', ...authHeaders(auth, options) } });
     if (!response.ok) {
       const error: unknown = await response.json();
       if (isAgentDbError(error)) throw new AgentDbClientError(response.status, error);
@@ -231,6 +231,7 @@ export class AgentDbClient {
     const response = await this.fetchImpl(\`\${this.options.baseUrl}\${path}\`, {
       method,
       headers,
+      redirect: 'error',
       body: payload,
     });
     const text = await response.text();

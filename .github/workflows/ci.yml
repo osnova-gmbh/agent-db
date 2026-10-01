@@ -49,6 +49,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:roles
       - run: pnpm check:generated-contracts
+      - name: Prove canonical Python diagnostic isolation
+        run: |
+          python -m venv .venv-canonical
+          .venv-canonical/bin/python -m pip install ./clients/python-canonical
+          .venv-canonical/bin/python -m unittest discover -s clients/python-canonical-tests
       - run: pnpm test:contract
 
   architecture:
@@ -118,6 +123,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: node scripts/minio-image.mjs
       - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
       - if: always()
         run: pnpm compose reset

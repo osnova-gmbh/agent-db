@@ -92,7 +92,11 @@ services:
     restart: 'no'
 
   minio:
-    image: quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    image: agentdb-minio:7aac2a2c5b7c
+    build:
+      context: ../minio
+      dockerfile: Dockerfile
+    user: '0:0'
     command: ['server', '/data']
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
@@ -127,6 +131,9 @@ services:
 
   api:
     image: agentdb-service:local
+    build:
+      context: ../..
+      dockerfile: infra/service/Dockerfile
     command: ['api']
     environment:
       <<: *agentdb-api-env
@@ -158,6 +165,9 @@ services:
 
   coordinator:
     image: agentdb-service:local
+    build:
+      context: ../..
+      dockerfile: infra/service/Dockerfile
     command: ['coordinator']
     environment:
       <<: *agentdb-coordinator-env

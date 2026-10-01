@@ -227,6 +227,8 @@ describe('core migration runner', () => {
         '000143__worker_queue_freeze_guards',
         '000144__queue_terminal_projection',
         '000145__provider_consume_freeze_guard',
+        '000146__reconciliation_tenant_boundary',
+        '000146__reconciliation_tenant_boundary',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -245,10 +247,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=12364ee10033500a21c14f8f25c71663e03eaefced2cd50ef29733b1ec63c145',
+        'openapi=d35869d1d76510d0401b485cd2ee98876b1db0bdec2d6c4bfa242c1f89d2cab5',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000145__provider_consume_freeze_guard',
+        'schema=000146__reconciliation_tenant_boundary',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
