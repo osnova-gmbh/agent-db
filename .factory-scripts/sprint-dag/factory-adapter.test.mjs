@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   createDispatchMetadata,
   DispatchAdapter,
@@ -18,6 +21,62 @@ import { canonicalJson, schedulerAttestation } from './scheduler.mjs';
 const sha = '1'.repeat(40),
   base = '2'.repeat(40),
   digest = 'a'.repeat(64);
+
+test('failed dispatch finalizer treats shell syntax as literal input data', () => {
+  const workflow = readFileSync(
+    new URL('../../.github/workflows/sprint-task-worker.yml', import.meta.url),
+    'utf8',
+  );
+  const body = workflow.match(
+    /      - name: Finalize failed-run metadata[\s\S]*?        run: \|\n([\s\S]*?)\n      - name:/,
+  )?.[1];
+  assert.ok(body, 'actual failure finalizer exists');
+  const script = body.replace(/^          /gm, '');
+  assert.ok(!script.includes('${{'), 'untrusted expressions never become shell source');
+  const directory = mkdtempSync(join(tmpdir(), 'dispatch-literal-input-'));
+  const marker = join(directory, 'executed-marker');
+  const shell =
+    process.platform === 'win32'
+      ? join(process.env.ProgramFiles ?? 'C:/Program Files', 'Git/bin/bash.exe')
+      : 'bash';
+  const payload = 'task\'; printf executed > "$MARKER_PATH"; # $(printf nested > "$MARKER_PATH")';
+  const env = {
+    PATH: process.env.PATH,
+    SYSTEMROOT: process.env.SYSTEMROOT,
+    RUNNER_TEMP: directory,
+    MARKER_PATH: marker,
+    DISPATCH_TASK_ID: payload,
+    DISPATCH_TOKEN: payload,
+    DISPATCH_EXPECTED_SHA: payload,
+    DISPATCH_MANIFEST_DIGEST: payload,
+    GITHUB_RUN_ID: '1',
+    GITHUB_RUN_ATTEMPT: '1',
+  };
+  try {
+    const result = spawnSync(
+      shell,
+      ['--noprofile', '--norc', '-c', 'jq() { printf "%s\\n" "$@"; };\n' + script],
+      { env, encoding: 'utf8', timeout: 5000 },
+    );
+    assert.equal(result.status, 0, result.stderr || String(result.error ?? ''));
+    assert.equal(existsSync(marker), false, 'input cannot execute shell commands');
+    const captured = readFileSync(join(directory, 'dispatch-metadata.json'), 'utf8');
+    assert.equal(
+      captured.split(payload).length - 1,
+      4,
+      'all four values remain literal jq arguments',
+    );
+    const control = spawnSync(
+      shell,
+      ['--noprofile', '--norc', '-c', 'printf control > "$MARKER_PATH"'],
+      { env, encoding: 'utf8', timeout: 5000 },
+    );
+    assert.equal(control.status, 0, control.stderr);
+    assert.equal(existsSync(marker), true, 'owned marker detects actual shell execution');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 function fixture() {
   const task = {
     id: 'A',

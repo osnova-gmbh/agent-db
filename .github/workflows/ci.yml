@@ -32,6 +32,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm verify:clean-build
       - run: pnpm test:unit
+      - run: node --test .factory-scripts/sprint-dag/factory-adapter.test.mjs
       - run: pnpm test:suite-failures
 
   contract:

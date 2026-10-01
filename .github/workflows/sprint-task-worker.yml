@@ -38,6 +38,13 @@ jobs:
   dispatch:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      DISPATCH_TASK_ID: ${{ inputs.task_id }}
+      DISPATCH_TASK_FILE: ${{ inputs.task_file }}
+      DISPATCH_TOKEN: ${{ inputs.dispatch_token }}
+      DISPATCH_MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
+      DISPATCH_EXPECTED_SHA: ${{ inputs.expected_state_sha }}
+      DISPATCH_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - name: Checkout immutable reservation commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -149,8 +156,8 @@ jobs:
           attestation="$RUNNER_TEMP/scheduler-attestation/attestation.json"
           test -f "$attestation"
           jq -n \
-            --arg task_id '${{ inputs.task_id }}' --arg task_file '${{ inputs.task_file }}' \
-            --arg dispatch_token '${{ inputs.dispatch_token }}' --arg manifest_digest '${{ inputs.manifest_digest }}' \
+            --arg task_id "$DISPATCH_TASK_ID" --arg task_file "$DISPATCH_TASK_FILE" \
+            --arg dispatch_token "$DISPATCH_TOKEN" --arg manifest_digest "$DISPATCH_MANIFEST_DIGEST" \
             --arg expected_state_sha "$EXPECTED_SHA" --arg permission "$permission" --arg branch "$DEFAULT_BRANCH" \
             --arg workflow_path '.github/workflows/sprint-task-worker.yml' --arg ref "$GITHUB_REF" \
             --arg head_sha "$EXPECTED_SHA" --arg default_sha "$EXPECTED_SHA" --arg merge_sha "$(jq -r .merge_commit_sha <<<"$pr")" \
@@ -182,7 +189,7 @@ jobs:
           set -euo pipefail
           jq --arg run_id "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
             --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg actor "$GITHUB_ACTOR" --arg branch '${{ github.event.repository.default_branch }}' \
+            --arg actor "$GITHUB_ACTOR" --arg branch "$DISPATCH_DEFAULT_BRANCH" \
             '(.inputs.task_id) as $tid | . + {run:{id:$run_id,runId:$run_id,attempt:$attempt,url:$url,actor:$actor},defaultBranch:$branch,reservation:.state.tasks[$tid].dispatchReservation}' \
             "$RUNNER_TEMP/adapter-validation.json" > "$RUNNER_TEMP/adapter-dispatch.json"
           node .factory-control/.factory-scripts/sprint-dag/factory-adapter.mjs dispatch \
@@ -193,8 +200,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f "$RUNNER_TEMP/dispatch-metadata.json" ]; then
-            jq -n --arg task '${{ inputs.task_id }}' --arg token '${{ inputs.dispatch_token }}' \
-              --arg base '${{ inputs.expected_state_sha }}' --arg manifest '${{ inputs.manifest_digest }}' \
+            jq -n --arg task "$DISPATCH_TASK_ID" --arg token "$DISPATCH_TOKEN" \
+              --arg base "$DISPATCH_EXPECTED_SHA" --arg manifest "$DISPATCH_MANIFEST_DIGEST" \
               --arg run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
               '{schemaVersion:1,outcome:"failed",taskId:$task,dispatchToken:$token,baseSha:$base,manifestDigest:$manifest,adapter:{runId:$run,attempt:$attempt}}' \
               > "$RUNNER_TEMP/dispatch-metadata.json"
