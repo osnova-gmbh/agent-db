@@ -10,6 +10,18 @@ export function isWorkflowPath(path) {
   return normalized === '.github/workflows' || normalized.startsWith(WORKFLOW_PREFIX);
 }
 
+export function isFactoryControlPath(path) {
+  const normalized = String(path ?? '')
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '');
+  return (
+    normalized === 'scripts/run-factory.mjs' ||
+    ['.github/codex', '.factory-scripts'].some(
+      (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+    )
+  );
+}
+
 function decodeGitPathToken(token) {
   const value = String(token ?? '');
   if (!value.startsWith('"')) return value;
@@ -66,7 +78,7 @@ export function workflowPathsInPatch(patch) {
     if (line.startsWith('diff --git ')) {
       for (const token of pathTokens(line.slice('diff --git '.length))) {
         const path = candidatePath(token);
-        if (isWorkflowPath(path)) paths.add(path);
+        if (isWorkflowPath(path) || isFactoryControlPath(path)) paths.add(path);
       }
       continue;
     }
@@ -74,7 +86,7 @@ export function workflowPathsInPatch(patch) {
       const [token] = pathTokens(line.slice('+++ '.length));
       if (!token) continue;
       const path = candidatePath(token);
-      if (isWorkflowPath(path)) paths.add(path);
+      if (isWorkflowPath(path) || isFactoryControlPath(path)) paths.add(path);
       continue;
     }
   }
@@ -85,7 +97,7 @@ export function assertNoWorkflowPatch(patch) {
   const hits = workflowPathsInPatch(patch);
   if (hits.length === 0) return hits;
   throw new Error(
-    `Factory candidates must not change GitHub workflow files: ${hits.join(', ')}. ` +
+    `Factory candidates must not change GitHub workflow files or factory controls: ${hits.join(', ')}. ` +
       'This ticket needs a human pull request; the Factory App does not have workflows permission.',
   );
 }
@@ -98,7 +110,7 @@ function main(argv = process.argv.slice(2)) {
     return;
   }
   assertNoWorkflowPatch(readFileSync(path, 'utf8'));
-  process.stdout.write('Factory candidate does not change GitHub workflow files.\n');
+  process.stdout.write('Factory candidate does not change GitHub workflows or factory controls.\n');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

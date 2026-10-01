@@ -7,9 +7,7 @@ import {
   type ObjectStoreConnectionConfig,
 } from '../../packages/artifact-store/src/index.ts';
 import { dockerBin, runCommand } from '../../scripts/compose.mjs';
-
-const MINIO_IMAGE =
-  'quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e';
+import { ensureMinioImage, MINIO_IMAGE } from '../../scripts/minio-image.mjs';
 
 export interface MinioFixture {
   readonly config: ObjectStoreConnectionConfig;
@@ -84,6 +82,7 @@ async function cleanupResources(
 }
 
 export async function startMinioFixture(): Promise<MinioFixture> {
+  await ensureMinioImage();
   const uniqueId = randomBytes(4).toString('hex');
   const project = disposableComposeProjectName('artifact-store', uniqueId);
   const containerName = `${project}-minio`;
@@ -119,6 +118,8 @@ export async function startMinioFixture(): Promise<MinioFixture> {
       [
         'run',
         '-d',
+        '--user',
+        '0:0',
         '--name',
         containerName,
         '-p',

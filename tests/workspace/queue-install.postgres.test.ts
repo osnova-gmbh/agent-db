@@ -202,6 +202,7 @@ describe('production queue install and catalog audit', () => {
         '000143__worker_queue_freeze_guards',
         '000144__queue_terminal_projection',
         '000145__provider_consume_freeze_guard',
+        '000146__reconciliation_tenant_boundary',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

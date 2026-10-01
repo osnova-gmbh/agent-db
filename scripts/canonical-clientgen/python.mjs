@@ -12,7 +12,7 @@ const markerName = 'AGENTDB_CLIENT_CANDIDATE.json';
 export const CANONICAL_PYTHON_PATH = join(root, 'clients', 'python-canonical');
 export const CANONICAL_PYTHON_PINS = {
   ...SHADOW_CLIENTGEN_PINS,
-  pythonPackageVersion: '0.2.0',
+  pythonPackageVersion: '0.2.2',
 };
 
 function sha256(path) {
@@ -164,7 +164,7 @@ export async function generateCanonicalPythonClient(options = {}) {
       '# AgentDb Python client candidate',
       '',
       'Generated from authoritative `docs/openapi.json` using the pinned standard generator.',
-      'Package: `agentdb-client==0.2.0`; import: `agentdb_client`.',
+      `Package: \`agentdb-client==${CANONICAL_PYTHON_PINS.pythonPackageVersion}\`; import: \`agentdb_client\`.`,
       'Unpublished candidate. This does not assert that the production release gates have passed.',
       'Regenerate with `node scripts/generate-python-client.mjs` from the repository root.',
       'See `docs/python-client-candidate.md` for verification and Runtime integration.',

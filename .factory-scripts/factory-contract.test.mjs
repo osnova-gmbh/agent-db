@@ -32,6 +32,17 @@ function workflowJobs(source) {
   return jobs;
 }
 
+function assertTrustedModelControls(source, job, prompt, schema) {
+  const section = workflowJobs(source).get(job).source;
+  const promptCopy = `cp .github/codex/prompts/${prompt}.md "$RUNNER_TEMP/${prompt}-prompt.md"`;
+  const schemaCopy = `cp .github/codex/schemas/${schema}.schema.json "$RUNNER_TEMP/${schema}.schema.json"`;
+  const apply = section.indexOf('git apply --index --binary');
+  assert.ok(apply > 0);
+  assert.ok(section.indexOf(promptCopy) >= 0 && section.indexOf(promptCopy) < apply);
+  assert.ok(section.indexOf(schemaCopy) >= 0 && section.indexOf(schemaCopy) < apply);
+  assert.ok(section.includes('prompt-file: ${{ runner.temp }}/' + prompt + '-prompt.md'));
+  assert.ok(section.includes('output-schema-file: ${{ runner.temp }}/' + schema + '.schema.json'));
+}
 test('factory keeps the complete issue-to-scenario lifecycle', () => {
   const workflow = read('.github/workflows/codex-factory.yml');
 
@@ -245,7 +256,8 @@ test('implementation prompt requires a real product diff including manifests', (
   assert.match(prompt, /Leave a real git diff/);
   assert.match(prompt, /Product tests belong with the product code they cover/);
   assert.match(prompt, /scripts\/gate-manifest\.json/);
-  assert.match(prompt, /pristine-gates\.test\.ts/);
+  assert.match(prompt, /verification-gates\.meta\.test\.ts/);
+  assert.ok(read('tests/workspace/verification-gates.meta.test.ts').includes('loadGateManifest'));
   assert.match(prompt, /locked pair/);
   assert.match(prompt, /contracts:check/);
 });
@@ -437,8 +449,7 @@ test('Codex evaluation has a prompt and a bounded structured output', () => {
   const prompt = read('.github/codex/prompts/evaluate.md');
   const schema = JSON.parse(read('.github/codex/schemas/evaluation.schema.json'));
 
-  assert.match(workflow, /prompt-file: \.github\/codex\/prompts\/evaluate\.md/);
-  assert.match(workflow, /output-schema-file: \.github\/codex\/schemas\/evaluation\.schema\.json/);
+  assertTrustedModelControls(workflow, 'evaluate', 'evaluate', 'evaluation');
   assert.match(prompt, /This evaluation is advisory/);
   assert.match(prompt, /locked pair/);
   assert.match(prompt, /contracts:check/);
@@ -529,8 +540,7 @@ test('behavioral scenarios use a strict prompt, schema, runner, and evidence gat
   const schema = JSON.parse(read('.github/codex/schemas/scenario.schema.json'));
   const runner = read('.factory-scripts/run-scenario.mjs');
 
-  assert.match(workflow, /prompt-file: \.github\/codex\/prompts\/scenario\.md/);
-  assert.match(workflow, /output-schema-file: \.github\/codex\/schemas\/scenario\.schema\.json/);
+  assertTrustedModelControls(workflow, 'scenario', 'scenario', 'scenario');
   assert.match(workflow, /Run behavioral scenario against built application/);
   assert.match(workflow, /codex-scenario-evidence-/);
   assert.match(workflow, /mcr\.microsoft\.com\/playwright@sha256:/);

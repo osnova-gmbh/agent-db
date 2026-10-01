@@ -316,15 +316,22 @@ describe('deployment auth adapters', () => {
         correlationId: 'corr',
       }),
     ).rejects.toMatchObject({ code: 'authentication_required' });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
     servedKid = KID;
-    const accepted = await authenticator.authenticate({
-      authorizationHeader: `Bearer ${token}`,
-      path: '/v1/runs',
-      requestId: 'req-2',
-      correlationId: 'corr-2',
-    });
-    expect(accepted.scope).toBe('tenant');
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(Date.now() + 30_001);
+    try {
+      const accepted = await authenticator.authenticate({
+        authorizationHeader: `Bearer ${token}`,
+        path: '/v1/runs',
+        requestId: 'req-2',
+        correlationId: 'corr-2',
+      });
+      expect(accepted.scope).toBe('tenant');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('fails closed when jwks fetch fails', async () => {

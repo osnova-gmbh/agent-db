@@ -1867,6 +1867,8 @@ jobs:
           cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
           cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .github/codex/prompts/evaluate.md "$RUNNER_TEMP/evaluate-prompt.md"
+          cp .github/codex/schemas/evaluation.schema.json "$RUNNER_TEMP/evaluation.schema.json"
           cp .factory-scripts/validate-repair-evaluation.mjs "$RUNNER_TEMP/validate-repair-evaluation.mjs"
           cp .factory-scripts/factory-fix-core.mjs "$RUNNER_TEMP/factory-fix-core.mjs"
 
@@ -1902,8 +1904,8 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
-          prompt-file: .github/codex/prompts/evaluate.md
-          output-schema-file: .github/codex/schemas/evaluation.schema.json
+          prompt-file: ${{ runner.temp }}/evaluate-prompt.md
+          output-schema-file: ${{ runner.temp }}/evaluation.schema.json
           permission-profile: ':read-only'
           safety-strategy: drop-sudo
           codex-version: '0.144.1'
@@ -1986,6 +1988,8 @@ jobs:
           cp .factory-scripts/validate-spec.mjs "$RUNNER_TEMP/validate-spec.mjs"
           cp .factory-scripts/package-candidate.mjs "$RUNNER_TEMP/package-candidate.mjs"
           cp .factory-scripts/reject-workflow-patch.mjs "$RUNNER_TEMP/reject-workflow-patch.mjs"
+          cp .github/codex/prompts/scenario.md "$RUNNER_TEMP/scenario-prompt.md"
+          cp .github/codex/schemas/scenario.schema.json "$RUNNER_TEMP/scenario.schema.json"
 
       - name: Download immutable issue snapshot
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -2018,9 +2022,9 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           allow-bot-users: '${{ vars.FACTORY_APP_SLUG }},${{ vars.SCHEDULER_APP_SLUG }}'
-          prompt-file: .github/codex/prompts/scenario.md
+          prompt-file: ${{ runner.temp }}/scenario-prompt.md
           output-file: .factory/scenario.json
-          output-schema-file: .github/codex/schemas/scenario.schema.json
+          output-schema-file: ${{ runner.temp }}/scenario.schema.json
           permission-profile: ':read-only'
           safety-strategy: drop-sudo
           codex-version: '0.144.1'

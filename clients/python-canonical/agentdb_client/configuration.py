@@ -13,7 +13,6 @@
 
 
 import copy
-import http.client as httplib
 import logging
 from logging import FileHandler
 import multiprocessing
@@ -257,8 +256,9 @@ conf = agentdb_client.Configuration(
         self.logger = {}
         """Logging Settings
         """
-        self.logger["package_logger"] = logging.getLogger("agentdb_client")
-        self.logger["urllib3_logger"] = logging.getLogger("urllib3")
+        # An instance-owned logger cannot alter another client's diagnostics.
+        # Transport wire logging includes credentials and must never be enabled.
+        self.logger["package_logger"] = logging.Logger("agentdb_client", logging.WARNING)
         self.logger_format = '%(asctime)s %(levelname)s %(message)s'
         """Log format
         """
@@ -456,19 +456,7 @@ conf = agentdb_client.Configuration(
         :type: bool
         """
         self.__debug = value
-        if self.__debug:
-            # if debug status is True, turn on debug logging
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.DEBUG)
-            # turn on httplib debug
-            httplib.HTTPConnection.debuglevel = 1
-        else:
-            # if debug status is False, turn off debug logging,
-            # setting log level to default `logging.WARNING`
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.WARNING)
-            # turn off httplib debug
-            httplib.HTTPConnection.debuglevel = 0
+        self.logger["package_logger"].setLevel(logging.DEBUG if value else logging.WARNING)
 
     @property
     def logger_format(self) -> str:
@@ -582,7 +570,7 @@ conf = agentdb_client.Configuration(
                "OS: {env}\n"\
                "Python Version: {pyversion}\n"\
                "Version of the API: 0.1.0\n"\
-               "SDK Package Version: 0.2.0".\
+               "SDK Package Version: 0.2.2".\
                format(env=sys.platform, pyversion=sys.version)
 
     def get_host_settings(self) -> List[HostSetting]:

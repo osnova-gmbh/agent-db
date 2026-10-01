@@ -21,8 +21,8 @@
     "check:generated-contracts": "node scripts/check-generated-contracts.mjs",
     "test:contract": "node scripts/suite-failure-fixture.mjs contract && pnpm build && pnpm check:generated-contracts && vitest run --project contract",
     "test:architecture": "node scripts/suite-failure-fixture.mjs architecture && pnpm check:exports && pnpm check:dependencies && pnpm check:source-boundaries && pnpm check:architecture-fixtures && tsc -p tests/architecture/tsconfig.json --pretty false && vitest run --project architecture",
-    "test:postgres": "node scripts/suite-failure-fixture.mjs postgres && pnpm build && vitest run --project postgres",
-    "test:object-store": "node scripts/suite-failure-fixture.mjs object-store && pnpm build && vitest run --project object-store",
+    "test:postgres": "node scripts/suite-failure-fixture.mjs postgres && pnpm build && node scripts/minio-image.mjs && vitest run --project postgres",
+    "test:object-store": "node scripts/suite-failure-fixture.mjs object-store && pnpm build && node scripts/minio-image.mjs && vitest run --project object-store",
     "test:stack": "node scripts/suite-failure-fixture.mjs stack && pnpm build && vitest run --project stack",
     "test:runtime": "pnpm build && vitest run --config tests/runtime.config.ts",
     "test:suite-failures": "node scripts/validate-suite-failures.mjs",
@@ -71,7 +71,11 @@
   },
   "pnpm": {
     "overrides": {
-      "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
+      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "fast-uri@>=3.0.0 <3.1.8": "3.1.8",
+      "brace-expansion@>=1.0.0 <1.1.21": "1.1.21",
+      "brace-expansion@>=5.0.0 <5.0.12": "5.0.12",
+      "dompurify@>=3.4.13 <=3.4.15": "3.4.16"
     }
   }
 }

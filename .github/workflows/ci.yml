@@ -32,6 +32,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm verify:clean-build
       - run: pnpm test:unit
+      - run: node --test .factory-scripts/sprint-dag/factory-adapter.test.mjs .factory-scripts/reject-workflow-patch.test.mjs .factory-scripts/candidate-repair.test.mjs .factory-scripts/factory-contract.test.mjs
       - run: pnpm test:suite-failures
 
   contract:
@@ -49,6 +50,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:roles
       - run: pnpm check:generated-contracts
+      - name: Prove canonical Python diagnostic isolation
+        run: |
+          python -m venv .venv-canonical
+          .venv-canonical/bin/python -m pip install ./clients/python-canonical
+          .venv-canonical/bin/python -m unittest discover -s clients/python-canonical-tests
       - run: pnpm test:contract
 
   architecture:
@@ -81,6 +87,11 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Reserve database fixture ports from ephemeral client allocation
+        shell: bash
+        run: |
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
       - run: pnpm test:postgres
       - if: always()
         run: pnpm compose reset
@@ -118,6 +129,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: node scripts/minio-image.mjs
       - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
       - if: always()
         run: pnpm compose reset
