@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   assertNoWorkflowPatch,
   isWorkflowPath,
+  isFactoryControlPath,
   workflowPathsInPatch,
 } from './reject-workflow-patch.mjs';
 
@@ -11,6 +12,32 @@ test('workflow path matcher is prefix-exact', () => {
   assert.equal(isWorkflowPath('.github/workflows'), true);
   assert.equal(isWorkflowPath('docs/.github/workflows/ci.yml'), false);
   assert.equal(isWorkflowPath('.github/codex/prompts/implement.md'), false);
+});
+
+test('candidate policy rejects evaluator, scenario and factory controller replacement', () => {
+  for (const path of [
+    '.github/codex/prompts/evaluate.md',
+    '.github/codex/prompts/scenario.md',
+    '.github/codex/schemas/evaluation.schema.json',
+    '.github/codex/schemas/scenario.schema.json',
+    '.factory-scripts/package-candidate.mjs',
+    '.factory-scripts/reject-workflow-patch.mjs',
+  ]) {
+    assert.equal(isFactoryControlPath(path), true);
+    const patch = `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n`;
+    assert.throws(() => assertNoWorkflowPatch(patch), /factory controls/);
+    const quoted = path.replaceAll('/', '\\057');
+    assert.throws(
+      () => assertNoWorkflowPatch(`diff --git "a/${quoted}" "b/${quoted}"\n`),
+      /factory controls/,
+    );
+  }
+  assert.equal(isFactoryControlPath('docs/.github/codex/prompts/scenario.md'), false);
+  assert.equal(isFactoryControlPath('.factory-scripts-example/readme.md'), false);
+  assert.deepEqual(
+    assertNoWorkflowPatch('diff --git a/packages/example.ts b/packages/example.ts\n'),
+    [],
+  );
 });
 
 test('patch parser reports added and modified workflow files', () => {

@@ -23,8 +23,8 @@ Rules:
 3. Follow existing architecture and style; do not perform unrelated cleanup or dependency upgrades.
 4. Add or update tests when behavior changes. Product tests belong with the product code they cover.
 5. Implement the issue completely. If the work needs a workspace dependency, lockfile, TypeScript, lint, or package-script change, make that change. Do not stop because a file is a manifest or config.
-6. Do not rewrite factory controls unless the issue is about the factory: `.github/workflows/`, `.github/codex/`, `.factory-scripts/`, `scripts/run-factory.mjs`. A later trusted step rejects any patch that edits `.github/workflows/` — do not include those files.
-7. `scripts/gate-manifest.json` and `tests/workspace/ci-suite-wiring.meta.test.ts` are a locked pair. Change both in the same patch, or change neither. Do not add a gate unless the issue’s acceptance criteria require that exact gate name. `check:scope` already exists; do not invent `contracts:check` as a synonym.
+6. Do not rewrite factory controls unless the issue is about the factory: `.github/workflows/`, `.github/codex/`, `.factory-scripts/`, `scripts/run-factory.mjs`. A later trusted step rejects patches to workflows, Codex prompts/schemas, factory scripts and `scripts/run-factory.mjs`. Factory-control changes require a human pull request; do not include those files.
+7. `scripts/gate-manifest.json` and `tests/workspace/verification-gates.meta.test.ts` are a locked pair. Change both in the same patch, or change neither. Do not add a gate unless the issue’s acceptance criteria require that exact gate name. `check:scope` already exists; do not invent `contracts:check` as a synonym.
 8. Do not commit, push, open or merge pull requests, label issues, or post comments. Deterministic workflow steps handle all GitHub writes.
 9. Do not require the Gemini API key for validation. The controller will format changed files with the trusted base formatter, then run install, format checking, lint, tests, and build after you finish.
 
