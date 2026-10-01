@@ -11,9 +11,9 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('compose host port isolation', () => {
   it('parses compose publish defaults and isolated test assignments', () => {
-    expect(extractComposePublishPorts("      - '${POSTGRES_HOST_PORT:-55432}:5432'\n")).toEqual([
-      55432,
-    ]);
+    expect(
+      extractComposePublishPorts("      - '127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432'\n"),
+    ).toEqual([55432]);
     expect(
       extractIsolatedTestHostPorts(
         "await composeUp({ paths, env });\n    POSTGRES_HOST_PORT: '55434',\n",

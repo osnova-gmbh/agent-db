@@ -114,6 +114,7 @@ describe('compose lifecycle', () => {
       const rendered = await composeConfig({ paths, env: firstEnv });
       expect(rendered.stdout).toMatch(/image:\s+agentdb-postgres:17/);
       expect(rendered.stdout).toMatch(/dockerfile:\s+Dockerfile/);
+      expect(rendered.stdout).toMatch(/host_ip:\s+127\.0\.0\.1/);
       await composeUp({ paths, env: firstEnv });
 
       const image = await runCommand(
