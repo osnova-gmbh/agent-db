@@ -31,7 +31,7 @@ async function writeProofFiles(basePaths, paths, port, postgresPassword) {
   try {
     await writeFile(
       paths.envFile,
-      `POSTGRES_USER=agentdb_local\nPOSTGRES_PASSWORD=${postgresPassword}\nPOSTGRES_DB=agentdb\nPOSTGRES_HOST_PORT=127.0.0.1:${port}\n`,
+      `POSTGRES_USER=agentdb_local\nPOSTGRES_PASSWORD=${postgresPassword}\nPOSTGRES_DB=agentdb\nPOSTGRES_HOST_PORT=${port}\n`,
       { flag: 'wx', mode: 0o600 },
     );
   } catch (error) {
@@ -51,7 +51,7 @@ function proofEnvironment(id, port, rolePassword, postgresPassword) {
     POSTGRES_USER: 'agentdb_local',
     POSTGRES_PASSWORD: postgresPassword,
     POSTGRES_DB: 'agentdb',
-    POSTGRES_HOST_PORT: `127.0.0.1:${port}`,
+    POSTGRES_HOST_PORT: String(port),
     AGENTDB_PG_VOLUME: `agentdb_p0_${id}_pg`,
     AGENTDB_PG_NETWORK: `agentdb_p0_${id}_net`,
   };

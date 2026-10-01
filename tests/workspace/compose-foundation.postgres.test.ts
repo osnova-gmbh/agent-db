@@ -14,6 +14,7 @@ import {
   runCommand,
 } from '../../scripts/compose.mjs';
 import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
+import { createProofContext } from '../../scripts/pgboss-proof/fixture.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -107,6 +108,38 @@ describe('local Compose listener boundaries', () => {
       for (const port of published) expect(port.host_ip).toBe('127.0.0.1');
     });
   }
+
+  it('keeps the generated queue fixture port numeric and its binding on loopback', async () => {
+    const ctx = await createProofContext();
+    try {
+      const expectedPort = String(ctx.connection('agentdb_local').port);
+      expect(ctx.env.POSTGRES_HOST_PORT).toBe(expectedPort);
+      expect(await readFile(ctx.paths.envFile, 'utf8')).toMatch(
+        new RegExp(`^POSTGRES_HOST_PORT=${expectedPort}$`, 'm'),
+      );
+      const rendered = await runCommand(
+        'docker',
+        [
+          'compose',
+          '--env-file',
+          ctx.paths.envFile,
+          '-f',
+          ctx.paths.composeFile,
+          'config',
+          '--format',
+          'json',
+        ],
+        { cwd: repoRoot, env: ctx.env },
+      );
+      const config = JSON.parse(rendered.stdout);
+      expect(config.services.postgres.ports).toEqual([
+        expect.objectContaining({ host_ip: '127.0.0.1', published: expectedPort, target: 5432 }),
+      ]);
+    } finally {
+      await rm(ctx.paths.envFile);
+      await rm(ctx.paths.composeFile);
+    }
+  });
 });
 
 describe('docker preflight', () => {
