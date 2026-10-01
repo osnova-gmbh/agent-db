@@ -228,7 +228,6 @@ describe('core migration runner', () => {
         '000144__queue_terminal_projection',
         '000145__provider_consume_freeze_guard',
         '000146__reconciliation_tenant_boundary',
-        '000146__reconciliation_tenant_boundary',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,

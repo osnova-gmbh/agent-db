@@ -87,6 +87,11 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Reserve database fixture ports from ephemeral client allocation
+        shell: bash
+        run: |
+          reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
       - run: pnpm test:postgres
       - if: always()
         run: pnpm compose reset
