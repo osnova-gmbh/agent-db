@@ -28,7 +28,17 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
     {{#description}}{{{description}}}{{/description}}{{^description}}{{{classname}}}{{/description}}
     """ # noqa: E501
 {{#vars}}
+    {{#vendorExtensions.x-agentdb-nullable}}
+    {{#required}}
+    {{name}}: Optional[{{{vendorExtensions.x-py-typing}}}]
+    {{/required}}
+    {{^required}}
     {{name}}: {{{vendorExtensions.x-py-typing}}}
+    {{/required}}
+    {{/vendorExtensions.x-agentdb-nullable}}
+    {{^vendorExtensions.x-agentdb-nullable}}
+    {{name}}: {{{vendorExtensions.x-py-typing}}}
+    {{/vendorExtensions.x-agentdb-nullable}}
 {{/vars}}
 {{#isAdditionalPropertiesTrue}}
     additional_properties: Dict[str, Any] = {}
@@ -40,6 +50,10 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
     @field_validator('{{{name}}}', mode='before')
     def {{{name}}}_validate_regular_expression(cls, value):
         """Validates the regular expression"""
+        {{#vendorExtensions.x-agentdb-nullable}}
+        if value is None:
+            return value
+        {{/vendorExtensions.x-agentdb-nullable}}
         {{^required}}
         if value is None:
             return value
@@ -70,6 +84,10 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
     @field_validator('{{{name}}}')
     def {{{name}}}_validate_enum(cls, value):
         """Validates the enum"""
+        {{#vendorExtensions.x-agentdb-nullable}}
+        if value is None:
+            return value
+        {{/vendorExtensions.x-agentdb-nullable}}
         {{^required}}
         if value is None:
             return value
@@ -95,8 +113,14 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
         {{/isMap}}
         {{/isContainer}}
         {{^isContainer}}
+        {{#vendorExtensions.x-agentdb-boolean-enum}}
+        if value not in set([{{{.}}}]):
+            raise ValueError("must satisfy the boolean enum")
+        {{/vendorExtensions.x-agentdb-boolean-enum}}
+        {{^vendorExtensions.x-agentdb-boolean-enum}}
         if value not in set([{{#allowableValues}}{{#enumVars}}{{{value}}}{{^-last}}, {{/-last}}{{/enumVars}}{{/allowableValues}}]):
             raise ValueError("must be one of enum values ({{#allowableValues}}{{#enumVars}}{{{value}}}{{^-last}}, {{/-last}}{{/enumVars}}{{/allowableValues}})")
+        {{/vendorExtensions.x-agentdb-boolean-enum}}
         {{/isContainer}}
         return value
     {{/isEnum}}
@@ -259,6 +283,14 @@ class {{classname}}({{#parent}}{{{.}}}{{/parent}}{{^parent}}BaseModel{{/parent}}
         if self.{{name}} is None and "{{{name}}}" in self.model_fields_set:
             _dict['{{{baseName}}}'] = None
 
+        {{/isNullable}}
+        {{^isNullable}}
+        {{#vendorExtensions.x-agentdb-nullable}}
+        # Preserve an explicitly supplied JSON null for OpenAPI 3.1 type arrays.
+        if self.{{name}} is None and "{{{name}}}" in self.model_fields_set:
+            _dict['{{{baseName}}}'] = None
+
+        {{/vendorExtensions.x-agentdb-nullable}}
         {{/isNullable}}
         {{/allVars}}
         return _dict

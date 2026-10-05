@@ -1,4 +1,6 @@
 import { handleProviderDispatch } from './provider-dispatch.js';
+import { handleInvoiceBooking } from './invoice-domain-booking.js';
+import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -294,6 +296,55 @@ export function createAdminHttpServer(options: {
             throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
           }
         });
+      }
+      if (
+        method === 'POST' &&
+        /^\/v1\/worker\/attempts\/[0-9a-f-]{36}\/invoice-documents\/[0-9a-f-]{36}\/booking$/.test(
+          path,
+        )
+      ) {
+        if (!idempotencyKey || !options.artifacts)
+          throw new HttpCommandError('invalid_transition', 'booking evidence store unavailable');
+        const booking = await handleInvoiceBooking({
+          method,
+          path,
+          body,
+          identity,
+          idempotencyKey,
+          unitOfWork: options.unitOfWork,
+          artifacts: options.artifacts,
+        });
+        if (booking !== undefined) {
+          sendJson(response, booking.status, booking.body);
+          return;
+        }
+      }
+      if (
+        method === 'POST' &&
+        /^\/v1\/worker\/executions\/[0-9a-f-]{36}\/(actions|governance\/evaluations)$/.test(path)
+      ) {
+        const governed =
+          path.endsWith('/evaluations') ||
+          (body !== null && typeof body === 'object' && 'governanceSnapshotId' in body);
+        if (governed) {
+          if (!idempotencyKey || !options.artifacts)
+            throw new HttpCommandError(
+              'invalid_transition',
+              'governance evidence store unavailable',
+            );
+          const result = await handleGovernanceMaterial({
+            path,
+            body,
+            identity,
+            idempotencyKey,
+            unitOfWork: options.unitOfWork,
+            artifacts: options.artifacts,
+          });
+          if (result) {
+            sendJson(response, result.status, result.body);
+            return;
+          }
+        }
       }
       const queued = await dispatchQueueDeliveryHttp(
         method,

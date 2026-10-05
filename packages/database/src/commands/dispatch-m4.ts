@@ -126,6 +126,13 @@ export function dispatchM4Command(
         requestHash: hash,
       });
     case 'actions.prepare': {
+      if (input['governanceSnapshotId'] !== undefined) {
+        return queryOne<{ result: unknown }>(
+          client,
+          'SELECT core.cmd_prepare_governed_action($1::jsonb,$2,$3) AS result',
+          [JSON.stringify(input), idempotencyKey, hash],
+        ).then((row) => row?.result);
+      }
       const action: {
         provider: string;
         credentialAccount: string;

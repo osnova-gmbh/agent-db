@@ -22,6 +22,7 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.input_attachment import InputAttachment
+from agentdb_client.models.invoice_governance_facts import InvoiceGovernanceFacts
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -38,12 +39,27 @@ class WorkerPrepareActionRequest(BaseModel):
     input_attachments: Optional[Annotated[List[InputAttachment], Field(max_length=32)]] = Field(default=None, alias="inputAttachments")
     case_id: Optional[UUID] = Field(default=None, alias="caseId")
     generation: Annotated[int, Field(strict=True, ge=1)]
+    governance_snapshot_id: Optional[UUID] = Field(default=None, alias="governanceSnapshotId")
+    evidence_artifact_id: Optional[UUID] = Field(default=None, alias="evidenceArtifactId")
+    evidence_sha256: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = Field(default=None, alias="evidenceSha256")
+    governance_facts: Optional[InvoiceGovernanceFacts] = Field(default=None, alias="governanceFacts")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation"]
+    __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation", "governanceSnapshotId", "evidenceArtifactId", "evidenceSha256", "governanceFacts"]
 
     @field_validator('input_sha256', mode='before')
     def input_sha256_validate_regular_expression(cls, value):
         """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[0-9a-f]{64}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[0-9a-f]{64}$/")
+        return value
+
+    @field_validator('evidence_sha256', mode='before')
+    def evidence_sha256_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        if value is None:
+            return value
+
         candidate = value
         if not isinstance(candidate, str) or not re.match(r"^[0-9a-f]{64}$", candidate):
             raise ValueError(r"must validate the regular expression /^[0-9a-f]{64}$/")
@@ -97,6 +113,9 @@ class WorkerPrepareActionRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
+        # override the default output from pydantic by calling `to_dict()` of governance_facts
+        if self.governance_facts:
+            _dict['governanceFacts'] = self.governance_facts.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -125,7 +144,11 @@ class WorkerPrepareActionRequest(BaseModel):
             "inputArtifactId": obj.get("inputArtifactId"),
             "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None,
             "caseId": obj.get("caseId"),
-            "generation": obj.get("generation")
+            "generation": obj.get("generation"),
+            "governanceSnapshotId": obj.get("governanceSnapshotId"),
+            "evidenceArtifactId": obj.get("evidenceArtifactId"),
+            "evidenceSha256": obj.get("evidenceSha256"),
+            "governanceFacts": InvoiceGovernanceFacts.from_dict(obj["governanceFacts"]) if obj.get("governanceFacts") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

@@ -32,6 +32,9 @@ function isEmptyObjectSchema(schema: JsonSchema): boolean {
 
 function schemaHasBounds(schema: JsonSchema, depth = 0): boolean {
   if (depth > 12) return true;
+  if (Array.isArray(schema.type)) {
+    return schema.type.every((type) => schemaHasBounds({ ...schema, type }, depth + 1));
+  }
   if (schema.$ref) return true;
   if (schema.enum !== undefined && schema.enum.length > 0) return true;
   if (schema.const !== undefined) return true;
@@ -89,7 +92,7 @@ function schemaHasBounds(schema: JsonSchema, depth = 0): boolean {
   if (schema.type === 'integer' || schema.type === 'number') {
     return schema.minimum !== undefined || schema.maximum !== undefined;
   }
-  if (schema.type === 'boolean') return true;
+  if (schema.type === 'boolean' || schema.type === 'null') return true;
   return false;
 }
 
@@ -124,6 +127,10 @@ describe('contract schema registry', () => {
         name.endsWith('Request') ||
         name.endsWith('Input') ||
         name === 'InputAttachment' ||
+        name === 'AgentSpecializationContract' ||
+        name === 'InvoiceDomainFields' ||
+        name === 'InvoiceGovernanceValues' ||
+        name === 'InvoiceGovernanceFacts' ||
         name === 'MailboxAttachmentTarget'
       ) {
         expectStrictRequest(schema);
@@ -160,6 +167,15 @@ describe('contract schema registry', () => {
         expect(schema.allOf).toHaveLength(2);
         expect(schema.allOf?.[0]).toEqual({ $ref: '#/components/schemas/ActionResource' });
         expectResponse(schema.allOf![1]);
+      } else if (name === 'ActionGovernanceSnapshotResource') {
+        expect(schema.oneOf).toHaveLength(2);
+        expect(schema.oneOf?.[0]).toEqual({
+          $ref: '#/components/schemas/GovernanceSnapshotResource',
+        });
+        expectResponse(schema.oneOf![1]);
+      } else if (name === 'SpecializationExtensionField') {
+        expect(schema.oneOf).toHaveLength(2);
+        for (const variant of schema.oneOf!) expectStrictRequest(variant);
       } else if (name === 'ArtifactBytes') {
         expect(schema).toEqual({ type: 'string', format: 'binary' });
       } else if (name === 'AgentDbError') {

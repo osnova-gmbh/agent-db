@@ -31,6 +31,7 @@ export function parseAdmitProcessingIntakeRequest(value: unknown) {
     'sourceArtifactId',
     'contentSha256',
     'configurationSha256',
+    'governanceSnapshotId',
     'intake',
     'installationId',
     'inputAttachments',
@@ -59,6 +60,9 @@ export function parseAdmitProcessingIntakeRequest(value: unknown) {
     sourceArtifactId,
     contentSha256,
     configurationSha256,
+    ...(record['governanceSnapshotId'] === undefined
+      ? {}
+      : { governanceSnapshotId: uuid(record, 'governanceSnapshotId') }),
     intake: parseAcceptCaseIntakeRequest(record['intake']),
     inputAttachments,
     maxAttempts,

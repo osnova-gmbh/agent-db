@@ -105,6 +105,29 @@ export function createApiMailboxQueue(
         const job = await queue.fetch(named.name, db);
         if (!job) return undefined;
         const deadline = await lockedQueueDeadline(client, named.name, job.id, job.retryCount);
+        if (kind === 'scan') {
+          const cadence = await queryOne<{ result: { due: boolean; notBefore: string | null } }>(
+            client,
+            'SELECT core.mailbox_scan_cadence($1::uuid) AS result',
+            [sourceId],
+          );
+          if (cadence?.result.due === false) {
+            if ((await queue.complete(named.name, job.id, db)) !== 1) {
+              throw new CommandError('stale_attempt', 'scan cadence acknowledgement');
+            }
+            if (!cadence.result.notBefore) {
+              throw new CommandError('validation_failed', 'scan cadence deadline');
+            }
+            await queue.send(
+              named.name,
+              { tenantId: identity.tenantId, sourceId, kind: 'scan' },
+              { retryLimit: 3, retryDelay: 60, startAfter: cadence.result.notBefore },
+              db,
+            );
+            await assertOriginalDeadline(client, deadline);
+            return undefined;
+          }
+        }
         const claim = await queryOne<{ result: Record<string, unknown> }>(
           client,
           `SELECT core.mailbox_claim_delivery($1::uuid,$2,$3::uuid,$4::integer,$5)
@@ -206,8 +229,27 @@ export function createApiMailboxQueue(
           queued += 1;
         }
         await assertOriginalDeadline(client, deadline);
+        const nextScan = await queryOne<{ result: { startAfter: string } | null }>(
+          client,
+          'SELECT core.mailbox_schedule_next_scan($1::uuid,$2::uuid,$3::integer) AS result',
+          [sourceId, input.jobId, input.deliveryGeneration],
+        );
+        // The exclusive queue accepts the next delivery after this one completes.
+        // Both acknowledgement and delayed enqueue stay in this transaction.
         if ((await queue.complete(named.name, input.jobId, db)) !== 1) {
           throw new CommandError('stale_attempt', 'scan acknowledgement');
+        }
+        if (nextScan?.result) {
+          await queue.send(
+            named.name,
+            {
+              tenantId: identity.tenantId,
+              sourceId,
+              kind: 'scan',
+            },
+            { retryLimit: 3, retryDelay: 60, startAfter: nextScan.result.startAfter },
+            db,
+          );
         }
         await assertOriginalDeadline(client, deadline);
         const result = {

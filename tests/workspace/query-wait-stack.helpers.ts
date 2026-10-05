@@ -39,6 +39,7 @@ import {
   composePaths,
   composeQuery,
   composeReset,
+  readComposeEnv,
   composeStopService,
   composeUp,
 } from '../../scripts/compose.mjs';
@@ -65,6 +66,7 @@ export async function startQueryWaitStack(options: {
   store?: LocalArtifactStore;
   telemetry?: TelemetryPort;
   queueBacked?: boolean;
+  isolatedDatabase?: string;
 }): Promise<{
   ids: Record<string, string>;
   post: (
@@ -83,6 +85,7 @@ export async function startQueryWaitStack(options: {
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
+  queueFixtureQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   actionQueue?: ReturnType<typeof createCoordinatorActionQueue>;
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
@@ -113,6 +116,14 @@ export async function startQueryWaitStack(options: {
   // exercise worker flows must admit their jobs through the queue-backed unit
   // of work, including suites written before queue ownership was introduced.
   const queueBacked = options.queueBacked ?? true;
+  const database = options.isolatedDatabase ?? 'agentdb';
+  if (
+    options.isolatedDatabase !== undefined &&
+    (options.project !== 'invoice-governance-tests' ||
+      options.port !== 55539 ||
+      !/^invoice_governance_[a-z0-9_]{1,80}$/.test(database))
+  )
+    throw new Error('Isolated governance fixture boundary is invalid');
   const canary = `CANARY_${options.project}_do_not_print`;
   const paths = composePaths(repoRoot);
   const env = {
@@ -130,7 +141,7 @@ export async function startQueryWaitStack(options: {
     port: options.port,
     user: 'agentdb_api',
     password: canary,
-    database: 'agentdb',
+    database,
     max: 8,
   });
   const coordinatorPool = new pg.Pool({
@@ -138,7 +149,7 @@ export async function startQueryWaitStack(options: {
     port: options.port,
     user: 'agentdb_coordinator',
     password: canary,
-    database: 'agentdb',
+    database,
     max: 8,
   });
   const queuePool = new pg.Pool({
@@ -146,7 +157,7 @@ export async function startQueryWaitStack(options: {
     port: options.port,
     user: 'agentdb_queue_api',
     password: canary,
-    database: 'agentdb',
+    database,
     max: 8,
   });
   const inspect = new pg.Pool({
@@ -154,7 +165,7 @@ export async function startQueryWaitStack(options: {
     port: options.port,
     user: 'agentdb_migrator',
     password: canary,
-    database: 'agentdb',
+    database,
     max: 2,
   });
   pool.on('error', () => undefined);
@@ -166,7 +177,7 @@ export async function startQueryWaitStack(options: {
     port: options.port,
     user: 'agentdb_queue_coordinator',
     password: canary,
-    database: 'agentdb',
+    database,
   });
   const transactionalQueue = adapters.createTransactionalApiQueue();
   const actionQueue = queueBacked
@@ -223,11 +234,31 @@ export async function startQueryWaitStack(options: {
     },
     telemetry,
   });
-  await composeReset({ paths, env }).catch(() => undefined);
+  if (options.isolatedDatabase === undefined)
+    await composeReset({ paths, env }).catch(() => undefined);
   await composeUp({ paths, env });
   for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-  for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-  await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+  if (options.isolatedDatabase !== undefined)
+    await composeQuery(`CREATE DATABASE "${database}"`, { paths, env });
+  const bootstrapValues = readComposeEnv(paths);
+  const bootstrap = async (sql: string) => {
+    if (options.isolatedDatabase === undefined) return composeQuery(sql, { paths, env });
+    const client = new pg.Client({
+      host: '127.0.0.1',
+      port: options.port,
+      user: bootstrapValues['POSTGRES_USER'] || 'agentdb_local',
+      password: bootstrapValues['POSTGRES_PASSWORD'],
+      database,
+    });
+    await client.connect();
+    try {
+      return await client.query(sql.replaceAll('DATABASE agentdb', `DATABASE "${database}"`));
+    } finally {
+      await client.end();
+    }
+  };
+  for (const sql of databaseHardenStatements()) await bootstrap(sql);
+  await bootstrap('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
   await runCoreMigrations(
     repoRoot,
     {
@@ -235,19 +266,19 @@ export async function startQueryWaitStack(options: {
       port: options.port,
       user: 'agentdb_migrator',
       password: canary,
-      database: 'agentdb',
+      database,
     },
     { mode: 'up' },
   );
-  for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
+  for (const sql of queueInstallPreludeStatements()) await bootstrap(sql);
   await installQueueSchema({
     host: '127.0.0.1',
     port: options.port,
-    database: 'agentdb',
+    database,
     user: 'agentdb_queue_migrator',
     password: canary,
   });
-  for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+  for (const sql of queueOwnershipAndGrantStatements()) await bootstrap(sql);
   if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
     const { applyStartupRecoveryMode } = await import(
       '../../services/agentdb/src/wiring/recovery-startup.ts'
@@ -492,7 +523,7 @@ export async function startQueryWaitStack(options: {
         port: options.port,
         user: 'agentdb_queue_coordinator',
         password: canary,
-        database: 'agentdb',
+        database,
         schema: 'pgboss',
         migrate: false,
         createSchema: false,
@@ -521,7 +552,7 @@ export async function startQueryWaitStack(options: {
         port: options.port,
         user: 'agentdb_queue_coordinator',
         password: canary,
-        database: 'agentdb',
+        database,
         schema: 'pgboss',
         migrate: false,
         createSchema: false,
@@ -601,6 +632,8 @@ export async function startQueryWaitStack(options: {
       await coordinator.start();
     },
     async restartPostgres() {
+      if (options.isolatedDatabase !== undefined)
+        throw new Error('Shared governance PostgreSQL cannot be restarted by one fixture');
       await coordinator.stop().catch(() => undefined);
       await adapters.stop().catch(() => undefined);
       await composeStopService('postgres', { paths, env });
@@ -634,6 +667,21 @@ export async function startQueryWaitStack(options: {
         client.release();
       }
     },
+    async queueFixtureQuery(text, values = []) {
+      const client = await coordinatorPool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+        const result = await client.query(text, values);
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
     async stop() {
       await coordinator.stop().catch(() => undefined);
       await adapters.stop().catch(() => undefined);
@@ -642,7 +690,9 @@ export async function startQueryWaitStack(options: {
       await coordinatorPool.end().catch(() => undefined);
       await queuePool.end().catch(() => undefined);
       await inspect.end().catch(() => undefined);
-      await composeReset({ paths, env }).catch(() => undefined);
+      if (options.isolatedDatabase !== undefined)
+        await composeQuery(`DROP DATABASE "${database}" WITH (FORCE)`, { paths, env });
+      else await composeReset({ paths, env }).catch(() => undefined);
     },
   };
 }

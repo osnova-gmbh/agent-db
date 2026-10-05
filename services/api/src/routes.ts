@@ -26,6 +26,10 @@ import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
+import { dispatchSpecializationHttp } from './specialization-routes.js';
+import { dispatchInvoiceDomainHttp } from './invoice-domain-routes.js';
+import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
+import { dispatchGovernanceHttp } from './routes-governance.js';
 import { dispatchQueueHttp } from './routes-queue.js';
 
 const UUID = '[0-9a-f-]{36}';
@@ -257,6 +261,14 @@ export async function dispatchHttp(
       200,
     );
   }
+  const specialization = await dispatchSpecializationHttp(method, path, body, command, query);
+  const governance = await dispatchGovernanceHttp(method, path, body, command, query);
+  if (governance !== undefined) return governance;
+  if (specialization !== undefined) return specialization;
+  const invoice = await dispatchInvoiceDomainHttp(method, path, body, command, query);
+  if (invoice !== undefined) return invoice;
+  const stageEvents = await dispatchProcessingEventsHttp(method, path, body, command);
+  if (stageEvents !== undefined) return stageEvents;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
   const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));

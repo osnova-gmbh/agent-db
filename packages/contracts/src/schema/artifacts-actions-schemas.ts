@@ -10,7 +10,7 @@ import {
   VERSION_INT,
 } from './primitives.js';
 import type { ContractSchemaRegistry } from './types.js';
-import { responseObject, strictRequest, strictRequestOptional } from './types.js';
+import { ref, responseObject, strictRequest, strictRequestOptional } from './types.js';
 
 const ACTION_PREPARE_FIELDS = {
   provider: NON_EMPTY_STRING(64),
@@ -148,7 +148,14 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
     ['credentialAccount', 'operation', 'idempotencyKey', 'deliveryId', 'result'],
   ),
   WorkerPrepareActionRequest: strictRequest(
-    { ...ACTION_PREPARE_FIELDS, generation: POSITIVE_INT },
+    {
+      ...ACTION_PREPARE_FIELDS,
+      generation: POSITIVE_INT,
+      governanceSnapshotId: AGENTDB_ID,
+      evidenceArtifactId: AGENTDB_ID,
+      evidenceSha256: SHA256_SCHEMA,
+      governanceFacts: ref('InvoiceGovernanceFacts'),
+    },
     ['provider', 'credentialAccount', 'operation', 'idempotencyKey', 'inputSha256', 'generation'],
   ),
   CompensateActionRequest: strictRequest(

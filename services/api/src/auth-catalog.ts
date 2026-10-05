@@ -26,6 +26,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{sourceId\}/g, UUID)
     .replace(/\{jobId\}/g, UUID)
     .replace(/\{objectId\}/g, UUID)
+    .replace(/\{(?:snapshotId|settingsVersionId|specializationVersionId|invoiceId)\}/g, UUID)
     .replace(/\{provider\}/g, PROVIDER);
   return new RegExp(`^${escaped}$`);
 }

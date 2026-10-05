@@ -134,9 +134,51 @@ class AdmitProcessingIntakeRequest:
     configurationSha256: str
     intake: AcceptCaseIntakeRequest
     inputAttachments: list[InputAttachment]
+    governanceSnapshotId: str | None = None
     installationId: str | None = None
     maxAttempts: int | None = None
     retryDelaySeconds: int | None = None
+
+
+@dataclass(frozen=True)
+class AgentSettingsResource:
+    tenantId: str
+    installationId: str
+    settingsKey: str
+    schemaKey: str
+    settingsVersionId: str
+    version: int
+    values: InvoiceGovernanceValues
+    contentSha256: str
+    actorPrincipalId: str | None = None
+    createdAt: str | None = None
+
+
+@dataclass(frozen=True)
+class AgentSpecializationCatalogResource:
+    specialization: AgentSpecializationResource
+    moduleContract: dict[str, Any]
+    tables: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class AgentSpecializationContract:
+    schemaVersion: Literal[1]
+    moduleKey: Literal['cogit.invoice.v1']
+    specializationKey: str
+    extensionFields: list[SpecializationExtensionField]
+
+
+@dataclass(frozen=True)
+class AgentSpecializationResource:
+    installationId: str
+    specializationVersionId: str
+    version: int
+    schemaName: str
+    contentSha256: str
+    contract: AgentSpecializationContract
+    specializationKey: str | None = None
+    moduleKey: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +257,15 @@ class AttentionResource:
 
 
 @dataclass(frozen=True)
+class BindPolicyRequest:
+    installationId: str
+    policyVersionId: str
+    expectedVersion: int
+    required: bool
+    active: bool
+
+
+@dataclass(frozen=True)
 class CancelRunRequest:
     expectedVersion: int
 
@@ -269,21 +320,21 @@ class CaseResource:
 
 
 @dataclass(frozen=True)
-class CaseStartTemplateResource:
-    templateKey: str
-    templateVersion: int
-    tasks: list[dict[str, Any]]
-    createdAt: str
-    installationId: str | None = None
-
-
-@dataclass(frozen=True)
 class CaseStartedWorkResource:
     taskId: str
     runId: str
     workItemId: str
     dispatchId: str
     rootWorkItemId: str
+
+
+@dataclass(frozen=True)
+class CaseStartTemplateResource:
+    templateKey: str
+    templateVersion: int
+    tasks: list[dict[str, Any]]
+    createdAt: str
+    installationId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -360,7 +411,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000146__reconciliation_tenant_boundary']
+    schemaSurface: Literal['000167__invoice_database_governance_release']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -402,8 +453,6 @@ class ClaimResumeState:
     priorExecutionId: str
     delivery: dict[str, Any]
 
-
-ClaimWorkParents = dict[str, Any]
 
 @dataclass(frozen=True)
 class ClaimWorkRequest:
@@ -524,6 +573,13 @@ class CreateDeploymentRequest:
 
 
 @dataclass(frozen=True)
+class CreateGovernanceSnapshotRequest:
+    installationId: str
+    settingsKey: str
+    expectedSettingsVersion: int
+
+
+@dataclass(frozen=True)
 class CreateInstallationRequest:
     tenantId: str
     definitionId: str
@@ -615,6 +671,17 @@ class DiscoveryCheckpointResource:
     key: str
     version: int
     state: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class EvaluateGovernanceRequest:
+    generation: int
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    inputArtifactId: str
+    inputSha256: str
+    evidenceArtifactId: str
+    evidenceSha256: str
+    facts: InvoiceGovernanceFacts
 
 
 EventBoundedPayloadValue = Any
@@ -716,6 +783,44 @@ class FinishExecutionRequest:
 
 
 @dataclass(frozen=True)
+class GovernanceCoverageRequest:
+    generation: int
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    inputSha256: str
+
+
+@dataclass(frozen=True)
+class GovernanceCoverageResource:
+    snapshotId: str
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    inputSha256: str
+    complete: bool
+    allowed: bool
+    missingBindingIds: list[str]
+    deniedBindingIds: list[str]
+    unknownBindingIds: list[str]
+    policies: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class GovernanceEvaluationResource:
+    snapshotId: str
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    inputSha256: str
+    evaluations: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class GovernanceSnapshotResource:
+    snapshotId: str
+    settings: AgentSettingsResource
+    policies: list[dict[str, Any]]
+    contentSha256: str
+    createdAt: str | None = None
+    governed: bool | None = None
+
+
+@dataclass(frozen=True)
 class GrantRunAccessRequest:
     principalId: str
     permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']]
@@ -766,6 +871,105 @@ class IntakeReceiptResource:
 
 
 @dataclass(frozen=True)
+class InvoiceBookingResource:
+    actionId: str | None = None
+    providerAttemptId: str | None = None
+    evidenceArtifactId: str | None = None
+    evidenceSha256: str | None = None
+    provider: str | None = None
+    organizationId: str | None = None
+    accountId: str | None = None
+    transactionId: str | None = None
+    voucherId: str | None = None
+    amount: str | None = None
+    currency: str | None = None
+    verifiedAt: str | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceDocumentHistoryRequest:
+    afterRevision: int | None = None
+    limit: int | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceDocumentHistoryResource:
+    invoiceId: str
+    hasMore: bool
+    nextAfterRevision: Any
+    observations: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class InvoiceDocumentResource:
+    invoiceId: str
+    installationId: str
+    specializationVersionId: str
+    processingId: str
+    status: Literal['interpreted', 'matched', 'review_required', 'booked']
+    version: int
+    invoice: InvoiceDomainFields
+    sourceArtifactId: str | None = None
+    contentSha256: str | None = None
+    resultArtifactId: str | None = None
+    resultSha256: str | None = None
+    extensions: dict[str, Any] | None = None
+    booking: InvoiceBookingResource | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceDomainFields:
+    supplier: str
+    invoiceNumber: str
+    invoiceDate: str
+    grossAmount: str
+    currency: str
+    dueDate: str | None = None
+    netAmount: str | None = None
+    taxAmount: str | None = None
+    vatId: str | None = None
+    iban: str | None = None
+    purchaseOrderReference: str | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceGovernanceFacts:
+    operation: Literal['voucher_ingestion', 'voucher_assignment', 'read_only']
+    matched: bool
+    source_amount: str
+    bookkeeping_amount: str
+    match_score: str
+    match_margin: str
+    source_currency: str
+    bookkeeping_currency: str
+    bank_account_id: str
+    organization_id: str
+    credential_account: str
+    browser_profile_alias: str
+    connection_id: str
+    mailbox_id: str
+    match_reason: str
+
+
+@dataclass(frozen=True)
+class InvoiceGovernanceValues:
+    discovery: dict[str, Any]
+    matching: dict[str, Any]
+    financial: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class LookupAgentSettingsRequest:
+    installationId: str
+    settingsKey: str
+
+
+@dataclass(frozen=True)
+class LookupAgentSpecializationRequest:
+    installationId: str
+
+
+@dataclass(frozen=True)
 class LookupCaseIntakeRequest:
     source: str
     externalEventId: str
@@ -775,6 +979,12 @@ class LookupCaseIntakeRequest:
 class LookupDiscoveryCheckpointRequest:
     namespace: str
     key: str
+
+
+@dataclass(frozen=True)
+class LookupInvoiceDocumentRequest:
+    installationId: str
+    contentSha256: str
 
 
 @dataclass(frozen=True)
@@ -890,6 +1100,29 @@ class ParticipantResource:
 
 
 @dataclass(frozen=True)
+class PolicyBindingResource:
+    installationId: str
+    bindingId: str
+    policyVersionId: str
+    version: int
+    required: bool
+    active: bool
+
+
+@dataclass(frozen=True)
+class PolicyVersionResource:
+    policyId: str
+    policyKey: str
+    policyVersionId: str
+    version: int
+    evaluatorKey: str
+    evaluatorVersion: int
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    parameters: dict[str, Any]
+    contentSha256: str
+
+
+@dataclass(frozen=True)
 class PoolResource:
     poolId: str
     definitionId: str
@@ -937,6 +1170,16 @@ class ProcessingClaim:
 
 
 @dataclass(frozen=True)
+class ProcessingEventReceipt:
+    eventId: str
+    executionId: str
+    stageKey: str
+    stageOrder: int
+    status: Literal['started', 'completed', 'failed', 'recorded']
+    replayed: bool
+
+
+@dataclass(frozen=True)
 class ProcessingItemResource:
     processingId: str
     namespace: str
@@ -952,6 +1195,8 @@ class ProcessingItemResource:
     maxAttempts: int
     retryDelaySeconds: int
     version: int
+    governanceSnapshotId: str | None = None
+    inputArtifactId: str | None = None
     retryAt: str | None = None
     reasonCode: str | None = None
     resultArtifactId: str | None = None
@@ -1006,11 +1251,52 @@ class PublisherResource:
 
 
 @dataclass(frozen=True)
+class PublishPolicyRequest:
+    installationId: str
+    policyKey: str
+    evaluatorKey: Literal['invoice.financial_limits.v1', 'invoice.identity.v1', 'invoice.match.v1', 'governance.required_evidence.v1']
+    evaluatorVersion: Literal[1]
+    enforcementPoint: Literal['intake.classify', 'invoice.match', 'financial.prepare']
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class PutAgentSettingsRequest:
+    installationId: str
+    settingsKey: str
+    schemaKey: Literal['invoice.processor.v1']
+    expectedVersion: int
+    values: InvoiceGovernanceValues
+
+
+@dataclass(frozen=True)
+class PutAgentSpecializationRequest:
+    installationId: str
+    specializationKey: str
+    moduleKey: Literal['cogit.invoice.v1']
+    expectedVersion: int
+    extensionFields: list[SpecializationExtensionField]
+
+
+@dataclass(frozen=True)
 class PutDiscoveryCheckpointRequest:
     namespace: str
     key: str
     expectedVersion: int
     state: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class PutInvoiceDocumentRequest:
+    generation: int
+    processingId: str
+    specializationVersionId: str
+    expectedVersion: int
+    resultArtifactId: str
+    resultSha256: str
+    invoice: InvoiceDomainFields
+    status: Literal['interpreted', 'matched', 'review_required']
+    extensions: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -1075,7 +1361,16 @@ class ReadyResponse:
     dispatchFrozen: bool
 
 
-RecordResolutionCandidateRequest = dict[str, Any]
+@dataclass(frozen=True)
+class RecordProcessingEventRequest:
+    generation: int
+    stageKey: str
+    stageOrder: int
+    status: Literal['started', 'completed', 'failed', 'recorded']
+    reasonCode: str | None = None
+    details: dict[str, Any] | None = None
+    evidence: list[InputAttachment] | None = None
+
 
 @dataclass(frozen=True)
 class RecoveryResource:
@@ -1131,8 +1426,6 @@ class ResolutionCandidateResource:
     candidateCaseId: str | None = None
     confidence: float | None = None
 
-
-ResolveCaseIntakeRequest = dict[str, Any]
 
 @dataclass(frozen=True)
 class ResolveCaseIntakeResult:
@@ -1259,6 +1552,21 @@ class UploadResource:
 
 
 @dataclass(frozen=True)
+class VerifyInvoiceBookingRequest:
+    generation: int
+    expectedVersion: int
+    actionId: str
+    evidenceArtifactId: str
+    provider: Literal['lexware']
+    organizationId: str
+    accountId: str
+    transactionId: str
+    voucherId: str
+    amount: str
+    currency: str
+
+
+@dataclass(frozen=True)
 class VersionResource:
     versionId: str
     definitionId: str
@@ -1271,7 +1579,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000146__reconciliation_tenant_boundary']
+    schema: Literal['000167__invoice_database_governance_release']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1302,6 +1610,17 @@ class WorkerAttemptRequest:
 
 
 @dataclass(frozen=True)
+class WorkerInvoiceLookupRequest:
+    generation: int
+    processingId: str
+
+
+@dataclass(frozen=True)
+class WorkerInvoiceLookupResource:
+    invoice: InvoiceDocumentResource | Any
+
+
+@dataclass(frozen=True)
 class WorkerPrepareActionRequest:
     provider: str
     credentialAccount: str
@@ -1312,7 +1631,21 @@ class WorkerPrepareActionRequest:
     inputArtifactId: str | None = None
     inputAttachments: list[InputAttachment] | None = None
     caseId: str | None = None
+    governanceSnapshotId: str | None = None
+    evidenceArtifactId: str | None = None
+    evidenceSha256: str | None = None
+    governanceFacts: InvoiceGovernanceFacts | None = None
 
+
+ActionGovernanceSnapshotResource = GovernanceSnapshotResource | dict[str, Any]
+
+ClaimWorkParents = dict[str, Any]
+
+RecordResolutionCandidateRequest = dict[str, Any]
+
+ResolveCaseIntakeRequest = dict[str, Any]
+
+SpecializationExtensionField = dict[str, Any]
 
 _DATACLASS_BY_NAME: dict[str, type] = {
     'AcceptCaseIntakeRequest': AcceptCaseIntakeRequest,
@@ -1326,6 +1659,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
     'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
     'AdmitProcessingIntakeRequest': AdmitProcessingIntakeRequest,
+    'AgentSettingsResource': AgentSettingsResource,
+    'AgentSpecializationCatalogResource': AgentSpecializationCatalogResource,
+    'AgentSpecializationContract': AgentSpecializationContract,
+    'AgentSpecializationResource': AgentSpecializationResource,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
     'ArtifactContent': ArtifactContent,
@@ -1334,6 +1671,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AssignTaskRequest': AssignTaskRequest,
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
+    'BindPolicyRequest': BindPolicyRequest,
     'CancelRunRequest': CancelRunRequest,
     'CaseGraphPage': CaseGraphPage,
     'CaseIntakeResource': CaseIntakeResource,
@@ -1365,6 +1703,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateContextManifestRequest': CreateContextManifestRequest,
     'CreateDefinitionRequest': CreateDefinitionRequest,
     'CreateDeploymentRequest': CreateDeploymentRequest,
+    'CreateGovernanceSnapshotRequest': CreateGovernanceSnapshotRequest,
     'CreateInstallationRequest': CreateInstallationRequest,
     'CreateMembershipRequest': CreateMembershipRequest,
     'CreatePoolRequest': CreatePoolRequest,
@@ -1378,6 +1717,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
+    'EvaluateGovernanceRequest': EvaluateGovernanceRequest,
     'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
     'EventPayloadArtifactRef': EventPayloadArtifactRef,
@@ -1390,14 +1730,28 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
+    'GovernanceCoverageRequest': GovernanceCoverageRequest,
+    'GovernanceCoverageResource': GovernanceCoverageResource,
+    'GovernanceEvaluationResource': GovernanceEvaluationResource,
+    'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
     'IntakeReceiptResource': IntakeReceiptResource,
+    'InvoiceBookingResource': InvoiceBookingResource,
+    'InvoiceDocumentHistoryRequest': InvoiceDocumentHistoryRequest,
+    'InvoiceDocumentHistoryResource': InvoiceDocumentHistoryResource,
+    'InvoiceDocumentResource': InvoiceDocumentResource,
+    'InvoiceDomainFields': InvoiceDomainFields,
+    'InvoiceGovernanceFacts': InvoiceGovernanceFacts,
+    'InvoiceGovernanceValues': InvoiceGovernanceValues,
+    'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
+    'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
     'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
+    'LookupInvoiceDocumentRequest': LookupInvoiceDocumentRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
     'LookupWorkerActionRequest': LookupWorkerActionRequest,
     'MailboxAttachmentClaim': MailboxAttachmentClaim,
@@ -1412,25 +1766,33 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'MembershipResource': MembershipResource,
     'MutateParticipantRequest': MutateParticipantRequest,
     'ParticipantResource': ParticipantResource,
+    'PolicyBindingResource': PolicyBindingResource,
+    'PolicyVersionResource': PolicyVersionResource,
     'PoolResource': PoolResource,
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
     'PrincipalResource': PrincipalResource,
     'ProcessingClaim': ProcessingClaim,
+    'ProcessingEventReceipt': ProcessingEventReceipt,
     'ProcessingItemResource': ProcessingItemResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
     'ProviderConsumeResource': ProviderConsumeResource,
     'ProviderDispatchRequest': ProviderDispatchRequest,
     'ProviderEvidenceRequest': ProviderEvidenceRequest,
     'ProviderValidationResource': ProviderValidationResource,
+    'PublishPolicyRequest': PublishPolicyRequest,
     'PublisherResource': PublisherResource,
+    'PutAgentSettingsRequest': PutAgentSettingsRequest,
+    'PutAgentSpecializationRequest': PutAgentSpecializationRequest,
     'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
+    'PutInvoiceDocumentRequest': PutInvoiceDocumentRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
     'QueueDeliveryClaim': QueueDeliveryClaim,
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
+    'RecordProcessingEventRequest': RecordProcessingEventRequest,
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
@@ -1452,11 +1814,14 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'TransitionTaskRequest': TransitionTaskRequest,
     'TriageAdmissionResource': TriageAdmissionResource,
     'UploadResource': UploadResource,
+    'VerifyInvoiceBookingRequest': VerifyInvoiceBookingRequest,
     'VersionResource': VersionResource,
     'VersionResponse': VersionResponse,
     'WaitResource': WaitResource,
     'WorkerArtifactUploadResource': WorkerArtifactUploadResource,
     'WorkerAttemptRequest': WorkerAttemptRequest,
+    'WorkerInvoiceLookupRequest': WorkerInvoiceLookupRequest,
+    'WorkerInvoiceLookupResource': WorkerInvoiceLookupResource,
     'WorkerPrepareActionRequest': WorkerPrepareActionRequest,
 }
 
@@ -2023,3 +2388,72 @@ class AgentDbClient:
 
     def recordProviderEvidence(self, body: ProviderEvidenceRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> InputAttachment:
         return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/evidence", attemptId=attemptId), body, 'providerDispatch', options), 'InputAttachment')
+
+    def putAgentSettings(self, body: PutAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('POST', "/v1/agent-settings", body, 'client', options), 'AgentSettingsResource')
+
+    def lookupAgentSettings(self, body: LookupAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('POST', "/v1/agent-settings/lookup", body, 'client', options), 'AgentSettingsResource')
+
+    def getAgentSettingsVersion(self, settingsVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('GET', self._path("/v1/agent-settings/versions/{settingsVersionId}", settingsVersionId=settingsVersionId), None, 'client', options), 'AgentSettingsResource')
+
+    def createGovernanceSnapshot(self, body: CreateGovernanceSnapshotRequest, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('POST', "/v1/governance/snapshots", body, 'client', options), 'GovernanceSnapshotResource')
+
+    def getGovernanceSnapshot(self, snapshotId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/governance/snapshots/{snapshotId}", snapshotId=snapshotId), None, 'client', options), 'GovernanceSnapshotResource')
+
+    def publishPolicy(self, body: PublishPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyVersionResource:
+        return _decode(self._request('POST', "/v1/policy-versions", body, 'client', options), 'PolicyVersionResource')
+
+    def bindPolicy(self, body: BindPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyBindingResource:
+        return _decode(self._request('POST', "/v1/policy-bindings", body, 'client', options), 'PolicyBindingResource')
+
+    def getWorkerGovernanceSnapshot(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/governance-snapshot", attemptId=attemptId), None, 'attempt', options), 'GovernanceSnapshotResource')
+
+    def getActionGovernanceSnapshot(self, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionGovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/actions/{actionId}/governance-snapshot", actionId=actionId), None, 'client', options), 'ActionGovernanceSnapshotResource')
+
+    def evaluateGovernance(self, body: EvaluateGovernanceRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceEvaluationResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/evaluations", executionId=executionId), body, 'attempt', options), 'GovernanceEvaluationResource')
+
+    def getGovernanceCoverage(self, body: GovernanceCoverageRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceCoverageResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/coverage", executionId=executionId), body, 'attempt', options), 'GovernanceCoverageResource')
+
+    def putAgentSpecialization(self, body: PutAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('POST', "/v1/agent-specializations", body, 'tenantAdmin', options), 'AgentSpecializationResource')
+
+    def lookupAgentSpecialization(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('POST', "/v1/agent-specializations/lookup", body, 'client', options), 'AgentSpecializationResource')
+
+    def getAgentSpecializationVersion(self, specializationVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('GET', self._path("/v1/agent-specializations/versions/{specializationVersionId}", specializationVersionId=specializationVersionId), None, 'client', options), 'AgentSpecializationResource')
+
+    def lookupInvoiceDocument(self, body: LookupInvoiceDocumentRequest, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentResource:
+        return _decode(self._request('POST', "/v1/invoice-documents/lookup", body, 'client', options), 'InvoiceDocumentResource')
+
+    def getInvoiceDocument(self, invoiceId: str, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentResource:
+        return _decode(self._request('GET', self._path("/v1/invoice-documents/{invoiceId}", invoiceId=invoiceId), None, 'client', options), 'InvoiceDocumentResource')
+
+    def getInvoiceDocumentHistory(self, invoiceId: str, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentHistoryResource:
+        return _decode(self._request('GET', self._path("/v1/invoice-documents/{invoiceId}/history", invoiceId=invoiceId), None, 'client', options), 'InvoiceDocumentHistoryResource')
+
+    def queryInvoiceDocumentHistory(self, body: InvoiceDocumentHistoryRequest, invoiceId: str, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentHistoryResource:
+        return _decode(self._request('POST', self._path("/v1/invoice-documents/{invoiceId}/history", invoiceId=invoiceId), body, 'client', options), 'InvoiceDocumentHistoryResource')
+
+    def putInvoiceDocument(self, body: PutInvoiceDocumentRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/invoice-documents", attemptId=attemptId), body, 'attempt', options), 'InvoiceDocumentResource')
+
+    def lookupWorkerInvoiceDocument(self, body: WorkerInvoiceLookupRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> WorkerInvoiceLookupResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/invoice-documents/lookup", attemptId=attemptId), body, 'attempt', options), 'WorkerInvoiceLookupResource')
+
+    def verifyInvoiceBooking(self, body: VerifyInvoiceBookingRequest, attemptId: str, invoiceId: str, options: AgentDbRequestOptions | None = None) -> InvoiceDocumentResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/invoice-documents/{invoiceId}/booking", attemptId=attemptId, invoiceId=invoiceId), body, 'attempt', options), 'InvoiceDocumentResource')
+
+    def recordProcessingEvent(self, body: RecordProcessingEventRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ProcessingEventReceipt:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/processing-events", executionId=executionId), body, 'attempt', options), 'ProcessingEventReceipt')
+
+    def getAgentSpecializationCatalog(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationCatalogResource:
+        return _decode(self._request('POST', "/v1/agent-specializations/catalog", body, 'client', options), 'AgentSpecializationCatalogResource')

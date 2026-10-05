@@ -1015,5 +1015,205 @@
     "response": "InputAttachment",
     "status": 201,
     "auth": "providerDispatch"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/agent-settings",
+    "operationId": "putAgentSettings",
+    "request": "PutAgentSettingsRequest",
+    "response": "AgentSettingsResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/agent-settings/lookup",
+    "operationId": "lookupAgentSettings",
+    "request": "LookupAgentSettingsRequest",
+    "response": "AgentSettingsResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/agent-settings/versions/{settingsVersionId}",
+    "operationId": "getAgentSettingsVersion",
+    "response": "AgentSettingsResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/governance/snapshots",
+    "operationId": "createGovernanceSnapshot",
+    "request": "CreateGovernanceSnapshotRequest",
+    "response": "GovernanceSnapshotResource",
+    "status": 201,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/governance/snapshots/{snapshotId}",
+    "operationId": "getGovernanceSnapshot",
+    "response": "GovernanceSnapshotResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/policy-versions",
+    "operationId": "publishPolicy",
+    "request": "PublishPolicyRequest",
+    "response": "PolicyVersionResource",
+    "status": 201,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/policy-bindings",
+    "operationId": "bindPolicy",
+    "request": "BindPolicyRequest",
+    "response": "PolicyBindingResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/governance-snapshot",
+    "operationId": "getWorkerGovernanceSnapshot",
+    "response": "GovernanceSnapshotResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/actions/{actionId}/governance-snapshot",
+    "operationId": "getActionGovernanceSnapshot",
+    "response": "ActionGovernanceSnapshotResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/governance/evaluations",
+    "operationId": "evaluateGovernance",
+    "request": "EvaluateGovernanceRequest",
+    "response": "GovernanceEvaluationResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/governance/coverage",
+    "operationId": "getGovernanceCoverage",
+    "request": "GovernanceCoverageRequest",
+    "response": "GovernanceCoverageResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/agent-specializations",
+    "operationId": "putAgentSpecialization",
+    "request": "PutAgentSpecializationRequest",
+    "response": "AgentSpecializationResource",
+    "status": 200,
+    "auth": "tenantAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/agent-specializations/lookup",
+    "operationId": "lookupAgentSpecialization",
+    "request": "LookupAgentSpecializationRequest",
+    "response": "AgentSpecializationResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/agent-specializations/versions/{specializationVersionId}",
+    "operationId": "getAgentSpecializationVersion",
+    "response": "AgentSpecializationResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-documents/lookup",
+    "operationId": "lookupInvoiceDocument",
+    "request": "LookupInvoiceDocumentRequest",
+    "response": "InvoiceDocumentResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/invoice-documents/{invoiceId}",
+    "operationId": "getInvoiceDocument",
+    "response": "InvoiceDocumentResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/invoice-documents/{invoiceId}/history",
+    "operationId": "getInvoiceDocumentHistory",
+    "response": "InvoiceDocumentHistoryResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-documents/{invoiceId}/history",
+    "operationId": "queryInvoiceDocumentHistory",
+    "request": "InvoiceDocumentHistoryRequest",
+    "response": "InvoiceDocumentHistoryResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/invoice-documents",
+    "operationId": "putInvoiceDocument",
+    "request": "PutInvoiceDocumentRequest",
+    "response": "InvoiceDocumentResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/invoice-documents/lookup",
+    "operationId": "lookupWorkerInvoiceDocument",
+    "request": "WorkerInvoiceLookupRequest",
+    "response": "WorkerInvoiceLookupResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/invoice-documents/{invoiceId}/booking",
+    "operationId": "verifyInvoiceBooking",
+    "request": "VerifyInvoiceBookingRequest",
+    "response": "InvoiceDocumentResource",
+    "status": 200,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/processing-events",
+    "operationId": "recordProcessingEvent",
+    "request": "RecordProcessingEventRequest",
+    "response": "ProcessingEventReceipt",
+    "status": 201,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/agent-specializations/catalog",
+    "operationId": "getAgentSpecializationCatalog",
+    "request": "LookupAgentSpecializationRequest",
+    "response": "AgentSpecializationCatalogResource",
+    "status": 200,
+    "auth": "client"
   }
 ]

@@ -74,6 +74,10 @@ export interface ProviderCallbackRequest {
 
 export interface WorkerPrepareActionRequest extends PrepareActionRequest {
   generation: number;
+  governanceSnapshotId?: string;
+  governanceFacts?: Record<string, unknown>;
+  evidenceArtifactId?: string;
+  evidenceSha256?: string;
 }
 
 function requireClass(record: Record<string, unknown>, key: string): string {
@@ -193,8 +197,35 @@ export function parseProviderCallbackRequest(value: unknown): ProviderCallbackRe
 }
 
 export function parseWorkerPrepareActionRequest(value: unknown): WorkerPrepareActionRequest {
+  const record = asRecord(value);
+  if (record['governanceSnapshotId'] !== undefined) {
+    const allowed = new Set([
+      'provider',
+      'credentialAccount',
+      'operation',
+      'idempotencyKey',
+      'inputSha256',
+      'caseId',
+      'inputArtifactId',
+      'inputAttachments',
+      'generation',
+      'governanceSnapshotId',
+      'governanceFacts',
+      'evidenceArtifactId',
+      'evidenceSha256',
+    ]);
+    if (Object.keys(record).some((key) => !allowed.has(key))) throw new Error('validation_failed');
+  }
   return {
     ...parsePrepareActionRequest(value),
     generation: requireInteger(asRecord(value), 'generation'),
+    ...(record['governanceSnapshotId'] === undefined
+      ? {}
+      : {
+          governanceSnapshotId: requireString(record, 'governanceSnapshotId'),
+          governanceFacts: asRecord(record['governanceFacts']),
+          evidenceArtifactId: requireString(record, 'evidenceArtifactId'),
+          evidenceSha256: requireSha(record, 'evidenceSha256'),
+        }),
   };
 }
