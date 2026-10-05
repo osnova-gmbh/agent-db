@@ -102,5 +102,3 @@ class RecordResolutionCandidateRequestOneOf1(BaseModel):
             "evidenceRefs": obj.get("evidenceRefs")
         })
         return _obj
-
-

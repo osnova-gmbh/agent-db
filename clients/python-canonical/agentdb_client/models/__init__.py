@@ -257,4 +257,3 @@ from agentdb_client.models.worker_attempt_request import WorkerAttemptRequest
 from agentdb_client.models.worker_invoice_lookup_request import WorkerInvoiceLookupRequest
 from agentdb_client.models.worker_invoice_lookup_resource import WorkerInvoiceLookupResource
 from agentdb_client.models.worker_prepare_action_request import WorkerPrepareActionRequest
-
