@@ -175,6 +175,15 @@ Database registration now refreshes saved settings with its explicit operator
 credential before registering source/checkpoint identity; the real typed Library
 configuration/processing suite passed 16 tests. The final independent PostgreSQL
 security rerun remained green at 2 tests, alongside 7 event tests.
+Final cursor-continuity review identified that an unfiltered database profile still
+derived its checkpoint key from the changing configuration hash. The owner changed
+database profiles to stable source/checkpoint identity, preserving legacy identity
+calculation. Independent regressions cover ordinary revision, starting boundary,
+and intake-filter changes with stable database keys, plus the unchanged legacy
+formula. The final focused Library lifecycle, scanner, governance integration,
+settings-command and recovery suites passed 47 tests. Database logical scan
+generation controls boundary resets at the existing checkpoint; it is not part of
+the checkpoint key.
 
 The final independent findings above remain closed. Parent integration validation
 reported 393 AgentDB unit/contract tests and 532 Runtime tests passing (one Runtime
