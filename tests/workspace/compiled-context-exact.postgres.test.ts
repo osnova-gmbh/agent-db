@@ -32,7 +32,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000146__reconciliation_tenant_boundary');
+    expect(row.rows[0]?.['version']).toBe('000167__invoice_database_governance_release');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {
