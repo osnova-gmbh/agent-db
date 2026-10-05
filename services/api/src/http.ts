@@ -575,7 +575,18 @@ export function createAdminHttpServer(options: {
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
       const explicitStatus = httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
       const status = statusFor(code, frozen ? 503 : explicitStatus);
-      sendJson(response, status, errorBody(code, correlationId, status === 503));
+      const transactionConflict =
+        status === 409 &&
+        code === 'version_conflict' &&
+        typeof error === 'object' &&
+        error !== null &&
+        'retryable' in error &&
+        error.retryable === true;
+      sendJson(
+        response,
+        status,
+        errorBody(code, correlationId, status === 503 || transactionConflict),
+      );
       options.logging?.({
         service: 'api',
         path: requestPath,

@@ -647,6 +647,6 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
       ),
     ]);
     expect([200, 409]).toContain(cancel.status);
-    expect([201, 204, 404, 409]).toContain(claim.status);
+    expect([201, 204, 404, 409], JSON.stringify(claim.body)).toContain(claim.status);
   }, 60_000);
 });

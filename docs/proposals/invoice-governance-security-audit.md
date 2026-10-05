@@ -216,3 +216,22 @@ live provider behavior, and unchanged repository code remain outside this verdic
 - Actual provider credentials, Chrome login, Gmail access, live financial booking,
   cloud deployment, and an exhaustive audit of unchanged historical code were outside
   this feature security review.
+
+## Publication concurrency correction
+
+Full PostgreSQL CI exposed an existing cancellation/claim lock inversion. An
+isolated barrier preserved the real queue locks and proved PostgreSQL SQLSTATE
+`40P01`; the API previously reported the rolled-back request as validation failure.
+Only native deadlock (`40P01`) and serialization (`40001`) failures now normalize
+to the existing `version_conflict` response with HTTP 409 and `retryable: true`.
+The queue and request transaction wrappers roll back before returning that error.
+Ordinary version, stale-attempt, permission and constraint errors retain their
+prior behavior; response details remain empty and SQL messages are not exposed.
+
+Independent review approved the four production-file correction and reran all
+18 focused unit/HTTP cases. The deterministic real PostgreSQL barrier verifies
+one retryable conflict, a successful fresh cancellation and no remaining active
+attempt; 32 ordinary concurrent race pairs also pass. The complete local unit
+gate passes 220 tests. No migration, schema, generated client or grant changed.
+This correction permits safe caller retry; it does not remove the underlying
+lock inversion or automatically replay external financial actions.
