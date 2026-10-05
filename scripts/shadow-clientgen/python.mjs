@@ -147,7 +147,10 @@ export async function generatePythonShadowClient(options = {}) {
       for (const name of readdirSync(modelsPath)) {
         if (!name.endsWith('.py')) continue;
         const path = join(modelsPath, name);
-        writeFileSync(path, normalizeNullablePythonAssignments(readFileSync(path, 'utf8')));
+        writeFileSync(
+          path,
+          `${normalizeNullablePythonAssignments(readFileSync(path, 'utf8')).trimEnd()}\n`,
+        );
       }
       writePythonShadowMarker(generatedPath, pins);
       mkdirSync(dirname(outputDir), { recursive: true });
