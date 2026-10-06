@@ -19,6 +19,12 @@ import { claimAndParse } from './claim-materialization.helpers.ts';
 import { claimDispatch } from './work-lineage-settlement-kind.helpers.ts';
 import { runCoreMigrations } from '../../packages/db-core/dist/index.js';
 import { rfc8785 } from '../../packages/contracts/src/events.ts';
+import { proveSharedInvoiceIdentity } from './invoice-sharing.helpers.ts';
+import { proveCrossTenantInvoiceFence } from './invoice-tenant-fence.helpers.ts';
+import {
+  historicalFinancialSnapshot,
+  populateHistoricalInvoiceHistory,
+} from './invoice-history.helpers.ts';
 
 // Immutable test-only release fixture. An extracted approved wheel may override it.
 const bundlePath =
@@ -720,6 +726,21 @@ describe('approved invoice package real database proof', () => {
       stack.bev(randomUUID()),
     );
     expect(crossTenant.status).toBe(404);
+    await proveSharedInvoiceIdentity({
+      stack,
+      config,
+      bundlePath,
+      digest,
+      schemaName,
+      source,
+      invoiceId: String(observed.body['invoiceId']),
+      originalAttempt: active,
+      originalLookup: {
+        ...observedEnvelope,
+        contractId: 'invoice.documents.lookup.v1',
+        input: { processingId: admitted.body['processingId'] },
+      },
+    });
     await stack.expireFixtureAttempt(active.attemptId);
     const stale = await stack.post(
       `/v1/worker/attempts/${active.attemptId}/modules/cogit.invoice/queries/documents.lookup`,
@@ -960,6 +981,20 @@ describe('approved invoice package real database proof', () => {
     expect(
       (await stack.ownerQuery(`SELECT invoice_id FROM ${schemaB}.invoice_documents`)).rows,
     ).toEqual([]);
+    const crossTenantBundle = await mkdtemp(join(tmpdir(), 'agentdb-invoice-tenant-b-fence-'));
+    try {
+      await cp(bundlePath, crossTenantBundle, { recursive: true });
+      await writeFile(join(crossTenantBundle, 'manifest.json'), JSON.stringify(modern), 'utf8');
+      await proveCrossTenantInvoiceFence({
+        stack,
+        config,
+        bundlePath: crossTenantBundle,
+        digest: modernDigest,
+        schemaName,
+      });
+    } finally {
+      await rm(crossTenantBundle, { recursive: true, force: true });
+    }
   });
 });
 
@@ -969,7 +1004,7 @@ describe('historical invoice package adoption', () => {
     await historical?.stop();
   }, 120000);
 
-  it('adopts real schema167 rows without changing document, specialization or observation identities', async () => {
+  it('adopts real schema167 booked history without changing documents, proof, settings revisions or events', async () => {
     historical = await startGovernanceStack('invoice_adoption', 18874, 167);
     const historicalDatabase = await historical.ownerQuery('SELECT current_database() AS name');
     const historicalConfig: pg.ClientConfig = {
@@ -1045,6 +1080,7 @@ describe('historical invoice package adoption', () => {
       attemptId: String(historicalClaim.body['attemptId']),
       generation: Number(historicalClaim.body['generation']),
       runId: String(historicalClaim.body['runId']),
+      token: String(historicalClaim.body['token']),
     };
     const evidence = await finalizeArtifactViaApi(
       historical,
@@ -1099,6 +1135,26 @@ describe('historical invoice package adoption', () => {
     } finally {
       await writer.end();
     }
+    const legacy = await populateHistoricalInvoiceHistory({
+      stack: historical,
+      config: historicalConfig,
+      source,
+      active,
+      processingId: admitted.body['processingId'],
+      schemaName: historicalSchema,
+    });
+    const financialBefore = await historicalFinancialSnapshot(historical, historicalSchema);
+    const retainedRevisions = financialBefore.financial[0]?.['revisions'] as unknown[];
+    expect(retainedRevisions).toHaveLength(2);
+    expect(
+      financialBefore.events.map((event) => (event['row'] as Record<string, unknown>)['type_key']),
+    ).toEqual(
+      expect.arrayContaining([
+        'invoice.document_observed',
+        'invoice.booking_verified',
+        'agent.settings.changed',
+      ]),
+    );
     const before = await historical.ownerQuery(
       `SELECT to_jsonb(d) AS document,(SELECT jsonb_agg(to_jsonb(o) ORDER BY revision) FROM ${historicalSchema}.invoice_observations o WHERE o.invoice_id=d.invoice_id) AS observations FROM ${historicalSchema}.invoice_documents d`,
     );
@@ -1161,18 +1217,59 @@ describe('historical invoice package adoption', () => {
       `SELECT to_jsonb(d) AS document,(SELECT jsonb_agg(to_jsonb(o) ORDER BY revision) FROM ${historicalSchema}.invoice_observations o WHERE o.invoice_id=d.invoice_id) AS observations FROM ${historicalSchema}.invoice_documents d`,
     );
     expect(after.rows).toEqual(before.rows);
+    const financialAfter = await historicalFinancialSnapshot(
+      historical,
+      historicalSchema,
+      financialBefore,
+    );
+    expect(financialAfter).toEqual(financialBefore);
+    const historicalInvoiceId = String(
+      (before.rows[0]?.['document'] as Record<string, unknown>)['invoice_id'],
+    );
+    const readable = await historical.get(
+      `/v1/data/invoice-documents/${historicalInvoiceId}`,
+      historical.mailboxAdmin(randomUUID()),
+    );
+    expect(readable.status, JSON.stringify(readable.body)).toBe(200);
+    expect(readable.body).toMatchObject({
+      invoiceId: historicalInvoiceId,
+      status: 'booked',
+      sourceArtifactId: source.artifactId,
+      contentSha256: source.sha256,
+      booking: {
+        actionId: legacy.actionId,
+        providerAttemptId: legacy.providerAttemptId,
+        evidenceArtifactId: legacy.receipt.artifactId,
+        evidenceSha256: legacy.receipt.sha256,
+      },
+    });
+    for (const row of retainedRevisions as Record<string, unknown>[]) {
+      const revision = await historical.get(
+        `/v1/agent-settings/versions/${String(row['settings_version_id'])}`,
+        historical.mailboxAdmin(randomUUID()),
+      );
+      expect(revision.status, JSON.stringify(revision.body)).toBe(200);
+      expect(revision.body).toMatchObject({
+        settingsVersionId: row['settings_version_id'],
+        version: row['version'],
+        values: row['values'],
+      });
+    }
     const retained = await historical.ownerQuery(
       `SELECT invoice_id,installation_id,processing_id,result_artifact_id,attempt_id,specialization_version_id FROM ${historicalSchema}.invoice_provenance`,
     );
-    expect(retained.rows).toEqual([
-      {
-        invoice_id: (before.rows[0]?.['document'] as Record<string, unknown>)['invoice_id'],
-        installation_id: historical.ids['installationA'],
-        processing_id: admitted.body['processingId'],
-        result_artifact_id: evidence.artifactId,
-        attempt_id: active.attemptId,
-        specialization_version_id: specialization['specializationVersionId'],
-      },
-    ]);
+    expect(retained.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          invoice_id: (before.rows[0]?.['document'] as Record<string, unknown>)['invoice_id'],
+          installation_id: historical.ids['installationA'],
+          processing_id: admitted.body['processingId'],
+          result_artifact_id: evidence.artifactId,
+          attempt_id: active.attemptId,
+          specialization_version_id: specialization['specializationVersionId'],
+        }),
+      ]),
+    );
+    expect(retained.rows).toHaveLength(2);
   }, 120000);
 });
