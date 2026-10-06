@@ -91,7 +91,8 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(152);
+    expect(sources).toHaveLength(153);
+    expect(sources).toContain('module-client-types.unit.test.ts');
     expect(
       sources.every((name) =>
         /\.(unit|static|meta|contract|arch|postgres|object-store|stack)\.test\.ts$/.test(name),
