@@ -83,10 +83,29 @@ Versioned interchange schemas live in `docs/contracts/database-module/v1`.
 verifies an offline artifact and emits its immutable catalog, OpenAPI document,
 typed Python and TypeScript clients, and interchange schemas. Installed versions
 store the same generated contract bundle. Package contracts remain distinct from
-the stable generated platform transport client (`agentdb-client==0.2.4`, schema
-178). Catalog list/get/create/actions resolve registered export keys and concrete
+the stable generated platform transport client (`agentdb-client==0.2.5`, schema
+179). Catalog list/get/create/actions resolve registered export keys and concrete
 contracts, bounded pagination, projection, filters and sorting. No caller SQL or
 unregistered fields are accepted.
+
+Resource declarations are checked against the existing HTTP calling convention
+before contract generation or installation. `catalog` is reserved. Get and action
+exports require a string `objectId` accepting a 36-character UUID; the path injects
+it, so callers cannot supply it in an action body. Get cannot require additional
+inputs. Lists declare `limit` and optional `after`; `limit` accepts every page size
+from 1 through `maxPageSize`, and `after` is a bounded string of at most 256
+characters. Only these inputs and the declared `filters` and `sort` are forwarded.
+An export cannot require optional cursor, filter or sort inputs.
+
+Advertised filters use closed `{eq: value}` objects with the resource field's
+schema. Sort accepts every advertised field and both `asc` and `desc`. List output
+requires a bounded `items` array of objects whose field schemas agree with the
+resource's projected fields. `select` is consumed by the facade and never reaches
+the export. Resource list OpenAPI therefore describes item fields as optional:
+projection can remove any unselected field, including identity. Direct export
+clients retain the full result's original required fields. Correct incompatible
+package declarations in a new approved package version; do not rewrite previously
+approved bundle bytes.
 
 ## Execution, settings and proof authority
 
