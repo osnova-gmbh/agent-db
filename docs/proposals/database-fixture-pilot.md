@@ -44,7 +44,8 @@ eviction or a recipe/key change. MinIO fixture ports now bind to loopback.
 
 The first local build completed successfully. A new process verified and reused
 the resulting image in 312 milliseconds. All four real object-store tests passed,
-including a MinIO container restart. Hosted cache-hit timing remains to be measured.
+including a MinIO container restart. Hosted cache measurements are recorded in
+[PR #275](https://github.com/osnova-gmbh/agent-db/pull/275).
 
 ## Initial three-file pilot
 
@@ -125,7 +126,7 @@ database grants/settings took 213–363 milliseconds per original file.
 This established the pilot result, not a prediction for all 79 files or GitHub CI.
 Parallel execution and MinIO caching were outside that initial comparison.
 
-## Verification and review
+## Initial pilot verification and review
 
 - The final reuse run passed all seven PostgreSQL checks across four files:
   the three original behavior checks and four checks for data/clock isolation,
@@ -158,23 +159,60 @@ regression verifies that the administrative schema keeps a sentinel grant.
 Failed runs are excluded from timing comparisons. Independent source review
 also found setup-failure cleanup gaps; the corrected paths passed re-review.
 
-The final two-worker run passed all 336 checks in 57 files in 170.281 seconds,
-including baseline startup and teardown. It includes all 330 original checks in
-the 56 converted files and six fixture proofs. A final serial comparison with
-the same selection and complete hosted CI results remain to be recorded.
-Original cases and expected outcomes remain covered;
-permission and producer introspection receive the actual fixture connection.
-The suite-wiring source count includes the two added test files.
+The final comparison used the same 57 files, 336 checks, default reporter, cached
+images and temporary local network override. Both complete-process measurements
+include baseline startup and teardown, and exclude product build and MinIO image
+preparation. No other local test run overlapped either measurement.
+
+| Reuse workers | Files passed | Checks passed | Complete process | Vitest duration |
+| ------------- | -----------: | ------------: | ---------------: | --------------: |
+| One           |           57 |           336 |        333.854 s |        331.24 s |
+| Two           |           57 |           336 |        174.490 s |        172.07 s |
+
+Two workers used 47.73% less elapsed time in this local comparison, a 1.91-times
+speedup. This is one measured pair, not a prediction of hosted CI duration. An
+earlier successful two-worker run used verbose reporting and took 170.281 seconds;
+it is not part of this matched comparison. Its detailed phase output measured
+role provisioning at 127 milliseconds, migrations at 1.699 seconds, and cloning
+plus copy-specific hardening at no more than 202 milliseconds per attempt.
+
+The 56 converted files retain all 330 original checks; six additional checks
+verify fixture behavior. Three representative cold paths also passed all six
+checks: publication API, principal directory and pg-boss maintenance. All 2,354
+original PostgreSQL expectation calls retain their expected outcomes, allowing
+only fixture-routing arguments and formatting normalization. Permission and
+producer introspection receive the actual fixture connection. The suite-wiring
+source count includes the two added test files.
+
+The first hosted run passed every CI job, including the final aggregate gate, on
+commit `ed04521aafae56eca450fb3b7f3b2a934d813ac2`:
+[run 37522723955](https://github.com/osnova-gmbh/agent-db/actions/runs/37522723955).
+All 80 PostgreSQL files and 401 checks passed: 57 files/336 checks in the reused
+project and 23 files/65 checks in the cold project. Vitest took 539.08 seconds,
+compared with 1,192.18 seconds in the original run with 79 files/395 checks.
+The PostgreSQL command took 548 seconds, with a separate 221-second cold-cache
+MinIO preparation step. Their combined 769 seconds compares with 1,372 seconds
+for the previous command, which included MinIO preparation: 43.95% less elapsed
+time. The complete new database job took 791 seconds, including dependency
+installation and job cleanup. Moving image preparation outside the command is
+not counted as a fixture performance improvement.
+
+Fresh independent reviews approved the final fixture, cleanup, configuration
+and image-cache changes with no unresolved security or correctness findings.
+Hosted CI covers production and fixture typing, full unit/contract/architecture
+and runtime suites, formatting, lint, clean builds and suite-failure enforcement.
 
 ## Staged plan
 
-1. Extend reuse to compatible files in small groups, starting with files already
-   using the shared stack helper. Run the converted files and compare their
-   results with their cold runs before adopting the new path by default.
-2. Verify the complete PostgreSQL suite in CI and record setup, test and teardown
-   timings. Resolve fixed HTTP ports and process-wide environment changes before
-   adding parallel workers; separate databases alone do not isolate those.
-3. Introduce a small worker limit, then measure the complete suite again. Keep
-   migration, lifecycle and installation proofs on the appropriate fixtures.
-4. Cache MinIO image preparation separately and measure its contribution to the
-   complete CI job. It is excluded from this pilot's timing comparison.
+1. Converted 56 compatible files in reviewed groups and retained 23 cold files.
+   Original assertions are preserved; real isolation and permission proofs plus
+   representative cold compatibility checks passed.
+2. The complete first hosted CI run passed. HTTP fixtures use allocated ports,
+   processes are isolated, and shared helpers carry their actual connection
+   metadata rather than changing process-wide configuration.
+3. One- and two-worker comparisons passed the same 336 checks; two is the verified
+   default and the maximum. Migration, lifecycle and installation proofs remain
+   on their dedicated serial fixtures.
+4. Recipe-keyed MinIO image caching is implemented and its first hosted miss
+   succeeded. The cache-hit validation and measured contribution are recorded in
+   [PR #275](https://github.com/osnova-gmbh/agent-db/pull/275).
