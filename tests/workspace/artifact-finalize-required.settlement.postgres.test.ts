@@ -35,7 +35,7 @@ describe('artifact finalize settlement and upload fencing', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it('returns the same artifact on duplicate complete settlement', async () => {

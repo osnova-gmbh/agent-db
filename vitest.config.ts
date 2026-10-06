@@ -1,4 +1,11 @@
 import { defineConfig } from 'vitest/config';
+import {
+  POSTGRES_FIXTURE_PROOFS,
+  REUSABLE_POSTGRES_FILES,
+} from './tests/postgres-fixture-files.ts';
+import { fixtureWorkers } from './tests/postgres-fixture-workers.ts';
+
+const postgresWorkers = fixtureWorkers(process.env['AGENTDB_POSTGRES_WORKERS']);
 
 export default defineConfig({
   test: {
@@ -37,6 +44,21 @@ export default defineConfig({
         test: {
           name: 'postgres',
           include: ['tests/workspace/**/*.postgres.test.ts'],
+          exclude: [...REUSABLE_POSTGRES_FILES, POSTGRES_FIXTURE_PROOFS],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'postgres-reuse',
+          include: [...REUSABLE_POSTGRES_FILES, POSTGRES_FIXTURE_PROOFS],
+          fileParallelism: postgresWorkers > 1,
+          maxWorkers: postgresWorkers,
+          pool: 'forks',
+          isolate: true,
+          sequence: { groupOrder: 1 },
+          provide: { agentdbFixtureTimings: true },
+          globalSetup: ['./tests/workspace/postgres-baseline.setup.ts'],
         },
       },
       {

@@ -10,7 +10,6 @@ import {
 describe('tenant-negative and role-negative matrix', () => {
   let stack: ActionArtifactStack;
   const ids: Record<string, string> = {};
-  const canary = 'CANARY_agentdb-tenant-role-matrix_do_not_print';
 
   beforeAll(async () => {
     stack = await startActionArtifactStack({
@@ -62,7 +61,7 @@ describe('tenant-negative and role-negative matrix', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it.each([
@@ -138,11 +137,8 @@ describe('tenant-negative and role-negative matrix', () => {
     { role: 'agentdb_queue_api', ddl: 'CREATE TABLE pgboss.m5_queue_ddl (id int)' },
   ])('runtime role $role cannot DDL or write protected catalog', async ({ role, ddl }) => {
     const client = new pg.Client({
-      host: '127.0.0.1',
-      port: 55470,
+      ...stack.apiConnection,
       user: role,
-      password: canary,
-      database: 'agentdb',
     });
     await client.connect();
     try {

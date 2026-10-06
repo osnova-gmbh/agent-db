@@ -152,8 +152,8 @@ export async function composeQuery(sql, options = {}) {
   const env = options.env ?? process.env;
   await preflightDocker(env);
   const values = readComposeEnv(paths);
-  const user = values.POSTGRES_USER || 'agentdb_local';
-  const db = values.POSTGRES_DB || 'agentdb';
+  const user = options.user ?? (values.POSTGRES_USER || 'agentdb_local');
+  const db = options.database ?? (values.POSTGRES_DB || 'agentdb');
   return runCommand(
     dockerBin(env),
     composeArgs(

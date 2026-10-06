@@ -1,3 +1,5 @@
+import { bindBaselineEnv } from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -27,12 +29,14 @@ const stackEnv = createCompiledContextExactEnv('rej', 55788);
 const owner = (text: string, values?: unknown[]) => ownerQuery(text, values, stackEnv);
 
 describe('compiled context exact rejections', () => {
+  let pilot: PilotDatabase | undefined;
   beforeAll(async () => {
-    await startCompiledContextExactStack(stackEnv);
+    pilot = await bindBaselineEnv(stackEnv);
+    await startCompiledContextExactStack(stackEnv, pilot);
   }, 240_000);
 
   afterAll(async () => {
-    await stopCompiledContextExactStack(stackEnv);
+    await stopCompiledContextExactStack(stackEnv, pilot);
   }, 120_000);
 
   async function expectRecordFailure(input: {

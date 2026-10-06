@@ -68,24 +68,30 @@ export async function startWorkerEventStack(): Promise<WorkerEventStack> {
   });
 }
 
-export async function producerUsesLegacyAppend(name: string, customPort = port) {
-  const out = await composeQuery(
-    `SELECT pg_get_functiondef(p.oid) AS def
+export async function producerUsesLegacyAppend(
+  name: string,
+  customPort = port,
+  stack?: WorkerEventStack,
+) {
+  const sql = `SELECT pg_get_functiondef(p.oid) AS def
        FROM pg_proc p
        JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'core' AND p.proname = '${name}'
+      WHERE n.nspname = 'core' AND p.proname = $1
       ORDER BY pg_get_function_identity_arguments(p.oid) DESC
-      LIMIT 1;`,
-    {
-      paths,
-      env: {
-        ...process.env,
-        AGENTDB_COMPOSE_PROJECT: 'agentdb-ws1-worker-event-producers',
-        POSTGRES_HOST_PORT: String(customPort),
-        [ROLE_CANARY_ENV]: CANARY,
-      },
+      LIMIT 1;`;
+  if (stack) {
+    const result = await stack.ownerQuery(sql, [name]);
+    return /core\.append_event\s*\(/.test(String(result.rows[0]?.['def'] ?? ''));
+  }
+  const out = await composeQuery(sql.replace('$1', `'${name}'`), {
+    paths,
+    env: {
+      ...process.env,
+      AGENTDB_COMPOSE_PROJECT: 'agentdb-ws1-worker-event-producers',
+      POSTGRES_HOST_PORT: String(customPort),
+      [ROLE_CANARY_ENV]: CANARY,
     },
-  );
+  });
   return /core\.append_event\s*\(/.test(out.stdout);
 }
 
@@ -93,14 +99,16 @@ export async function roleCanExecuteFunction(
   role: 'PUBLIC' | 'agentdb_api' | 'agentdb_coordinator',
   functionName: string,
   customPort = port,
+  connection?: pg.ClientConfig,
 ) {
   const grantee = role === 'PUBLIC' ? 'public' : role;
   const client = new pg.Client({
     host: '127.0.0.1',
     port: customPort,
-    user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
+    ...connection,
+    user: 'agentdb_migrator',
   });
   await client.connect();
   try {
@@ -211,11 +219,8 @@ export async function coordinatorQuery<T extends Record<string, unknown>>(
   params: unknown[] = [],
 ) {
   const client = new pg.Client({
-    host: '127.0.0.1',
-    port,
+    ...stack.apiConnection,
     user: 'agentdb_coordinator',
-    password: CANARY,
-    database: 'agentdb',
   });
   await client.connect();
   try {
@@ -231,11 +236,8 @@ export async function withWorkerRequest<T>(
   options?: { failpoint?: string; workerId?: string },
 ): Promise<T> {
   const client = new pg.Client({
-    host: '127.0.0.1',
-    port,
+    ...stack.apiConnection,
     user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
   });
   await client.connect();
   try {
@@ -265,11 +267,8 @@ export async function withTenantRequest<T>(
   options?: { failpoint?: string; principalId?: string },
 ): Promise<T> {
   const client = new pg.Client({
-    host: '127.0.0.1',
-    port,
+    ...stack.apiConnection,
     user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
   });
   await client.connect();
   try {
