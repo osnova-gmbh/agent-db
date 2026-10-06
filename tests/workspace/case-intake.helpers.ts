@@ -1,9 +1,10 @@
+import { fixtureConnection, fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect } from 'vitest';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths, composeQuery } from '../../scripts/compose.mjs';
+import { composePaths } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -37,24 +38,26 @@ export const env = {
   AGENTDB_PG_NETWORK: 'agentdb_ws2_case_intake_net',
 };
 
-export function migratorConfig() {
-  return {
+export function migratorConfig(): pg.ClientConfig {
+  return fixtureConnection(env, {
     host: '127.0.0.1',
     port,
     user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
-  };
+  });
 }
 
-export function apiClient() {
-  return new pg.Client({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-  });
+export function apiClient(): pg.Client {
+  return new pg.Client(
+    fixtureConnection(env, {
+      host: '127.0.0.1',
+      port,
+      user: 'agentdb_api',
+      password: CANARY,
+      database: 'agentdb',
+    }),
+  );
 }
 
 export async function seedIntakeFixtures() {

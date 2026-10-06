@@ -19,7 +19,7 @@ describe('external actions and coordinator safety', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it('committed intent exists before provider dispatch', async () => {

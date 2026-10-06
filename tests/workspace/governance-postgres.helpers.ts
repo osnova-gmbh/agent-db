@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { inject } from 'vitest';
 import { composePaths, composeQuery } from '../../scripts/compose.mjs';
 import {
   startActionArtifactStack,
@@ -9,8 +10,8 @@ import { seedWorkerSettlementArtifacts } from './artifact-finalize-required.help
 
 export type GovernanceStack = ActionArtifactStack;
 
-/** One explicitly isolated container; every suite gets a new migrated database.
- * The container/volume are kept for sibling suites. stop drops only this random DB.
+/** Every suite owns a fresh database, optionally copied from the migrated pilot.
+ * Cold siblings retain their isolated container/volume. stop drops only this DB.
  * Never set AGENTDB_TEST_EXISTING_POSTGRES or use any live project/volume here.
  */
 export async function startGovernanceStack(
@@ -25,24 +26,33 @@ export async function startGovernanceStack(
     adminPort > 18999
   )
     throw new Error('Governance fixture label/port is invalid');
-  const isolatedDatabase = 'invoice_governance_' + label + '_' + randomUUID().replaceAll('-', '');
-  let stack: GovernanceStack;
+  const baseline = inject('agentdbFixtureBaseline');
+  if (baseline !== undefined && historicalMigrationCeiling !== undefined)
+    throw new Error('Historical governance fixtures require the cold test configuration');
+  const isolatedDatabase =
+    baseline === undefined
+      ? 'invoice_governance_' + label + '_' + randomUUID().replaceAll('-', '')
+      : undefined;
+  let stack: GovernanceStack | undefined;
   try {
     stack = await startActionArtifactStack({
       project: 'invoice-governance-tests',
       port: 55539,
       adminPort,
-      isolatedDatabase,
+      ...(isolatedDatabase === undefined ? {} : { isolatedDatabase }),
       ...(historicalMigrationCeiling === undefined ? {} : { historicalMigrationCeiling }),
     });
+    await seedWorkerSettlementArtifacts(stack.ownerQuery, stack.ids['tenantA']!);
+    return stack;
   } catch (error) {
-    // Even a failed migration owns only this freshly generated database.
-    await composeQuery(`DROP DATABASE IF EXISTS "${isolatedDatabase}" WITH (FORCE)`, {
-      paths: composePaths(fileURLToPath(new URL('../..', import.meta.url))),
-      env: { ...process.env, AGENTDB_COMPOSE_PROJECT: 'invoice-governance-tests' },
-    }).catch(() => undefined);
+    if (stack) await stack.stop().catch(() => undefined);
+    else if (isolatedDatabase !== undefined) {
+      // Cold failures own only this freshly generated database, never the pilot.
+      await composeQuery(`DROP DATABASE IF EXISTS "${isolatedDatabase}" WITH (FORCE)`, {
+        paths: composePaths(fileURLToPath(new URL('../..', import.meta.url))),
+        env: { ...process.env, AGENTDB_COMPOSE_PROJECT: 'invoice-governance-tests' },
+      }).catch(() => undefined);
+    }
     throw error;
   }
-  await seedWorkerSettlementArtifacts(stack.ownerQuery, stack.ids['tenantA']!);
-  return stack;
 }

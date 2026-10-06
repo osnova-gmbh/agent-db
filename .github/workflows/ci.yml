@@ -30,6 +30,7 @@ jobs:
       - run: pnpm check:scope
       - run: pnpm check:antisuppression
       - run: pnpm typecheck
+      - run: pnpm type-check:postgres:pilot
       - run: pnpm verify:clean-build
       - run: pnpm test:unit
       - run: node --test .factory-scripts/sprint-dag/factory-adapter.test.mjs .factory-scripts/reject-workflow-patch.test.mjs .factory-scripts/candidate-repair.test.mjs .factory-scripts/factory-contract.test.mjs
@@ -72,7 +73,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:architecture
 
-  # Protected context name retained; the underlying Vitest project is "postgres".
+  # Protected context covers the cold and reused PostgreSQL projects.
   database-integration:
     name: database-integration
     needs: architecture
@@ -92,6 +93,7 @@ jobs:
         run: |
           reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
+      - uses: ./.github/actions/minio-fixture
       - run: pnpm test:postgres
       - if: always()
         run: pnpm compose reset
@@ -110,6 +112,7 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/minio-fixture
       - run: pnpm test:object-store
       - if: always()
         run: pnpm compose reset
@@ -129,7 +132,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: node scripts/minio-image.mjs
+      - uses: ./.github/actions/minio-fixture
       - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
       - if: always()
         run: pnpm compose reset

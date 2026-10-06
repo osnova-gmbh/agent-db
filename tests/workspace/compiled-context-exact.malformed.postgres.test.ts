@@ -1,3 +1,5 @@
+import { bindBaselineEnv } from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CONFIG_DIGEST,
@@ -35,12 +37,14 @@ async function expectPayloadValidation(redaction: unknown, bindings: unknown, it
 }
 
 describe('compiled context exact malformed SQL payloads', () => {
+  let pilot: PilotDatabase | undefined;
   beforeAll(async () => {
-    await startCompiledContextExactStack(stackEnv);
+    pilot = await bindBaselineEnv(stackEnv);
+    await startCompiledContextExactStack(stackEnv, pilot);
   }, 240_000);
 
   afterAll(async () => {
-    await stopCompiledContextExactStack(stackEnv);
+    await stopCompiledContextExactStack(stackEnv, pilot);
   }, 120_000);
 
   it('rejects half-present policy binding pairs with validation_failed', async () => {

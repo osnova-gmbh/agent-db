@@ -1,3 +1,5 @@
+import { bindBaselineEnv } from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedFinalizedArtifact } from './artifact-finalize-required.helpers.ts';
@@ -19,12 +21,14 @@ const stackEnv = createCompiledContextExactEnv('idem', 55791);
 const owner = (text: string, values?: unknown[]) => ownerQuery(text, values, stackEnv);
 
 describe('compiled context exact idempotency', () => {
+  let pilot: PilotDatabase | undefined;
   beforeAll(async () => {
-    await startCompiledContextExactStack(stackEnv);
+    pilot = await bindBaselineEnv(stackEnv);
+    await startCompiledContextExactStack(stackEnv, pilot);
   }, 240_000);
 
   afterAll(async () => {
-    await stopCompiledContextExactStack(stackEnv);
+    await stopCompiledContextExactStack(stackEnv, pilot);
   }, 120_000);
 
   it('replays the same payload and conflicts on different artifact/hash', async () => {

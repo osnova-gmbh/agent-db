@@ -9,7 +9,6 @@ import {
   type ClaimMaterializationStack,
 } from './claim-materialization.helpers.ts';
 
-const BASE = 'http://127.0.0.1:18169';
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 describe('attempt-authorized binary artifacts', () => {
@@ -86,7 +85,7 @@ describe('attempt-authorized binary artifacts', () => {
   }
 
   async function rawGet(path: string, headers: Record<string, string>) {
-    const response = await fetch(BASE + path, { headers });
+    const response = await fetch(stack.apiBaseUrl() + path, { headers });
     return {
       status: response.status,
       bytes: Buffer.from(await response.arrayBuffer()),

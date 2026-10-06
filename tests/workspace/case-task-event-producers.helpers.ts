@@ -1,8 +1,9 @@
+import { fixtureConnection, fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths, composeQuery } from '../../scripts/compose.mjs';
+import { composePaths } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -61,14 +62,16 @@ export function requestHash(key: string) {
   return createHash('sha256').update(key, 'utf8').digest();
 }
 
-export function apiClient(customPort = port) {
-  return new pg.Client({
-    host: '127.0.0.1',
-    port: customPort,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-  });
+export function apiClient(customPort = port): pg.Client {
+  return new pg.Client(
+    fixtureConnection(env, {
+      host: '127.0.0.1',
+      port: customPort,
+      user: 'agentdb_api',
+      password: CANARY,
+      database: 'agentdb',
+    }),
+  );
 }
 
 export async function seedTenantFixtures(overrideEnv: Record<string, string | undefined> = env) {
@@ -206,14 +209,16 @@ export async function queryCounts(tenantId = TENANT) {
   };
 }
 
-export function migratorClient(customPort = port) {
-  return new pg.Client({
-    host: '127.0.0.1',
-    port: customPort,
-    user: 'agentdb_migrator',
-    password: CANARY,
-    database: 'agentdb',
-  });
+export function migratorClient(customPort = port): pg.Client {
+  return new pg.Client(
+    fixtureConnection(env, {
+      host: '127.0.0.1',
+      port: customPort,
+      user: 'agentdb_migrator',
+      password: CANARY,
+      database: 'agentdb',
+    }),
+  );
 }
 
 export async function sqlRows<T extends Record<string, unknown>>(

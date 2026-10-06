@@ -37,12 +37,16 @@ describe('coordinator fetched timer family (PostgreSQL/pg-boss)', () => {
     let adminPort = await freePort();
     while (adminPort === port) adminPort = await freePort();
     stack = await startQueryWaitStack({ project, port, adminPort, queueBacked: true });
-    const connection = {
-      host: '127.0.0.1',
-      port,
-      database: 'agentdb',
-      password: `CANARY_${project}_do_not_print`,
-    };
+    const { host, port: databasePort, database, password } = stack.apiConnection;
+    if (
+      typeof host !== 'string' ||
+      typeof databasePort !== 'number' ||
+      typeof database !== 'string' ||
+      typeof password !== 'string'
+    ) {
+      throw new Error('Timer fixture requires an explicit database connection');
+    }
+    const connection = { host, port: databasePort, database, password };
     pool = new pg.Pool({ ...connection, user: 'agentdb_coordinator', max: 4 });
     pool.on('error', () => undefined);
     adapters = createPgBossAdapters({ ...connection, user: 'agentdb_queue_coordinator' });

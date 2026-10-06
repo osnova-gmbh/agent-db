@@ -22,7 +22,7 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it('uses only the latest case manifest and propagates classification', async () => {

@@ -12,7 +12,6 @@ import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.hel
 
 const project = 'agentdb-ws1-projection-rebuild';
 const port = 55504;
-const canary = `CANARY_${project}_do_not_print`;
 
 describe('declared projection rebuild on PostgreSQL 17', () => {
   let stack: QueryWaitStack;
@@ -27,19 +26,13 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
   beforeAll(async () => {
     stack = await startQueryWaitStack({ project, port, adminPort: 18104 });
     coordinatorPool = new pg.Pool({
-      host: '127.0.0.1',
-      port,
+      ...stack.apiConnection,
       user: 'agentdb_coordinator',
-      password: canary,
-      database: 'agentdb',
       max: 4,
     });
     apiPool = new pg.Pool({
-      host: '127.0.0.1',
-      port,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: canary,
-      database: 'agentdb',
       max: 2,
     });
     commands = createCoordinatorCommandPort(coordinatorPool, { instanceId: project });

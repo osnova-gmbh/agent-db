@@ -11,7 +11,6 @@ import {
   finalizeArtifactViaApi,
   type ClaimMaterializationStack,
 } from './claim-materialization.helpers.ts';
-const BASE = 'http://127.0.0.1:18174';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 type Dispatch = CoordinatorActionClaim;
 describe('provider dispatch authority', () => {
@@ -64,7 +63,7 @@ describe('provider dispatch authority', () => {
     return claim ? [claim] : [];
   }
   async function call(d: Dispatch, suffix: string, body?: unknown) {
-    const r = await fetch(BASE + '/v1/provider-dispatches/' + d.attemptId + suffix, {
+    const r = await fetch(stack.apiBaseUrl() + '/v1/provider-dispatches/' + d.attemptId + suffix, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         authorization: 'Bearer ' + d.dispatchToken,
@@ -112,11 +111,8 @@ describe('provider dispatch authority', () => {
     expect(delivery).toBeDefined();
     const d = delivery!;
     const connection = {
-      host: '127.0.0.1',
-      port: 55524,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: 'CANARY_agentdb-provider-authority_do_not_print',
-      database: 'agentdb',
     };
     const consumer = new pg.Client(connection);
     const freezer = new pg.Client(connection);
@@ -381,7 +377,12 @@ describe('provider dispatch authority', () => {
     const ref = await evidence(d, 'succeeded');
     await record(d, 'succeeded');
     const response = await fetch(
-      BASE + '/v1/worker/attempts/' + c.attemptId + '/artifacts/' + ref.artifactId + '/bytes',
+      stack.apiBaseUrl() +
+        '/v1/worker/attempts/' +
+        c.attemptId +
+        '/artifacts/' +
+        ref.artifactId +
+        '/bytes',
       { headers: stack.workerAttempt(c.token, 'worker-evidence') },
     );
     expect(response.status).toBe(200);

@@ -1,10 +1,12 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import { bindBaselineEnv, fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   databaseHardenStatements,
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
-import { composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   ARTIFACT_A,
   ARTIFACT_MISSING,
@@ -28,18 +30,25 @@ import {
 } from './case-intake.helpers.ts';
 
 describe('case intake storage migration (WS2-T02)', () => {
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(repoRoot, migratorConfig());
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(repoRoot, migratorConfig());
+    }
     await seedIntakeFixtures();
   }, 180_000);
 
   afterAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 60_000);
 
   it('creates case_intakes and the later resolution side tables', async () => {
@@ -150,19 +159,26 @@ describe('case intake storage migration (WS2-T02)', () => {
 });
 
 describe('case intake integrity constraints (WS2-T02)', () => {
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(repoRoot, migratorConfig());
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(repoRoot, migratorConfig());
+    }
     await seedIntakeFixtures();
     await composeQuery(intakeInsertSql(), { paths, env });
   }, 180_000);
 
   afterAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 60_000);
 
   it('enforces dedup and one intake per inbox receipt', async () => {

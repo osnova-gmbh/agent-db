@@ -1,9 +1,10 @@
+import { fixtureConnection, fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect } from 'vitest';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths, composeQuery } from '../../scripts/compose.mjs';
+import { composePaths } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -39,34 +40,38 @@ export function createCompiledContextExactEnv(
 
 export const env = createCompiledContextExactEnv('core', 55486);
 
-export function migratorConfig(stackEnv: CompiledContextExactEnv = env) {
-  return {
-    host: '127.0.0.1',
-    port: Number(stackEnv.POSTGRES_HOST_PORT),
-    user: 'agentdb_migrator',
-    password: stackEnv[ROLE_CANARY_ENV],
-    database: 'agentdb',
-  };
-}
-
-export function apiClient(stackEnv: CompiledContextExactEnv = env) {
-  return new pg.Client({
-    host: '127.0.0.1',
-    port: Number(stackEnv.POSTGRES_HOST_PORT),
-    user: 'agentdb_api',
-    password: stackEnv[ROLE_CANARY_ENV],
-    database: 'agentdb',
-  });
-}
-
-export function migratorClient(stackEnv: CompiledContextExactEnv = env) {
-  return new pg.Client({
+export function migratorConfig(stackEnv: CompiledContextExactEnv = env): pg.ClientConfig {
+  return fixtureConnection(stackEnv, {
     host: '127.0.0.1',
     port: Number(stackEnv.POSTGRES_HOST_PORT),
     user: 'agentdb_migrator',
     password: stackEnv[ROLE_CANARY_ENV],
     database: 'agentdb',
   });
+}
+
+export function apiClient(stackEnv: CompiledContextExactEnv = env): pg.Client {
+  return new pg.Client(
+    fixtureConnection(stackEnv, {
+      host: '127.0.0.1',
+      port: Number(stackEnv.POSTGRES_HOST_PORT),
+      user: 'agentdb_api',
+      password: stackEnv[ROLE_CANARY_ENV],
+      database: 'agentdb',
+    }),
+  );
+}
+
+export function migratorClient(stackEnv: CompiledContextExactEnv = env): pg.Client {
+  return new pg.Client(
+    fixtureConnection(stackEnv, {
+      host: '127.0.0.1',
+      port: Number(stackEnv.POSTGRES_HOST_PORT),
+      user: 'agentdb_migrator',
+      password: stackEnv[ROLE_CANARY_ENV],
+      database: 'agentdb',
+    }),
+  );
 }
 
 export async function ownerQuery(

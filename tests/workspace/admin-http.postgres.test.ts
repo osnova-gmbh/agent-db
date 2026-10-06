@@ -1,3 +1,9 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import {
+  bindBaselineEnv,
+  fixtureQuery as composeQuery,
+  fixtureConnection,
+} from './postgres-baseline.env.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,7 +17,7 @@ import {
 import { createApiRequestUnitOfWork } from '../../packages/database/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -28,38 +34,55 @@ const env = {
 };
 
 describe('admin HTTP', () => {
-  const pool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-    max: 4,
-  });
-  const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(pool),
-    auth: createIntegrationTestAuthPorts(pool),
-    port: adminPort,
-  });
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
+  let pool: pg.Pool;
+  let server: ReturnType<typeof createAdminHttpServer>;
 
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      { host: '127.0.0.1', port, user: 'agentdb_migrator', password: CANARY, database: 'agentdb' },
-      { mode: 'up' },
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+    }
+    pool = new pg.Pool(
+      fixtureConnection(env, {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_api',
+        password: CANARY,
+        database: 'agentdb',
+        max: 4,
+      }),
     );
+    server = createAdminHttpServer({
+      unitOfWork: createApiRequestUnitOfWork(pool),
+      auth: createIntegrationTestAuthPorts(pool),
+      port: adminPort,
+    });
     await server.listen();
   }, 180_000);
 
   afterAll(async () => {
-    await server.close().catch(() => undefined);
-    await pool.end().catch(() => undefined);
-    await composeReset({ paths, env }).catch(() => undefined);
+    await server?.close().catch(() => undefined);
+    await pool?.end().catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
   async function post(

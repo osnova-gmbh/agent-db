@@ -123,7 +123,7 @@ export async function startMinioFixture(): Promise<MinioFixture> {
         '--name',
         containerName,
         '-p',
-        `${port}:9000`,
+        `127.0.0.1:${port}:9000`,
         '-v',
         `${volumeName}:/data`,
         ...labelArgs,

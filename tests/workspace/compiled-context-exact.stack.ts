@@ -1,9 +1,11 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import { fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import {
   databaseHardenStatements,
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
-import { composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   ACTOR,
   migratorConfig,
@@ -17,7 +19,9 @@ import {
   env,
 } from './compiled-context-exact.helpers.ts';
 
-export async function seedContextFixtures(stackEnv: CompiledContextExactEnv = env) {
+const coldStarted = new WeakSet<CompiledContextExactEnv>();
+
+export async function seedContextFixtures(stackEnv: CompiledContextExactEnv = env): Promise<void> {
   await composeQuery(
     `INSERT INTO core.principals (principal_id, kind, status, display_name)
      VALUES ('${ACTOR}', 'user', 'active', 'Context exact tester')
@@ -49,20 +53,31 @@ export async function seedContextFixtures(stackEnv: CompiledContextExactEnv = en
   );
 }
 
-export async function startCompiledContextExactStack(stackEnv: CompiledContextExactEnv = env) {
-  await composeReset({ paths, env: stackEnv }).catch(() => undefined);
-  await composeUp({ paths, env: stackEnv });
-  for (const sql of provisionRoleStatements(stackEnv))
-    await composeQuery(sql, { paths, env: stackEnv });
-  for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env: stackEnv });
-  await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', {
-    paths,
-    env: stackEnv,
-  });
-  await runCoreMigrations(repoRoot, migratorConfig(stackEnv), { mode: 'up' });
+export async function startCompiledContextExactStack(
+  stackEnv: CompiledContextExactEnv = env,
+  pilot?: PilotDatabase,
+): Promise<void> {
+  if (!pilot) {
+    coldStarted.add(stackEnv);
+    await composeReset({ paths, env: stackEnv }).catch(() => undefined);
+    await composeUp({ paths, env: stackEnv });
+    for (const sql of provisionRoleStatements(stackEnv))
+      await composeQuery(sql, { paths, env: stackEnv });
+    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env: stackEnv });
+    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', {
+      paths,
+      env: stackEnv,
+    });
+    await runCoreMigrations(repoRoot, migratorConfig(stackEnv), { mode: 'up' });
+  }
   await seedContextFixtures(stackEnv);
 }
 
-export async function stopCompiledContextExactStack(stackEnv: CompiledContextExactEnv = env) {
-  await composeReset({ paths, env: stackEnv }).catch(() => undefined);
+export async function stopCompiledContextExactStack(
+  stackEnv: CompiledContextExactEnv = env,
+  pilot?: PilotDatabase,
+): Promise<void> {
+  if (pilot) await pilot.close();
+  else if (coldStarted.delete(stackEnv))
+    await composeReset({ paths, env: stackEnv }).catch(() => undefined);
 }

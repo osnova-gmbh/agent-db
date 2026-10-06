@@ -1,3 +1,5 @@
+import { bindBaselineEnv } from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   compileManifest,
@@ -18,12 +20,14 @@ import { readSnapshot } from './compiled-context-exact.read.ts';
 const stackEnv = createCompiledContextExactEnv('core', 55486);
 
 describe('compiled context exact contract paths', () => {
+  let pilot: PilotDatabase | undefined;
   beforeAll(async () => {
-    await startCompiledContextExactStack(stackEnv);
+    pilot = await bindBaselineEnv(stackEnv);
+    await startCompiledContextExactStack(stackEnv, pilot);
   }, 240_000);
 
   afterAll(async () => {
-    await stopCompiledContextExactStack(stackEnv);
+    await stopCompiledContextExactStack(stackEnv, pilot);
   }, 120_000);
 
   it('records the current schema component version', async () => {

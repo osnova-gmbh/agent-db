@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   databaseHardenStatements,
   provisionRoleStatements,
@@ -27,7 +27,10 @@ import {
 import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
 import { createCommandPort } from '../../packages/database/src/commands/dispatch.ts';
 import { bindNewQueueDispatches } from '../../packages/database/src/queue-delivery/bind-new.ts';
-import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
+import {
+  createPgBossAdapters,
+  type PgBossConnection,
+} from '../../packages/queue-pgboss/src/index.ts';
 import {
   installQueueSchema,
   queueInstallPreludeStatements,
@@ -51,12 +54,34 @@ import {
 import { seedPublication } from './query-wait.seed.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { proveReconciliationBoundary } from './reconciliation-boundary.proof.ts';
+import { acquirePilotDatabase } from './postgres-baseline.context.ts';
+import { validateBaseline, type PilotDatabase } from './postgres-baseline.helpers.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const SHA = 'e'.repeat(64);
 
+function pilotAdminConnection(copy: PilotDatabase): pg.ClientConfig {
+  const baseline = inject('agentdbFixtureBaseline');
+  if (baseline === undefined) throw new Error('Owned pilot administrator metadata is missing');
+  validateBaseline(baseline);
+  if (
+    copy.port !== baseline.port ||
+    !new RegExp(`^agentdb_pilot_${baseline.runId}_[a-f0-9]{12}$`).test(copy.database)
+  )
+    throw new Error('Administrator connection is outside the owned pilot database');
+  return {
+    host: '127.0.0.1',
+    port: copy.port,
+    database: copy.database,
+    user: 'agentdb_fixture',
+    password: baseline.adminPassword,
+  };
+}
+
 describe('pg-boss API delivery boundary', () => {
-  let ctx: Awaited<ReturnType<typeof createProofContext>>;
+  let ctx: Awaited<ReturnType<typeof createProofContext>> | undefined;
+  let pilot: PilotDatabase | undefined;
+  let connection: (role: string) => PgBossConnection;
   let admin: pg.Client;
   let corePool: pg.Pool;
   let queuePool: pg.Pool;
@@ -140,25 +165,41 @@ describe('pg-boss API delivery boundary', () => {
   };
 
   beforeAll(async () => {
-    ctx = await createProofContext();
-    admin = new pg.Client({
-      ...ctx.connection('agentdb_local'),
-      password: ctx.env.POSTGRES_PASSWORD,
-    });
-    await composeUp({ paths: ctx.paths, env: ctx.env });
-    await admin.connect();
-    for (const sql of provisionRoleStatements(ctx.env)) await admin.query(sql);
-    for (const sql of databaseHardenStatements()) await admin.query(sql);
-    await admin.query('GRANT CREATE ON DATABASE agentdb TO agentdb_owner');
-    await runCoreMigrations(root, ctx.connection('agentdb_migrator'), { mode: 'up' });
-    for (const sql of queueInstallPreludeStatements()) await admin.query(sql);
-    await installQueueSchema(ctx.connection('agentdb_queue_migrator'));
-    for (const sql of queueOwnershipAndGrantStatements()) await admin.query(sql);
-    corePool = new pg.Pool({ ...ctx.connection('agentdb_api'), max: 8 });
-    queuePool = new pg.Pool({ ...ctx.connection('agentdb_queue_api'), max: 8 });
-    coordinatorPool = new pg.Pool({ ...ctx.connection('agentdb_coordinator'), max: 4 });
-    queueCoordinatorPool = new pg.Pool({ ...ctx.connection('agentdb_queue_coordinator'), max: 2 });
-    adapters = createPgBossAdapters(ctx.connection('agentdb_queue_api'));
+    pilot = await acquirePilotDatabase();
+    if (pilot) {
+      const copy = pilot;
+      connection = (role: string): PgBossConnection => ({
+        host: '127.0.0.1',
+        port: copy.port,
+        database: copy.database,
+        user: role,
+        password: copy.rolePassword,
+      });
+      // Bootstrap authority stays in this fixture client; runtime pools use role credentials.
+      admin = new pg.Client(pilotAdminConnection(copy));
+      await admin.connect();
+    } else {
+      ctx = await createProofContext();
+      connection = ctx.connection;
+      admin = new pg.Client({
+        ...connection('agentdb_local'),
+        password: ctx.env.POSTGRES_PASSWORD,
+      });
+      await composeUp({ paths: ctx.paths, env: ctx.env });
+      await admin.connect();
+      for (const sql of provisionRoleStatements(ctx.env)) await admin.query(sql);
+      for (const sql of databaseHardenStatements()) await admin.query(sql);
+      await admin.query('GRANT CREATE ON DATABASE agentdb TO agentdb_owner');
+      await runCoreMigrations(root, connection('agentdb_migrator'), { mode: 'up' });
+      for (const sql of queueInstallPreludeStatements()) await admin.query(sql);
+      await installQueueSchema(connection('agentdb_queue_migrator'));
+      for (const sql of queueOwnershipAndGrantStatements()) await admin.query(sql);
+    }
+    corePool = new pg.Pool({ ...connection('agentdb_api'), max: 8 });
+    queuePool = new pg.Pool({ ...connection('agentdb_queue_api'), max: 8 });
+    coordinatorPool = new pg.Pool({ ...connection('agentdb_coordinator'), max: 4 });
+    queueCoordinatorPool = new pg.Pool({ ...connection('agentdb_queue_coordinator'), max: 2 });
+    adapters = createPgBossAdapters(connection('agentdb_queue_api'));
     const queue = adapters.createTransactionalApiQueue();
     await queue.start();
     artifactsDir = await mkdtemp(join(tmpdir(), 'agentdb-a1-artifacts-'));
@@ -190,12 +231,13 @@ describe('pg-boss API delivery boundary', () => {
     await coordinatorPool?.end().catch(() => undefined);
     await queueCoordinatorPool?.end().catch(() => undefined);
     await admin?.end().catch(() => undefined);
-    if (ctx) await closeProofContext(ctx);
+    if (pilot) await pilot.close();
+    else if (ctx) await closeProofContext(ctx);
     if (artifactsDir) await rm(artifactsDir, { recursive: true, force: true });
   }, 120_000);
 
   it('isolates reconciliation reads and rejects unfenced runtime writes', async () => {
-    await proveReconciliationBoundary(admin, ctx.connection, ids);
+    await proveReconciliationBoundary(admin, connection, ids);
   });
 
   it('treats a not-yet-created action queue as an empty poll', async () => {
@@ -529,7 +571,7 @@ describe('pg-boss API delivery boundary', () => {
     );
     expect(staleEvidence.status).toBe(409);
     const supervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -729,7 +771,7 @@ describe('pg-boss API delivery boundary', () => {
       [job.rows[0].name],
     );
     const supervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -752,10 +794,10 @@ describe('pg-boss API delivery boundary', () => {
         ])
       ).rows[0].lifecycle,
     ).toBe('active');
-    const maintenanceAdapters = createPgBossAdapters(ctx.connection('agentdb_queue_coordinator'));
+    const maintenanceAdapters = createPgBossAdapters(connection('agentdb_queue_coordinator'));
     const maintenance = maintenanceAdapters.createCoordinatorMaintenanceQueue();
     const sender = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -1667,7 +1709,7 @@ describe('pg-boss API delivery boundary', () => {
       adapters.createTransactionalApiQueue(),
     );
     const supervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -1956,7 +1998,7 @@ describe('pg-boss API delivery boundary', () => {
       ).status,
     ).toBe(409);
     const supervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -2583,7 +2625,7 @@ describe('pg-boss API delivery boundary', () => {
       WHERE name='agentdb.action.dispatch'`);
     await admin.query('SET ROLE agentdb_owner');
     const supervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,
@@ -2686,7 +2728,7 @@ describe('pg-boss API delivery boundary', () => {
     const reconcileJobId = review.rows[0].pgboss_job_id;
     await admin.query('UPDATE pgboss.job SET retry_delay=0 WHERE id=$1', [reconcileJobId]);
     const reconcileSupervisor = new PgBoss({
-      ...ctx.connection('agentdb_queue_coordinator'),
+      ...connection('agentdb_queue_coordinator'),
       schema: 'pgboss',
       migrate: false,
       createSchema: false,

@@ -203,13 +203,9 @@ describe('approved module installation transactions', () => {
     tenant = stack.ids['tenantA']!;
     tenantB = stack.ids['tenantB']!;
     schemaName = `tenant_t_${tenant.replaceAll('-', '')}`;
-    const database = await stack.ownerQuery('SELECT current_database() AS name');
     config = {
-      host: '127.0.0.1',
-      port: 55539,
-      database: String(database.rows[0]?.['name']),
+      ...stack.apiConnection,
       user: 'agentdb_migrator',
-      password: 'CANARY_invoice-governance-tests_do_not_print',
     };
     await initializeApplication(config, {
       applicationKey: `test.binding-${suffix}`,

@@ -31,7 +31,7 @@ import {
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   seedWorkerSettlementArtifacts,
   seedFinalizedArtifact,
@@ -47,6 +47,12 @@ import {
   attemptWorkerHeaders,
   workerHeaders,
 } from './publication-stack.helpers.ts';
+import {
+  bindBaselineEnv,
+  fixtureConnection,
+  fixtureQuery as composeQuery,
+} from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -62,55 +68,40 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_m2_http_net',
 };
 
-describe('publication, query, run, and worker claim', () => {
-  const pool = new pg.Pool({
+type PublicationRuntime = {
+  pool: pg.Pool;
+  coordinatorPool: pg.Pool;
+  queuePool: pg.Pool;
+  inspect: pg.Pool;
+  adapters: ReturnType<typeof createPgBossAdapters>;
+  transactionalQueue: ReturnType<
+    ReturnType<typeof createPgBossAdapters>['createTransactionalApiQueue']
+  >;
+  coordinator: ReturnType<typeof createCoordinator>;
+};
+
+function publicationConnection(user: string): Parameters<typeof createPgBossAdapters>[0] {
+  return fixtureConnection(env, {
     host: '127.0.0.1',
     port,
-    user: 'agentdb_api',
-    password: CANARY,
     database: 'agentdb',
-    max: 8,
-  });
-  const coordinatorPool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_coordinator',
+    user,
     password: CANARY,
-    database: 'agentdb',
-    max: 8,
   });
-  const queuePool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_queue_api',
-    password: CANARY,
-    database: 'agentdb',
-    max: 8,
-  });
-  const inspect = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_migrator',
-    password: CANARY,
-    database: 'agentdb',
-    max: 2,
-  });
-  const adapters = createPgBossAdapters({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_queue_coordinator',
-    password: CANARY,
-    database: 'agentdb',
-  });
-  let server: ReturnType<typeof createAdminHttpServer>;
-  const base = `http://127.0.0.1:${adminPort}`;
-  const queue = adapters.createCoordinatorQueue();
+}
+
+function createPublicationRuntime(): PublicationRuntime {
+  const pool = new pg.Pool({ ...publicationConnection('agentdb_api'), max: 8 });
+  const coordinatorPool = new pg.Pool({ ...publicationConnection('agentdb_coordinator'), max: 8 });
+  const queuePool = new pg.Pool({ ...publicationConnection('agentdb_queue_api'), max: 8 });
+  const inspect = new pg.Pool({ ...publicationConnection('agentdb_migrator'), max: 2 });
+  const adapters = createPgBossAdapters(publicationConnection('agentdb_queue_coordinator'));
   const transactionalQueue = adapters.createTransactionalApiQueue();
   const coordinator = createCoordinator({
     commands: createCoordinatorCommandPort(coordinatorPool, {
       instanceId: 'agentdb-publication-runs',
     }),
-    queue,
+    queue: adapters.createCoordinatorQueue(),
     artifacts: {
       capability: 'coordinator-artifact-retention',
       deleteClaimed: async () => undefined,
@@ -118,29 +109,56 @@ describe('publication, query, run, and worker claim', () => {
     },
     telemetry: { capability: 'redacted-telemetry', record: () => undefined },
   });
+  return { pool, coordinatorPool, queuePool, inspect, adapters, transactionalQueue, coordinator };
+}
+
+describe('publication, query, run, and worker claim', () => {
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
+  let pool: pg.Pool;
+  let coordinatorPool: pg.Pool;
+  let queuePool: pg.Pool;
+  let inspect: pg.Pool;
+  let adapters: PublicationRuntime['adapters'];
+  let transactionalQueue: PublicationRuntime['transactionalQueue'];
+  let coordinator: PublicationRuntime['coordinator'];
+  let server: ReturnType<typeof createAdminHttpServer>;
+  let base = `http://127.0.0.1:${adminPort}`;
   const ids: Record<string, string> = {};
   let deferredPriorJob: { id: string; startAfter: Date } | undefined;
 
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      { host: '127.0.0.1', port, user: 'agentdb_migrator', password: CANARY, database: 'agentdb' },
-      { mode: 'up' },
-    );
-    for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
-    await installQueueSchema({
-      host: '127.0.0.1',
-      port,
-      database: 'agentdb',
-      user: 'agentdb_queue_migrator',
-      password: CANARY,
-    });
-    for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+      for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
+      await installQueueSchema({
+        host: '127.0.0.1',
+        port,
+        database: 'agentdb',
+        user: 'agentdb_queue_migrator',
+        password: CANARY,
+      });
+      for (const sql of queueOwnershipAndGrantStatements()) await composeQuery(sql, { paths, env });
+    }
+    ({ pool, coordinatorPool, queuePool, inspect, adapters, transactionalQueue, coordinator } =
+      createPublicationRuntime());
     server = createAdminHttpServer({
       unitOfWork: createApiRequestUnitOfWork(pool, {
         queue: transactionalQueue,
@@ -150,12 +168,15 @@ describe('publication, query, run, and worker claim', () => {
       actionReview: createApiActionReview(queuePool, transactionalQueue),
       mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
       auth: createIntegrationTestAuthPorts(pool),
-      port: adminPort,
+      port: pilot ? 0 : adminPort,
       artifacts: createApiTransfer(
         await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-publication-runs-'))),
       ),
     });
     await server.listen();
+    const address = server.address();
+    if (!address) throw new Error('Publication fixture API did not bind a loopback endpoint');
+    base = address;
     await seed();
   }, 240_000);
 
@@ -166,14 +187,15 @@ describe('publication, query, run, and worker claim', () => {
         deferredPriorJob.startAfter,
       ]).catch(() => undefined);
     }
-    await coordinator.stop().catch(() => undefined);
-    await adapters.stop().catch(() => undefined);
-    await server.close().catch(() => undefined);
-    await pool.end().catch(() => undefined);
-    await coordinatorPool.end().catch(() => undefined);
-    await queuePool.end().catch(() => undefined);
-    await inspect.end().catch(() => undefined);
-    await composeReset({ paths, env }).catch(() => undefined);
+    await coordinator?.stop().catch(() => undefined);
+    await adapters?.stop().catch(() => undefined);
+    await server?.close().catch(() => undefined);
+    await pool?.end().catch(() => undefined);
+    await coordinatorPool?.end().catch(() => undefined);
+    await queuePool?.end().catch(() => undefined);
+    await inspect?.end().catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
   async function ownerQuery(text: string, values: unknown[] = []) {
