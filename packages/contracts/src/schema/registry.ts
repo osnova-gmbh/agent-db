@@ -15,14 +15,16 @@ import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
 import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import { PROCESSING_SCHEMAS } from './processing-schemas.js';
-import { SPECIALIZATION_SCHEMAS, INVOICE_DOMAIN_SCHEMAS } from './specialization-schemas.js';
+import { SPECIALIZATION_SCHEMAS } from './specialization-schemas.js';
 import { PROCESSING_EVENTS_SCHEMAS } from './processing-events-schemas.js';
 import { GOVERNANCE_SCHEMAS } from './governance-schemas.js';
+import { MODULE_SCHEMAS } from './module-schemas.js';
 import { INTAKE_SCHEMAS } from './intake-schemas.js';
 import { MAILBOX_QUEUE_SCHEMAS } from './mailbox-queue-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
+  MODULE_SCHEMAS,
   INFRA_SCHEMAS,
   PROVIDER_DISPATCH_SCHEMAS,
   ADMIN_SCHEMAS,
@@ -34,7 +36,6 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   INTAKE_SCHEMAS,
   PROCESSING_SCHEMAS,
   SPECIALIZATION_SCHEMAS,
-  INVOICE_DOMAIN_SCHEMAS,
   PROCESSING_EVENTS_SCHEMAS,
   GOVERNANCE_SCHEMAS,
   MAILBOX_QUEUE_SCHEMAS,

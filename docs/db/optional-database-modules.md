@@ -1,0 +1,157 @@
+# Optional database modules
+
+AgentDb installs reviewed first-party packages into one opaque tenant schema.
+The package contains its ordered SQL migrations, strict export contracts,
+resource catalog, settings, policy evaluators and evidence validators. Fresh
+platform migrations and tenant initialization create no optional domain tables.
+The platform owns identities, objects, events, artifacts, execution and fences.
+
+## Approval and credentials
+
+Only `agentdb_migrator` may run deployment and assume the existing NOLOGIN
+`agentdb_owner`. API and coordinator pools never receive deployment credentials.
+No new database role is introduced. Runtime roles cannot write registry rows,
+ledger entries, module tables, settings or bindings directly, assume the owner,
+or execute package DDL. Tenant functions are owner-owned SECURITY DEFINER with
+`search_path=pg_catalog`, forced tenant RLS and explicit function grants; PUBLIC
+has no schema, table or function access. Deployment validates the actual catalog.
+
+The CLI reads its database URL only from
+`AGENTDB_DEPLOYMENT_DATABASE_URL`. Supply operator-approved immutable artifacts
+separately through `AGENTDB_DEPLOYMENT_APPROVED_ARTIFACTS`, a JSON array of
+`{moduleKey,artifactSha256}`. A request's declared hash does not approve a
+publisher or artifact. The allowlist is an operator-controlled deployment input;
+review and approve the SQL and package publisher before adding a digest. Keep
+these environment values outside source control. CLI errors expose bounded codes,
+never passwords, database URLs, SQL bodies or artifact contents.
+
+## Deployment interface
+
+Build the repository, then execute
+`node scripts/module-deploy.mjs --operation initializeApplication|plan|apply|inspect`.
+Pass one JSON request on stdin and read one JSON result on stdout. Database
+credentials and approvals are environment values, never command arguments.
+
+`initializeApplication` accepts `{applicationKey,mode,operatorPrincipalId}`,
+with `mode` equal to `create` or `attach`. Attach additionally requires `tenantId`;
+create optionally accepts `slug` and `displayName`. A populated database requires
+explicit tenant selection. The durable application binding returns application,
+tenant, workspace and operator IDs plus its binding revision; repeating the same
+identity recovers the existing binding. Existing selected-tenant membership is
+preserved. Cross-tenant or duplicate active operator membership fails closed.
+
+`plan` and `apply` accept `{tenantId,bundlePath,approvedArtifactSha256}` with
+optional `expectedRevision`. Binding an agent also requires `installationId` and
+`requirements`, the complete SDK snake_case `database_packages` declarations.
+Only exact declared public query/command references are granted. Private proof,
+settings and policy helpers receive authority through protected platform dispatch.
+`plan` returns exact tenant/package/hash, base revision, migration ledger and
+pending migrations. `apply` also returns attempt ID, installed revision,
+installation ID when supplied and whether the package was reused. `inspect`
+accepts `{tenantId}` and returns installed identities, ledgers and immutable
+versioned contracts. Core validates every returned identity before accepting it.
+
+One session migration lock and a tenant session lock cover attempt persistence,
+DDL, result persistence and recovery. Admission takes tenant-module locks before
+installation dependency locks. The durable admission hold remains across the
+committed attempt boundary. SQL and ledger entries commit atomically. Failure
+records a separate bounded failed attempt and preserves the previous installed
+version and data. A subsequent application reconciles an interrupted attempt
+against the success ledger; no response-loss retry executes applied SQL twice.
+
+## Artifact and contract format
+
+Format version 1 uses bounded keys, exact stable semantic versions and relative
+POSIX paths. The artifact digest is SHA256 over compact UTF-8 manifest JSON with
+recursively sorted object keys, original array order, literal non-ASCII characters
+and no trailing newline. Each referenced migration and file commits its raw byte
+SHA256 in that manifest. The manifest is at most 256 KiB, each file 1 MiB, the
+entire bundle 8 MiB and there are at most 128 unique safe paths. Symlinks, escaped
+paths, missing files, changed bytes and unsupported assertions are rejected.
+
+The supported assertion dialect is `type`, `properties`, `required`,
+`additionalProperties:false`, `items`, `enum`, `minLength`, `maxLength`,
+`minimum`, `maximum`, `minItems`, `maxItems` and `description`. A nullable union
+has exactly one base type and null. Bounds must apply to the declared type,
+be finite and consistent; depth, object fields, strings and arrays are bounded.
+Unsupported composition, regex, executable code and arbitrary JSON Schema
+keywords fail validation. TypeScript and SQL enforce the same dialect before
+input, output, settings, policy or evidence is used.
+
+Versioned interchange schemas live in `docs/contracts/database-module/v1`.
+`node scripts/module-contracts.mjs BUNDLE_PATH EXACT_SHA256 OUTPUT_DIRECTORY`
+verifies an offline artifact and emits its immutable catalog, OpenAPI document,
+typed Python and TypeScript clients, and interchange schemas. Installed versions
+store the same generated contract bundle. Package contracts remain distinct from
+the stable generated platform transport client (`agentdb-client==0.2.4`, schema
+178). Catalog list/get/create/actions resolve registered export keys and concrete
+contracts, bounded pagination, projection, filters and sorting. No caller SQL or
+unregistered fields are accepted.
+
+## Execution, settings and proof authority
+
+Exports use `(context jsonb,input jsonb) RETURNS jsonb`. They must call
+`core.require_module_context` with their own export identity. Only a protected
+transaction-local platform context is authoritative; forged JSON fails. Worker
+dispatch verifies the authenticated queue attempt, token, generation, execution,
+tenant, active installation and capability again before every call and replay.
+Generic object-create/touch and event helpers validate the export's registered
+resource and event types. Private validators/evaluators run under child contexts
+with their own identities, so they cannot borrow a command's mutation authority.
+
+Admission stores immutable package/version/hash/export identities, effective
+settings and policy binding/version/evaluator snapshots. Old unfinished runs use
+these retained versions after an additive upgrade. An upgrade rejects removal or
+replacement of their exports or SQL function definitions. Worker readiness can
+accept retained requirements for such runs; new admission requires the active
+installed requirements. Dependency responses include the accepted agent version,
+run and installation IDs and exact package pins.
+
+Effective settings merge package defaults, tenant values, an explicitly adopted
+legacy alias and installation overrides. Context includes the tenant, legacy and
+installation source revisions. Modern writes validate the effective values and
+previous values through registered validators under tenant-administrator
+authority. Governance snapshots use the same merge and canonical values hash.
+Admission rejects settings or policy drift; existing run pins never change.
+
+Governed action identities remain protected across the tenant's installed and
+retained package versions, including successful installation history. An agent
+without a package requirement cannot bypass that protection, and an upgrade hold
+does not suspend it. Failed or pending installations do not reserve actions.
+
+Required policies resolve exact admitted binding and evaluator versions. Missing
+coverage, absent bindings, evaluator errors, invalid output or missing decisions
+deny the mutation. Evidence declarations name a private authoritative material
+query and semantic validator. The query returns immutable artifact handles,
+SHA256 and lengths. The API loads exact bounded UTF-8 bytes outside the database
+transaction; a fresh fenced transaction checks the complete commitment set before
+any validator runs. Extra, conflicting, missing or changed material is denied.
+Validators consume registered purposes and exact text, never caller summaries.
+
+Accepted denied commands commit immutable invocation context, coverage and a
+bounded reason, then return HTTP403 with no business mutation. Successful command
+receipts and domain writes commit together. Business worker request identity is
+stable across retry attempts while HTTP idempotency is attempt scoped; replay
+requires unchanged input, package pins and current authority.
+
+## Historical adoption and validation
+
+Publication or application evidence for historical migrations was incomplete, so
+all files through 167 are preserved byte-for-byte. Migration168 records an
+immutable compatibility version and marks only tenants with actual historical
+invoice tables as adopted. Its compatibility metadata preserves historical
+governed action reservations until the approved package supplies its hooks.
+The approved package explicitly recognizes compatible
+historical settings/facts aliases without replacing their rows. Its semantic
+validators preserve legacy regex and uniqueness checks. Package migrations adopt
+existing object IDs, revisions, observations and bookings; rollback never drops
+tenant business tables. Migrations176 and178 remove eager domain installation and
+revoke historical command/query bypass grants.
+
+Regression fixtures use newly created isolated databases and fake local artifact
+storage. The immutable test-only invoice artifact records its Library source
+commit and digest. Tests cover fresh/no-module tenants, separate resources and
+tenants, response loss, failed SQL, concurrent upgrades, denied receipts, proof
+commitments, policy decisions, borrowed authority and genuine historical
+adoption. Development fixture repairs are not release checksum evidence; only a
+fresh migration prefix and catalog verification establish that gate.

@@ -23,8 +23,8 @@ export function parsePutAgentSpecializationRequest(value: unknown) {
     'extensionFields',
   ]);
   const specializationKey = domainText(record, 'specializationKey', 96);
-  const moduleKey = domainText(record, 'moduleKey', 64);
-  if (!SPECIALIZATION_KEY.test(specializationKey) || moduleKey !== 'cogit.invoice.v1')
+  const moduleKey = domainText(record, 'moduleKey', 96);
+  if (!SPECIALIZATION_KEY.test(specializationKey) || !SPECIALIZATION_KEY.test(moduleKey))
     throw new Error('validation_failed');
   if (!Array.isArray(record['extensionFields']) || record['extensionFields'].length > 32)
     throw new Error('validation_failed');

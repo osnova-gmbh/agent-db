@@ -43,6 +43,10 @@ export function createApiRequestUnitOfWork(
             [identity.attemptId, identity.principalId, identity.attemptToken],
           );
           if (!bound?.target) throw new CommandError('stale_attempt', 'queue delivery');
+          await queryOne(client, 'SELECT core.bind_module_attempt_token($1::uuid,$2)', [
+            identity.attemptId,
+            identity.attemptToken,
+          ]);
           queueDeadline = bound.target;
         }
         const failpoint = process.env['AGENTDB_FAILPOINT'];

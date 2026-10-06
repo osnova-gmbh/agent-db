@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 # Define package exports
 __all__ = [
@@ -161,7 +161,6 @@ __all__ = [
     "GovernanceEvaluationResourceEvaluationsInner",
     "GovernanceSnapshotResource",
     "GovernanceSnapshotResourcePoliciesInner",
-    "GovernanceSnapshotResourcePoliciesInnerParameters",
     "GrantRunAccessRequest",
     "HealthResponse",
     "ImportProcessingItemRequest",
@@ -169,31 +168,10 @@ __all__ = [
     "InstallationResource",
     "IntakeReceiptResource",
     "IntakeReceiptResourceArtifact",
-    "InvoiceBookingResource",
-    "InvoiceDocumentHistoryRequest",
-    "InvoiceDocumentHistoryResource",
-    "InvoiceDocumentHistoryResourceObservationsInner",
-    "InvoiceDocumentResource",
-    "InvoiceDomainFields",
-    "InvoiceGovernanceFacts",
-    "InvoiceGovernanceValues",
-    "InvoiceGovernanceValuesDiscovery",
-    "InvoiceGovernanceValuesDiscoveryIntakePolicy",
-    "InvoiceGovernanceValuesDiscoveryIntakePolicyLimits",
-    "InvoiceGovernanceValuesDiscoveryIntakePolicyWhitelistInner",
-    "InvoiceGovernanceValuesDiscoveryInterpretationLimits",
-    "InvoiceGovernanceValuesFinancial",
-    "InvoiceGovernanceValuesFinancialApproval",
-    "InvoiceGovernanceValuesMatching",
-    "InvoiceGovernanceValuesMatchingPayables",
-    "InvoiceGovernanceValuesMatchingPayablesFeatureWeights",
-    "InvoiceGovernanceValuesMatchingTransactions",
-    "InvoiceGovernanceValuesMatchingTransactionsFeatureWeights",
     "LookupAgentSettingsRequest",
     "LookupAgentSpecializationRequest",
     "LookupCaseIntakeRequest",
     "LookupDiscoveryCheckpointRequest",
-    "LookupInvoiceDocumentRequest",
     "LookupProcessingItemRequest",
     "LookupWorkerActionRequest",
     "MailboxAttachmentClaim",
@@ -205,6 +183,12 @@ __all__ = [
     "MailboxScanResult",
     "MailboxSourceResource",
     "MembershipResource",
+    "ModuleCatalog",
+    "ModuleDependencies",
+    "ModuleEnvelopeRequest",
+    "ModuleReadiness",
+    "ModuleReadinessFailuresInner",
+    "ModuleSettingsRequest",
     "MutateParticipantRequest",
     "ParticipantResource",
     "PolicyBindingResource",
@@ -227,8 +211,6 @@ __all__ = [
     "PutAgentSettingsRequest",
     "PutAgentSpecializationRequest",
     "PutDiscoveryCheckpointRequest",
-    "PutInvoiceDocumentRequest",
-    "PutInvoiceDocumentRequestExtensionsValue",
     "QuarantineCaseIntakeRequest",
     "QueryAccepted",
     "QueryAcceptedLinks",
@@ -266,19 +248,17 @@ __all__ = [
     "SpecializationExtensionFieldOneOf1",
     "StoreExecutionArtifactRequest",
     "TaskResource",
+    "TenantModuleQueryRequest",
     "TenantResource",
     "TransitionCaseRequest",
     "TransitionTaskRequest",
     "TriageAdmissionResource",
     "UploadResource",
-    "VerifyInvoiceBookingRequest",
     "VersionResource",
     "VersionResponse",
     "WaitResource",
     "WorkerArtifactUploadResource",
     "WorkerAttemptRequest",
-    "WorkerInvoiceLookupRequest",
-    "WorkerInvoiceLookupResource",
     "WorkerPrepareActionRequest",
 ]
 
@@ -429,7 +409,6 @@ from agentdb_client.models.governance_evaluation_resource import GovernanceEvalu
 from agentdb_client.models.governance_evaluation_resource_evaluations_inner import GovernanceEvaluationResourceEvaluationsInner as GovernanceEvaluationResourceEvaluationsInner
 from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource as GovernanceSnapshotResource
 from agentdb_client.models.governance_snapshot_resource_policies_inner import GovernanceSnapshotResourcePoliciesInner as GovernanceSnapshotResourcePoliciesInner
-from agentdb_client.models.governance_snapshot_resource_policies_inner_parameters import GovernanceSnapshotResourcePoliciesInnerParameters as GovernanceSnapshotResourcePoliciesInnerParameters
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
 from agentdb_client.models.import_processing_item_request import ImportProcessingItemRequest as ImportProcessingItemRequest
@@ -437,31 +416,10 @@ from agentdb_client.models.input_attachment import InputAttachment as InputAttac
 from agentdb_client.models.installation_resource import InstallationResource as InstallationResource
 from agentdb_client.models.intake_receipt_resource import IntakeReceiptResource as IntakeReceiptResource
 from agentdb_client.models.intake_receipt_resource_artifact import IntakeReceiptResourceArtifact as IntakeReceiptResourceArtifact
-from agentdb_client.models.invoice_booking_resource import InvoiceBookingResource as InvoiceBookingResource
-from agentdb_client.models.invoice_document_history_request import InvoiceDocumentHistoryRequest as InvoiceDocumentHistoryRequest
-from agentdb_client.models.invoice_document_history_resource import InvoiceDocumentHistoryResource as InvoiceDocumentHistoryResource
-from agentdb_client.models.invoice_document_history_resource_observations_inner import InvoiceDocumentHistoryResourceObservationsInner as InvoiceDocumentHistoryResourceObservationsInner
-from agentdb_client.models.invoice_document_resource import InvoiceDocumentResource as InvoiceDocumentResource
-from agentdb_client.models.invoice_domain_fields import InvoiceDomainFields as InvoiceDomainFields
-from agentdb_client.models.invoice_governance_facts import InvoiceGovernanceFacts as InvoiceGovernanceFacts
-from agentdb_client.models.invoice_governance_values import InvoiceGovernanceValues as InvoiceGovernanceValues
-from agentdb_client.models.invoice_governance_values_discovery import InvoiceGovernanceValuesDiscovery as InvoiceGovernanceValuesDiscovery
-from agentdb_client.models.invoice_governance_values_discovery_intake_policy import InvoiceGovernanceValuesDiscoveryIntakePolicy as InvoiceGovernanceValuesDiscoveryIntakePolicy
-from agentdb_client.models.invoice_governance_values_discovery_intake_policy_limits import InvoiceGovernanceValuesDiscoveryIntakePolicyLimits as InvoiceGovernanceValuesDiscoveryIntakePolicyLimits
-from agentdb_client.models.invoice_governance_values_discovery_intake_policy_whitelist_inner import InvoiceGovernanceValuesDiscoveryIntakePolicyWhitelistInner as InvoiceGovernanceValuesDiscoveryIntakePolicyWhitelistInner
-from agentdb_client.models.invoice_governance_values_discovery_interpretation_limits import InvoiceGovernanceValuesDiscoveryInterpretationLimits as InvoiceGovernanceValuesDiscoveryInterpretationLimits
-from agentdb_client.models.invoice_governance_values_financial import InvoiceGovernanceValuesFinancial as InvoiceGovernanceValuesFinancial
-from agentdb_client.models.invoice_governance_values_financial_approval import InvoiceGovernanceValuesFinancialApproval as InvoiceGovernanceValuesFinancialApproval
-from agentdb_client.models.invoice_governance_values_matching import InvoiceGovernanceValuesMatching as InvoiceGovernanceValuesMatching
-from agentdb_client.models.invoice_governance_values_matching_payables import InvoiceGovernanceValuesMatchingPayables as InvoiceGovernanceValuesMatchingPayables
-from agentdb_client.models.invoice_governance_values_matching_payables_feature_weights import InvoiceGovernanceValuesMatchingPayablesFeatureWeights as InvoiceGovernanceValuesMatchingPayablesFeatureWeights
-from agentdb_client.models.invoice_governance_values_matching_transactions import InvoiceGovernanceValuesMatchingTransactions as InvoiceGovernanceValuesMatchingTransactions
-from agentdb_client.models.invoice_governance_values_matching_transactions_feature_weights import InvoiceGovernanceValuesMatchingTransactionsFeatureWeights as InvoiceGovernanceValuesMatchingTransactionsFeatureWeights
 from agentdb_client.models.lookup_agent_settings_request import LookupAgentSettingsRequest as LookupAgentSettingsRequest
 from agentdb_client.models.lookup_agent_specialization_request import LookupAgentSpecializationRequest as LookupAgentSpecializationRequest
 from agentdb_client.models.lookup_case_intake_request import LookupCaseIntakeRequest as LookupCaseIntakeRequest
 from agentdb_client.models.lookup_discovery_checkpoint_request import LookupDiscoveryCheckpointRequest as LookupDiscoveryCheckpointRequest
-from agentdb_client.models.lookup_invoice_document_request import LookupInvoiceDocumentRequest as LookupInvoiceDocumentRequest
 from agentdb_client.models.lookup_processing_item_request import LookupProcessingItemRequest as LookupProcessingItemRequest
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest as LookupWorkerActionRequest
 from agentdb_client.models.mailbox_attachment_claim import MailboxAttachmentClaim as MailboxAttachmentClaim
@@ -473,6 +431,12 @@ from agentdb_client.models.mailbox_scan_claim import MailboxScanClaim as Mailbox
 from agentdb_client.models.mailbox_scan_result import MailboxScanResult as MailboxScanResult
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
+from agentdb_client.models.module_catalog import ModuleCatalog as ModuleCatalog
+from agentdb_client.models.module_dependencies import ModuleDependencies as ModuleDependencies
+from agentdb_client.models.module_envelope_request import ModuleEnvelopeRequest as ModuleEnvelopeRequest
+from agentdb_client.models.module_readiness import ModuleReadiness as ModuleReadiness
+from agentdb_client.models.module_readiness_failures_inner import ModuleReadinessFailuresInner as ModuleReadinessFailuresInner
+from agentdb_client.models.module_settings_request import ModuleSettingsRequest as ModuleSettingsRequest
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest as MutateParticipantRequest
 from agentdb_client.models.participant_resource import ParticipantResource as ParticipantResource
 from agentdb_client.models.policy_binding_resource import PolicyBindingResource as PolicyBindingResource
@@ -495,8 +459,6 @@ from agentdb_client.models.publisher_resource import PublisherResource as Publis
 from agentdb_client.models.put_agent_settings_request import PutAgentSettingsRequest as PutAgentSettingsRequest
 from agentdb_client.models.put_agent_specialization_request import PutAgentSpecializationRequest as PutAgentSpecializationRequest
 from agentdb_client.models.put_discovery_checkpoint_request import PutDiscoveryCheckpointRequest as PutDiscoveryCheckpointRequest
-from agentdb_client.models.put_invoice_document_request import PutInvoiceDocumentRequest as PutInvoiceDocumentRequest
-from agentdb_client.models.put_invoice_document_request_extensions_value import PutInvoiceDocumentRequestExtensionsValue as PutInvoiceDocumentRequestExtensionsValue
 from agentdb_client.models.quarantine_case_intake_request import QuarantineCaseIntakeRequest as QuarantineCaseIntakeRequest
 from agentdb_client.models.query_accepted import QueryAccepted as QueryAccepted
 from agentdb_client.models.query_accepted_links import QueryAcceptedLinks as QueryAcceptedLinks
@@ -534,18 +496,16 @@ from agentdb_client.models.specialization_extension_field_one_of import Speciali
 from agentdb_client.models.specialization_extension_field_one_of1 import SpecializationExtensionFieldOneOf1 as SpecializationExtensionFieldOneOf1
 from agentdb_client.models.store_execution_artifact_request import StoreExecutionArtifactRequest as StoreExecutionArtifactRequest
 from agentdb_client.models.task_resource import TaskResource as TaskResource
+from agentdb_client.models.tenant_module_query_request import TenantModuleQueryRequest as TenantModuleQueryRequest
 from agentdb_client.models.tenant_resource import TenantResource as TenantResource
 from agentdb_client.models.transition_case_request import TransitionCaseRequest as TransitionCaseRequest
 from agentdb_client.models.transition_task_request import TransitionTaskRequest as TransitionTaskRequest
 from agentdb_client.models.triage_admission_resource import TriageAdmissionResource as TriageAdmissionResource
 from agentdb_client.models.upload_resource import UploadResource as UploadResource
-from agentdb_client.models.verify_invoice_booking_request import VerifyInvoiceBookingRequest as VerifyInvoiceBookingRequest
 from agentdb_client.models.version_resource import VersionResource as VersionResource
 from agentdb_client.models.version_response import VersionResponse as VersionResponse
 from agentdb_client.models.wait_resource import WaitResource as WaitResource
 from agentdb_client.models.worker_artifact_upload_resource import WorkerArtifactUploadResource as WorkerArtifactUploadResource
 from agentdb_client.models.worker_attempt_request import WorkerAttemptRequest as WorkerAttemptRequest
-from agentdb_client.models.worker_invoice_lookup_request import WorkerInvoiceLookupRequest as WorkerInvoiceLookupRequest
-from agentdb_client.models.worker_invoice_lookup_resource import WorkerInvoiceLookupResource as WorkerInvoiceLookupResource
 from agentdb_client.models.worker_prepare_action_request import WorkerPrepareActionRequest as WorkerPrepareActionRequest
 

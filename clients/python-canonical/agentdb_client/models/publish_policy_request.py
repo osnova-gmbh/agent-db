@@ -17,11 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.governance_snapshot_resource_policies_inner_parameters import GovernanceSnapshotResourcePoliciesInnerParameters
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -31,32 +30,27 @@ class PublishPolicyRequest(BaseModel):
     """ # noqa: E501
     installation_id: UUID = Field(alias="installationId")
     policy_key: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="policyKey")
-    evaluator_key: StrictStr = Field(alias="evaluatorKey")
-    evaluator_version: StrictInt = Field(alias="evaluatorVersion")
-    enforcement_point: StrictStr = Field(alias="enforcementPoint")
-    parameters: GovernanceSnapshotResourcePoliciesInnerParameters
+    evaluator_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="evaluatorKey")
+    evaluator_version: Annotated[int, Field(le=2147483647, strict=True, ge=1)] = Field(alias="evaluatorVersion")
+    enforcement_point: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="enforcementPoint")
+    parameters: Dict[str, Any]
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["installationId", "policyKey", "evaluatorKey", "evaluatorVersion", "enforcementPoint", "parameters"]
 
-    @field_validator('evaluator_key')
-    def evaluator_key_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['invoice.financial_limits.v1', 'invoice.identity.v1', 'invoice.match.v1', 'governance.required_evidence.v1']):
-            raise ValueError("must be one of enum values ('invoice.financial_limits.v1', 'invoice.identity.v1', 'invoice.match.v1', 'governance.required_evidence.v1')")
+    @field_validator('evaluator_key', mode='before')
+    def evaluator_key_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
-    @field_validator('evaluator_version')
-    def evaluator_version_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set([1]):
-            raise ValueError("must be one of enum values (1)")
-        return value
-
-    @field_validator('enforcement_point')
-    def enforcement_point_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['intake.classify', 'invoice.match', 'financial.prepare']):
-            raise ValueError("must be one of enum values ('intake.classify', 'invoice.match', 'financial.prepare')")
+    @field_validator('enforcement_point', mode='before')
+    def enforcement_point_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
     model_config = ConfigDict(
@@ -100,9 +94,6 @@ class PublishPolicyRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # override the default output from pydantic by calling `to_dict()` of parameters
-        if self.parameters:
-            _dict['parameters'] = self.parameters.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -128,7 +119,7 @@ class PublishPolicyRequest(BaseModel):
             "evaluatorKey": obj.get("evaluatorKey"),
             "evaluatorVersion": obj.get("evaluatorVersion"),
             "enforcementPoint": obj.get("enforcementPoint"),
-            "parameters": GovernanceSnapshotResourcePoliciesInnerParameters.from_dict(obj["parameters"]) if obj.get("parameters") is not None else None
+            "parameters": obj.get("parameters")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

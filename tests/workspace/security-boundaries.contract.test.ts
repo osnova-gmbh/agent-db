@@ -372,6 +372,17 @@ describe('bootstrap and queue install contracts', () => {
       '000165__mailbox_delivery_events',
       '000166__discovery_event_visibility',
       '000167__invoice_database_governance_release',
+      '000168__optional_module_registry',
+      '000169__module_dispatch_context',
+      '000170__module_policy_contexts',
+      '000171__module_run_pins',
+      '000172__module_export_dispatch',
+      '000173__module_resource_facade',
+      '000174__module_lifecycle_events',
+      '000175__module_settings',
+      '000176__module_legacy_hooks',
+      '000177__module_object_events',
+      '000178__optional_database_modules_release',
     ]);
   });
 

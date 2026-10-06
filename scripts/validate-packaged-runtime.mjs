@@ -107,7 +107,7 @@ const checks = {
     const callbackSecret = env.AGENTDB_PROVIDER_CALLBACK_SECRET ?? 'callback-secret';
 
     await expectStatus(
-      `${base}/v1/tenants`,
+      `${base}/v1/data/catalog`,
       {
         headers: {
           'x-agentdb-issuer': 'https://evil.example',
@@ -117,9 +117,9 @@ const checks = {
       },
       [401, 403],
     );
-    await expectStatus(`${base}/v1/tenants`, {}, [401, 403]);
+    await expectStatus(`${base}/v1/data/catalog`, {}, [401, 403]);
     await expectStatus(
-      `${base}/v1/tenants`,
+      `${base}/v1/data/catalog`,
       { headers: { authorization: 'Bearer unknown-token' } },
       [401, 403],
     );

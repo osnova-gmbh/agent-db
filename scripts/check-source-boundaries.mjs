@@ -18,7 +18,8 @@ export async function validateSourceBoundaries(root, roots = ['packages', 'servi
       const approved =
         rel.startsWith('migrations/core/') ||
         rel.startsWith('packages/database/src/commands/') ||
-        rel.startsWith('packages/db-core/src/migration/');
+        rel.startsWith('packages/db-core/src/migration/') ||
+        /^packages\/deployment\/src\/modules\/(initialize|install|registry)\.ts$/.test(rel);
       if (!approved) diagnostics.push(`source/protected-table-dml ${rel}: core.${match[1]}`);
     }
     const publicContract =

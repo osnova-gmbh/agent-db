@@ -4,8 +4,8 @@ import {
   parsePutInvoiceDocumentRequest,
   parseVerifyInvoiceBookingRequest,
   parseInvoiceDocumentHistoryRequest,
-} from '../../packages/contracts/src/invoice-domain.ts';
-import { verifyInvoiceBookingEvidence } from '../../services/api/src/invoice-domain-booking.ts';
+} from './fixtures/historical-invoice/domain.ts';
+import { verifyInvoiceBookingEvidence } from './fixtures/historical-invoice/booking.ts';
 
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const specialization = {

@@ -1,5 +1,11 @@
 # Tenant invoice specialization module
 
+Historical release documentation for migrations 155–167. The optional package
+registry and deployment process in [optional-database-modules.md](optional-database-modules.md)
+supersede the platform-owned installation and invoice API described below.
+Published migrations remain unchanged; existing typed IDs, revisions, history
+and booking rows are adopted by the approved invoice package.
+
 AgentDb provisions one opaque `tenant_t_<tenant UUID without hyphens>` namespace
 per tenant. `core` keeps standardized identities, execution, actions, artifacts,
 settings, policies and events. An agent's specialization is an immutable

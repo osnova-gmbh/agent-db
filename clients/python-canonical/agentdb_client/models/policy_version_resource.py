@@ -17,11 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.governance_snapshot_resource_policies_inner_parameters import GovernanceSnapshotResourcePoliciesInnerParameters
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -35,17 +34,18 @@ class PolicyVersionResource(BaseModel):
     version: Annotated[int, Field(le=2147483647, strict=True, ge=1)]
     evaluator_key: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="evaluatorKey")
     evaluator_version: Annotated[int, Field(le=2147483647, strict=True, ge=1)] = Field(alias="evaluatorVersion")
-    enforcement_point: StrictStr = Field(alias="enforcementPoint")
-    parameters: GovernanceSnapshotResourcePoliciesInnerParameters
+    enforcement_point: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="enforcementPoint")
+    parameters: Dict[str, Any]
     content_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="contentSha256")
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["policyId", "policyKey", "policyVersionId", "version", "evaluatorKey", "evaluatorVersion", "enforcementPoint", "parameters", "contentSha256"]
 
-    @field_validator('enforcement_point')
-    def enforcement_point_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['intake.classify', 'invoice.match', 'financial.prepare']):
-            raise ValueError("must be one of enum values ('intake.classify', 'invoice.match', 'financial.prepare')")
+    @field_validator('enforcement_point', mode='before')
+    def enforcement_point_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
     @field_validator('content_sha256', mode='before')
@@ -96,9 +96,6 @@ class PolicyVersionResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # override the default output from pydantic by calling `to_dict()` of parameters
-        if self.parameters:
-            _dict['parameters'] = self.parameters.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -124,7 +121,7 @@ class PolicyVersionResource(BaseModel):
             "evaluatorKey": obj.get("evaluatorKey"),
             "evaluatorVersion": obj.get("evaluatorVersion"),
             "enforcementPoint": obj.get("enforcementPoint"),
-            "parameters": GovernanceSnapshotResourcePoliciesInnerParameters.from_dict(obj["parameters"]) if obj.get("parameters") is not None else None,
+            "parameters": obj.get("parameters"),
             "contentSha256": obj.get("contentSha256")
         })
         # store additional fields in additional_properties

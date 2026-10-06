@@ -22,3 +22,5 @@ init-slice-a.md
 packages/sdk/src/generated.ts
 packages/contracts/src/catalog-operations.ts
 scripts/tmp-*.mjs
+# Immutable approved test artifact; byte hashes are verified by the installer.
+tests/workspace/fixtures/invoice-package/bundle

@@ -5,7 +5,7 @@ import {
   parsePublishPolicyRequest,
   parseEvaluateGovernanceRequest,
 } from '../../packages/contracts/src/governance.ts';
-import { INVOICE_GOVERNANCE_VALUES_SCHEMA } from '../../packages/contracts/src/governance-values.ts';
+import { INVOICE_GOVERNANCE_VALUES_SCHEMA } from './fixtures/historical-invoice/governance-values.ts';
 import { settingsValues, financialFacts } from './governance-settings.fixture.ts';
 import type { GovernanceStack } from './governance-postgres.helpers.ts';
 const ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -22,13 +22,13 @@ describe('strict governance contracts', () => {
     const p = parsePutAgentSettingsRequest(request());
     expect(p.values).toEqual(values());
   });
-  it('rejects missing, null, unregistered, unknown, secret and oversized configuration', () => {
+  it('rejects malformed envelopes and leaves registered value semantics to the database', () => {
     for (const mutate of [
       (r: Record<string, unknown>) => {
         r['values'] = null;
       },
       (r: Record<string, unknown>) => {
-        r['schemaKey'] = 'arbitrary';
+        r['schemaKey'] = 'invalid/key';
       },
       (r: Record<string, unknown>) => {
         r['apiKey'] = 'secret';
@@ -43,13 +43,16 @@ describe('strict governance contracts', () => {
     }
     const r = request();
     delete (r.values.discovery as unknown as Record<string, unknown>)['poll_interval_seconds'];
-    expect(() => parsePutAgentSettingsRequest(r)).toThrow();
+    expect(parsePutAgentSettingsRequest(r).values).toEqual(r.values);
     const nested = request();
     (nested.values.financial as unknown as Record<string, unknown>)['browser_path'] = 'C:/profile';
-    expect(() => parsePutAgentSettingsRequest(nested)).toThrow();
+    expect(parsePutAgentSettingsRequest(nested).values).toEqual(nested.values);
+    expect(() =>
+      parsePutAgentSettingsRequest({ ...request(), values: { text: 'x'.repeat(65536) } }),
+    ).toThrow();
   });
-  it('does not accept submitted executable policy code or evaluator versions', () => {
-    for (const key of ['eval', 'sql', 'unknown.v1'])
+  it('accepts bounded registration references and rejects submitted executable policy fields', () => {
+    for (const key of ['invalid/key', 'x', 'x'.repeat(97)])
       expect(() =>
         parsePublishPolicyRequest({
           installationId: ID,
@@ -60,7 +63,7 @@ describe('strict governance contracts', () => {
           parameters: {},
         }),
       ).toThrow();
-    expect(() =>
+    expect(
       parsePublishPolicyRequest({
         installationId: ID,
         policyKey: 'custom',
@@ -68,6 +71,17 @@ describe('strict governance contracts', () => {
         evaluatorVersion: 2,
         enforcementPoint: 'financial.prepare',
         parameters: {},
+      }).evaluatorVersion,
+    ).toBe(2);
+    expect(() =>
+      parsePublishPolicyRequest({
+        installationId: ID,
+        policyKey: 'custom',
+        evaluatorKey: 'reference.policy.v1',
+        evaluatorVersion: 1,
+        enforcementPoint: 'reference.create',
+        parameters: {},
+        sql: 'SELECT 1',
       }),
     ).toThrow();
   });

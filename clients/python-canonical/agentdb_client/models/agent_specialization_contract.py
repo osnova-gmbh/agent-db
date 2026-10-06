@@ -17,7 +17,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from agentdb_client.models.specialization_extension_field import SpecializationExtensionField
@@ -29,7 +29,7 @@ class AgentSpecializationContract(BaseModel):
     AgentSpecializationContract
     """ # noqa: E501
     schema_version: StrictInt = Field(alias="schemaVersion")
-    module_key: StrictStr = Field(alias="moduleKey")
+    module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="moduleKey")
     specialization_key: Annotated[str, Field(min_length=1, strict=True, max_length=96)] = Field(alias="specializationKey")
     extension_fields: Annotated[List[SpecializationExtensionField], Field(max_length=32)] = Field(alias="extensionFields")
     additional_properties: Dict[str, Any] = {}
@@ -42,11 +42,12 @@ class AgentSpecializationContract(BaseModel):
             raise ValueError("must be one of enum values (1)")
         return value
 
-    @field_validator('module_key')
-    def module_key_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['cogit.invoice.v1']):
-            raise ValueError("must be one of enum values ('cogit.invoice.v1')")
+    @field_validator('module_key', mode='before')
+    def module_key_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
     model_config = ConfigDict(

@@ -1,5 +1,12 @@
 # Exact ten-role provisioning and verification
 
+Optional database packages reuse `agentdb_migrator` and `agentdb_owner`; no module
+login or tenant reader role is introduced. Approved deployment alone installs
+module DDL. Runtime roles receive explicit dispatcher/export EXECUTE grants and
+cannot mutate module tables or registry/ledger rows. See
+[optional-database-modules.md](optional-database-modules.md) for approval,
+credential, catalog and protected context requirements.
+
 ## Problem
 
 Slice A requires exactly ten database roles with precise, non-conflated

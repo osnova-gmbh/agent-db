@@ -22,7 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.invoice_governance_values import InvoiceGovernanceValues
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -36,7 +35,7 @@ class AgentSettingsResource(BaseModel):
     schema_key: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="schemaKey")
     settings_version_id: UUID = Field(alias="settingsVersionId")
     version: Annotated[int, Field(le=2147483647, strict=True, ge=1)]
-    values: InvoiceGovernanceValues
+    values: Dict[str, Any]
     content_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="contentSha256")
     actor_principal_id: Optional[UUID] = Field(default=None, alias="actorPrincipalId")
     created_at: Optional[datetime] = Field(default=None, alias="createdAt")
@@ -91,9 +90,6 @@ class AgentSettingsResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # override the default output from pydantic by calling `to_dict()` of values
-        if self.values:
-            _dict['values'] = self.values.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -118,7 +114,7 @@ class AgentSettingsResource(BaseModel):
             "schemaKey": obj.get("schemaKey"),
             "settingsVersionId": obj.get("settingsVersionId"),
             "version": obj.get("version"),
-            "values": InvoiceGovernanceValues.from_dict(obj["values"]) if obj.get("values") is not None else None,
+            "values": obj.get("values"),
             "contentSha256": obj.get("contentSha256"),
             "actorPrincipalId": obj.get("actorPrincipalId"),
             "createdAt": obj.get("createdAt")

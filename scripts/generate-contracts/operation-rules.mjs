@@ -177,5 +177,7 @@ export const PROVIDER_SLUG_SCHEMA = {
 
 export function pathParamSchema(name) {
   if (name === 'provider') return PROVIDER_SLUG_SCHEMA;
+  if (['moduleKey', 'resourceKey', 'commandKey', 'queryKey', 'actionKey'].includes(name))
+    return { type: 'string', pattern: '^[a-z][a-z0-9._-]{1,95}$', minLength: 2, maxLength: 96 };
   return { $ref: '#/components/schemas/AgentDbId' };
 }

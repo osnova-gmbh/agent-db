@@ -16,6 +16,7 @@ export type GovernanceStack = ActionArtifactStack;
 export async function startGovernanceStack(
   label: string,
   adminPort: number,
+  historicalMigrationCeiling?: 167,
 ): Promise<GovernanceStack> {
   if (
     !/^[a-z0-9_]{1,32}$/.test(label) ||
@@ -32,6 +33,7 @@ export async function startGovernanceStack(
       port: 55539,
       adminPort,
       isolatedDatabase,
+      ...(historicalMigrationCeiling === undefined ? {} : { historicalMigrationCeiling }),
     });
   } catch (error) {
     // Even a failed migration owns only this freshly generated database.

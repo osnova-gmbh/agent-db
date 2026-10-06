@@ -24,7 +24,8 @@ function isEmptyObjectSchema(schema: JsonSchema): boolean {
   const strictEmpty =
     schema.additionalProperties === true &&
     !hasProps &&
-    (schema.required === undefined || schema.required.length === 0);
+    (schema.required === undefined || schema.required.length === 0) &&
+    schema.maxProperties === undefined;
   const bareObject =
     !hasProps && schema.additionalProperties === undefined && schema.type === 'object';
   return strictEmpty || bareObject;
@@ -125,12 +126,9 @@ describe('contract schema registry', () => {
       expect(schemaHasBounds(schema), `${name} lacks bounds`).toBe(true);
       if (
         name.endsWith('Request') ||
-        name.endsWith('Input') ||
+        (name.endsWith('Input') && name !== 'ModuleInput') ||
         name === 'InputAttachment' ||
         name === 'AgentSpecializationContract' ||
-        name === 'InvoiceDomainFields' ||
-        name === 'InvoiceGovernanceValues' ||
-        name === 'InvoiceGovernanceFacts' ||
         name === 'MailboxAttachmentTarget'
       ) {
         expectStrictRequest(schema);

@@ -10,7 +10,7 @@ import {
   VERSION_INT,
 } from './primitives.js';
 import type { ContractSchemaRegistry } from './types.js';
-import { ref, responseObject, strictRequest, strictRequestOptional } from './types.js';
+import { responseObject, strictRequest, strictRequestOptional } from './types.js';
 
 const ACTION_PREPARE_FIELDS = {
   provider: NON_EMPTY_STRING(64),
@@ -154,7 +154,7 @@ export const ARTIFACTS_ACTIONS_SCHEMAS: ContractSchemaRegistry = {
       governanceSnapshotId: AGENTDB_ID,
       evidenceArtifactId: AGENTDB_ID,
       evidenceSha256: SHA256_SCHEMA,
-      governanceFacts: ref('InvoiceGovernanceFacts'),
+      governanceFacts: { type: 'object', maxProperties: 128, additionalProperties: true },
     },
     ['provider', 'credentialAccount', 'operation', 'idempotencyKey', 'inputSha256', 'generation'],
   ),

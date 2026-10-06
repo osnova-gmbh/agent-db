@@ -249,6 +249,17 @@ describe('core migration runner', () => {
         '000165__mailbox_delivery_events',
         '000166__discovery_event_visibility',
         '000167__invoice_database_governance_release',
+        '000168__optional_module_registry',
+        '000169__module_dispatch_context',
+        '000170__module_policy_contexts',
+        '000171__module_run_pins',
+        '000172__module_export_dispatch',
+        '000173__module_resource_facade',
+        '000174__module_lifecycle_events',
+        '000175__module_settings',
+        '000176__module_legacy_hooks',
+        '000177__module_object_events',
+        '000178__optional_database_modules_release',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -267,10 +278,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=21c09562b73bcf7d71a7d86b76b1bdf6fb96b2093b3b680233054f2e5e2c1f84',
+        'openapi=4bf4dcf315ff5a51d856c51799d6763970be398f10215065a29c16bbadc5f730',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000167__invoice_database_governance_release',
+        'schema=000178__optional_database_modules_release',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

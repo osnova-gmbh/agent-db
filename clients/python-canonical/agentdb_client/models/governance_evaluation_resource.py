@@ -17,7 +17,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from uuid import UUID
@@ -30,17 +30,18 @@ class GovernanceEvaluationResource(BaseModel):
     GovernanceEvaluationResource
     """ # noqa: E501
     snapshot_id: UUID = Field(alias="snapshotId")
-    enforcement_point: StrictStr = Field(alias="enforcementPoint")
+    enforcement_point: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="enforcementPoint")
     input_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="inputSha256")
     evaluations: Annotated[List[GovernanceEvaluationResourceEvaluationsInner], Field(max_length=64)]
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["snapshotId", "enforcementPoint", "inputSha256", "evaluations"]
 
-    @field_validator('enforcement_point')
-    def enforcement_point_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['intake.classify', 'invoice.match', 'financial.prepare']):
-            raise ValueError("must be one of enum values ('intake.classify', 'invoice.match', 'financial.prepare')")
+    @field_validator('enforcement_point', mode='before')
+    def enforcement_point_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
     @field_validator('input_sha256', mode='before')

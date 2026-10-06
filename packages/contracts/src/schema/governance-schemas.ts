@@ -1,7 +1,3 @@
-import {
-  INVOICE_GOVERNANCE_VALUES_SCHEMA,
-  INVOICE_GOVERNANCE_FACTS_SCHEMA,
-} from '../governance-values.js';
 import { AGENTDB_ID, SHA256_SCHEMA, NON_EMPTY_STRING, VERSION_INT } from './primitives.js';
 import {
   strictRequest,
@@ -14,19 +10,11 @@ const BOOL: JsonSchema = { type: 'boolean' };
 const CAS: JsonSchema = { type: 'integer', minimum: 0, maximum: 2147483647 };
 const POINT: JsonSchema = {
   type: 'string',
-  enum: ['intake.classify', 'invoice.match', 'financial.prepare'],
+  pattern: '^[a-z][a-z0-9._-]{1,95}$',
+  minLength: 2,
+  maxLength: 96,
 };
-const PARAMETERS: JsonSchema = strictRequest(
-  {
-    operations: {
-      type: 'array',
-      minItems: 1,
-      maxItems: 2,
-      items: { type: 'string', enum: ['voucher_ingestion', 'voucher_assignment'] },
-    },
-  },
-  [],
-);
+const PARAMETERS: JsonSchema = { type: 'object', maxProperties: 128, additionalProperties: true };
 const POLICY = responseObject(
   {
     bindingId: AGENTDB_ID,
@@ -72,15 +60,13 @@ const EVALUATION = responseObject(
   ],
 );
 export const GOVERNANCE_SCHEMAS: ContractSchemaRegistry = {
-  InvoiceGovernanceValues: INVOICE_GOVERNANCE_VALUES_SCHEMA,
-  InvoiceGovernanceFacts: INVOICE_GOVERNANCE_FACTS_SCHEMA,
   PutAgentSettingsRequest: strictRequest(
     {
       installationId: AGENTDB_ID,
       settingsKey: NON_EMPTY_STRING(128),
-      schemaKey: { type: 'string', enum: ['invoice.processor.v1'] },
+      schemaKey: POINT,
       expectedVersion: CAS,
-      values: ref('InvoiceGovernanceValues'),
+      values: PARAMETERS,
     },
     ['installationId', 'settingsKey', 'schemaKey', 'expectedVersion', 'values'],
   ),
@@ -96,7 +82,7 @@ export const GOVERNANCE_SCHEMAS: ContractSchemaRegistry = {
       schemaKey: NON_EMPTY_STRING(128),
       settingsVersionId: AGENTDB_ID,
       version: VERSION_INT,
-      values: ref('InvoiceGovernanceValues'),
+      values: PARAMETERS,
       contentSha256: SHA256_SCHEMA,
       actorPrincipalId: AGENTDB_ID,
       createdAt: { type: 'string', format: 'date-time' },
@@ -141,16 +127,8 @@ export const GOVERNANCE_SCHEMAS: ContractSchemaRegistry = {
     {
       installationId: AGENTDB_ID,
       policyKey: NON_EMPTY_STRING(128),
-      evaluatorKey: {
-        type: 'string',
-        enum: [
-          'invoice.financial_limits.v1',
-          'invoice.identity.v1',
-          'invoice.match.v1',
-          'governance.required_evidence.v1',
-        ],
-      },
-      evaluatorVersion: { type: 'integer', enum: [1] },
+      evaluatorKey: POINT,
+      evaluatorVersion: VERSION_INT,
       enforcementPoint: POINT,
       parameters: PARAMETERS,
     },
@@ -216,7 +194,7 @@ export const GOVERNANCE_SCHEMAS: ContractSchemaRegistry = {
       inputSha256: SHA256_SCHEMA,
       evidenceArtifactId: AGENTDB_ID,
       evidenceSha256: SHA256_SCHEMA,
-      facts: ref('InvoiceGovernanceFacts'),
+      facts: PARAMETERS,
     },
     [
       'generation',

@@ -53,6 +53,12 @@ import {
   platformHeaders,
 } from './publication-stack.helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
+import {
+  acquireCoreMigrationLock,
+  applyPending,
+  discoverCoreMigrations,
+  ensureLedger,
+} from '../../packages/db-core/src/migration/index.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -67,6 +73,7 @@ export async function startQueryWaitStack(options: {
   telemetry?: TelemetryPort;
   queueBacked?: boolean;
   isolatedDatabase?: string;
+  historicalMigrationCeiling?: 167;
 }): Promise<{
   ids: Record<string, string>;
   post: (
@@ -128,6 +135,9 @@ export async function startQueryWaitStack(options: {
   const paths = composePaths(repoRoot);
   const env = {
     ...process.env,
+    // This shared, task-owned governance container already has its dedicated
+    // network. Broad-suite overrides must not recreate it between random DBs.
+    ...(options.isolatedDatabase ? { AGENTDB_TEST_COMPOSE_OVERRIDE_FILE: '' } : {}),
     [ROLE_CANARY_ENV]: canary,
     AGENTDB_COMPOSE_PROJECT: options.project,
     POSTGRES_HOST_PORT: String(options.port),
@@ -259,17 +269,30 @@ export async function startQueryWaitStack(options: {
   };
   for (const sql of databaseHardenStatements()) await bootstrap(sql);
   await bootstrap('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
-  await runCoreMigrations(
-    repoRoot,
-    {
-      host: '127.0.0.1',
-      port: options.port,
-      user: 'agentdb_migrator',
-      password: canary,
-      database,
-    },
-    { mode: 'up' },
-  );
+  const migrationConfig = {
+    host: '127.0.0.1',
+    port: options.port,
+    user: 'agentdb_migrator',
+    password: canary,
+    database,
+  };
+  if (options.historicalMigrationCeiling === undefined) {
+    await runCoreMigrations(repoRoot, migrationConfig, { mode: 'up' });
+  } else {
+    if (options.isolatedDatabase === undefined || options.historicalMigrationCeiling !== 167)
+      throw new Error('Historical migration fixtures require a new isolated database');
+    const lock = await acquireCoreMigrationLock(migrationConfig);
+    try {
+      await lock.client.query('SET ROLE agentdb_owner');
+      await ensureLedger(lock.client);
+      await applyPending(
+        lock.client,
+        discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= 167),
+      );
+    } finally {
+      await lock.release();
+    }
+  }
   for (const sql of queueInstallPreludeStatements()) await bootstrap(sql);
   await installQueueSchema({
     host: '127.0.0.1',

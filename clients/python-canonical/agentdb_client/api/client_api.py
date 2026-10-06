@@ -66,14 +66,10 @@ from agentdb_client.models.finalize_artifact_upload_request import FinalizeArtif
 from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest
 from agentdb_client.models.intake_receipt_resource import IntakeReceiptResource
-from agentdb_client.models.invoice_document_history_request import InvoiceDocumentHistoryRequest
-from agentdb_client.models.invoice_document_history_resource import InvoiceDocumentHistoryResource
-from agentdb_client.models.invoice_document_resource import InvoiceDocumentResource
 from agentdb_client.models.lookup_agent_settings_request import LookupAgentSettingsRequest
 from agentdb_client.models.lookup_agent_specialization_request import LookupAgentSpecializationRequest
 from agentdb_client.models.lookup_case_intake_request import LookupCaseIntakeRequest
 from agentdb_client.models.lookup_discovery_checkpoint_request import LookupDiscoveryCheckpointRequest
-from agentdb_client.models.lookup_invoice_document_request import LookupInvoiceDocumentRequest
 from agentdb_client.models.lookup_processing_item_request import LookupProcessingItemRequest
 from agentdb_client.models.mailbox_attachment_claim import MailboxAttachmentClaim
 from agentdb_client.models.mailbox_attachment_result import MailboxAttachmentResult
@@ -82,6 +78,8 @@ from agentdb_client.models.mailbox_heartbeat_result import MailboxHeartbeatResul
 from agentdb_client.models.mailbox_scan_claim import MailboxScanClaim
 from agentdb_client.models.mailbox_scan_result import MailboxScanResult
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource
+from agentdb_client.models.module_catalog import ModuleCatalog
+from agentdb_client.models.module_settings_request import ModuleSettingsRequest
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest
 from agentdb_client.models.participant_resource import ParticipantResource
 from agentdb_client.models.policy_binding_resource import PolicyBindingResource
@@ -108,6 +106,7 @@ from agentdb_client.models.run_grant_resource import RunGrantResource
 from agentdb_client.models.run_resource import RunResource
 from agentdb_client.models.run_result import RunResult
 from agentdb_client.models.task_resource import TaskResource
+from agentdb_client.models.tenant_module_query_request import TenantModuleQueryRequest
 from agentdb_client.models.transition_case_request import TransitionCaseRequest
 from agentdb_client.models.transition_task_request import TransitionTaskRequest
 from agentdb_client.models.triage_admission_resource import TriageAdmissionResource
@@ -8483,6 +8482,322 @@ class ClientApi:
 
 
     @validate_call
+    def create_module_resource(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """create_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_module_resource_serialize(
+            resource_key=resource_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def create_module_resource_with_http_info(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """create_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_module_resource_serialize(
+            resource_key=resource_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def create_module_resource_without_preload_content(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """create_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_module_resource_serialize(
+            resource_key=resource_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _create_module_resource_serialize(
+        self,
+        resource_key,
+        idempotency_key,
+        request_body,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if resource_key is not None:
+            _path_params['resourceKey'] = resource_key
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if request_body is not None:
+            _body_params = request_body
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/data/{resourceKey}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def create_task(
         self,
         case_id: UUID,
@@ -13521,9 +13836,8 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document(
+    def get_module_catalog(
         self,
-        invoice_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13536,12 +13850,10 @@ class ClientApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> InvoiceDocumentResource:
-        """get_invoice_document
+    ) -> ModuleCatalog:
+        """get_module_catalog
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13564,8 +13876,7 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_catalog_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13573,7 +13884,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
+            '200': "ModuleCatalog",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -13592,9 +13903,8 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document_with_http_info(
+    def get_module_catalog_with_http_info(
         self,
-        invoice_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13607,12 +13917,10 @@ class ClientApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[InvoiceDocumentResource]:
-        """get_invoice_document
+    ) -> ApiResponse[ModuleCatalog]:
+        """get_module_catalog
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13635,8 +13943,7 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_catalog_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13644,7 +13951,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
+            '200': "ModuleCatalog",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -13663,9 +13970,8 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document_without_preload_content(
+    def get_module_catalog_without_preload_content(
         self,
-        invoice_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13679,11 +13985,9 @@ class ClientApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """get_invoice_document
+        """get_module_catalog
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13706,8 +14010,7 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_catalog_serialize(
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13715,7 +14018,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
+            '200': "ModuleCatalog",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -13729,9 +14032,8 @@ class ClientApi:
         return response_data.response
 
 
-    def _get_invoice_document_serialize(
+    def _get_module_catalog_serialize(
         self,
-        invoice_id,
         _request_auth,
         _content_type,
         _headers,
@@ -13753,8 +14055,6 @@ class ClientApi:
         _body_params: Optional[bytes] = None
 
         # process the path parameters
-        if invoice_id is not None:
-            _path_params['invoiceId'] = invoice_id
         # process the query parameters
         # process the header parameters
         # process the form parameters
@@ -13777,7 +14077,7 @@ class ClientApi:
 
         return self.api_client.param_serialize(
             method='GET',
-            resource_path='/v1/invoice-documents/{invoiceId}',
+            resource_path='/v1/data/catalog',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -13794,9 +14094,10 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document_history(
+    def get_module_resource(
         self,
-        invoice_id: UUID,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13809,12 +14110,14 @@ class ClientApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> InvoiceDocumentHistoryResource:
-        """get_invoice_document_history
+    ) -> Dict[str, object]:
+        """get_module_resource
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13837,8 +14140,9 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_history_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_resource_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13846,7 +14150,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
+            '200': "Dict[str, object]",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -13865,9 +14169,10 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document_history_with_http_info(
+    def get_module_resource_with_http_info(
         self,
-        invoice_id: UUID,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13880,12 +14185,14 @@ class ClientApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[InvoiceDocumentHistoryResource]:
-        """get_invoice_document_history
+    ) -> ApiResponse[Dict[str, object]]:
+        """get_module_resource
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13908,8 +14215,9 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_history_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_resource_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13917,7 +14225,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
+            '200': "Dict[str, object]",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -13936,9 +14244,10 @@ class ClientApi:
 
 
     @validate_call
-    def get_invoice_document_history_without_preload_content(
+    def get_module_resource_without_preload_content(
         self,
-        invoice_id: UUID,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13952,11 +14261,13 @@ class ClientApi:
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
     ) -> RESTResponseType:
-        """get_invoice_document_history
+        """get_module_resource
 
 
-        :param invoice_id: (required)
-        :type invoice_id: str
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13979,8 +14290,9 @@ class ClientApi:
         :return: Returns the result object.
         """ # noqa: E501
 
-        _param = self._get_invoice_document_history_serialize(
-            invoice_id=invoice_id,
+        _param = self._get_module_resource_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13988,7 +14300,7 @@ class ClientApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
+            '200': "Dict[str, object]",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -14002,9 +14314,10 @@ class ClientApi:
         return response_data.response
 
 
-    def _get_invoice_document_history_serialize(
+    def _get_module_resource_serialize(
         self,
-        invoice_id,
+        resource_key,
+        object_id,
         _request_auth,
         _content_type,
         _headers,
@@ -14026,8 +14339,10 @@ class ClientApi:
         _body_params: Optional[bytes] = None
 
         # process the path parameters
-        if invoice_id is not None:
-            _path_params['invoiceId'] = invoice_id
+        if resource_key is not None:
+            _path_params['resourceKey'] = resource_key
+        if object_id is not None:
+            _path_params['objectId'] = object_id
         # process the query parameters
         # process the header parameters
         # process the form parameters
@@ -14050,7 +14365,7 @@ class ClientApi:
 
         return self.api_client.param_serialize(
             method='GET',
-            resource_path='/v1/invoice-documents/{invoiceId}/history',
+            resource_path='/v1/data/{resourceKey}/{objectId}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -17157,6 +17472,698 @@ class ClientApi:
 
 
     @validate_call
+    def invoke_module_resource_action(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
+        action_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """invoke_module_resource_action
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
+        :param action_key: (required)
+        :type action_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_module_resource_action_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
+            action_key=action_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def invoke_module_resource_action_with_http_info(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
+        action_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """invoke_module_resource_action
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
+        :param action_key: (required)
+        :type action_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_module_resource_action_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
+            action_key=action_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def invoke_module_resource_action_without_preload_content(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        object_id: UUID,
+        action_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        request_body: Dict[str, Any],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """invoke_module_resource_action
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param object_id: (required)
+        :type object_id: str
+        :param action_key: (required)
+        :type action_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param request_body: (required)
+        :type request_body: Dict[str, object]
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_module_resource_action_serialize(
+            resource_key=resource_key,
+            object_id=object_id,
+            action_key=action_key,
+            idempotency_key=idempotency_key,
+            request_body=request_body,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _invoke_module_resource_action_serialize(
+        self,
+        resource_key,
+        object_id,
+        action_key,
+        idempotency_key,
+        request_body,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if resource_key is not None:
+            _path_params['resourceKey'] = resource_key
+        if object_id is not None:
+            _path_params['objectId'] = object_id
+        if action_key is not None:
+            _path_params['actionKey'] = action_key
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if request_body is not None:
+            _body_params = request_body
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/data/{resourceKey}/{objectId}/actions/{actionKey}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def invoke_tenant_module_query(
+        self,
+        tenant_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        tenant_module_query_request: TenantModuleQueryRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """invoke_tenant_module_query
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param tenant_module_query_request: (required)
+        :type tenant_module_query_request: TenantModuleQueryRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_tenant_module_query_serialize(
+            tenant_id=tenant_id,
+            module_key=module_key,
+            query_key=query_key,
+            idempotency_key=idempotency_key,
+            tenant_module_query_request=tenant_module_query_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def invoke_tenant_module_query_with_http_info(
+        self,
+        tenant_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        tenant_module_query_request: TenantModuleQueryRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """invoke_tenant_module_query
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param tenant_module_query_request: (required)
+        :type tenant_module_query_request: TenantModuleQueryRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_tenant_module_query_serialize(
+            tenant_id=tenant_id,
+            module_key=module_key,
+            query_key=query_key,
+            idempotency_key=idempotency_key,
+            tenant_module_query_request=tenant_module_query_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def invoke_tenant_module_query_without_preload_content(
+        self,
+        tenant_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        tenant_module_query_request: TenantModuleQueryRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """invoke_tenant_module_query
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param tenant_module_query_request: (required)
+        :type tenant_module_query_request: TenantModuleQueryRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_tenant_module_query_serialize(
+            tenant_id=tenant_id,
+            module_key=module_key,
+            query_key=query_key,
+            idempotency_key=idempotency_key,
+            tenant_module_query_request=tenant_module_query_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _invoke_tenant_module_query_serialize(
+        self,
+        tenant_id,
+        module_key,
+        query_key,
+        idempotency_key,
+        tenant_module_query_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if tenant_id is not None:
+            _path_params['tenantId'] = tenant_id
+        if module_key is not None:
+            _path_params['moduleKey'] = module_key
+        if query_key is not None:
+            _path_params['queryKey'] = query_key
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if tenant_module_query_request is not None:
+            _body_params = tenant_module_query_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/tenants/{tenantId}/modules/{moduleKey}/queries/{queryKey}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def list_dead_letter_work(
         self,
         _request_timeout: Union[
@@ -17399,6 +18406,279 @@ class ClientApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/v1/queue/dead-letter',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def list_module_resource(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """list_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_module_resource_serialize(
+            resource_key=resource_key,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def list_module_resource_with_http_info(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """list_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_module_resource_serialize(
+            resource_key=resource_key,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def list_module_resource_without_preload_content(
+        self,
+        resource_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """list_module_resource
+
+
+        :param resource_key: (required)
+        :type resource_key: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_module_resource_serialize(
+            resource_key=resource_key,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _list_module_resource_serialize(
+        self,
+        resource_key,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if resource_key is not None:
+            _path_params['resourceKey'] = resource_key
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/v1/data/{resourceKey}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -18861,307 +20141,6 @@ class ClientApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/discovery-checkpoints/lookup',
-            path_params=_path_params,
-            query_params=_query_params,
-            header_params=_header_params,
-            body=_body_params,
-            post_params=_form_params,
-            files=_files,
-            auth_settings=_auth_settings,
-            collection_formats=_collection_formats,
-            _host=_host,
-            _request_auth=_request_auth
-        )
-
-
-
-
-    @validate_call
-    def lookup_invoice_document(
-        self,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        lookup_invoice_document_request: LookupInvoiceDocumentRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> InvoiceDocumentResource:
-        """lookup_invoice_document
-
-
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param lookup_invoice_document_request: (required)
-        :type lookup_invoice_document_request: LookupInvoiceDocumentRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._lookup_invoice_document_serialize(
-            idempotency_key=idempotency_key,
-            lookup_invoice_document_request=lookup_invoice_document_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        response_data.read()
-        return self.api_client.response_deserialize(
-            response_data=response_data,
-            response_types_map=_response_types_map,
-        ).data
-
-
-    @validate_call
-    def lookup_invoice_document_with_http_info(
-        self,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        lookup_invoice_document_request: LookupInvoiceDocumentRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[InvoiceDocumentResource]:
-        """lookup_invoice_document
-
-
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param lookup_invoice_document_request: (required)
-        :type lookup_invoice_document_request: LookupInvoiceDocumentRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._lookup_invoice_document_serialize(
-            idempotency_key=idempotency_key,
-            lookup_invoice_document_request=lookup_invoice_document_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        response_data.read()
-        return self.api_client.response_deserialize(
-            response_data=response_data,
-            response_types_map=_response_types_map,
-        )
-
-
-    @validate_call
-    def lookup_invoice_document_without_preload_content(
-        self,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        lookup_invoice_document_request: LookupInvoiceDocumentRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> RESTResponseType:
-        """lookup_invoice_document
-
-
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param lookup_invoice_document_request: (required)
-        :type lookup_invoice_document_request: LookupInvoiceDocumentRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._lookup_invoice_document_serialize(
-            idempotency_key=idempotency_key,
-            lookup_invoice_document_request=lookup_invoice_document_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        return response_data.response
-
-
-    def _lookup_invoice_document_serialize(
-        self,
-        idempotency_key,
-        lookup_invoice_document_request,
-        _request_auth,
-        _content_type,
-        _headers,
-        _host_index,
-    ) -> RequestSerialized:
-
-        _host = None
-
-        _collection_formats: Dict[str, str] = {
-        }
-
-        _path_params: Dict[str, str] = {}
-        _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
-        _form_params: List[Tuple[str, str]] = []
-        _files: Dict[
-            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
-        ] = {}
-        _body_params: Optional[bytes] = None
-
-        # process the path parameters
-        # process the query parameters
-        # process the header parameters
-        if idempotency_key is not None:
-            _header_params['Idempotency-Key'] = idempotency_key
-        # process the form parameters
-        # process the body parameter
-        if lookup_invoice_document_request is not None:
-            _body_params = lookup_invoice_document_request
-
-
-        # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
-            _header_params['Accept'] = self.api_client.select_header_accept(
-                [
-                    'application/json'
-                ]
-            )
-
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
-
-        # authentication setting
-        _auth_settings: List[str] = [
-            'oidcBearer'
-        ]
-
-        return self.api_client.param_serialize(
-            method='POST',
-            resource_path='/v1/invoice-documents/lookup',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -21308,6 +22287,322 @@ class ClientApi:
 
 
     @validate_call
+    def put_module_settings(
+        self,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        module_settings_request: ModuleSettingsRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """put_module_settings
+
+
+        :param module_key: (required)
+        :type module_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param module_settings_request: (required)
+        :type module_settings_request: ModuleSettingsRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._put_module_settings_serialize(
+            module_key=module_key,
+            idempotency_key=idempotency_key,
+            module_settings_request=module_settings_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def put_module_settings_with_http_info(
+        self,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        module_settings_request: ModuleSettingsRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """put_module_settings
+
+
+        :param module_key: (required)
+        :type module_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param module_settings_request: (required)
+        :type module_settings_request: ModuleSettingsRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._put_module_settings_serialize(
+            module_key=module_key,
+            idempotency_key=idempotency_key,
+            module_settings_request=module_settings_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def put_module_settings_without_preload_content(
+        self,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        module_settings_request: ModuleSettingsRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """put_module_settings
+
+
+        :param module_key: (required)
+        :type module_key: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param module_settings_request: (required)
+        :type module_settings_request: ModuleSettingsRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._put_module_settings_serialize(
+            module_key=module_key,
+            idempotency_key=idempotency_key,
+            module_settings_request=module_settings_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _put_module_settings_serialize(
+        self,
+        module_key,
+        idempotency_key,
+        module_settings_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if module_key is not None:
+            _path_params['moduleKey'] = module_key
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if module_settings_request is not None:
+            _body_params = module_settings_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/modules/{moduleKey}/settings',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def quarantine_case_intake(
         self,
         intake_id: UUID,
@@ -21608,322 +22903,6 @@ class ClientApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/case-intakes/{intakeId}/quarantine',
-            path_params=_path_params,
-            query_params=_query_params,
-            header_params=_header_params,
-            body=_body_params,
-            post_params=_form_params,
-            files=_files,
-            auth_settings=_auth_settings,
-            collection_formats=_collection_formats,
-            _host=_host,
-            _request_auth=_request_auth
-        )
-
-
-
-
-    @validate_call
-    def query_invoice_document_history(
-        self,
-        invoice_id: UUID,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        invoice_document_history_request: InvoiceDocumentHistoryRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> InvoiceDocumentHistoryResource:
-        """query_invoice_document_history
-
-
-        :param invoice_id: (required)
-        :type invoice_id: str
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param invoice_document_history_request: (required)
-        :type invoice_document_history_request: InvoiceDocumentHistoryRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._query_invoice_document_history_serialize(
-            invoice_id=invoice_id,
-            idempotency_key=idempotency_key,
-            invoice_document_history_request=invoice_document_history_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        response_data.read()
-        return self.api_client.response_deserialize(
-            response_data=response_data,
-            response_types_map=_response_types_map,
-        ).data
-
-
-    @validate_call
-    def query_invoice_document_history_with_http_info(
-        self,
-        invoice_id: UUID,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        invoice_document_history_request: InvoiceDocumentHistoryRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[InvoiceDocumentHistoryResource]:
-        """query_invoice_document_history
-
-
-        :param invoice_id: (required)
-        :type invoice_id: str
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param invoice_document_history_request: (required)
-        :type invoice_document_history_request: InvoiceDocumentHistoryRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._query_invoice_document_history_serialize(
-            invoice_id=invoice_id,
-            idempotency_key=idempotency_key,
-            invoice_document_history_request=invoice_document_history_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        response_data.read()
-        return self.api_client.response_deserialize(
-            response_data=response_data,
-            response_types_map=_response_types_map,
-        )
-
-
-    @validate_call
-    def query_invoice_document_history_without_preload_content(
-        self,
-        invoice_id: UUID,
-        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
-        invoice_document_history_request: InvoiceDocumentHistoryRequest,
-        _request_timeout: Union[
-            None,
-            Annotated[StrictFloat, Field(gt=0)],
-            Tuple[
-                Annotated[StrictFloat, Field(gt=0)],
-                Annotated[StrictFloat, Field(gt=0)]
-            ]
-        ] = None,
-        _request_auth: Optional[Dict[StrictStr, Any]] = None,
-        _content_type: Optional[StrictStr] = None,
-        _headers: Optional[Dict[StrictStr, Any]] = None,
-        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> RESTResponseType:
-        """query_invoice_document_history
-
-
-        :param invoice_id: (required)
-        :type invoice_id: str
-        :param idempotency_key: (required)
-        :type idempotency_key: str
-        :param invoice_document_history_request: (required)
-        :type invoice_document_history_request: InvoiceDocumentHistoryRequest
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
-                                 (connection, read) timeouts.
-        :type _request_timeout: int, tuple(int, int), optional
-        :param _request_auth: set to override the auth_settings for an a single
-                              request; this effectively ignores the
-                              authentication in the spec for a single request.
-        :type _request_auth: dict, optional
-        :param _content_type: force content-type for the request.
-        :type _content_type: str, Optional
-        :param _headers: set to override the headers for a single
-                         request; this effectively ignores the headers
-                         in the spec for a single request.
-        :type _headers: dict, optional
-        :param _host_index: set to override the host_index for a single
-                            request; this effectively ignores the host_index
-                            in the spec for a single request.
-        :type _host_index: int, optional
-        :return: Returns the result object.
-        """ # noqa: E501
-
-        _param = self._query_invoice_document_history_serialize(
-            invoice_id=invoice_id,
-            idempotency_key=idempotency_key,
-            invoice_document_history_request=invoice_document_history_request,
-            _request_auth=_request_auth,
-            _content_type=_content_type,
-            _headers=_headers,
-            _host_index=_host_index
-        )
-
-        _response_types_map: Dict[str, Optional[str]] = {
-            '200': "InvoiceDocumentHistoryResource",
-            '401': "AgentDbError",
-            '403': "AgentDbError",
-            '404': "AgentDbError",
-            '409': "AgentDbError",
-            '422': "AgentDbError",
-        }
-        response_data = self.api_client.call_api(
-            *_param,
-            _request_timeout=_request_timeout
-        )
-        return response_data.response
-
-
-    def _query_invoice_document_history_serialize(
-        self,
-        invoice_id,
-        idempotency_key,
-        invoice_document_history_request,
-        _request_auth,
-        _content_type,
-        _headers,
-        _host_index,
-    ) -> RequestSerialized:
-
-        _host = None
-
-        _collection_formats: Dict[str, str] = {
-        }
-
-        _path_params: Dict[str, str] = {}
-        _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Optional[str]] = _headers or {}
-        _form_params: List[Tuple[str, str]] = []
-        _files: Dict[
-            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
-        ] = {}
-        _body_params: Optional[bytes] = None
-
-        # process the path parameters
-        if invoice_id is not None:
-            _path_params['invoiceId'] = invoice_id
-        # process the query parameters
-        # process the header parameters
-        if idempotency_key is not None:
-            _header_params['Idempotency-Key'] = idempotency_key
-        # process the form parameters
-        # process the body parameter
-        if invoice_document_history_request is not None:
-            _body_params = invoice_document_history_request
-
-
-        # set the HTTP header `Accept`
-        if 'Accept' not in _header_params:
-            _header_params['Accept'] = self.api_client.select_header_accept(
-                [
-                    'application/json'
-                ]
-            )
-
-        # set the HTTP header `Content-Type`
-        if _content_type:
-            _header_params['Content-Type'] = _content_type
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None:
-                _header_params['Content-Type'] = _default_content_type
-
-        # authentication setting
-        _auth_settings: List[str] = [
-            'oidcBearer'
-        ]
-
-        return self.api_client.param_serialize(
-            method='POST',
-            resource_path='/v1/invoice-documents/{invoiceId}/history',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,

@@ -1,9 +1,5 @@
 import { asRecord } from './parse.js';
 import { assertExactKeys } from './event-parse-primitives.js';
-import {
-  INVOICE_GOVERNANCE_VALUES_SCHEMA,
-  INVOICE_GOVERNANCE_FACTS_SCHEMA,
-} from './governance-values.js';
 import type { JsonSchema } from './schema/types.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{64}$/;
@@ -75,28 +71,30 @@ function sha(r: Record<string, unknown>, key: string): string {
   return v;
 }
 function point(r: Record<string, unknown>): string {
-  const v = text(r, 'enforcementPoint');
-  if (!['intake.classify', 'invoice.match', 'financial.prepare'].includes(v))
+  return registeredKey(r, 'enforcementPoint');
+}
+function registeredKey(r: Record<string, unknown>, key: string): string {
+  const value = text(r, key, 96);
+  if (!/^[a-z][a-z0-9._-]{1,95}$/.test(value)) throw new Error('validation_failed');
+  return value;
+}
+function boundedJson(value: unknown): Record<string, unknown> {
+  const record = asRecord(value);
+  if (Buffer.byteLength(JSON.stringify(record), 'utf8') > 65536)
     throw new Error('validation_failed');
-  return v;
+  return record;
 }
 export function parsePutAgentSettingsRequest(value: unknown) {
   const r = asRecord(value);
   assertExactKeys(r, ['installationId', 'settingsKey', 'schemaKey', 'expectedVersion', 'values']);
-  if (
-    r['schemaKey'] !== 'invoice.processor.v1' ||
-    Buffer.byteLength(JSON.stringify(r['values']), 'utf8') > 65536
-  )
-    throw new Error('validation_failed');
-  validateGovernanceValue(r['values'], INVOICE_GOVERNANCE_VALUES_SCHEMA);
-  const key = text(r, 'settingsKey');
-  if (!/^[a-z][a-z0-9._-]{0,127}$/.test(key)) throw new Error('validation_failed');
+  const key = registeredKey(r, 'settingsKey');
+  const schemaKey = registeredKey(r, 'schemaKey');
   return {
     installationId: id(r, 'installationId'),
     settingsKey: key,
-    schemaKey: 'invoice.processor.v1',
+    schemaKey,
     expectedVersion: integer(r, 'expectedVersion', 0),
-    values: r['values'] as Record<string, unknown>,
+    values: boundedJson(r['values']),
   };
 }
 export function parseLookupAgentSettingsRequest(value: unknown) {
@@ -125,34 +123,13 @@ export function parsePublishPolicyRequest(value: unknown) {
     'enforcementPoint',
     'parameters',
   ]);
-  const key = text(r, 'evaluatorKey');
-  if (
-    ![
-      'invoice.financial_limits.v1',
-      'invoice.identity.v1',
-      'invoice.match.v1',
-      'governance.required_evidence.v1',
-    ].includes(key) ||
-    integer(r, 'evaluatorVersion') !== 1
-  )
-    throw new Error('validation_failed');
-  const params = asRecord(r['parameters']);
-  assertExactKeys(params, ['operations']);
-  if (
-    params['operations'] !== undefined &&
-    (!Array.isArray(params['operations']) ||
-      params['operations'].length < 1 ||
-      params['operations'].length > 2 ||
-      params['operations'].some(
-        (op) => !['voucher_ingestion', 'voucher_assignment'].includes(String(op)),
-      ))
-  )
-    throw new Error('validation_failed');
+  const key = registeredKey(r, 'evaluatorKey');
+  const params = boundedJson(r['parameters']);
   return {
     installationId: id(r, 'installationId'),
-    policyKey: text(r, 'policyKey'),
+    policyKey: registeredKey(r, 'policyKey'),
     evaluatorKey: key,
-    evaluatorVersion: 1,
+    evaluatorVersion: integer(r, 'evaluatorVersion'),
     enforcementPoint: point(r),
     parameters: params,
   };
@@ -187,7 +164,6 @@ export function parseEvaluateGovernanceRequest(value: unknown) {
     'evidenceSha256',
     'facts',
   ]);
-  validateGovernanceValue(r['facts'], INVOICE_GOVERNANCE_FACTS_SCHEMA);
   return {
     generation: integer(r, 'generation'),
     enforcementPoint: point(r),
@@ -195,7 +171,7 @@ export function parseEvaluateGovernanceRequest(value: unknown) {
     inputSha256: sha(r, 'inputSha256'),
     evidenceArtifactId: id(r, 'evidenceArtifactId'),
     evidenceSha256: sha(r, 'evidenceSha256'),
-    facts: r['facts'] as Record<string, unknown>,
+    facts: boundedJson(r['facts']),
   };
 }
 export function parseGovernanceCoverageRequest(value: unknown) {

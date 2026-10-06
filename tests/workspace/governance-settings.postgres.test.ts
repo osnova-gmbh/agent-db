@@ -10,6 +10,10 @@ import {
 } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { claimAndParse } from './claim-materialization.helpers.ts';
+import {
+  installInvoicePackage,
+  installUnrelatedPolicyPackage,
+} from './invoice-package-install.helpers.ts';
 let stack: GovernanceStack;
 let original: Record<string, unknown>;
 let snapshot: Record<string, unknown>;
@@ -19,6 +23,11 @@ let manifest: Record<string, unknown>;
 let evidence: Record<string, unknown>;
 let processingSource: Awaited<ReturnType<typeof finalizeArtifactViaApi>>;
 let extraction: Record<string, unknown>;
+let admissionBody: Record<string, unknown> & {
+  namespace: string;
+  contentSha256: string;
+  intake: Record<string, unknown>;
+};
 function artifactCommitment(item: Record<string, unknown>) {
   return {
     artifactId: item['artifactId'],
@@ -52,7 +61,7 @@ async function settingsWrite(
     '/v1/agent-settings',
     {
       installationId: stack.ids['installationA'],
-      settingsKey: 'invoice',
+      settingsKey: 'invoice.processor',
       schemaKey: 'invoice.processor.v1',
       expectedVersion: version,
       values,
@@ -63,7 +72,7 @@ async function settingsWrite(
 async function current() {
   const r = await stack.post(
     '/v1/agent-settings/lookup',
-    { installationId: stack.ids['installationA'], settingsKey: 'invoice' },
+    { installationId: stack.ids['installationA'], settingsKey: 'invoice.processor' },
     stack.mailboxAdmin(key()),
   );
   expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -95,7 +104,8 @@ function evaluation(facts = financialFacts()) {
 }
 describe('database-owned settings and deterministic policy governance', () => {
   beforeAll(async () => {
-    stack = await startGovernanceStack('settings', 18267);
+    stack = await startGovernanceStack('settings', 18875);
+    await installInvoicePackage(stack);
     const r = await settingsWrite(settingsValues(stack), 0);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     original = r.body;
@@ -103,20 +113,65 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: 1,
       },
       stack.mailboxAdmin(key()),
     );
     expect(s.status, JSON.stringify(s.body)).toBe(201);
     snapshot = s.body;
+    // Admit while the snapshot still matches current settings and policies. Later
+    // revisions must not change this run's already pinned authority.
+    processingSource = await finalizeArtifactViaApi(stack, 'PDF-policy-fixture', key(), {
+      mediaType: 'application/pdf',
+    });
+    const envelope = await finalizeArtifactViaApi(
+      stack,
+      JSON.stringify({ sourceArtifactId: processingSource.artifactId }),
+      key(),
+    );
+    admissionBody = {
+      namespace: 'invoice:test-account',
+      sourceArtifactId: processingSource.artifactId,
+      contentSha256: processingSource.sha256,
+      configurationSha256: (snapshot['settings'] as Record<string, unknown>)['contentSha256'],
+      installationId: stack.ids['installationA'],
+      governanceSnapshotId: snapshot['snapshotId'],
+      inputAttachments: [artifactCommitment(processingSource)],
+      intake: {
+        source: 'test',
+        externalEventId: key(),
+        artifactId: envelope.artifactId,
+        artifact: {
+          sha256: envelope.sha256,
+          byteLength: envelope.byteLength,
+          mediaType: envelope.mediaType,
+          classification: envelope.classification,
+        },
+        sourceType: 'test.document',
+      },
+    };
+    const admitted = await stack.post(
+      '/v1/processing-items/admit',
+      admissionBody,
+      stack.mailboxAdmin(key()),
+    );
+    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
   }, 180000);
   afterAll(async () => {
     await stack?.stop();
   }, 60000);
   it('stores typed settings and installs required deterministic policies', () => {
     expect(original['version']).toBe(1);
-    expect(snapshot['policies'] as unknown[]).toHaveLength(3);
+    const policies = snapshot['policies'] as Array<Record<string, unknown>>;
+    expect(policies).toHaveLength(12);
+    expect(
+      policies.filter((item) =>
+        ['intake.classify', 'invoice.match', 'financial.prepare'].includes(
+          String(item['enforcementPoint']),
+        ),
+      ),
+    ).toHaveLength(8);
     expect(String(original['contentSha256'])).toMatch(/^[a-f0-9]{64}$/);
   });
   it('prevents unauthorized changes and cross-tenant reads', async () => {
@@ -124,7 +179,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/agent-settings',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         schemaKey: 'invoice.processor.v1',
         expectedVersion: 1,
         values: settingsValues(stack),
@@ -178,13 +233,55 @@ describe('database-owned settings and deterministic policy governance', () => {
       platformHeaders(key()),
     );
     expect(installation.status, JSON.stringify(installation.body)).toBe(201);
+    await installUnrelatedPolicyPackage(stack, String(installation.body['installationId']));
+    const unrelatedPolicy = {
+      installationId: installation.body['installationId'],
+      evaluatorKey: 'test.nonfinancial.v1',
+      evaluatorVersion: 1,
+      enforcementPoint: 'financial.prepare',
+      parameters: {},
+    };
+    const ownPolicy = await stack.post(
+      '/v1/policy-versions',
+      { ...unrelatedPolicy, policyKey: 'test.nonfinancial.custom' },
+      stack.mailboxAdmin(key()),
+    );
+    expect(ownPolicy.status, JSON.stringify(ownPolicy.body)).toBe(201);
+    const crossInstallationPoison = await stack.post(
+      '/v1/policy-versions',
+      { ...unrelatedPolicy, policyKey: 'invoice.financial_limits.v1' },
+      stack.mailboxAdmin(key()),
+    );
+    expect(crossInstallationPoison.status, JSON.stringify(crossInstallationPoison.body)).toBe(409);
+    const historicalCrossPoison = await stack.ownerQuery(
+      `INSERT INTO core.policy_versions(tenant_id,policy_id,version,evaluator_key,evaluator_version,enforcement_point,parameters,content_sha256,actor_principal_id,module_key,module_version,evaluator_export,evaluator_export_version)
+       SELECT p.tenant_id,p.policy_id,(SELECT max(v.version)+1 FROM core.policy_versions v WHERE v.tenant_id=p.tenant_id AND v.policy_id=p.policy_id),
+       'test.nonfinancial.v1',1,'financial.prepare','{}'::jsonb,decode(repeat('f',64),'hex'),$2,'cogit.governance-test','1.0.0','policy.evaluate','1.0.0'
+       FROM core.policies p WHERE p.tenant_id=$1 AND p.policy_key='invoice.financial_limits.v1' RETURNING policy_version_id`,
+      [stack.ids['tenantA'], stack.ids['a2-mailbox-admin']],
+    );
+    const crossInstallationBinding = await stack.post(
+      '/v1/policy-bindings',
+      {
+        installationId: installation.body['installationId'],
+        policyVersionId: historicalCrossPoison.rows[0]['policy_version_id'],
+        expectedVersion: 0,
+        required: true,
+        active: true,
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(crossInstallationBinding.status, JSON.stringify(crossInstallationBinding.body)).toBe(
+      409,
+    );
+    await installInvoicePackage(stack, String(installation.body['installationId']));
     const values = settingsValues(stack);
     values.discovery.installation_id = String(installation.body['installationId']);
     const collision = await stack.post(
       '/v1/agent-settings',
       {
         installationId: installation.body['installationId'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         schemaKey: 'invoice.processor.v1',
         expectedVersion: 0,
         values,
@@ -197,7 +294,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/agent-settings',
       {
         installationId: installation.body['installationId'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         schemaKey: 'invoice.processor.v1',
         expectedVersion: 0,
         values,
@@ -212,13 +309,13 @@ describe('database-owned settings and deterministic policy governance', () => {
     );
     const own = await stack.post(
       '/v1/agent-settings/lookup',
-      { installationId: stack.ids['installationA'], settingsKey: 'invoice' },
+      { installationId: stack.ids['installationA'], settingsKey: 'invoice.processor' },
       stack.scanner(key()),
     );
     expect(own.status, JSON.stringify(own.body)).toBe(200);
     const other = await stack.post(
       '/v1/agent-settings/lookup',
-      { installationId: installation.body['installationId'], settingsKey: 'invoice' },
+      { installationId: installation.body['installationId'], settingsKey: 'invoice.processor' },
       stack.scanner(key()),
     );
     expect(other.status).toBe(403);
@@ -226,7 +323,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/agent-settings',
       {
         installationId: installation.body['installationId'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         schemaKey: 'invoice.processor.v1',
         expectedVersion: 1,
         values,
@@ -314,7 +411,7 @@ describe('database-owned settings and deterministic policy governance', () => {
         'agent.settings.put',
         {
           installationId: stack.ids['installationA'],
-          settingsKey: 'invoice',
+          settingsKey: 'invoice.processor',
           schemaKey: 'invoice.processor.v1',
           expectedVersion: cur['version'],
           values: direct,
@@ -344,7 +441,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: r.body['version'],
       },
       stack.mailboxAdmin(key()),
@@ -371,21 +468,40 @@ describe('database-owned settings and deterministic policy governance', () => {
       },
       stack.mailboxAdmin(key()),
     );
-    expect(unknown.status).toBe(400);
-    const poison = await stack.post(
-      '/v1/policy-versions',
+    expect(unknown.status).toBe(403);
+    expect(unknown.body['code']).toBe('capability_not_installed');
+    for (const poisonDefinition of [
       {
-        installationId: stack.ids['installationA'],
-        policyKey: 'invoice.financial_limits.v1',
         evaluatorKey: 'governance.required_evidence.v1',
-        evaluatorVersion: 1,
         enforcementPoint: 'financial.prepare',
         parameters: {},
       },
-      stack.mailboxAdmin(key()),
-    );
-    expect(poison.status, JSON.stringify(poison.body)).toBe(409);
-    const policy = (snapshot['policies'] as Array<Record<string, unknown>>)[0]!;
+      {
+        evaluatorKey: 'invoice.financial_limits.v1',
+        enforcementPoint: 'financial.prepare',
+        parameters: { operations: ['voucher_assignment'] },
+      },
+      {
+        evaluatorKey: 'invoice.required_evidence.match.v1',
+        enforcementPoint: 'invoice.match',
+        parameters: {},
+      },
+    ]) {
+      const poison = await stack.post(
+        '/v1/policy-versions',
+        {
+          installationId: stack.ids['installationA'],
+          policyKey: 'invoice.financial_limits.v1',
+          evaluatorVersion: 1,
+          ...poisonDefinition,
+        },
+        stack.mailboxAdmin(key()),
+      );
+      expect(poison.status, JSON.stringify(poison.body)).toBe(409);
+    }
+    const policy = (snapshot['policies'] as Array<Record<string, unknown>>).find(
+      (item) => item['policyKey'] === 'invoice.financial_limits.v1',
+    )!;
     const disable = await stack.post(
       '/v1/policy-bindings',
       {
@@ -398,6 +514,69 @@ describe('database-owned settings and deterministic policy governance', () => {
       stack.mailboxAdmin(key()),
     );
     expect(disable.status).toBe(409);
+    // Simulate a malformed version persisted before the guard was repaired.
+    // Binding must independently reject it rather than trusting publication.
+    const poisoned = await stack.ownerQuery(
+      `INSERT INTO core.policy_versions(tenant_id,policy_id,version,evaluator_key,evaluator_version,enforcement_point,parameters,content_sha256,actor_principal_id,module_key,module_version,evaluator_export,evaluator_export_version)
+       SELECT old.tenant_id,old.policy_id,(SELECT max(v.version)+1 FROM core.policy_versions v WHERE v.tenant_id=old.tenant_id AND v.policy_id=old.policy_id),
+       'governance.required_evidence.v1',1,'financial.prepare','{}'::jsonb,decode(repeat('e',64),'hex'),old.actor_principal_id,old.module_key,old.module_version,old.evaluator_export,old.evaluator_export_version
+       FROM core.policy_versions old WHERE old.tenant_id=$1 AND old.policy_version_id=$2 RETURNING policy_version_id`,
+      [stack.ids['tenantA'], policy['policyVersionId']],
+    );
+    for (const enabled of [true, false]) {
+      const rebinding = await stack.post(
+        '/v1/policy-bindings',
+        {
+          installationId: stack.ids['installationA'],
+          policyVersionId: poisoned.rows[0]['policy_version_id'],
+          expectedVersion: 1,
+          required: enabled,
+          active: enabled,
+        },
+        stack.mailboxAdmin(key()),
+      );
+      expect(rebinding.status, JSON.stringify(rebinding.body)).toBe(409);
+    }
+    const modern = (snapshot['policies'] as Array<Record<string, unknown>>).find(
+      (item) => item['policyKey'] === 'invoice.financial-limits',
+    )!;
+    const replaceModern = await stack.post(
+      '/v1/policy-versions',
+      {
+        installationId: stack.ids['installationA'],
+        policyKey: modern['policyKey'],
+        evaluatorKey: 'governance.required_evidence.v1',
+        evaluatorVersion: 1,
+        enforcementPoint: 'financial.prepare',
+        parameters: {},
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(replaceModern.status, JSON.stringify(replaceModern.body)).toBe(409);
+    const disableModern = await stack.post(
+      '/v1/policy-bindings',
+      {
+        installationId: stack.ids['installationA'],
+        policyVersionId: modern['policyVersionId'],
+        expectedVersion: 1,
+        required: false,
+        active: false,
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(disableModern.status, JSON.stringify(disableModern.body)).toBe(409);
+    const retained = await stack.ownerQuery(
+      'SELECT policy_version_id,version,required,active FROM core.policy_bindings WHERE tenant_id=$1 AND binding_id=$2',
+      [stack.ids['tenantA'], policy['bindingId']],
+    );
+    expect(retained.rows).toEqual([
+      {
+        policy_version_id: policy['policyVersionId'],
+        version: '1',
+        required: true,
+        active: true,
+      },
+    ]);
   });
   it('publishes and activates policies with immutable binding history and one replay-safe event', async () => {
     const publish = await stack.post(
@@ -434,18 +613,18 @@ describe('database-owned settings and deterministic policy governance', () => {
       `/v1/governance/snapshots/${snapshot['snapshotId']}`,
       stack.mailboxAdmin(key()),
     );
-    expect(old.body['policies']).toHaveLength(3);
+    expect(old.body['policies']).toHaveLength(12);
     const fresh = await stack.post(
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: (await current())['version'],
       },
       stack.mailboxAdmin(key()),
     );
     expect(fresh.status, JSON.stringify(fresh.body)).toBe(201);
-    expect(fresh.body['policies']).toHaveLength(4);
+    expect(fresh.body['policies']).toHaveLength(13);
     await expect(
       stack.ownerQuery('UPDATE core.policy_binding_versions SET active=false WHERE binding_id=$1', [
         bound.body['bindingId'],
@@ -559,43 +738,7 @@ describe('database-owned settings and deterministic policy governance', () => {
     expect(paging.rows[0]['state']).not.toHaveProperty('historyId');
   });
   it('admits with exact snapshot and worker reads only its canonical pinned revision', async () => {
-    const source = await finalizeArtifactViaApi(stack, 'PDF-policy-fixture', key(), {
-      mediaType: 'application/pdf',
-    });
-    processingSource = source;
-    const envelope = await finalizeArtifactViaApi(
-      stack,
-      JSON.stringify({ sourceArtifactId: source.artifactId }),
-      key(),
-    );
-    const body = {
-      namespace: 'invoice:test-account',
-      sourceArtifactId: source.artifactId,
-      contentSha256: source.sha256,
-      configurationSha256: original['contentSha256'],
-      installationId: stack.ids['installationA'],
-      governanceSnapshotId: snapshot['snapshotId'],
-      inputAttachments: [
-        {
-          artifactId: source.artifactId,
-          sha256: source.sha256,
-          byteLength: source.byteLength,
-          mediaType: source.mediaType,
-        },
-      ],
-      intake: {
-        source: 'test',
-        externalEventId: key(),
-        artifactId: envelope.artifactId,
-        artifact: {
-          sha256: envelope.sha256,
-          byteLength: envelope.byteLength,
-          mediaType: envelope.mediaType,
-          classification: envelope.classification,
-        },
-        sourceType: 'test.document',
-      },
-    };
+    const body = admissionBody;
     const admitted = await stack.post(
       '/v1/processing-items/admit',
       body,
@@ -623,7 +766,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: live['version'],
       },
       stack.mailboxAdmin(key()),
@@ -673,7 +816,7 @@ describe('database-owned settings and deterministic policy governance', () => {
     );
     expect(before.status, JSON.stringify(before.body)).toBe(200);
     expect(before.body['allowed']).toBe(false);
-    expect(before.body['missingBindingIds']).toHaveLength(3);
+    expect(before.body['missingBindingIds']).toHaveLength(4);
     const k = key();
     const result = await stack.post(
       `/v1/worker/executions/${executionId}/governance/evaluations`,
@@ -683,7 +826,7 @@ describe('database-owned settings and deterministic policy governance', () => {
     expect(result.status, JSON.stringify(result.body)).toBe(200);
     expect(
       (result.body['evaluations'] as Array<Record<string, unknown>>).map((x) => x['outcome']),
-    ).toEqual(['allowed', 'allowed', 'allowed']);
+    ).toEqual(['allowed', 'allowed', 'allowed', 'allowed']);
     const replay = await stack.post(
       `/v1/worker/executions/${executionId}/governance/evaluations`,
       evaluation(),
@@ -700,7 +843,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       "SELECT count(*)::int n FROM core.events WHERE type_key='policy.evaluated' AND payload->>'inputSha256'=$1",
       [manifest['sha256']],
     );
-    expect(events.rows[0]['n']).toBe(3);
+    expect(events.rows[0]['n']).toBe(4);
   });
   it('requires the exact interchangeable decision code and rejects impossible margins', async () => {
     for (const scenario of [
@@ -820,6 +963,31 @@ describe('database-owned settings and deterministic policy governance', () => {
       stack.workerAttempt(active.token, key()),
     );
     expect(bypass.status, JSON.stringify(bypass.body)).toBe(403);
+    const stageFacts = {
+      ...financialFacts(),
+      operation: 'read_only',
+      bookkeeping_amount: '0',
+      bookkeeping_currency: 'XXX',
+    };
+    for (const point of ['intake.classify', 'invoice.match']) {
+      const covered = await stack.post(
+        `/v1/worker/executions/${executionId}/governance/evaluations`,
+        {
+          generation: active.generation,
+          enforcementPoint: point,
+          inputArtifactId: evidence['artifactId'],
+          inputSha256: evidence['sha256'],
+          evidenceArtifactId: evidence['artifactId'],
+          evidenceSha256: evidence['sha256'],
+          facts: stageFacts,
+        },
+        stack.workerAttempt(active.token, key()),
+      );
+      expect(covered.status, JSON.stringify(covered.body)).toBe(200);
+      const decisions = covered.body['evaluations'] as Array<Record<string, unknown>>;
+      expect(decisions).toHaveLength(2);
+      expect(decisions.every((item) => item['outcome'] === 'allowed')).toBe(true);
+    }
     const approved = await stack.post(
       `/v1/worker/executions/${executionId}/actions`,
       {
@@ -877,7 +1045,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       {
         installationId: stack.ids['installationA'],
         policyKey: 'invoice.match.evidence',
-        evaluatorKey: 'governance.required_evidence.v1',
+        evaluatorKey: 'invoice.required_evidence.match.v1',
         evaluatorVersion: 1,
         enforcementPoint: 'invoice.match',
         parameters: {},
@@ -902,7 +1070,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: cur['version'],
       },
       stack.mailboxAdmin(key()),
@@ -1003,6 +1171,28 @@ describe('database-owned settings and deterministic policy governance', () => {
       stack.workerAttempt(active.token, key()),
     );
     expect(evaluated.status, JSON.stringify(evaluated.body)).toBe(200);
+    expect(evaluated.body['evaluations']).toHaveLength(3);
+    const stillMissingIntake = await stack.post(
+      `/v1/worker/executions/${executionId}/actions`,
+      { ...body, idempotencyKey: key() },
+      stack.workerAttempt(active.token, key()),
+    );
+    expect(stillMissingIntake.status, JSON.stringify(stillMissingIntake.body)).toBe(403);
+    const intakeCovered = await stack.post(
+      `/v1/worker/executions/${executionId}/governance/evaluations`,
+      {
+        generation: active.generation,
+        enforcementPoint: 'intake.classify',
+        inputArtifactId: evidence['artifactId'],
+        inputSha256: evidence['sha256'],
+        evidenceArtifactId: evidence['artifactId'],
+        evidenceSha256: evidence['sha256'],
+        facts: readFacts,
+      },
+      stack.workerAttempt(active.token, key()),
+    );
+    expect(intakeCovered.status, JSON.stringify(intakeCovered.body)).toBe(200);
+    expect(intakeCovered.body['evaluations']).toHaveLength(2);
     const complete = await stack.post(
       `/v1/worker/executions/${executionId}/actions`,
       body,
@@ -1013,8 +1203,11 @@ describe('database-owned settings and deterministic policy governance', () => {
       "SELECT outcome FROM core.policy_evaluations WHERE run_id=$1 AND evaluator_key='governance.required_evidence.v1' AND enforcement_point='financial.prepare'",
       [active.runId],
     );
-    expect(results.rows).toHaveLength(1);
-    expect(results.rows[0]['outcome']).toBe('not_applicable');
+    expect(results.rows).toHaveLength(2);
+    expect(results.rows.map((row: Record<string, unknown>) => row['outcome']).sort()).toEqual([
+      'allowed',
+      'not_applicable',
+    ]);
   });
   it('rejects governance access once its canonical worker attempt is stale', async () => {
     await stack.expireFixtureAttempt(active.attemptId);

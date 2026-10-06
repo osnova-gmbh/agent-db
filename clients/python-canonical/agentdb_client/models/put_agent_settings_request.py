@@ -17,11 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.invoice_governance_values import InvoiceGovernanceValues
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -31,17 +30,18 @@ class PutAgentSettingsRequest(BaseModel):
     """ # noqa: E501
     installation_id: UUID = Field(alias="installationId")
     settings_key: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="settingsKey")
-    schema_key: StrictStr = Field(alias="schemaKey")
+    schema_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="schemaKey")
     expected_version: Annotated[int, Field(le=2147483647, strict=True, ge=0)] = Field(alias="expectedVersion")
-    values: InvoiceGovernanceValues
+    values: Dict[str, Any]
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["installationId", "settingsKey", "schemaKey", "expectedVersion", "values"]
 
-    @field_validator('schema_key')
-    def schema_key_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['invoice.processor.v1']):
-            raise ValueError("must be one of enum values ('invoice.processor.v1')")
+    @field_validator('schema_key', mode='before')
+    def schema_key_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
         return value
 
     model_config = ConfigDict(
@@ -85,9 +85,6 @@ class PutAgentSettingsRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # override the default output from pydantic by calling `to_dict()` of values
-        if self.values:
-            _dict['values'] = self.values.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -112,7 +109,7 @@ class PutAgentSettingsRequest(BaseModel):
             "settingsKey": obj.get("settingsKey"),
             "schemaKey": obj.get("schemaKey"),
             "expectedVersion": obj.get("expectedVersion"),
-            "values": InvoiceGovernanceValues.from_dict(obj["values"]) if obj.get("values") is not None else None
+            "values": obj.get("values")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

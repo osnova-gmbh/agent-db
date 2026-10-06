@@ -9,6 +9,7 @@ import {
 } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { claimAndParse } from './claim-materialization.helpers.ts';
+import { installInvoicePackage } from './invoice-package-install.helpers.ts';
 
 function commitment(item: Record<string, unknown>) {
   return {
@@ -22,7 +23,8 @@ function commitment(item: Record<string, unknown>) {
 describe('independent financial policy security regressions', () => {
   let stack: GovernanceStack;
   beforeAll(async () => {
-    stack = await startGovernanceStack('audit', 18266);
+    stack = await startGovernanceStack('audit', 18876);
+    await installInvoicePackage(stack);
   }, 180000);
   afterAll(async () => {
     await stack?.stop();
@@ -37,7 +39,7 @@ describe('independent financial policy security regressions', () => {
       parameters: {},
     };
     const result = await stack.ownerQuery(
-      'SELECT core.evaluate_governance_policy($1::jsonb,$2::jsonb,$3::jsonb) AS decision',
+      `SELECT "tenant_t_${stack.ids['tenantA']!.replaceAll('-', '')}".invoice_policy_private($1::jsonb,$2::jsonb,$3::jsonb) AS decision`,
       [JSON.stringify(policy), JSON.stringify(settings), JSON.stringify(facts)],
     );
     expect(result.rows[0]['decision']['outcome']).toBe('denied');
@@ -48,7 +50,7 @@ describe('independent financial policy security regressions', () => {
       '/v1/agent-settings',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         schemaKey: 'invoice.processor.v1',
         expectedVersion: 0,
         values: settingsValues(stack),
@@ -60,7 +62,7 @@ describe('independent financial policy security regressions', () => {
       '/v1/governance/snapshots',
       {
         installationId: stack.ids['installationA'],
-        settingsKey: 'invoice',
+        settingsKey: 'invoice.processor',
         expectedSettingsVersion: 1,
       },
       stack.mailboxAdmin(key()),

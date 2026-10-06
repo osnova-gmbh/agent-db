@@ -99,7 +99,17 @@ export function readComposeEnv(paths = composePaths()) {
 function composeArgs(paths, extra, env = process.env) {
   const project = env.AGENTDB_COMPOSE_PROJECT;
   const prefix = project ? ['compose', '-p', project] : ['compose'];
-  return [...prefix, '--env-file', paths.envFile, '-f', paths.composeFile, ...extra];
+  // Explicit isolated gate override; ordinary deployment retains its own network.
+  const testOverride = env.AGENTDB_TEST_COMPOSE_OVERRIDE_FILE;
+  return [
+    ...prefix,
+    '--env-file',
+    paths.envFile,
+    '-f',
+    paths.composeFile,
+    ...(testOverride ? ['-f', testOverride] : []),
+    ...extra,
+  ];
 }
 
 export async function composeConfig(options = {}) {

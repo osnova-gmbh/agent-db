@@ -22,7 +22,6 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.input_attachment import InputAttachment
-from agentdb_client.models.invoice_governance_facts import InvoiceGovernanceFacts
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -42,7 +41,7 @@ class WorkerPrepareActionRequest(BaseModel):
     governance_snapshot_id: Optional[UUID] = Field(default=None, alias="governanceSnapshotId")
     evidence_artifact_id: Optional[UUID] = Field(default=None, alias="evidenceArtifactId")
     evidence_sha256: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = Field(default=None, alias="evidenceSha256")
-    governance_facts: Optional[InvoiceGovernanceFacts] = Field(default=None, alias="governanceFacts")
+    governance_facts: Optional[Dict[str, Any]] = Field(default=None, alias="governanceFacts")
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation", "governanceSnapshotId", "evidenceArtifactId", "evidenceSha256", "governanceFacts"]
 
@@ -113,9 +112,6 @@ class WorkerPrepareActionRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
-        # override the default output from pydantic by calling `to_dict()` of governance_facts
-        if self.governance_facts:
-            _dict['governanceFacts'] = self.governance_facts.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -148,7 +144,7 @@ class WorkerPrepareActionRequest(BaseModel):
             "governanceSnapshotId": obj.get("governanceSnapshotId"),
             "evidenceArtifactId": obj.get("evidenceArtifactId"),
             "evidenceSha256": obj.get("evidenceSha256"),
-            "governanceFacts": InvoiceGovernanceFacts.from_dict(obj["governanceFacts"]) if obj.get("governanceFacts") is not None else None
+            "governanceFacts": obj.get("governanceFacts")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

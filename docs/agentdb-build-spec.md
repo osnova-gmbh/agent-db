@@ -1,7 +1,7 @@
 # AgentDb Build Specification
 
 **Status:** Active implementation specification
-**Version:** 2.4
+**Version:** 2.5
 **Execution model:** Direct development with normal CI
 **Replaces:** The Sprint 001 ticket graph as an execution plan
 
@@ -39,6 +39,23 @@ claim an eligible core dispatch without a fetched pg-boss job, expire a core
 worker lease, compute a retry time, or create a replacement job on timeout.
 
 ### 1.1 Cogit integration scope (accepted)
+
+The accepted 2026-10-06 invoice-module-installation proposal additionally admits
+optional approved first-party database packages. Agents declare exact package,
+artifact, export and contract identities; a deployment operator installs them
+before admission. AgentDb owns the immutable registry, tenant binding, migration
+ledger, dispatcher, settings and policy snapshots, fencing, evidence loading and
+resource catalog. Packages own their domain SQL, schemas, validators and evidence
+semantics. Runtime callers cannot install packages or submit SQL.
+
+Migrations through 167 remain immutable historical artifacts. Migrations 168–178
+adopt existing invoice storage, revoke historical bypass entry points and route
+domain operations through registered exports. Fresh tenant creation and logical
+specialization never instantiate optional invoice tables. The deployment ABI,
+approval boundary and compatibility rules are specified in
+`docs/db/optional-database-modules.md`. This scope supersedes earlier fixed invoice
+API or platform-owned invoice module descriptions without weakening their data,
+proof or governance guarantees.
 
 On 2026-09-04, `docs/proposals/agentdb-cogit-integration-sprint.md` was
 accepted as the execution plan for additional release scope required to make
