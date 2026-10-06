@@ -139,8 +139,9 @@ requires unchanged input, package pins and current authority.
 Package clients preserve supported string, integer, boolean and null enums as
 TypeScript literal unions and Python `Literal` types, including nested records,
 arrays and optional fields. Enum values incompatible with the declared type or
-bounds are excluded. Python has no floating-point literal type; fractional numeric
-enums remain `float` with exact membership enforced by the export schema at runtime.
+bounds are excluded. Python has no floating-point literal type; `number` enums
+remain `float` with exact membership enforced by the export schema at runtime
+(a JSON number enum of 1 also accepts 1.0). Integer enums use integer literals.
 Length, arithmetic and other value constraints also remain runtime responsibilities.
 
 Python's generic transport accepts `Mapping[str, object]` and returns `object`;

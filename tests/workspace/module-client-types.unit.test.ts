@@ -136,6 +136,7 @@ async def run(transport: ModuleTransport) -> None:
       'Never',
     );
     expect(pythonType({ type: 'number', enum: [1.5] }, 'Value', context)).toBe('float');
+    expect(pythonType({ type: 'number', enum: [1] }, 'Value', context)).toBe('float');
   });
 
   it('rejects invalid enum inputs and preserves literal result types with the real TS checker', async () => {

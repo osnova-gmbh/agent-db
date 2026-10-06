@@ -45,9 +45,11 @@ export interface PythonTypes {
 
 function pythonEnum(schema: AssertionSchema, context: PythonTypes): string {
   const literals: string[] = [];
-  let fractional = false;
+  let numbers = false;
+  const declared = Array.isArray(schema.type) ? schema.type : [schema.type];
   for (const value of enumValues(schema)) {
-    if (typeof value === 'number' && !Number.isSafeInteger(value)) fractional = true;
+    if (typeof value === 'number' && (declared.includes('number') || !Number.isSafeInteger(value)))
+      numbers = true;
     else if (value === null) literals.push('None');
     else if (typeof value === 'boolean') literals.push(value ? 'True' : 'False');
     else literals.push(JSON.stringify(value));
@@ -57,9 +59,9 @@ function pythonEnum(schema: AssertionSchema, context: PythonTypes): string {
     context.imports.add('Literal');
     result.push(`Literal[${literals.join(', ')}]`);
   }
-  // Python Literal cannot represent floats. Their exact values remain a runtime
-  // schema constraint; do not emit invalid Literal[1.5] annotations.
-  if (fractional) result.push('float');
+  // JSON number enums allow 1.0 as well as 1. Python Literal cannot represent
+  // floats, so number membership remains a runtime schema constraint.
+  if (numbers) result.push('float');
   if (result.length) return result.join(' | ');
   context.imports.add('Never');
   return 'Never';
