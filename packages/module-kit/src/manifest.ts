@@ -5,8 +5,11 @@ import {
   MODULE_SHA256,
   ModuleContractError,
   type ModuleManifest,
+  type ModuleResource,
+  type ModuleExport,
 } from './contracts.js';
 import { assertValue, validateAssertionSchema } from './assertions.js';
+import { validateResourceConventions } from './resource-conventions.js';
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -280,6 +283,11 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
     for (const field of [...boundedArray(r['filters'], 32), ...boundedArray(r['sorts'], 32)])
       if (typeof field !== 'string' || !Object.hasOwn(r['fields'], field))
         throw new ModuleContractError('unknown resource field');
+    validateResourceConventions(
+      r as unknown as ModuleResource,
+      exports as unknown as ModuleExport[],
+      (left, right) => canonicalJson(left) === canonicalJson(right),
+    );
     return r;
   });
   distinct(resources.map((r) => r['key']));

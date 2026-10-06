@@ -171,6 +171,19 @@ export function generateModuleContractBundle(
     for (const [operation, ref, method, path] of operations) {
       const e = exports.find((e) => e.key === ref)!;
       if (!e) throw new ModuleContractError('resource public export');
+      const responseSchema =
+        operation === 'list'
+          ? {
+              ...e.outputSchema,
+              properties: {
+                ...e.outputSchema.properties,
+                items: {
+                  ...e.outputSchema.properties!['items'],
+                  items: { ...e.outputSchema.properties!['items']!.items, required: [] },
+                },
+              },
+            }
+          : { $ref: `#/components/schemas/${schemaName(e.key, 'Output')}` };
       const body = path!.includes('{objectId}')
         ? {
             ...e.inputSchema,
@@ -211,7 +224,7 @@ export function generateModuleContractBundle(
                   name: 'limit',
                   schema: { type: 'integer', minimum: 1, maximum: r.maxPageSize },
                 },
-                { in: 'query', name: 'after', schema: { type: 'string', maxLength: 256 } },
+                { in: 'query', name: 'after', schema: e.inputSchema.properties!['after'] },
                 ...['select', 'filters', 'sort'].map((name) => ({
                   in: 'query',
                   name,
@@ -230,7 +243,7 @@ export function generateModuleContractBundle(
             description: 'Registered result',
             content: {
               'application/json': {
-                schema: { $ref: `#/components/schemas/${schemaName(e.key, 'Output')}` },
+                schema: responseSchema,
               },
             },
           },
