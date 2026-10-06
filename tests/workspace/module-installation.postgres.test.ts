@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -20,6 +22,7 @@ const capability = `test.write-${suffix}`;
 const table = `test_records_${suffix}`;
 const createFunction = `test_create_${suffix}`;
 const listFunction = `test_list_${suffix}`;
+const getFunction = `test_get_${suffix}`;
 const evaluatorFunction = `test_policy_${suffix}`;
 const policyKey = `test.guard-${suffix}`;
 const schema = (properties: Record<string, unknown>, required: string[] = []) => ({
@@ -29,29 +32,46 @@ const schema = (properties: Record<string, unknown>, required: string[] = []) =>
   additionalProperties: false,
 });
 const label = { type: 'string', minLength: 1, maxLength: 64 };
-const output = schema({ label }, ['label']);
+const objectId = { type: 'string', minLength: 36, maxLength: 36 };
+const output = schema({ objectId, label }, ['objectId', 'label']);
 const input = schema({ label }, ['label']);
+const labelsFromItems = (body: Record<string, unknown>): unknown[] =>
+  (body['items'] as Record<string, unknown>[]).map((item) => item['label']);
 const migration = `
 CREATE TABLE {{tenantSchema}}.${table} (
  tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id),
- label text NOT NULL, PRIMARY KEY(tenant_id,label));
+ object_id uuid NOT NULL, label text NOT NULL, PRIMARY KEY(tenant_id,label),
+ FOREIGN KEY(tenant_id,object_id) REFERENCES core.objects(tenant_id,object_id));
 ALTER TABLE {{tenantSchema}}.${table} OWNER TO agentdb_owner;
 ALTER TABLE {{tenantSchema}}.${table} ENABLE ROW LEVEL SECURITY;
 ALTER TABLE {{tenantSchema}}.${table} FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_scope ON {{tenantSchema}}.${table} USING(tenant_id=core.current_tenant_id()) WITH CHECK(tenant_id=core.current_tenant_id());
 REVOKE ALL ON {{tenantSchema}}.${table} FROM PUBLIC,agentdb_api,agentdb_coordinator;
 CREATE FUNCTION {{tenantSchema}}.${createFunction}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE id uuid;
 BEGIN
  PERFORM core.require_module_context(ctx,'${moduleKey}','${capability}',ARRAY['tenant_client']);
- INSERT INTO {{tenantSchema}}.${table}(tenant_id,label) VALUES((ctx->>'tenantId')::uuid,p->>'label');
- RETURN jsonb_build_object('label',p->>'label');
+ id:=core.module_object_create(ctx,'${typeKey}',1,p->>'label');
+ INSERT INTO {{tenantSchema}}.${table}(tenant_id,object_id,label) VALUES((ctx->>'tenantId')::uuid,id,p->>'label');
+ RETURN jsonb_build_object('objectId',id,'label',p->>'label');
 END $$;
 CREATE FUNCTION {{tenantSchema}}.${listFunction}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE labels jsonb;
+DECLARE items jsonb;
 BEGIN
  PERFORM core.require_module_context(ctx,'${moduleKey}','${capability}',ARRAY['tenant_client']);
- SELECT COALESCE(jsonb_agg(label ORDER BY label),'[]'::jsonb) INTO labels FROM {{tenantSchema}}.${table} WHERE tenant_id=(ctx->>'tenantId')::uuid;
- RETURN jsonb_build_object('labels',labels);
+ SELECT COALESCE(jsonb_agg(jsonb_build_object('label',label) ORDER BY label),'[]'::jsonb) INTO items FROM (
+  SELECT label FROM {{tenantSchema}}.${table} WHERE tenant_id=(ctx->>'tenantId')::uuid
+   AND (COALESCE(p->>'after','')='' OR label>p->>'after')
+  ORDER BY label LIMIT (p->>'limit')::integer) records;
+ RETURN jsonb_build_object('items',items);
+END $$;
+CREATE FUNCTION {{tenantSchema}}.${getFunction}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE result jsonb;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${moduleKey}','${capability}',ARRAY['tenant_client']);
+ SELECT jsonb_build_object('objectId',object_id,'label',label) INTO result FROM {{tenantSchema}}.${table} WHERE tenant_id=(ctx->>'tenantId')::uuid AND object_id=(p->>'objectId')::uuid;
+ IF result IS NULL THEN PERFORM core.fail_closed('not_found','record'); END IF;
+ RETURN result;
 END $$;
 CREATE FUNCTION {{tenantSchema}}.${evaluatorFunction}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
@@ -64,8 +84,9 @@ BEGIN
 END $$;
 ALTER FUNCTION {{tenantSchema}}.${createFunction}(jsonb,jsonb) OWNER TO agentdb_owner;
 ALTER FUNCTION {{tenantSchema}}.${listFunction}(jsonb,jsonb) OWNER TO agentdb_owner;
+ALTER FUNCTION {{tenantSchema}}.${getFunction}(jsonb,jsonb) OWNER TO agentdb_owner;
 ALTER FUNCTION {{tenantSchema}}.${evaluatorFunction}(jsonb,jsonb) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION {{tenantSchema}}.${createFunction}(jsonb,jsonb),{{tenantSchema}}.${listFunction}(jsonb,jsonb),{{tenantSchema}}.${evaluatorFunction}(jsonb,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION {{tenantSchema}}.${createFunction}(jsonb,jsonb),{{tenantSchema}}.${listFunction}(jsonb,jsonb),{{tenantSchema}}.${getFunction}(jsonb,jsonb),{{tenantSchema}}.${evaluatorFunction}(jsonb,jsonb) FROM PUBLIC;
 `;
 
 let stack: GovernanceStack;
@@ -74,13 +95,17 @@ let base: Awaited<ReturnType<typeof bundle>>;
 let tenant: string;
 let tenantB: string;
 let schemaName: string;
+const scratch = new Set<string>();
 
-async function bundle(version = '1.0.0', extraSql?: string, alternate = false) {
+async function bundle(version = '1.0.0', extraSql?: string, alternate = false, variant = 'b') {
   const path = await mkdtemp(join(tmpdir(), 'agentdb-module-test-'));
+  scratch.add(path);
   await mkdir(join(path, 'migrations'));
-  const key = alternate ? `test.other-${suffix}` : moduleKey;
+  const key = alternate ? `test.other-${suffix}${variant === 'b' ? '' : variant}` : moduleKey;
   const sql = alternate
-    ? migration.replaceAll(moduleKey, key).replaceAll(suffix, suffix + 'b')
+    ? migration
+        .replaceAll(suffix, suffix + variant)
+        .replaceAll(`test.install-${suffix}${variant}`, key)
     : migration;
   const hash = (text: string) => createHash('sha256').update(text).digest('hex');
   await writeFile(join(path, 'migrations/000001__records.sql'), sql);
@@ -95,7 +120,7 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false) {
       sha256: hash(extraSql),
     });
   }
-  const names = (value: string) => (alternate ? value.replaceAll(suffix, suffix + 'b') : value);
+  const names = (value: string) => (alternate ? value.replaceAll(suffix, suffix + variant) : value);
   const exported = (
     key: string,
     kind: string,
@@ -128,12 +153,24 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false) {
     files: [],
     exports: [
       exported('records.create', 'command', createFunction, input, output),
+      exported('records.get', 'query', getFunction, schema({ objectId }, ['objectId']), output),
       exported(
         'records.list',
         'query',
         listFunction,
-        schema({ limit: { type: 'integer', minimum: 1, maximum: 100 } }),
-        schema({ labels: { type: 'array', maxItems: 100, items: label } }, ['labels']),
+        schema(
+          {
+            limit: { type: 'integer', minimum: 1, maximum: 100 },
+            after: { type: 'string', maxLength: 64 },
+          },
+          ['limit'],
+        ),
+        schema(
+          {
+            items: { type: 'array', maxItems: 100, items: schema({ label }, ['label']) },
+          },
+          ['items'],
+        ),
       ),
       exported(
         'records.evaluate',
@@ -156,7 +193,7 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false) {
         objectType: names(typeKey),
         objectTypeVersion: 1,
         list: 'records.list',
-        get: 'records.list',
+        get: 'records.get',
         create: 'records.create',
         actions: {},
         fields: { label },
@@ -216,7 +253,11 @@ describe('approved module installation transactions', () => {
     base = await bundle();
   }, 120000);
   afterAll(async () => {
-    await stack?.stop();
+    try {
+      await stack?.stop();
+    } finally {
+      for (const path of scratch) await rm(path, { recursive: true, force: true });
+    }
   }, 120000);
 
   it('recovers the same application without adding an ambiguous membership', async () => {
@@ -278,7 +319,7 @@ describe('approved module installation transactions', () => {
     expect(repeated.status).toBe(403);
     const listed = await stack.get(`/v1/data/${resourceKey}`, stack.ada(`denied-list-${suffix}`));
     expect(listed.status).toBe(200);
-    expect(listed.body['labels']).toEqual([]);
+    expect(labelsFromItems(listed.body)).toEqual([]);
     const receipts = await stack.ownerQuery(
       'SELECT outcome FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$2',
       [tenant, moduleKey],
@@ -317,7 +358,7 @@ describe('approved module installation transactions', () => {
     expect(columns.rowCount).toBe(0);
     const listed = await stack.get(`/v1/data/${resourceKey}`, stack.ada(`rollback-list-${suffix}`));
     expect(listed.status).toBe(200);
-    expect(listed.body['labels']).toEqual(['retained']);
+    expect(labelsFromItems(listed.body)).toEqual(['retained']);
     const ledger = await stack.ownerQuery(
       'SELECT migration_id FROM core.module_migrations WHERE tenant_id=$1 AND module_key=$2',
       [tenant, moduleKey],
@@ -344,7 +385,7 @@ describe('approved module installation transactions', () => {
       stack.ada(`protected-list-${suffix}`),
     );
     expect(listed.status).toBe(200);
-    expect(listed.body['labels']).toEqual(['retained']);
+    expect(labelsFromItems(listed.body)).toEqual(['retained']);
     const evaluations = await stack.ownerQuery(
       'SELECT outcome FROM core.policy_evaluations WHERE tenant_id=$1 AND module_key=$2',
       [tenant, moduleKey],
@@ -389,7 +430,7 @@ describe('approved module installation transactions', () => {
     }
     const listed = await stack.get(`/v1/data/${resourceKey}`, stack.ada(`forged-list-${suffix}`));
     expect(listed.status).toBe(200);
-    expect(listed.body['labels']).toEqual(['retained']);
+    expect(labelsFromItems(listed.body)).toEqual(['retained']);
   });
 
   it('serializes concurrent upgrades and preserves both unrelated domains across tenants', async () => {
@@ -429,7 +470,7 @@ describe('approved module installation transactions', () => {
       stack.bev(`second-list-${suffix}`),
     );
     expect(secondList.status).toBe(200);
-    expect(secondList.body['labels']).toEqual(['tenant-b-only']);
+    expect(labelsFromItems(secondList.body)).toEqual(['tenant-b-only']);
     const modules = await stack.ownerQuery(
       'SELECT tenant_id,module_key FROM core.tenant_modules WHERE tenant_id=ANY($1::uuid[]) AND module_key=ANY($2::text[]) ORDER BY tenant_id,module_key',
       [
@@ -440,6 +481,199 @@ describe('approved module installation transactions', () => {
     expect(modules.rows).toHaveLength(4);
     const listed = await stack.get(`/v1/data/${resourceKey}`, stack.ada(`upgrade-list-${suffix}`));
     expect(listed.status).toBe(200);
-    expect(listed.body['labels']).toEqual(['retained']);
+    expect(labelsFromItems(listed.body)).toEqual(['retained']);
   }, 120000);
+
+  it('reconciles a crashed applying transaction and clears its hold without losing committed data', async () => {
+    const variant = 'crash';
+    const ownedBase = await bundle('1.0.0', undefined, true, variant);
+    const ownedKey = ownedBase.manifest.moduleKey;
+    const ownedResource = resourceKey.replaceAll(suffix, suffix + variant);
+    const ownedTable = table.replaceAll(suffix, suffix + variant);
+    await applyModule(config, request(ownedBase), ownedBase.approved);
+    const created = await stack.post(
+      `/v1/data/${ownedResource}`,
+      { label: 'survives-process-loss' },
+      stack.ada(`crash-create-${suffix}`),
+    );
+    expect(created.status).toBe(201);
+    const beforeLedger = await stack.ownerQuery(
+      'SELECT migration_id,sha256,attempt_id FROM core.module_migrations WHERE tenant_id=$1 AND module_key=$2 ORDER BY migration_id',
+      [tenant, ownedKey],
+    );
+    const barrier = randomUUID();
+    const upgrade = await bundle(
+      '1.1.0',
+      `ALTER TABLE {{tenantSchema}}.${ownedTable} ADD COLUMN crash_marker text; SELECT pg_advisory_xact_lock(hashtextextended('${barrier}',169));`,
+      true,
+      variant,
+    );
+    const blocker = new pg.Client(config);
+    try {
+      await blocker.connect();
+      const blockerIdentity = await blocker.query(
+        'SELECT pg_backend_pid() AS pid,current_database() AS database',
+      );
+      const blockerPid = Number(blockerIdentity.rows[0].pid);
+      await blocker.query('SELECT pg_advisory_lock(hashtextextended($1,169))', [barrier]);
+      const applicationName = `module-crash-${suffix}`;
+      const connection = new URL('postgresql://127.0.0.1');
+      connection.port = String(config.port);
+      connection.username = 'agentdb_migrator';
+      connection.password = String(config.password);
+      connection.pathname = `/${String(config.database)}`;
+      connection.searchParams.set('application_name', applicationName);
+      const child = spawn(
+        process.execPath,
+        [
+          fileURLToPath(new URL('../../scripts/module-deploy.mjs', import.meta.url)),
+          '--operation',
+          'apply',
+        ],
+        {
+          shell: false,
+          windowsHide: true,
+          stdio: ['pipe', 'ignore', 'ignore'],
+          env: {
+            ...process.env,
+            AGENTDB_DEPLOYMENT_DATABASE_URL: connection.toString(),
+            AGENTDB_DEPLOYMENT_APPROVED_ARTIFACTS: JSON.stringify(upgrade.approved),
+          },
+        },
+      );
+      const exited = new Promise<number | null>((resolve) => {
+        child.once('error', () => resolve(-1));
+        child.once('close', resolve);
+      });
+      try {
+        child.stdin.on('error', () => undefined);
+        child.stdin.end(JSON.stringify(request(upgrade, tenant, 1)));
+        await expect
+          .poll(
+            async () => {
+              // Keep the login role: SET ROLE owner cannot inspect another migrator's state.
+              const active = await blocker.query(
+                "SELECT a.pid FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE a.application_name=$1 AND a.state='active' AND a.xact_start IS NOT NULL AND l.locktype='advisory' AND NOT l.granted AND $2=ANY(pg_blocking_pids(a.pid))",
+                [applicationName, blockerPid],
+              );
+              return { waiting: active.rowCount, exitCode: child.exitCode };
+            },
+            { timeout: 30_000 },
+          )
+          .toEqual({ waiting: 1, exitCode: null });
+        const applying = await stack.ownerQuery(
+          "SELECT r.attempt_id,r.status,t.version,t.revision,t.admission_hold FROM core.module_installation_runs r JOIN core.tenant_modules t USING(tenant_id,module_key) WHERE r.tenant_id=$1 AND r.module_key=$2 AND r.status='applying'",
+          [tenant, ownedKey],
+        );
+        expect(applying.rows).toHaveLength(1);
+        const attemptId = String(applying.rows[0].attempt_id);
+        expect(applying.rows[0]).toEqual({
+          attempt_id: attemptId,
+          status: 'applying',
+          version: '1.0.0',
+          revision: '1',
+          admission_hold: attemptId,
+        });
+        const ownedBackend = await stack.ownerQuery(
+          'SELECT pid,datname,usename FROM pg_stat_activity WHERE application_name=$1',
+          [applicationName],
+        );
+        expect(ownedBackend.rows).toHaveLength(1);
+        expect(ownedBackend.rows[0]).toMatchObject({
+          datname: blockerIdentity.rows[0].database,
+          usename: 'agentdb_migrator',
+        });
+        const terminated = await blocker.query('SELECT pg_terminate_backend($1) AS terminated', [
+          ownedBackend.rows[0].pid,
+        ]);
+        expect(terminated.rows).toEqual([{ terminated: true }]);
+        expect(await exited).not.toBe(0);
+        await expect
+          .poll(
+            async () =>
+              (
+                await stack.ownerQuery(
+                  'SELECT pid FROM pg_stat_activity WHERE application_name=$1',
+                  [applicationName],
+                )
+              ).rowCount,
+            { timeout: 10_000 },
+          )
+          .toBe(0);
+        const marker = await stack.ownerQuery(
+          'SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 AND column_name=$3',
+          [schemaName, ownedTable, 'crash_marker'],
+        );
+        expect(marker.rowCount).toBe(0);
+        expect(
+          (
+            await stack.ownerQuery(
+              'SELECT migration_id,sha256,attempt_id FROM core.module_migrations WHERE tenant_id=$1 AND module_key=$2 ORDER BY migration_id',
+              [tenant, ownedKey],
+            )
+          ).rows,
+        ).toEqual(beforeLedger.rows);
+        const interrupted = await stack.ownerQuery(
+          'SELECT r.status,t.version,t.admission_hold FROM core.module_installation_runs r JOIN core.tenant_modules t USING(tenant_id,module_key) WHERE r.tenant_id=$1 AND r.attempt_id=$2',
+          [tenant, attemptId],
+        );
+        expect(interrupted.rows).toEqual([
+          { status: 'applying', version: '1.0.0', admission_hold: attemptId },
+        ]);
+        await blocker.query('SELECT pg_advisory_unlock(hashtextextended($1,169))', [barrier]);
+
+        const recovered = await applyModule(config, request(upgrade, tenant, 1), upgrade.approved);
+        expect(recovered).toMatchObject({
+          status: 'installed',
+          moduleVersion: '1.1.0',
+          revision: 2,
+          reused: false,
+        });
+        const failedAttempt = await stack.ownerQuery(
+          'SELECT status,error_code,finished_at IS NOT NULL AS finished FROM core.module_installation_runs WHERE tenant_id=$1 AND attempt_id=$2',
+          [tenant, attemptId],
+        );
+        expect(failedAttempt.rows).toEqual([
+          { status: 'failed', error_code: 'interrupted_installation', finished: true },
+        ]);
+        const active = await stack.ownerQuery(
+          'SELECT version,revision,admission_hold FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+          [tenant, ownedKey],
+        );
+        expect(active.rows).toEqual([{ version: '1.1.0', revision: '2', admission_hold: null }]);
+        const committedMarker = await stack.ownerQuery(
+          'SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 AND column_name=$3',
+          [schemaName, ownedTable, 'crash_marker'],
+        );
+        expect(committedMarker.rows).toEqual([{ column_name: 'crash_marker' }]);
+        const ledger = await stack.ownerQuery(
+          'SELECT migration_id,sha256,attempt_id FROM core.module_migrations WHERE tenant_id=$1 AND module_key=$2 ORDER BY migration_id',
+          [tenant, ownedKey],
+        );
+        expect(ledger.rows).toHaveLength(2);
+        expect(ledger.rows[0]).toEqual(beforeLedger.rows[0]);
+        expect(ledger.rows[1]).toEqual({
+          migration_id: upgrade.manifest.migrations[1]!.id,
+          sha256: upgrade.manifest.migrations[1]!.sha256,
+          attempt_id: recovered.attemptId,
+        });
+        const listed = await stack.get(
+          `/v1/data/${ownedResource}`,
+          stack.ada(`crash-recovered-list-${suffix}`),
+        );
+        expect(listed.status).toBe(200);
+        expect(labelsFromItems(listed.body)).toEqual(['survives-process-loss']);
+        const installedEvents = await stack.ownerQuery(
+          "SELECT payload->>'attemptId' AS attempt_id FROM core.events WHERE tenant_id=$1 AND type_key='module.installed' AND payload->>'moduleKey'=$2 AND payload->>'moduleVersion'='1.1.0'",
+          [tenant, ownedKey],
+        );
+        expect(installedEvents.rows).toEqual([{ attempt_id: recovered.attemptId }]);
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) child.kill();
+        await exited;
+      }
+    } finally {
+      await blocker.end();
+    }
+  }, 120_000);
 });
