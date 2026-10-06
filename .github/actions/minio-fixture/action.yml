@@ -1,0 +1,31 @@
+name: Prepare cached MinIO fixture
+description: Reuse the verified MinIO fixture image for the current immutable build recipe.
+runs:
+  using: composite
+  steps:
+    - name: Restore MinIO fixture image
+      id: image-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-minio-image.tar
+        key: minio-image-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('infra/minio/Dockerfile', 'scripts/minio-image.mjs') }}
+    - name: Load cached fixture image
+      if: steps.image-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        if ! docker load --input "$RUNNER_TEMP/agentdb-minio-image.tar"; then
+          echo "Cached MinIO archive is unreadable; the pinned image will be rebuilt."
+        fi
+    - name: Validate or build the pinned fixture image
+      shell: bash
+      run: node scripts/minio-image.mjs
+    - name: Export the verified fixture image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: docker save --output "$RUNNER_TEMP/agentdb-minio-image.tar" agentdb-minio:7aac2a2c5b7c
+    - name: Save MinIO fixture image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-minio-image.tar
+        key: ${{ steps.image-cache.outputs.cache-primary-key }}

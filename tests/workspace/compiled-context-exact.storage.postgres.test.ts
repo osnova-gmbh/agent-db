@@ -25,14 +25,8 @@ async function recordExactViaDb(
     idempotencyKey: string;
     requestHash: Buffer;
   },
-) {
-  const client = new pg.Client({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-  });
+): Promise<Record<string, unknown>> {
+  const client = new pg.Client(stack.apiConnection);
   await client.connect();
   try {
     await client.query('BEGIN');

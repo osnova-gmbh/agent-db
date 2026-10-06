@@ -1,3 +1,10 @@
+import type pg from 'pg';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import {
+  bindBaselineEnv,
+  fixtureQuery as composeQuery,
+  fixtureConnection,
+} from './postgres-baseline.env.ts';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -6,7 +13,7 @@ import {
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -21,14 +28,14 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_s4_signal_types_net',
 };
 
-function migratorConfig() {
-  return {
+function migratorConfig(): pg.ClientConfig {
+  return fixtureConnection(env, {
     host: '127.0.0.1',
     port,
     user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
-  };
+  });
 }
 
 async function tableExists(table: string): Promise<boolean> {
@@ -41,17 +48,24 @@ async function tableExists(table: string): Promise<boolean> {
 }
 
 describe('signal types migration (WS4-T01)', () => {
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(repoRoot, migratorConfig());
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(repoRoot, migratorConfig());
+    }
   }, 120_000);
 
   afterAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 60_000);
 
   it('creates signal types, versions, and normalized signal instances', async () => {

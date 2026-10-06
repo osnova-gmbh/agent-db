@@ -1,0 +1,28 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node", "pg"],
+    "typeRoots": ["../node_modules/@types", "../packages/db-core/node_modules/@types"],
+    "paths": { "pg": ["packages/db-core/node_modules/@types/pg/index.d.mts"] }
+  },
+  "files": [
+    "../vitest.config.ts",
+    "../vitest.fixture-pilot.config.ts",
+    "../vitest.postgres-reuse.config.ts",
+    "postgres-fixture-files.ts",
+    "postgres-fixture-workers.ts",
+    "workspace/postgres-baseline.helpers.ts",
+    "workspace/postgres-baseline.bootstrap.ts",
+    "workspace/postgres-baseline.context.ts",
+    "workspace/postgres-baseline.env.ts",
+    "workspace/postgres-baseline.setup.ts",
+    "workspace/postgres-baseline.postgres.test.ts",
+    "workspace/postgres-baseline.unit.test.ts"
+  ]
+}

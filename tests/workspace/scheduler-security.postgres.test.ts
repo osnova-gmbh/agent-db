@@ -1,3 +1,9 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import {
+  bindBaselineEnv,
+  fixtureQuery as composeQuery,
+  fixtureConnection,
+} from './postgres-baseline.env.ts';
 import './existing-postgres.setup.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -10,7 +16,7 @@ import {
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
 import { createCoordinatorCommandPort } from '../../packages/database/src/index.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -30,30 +36,11 @@ function hashToken(token: Buffer): Buffer {
 }
 
 describe('coordinator scheduler security on PostgreSQL 17', () => {
-  const apiPool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-    max: 4,
-  });
-  const coordinatorPool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_coordinator',
-    password: CANARY,
-    database: 'agentdb',
-    max: 4,
-  });
-  const ownerPool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_migrator',
-    password: CANARY,
-    database: 'agentdb',
-    max: 2,
-  });
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
+  let apiPool: pg.Pool;
+  let coordinatorPool: pg.Pool;
+  let ownerPool: pg.Pool;
 
   async function ownerQuery<T extends pg.QueryResultRow = pg.QueryResultRow>(
     text: string,
@@ -215,29 +202,64 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
   }
 
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      {
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+    }
+    apiPool = new pg.Pool(
+      fixtureConnection(env, {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_api',
+        password: CANARY,
+        database: 'agentdb',
+        max: 4,
+      }),
+    );
+    coordinatorPool = new pg.Pool(
+      fixtureConnection(env, {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_coordinator',
+        password: CANARY,
+        database: 'agentdb',
+        max: 4,
+      }),
+    );
+    ownerPool = new pg.Pool(
+      fixtureConnection(env, {
         host: '127.0.0.1',
         port,
         user: 'agentdb_migrator',
         password: CANARY,
         database: 'agentdb',
-      },
-      { mode: 'up' },
+        max: 2,
+      }),
     );
   }, 240_000);
 
   afterAll(async () => {
-    await apiPool.end().catch(() => undefined);
-    await coordinatorPool.end().catch(() => undefined);
-    await ownerPool.end().catch(() => undefined);
-    await composeReset({ paths, env }).catch(() => undefined);
+    await apiPool?.end().catch(() => undefined);
+    await coordinatorPool?.end().catch(() => undefined);
+    await ownerPool?.end().catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
   it('denies API role access to coordinator maintenance and scheduler commands', async () => {

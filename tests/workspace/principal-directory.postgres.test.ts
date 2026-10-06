@@ -9,6 +9,8 @@ import {
 } from '../../packages/db-core/src/index.ts';
 import { lookupPrincipalMemberships } from '../../packages/database/src/principal-directory.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { acquirePilotDatabase, pilotPhase } from './postgres-baseline.context.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const port = 55468;
@@ -19,8 +21,11 @@ describe('principal membership directory (000065)', () => {
   const paths = composePaths(repoRoot);
   let apiPool: pg.Pool;
   let ownerPool: pg.Pool;
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
 
   beforeAll(async () => {
+    pilot = await acquirePilotDatabase();
     const env = {
       ...process.env,
       AGENTDB_COMPOSE_PROJECT: project,
@@ -29,35 +34,46 @@ describe('principal membership directory (000065)', () => {
       AGENTDB_PG_NETWORK: `${project}_net`,
       AGENTDB_ROLE_CANARY: canary,
     };
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      {
-        host: '127.0.0.1',
-        port,
-        database: 'agentdb',
-        user: 'agentdb_migrator',
-        password: canary,
-      },
-      { mode: 'up' },
-    );
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await pilotPhase('cold-startup', async () => {
+        await composeUp({ paths, env });
+      });
+      await pilotPhase('cold-roles', async () => {
+        for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      });
+      await pilotPhase('cold-hardening', async () => {
+        for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      });
+      await pilotPhase('cold-migrations', async () => {
+        await runCoreMigrations(
+          repoRoot,
+          {
+            host: '127.0.0.1',
+            port,
+            database: 'agentdb',
+            user: 'agentdb_migrator',
+            password: canary,
+          },
+          { mode: 'up' },
+        );
+      });
+    }
     apiPool = new pg.Pool({
       host: '127.0.0.1',
-      port,
+      port: pilot?.port ?? port,
       user: 'agentdb_api',
-      password: canary,
-      database: 'agentdb',
+      password: pilot?.rolePassword ?? canary,
+      database: pilot?.database ?? 'agentdb',
       max: 4,
     });
     ownerPool = new pg.Pool({
       host: '127.0.0.1',
-      port,
+      port: pilot?.port ?? port,
       user: 'agentdb_migrator',
-      password: canary,
-      database: 'agentdb',
+      password: pilot?.rolePassword ?? canary,
+      database: pilot?.database ?? 'agentdb',
       max: 2,
     });
     const owner = await ownerPool.connect();
@@ -95,15 +111,17 @@ describe('principal membership directory (000065)', () => {
   afterAll(async () => {
     await apiPool?.end().catch(() => undefined);
     await ownerPool?.end().catch(() => undefined);
-    await composeReset({
-      paths,
-      env: {
-        ...process.env,
-        AGENTDB_COMPOSE_PROJECT: project,
-        AGENTDB_PG_VOLUME: `${project}_pg`,
-        AGENTDB_PG_NETWORK: `${project}_net`,
-      },
-    }).catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted)
+      await composeReset({
+        paths,
+        env: {
+          ...process.env,
+          AGENTDB_COMPOSE_PROJECT: project,
+          AGENTDB_PG_VOLUME: `${project}_pg`,
+          AGENTDB_PG_NETWORK: `${project}_net`,
+        },
+      }).catch(() => undefined);
   }, 120_000);
 
   it('resolves active principal memberships through agentdb_api', async () => {

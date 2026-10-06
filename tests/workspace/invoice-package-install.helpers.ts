@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type pg from 'pg';
 import { applyModule, initializeApplication } from '../../packages/deployment/src/index.ts';
 import {
   manifestDigest,
@@ -10,6 +11,15 @@ import {
   type ModuleManifest,
 } from '../../packages/module-kit/src/index.ts';
 import type { GovernanceStack } from './governance-postgres.helpers.ts';
+
+function migrationConfig(stack: GovernanceStack, database: string): pg.ClientConfig {
+  if (
+    database !== stack.apiConnection.database ||
+    !/^(?:invoice_governance_[a-z0-9_]+|agentdb_pilot_[a-f0-9]{12}_[a-f0-9]{12})$/.test(database)
+  )
+    throw new Error('Invoice fixture database boundary');
+  return { ...stack.apiConnection, database, user: 'agentdb_migrator' };
+}
 
 /** Installs the approved, immutable test-only bundle in this suite's random database. */
 export async function installInvoicePackage(
@@ -26,15 +36,7 @@ export async function installInvoicePackage(
   ) as { artifactSha256: string };
   if (artifactSha256 !== provenance.artifactSha256) throw new Error('Invoice fixture digest drift');
   const database = await stack.ownerQuery('SELECT current_database() AS name');
-  const config = {
-    host: '127.0.0.1',
-    port: 55539,
-    database: String(database.rows[0]?.['name']),
-    user: 'agentdb_migrator',
-    password: 'CANARY_invoice-governance-tests_do_not_print',
-  };
-  if (!/^invoice_governance_[a-z0-9_]+$/.test(config.database))
-    throw new Error('Invoice fixture database boundary');
+  const config = migrationConfig(stack, String(database.rows[0]?.['name']));
   await initializeApplication(config, {
     applicationKey: `test.governance-${stack.ids['tenantA']}`,
     mode: 'attach',
@@ -142,16 +144,8 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.governance_test_evaluator(jsonb,jsonb) F
   await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest), 'utf8');
   const database = await stack.ownerQuery('SELECT current_database() AS name');
   const databaseName = String(database.rows[0]?.['name']);
-  if (!/^invoice_governance_[a-z0-9_]+$/.test(databaseName))
-    throw new Error('Invoice fixture database boundary');
   await applyModule(
-    {
-      host: '127.0.0.1',
-      port: 55539,
-      database: databaseName,
-      user: 'agentdb_migrator',
-      password: 'CANARY_invoice-governance-tests_do_not_print',
-    },
+    migrationConfig(stack, databaseName),
     {
       tenantId: stack.ids['tenantA'],
       installationId,

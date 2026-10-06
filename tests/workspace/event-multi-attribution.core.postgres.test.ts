@@ -1,3 +1,5 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import { bindBaselineEnv, fixtureQuery as composeQuery } from './postgres-baseline.env.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +14,7 @@ import {
   eventRecordHash,
 } from '../../packages/contracts/src/index.ts';
 import { appendEventAttributed, beginRequest } from '../../packages/database/src/index.ts';
-import { composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   ACTOR,
   CANARY,
@@ -40,22 +42,35 @@ import {
 const GOLDEN_TS = '2026-01-02T03:04:05.006Z';
 
 describe('event multi-attribution append core', () => {
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      { host: '127.0.0.1', port, user: 'agentdb_migrator', password: CANARY, database: 'agentdb' },
-      { mode: 'up' },
-    );
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+    }
     await seedFixtures();
   }, 180_000);
 
   afterAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
   it('appends one event with multiple object links and stream positions atomically', async () => {

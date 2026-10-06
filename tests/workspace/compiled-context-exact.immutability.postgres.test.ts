@@ -1,3 +1,5 @@
+import { bindBaselineEnv } from './postgres-baseline.env.ts';
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -19,12 +21,14 @@ import { readSnapshot } from './compiled-context-exact.read.ts';
 const stackEnv = createCompiledContextExactEnv('imm', 55789);
 
 describe('compiled context exact immutability and history', () => {
+  let pilot: PilotDatabase | undefined;
   beforeAll(async () => {
-    await startCompiledContextExactStack(stackEnv);
+    pilot = await bindBaselineEnv(stackEnv);
+    await startCompiledContextExactStack(stackEnv, pilot);
   }, 240_000);
 
   afterAll(async () => {
-    await stopCompiledContextExactStack(stackEnv);
+    await stopCompiledContextExactStack(stackEnv, pilot);
   }, 120_000);
 
   it('rejects UPDATE and DELETE on compiled_context_snapshots', async () => {

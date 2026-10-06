@@ -55,12 +55,12 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it('replaces legacy append_event in all fifteen producer bodies', async () => {
     for (const name of PRODUCER_FUNCTIONS) {
-      expect(await producerUsesLegacyAppend(name)).toBe(false);
+      expect(await producerUsesLegacyAppend(name, undefined, stack)).toBe(false);
     }
   }, 60_000);
 
@@ -612,25 +612,60 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
 
   it('denies runtime execute on internal attribution helpers', async () => {
     for (const helper of INTERNAL_ATTRIBUTION_HELPERS) {
-      expect(await roleCanExecuteFunction('PUBLIC', helper)).toBe(false);
-      expect(await roleCanExecuteFunction('agentdb_api', helper)).toBe(false);
-      expect(await roleCanExecuteFunction('agentdb_coordinator', helper)).toBe(false);
+      expect(await roleCanExecuteFunction('PUBLIC', helper, undefined, stack.apiConnection)).toBe(
+        false,
+      );
+      expect(
+        await roleCanExecuteFunction('agentdb_api', helper, undefined, stack.apiConnection),
+      ).toBe(false);
+      expect(
+        await roleCanExecuteFunction('agentdb_coordinator', helper, undefined, stack.apiConnection),
+      ).toBe(false);
     }
   }, 60_000);
 
   it('retains runtime execute grants on representative public commands', async () => {
-    expect(await roleCanExecuteFunction('agentdb_api', 'cmd_claim_work')).toBe(false);
-    expect(await roleCanExecuteFunction('agentdb_coordinator', 'cmd_claim_work')).toBe(false);
+    expect(
+      await roleCanExecuteFunction('agentdb_api', 'cmd_claim_work', undefined, stack.apiConnection),
+    ).toBe(false);
+    expect(
+      await roleCanExecuteFunction(
+        'agentdb_coordinator',
+        'cmd_claim_work',
+        undefined,
+        stack.apiConnection,
+      ),
+    ).toBe(false);
     for (const command of PUBLIC_WORKER_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
-      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(true);
+      expect(
+        await roleCanExecuteFunction('agentdb_api', command, undefined, stack.apiConnection),
+      ).toBe(true);
+      expect(
+        await roleCanExecuteFunction(
+          'agentdb_coordinator',
+          command,
+          undefined,
+          stack.apiConnection,
+        ),
+      ).toBe(true);
     }
     for (const command of PUBLIC_TENANT_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
+      expect(
+        await roleCanExecuteFunction('agentdb_api', command, undefined, stack.apiConnection),
+      ).toBe(true);
     }
     for (const command of PUBLIC_COORDINATOR_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(true);
-      expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(false);
+      expect(
+        await roleCanExecuteFunction(
+          'agentdb_coordinator',
+          command,
+          undefined,
+          stack.apiConnection,
+        ),
+      ).toBe(true);
+      expect(
+        await roleCanExecuteFunction('agentdb_api', command, undefined, stack.apiConnection),
+      ).toBe(false);
     }
   }, 60_000);
 

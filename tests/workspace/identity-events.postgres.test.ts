@@ -1,3 +1,9 @@
+import type { PilotDatabase } from './postgres-baseline.helpers.ts';
+import {
+  bindBaselineEnv,
+  fixtureQuery as composeQuery,
+  fixtureConnection,
+} from './postgres-baseline.env.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +22,7 @@ import {
   eventRecordHash,
   eventStreamHash,
 } from '../../packages/contracts/src/index.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -38,14 +44,16 @@ const env = {
   AGENTDB_PG_NETWORK: 'agentdb_m1_identity_net',
 };
 
-function apiClient() {
-  return new pg.Client({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-  });
+function apiClient(): pg.Client {
+  return new pg.Client(
+    fixtureConnection(env, {
+      host: '127.0.0.1',
+      port,
+      user: 'agentdb_api',
+      password: CANARY,
+      database: 'agentdb',
+    }),
+  );
 }
 
 function platformIdentity() {
@@ -68,31 +76,47 @@ function tenantIdentity(tenantId: string, principalId: string) {
 }
 
 describe('identity, objects, and events', () => {
-  const pool = new pg.Pool({
-    host: '127.0.0.1',
-    port,
-    user: 'agentdb_api',
-    password: CANARY,
-    database: 'agentdb',
-    max: 4,
-  });
+  let pilot: PilotDatabase | undefined;
+  let coldStarted = false;
+  let pool: pg.Pool;
 
   beforeAll(async () => {
-    await composeReset({ paths, env }).catch(() => undefined);
-    await composeUp({ paths, env });
-    for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-    for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
-    await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
-    await runCoreMigrations(
-      repoRoot,
-      { host: '127.0.0.1', port, user: 'agentdb_migrator', password: CANARY, database: 'agentdb' },
-      { mode: 'up' },
+    pilot = await bindBaselineEnv(env);
+    if (!pilot) {
+      coldStarted = true;
+      await composeReset({ paths, env }).catch(() => undefined);
+      await composeUp({ paths, env });
+      for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
+      for (const sql of databaseHardenStatements()) await composeQuery(sql, { paths, env });
+      await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
+      await runCoreMigrations(
+        repoRoot,
+        {
+          host: '127.0.0.1',
+          port,
+          user: 'agentdb_migrator',
+          password: CANARY,
+          database: 'agentdb',
+        },
+        { mode: 'up' },
+      );
+    }
+    pool = new pg.Pool(
+      fixtureConnection(env, {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_api',
+        password: CANARY,
+        database: 'agentdb',
+        max: 4,
+      }),
     );
   }, 180_000);
 
   afterAll(async () => {
-    await pool.end().catch(() => undefined);
-    await composeReset({ paths, env }).catch(() => undefined);
+    await pool?.end().catch(() => undefined);
+    if (pilot) await pilot.close();
+    else if (coldStarted) await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
   it('matches committed PostgreSQL and Node agentdb-event-v1 vectors', async () => {
@@ -392,13 +416,15 @@ describe('identity, objects, and events', () => {
     } finally {
       await client.end();
     }
-    const queue = new pg.Client({
-      host: '127.0.0.1',
-      port,
-      user: 'agentdb_queue_api',
-      password: CANARY,
-      database: 'agentdb',
-    });
+    const queue = new pg.Client(
+      fixtureConnection(env, {
+        host: '127.0.0.1',
+        port,
+        user: 'agentdb_queue_api',
+        password: CANARY,
+        database: 'agentdb',
+      }),
+    );
     await queue.connect();
     try {
       await expect(queue.query('SELECT count(*) FROM core.tenants')).rejects.toThrow();

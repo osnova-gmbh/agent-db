@@ -38,12 +38,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
   }, 240_000);
 
   afterAll(async () => {
-    await stack.stop();
+    await stack?.stop();
   }, 120_000);
 
   it('replaces legacy append_event in all fourteen producer bodies', async () => {
     for (const name of PRODUCER_FUNCTIONS) {
-      expect(await producerUsesLegacyAppend(name)).toBe(false);
+      expect(await producerUsesLegacyAppend(name, undefined, stack)).toBe(false);
     }
   }, 60_000);
 
@@ -333,25 +333,61 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
 
   it('keeps internal helpers owner-only and preserves public command grants', async () => {
     for (const helper of INTERNAL_ATTRIBUTION_HELPERS) {
-      expect(await roleCanExecuteFunction('PUBLIC', helper)).toBe(false);
-      expect(await roleCanExecuteFunction('agentdb_api', helper)).toBe(false);
-      expect(await roleCanExecuteFunction('agentdb_coordinator', helper)).toBe(false);
+      expect(await roleCanExecuteFunction('PUBLIC', helper, undefined, stack.apiConnection)).toBe(
+        false,
+      );
+      expect(
+        await roleCanExecuteFunction('agentdb_api', helper, undefined, stack.apiConnection),
+      ).toBe(false);
+      expect(
+        await roleCanExecuteFunction('agentdb_coordinator', helper, undefined, stack.apiConnection),
+      ).toBe(false);
     }
-    expect(await roleCanExecuteFunction('agentdb_api', 'append_event_attributed')).toBe(true);
-    expect(await roleCanExecuteFunction('agentdb_coordinator', 'append_event_attributed')).toBe(
-      true,
-    );
+    expect(
+      await roleCanExecuteFunction(
+        'agentdb_api',
+        'append_event_attributed',
+        undefined,
+        stack.apiConnection,
+      ),
+    ).toBe(true);
+    expect(
+      await roleCanExecuteFunction(
+        'agentdb_coordinator',
+        'append_event_attributed',
+        undefined,
+        stack.apiConnection,
+      ),
+    ).toBe(true);
     for (const command of PUBLIC_TENANT_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
+      expect(
+        await roleCanExecuteFunction('agentdb_api', command, undefined, stack.apiConnection),
+      ).toBe(true);
     }
     for (const command of PUBLIC_COORDINATOR_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(true);
+      expect(
+        await roleCanExecuteFunction(
+          'agentdb_coordinator',
+          command,
+          undefined,
+          stack.apiConnection,
+        ),
+      ).toBe(true);
       if (command === 'cmd_claim_orphan_artifacts') {
-        expect(await roleCanExecuteFunction('agentdb_api', command)).toBe(true);
+        expect(
+          await roleCanExecuteFunction('agentdb_api', command, undefined, stack.apiConnection),
+        ).toBe(true);
       }
     }
     for (const command of RETIRED_COORDINATOR_ACTION_COMMANDS) {
-      expect(await roleCanExecuteFunction('agentdb_coordinator', command)).toBe(false);
+      expect(
+        await roleCanExecuteFunction(
+          'agentdb_coordinator',
+          command,
+          undefined,
+          stack.apiConnection,
+        ),
+      ).toBe(false);
     }
     expect(stack.actionQueue).toBeDefined();
   }, 60_000);
@@ -426,11 +462,8 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     const objectId = randomUUID();
     const register = async () => {
       const client = new pg.Client({
-        host: '127.0.0.1',
-        port: 55480,
+        ...stack.apiConnection,
         user: 'agentdb_migrator',
-        password: 'CANARY_agentdb-ws1-context-event-producers_do_not_print',
-        database: 'agentdb',
       });
       await client.connect();
       try {
@@ -1272,18 +1305,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     );
     const beforeEvents = await queryCounts(stack, tenantId);
     const clientA = new pg.Client({
-      host: '127.0.0.1',
-      port: 55480,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: 'CANARY_agentdb-ws1-context-event-producers_do_not_print',
-      database: 'agentdb',
     });
     const clientB = new pg.Client({
-      host: '127.0.0.1',
-      port: 55480,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: 'CANARY_agentdb-ws1-context-event-producers_do_not_print',
-      database: 'agentdb',
     });
     await clientA.connect();
     await clientB.connect();
@@ -1382,18 +1409,12 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     });
 
     const clientA = new pg.Client({
-      host: '127.0.0.1',
-      port: 55480,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: 'CANARY_agentdb-ws1-context-event-producers_do_not_print',
-      database: 'agentdb',
     });
     const clientB = new pg.Client({
-      host: '127.0.0.1',
-      port: 55480,
+      ...stack.apiConnection,
       user: 'agentdb_api',
-      password: 'CANARY_agentdb-ws1-context-event-producers_do_not_print',
-      database: 'agentdb',
     });
     await clientA.connect();
     await clientB.connect();
