@@ -16,7 +16,7 @@ import { composePaths, composeQuery, composeReset, composeUp } from '../../scrip
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const port = 55442;
-const adminPort = 18080;
+const adminPort = 0;
 const CANARY = 'CANARY_admin_http_do_not_print';
 const env = {
   ...process.env,
@@ -67,7 +67,9 @@ describe('admin HTTP', () => {
     body: unknown,
     headers: Record<string, string>,
   ): Promise<{ status: number; body: Record<string, unknown> }> {
-    const response = await fetch(`http://127.0.0.1:${adminPort}${path}`, {
+    const address = server.address();
+    if (!address) throw new Error('Admin HTTP fixture is not listening');
+    const response = await fetch(`${address}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),

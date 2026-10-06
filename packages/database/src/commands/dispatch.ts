@@ -1,4 +1,5 @@
 import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
+import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
 import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
 import { correctAttribution, createObject, relateObjects } from './objects.js';
@@ -10,6 +11,9 @@ import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing.js';
+import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './specialization.js';
+import { dispatchProcessingEventsCommand } from './processing-events.js';
+import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
@@ -186,6 +190,10 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
           });
         default: {
           const handled =
+            dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
+            dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
@@ -205,6 +213,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
     capability: 'api-core-query',
     async execute(query) {
       const input = asRecord(query.input);
+      const module = dispatchModuleQuery(client, query.name, input);
+      if (module !== undefined) return module;
       if (query.name === 'objects.get') {
         const row = await queryOne(
           client,
@@ -270,6 +280,10 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
         return listDeadLetterWork(client, timelineQuery(input));
       }
       const provider = await dispatchProviderQuery(client, query.name, input);
+      const governance = dispatchGovernanceQuery(client, query.name, input);
+      if (governance !== undefined) return governance;
+      const specialization = dispatchSpecializationQuery(client, query.name, input);
+      if (specialization !== undefined) return specialization;
       if (provider !== undefined) return provider;
       const processing = await dispatchProcessingQuery(client, query.name, input);
       if (processing) return processing;

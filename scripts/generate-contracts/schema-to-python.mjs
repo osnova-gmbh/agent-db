@@ -43,7 +43,11 @@ function schemaToPyType(schema, registry, stack = new Set()) {
 export function buildPythonTypeAliases(schemaRegistry, schemaNames) {
   return schemaNames
     .filter((name) => name !== 'AgentDbError')
-    .sort()
+    .sort((a, b) => {
+      // Union aliases execute at import time; define their dataclasses first.
+      const alias = (name) => Boolean(schemaRegistry[name].oneOf?.length);
+      return Number(alias(a)) - Number(alias(b)) || a.localeCompare(b);
+    })
     .map((name) => {
       const schema = schemaRegistry[name];
       if (schema.oneOf?.length) {

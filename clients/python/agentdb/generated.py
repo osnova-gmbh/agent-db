@@ -134,9 +134,51 @@ class AdmitProcessingIntakeRequest:
     configurationSha256: str
     intake: AcceptCaseIntakeRequest
     inputAttachments: list[InputAttachment]
+    governanceSnapshotId: str | None = None
     installationId: str | None = None
     maxAttempts: int | None = None
     retryDelaySeconds: int | None = None
+
+
+@dataclass(frozen=True)
+class AgentSettingsResource:
+    tenantId: str
+    installationId: str
+    settingsKey: str
+    schemaKey: str
+    settingsVersionId: str
+    version: int
+    values: dict[str, Any]
+    contentSha256: str
+    actorPrincipalId: str | None = None
+    createdAt: str | None = None
+
+
+@dataclass(frozen=True)
+class AgentSpecializationCatalogResource:
+    specialization: AgentSpecializationResource
+    moduleContract: dict[str, Any]
+    tables: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class AgentSpecializationContract:
+    schemaVersion: Literal[1]
+    moduleKey: str
+    specializationKey: str
+    extensionFields: list[SpecializationExtensionField]
+
+
+@dataclass(frozen=True)
+class AgentSpecializationResource:
+    installationId: str
+    specializationVersionId: str
+    version: int
+    schemaName: str
+    contentSha256: str
+    contract: AgentSpecializationContract
+    specializationKey: str | None = None
+    moduleKey: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +257,15 @@ class AttentionResource:
 
 
 @dataclass(frozen=True)
+class BindPolicyRequest:
+    installationId: str
+    policyVersionId: str
+    expectedVersion: int
+    required: bool
+    active: bool
+
+
+@dataclass(frozen=True)
 class CancelRunRequest:
     expectedVersion: int
 
@@ -269,21 +320,21 @@ class CaseResource:
 
 
 @dataclass(frozen=True)
-class CaseStartTemplateResource:
-    templateKey: str
-    templateVersion: int
-    tasks: list[dict[str, Any]]
-    createdAt: str
-    installationId: str | None = None
-
-
-@dataclass(frozen=True)
 class CaseStartedWorkResource:
     taskId: str
     runId: str
     workItemId: str
     dispatchId: str
     rootWorkItemId: str
+
+
+@dataclass(frozen=True)
+class CaseStartTemplateResource:
+    templateKey: str
+    templateVersion: int
+    tasks: list[dict[str, Any]]
+    createdAt: str
+    installationId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -360,7 +411,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000146__reconciliation_tenant_boundary']
+    schemaSurface: Literal['000178__optional_database_modules_release']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.0']
     claimPayloadVersion: Literal[1]
@@ -402,8 +453,6 @@ class ClaimResumeState:
     priorExecutionId: str
     delivery: dict[str, Any]
 
-
-ClaimWorkParents = dict[str, Any]
 
 @dataclass(frozen=True)
 class ClaimWorkRequest:
@@ -524,6 +573,13 @@ class CreateDeploymentRequest:
 
 
 @dataclass(frozen=True)
+class CreateGovernanceSnapshotRequest:
+    installationId: str
+    settingsKey: str
+    expectedSettingsVersion: int
+
+
+@dataclass(frozen=True)
 class CreateInstallationRequest:
     tenantId: str
     definitionId: str
@@ -615,6 +671,17 @@ class DiscoveryCheckpointResource:
     key: str
     version: int
     state: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class EvaluateGovernanceRequest:
+    generation: int
+    enforcementPoint: str
+    inputArtifactId: str
+    inputSha256: str
+    evidenceArtifactId: str
+    evidenceSha256: str
+    facts: dict[str, Any]
 
 
 EventBoundedPayloadValue = Any
@@ -716,6 +783,44 @@ class FinishExecutionRequest:
 
 
 @dataclass(frozen=True)
+class GovernanceCoverageRequest:
+    generation: int
+    enforcementPoint: str
+    inputSha256: str
+
+
+@dataclass(frozen=True)
+class GovernanceCoverageResource:
+    snapshotId: str
+    enforcementPoint: str
+    inputSha256: str
+    complete: bool
+    allowed: bool
+    missingBindingIds: list[str]
+    deniedBindingIds: list[str]
+    unknownBindingIds: list[str]
+    policies: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class GovernanceEvaluationResource:
+    snapshotId: str
+    enforcementPoint: str
+    inputSha256: str
+    evaluations: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class GovernanceSnapshotResource:
+    snapshotId: str
+    settings: AgentSettingsResource
+    policies: list[dict[str, Any]]
+    contentSha256: str
+    createdAt: str | None = None
+    governed: bool | None = None
+
+
+@dataclass(frozen=True)
 class GrantRunAccessRequest:
     principalId: str
     permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']]
@@ -763,6 +868,17 @@ class IntakeReceiptResource:
     sourceMetadata: dict[str, Any]
     processingId: str | None = None
     artifact: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class LookupAgentSettingsRequest:
+    installationId: str
+    settingsKey: str
+
+
+@dataclass(frozen=True)
+class LookupAgentSpecializationRequest:
+    installationId: str
 
 
 @dataclass(frozen=True)
@@ -874,6 +990,50 @@ class MembershipResource:
 
 
 @dataclass(frozen=True)
+class ModuleCatalog:
+    formatVersion: Literal[1]
+    resources: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class ModuleDependencies:
+    agentVersionId: str
+    runId: str
+    installationId: str
+    databasePackages: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class ModuleEnvelopeRequest:
+    generation: int
+    executionId: str
+    moduleVersion: str
+    artifactSha256: str
+    exportVersion: str
+    contractId: str
+    input: dict[str, Any]
+    workerRequestId: str | None = None
+
+
+ModuleInput = dict[str, Any]
+
+@dataclass(frozen=True)
+class ModuleReadiness:
+    ready: bool
+    databasePackages: list[dict[str, Any]]
+    failures: list[dict[str, Any]]
+
+
+ModuleResult = dict[str, Any]
+
+@dataclass(frozen=True)
+class ModuleSettingsRequest:
+    expectedRevision: int
+    values: dict[str, Any]
+    installationId: str | None = None
+
+
+@dataclass(frozen=True)
 class MutateParticipantRequest:
     principalId: str
     role: Literal['owner', 'member', 'completer'] | None = None
@@ -887,6 +1047,29 @@ class ParticipantResource:
     participantId: str | None = None
     role: Literal['owner', 'member', 'completer'] | None = None
     removed: bool | None = None
+
+
+@dataclass(frozen=True)
+class PolicyBindingResource:
+    installationId: str
+    bindingId: str
+    policyVersionId: str
+    version: int
+    required: bool
+    active: bool
+
+
+@dataclass(frozen=True)
+class PolicyVersionResource:
+    policyId: str
+    policyKey: str
+    policyVersionId: str
+    version: int
+    evaluatorKey: str
+    evaluatorVersion: int
+    enforcementPoint: str
+    parameters: dict[str, Any]
+    contentSha256: str
 
 
 @dataclass(frozen=True)
@@ -937,6 +1120,16 @@ class ProcessingClaim:
 
 
 @dataclass(frozen=True)
+class ProcessingEventReceipt:
+    eventId: str
+    executionId: str
+    stageKey: str
+    stageOrder: int
+    status: Literal['started', 'completed', 'failed', 'recorded']
+    replayed: bool
+
+
+@dataclass(frozen=True)
 class ProcessingItemResource:
     processingId: str
     namespace: str
@@ -952,6 +1145,8 @@ class ProcessingItemResource:
     maxAttempts: int
     retryDelaySeconds: int
     version: int
+    governanceSnapshotId: str | None = None
+    inputArtifactId: str | None = None
     retryAt: str | None = None
     reasonCode: str | None = None
     resultArtifactId: str | None = None
@@ -1003,6 +1198,34 @@ class PublisherResource:
     displayName: str
     status: Literal['active', 'inactive']
     version: int
+
+
+@dataclass(frozen=True)
+class PublishPolicyRequest:
+    installationId: str
+    policyKey: str
+    evaluatorKey: str
+    evaluatorVersion: int
+    enforcementPoint: str
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class PutAgentSettingsRequest:
+    installationId: str
+    settingsKey: str
+    schemaKey: str
+    expectedVersion: int
+    values: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class PutAgentSpecializationRequest:
+    installationId: str
+    specializationKey: str
+    moduleKey: str
+    expectedVersion: int
+    extensionFields: list[SpecializationExtensionField]
 
 
 @dataclass(frozen=True)
@@ -1075,7 +1298,16 @@ class ReadyResponse:
     dispatchFrozen: bool
 
 
-RecordResolutionCandidateRequest = dict[str, Any]
+@dataclass(frozen=True)
+class RecordProcessingEventRequest:
+    generation: int
+    stageKey: str
+    stageOrder: int
+    status: Literal['started', 'completed', 'failed', 'recorded']
+    reasonCode: str | None = None
+    details: dict[str, Any] | None = None
+    evidence: list[InputAttachment] | None = None
+
 
 @dataclass(frozen=True)
 class RecoveryResource:
@@ -1131,8 +1363,6 @@ class ResolutionCandidateResource:
     candidateCaseId: str | None = None
     confidence: float | None = None
 
-
-ResolveCaseIntakeRequest = dict[str, Any]
 
 @dataclass(frozen=True)
 class ResolveCaseIntakeResult:
@@ -1219,6 +1449,15 @@ class TaskResource:
 
 
 @dataclass(frozen=True)
+class TenantModuleQueryRequest:
+    input: dict[str, Any]
+    moduleVersion: str | None = None
+    artifactSha256: str | None = None
+    exportVersion: str | None = None
+    contractId: str | None = None
+
+
+@dataclass(frozen=True)
 class TenantResource:
     tenantId: str
     lifecycle: Literal['provisioning', 'active', 'suspended', 'archived']
@@ -1271,7 +1510,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000146__reconciliation_tenant_boundary']
+    schema: Literal['000178__optional_database_modules_release']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1312,7 +1551,21 @@ class WorkerPrepareActionRequest:
     inputArtifactId: str | None = None
     inputAttachments: list[InputAttachment] | None = None
     caseId: str | None = None
+    governanceSnapshotId: str | None = None
+    evidenceArtifactId: str | None = None
+    evidenceSha256: str | None = None
+    governanceFacts: dict[str, Any] | None = None
 
+
+ActionGovernanceSnapshotResource = GovernanceSnapshotResource | dict[str, Any]
+
+ClaimWorkParents = dict[str, Any]
+
+RecordResolutionCandidateRequest = dict[str, Any]
+
+ResolveCaseIntakeRequest = dict[str, Any]
+
+SpecializationExtensionField = dict[str, Any]
 
 _DATACLASS_BY_NAME: dict[str, type] = {
     'AcceptCaseIntakeRequest': AcceptCaseIntakeRequest,
@@ -1326,6 +1579,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
     'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
     'AdmitProcessingIntakeRequest': AdmitProcessingIntakeRequest,
+    'AgentSettingsResource': AgentSettingsResource,
+    'AgentSpecializationCatalogResource': AgentSpecializationCatalogResource,
+    'AgentSpecializationContract': AgentSpecializationContract,
+    'AgentSpecializationResource': AgentSpecializationResource,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
     'ArtifactContent': ArtifactContent,
@@ -1334,6 +1591,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AssignTaskRequest': AssignTaskRequest,
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
+    'BindPolicyRequest': BindPolicyRequest,
     'CancelRunRequest': CancelRunRequest,
     'CaseGraphPage': CaseGraphPage,
     'CaseIntakeResource': CaseIntakeResource,
@@ -1365,6 +1623,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateContextManifestRequest': CreateContextManifestRequest,
     'CreateDefinitionRequest': CreateDefinitionRequest,
     'CreateDeploymentRequest': CreateDeploymentRequest,
+    'CreateGovernanceSnapshotRequest': CreateGovernanceSnapshotRequest,
     'CreateInstallationRequest': CreateInstallationRequest,
     'CreateMembershipRequest': CreateMembershipRequest,
     'CreatePoolRequest': CreatePoolRequest,
@@ -1378,6 +1637,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
+    'EvaluateGovernanceRequest': EvaluateGovernanceRequest,
     'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
     'EventPayloadArtifactRef': EventPayloadArtifactRef,
@@ -1390,12 +1650,18 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
+    'GovernanceCoverageRequest': GovernanceCoverageRequest,
+    'GovernanceCoverageResource': GovernanceCoverageResource,
+    'GovernanceEvaluationResource': GovernanceEvaluationResource,
+    'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
     'IntakeReceiptResource': IntakeReceiptResource,
+    'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
+    'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
     'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
@@ -1410,20 +1676,31 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'MailboxScanResult': MailboxScanResult,
     'MailboxSourceResource': MailboxSourceResource,
     'MembershipResource': MembershipResource,
+    'ModuleCatalog': ModuleCatalog,
+    'ModuleDependencies': ModuleDependencies,
+    'ModuleEnvelopeRequest': ModuleEnvelopeRequest,
+    'ModuleReadiness': ModuleReadiness,
+    'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
     'ParticipantResource': ParticipantResource,
+    'PolicyBindingResource': PolicyBindingResource,
+    'PolicyVersionResource': PolicyVersionResource,
     'PoolResource': PoolResource,
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
     'PrincipalResource': PrincipalResource,
     'ProcessingClaim': ProcessingClaim,
+    'ProcessingEventReceipt': ProcessingEventReceipt,
     'ProcessingItemResource': ProcessingItemResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
     'ProviderConsumeResource': ProviderConsumeResource,
     'ProviderDispatchRequest': ProviderDispatchRequest,
     'ProviderEvidenceRequest': ProviderEvidenceRequest,
     'ProviderValidationResource': ProviderValidationResource,
+    'PublishPolicyRequest': PublishPolicyRequest,
     'PublisherResource': PublisherResource,
+    'PutAgentSettingsRequest': PutAgentSettingsRequest,
+    'PutAgentSpecializationRequest': PutAgentSpecializationRequest,
     'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
@@ -1431,6 +1708,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
+    'RecordProcessingEventRequest': RecordProcessingEventRequest,
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
@@ -1447,6 +1725,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
+    'TenantModuleQueryRequest': TenantModuleQueryRequest,
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
     'TransitionTaskRequest': TransitionTaskRequest,
@@ -2023,3 +2302,84 @@ class AgentDbClient:
 
     def recordProviderEvidence(self, body: ProviderEvidenceRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> InputAttachment:
         return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/evidence", attemptId=attemptId), body, 'providerDispatch', options), 'InputAttachment')
+
+    def putAgentSettings(self, body: PutAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('POST', "/v1/agent-settings", body, 'client', options), 'AgentSettingsResource')
+
+    def lookupAgentSettings(self, body: LookupAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('POST', "/v1/agent-settings/lookup", body, 'client', options), 'AgentSettingsResource')
+
+    def getAgentSettingsVersion(self, settingsVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
+        return _decode(self._request('GET', self._path("/v1/agent-settings/versions/{settingsVersionId}", settingsVersionId=settingsVersionId), None, 'client', options), 'AgentSettingsResource')
+
+    def createGovernanceSnapshot(self, body: CreateGovernanceSnapshotRequest, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('POST', "/v1/governance/snapshots", body, 'client', options), 'GovernanceSnapshotResource')
+
+    def getGovernanceSnapshot(self, snapshotId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/governance/snapshots/{snapshotId}", snapshotId=snapshotId), None, 'client', options), 'GovernanceSnapshotResource')
+
+    def publishPolicy(self, body: PublishPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyVersionResource:
+        return _decode(self._request('POST', "/v1/policy-versions", body, 'client', options), 'PolicyVersionResource')
+
+    def bindPolicy(self, body: BindPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyBindingResource:
+        return _decode(self._request('POST', "/v1/policy-bindings", body, 'client', options), 'PolicyBindingResource')
+
+    def getWorkerGovernanceSnapshot(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/governance-snapshot", attemptId=attemptId), None, 'attempt', options), 'GovernanceSnapshotResource')
+
+    def getActionGovernanceSnapshot(self, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionGovernanceSnapshotResource:
+        return _decode(self._request('GET', self._path("/v1/actions/{actionId}/governance-snapshot", actionId=actionId), None, 'client', options), 'ActionGovernanceSnapshotResource')
+
+    def evaluateGovernance(self, body: EvaluateGovernanceRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceEvaluationResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/evaluations", executionId=executionId), body, 'attempt', options), 'GovernanceEvaluationResource')
+
+    def getGovernanceCoverage(self, body: GovernanceCoverageRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceCoverageResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/coverage", executionId=executionId), body, 'attempt', options), 'GovernanceCoverageResource')
+
+    def putAgentSpecialization(self, body: PutAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('POST', "/v1/agent-specializations", body, 'tenantAdmin', options), 'AgentSpecializationResource')
+
+    def lookupAgentSpecialization(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('POST', "/v1/agent-specializations/lookup", body, 'client', options), 'AgentSpecializationResource')
+
+    def getAgentSpecializationVersion(self, specializationVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
+        return _decode(self._request('GET', self._path("/v1/agent-specializations/versions/{specializationVersionId}", specializationVersionId=specializationVersionId), None, 'client', options), 'AgentSpecializationResource')
+
+    def recordProcessingEvent(self, body: RecordProcessingEventRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ProcessingEventReceipt:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/processing-events", executionId=executionId), body, 'attempt', options), 'ProcessingEventReceipt')
+
+    def getAgentSpecializationCatalog(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationCatalogResource:
+        return _decode(self._request('POST', "/v1/agent-specializations/catalog", body, 'client', options), 'AgentSpecializationCatalogResource')
+
+    def getModuleCatalog(self, options: AgentDbRequestOptions | None = None) -> ModuleCatalog:
+        return _decode(self._request('GET', "/v1/data/catalog", None, 'client', options), 'ModuleCatalog')
+
+    def listModuleResource(self, resourceKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('GET', self._path("/v1/data/{resourceKey}", resourceKey=resourceKey), None, 'client', options), 'ModuleResult')
+
+    def getModuleResource(self, resourceKey: str, objectId: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('GET', self._path("/v1/data/{resourceKey}/{objectId}", resourceKey=resourceKey, objectId=objectId), None, 'client', options), 'ModuleResult')
+
+    def createModuleResource(self, body: ModuleInput, resourceKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/data/{resourceKey}", resourceKey=resourceKey), body, 'client', options), 'ModuleResult')
+
+    def invokeModuleResourceAction(self, body: ModuleInput, resourceKey: str, objectId: str, actionKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/data/{resourceKey}/{objectId}/actions/{actionKey}", resourceKey=resourceKey, objectId=objectId, actionKey=actionKey), body, 'client', options), 'ModuleResult')
+
+    def invokeWorkerModuleCommand(self, body: ModuleEnvelopeRequest, attemptId: str, moduleKey: str, commandKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/modules/{moduleKey}/commands/{commandKey}", attemptId=attemptId, moduleKey=moduleKey, commandKey=commandKey), body, 'attempt', options), 'ModuleResult')
+
+    def invokeWorkerModuleQuery(self, body: ModuleEnvelopeRequest, attemptId: str, moduleKey: str, queryKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/modules/{moduleKey}/queries/{queryKey}", attemptId=attemptId, moduleKey=moduleKey, queryKey=queryKey), body, 'attempt', options), 'ModuleResult')
+
+    def invokeTenantModuleQuery(self, body: TenantModuleQueryRequest, tenantId: str, moduleKey: str, queryKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/tenants/{tenantId}/modules/{moduleKey}/queries/{queryKey}", tenantId=tenantId, moduleKey=moduleKey, queryKey=queryKey), body, 'client', options), 'ModuleResult')
+
+    def getWorkerModuleDependencies(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> ModuleDependencies:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/module-dependencies", attemptId=attemptId), None, 'attempt', options), 'ModuleDependencies')
+
+    def getWorkerModuleReadiness(self, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
+        return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options), 'ModuleReadiness')
+
+    def putModuleSettings(self, body: ModuleSettingsRequest, moduleKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
+        return _decode(self._request('POST', self._path("/v1/modules/{moduleKey}/settings", moduleKey=moduleKey), body, 'client', options), 'ModuleResult')

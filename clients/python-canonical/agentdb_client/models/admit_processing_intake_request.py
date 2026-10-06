@@ -34,13 +34,14 @@ class AdmitProcessingIntakeRequest(BaseModel):
     source_artifact_id: UUID = Field(alias="sourceArtifactId")
     content_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="contentSha256")
     configuration_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="configurationSha256")
+    governance_snapshot_id: Optional[UUID] = Field(default=None, alias="governanceSnapshotId")
     intake: AcceptCaseIntakeRequest
     installation_id: Optional[UUID] = Field(default=None, alias="installationId")
     input_attachments: Annotated[List[InputAttachment], Field(max_length=32)] = Field(alias="inputAttachments")
     max_attempts: Optional[Annotated[int, Field(le=10, strict=True, ge=1)]] = Field(default=None, alias="maxAttempts")
     retry_delay_seconds: Optional[Annotated[int, Field(le=86400, strict=True, ge=1)]] = Field(default=None, alias="retryDelaySeconds")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["namespace", "sourceArtifactId", "contentSha256", "configurationSha256", "intake", "installationId", "inputAttachments", "maxAttempts", "retryDelaySeconds"]
+    __properties: ClassVar[List[str]] = ["namespace", "sourceArtifactId", "contentSha256", "configurationSha256", "governanceSnapshotId", "intake", "installationId", "inputAttachments", "maxAttempts", "retryDelaySeconds"]
 
     @field_validator('content_sha256', mode='before')
     def content_sha256_validate_regular_expression(cls, value):
@@ -133,6 +134,7 @@ class AdmitProcessingIntakeRequest(BaseModel):
             "sourceArtifactId": obj.get("sourceArtifactId"),
             "contentSha256": obj.get("contentSha256"),
             "configurationSha256": obj.get("configurationSha256"),
+            "governanceSnapshotId": obj.get("governanceSnapshotId"),
             "intake": AcceptCaseIntakeRequest.from_dict(obj["intake"]) if obj.get("intake") is not None else None,
             "installationId": obj.get("installationId"),
             "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None,
@@ -145,5 +147,3 @@ class AdmitProcessingIntakeRequest(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

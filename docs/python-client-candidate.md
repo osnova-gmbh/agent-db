@@ -1,6 +1,6 @@
 # Canonical Python client candidate
 
-`clients/python-canonical` contains the unpublished `agentdb-client==0.2.2`
+`clients/python-canonical` contains the unpublished `agentdb-client==0.2.4`
 candidate, importing `agentdb_client`. It is generated from AgentDb's authoritative
 `docs/openapi.json` by OpenAPI Generator 7.16.0 using the existing vendored Python
 templates. `clients/python/agentdb` remains available for interim consumers.
@@ -21,10 +21,11 @@ Generation replaces only the marked, generated `clients/python-canonical`
 directory. Handwritten tests live in `clients/python-canonical-tests`. It leaves
 the existing custom generator outputs and release manifest intact.
 
-`AGENTDB_CLIENT_CANDIDATE.json` records the base source commit, exact OpenAPI,
+`AGENTDB_CLIENT_CANDIDATE.json` records the source commit used for regeneration, exact OpenAPI,
 template, generator-support and generated-package digests. The manifest is also
-included as `agentdb_client/candidate.json` inside the wheel. These digests record
-the candidate tree even when upstream changes have not yet been committed.
+included as `agentdb_client/candidate.json` inside the wheel. The final candidate
+is regenerated after committing its source, then the provenance change is committed
+separately. Its API and generated model digests stay unchanged across that update.
 
 The generator staging copy annotates existing `additionalProperties: false`
 constraints so the standard Python template retains closed-object validation.
@@ -39,7 +40,7 @@ retry; callers must reconcile uncertain mutations before trying again.
 
 Construct `ApiClient(Configuration(host=url, access_token=worker_token, retries=0))`.
 Set `X-AgentDb-Api-Version: 0.1.0` using `set_default_header`; the package version
-`0.2.0` and HTTP API version `0.1.0` are distinct. Supply the stable
+`0.2.4` and HTTP API version `0.1.0` are distinct. Supply the stable
 `Idempotency-Key` in each operation's `_headers` dictionary. Also set
 `X-AgentDb-Sdk: 1/0.1.0`; generated clients do not add AgentDb version headers or
 perform a compatibility preflight automatically.

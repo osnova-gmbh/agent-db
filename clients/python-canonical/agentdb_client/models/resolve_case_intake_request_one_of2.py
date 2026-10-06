@@ -111,5 +111,3 @@ class ResolveCaseIntakeRequestOneOf2(BaseModel):
             "startTemplateVersion": obj.get("startTemplateVersion")
         })
         return _obj
-
-

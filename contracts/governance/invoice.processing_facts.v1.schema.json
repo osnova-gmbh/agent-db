@@ -1,0 +1,97 @@
+{
+  "type": "object",
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": ["voucher_ingestion", "voucher_assignment", "read_only"]
+    },
+    "matched": {
+      "type": "boolean"
+    },
+    "source_amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+      "maxLength": 40
+    },
+    "bookkeeping_amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+      "maxLength": 40
+    },
+    "match_score": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+      "maxLength": 40
+    },
+    "match_margin": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+      "maxLength": 40
+    },
+    "source_currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "bookkeeping_currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "minLength": 3,
+      "maxLength": 3
+    },
+    "bank_account_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "organization_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "credential_account": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "browser_profile_alias": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "connection_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "mailbox_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "match_reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "required": [
+    "operation",
+    "matched",
+    "source_amount",
+    "bookkeeping_amount",
+    "match_score",
+    "match_margin",
+    "source_currency",
+    "bookkeeping_currency",
+    "bank_account_id",
+    "organization_id",
+    "credential_account",
+    "browser_profile_alias",
+    "connection_id",
+    "mailbox_id",
+    "match_reason"
+  ],
+  "additionalProperties": false
+}

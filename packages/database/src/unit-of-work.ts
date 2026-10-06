@@ -5,7 +5,7 @@ import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/applica
 import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from './commands/begin-request.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
-import { CommandError } from './sql.js';
+import { CommandError, postgresTransactionConflict } from './sql.js';
 import { queryOne } from './sql.js';
 import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
 import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
@@ -43,6 +43,10 @@ export function createApiRequestUnitOfWork(
             [identity.attemptId, identity.principalId, identity.attemptToken],
           );
           if (!bound?.target) throw new CommandError('stale_attempt', 'queue delivery');
+          await queryOne(client, 'SELECT core.bind_module_attempt_token($1::uuid,$2)', [
+            identity.attemptId,
+            identity.attemptToken,
+          ]);
           queueDeadline = bound.target;
         }
         const failpoint = process.env['AGENTDB_FAILPOINT'];
@@ -85,7 +89,7 @@ export function createApiRequestUnitOfWork(
         } catch {
           /* keep original error */
         }
-        throw error;
+        throw postgresTransactionConflict(error) ?? error;
       } finally {
         client.release();
       }

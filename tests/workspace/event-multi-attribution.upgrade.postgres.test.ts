@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000146__reconciliation_tenant_boundary';
+const SCHEMA_HEAD = '000178__optional_database_modules_release';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

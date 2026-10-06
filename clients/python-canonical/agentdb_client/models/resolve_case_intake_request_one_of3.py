@@ -99,5 +99,3 @@ class ResolveCaseIntakeRequestOneOf3(BaseModel):
             "disposition": obj.get("disposition")
         })
         return _obj
-
-

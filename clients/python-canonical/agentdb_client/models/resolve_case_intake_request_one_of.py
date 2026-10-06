@@ -99,5 +99,3 @@ class ResolveCaseIntakeRequestOneOf(BaseModel):
             "caseId": obj.get("caseId")
         })
         return _obj
-
-

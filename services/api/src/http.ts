@@ -1,4 +1,5 @@
 import { handleProviderDispatch } from './provider-dispatch.js';
+import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -31,6 +32,8 @@ import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
+import { parseModuleQuery } from './module-routes.js';
+import { handleModuleEvidence } from './module-evidence.js';
 import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
 import { dispatchActionReviewHttp } from './action-review-routes.js';
 import { dispatchMailboxQueueHttp } from './mailbox-queue-routes.js';
@@ -203,6 +206,10 @@ export function createAdminHttpServer(options: {
         }
         return;
       }
+      if (resolveHttpAuthClass(method, path) === undefined) {
+        sendJson(response, 404, errorBody('route_not_found', correlationId));
+        return;
+      }
       const isProviderCallback = path.startsWith('/v1/provider-callbacks/');
       const rawBody =
         method === 'POST' && isProviderCallback
@@ -294,6 +301,33 @@ export function createAdminHttpServer(options: {
             throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
           }
         });
+      }
+      if (
+        method === 'POST' &&
+        /^\/v1\/worker\/executions\/[0-9a-f-]{36}\/(actions|governance\/evaluations)$/.test(path)
+      ) {
+        const governed =
+          path.endsWith('/evaluations') ||
+          (body !== null && typeof body === 'object' && 'governanceSnapshotId' in body);
+        if (governed) {
+          if (!idempotencyKey || !options.artifacts)
+            throw new HttpCommandError(
+              'invalid_transition',
+              'governance evidence store unavailable',
+            );
+          const result = await handleGovernanceMaterial({
+            path,
+            body,
+            identity,
+            idempotencyKey,
+            unitOfWork: options.unitOfWork,
+            artifacts: options.artifacts,
+          });
+          if (result) {
+            sendJson(response, result.status, result.body);
+            return;
+          }
+        }
       }
       const queued = await dispatchQueueDeliveryHttp(
         method,
@@ -406,6 +440,19 @@ export function createAdminHttpServer(options: {
         sendJson(response, 200, result);
         return;
       }
+      const moduleEvidence = await handleModuleEvidence({
+        method,
+        path,
+        body,
+        identity,
+        idempotencyKey: idempotencyKey ?? '',
+        unitOfWork: options.unitOfWork,
+        ...(options.artifacts ? { artifacts: options.artifacts } : {}),
+      });
+      if (moduleEvidence) {
+        sendJson(response, moduleEvidence.status, moduleEvidence.body);
+        return;
+      }
       const result = await options.unitOfWork.run(identity, async (scope) => {
         if (method === 'POST' && isFrozenDispatchPath(path)) {
           const status = (await scope.queries.execute({
@@ -418,13 +465,16 @@ export function createAdminHttpServer(options: {
         }
         const listQuery =
           method === 'GET' &&
-          (path.endsWith('/events') ||
-            path.endsWith('/timeline') ||
-            path.endsWith('/graph') ||
-            path === '/v1/queue/items' ||
-            path === '/v1/queue/dead-letter')
-            ? parseListQuery(url)
-            : undefined;
+          (path.startsWith('/v1/data/') || path === '/v1/worker/module-readiness')
+            ? parseModuleQuery(url)
+            : method === 'GET' &&
+                (path.endsWith('/events') ||
+                  path.endsWith('/timeline') ||
+                  path.endsWith('/graph') ||
+                  path === '/v1/queue/items' ||
+                  path === '/v1/queue/dead-letter')
+              ? parseListQuery(url)
+              : undefined;
         return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);
       });
       if (
@@ -489,7 +539,12 @@ export function createAdminHttpServer(options: {
           return;
         }
       }
-      sendJson(response, result.status, result.body);
+      const moduleDenied =
+        result.body &&
+        typeof result.body === 'object' &&
+        !Array.isArray(result.body) &&
+        (result.body as Record<string, unknown>)['error'] === 'policy_denied';
+      sendJson(response, moduleDenied ? 403 : result.status, result.body);
       options.telemetry?.record('api.latency_ms', {
         path,
         status: result.status,
@@ -524,7 +579,18 @@ export function createAdminHttpServer(options: {
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
       const explicitStatus = httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
       const status = statusFor(code, frozen ? 503 : explicitStatus);
-      sendJson(response, status, errorBody(code, correlationId, status === 503));
+      const transactionConflict =
+        status === 409 &&
+        code === 'version_conflict' &&
+        typeof error === 'object' &&
+        error !== null &&
+        'retryable' in error &&
+        error.retryable === true;
+      sendJson(
+        response,
+        status,
+        errorBody(code, correlationId, status === 503 || transactionConflict),
+      );
       options.logging?.({
         service: 'api',
         path: requestPath,

@@ -370,7 +370,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000146__reconciliation_tenant_boundary',
+      '000178__optional_database_modules_release',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
@@ -2389,12 +2389,42 @@ describe('pg-boss API delivery boundary', () => {
         pendingAttachmentRef: 'part-91',
         sourceArtifactId: randomUUID(),
       };
-      await admin.query(
-        `INSERT INTO core.discovery_checkpoints
+      // Checkpoint events require a real actor. Seed legacy cursor history through
+      // the authenticated CAS command, retaining its original populated version.
+      await expect(
+        admin.query(
+          `INSERT INTO core.discovery_checkpoints
         (tenant_id,namespace,checkpoint_key,version,state)
         VALUES($1,'gmail:invoice','populated-library-key',7,$2::jsonb)`,
-        [ids.tenantA, JSON.stringify(populatedState)],
-      );
+          [ids.tenantA, JSON.stringify(populatedState)],
+        ),
+      ).rejects.toMatchObject({
+        message: 'authentication_required',
+        detail: 'missing request context',
+      });
+      expect(
+        (
+          await admin.query(
+            `SELECT count(*)::integer AS n FROM core.discovery_checkpoints
+        WHERE tenant_id=$1 AND namespace='gmail:invoice' AND checkpoint_key='populated-library-key'`,
+            [ids.tenantA],
+          )
+        ).rows[0].n,
+      ).toBe(0);
+      for (let version = 1; version <= 7; version++) {
+        const seeded = await post(
+          '/v1/discovery-checkpoints',
+          {
+            namespace: 'gmail:invoice',
+            key: 'populated-library-key',
+            expectedVersion: version - 1,
+            state: version === 7 ? populatedState : {},
+          },
+          scanner(`a2-populated-checkpoint-${version}-${randomUUID()}`),
+        );
+        expect(seeded.status, JSON.stringify(seeded.body)).toBe(200);
+        expect(seeded.body['version']).toBe(version);
+      }
       const populatedSource = `gmail:${createHash('sha256').update(randomUUID()).digest('hex')}`;
       const populated = await post(
         '/v1/mailbox-sources',
@@ -2418,12 +2448,20 @@ describe('pg-boss API delivery boundary', () => {
         checkpointVersion: 7,
         checkpointState: populatedState,
       });
-      await admin.query(
-        `INSERT INTO core.discovery_checkpoints
-        (tenant_id,namespace,checkpoint_key,version,state)
-        VALUES($1,'gmail:invoice','pending-upload-drain-key',3,$2::jsonb)`,
-        [ids.tenantA, JSON.stringify({ source_artifact: { artifact_id: randomUUID() } })],
-      );
+      for (let version = 1; version <= 3; version++) {
+        const seeded = await post(
+          '/v1/discovery-checkpoints',
+          {
+            namespace: 'gmail:invoice',
+            key: 'pending-upload-drain-key',
+            expectedVersion: version - 1,
+            state: version === 3 ? { source_artifact: { artifact_id: randomUUID() } } : {},
+          },
+          scanner(`a2-undrained-checkpoint-${version}-${randomUUID()}`),
+        );
+        expect(seeded.status, JSON.stringify(seeded.body)).toBe(200);
+        expect(seeded.body['version']).toBe(version);
+      }
       const undrained = await post(
         '/v1/mailbox-sources',
         {

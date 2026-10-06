@@ -33,7 +33,9 @@ class ProcessingItemResource(BaseModel):
     namespace: Annotated[str, Field(min_length=1, strict=True, max_length=128)]
     content_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="contentSha256")
     configuration_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="configurationSha256")
+    governance_snapshot_id: Optional[UUID] = Field(default=None, alias="governanceSnapshotId")
     source_artifact_id: UUID = Field(alias="sourceArtifactId")
+    input_artifact_id: Optional[UUID] = Field(default=None, alias="inputArtifactId")
     intake_id: UUID = Field(alias="intakeId")
     run_id: UUID = Field(alias="runId")
     work_item_id: UUID = Field(alias="workItemId")
@@ -48,7 +50,7 @@ class ProcessingItemResource(BaseModel):
     result_artifact_id: Optional[UUID] = Field(default=None, alias="resultArtifactId")
     awaited_action_id: Optional[UUID] = Field(default=None, alias="awaitedActionId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["processingId", "namespace", "contentSha256", "configurationSha256", "sourceArtifactId", "intakeId", "runId", "workItemId", "dispatchId", "state", "attempts", "maxAttempts", "retryDelaySeconds", "version", "retryAt", "reasonCode", "resultArtifactId", "awaitedActionId"]
+    __properties: ClassVar[List[str]] = ["processingId", "namespace", "contentSha256", "configurationSha256", "governanceSnapshotId", "sourceArtifactId", "inputArtifactId", "intakeId", "runId", "workItemId", "dispatchId", "state", "attempts", "maxAttempts", "retryDelaySeconds", "version", "retryAt", "reasonCode", "resultArtifactId", "awaitedActionId"]
 
     @field_validator('content_sha256', mode='before')
     def content_sha256_validate_regular_expression(cls, value):
@@ -135,7 +137,9 @@ class ProcessingItemResource(BaseModel):
             "namespace": obj.get("namespace"),
             "contentSha256": obj.get("contentSha256"),
             "configurationSha256": obj.get("configurationSha256"),
+            "governanceSnapshotId": obj.get("governanceSnapshotId"),
             "sourceArtifactId": obj.get("sourceArtifactId"),
+            "inputArtifactId": obj.get("inputArtifactId"),
             "intakeId": obj.get("intakeId"),
             "runId": obj.get("runId"),
             "workItemId": obj.get("workItemId"),
@@ -156,5 +160,3 @@ class ProcessingItemResource(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000146__reconciliation_tenant_boundary']):
-            raise ValueError("must be one of enum values ('000146__reconciliation_tenant_boundary')")
+        if value not in set(['000178__optional_database_modules_release']):
+            raise ValueError("must be one of enum values ('000178__optional_database_modules_release')")
         return value
 
     @field_validator('api')
@@ -150,5 +150,3 @@ class VersionResponse(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

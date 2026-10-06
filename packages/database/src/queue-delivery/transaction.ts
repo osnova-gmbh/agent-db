@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from '../commands/begin-request.js';
-import { CommandError, queryOne } from '../sql.js';
+import { CommandError, postgresTransactionConflict, queryOne } from '../sql.js';
 
 export interface QueueTransaction {
   readonly client: PoolClient;
@@ -33,7 +33,9 @@ export async function withQueueTransaction<T>(
     } catch {
       /* retain the original error */
     }
-    throw error;
+    // pg-boss uses the raw executor, bypassing queryOne's error translation.
+    // Normalize only PostgreSQL's rolled-back transaction conflicts.
+    throw postgresTransactionConflict(error) ?? error;
   } finally {
     client.release();
   }

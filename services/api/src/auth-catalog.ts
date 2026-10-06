@@ -26,8 +26,13 @@ function patternFor(path: string): RegExp {
     .replace(/\{sourceId\}/g, UUID)
     .replace(/\{jobId\}/g, UUID)
     .replace(/\{objectId\}/g, UUID)
+    .replace(/\{(?:snapshotId|settingsVersionId|specializationVersionId|invoiceId)\}/g, UUID)
     .replace(/\{provider\}/g, PROVIDER);
-  return new RegExp(`^${escaped}$`);
+  const keys = escaped.replace(
+    /\{(?:moduleKey|resourceKey|commandKey|queryKey|actionKey)\}/g,
+    '[a-z][a-z0-9._-]{1,95}',
+  );
+  return new RegExp(`^${keys}$`);
 }
 
 const CATALOG = HTTP_OPERATIONS.map((operation) => ({

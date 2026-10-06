@@ -8,6 +8,7 @@ import {
 } from './artifact-finalize-required.helpers.ts';
 import {
   acceptRunQuery,
+  acceptRunQueryRaw,
   claimDispatch,
   startWorkLineageStack,
   type WorkLineageStack,

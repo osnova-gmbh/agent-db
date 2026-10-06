@@ -59,7 +59,27 @@ export function annotateClosedPythonSchemas(value) {
   // Generator 7.16 loses closed-object metadata for some OpenAPI 3.1 schemas.
   // Preserve the existing constraint as a vendor annotation for our template.
   if (value.additionalProperties === false) result['x-agentdb-closed-object'] = true;
+  if (Array.isArray(value.type) && value.type.includes('null')) {
+    // Generator 7.16 drops OpenAPI 3.1 nullable type-array constraints.
+    const kinds = value.type.filter((kind) => kind !== 'null');
+    if (kinds.length === 1) {
+      result.type = kinds[0];
+      result.nullable = true;
+      result['x-agentdb-nullable'] = true;
+    }
+  }
+  if (value.type === 'boolean' && value.enum?.length) {
+    result['x-agentdb-boolean-enum'] = value.enum
+      .map((entry) => (entry ? 'True' : 'False'))
+      .join(', ');
+  }
   return result;
+}
+
+export function normalizeNullablePythonAssignments(source) {
+  // x-py-typing contains both the annotation and the aliased Field assignment.
+  // The template's required nullable wrapper must enclose only the annotation.
+  return source.replace(/^(\s+\w+: Optional\[)(.+?) = (Field\(.+\))\]$/gm, '$1$2] = $3');
 }
 
 export function buildPythonShadowGenerationCommand(options = {}) {
@@ -123,6 +143,15 @@ export async function generatePythonShadowClient(options = {}) {
       });
 
       normalizeLfTree(generatedPath);
+      const modelsPath = join(generatedPath, pins.pythonImportPackage, 'models');
+      for (const name of readdirSync(modelsPath)) {
+        if (!name.endsWith('.py')) continue;
+        const path = join(modelsPath, name);
+        writeFileSync(
+          path,
+          `${normalizeNullablePythonAssignments(readFileSync(path, 'utf8')).trimEnd()}\n`,
+        );
+      }
       writePythonShadowMarker(generatedPath, pins);
       mkdirSync(dirname(outputDir), { recursive: true });
       cpSync(generatedPath, outputDir, { recursive: true });

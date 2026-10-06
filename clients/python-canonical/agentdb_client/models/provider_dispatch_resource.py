@@ -175,5 +175,3 @@ class ProviderDispatchResource(BaseModel):
             "operationConsumed": obj.get("operationConsumed")
         })
         return _obj
-
-

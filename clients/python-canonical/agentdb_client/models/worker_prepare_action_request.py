@@ -38,12 +38,27 @@ class WorkerPrepareActionRequest(BaseModel):
     input_attachments: Optional[Annotated[List[InputAttachment], Field(max_length=32)]] = Field(default=None, alias="inputAttachments")
     case_id: Optional[UUID] = Field(default=None, alias="caseId")
     generation: Annotated[int, Field(strict=True, ge=1)]
+    governance_snapshot_id: Optional[UUID] = Field(default=None, alias="governanceSnapshotId")
+    evidence_artifact_id: Optional[UUID] = Field(default=None, alias="evidenceArtifactId")
+    evidence_sha256: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = Field(default=None, alias="evidenceSha256")
+    governance_facts: Optional[Dict[str, Any]] = Field(default=None, alias="governanceFacts")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation"]
+    __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation", "governanceSnapshotId", "evidenceArtifactId", "evidenceSha256", "governanceFacts"]
 
     @field_validator('input_sha256', mode='before')
     def input_sha256_validate_regular_expression(cls, value):
         """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[0-9a-f]{64}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[0-9a-f]{64}$/")
+        return value
+
+    @field_validator('evidence_sha256', mode='before')
+    def evidence_sha256_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        if value is None:
+            return value
+
         candidate = value
         if not isinstance(candidate, str) or not re.match(r"^[0-9a-f]{64}$", candidate):
             raise ValueError(r"must validate the regular expression /^[0-9a-f]{64}$/")
@@ -125,7 +140,11 @@ class WorkerPrepareActionRequest(BaseModel):
             "inputArtifactId": obj.get("inputArtifactId"),
             "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None,
             "caseId": obj.get("caseId"),
-            "generation": obj.get("generation")
+            "generation": obj.get("generation"),
+            "governanceSnapshotId": obj.get("governanceSnapshotId"),
+            "evidenceArtifactId": obj.get("evidenceArtifactId"),
+            "evidenceSha256": obj.get("evidenceSha256"),
+            "governanceFacts": obj.get("governanceFacts")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():
@@ -133,5 +152,3 @@ class WorkerPrepareActionRequest(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

@@ -113,5 +113,3 @@ class InstallationResource(BaseModel):
                 _obj.additional_properties[_key] = obj.get(_key)
 
         return _obj
-
-

@@ -24,3 +24,11 @@ Forbidden planner aliases: `agentdb_deploy`, merged `agentdb_queue`.
 Core roles cannot read or write `pgboss`. Queue roles cannot read or write
 `core`. Canonical §22.2 also names later-stage service and worker roles; those
 are outside the Stage 0 exact-ten contract.
+
+Optional packages retain these ten roles. `agentdb_owner` also owns opaque tenant
+schemas and their forced-RLS tables/functions. Only the deployment-only
+`agentdb_migrator` may install approved module SQL by assuming that role.
+`agentdb_api` receives explicit EXECUTE on registered bounded dispatch functions;
+no runtime role receives direct tenant table DML, registry/ledger writes, module
+installation or PUBLIC-derived privileges. The installer verifies actual ACLs,
+ownership, foreign keys, tenant keys and RLS before activation.

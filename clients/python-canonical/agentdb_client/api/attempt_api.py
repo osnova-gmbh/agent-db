@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
 from pydantic import Field, StrictBytes, StrictStr, field_validator
-from typing import Optional, Tuple, Union
+from typing import Any, Dict, Optional, Tuple, Union
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.action_resource import ActionResource
@@ -29,13 +29,22 @@ from agentdb_client.models.attempt_resource import AttemptResource
 from agentdb_client.models.checkpoint_resource import CheckpointResource
 from agentdb_client.models.complete_attempt_request import CompleteAttemptRequest
 from agentdb_client.models.create_checkpoint_request import CreateCheckpointRequest
+from agentdb_client.models.evaluate_governance_request import EvaluateGovernanceRequest
 from agentdb_client.models.evidence_request import EvidenceRequest
 from agentdb_client.models.evidence_resource import EvidenceResource
 from agentdb_client.models.execution_resource import ExecutionResource
 from agentdb_client.models.finalize_execution_artifact_upload_request import FinalizeExecutionArtifactUploadRequest
 from agentdb_client.models.finish_execution_request import FinishExecutionRequest
+from agentdb_client.models.governance_coverage_request import GovernanceCoverageRequest
+from agentdb_client.models.governance_coverage_resource import GovernanceCoverageResource
+from agentdb_client.models.governance_evaluation_resource import GovernanceEvaluationResource
+from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest
+from agentdb_client.models.module_dependencies import ModuleDependencies
+from agentdb_client.models.module_envelope_request import ModuleEnvelopeRequest
+from agentdb_client.models.processing_event_receipt import ProcessingEventReceipt
 from agentdb_client.models.processing_item_resource import ProcessingItemResource
+from agentdb_client.models.record_processing_event_request import RecordProcessingEventRequest
 from agentdb_client.models.settle_processing_attempt_request import SettleProcessingAttemptRequest
 from agentdb_client.models.store_execution_artifact_request import StoreExecutionArtifactRequest
 from agentdb_client.models.worker_artifact_upload_resource import WorkerArtifactUploadResource
@@ -1038,6 +1047,337 @@ class AttemptApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/worker/executions/{executionId}/checkpoints',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def evaluate_governance(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        evaluate_governance_request: EvaluateGovernanceRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GovernanceEvaluationResource:
+        """evaluate_governance
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param evaluate_governance_request: (required)
+        :type evaluate_governance_request: EvaluateGovernanceRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._evaluate_governance_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            evaluate_governance_request=evaluate_governance_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceEvaluationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def evaluate_governance_with_http_info(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        evaluate_governance_request: EvaluateGovernanceRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GovernanceEvaluationResource]:
+        """evaluate_governance
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param evaluate_governance_request: (required)
+        :type evaluate_governance_request: EvaluateGovernanceRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._evaluate_governance_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            evaluate_governance_request=evaluate_governance_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceEvaluationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def evaluate_governance_without_preload_content(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        evaluate_governance_request: EvaluateGovernanceRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """evaluate_governance
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param evaluate_governance_request: (required)
+        :type evaluate_governance_request: EvaluateGovernanceRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._evaluate_governance_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            evaluate_governance_request=evaluate_governance_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceEvaluationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _evaluate_governance_serialize(
+        self,
+        execution_id,
+        x_agent_db_attempt_token,
+        evaluate_governance_request,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if execution_id is not None:
+            _path_params['executionId'] = execution_id
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+        if evaluate_governance_request is not None:
+            _body_params = evaluate_governance_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/worker/executions/{executionId}/governance/evaluations',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -2669,7 +3009,7 @@ class AttemptApi:
         if 'Accept' not in _header_params:
             _header_params['Accept'] = self.api_client.select_header_accept(
                 [
-                    'application/octet-stream', 
+                    'application/octet-stream',
                     'application/json'
                 ]
             )
@@ -3017,6 +3357,337 @@ class AttemptApi:
 
 
     @validate_call
+    def get_governance_coverage(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        governance_coverage_request: GovernanceCoverageRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GovernanceCoverageResource:
+        """get_governance_coverage
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param governance_coverage_request: (required)
+        :type governance_coverage_request: GovernanceCoverageRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_governance_coverage_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            governance_coverage_request=governance_coverage_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceCoverageResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_governance_coverage_with_http_info(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        governance_coverage_request: GovernanceCoverageRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GovernanceCoverageResource]:
+        """get_governance_coverage
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param governance_coverage_request: (required)
+        :type governance_coverage_request: GovernanceCoverageRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_governance_coverage_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            governance_coverage_request=governance_coverage_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceCoverageResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_governance_coverage_without_preload_content(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        governance_coverage_request: GovernanceCoverageRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """get_governance_coverage
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param governance_coverage_request: (required)
+        :type governance_coverage_request: GovernanceCoverageRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_governance_coverage_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            governance_coverage_request=governance_coverage_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceCoverageResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_governance_coverage_serialize(
+        self,
+        execution_id,
+        x_agent_db_attempt_token,
+        governance_coverage_request,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if execution_id is not None:
+            _path_params['executionId'] = execution_id
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+        if governance_coverage_request is not None:
+            _body_params = governance_coverage_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/worker/executions/{executionId}/governance/coverage',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def get_worker_action(
         self,
         attempt_id: UUID,
@@ -3319,6 +3990,612 @@ class AttemptApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/v1/worker/attempts/{attemptId}/actions/{actionId}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_worker_governance_snapshot(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GovernanceSnapshotResource:
+        """get_worker_governance_snapshot
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_governance_snapshot_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceSnapshotResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_worker_governance_snapshot_with_http_info(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GovernanceSnapshotResource]:
+        """get_worker_governance_snapshot
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_governance_snapshot_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceSnapshotResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_worker_governance_snapshot_without_preload_content(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """get_worker_governance_snapshot
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_governance_snapshot_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GovernanceSnapshotResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_worker_governance_snapshot_serialize(
+        self,
+        attempt_id,
+        x_agent_db_attempt_token,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if attempt_id is not None:
+            _path_params['attemptId'] = attempt_id
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/v1/worker/attempts/{attemptId}/governance-snapshot',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_worker_module_dependencies(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ModuleDependencies:
+        """get_worker_module_dependencies
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_module_dependencies_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModuleDependencies",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_worker_module_dependencies_with_http_info(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[ModuleDependencies]:
+        """get_worker_module_dependencies
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_module_dependencies_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModuleDependencies",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_worker_module_dependencies_without_preload_content(
+        self,
+        attempt_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """get_worker_module_dependencies
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_worker_module_dependencies_serialize(
+            attempt_id=attempt_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModuleDependencies",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_worker_module_dependencies_serialize(
+        self,
+        attempt_id,
+        x_agent_db_attempt_token,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if attempt_id is not None:
+            _path_params['attemptId'] = attempt_id
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/v1/worker/attempts/{attemptId}/module-dependencies',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -3650,6 +4927,728 @@ class AttemptApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/worker/attempts/{attemptId}/heartbeat',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def invoke_worker_module_command(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        command_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """invoke_worker_module_command
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param command_key: (required)
+        :type command_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_command_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            command_key=command_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def invoke_worker_module_command_with_http_info(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        command_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """invoke_worker_module_command
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param command_key: (required)
+        :type command_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_command_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            command_key=command_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def invoke_worker_module_command_without_preload_content(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        command_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """invoke_worker_module_command
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param command_key: (required)
+        :type command_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_command_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            command_key=command_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _invoke_worker_module_command_serialize(
+        self,
+        attempt_id,
+        module_key,
+        command_key,
+        x_agent_db_attempt_token,
+        module_envelope_request,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if attempt_id is not None:
+            _path_params['attemptId'] = attempt_id
+        if module_key is not None:
+            _path_params['moduleKey'] = module_key
+        if command_key is not None:
+            _path_params['commandKey'] = command_key
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+        if module_envelope_request is not None:
+            _body_params = module_envelope_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/worker/attempts/{attemptId}/modules/{moduleKey}/commands/{commandKey}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def invoke_worker_module_query(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> Dict[str, object]:
+        """invoke_worker_module_query
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_query_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            query_key=query_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def invoke_worker_module_query_with_http_info(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[Dict[str, object]]:
+        """invoke_worker_module_query
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_query_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            query_key=query_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def invoke_worker_module_query_without_preload_content(
+        self,
+        attempt_id: UUID,
+        module_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        query_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)],
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        module_envelope_request: ModuleEnvelopeRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """invoke_worker_module_query
+
+
+        :param attempt_id: (required)
+        :type attempt_id: str
+        :param module_key: (required)
+        :type module_key: str
+        :param query_key: (required)
+        :type query_key: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param module_envelope_request: (required)
+        :type module_envelope_request: ModuleEnvelopeRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._invoke_worker_module_query_serialize(
+            attempt_id=attempt_id,
+            module_key=module_key,
+            query_key=query_key,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            module_envelope_request=module_envelope_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "Dict[str, object]",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _invoke_worker_module_query_serialize(
+        self,
+        attempt_id,
+        module_key,
+        query_key,
+        x_agent_db_attempt_token,
+        module_envelope_request,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if attempt_id is not None:
+            _path_params['attemptId'] = attempt_id
+        if module_key is not None:
+            _path_params['moduleKey'] = module_key
+        if query_key is not None:
+            _path_params['queryKey'] = query_key
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+        if module_envelope_request is not None:
+            _body_params = module_envelope_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/worker/attempts/{attemptId}/modules/{moduleKey}/queries/{queryKey}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -4997,6 +6996,337 @@ class AttemptApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/worker/executions/{executionId}/evidence',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def record_processing_event(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        record_processing_event_request: RecordProcessingEventRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ProcessingEventReceipt:
+        """record_processing_event
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param record_processing_event_request: (required)
+        :type record_processing_event_request: RecordProcessingEventRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._record_processing_event_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            record_processing_event_request=record_processing_event_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "ProcessingEventReceipt",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def record_processing_event_with_http_info(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        record_processing_event_request: RecordProcessingEventRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[ProcessingEventReceipt]:
+        """record_processing_event
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param record_processing_event_request: (required)
+        :type record_processing_event_request: RecordProcessingEventRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._record_processing_event_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            record_processing_event_request=record_processing_event_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "ProcessingEventReceipt",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def record_processing_event_without_preload_content(
+        self,
+        execution_id: UUID,
+        x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
+        record_processing_event_request: RecordProcessingEventRequest,
+        x_agent_db_worker_request_id: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """record_processing_event
+
+
+        :param execution_id: (required)
+        :type execution_id: str
+        :param x_agent_db_attempt_token: (required)
+        :type x_agent_db_attempt_token: str
+        :param record_processing_event_request: (required)
+        :type record_processing_event_request: RecordProcessingEventRequest
+        :param x_agent_db_worker_request_id:
+        :type x_agent_db_worker_request_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._record_processing_event_serialize(
+            execution_id=execution_id,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
+            record_processing_event_request=record_processing_event_request,
+            x_agent_db_worker_request_id=x_agent_db_worker_request_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "ProcessingEventReceipt",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _record_processing_event_serialize(
+        self,
+        execution_id,
+        x_agent_db_attempt_token,
+        record_processing_event_request,
+        x_agent_db_worker_request_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if execution_id is not None:
+            _path_params['executionId'] = execution_id
+        # process the query parameters
+        # process the header parameters
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
+        if x_agent_db_worker_request_id is not None:
+            _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
+        # process the form parameters
+        # process the body parameter
+        if record_processing_event_request is not None:
+            _body_params = record_processing_event_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'attemptAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/worker/executions/{executionId}/processing-events',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,

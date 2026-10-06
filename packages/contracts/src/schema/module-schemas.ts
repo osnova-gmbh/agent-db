@@ -1,0 +1,97 @@
+import { AGENTDB_ID, SHA256_SCHEMA } from './primitives.js';
+import {
+  strictRequest,
+  responseObject,
+  type ContractSchemaRegistry,
+  type JsonSchema,
+} from './types.js';
+const KEY: JsonSchema = {
+  type: 'string',
+  pattern: '^[a-z][a-z0-9._-]{1,95}$',
+  minLength: 2,
+  maxLength: 96,
+};
+const VERSION: JsonSchema = {
+  type: 'string',
+  pattern: '^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$',
+  maxLength: 32,
+};
+const JSON_OBJECT: JsonSchema = { type: 'object', additionalProperties: true, maxProperties: 128 };
+export const MODULE_SCHEMAS: ContractSchemaRegistry = {
+  ModuleInput: JSON_OBJECT,
+  ModuleEnvelopeRequest: strictRequest(
+    {
+      generation: { type: 'integer', minimum: 1, maximum: 2147483647 },
+      executionId: AGENTDB_ID,
+      moduleVersion: VERSION,
+      artifactSha256: SHA256_SCHEMA,
+      exportVersion: VERSION,
+      contractId: KEY,
+      input: JSON_OBJECT,
+      workerRequestId: { type: 'string', minLength: 1, maxLength: 256 },
+    },
+    [
+      'generation',
+      'executionId',
+      'moduleVersion',
+      'artifactSha256',
+      'exportVersion',
+      'contractId',
+      'input',
+    ],
+  ),
+  TenantModuleQueryRequest: strictRequest(
+    {
+      moduleVersion: VERSION,
+      artifactSha256: SHA256_SCHEMA,
+      exportVersion: VERSION,
+      contractId: KEY,
+      input: JSON_OBJECT,
+    },
+    ['input'],
+  ),
+  ModuleResult: JSON_OBJECT,
+  ModuleCatalog: responseObject(
+    {
+      formatVersion: { type: 'integer', enum: [1] },
+      resources: { type: 'array', maxItems: 64, items: JSON_OBJECT },
+    },
+    ['formatVersion', 'resources'],
+  ),
+  ModuleDependencies: responseObject(
+    {
+      agentVersionId: AGENTDB_ID,
+      runId: AGENTDB_ID,
+      installationId: AGENTDB_ID,
+      databasePackages: { type: 'array', maxItems: 64, items: JSON_OBJECT },
+    },
+    ['agentVersionId', 'runId', 'installationId', 'databasePackages'],
+  ),
+  ModuleReadiness: responseObject(
+    {
+      ready: { type: 'boolean' },
+      databasePackages: { type: 'array', maxItems: 64, items: JSON_OBJECT },
+      failures: {
+        type: 'array',
+        maxItems: 128,
+        items: responseObject(
+          {
+            moduleKey: KEY,
+            code: { type: 'string', maxLength: 96 },
+            message: { type: 'string', maxLength: 256 },
+          },
+          ['moduleKey', 'code', 'message'],
+        ),
+      },
+    },
+    ['ready', 'databasePackages', 'failures'],
+  ),
+  ModuleSettingsRequest: strictRequest(
+    {
+      expectedRevision: { type: 'integer', minimum: 0, maximum: 2147483647 },
+      installationId: AGENTDB_ID,
+      values: JSON_OBJECT,
+    },
+    ['expectedRevision', 'values'],
+  ),
+};

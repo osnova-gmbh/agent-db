@@ -35,7 +35,15 @@ function composeFiles(stable) {
 function composeArgs(extra, stable, env) {
   const project = env.COMPOSE_PROJECT_NAME;
   const prefix = project ? ['compose', '-p', project] : ['compose'];
-  return [...prefix, '--env-file', envFile, ...composeFiles(stable), ...extra];
+  const testOverride = env.AGENTDB_TEST_STANDALONE_COMPOSE_OVERRIDE_FILE;
+  return [
+    ...prefix,
+    '--env-file',
+    envFile,
+    ...composeFiles(stable),
+    ...(testOverride ? ['-f', testOverride] : []),
+    ...extra,
+  ];
 }
 
 function ensureEnv(stable) {

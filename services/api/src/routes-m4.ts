@@ -120,6 +120,14 @@ export async function dispatchM4Http(
         caseId: parsed.caseId,
         executionId: workerAction[1],
         generation: parsed.generation,
+        ...(parsed.governanceSnapshotId === undefined
+          ? {}
+          : {
+              governanceSnapshotId: parsed.governanceSnapshotId,
+              governanceFacts: parsed.governanceFacts,
+              evidenceArtifactId: parsed.evidenceArtifactId,
+              evidenceSha256: parsed.evidenceSha256,
+            }),
       },
       201,
     );
