@@ -829,7 +829,7 @@ describe('approved invoice package real database proof', () => {
         [{ moduleKey: 'cogit.invoice', artifactSha256: modernDigest }],
       );
       expect(upgraded.status).toBe('installed');
-      expect(upgraded.version).toBe('2.0.0');
+      expect(upgraded.moduleVersion).toBe('2.0.0');
       expect(
         (
           await stack.ownerQuery(
@@ -866,15 +866,28 @@ describe('approved invoice package real database proof', () => {
     const neverInstalled = await unboundAction('succeed', 'test');
     expect(neverInstalled.status, JSON.stringify(neverInstalled.body)).toBe(201);
     // Exercise the real trigger with a retained version after active metadata changes.
-    // All fixture metadata and the temporary trigger table disappear on rollback.
+    // All fixture metadata and the probe table disappear on rollback.
+    const retainedActionProbe = `"${schemaB}".retained_action_probe`;
     const retained = new pg.Client(config);
     await retained.connect();
     try {
       await retained.query('BEGIN');
       await retained.query('SET LOCAL ROLE agentdb_owner');
+      const retainedInstallationId = randomUUID();
+      const retainedInstallation = await retained.query(
+        'INSERT INTO core.agent_installations(tenant_id,installation_id,definition_id,version_id,agent_principal_id,status,executable_sha256,manifest_sha256) SELECT $1,$2,definition_id,version_id,$3,status,executable_sha256,manifest_sha256 FROM core.agent_installations WHERE tenant_id=$4 AND installation_id=$5',
+        [
+          tenantB,
+          retainedInstallationId,
+          stack.ids['bev'],
+          stack.ids['tenantA'],
+          stack.ids['installationA'],
+        ],
+      );
+      expect(retainedInstallation.rowCount).toBe(1);
       await retained.query(
         "INSERT INTO core.agent_installation_modules(tenant_id,installation_id,module_key,version,artifact_sha256,exports) VALUES($1,$2,'cogit.invoice','1.0.0',$3,'[]')",
-        [tenantB, stack.ids['installationB'], digest],
+        [tenantB, retainedInstallationId, digest],
       );
       await retained.query(
         "UPDATE core.tenant_modules SET version='2.0.0',artifact_sha256=$2,revision=2 WHERE tenant_id=$1 AND module_key='cogit.invoice'",
@@ -885,20 +898,20 @@ describe('approved invoice package real database proof', () => {
         [tenantB],
       );
       await retained.query(
-        'CREATE TEMP TABLE retained_action_probe(LIKE core.actions INCLUDING DEFAULTS)',
+        `CREATE TABLE ${retainedActionProbe}(LIKE core.actions INCLUDING DEFAULTS)`,
       );
       await retained.query(
-        'CREATE TRIGGER retained_action_probe BEFORE INSERT ON retained_action_probe FOR EACH ROW EXECUTE FUNCTION core.guard_governed_action()',
+        `CREATE TRIGGER retained_action_probe BEFORE INSERT ON ${retainedActionProbe} FOR EACH ROW EXECUTE FUNCTION core.guard_governed_action()`,
       );
       await retained.query('SAVEPOINT denied_probe');
       await expect(
         retained.query(
-          "INSERT INTO retained_action_probe(tenant_id,action_id,lifecycle,provider,credential_account,operation,idempotency_key,principal_id,input_sha256) VALUES($1,gen_random_uuid(),'prepared','lexware','probe','voucher_assignment','probe',$2,decode(repeat('a',64),'hex'))",
+          `INSERT INTO ${retainedActionProbe}(tenant_id,action_id,lifecycle,provider,credential_account,operation,idempotency_key,principal_id,input_sha256) VALUES($1,gen_random_uuid(),'prepared','lexware','probe','voucher_assignment','probe',$2,decode(repeat('a',64),'hex'))`,
           [tenantB, stack.ids['bev']],
         ),
       ).rejects.toMatchObject({ message: 'permission_denied' });
       await retained.query('ROLLBACK TO SAVEPOINT denied_probe');
-      expect((await retained.query('SELECT * FROM retained_action_probe')).rows).toEqual([]);
+      expect((await retained.query(`SELECT * FROM ${retainedActionProbe}`)).rows).toEqual([]);
       await retained.query(
         "DELETE FROM core.agent_installation_modules WHERE tenant_id=$1 AND module_key='cogit.invoice'",
         [stack.ids['tenantA']],
@@ -922,12 +935,12 @@ describe('approved invoice package real database proof', () => {
       await retained.query('SAVEPOINT denied_run_pin_probe');
       await expect(
         retained.query(
-          "INSERT INTO retained_action_probe(tenant_id,action_id,lifecycle,provider,credential_account,operation,idempotency_key,principal_id,input_sha256) VALUES($1,gen_random_uuid(),'prepared','lexware','probe','voucher_assignment','run-pin-probe',$2,decode(repeat('a',64),'hex'))",
+          `INSERT INTO ${retainedActionProbe}(tenant_id,action_id,lifecycle,provider,credential_account,operation,idempotency_key,principal_id,input_sha256) VALUES($1,gen_random_uuid(),'prepared','lexware','probe','voucher_assignment','run-pin-probe',$2,decode(repeat('a',64),'hex'))`,
           [stack.ids['tenantA'], stack.ids['cam']],
         ),
       ).rejects.toMatchObject({ message: 'permission_denied' });
       await retained.query('ROLLBACK TO SAVEPOINT denied_run_pin_probe');
-      expect((await retained.query('SELECT * FROM retained_action_probe')).rows).toEqual([]);
+      expect((await retained.query(`SELECT * FROM ${retainedActionProbe}`)).rows).toEqual([]);
     } finally {
       await retained.query('ROLLBACK');
       await retained.end();
