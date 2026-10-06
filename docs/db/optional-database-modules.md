@@ -134,6 +134,25 @@ receipts and domain writes commit together. Business worker request identity is
 stable across retry attempts while HTTP idempotency is attempt scoped; replay
 requires unchanged input, package pins and current authority.
 
+## Generated client type checks
+
+Package clients preserve supported string, integer, boolean and null enums as
+TypeScript literal unions and Python `Literal` types, including nested records,
+arrays and optional fields. Enum values incompatible with the declared type or
+bounds are excluded. Python has no floating-point literal type; `number` enums
+remain `float` with exact membership enforced by the export schema at runtime
+(a JSON number enum of 1 also accepts 1.0). Integer enums use integer literals.
+Length, arithmetic and other value constraints also remain runtime responsibilities.
+
+Python's generic transport accepts `Mapping[str, object]` and returns `object`;
+the generated export functions provide the concrete input and output types. Raw
+transport data does not expose an `Any` escape to application callers. These static
+records do not replace server validation or package-owned semantic validators.
+
+The unit gate compiles actual generated TypeScript and Python consumers with
+TypeScript and pinned Pyright, accepts valid calls, and requires invalid enum
+calls to fail. This checks consumer behavior, not just generated text snapshots.
+
 ## Historical adoption and validation
 
 Publication or application evidence for historical migrations was incomplete, so

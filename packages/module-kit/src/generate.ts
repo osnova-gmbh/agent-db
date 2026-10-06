@@ -1,10 +1,7 @@
 import { canonicalJson, parseModuleManifest } from './manifest.js';
-import {
-  MODULE_SHA256,
-  ModuleContractError,
-  type AssertionSchema,
-  type ModuleManifest,
-} from './contracts.js';
+import { typescriptType } from './client-types.js';
+import { pythonClient } from './python-client.js';
+import { MODULE_SHA256, ModuleContractError, type ModuleManifest } from './contracts.js';
 export interface ModuleContractBundle {
   formatVersion: 1;
   moduleKey: string;
@@ -14,60 +11,6 @@ export interface ModuleContractBundle {
   openapi: unknown;
   typescript: string;
   python: string;
-}
-function pythonClient(m: ModuleManifest, digest: string): string {
-  const declarations: string[] = [];
-  function pyType(s: AssertionSchema, name: string): string {
-    const types = Array.isArray(s.type) ? s.type : [s.type];
-    return types
-      .map((t) => {
-        if (t === 'null') return 'None';
-        if (t === 'string') return 'str';
-        if (t === 'boolean') return 'bool';
-        if (t === 'integer') return 'int';
-        if (t === 'number') return 'float';
-        if (t === 'array') return `list[${pyType(s.items!, `${name}_Item`)}]`;
-        const fields = Object.entries(s.properties ?? {}).map(([key, child]) => {
-          const value = pyType(child, `${name}_${Buffer.from(key).toString('hex')}`);
-          return `${JSON.stringify(key)}: ${s.required?.includes(key) ? value : `NotRequired[${value}]`}`;
-        });
-        declarations.push(`${name} = TypedDict(${JSON.stringify(name)}, {${fields.join(', ')}})\n`);
-        return name;
-      })
-      .join(' | ');
-  }
-  const methods = m.exports
-    .filter((e) => !e.internal && ['command', 'query'].includes(e.kind))
-    .map((e) => {
-      const suffix = Buffer.from(e.key).toString('hex');
-      const input = pyType(e.inputSchema, `Input_${suffix}`);
-      const output = pyType(e.outputSchema, `Output_${suffix}`);
-      return `async def ${e.key.replace(/[.-]/g, '_')}_${suffix}(transport: ModuleTransport, payload: ${input}) -> ${output}:\n    return cast(${output}, await transport.invoke({"moduleKey": MODULE_KEY, "moduleVersion": MODULE_VERSION, "artifactSha256": ARTIFACT_SHA256, "exportKey": ${JSON.stringify(e.key)}, "kind": ${JSON.stringify(e.kind)}, "exportVersion": ${JSON.stringify(e.version)}, "contractId": ${JSON.stringify(e.contractId)}, "input": payload}))\n`;
-    });
-  return `# Generated immutable package contract.\nfrom typing import Any, NotRequired, Protocol, TypedDict, cast\nMODULE_KEY=${JSON.stringify(m.moduleKey)}\nMODULE_VERSION=${JSON.stringify(m.version)}\nARTIFACT_SHA256=${JSON.stringify(digest)}\nclass ModuleTransport(Protocol):\n    async def invoke(self, request: dict[str, Any]) -> dict[str, Any]: ...\n\n${declarations.join('\n')}\n${methods.join('\n')}`;
-}
-function type(schema: AssertionSchema, language: 'typescript' | 'python'): string {
-  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-  return types
-    .map((t) => {
-      if (t === 'null') return language === 'python' ? 'None' : 'null';
-      if (t === 'string') return language === 'python' ? 'str' : 'string';
-      if (t === 'boolean') return language === 'python' ? 'bool' : 'boolean';
-      if (t === 'integer' || t === 'number')
-        return language === 'python' ? (t === 'integer' ? 'int' : 'float') : 'number';
-      if (t === 'array')
-        return language === 'python'
-          ? `list[${type(schema.items!, language)}]`
-          : `Array<${type(schema.items!, language)}>`;
-      if (language === 'python') return 'dict[str, Any]';
-      return `{${Object.entries(schema.properties ?? {})
-        .map(
-          ([key, s]) =>
-            `${JSON.stringify(key)}${schema.required?.includes(key) ? '' : '?'}:${type(s, language)}`,
-        )
-        .join(';')}}`;
-    })
-    .join(' | ');
 }
 /** Package contracts are immutable data; installing another package leaves platform transport unchanged. */
 export function generateModuleContractBundle(
@@ -298,7 +241,7 @@ export function generateModuleContractBundle(
       };
     }
   }
-  const typescript = `// Generated immutable package contract.\nexport const pins=${canonicalJson(pins)} as const;\nexport interface ModuleInputs{${exports.map((e) => `${JSON.stringify(e.key)}:${type(e.inputSchema, 'typescript')}`).join(';')}}\nexport interface ModuleOutputs{${exports.map((e) => `${JSON.stringify(e.key)}:${type(e.outputSchema, 'typescript')}`).join(';')}}\nexport interface ModuleTransport{invoke<T>(request:Record<string,unknown>):Promise<T>}\nexport function invoke<K extends keyof ModuleInputs>(transport:ModuleTransport,key:K,input:ModuleInputs[K]):Promise<ModuleOutputs[K]>{return transport.invoke({...pins[key],input});}\n`;
+  const typescript = `// Generated immutable package contract.\nexport const pins=${canonicalJson(pins)} as const;\nexport interface ModuleInputs{${exports.map((e) => `${JSON.stringify(e.key)}:${typescriptType(e.inputSchema)}`).join(';')}}\nexport interface ModuleOutputs{${exports.map((e) => `${JSON.stringify(e.key)}:${typescriptType(e.outputSchema)}`).join(';')}}\nexport interface ModuleTransport{invoke<T>(request:Record<string,unknown>):Promise<T>}\nexport function invoke<K extends keyof ModuleInputs>(transport:ModuleTransport,key:K,input:ModuleInputs[K]):Promise<ModuleOutputs[K]>{return transport.invoke({...pins[key],input});}\n`;
   const python = pythonClient(m, artifactSha256);
   return {
     formatVersion: 1,
