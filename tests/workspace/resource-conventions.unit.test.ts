@@ -18,6 +18,7 @@ describe('resource facade calling conventions', () => {
   it('accepts compatible UUID bounds and route-injected optional list inputs', () => {
     const manifest = resourceManifest();
     expect(parseModuleManifest(manifest)).toBe(manifest);
+    expect(() => parseModuleManifest(resourceManifest('optional', true))).not.toThrow();
     get(manifest).inputSchema.properties!['objectId'] = { type: 'string', maxLength: 128 };
     list(manifest).inputSchema.required = ['limit'];
     expect(parseModuleManifest(manifest)).toBe(manifest);
@@ -259,4 +260,77 @@ describe('resource facade calling conventions', () => {
       assertValue(original, { items: [{ label: 'partial' }], hasMore: false, nextAfter: null }),
     ).toThrow();
   });
+
+  it.each(['list', 'get', 'create'])(
+    'keeps a %s-named action separate from facade operations',
+    (key) => {
+      const manifest = resourceManifest();
+      manifest.resources[0]!.actions = { [key]: 'records.finish' };
+      expect(parseModuleManifest(manifest)).toBe(manifest);
+      const bundle = generateModuleContractBundle(manifest, manifestDigest(manifest));
+      const paths = (bundle.openapi as Record<string, unknown>)['paths'] as Record<
+        string,
+        Record<
+          string,
+          { operationId: string; parameters: { in: string }[]; responses: Record<string, unknown> }
+        >
+      >;
+      const action = paths[`/v1/data/abi-records-fixture/{objectId}/actions/${key}`]!['post']!;
+      expect(action.operationId).toBe(
+        `resource_${Buffer.from('abi-records-fixture').toString('hex')}_action_${Buffer.from(key).toString('hex')}`,
+      );
+      expect(action.parameters.map((parameter) => parameter.in)).toEqual(['path', 'header']);
+      expect(action.responses['201']).toBeUndefined();
+      expect(action.responses['200']).toEqual({
+        description: 'Registered result',
+        content: {
+          'application/json': {
+            schema: {
+              $ref: expect.stringMatching(/^#\/components\/schemas\/records_finish_.*_Output$/),
+            },
+          },
+        },
+      });
+      const ids = Object.values(paths).flatMap((path) =>
+        Object.values(path).map((operation) => operation.operationId),
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+    },
+  );
+
+  it.each([
+    ['aa', 'bb_list', 'aa_action_bb', 'list'],
+    ['aa', 'bb_get', 'aa_action_bb', 'get'],
+    ['aa', 'bb_create', 'aa_action_bb', 'create'],
+    ['aa', 'list', 'aa_action', 'list'],
+    ['aa', 'bb_action_cc', 'aa_action_bb', 'cc'],
+  ])(
+    'separates legal resource/action identity tuples %s/%s and %s/%s',
+    (firstKey, firstAction, secondKey, secondOperation) => {
+      const manifest = resourceManifest();
+      const resource = manifest.resources[0]!;
+      manifest.resources = [
+        { ...resource, key: firstKey!, actions: { [firstAction!]: 'records.finish' } },
+        {
+          ...resource,
+          key: secondKey!,
+          actions: ['list', 'get', 'create'].includes(secondOperation!)
+            ? {}
+            : { [secondOperation!]: 'records.finish' },
+        },
+      ];
+      expect(parseModuleManifest(manifest)).toBe(manifest);
+      const generated = generateModuleContractBundle(manifest, manifestDigest(manifest));
+      const paths = (
+        generated.openapi as { paths: Record<string, Record<string, { operationId: string }>> }
+      ).paths;
+      const ids = Object.values(paths).flatMap((path) =>
+        Object.values(path).map((operation) => operation.operationId),
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(generateModuleContractBundle(manifest, manifestDigest(manifest)).openapi).toEqual(
+        generated.openapi,
+      );
+    },
+  );
 });

@@ -83,8 +83,8 @@ Versioned interchange schemas live in `docs/contracts/database-module/v1`.
 verifies an offline artifact and emits its immutable catalog, OpenAPI document,
 typed Python and TypeScript clients, and interchange schemas. Installed versions
 store the same generated contract bundle. Package contracts remain distinct from
-the stable generated platform transport client (`agentdb-client==0.2.4`, schema
-178). Catalog list/get/create/actions resolve registered export keys and concrete
+the stable generated platform transport client (`agentdb-client==0.2.5`, schema
+179). Catalog list/get/create/actions resolve registered export keys and concrete
 contracts, bounded pagination, projection, filters and sorting. No caller SQL or
 unregistered fields are accepted.
 

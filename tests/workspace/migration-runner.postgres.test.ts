@@ -21,6 +21,7 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
 const CANARY = 'CANARY_s2t2_do_not_print';
 const fixtures = new Set<string>();
+const testPort = process.env['AGENTDB_MIGRATION_TEST_PORT'] ?? '55435';
 
 afterEach(async () => {
   for (const dir of fixtures) {
@@ -33,17 +34,17 @@ function isolatedEnv() {
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: 'agentdb-s2-runner',
-    POSTGRES_HOST_PORT: '55435',
-    AGENTDB_PG_VOLUME: 'agentdb_s2_runner_pg',
-    AGENTDB_PG_NETWORK: 'agentdb_s2_runner_net',
+    AGENTDB_COMPOSE_PROJECT: process.env['AGENTDB_MIGRATION_TEST_PROJECT'] ?? 'agentdb-s2-runner',
+    POSTGRES_HOST_PORT: testPort,
+    AGENTDB_PG_VOLUME: process.env['AGENTDB_MIGRATION_TEST_VOLUME'] ?? 'agentdb_s2_runner_pg',
+    AGENTDB_PG_NETWORK: process.env['AGENTDB_MIGRATION_TEST_NETWORK'] ?? 'agentdb_s2_runner_net',
   };
 }
 
 function migratorConfig() {
   return {
     host: '127.0.0.1',
-    port: 55435,
+    port: Number(testPort),
     user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
@@ -260,6 +261,7 @@ describe('core migration runner', () => {
         '000176__module_legacy_hooks',
         '000177__module_object_events',
         '000178__optional_database_modules_release',
+        '000179__module_resource_projection',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -278,10 +280,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=4bf4dcf315ff5a51d856c51799d6763970be398f10215065a29c16bbadc5f730',
+        'openapi=ad33fc6eebd92d730d56aa3e467a6a4c627a3168dfb059bd07375031b6783b96',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000178__optional_database_modules_release',
+        'schema=000179__module_resource_projection',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
@@ -469,7 +471,7 @@ describe('core migration runner', () => {
       const cliEnv = {
         ...env,
         AGENTDB_PG_HOST: '127.0.0.1',
-        POSTGRES_HOST_PORT: '55435',
+        POSTGRES_HOST_PORT: testPort,
         AGENTDB_PASSWORD_agentdb_migrator: CANARY,
         POSTGRES_DB: 'agentdb',
       };

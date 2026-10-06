@@ -19863,7 +19863,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000178__optional_database_modules_release"
+            "const": "000179__module_resource_projection"
           },
           "queueSurface": {
             "type": "string",
@@ -26091,7 +26091,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000178__optional_database_modules_release"
+            "const": "000179__module_resource_projection"
           },
           "api": {
             "type": "string",

@@ -158,21 +158,22 @@ export function generateModuleContractBundle(
   }
   for (const r of m.resources) {
     const operations = [
-      ['list', r.list, 'get', `/v1/data/${r.key}`],
-      ['get', r.get, 'get', `/v1/data/${r.key}/{objectId}`],
-      ...(r.create ? [['create', r.create, 'post', `/v1/data/${r.key}`]] : []),
+      ['list', r.list, 'get', `/v1/data/${r.key}`, 'list'],
+      ['get', r.get, 'get', `/v1/data/${r.key}/{objectId}`, 'get'],
+      ...(r.create ? [['create', r.create, 'post', `/v1/data/${r.key}`, 'create']] : []),
       ...Object.entries(r.actions).map(([key, ref]) => [
         key,
         ref,
         'post',
         `/v1/data/${r.key}/{objectId}/actions/${key}`,
+        'action',
       ]),
     ];
-    for (const [operation, ref, method, path] of operations) {
+    for (const [operation, ref, method, path, kind] of operations) {
       const e = exports.find((e) => e.key === ref)!;
       if (!e) throw new ModuleContractError('resource public export');
       const responseSchema =
-        operation === 'list'
+        kind === 'list'
           ? {
               ...e.outputSchema,
               properties: {
@@ -195,7 +196,7 @@ export function generateModuleContractBundle(
         : e.inputSchema;
       const item = (paths[path!] ??= {}) as Record<string, unknown>;
       item[method!] = {
-        operationId: `resource_${r.key}_${operation}`,
+        operationId: `resource_${Buffer.from(r.key).toString('hex')}_${kind}_${Buffer.from(operation!).toString('hex')}`,
         parameters: [
           ...(path!.includes('{objectId}')
             ? [
@@ -217,7 +218,7 @@ export function generateModuleContractBundle(
                 },
               ]
             : []),
-          ...(operation === 'list'
+          ...(kind === 'list'
             ? [
                 {
                   in: 'query',
@@ -239,7 +240,7 @@ export function generateModuleContractBundle(
           ? { requestBody: { required: true, content: { 'application/json': { schema: body } } } }
           : {}),
         responses: {
-          [operation === 'create' ? '201' : '200']: {
+          [kind === 'create' ? '201' : '200']: {
             description: 'Registered result',
             content: {
               'application/json': {

@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,27 +10,18 @@ import {
   generateModuleContractBundle,
   manifestDigest,
   parseModuleManifest,
+  assertValue,
 } from '../../packages/module-kit/src/index.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
-import { resourceManifest, resourceSql } from './resource-abi-fixture.helpers.ts';
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(0, '127.0.0.1', resolve);
-    });
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('fixture port');
-    return address.port;
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-}
+import {
+  freeResourcePort,
+  projectedResourceListSchema,
+  resourceManifest,
+  resourceSql,
+} from './resource-abi-fixture.helpers.ts';
 
 const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
-const manifest = resourceManifest(suffix);
+const manifest = resourceManifest(suffix, true);
 const route = `/v1/data/${manifest.resources[0]!.key}`;
 let stack: QueryWaitStack;
 let directory: string;
@@ -79,9 +69,9 @@ function clientTransport(key: string): GeneratedTransport {
 
 describe('independent package resource ABI over real HTTP and PostgreSQL', () => {
   beforeAll(async () => {
-    const port = await freePort();
-    let adminPort = await freePort();
-    while (adminPort === port) adminPort = await freePort();
+    const port = await freeResourcePort();
+    let adminPort = await freeResourcePort();
+    while (adminPort === port) adminPort = await freeResourcePort();
     stack = await startQueryWaitStack({ project: `resource-abi-${suffix}`, port, adminPort });
     directory = await mkdtemp(join(tmpdir(), 'agentdb-resource-abi-'));
     await mkdir(join(directory, 'migrations'));
@@ -208,6 +198,69 @@ describe('independent package resource ABI over real HTTP and PostgreSQL', () =>
         nextAfter: null,
       },
     });
+    const descending = new URLSearchParams({
+      sort: JSON.stringify({ field: 'label', direction: 'desc' }),
+      limit: '2',
+      after: '',
+    });
+    const descendingFirst = await stack.get(
+      `${route}?${descending}`,
+      stack.ada(`abi-desc-first-${suffix}`),
+    );
+    expect(descendingFirst.status).toBe(200);
+    expect(
+      (descendingFirst.body['items'] as { label: string }[]).map((item) => item.label),
+    ).toEqual(['gamma', 'delta']);
+    expect(descendingFirst.body['hasMore']).toBe(true);
+    expect(descendingFirst.body['nextAfter']).toBe('delta');
+    descending.set('after', String(descendingFirst.body['nextAfter']));
+    const descendingNext = await stack.get(
+      `${route}?${descending}`,
+      stack.ada(`abi-desc-next-${suffix}`),
+    );
+    expect(descendingNext.status).toBe(200);
+    expect((descendingNext.body['items'] as { label: string }[]).map((item) => item.label)).toEqual(
+      ['beta', 'alpha'],
+    );
+    expect(descendingNext.body['hasMore']).toBe(false);
+    expect(descendingNext.body['nextAfter']).toBeNull();
+  });
+
+  it('projects an omitted optional field as an empty object matching the generated contract', async () => {
+    const created = await stack.post(
+      route,
+      { label: 'omitted' },
+      stack.ada(`abi-optional-${suffix}`),
+    );
+    expect(created.status).toBe(201);
+    const full = await stack.get(
+      `${route}?limit=1&after=gamma`,
+      stack.ada(`abi-full-optional-${suffix}`),
+    );
+    expect(full).toEqual({
+      status: 200,
+      body: {
+        items: [{ objectId: created.body['objectId'], label: 'omitted' }],
+        hasMore: false,
+        nextAfter: null,
+      },
+    });
+    const list = manifest.exports.find((entry) => entry.key === 'records.list')!;
+    assertValue(list.outputSchema, full.body);
+    const parameters = new URLSearchParams({
+      limit: '1',
+      after: 'gamma',
+      select: JSON.stringify(['state']),
+    });
+    const projected = await stack.get(
+      `${route}?${parameters}`,
+      stack.ada(`abi-missing-select-${suffix}`),
+    );
+    expect(projected).toEqual({
+      status: 200,
+      body: { items: [{}], hasMore: false, nextAfter: null },
+    });
+    assertValue(projectedResourceListSchema(manifest), projected.body);
   });
 
   it('rejects invalid bounds, unregistered fields, identity spoofing and foreign objects', async () => {
