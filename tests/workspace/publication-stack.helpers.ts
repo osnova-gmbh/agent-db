@@ -82,7 +82,7 @@ export async function httpJson(
   const response = await fetch(`${base}${path}`, {
     method,
     headers: { 'content-type': 'application/json', ...headers },
-    body: method === 'GET' ? undefined : JSON.stringify(body),
+    ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
   });
   return {
     status: response.status,
