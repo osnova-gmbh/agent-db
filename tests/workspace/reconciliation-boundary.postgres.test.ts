@@ -88,6 +88,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000180__module_command_exact_replay',
       '000181__module_object_type_conflict',
       '000182__module_capability_scope',
+      '000183__claim_invocation_permissions',
     ]);
     expect(
       (

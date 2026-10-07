@@ -1,0 +1,34 @@
+{
+  "claimFragment": {
+    "contractVersion": "agentdb.claim-resource.v2",
+    "principalId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    "effectiveCapabilities": [
+      { "name": "records.read", "scope": {} },
+      { "name": "records.read", "scope": { "moduleKey": "invoice.core" } },
+      { "name": "records.read", "scope": { "moduleKey": "records.core" } },
+      { "name": "invoice.post", "scope": { "moduleKey": "invoice.core" } }
+    ],
+    "route": { "agentPrincipalId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" },
+    "release": { "claimPayloadVersion": 2 }
+  },
+  "matchingExamples": [
+    { "requirement": "records.read", "allowed": true },
+    { "requirement": "invoice.post", "allowed": false },
+    {
+      "requirement": { "name": "records.read", "scope": { "moduleKey": "invoice.core" } },
+      "allowed": true
+    },
+    {
+      "requirement": { "name": "records.read", "scope": { "moduleKey": "other.core" } },
+      "allowed": false
+    },
+    {
+      "requirement": { "name": "invoice.post", "scope": { "moduleKey": "invoice.core" } },
+      "allowed": true
+    },
+    {
+      "requirement": { "name": "invoice.post", "scope": {} },
+      "allowed": false
+    }
+  ]
+}

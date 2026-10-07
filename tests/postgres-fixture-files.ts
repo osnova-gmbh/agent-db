@@ -7,6 +7,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/cancellation-propagation.postgres.test.ts',
   'tests/workspace/case-intake.postgres.test.ts',
   'tests/workspace/case-task-event-producers.postgres.test.ts',
+  'tests/workspace/claim-invocation-permissions.postgres.test.ts',
   'tests/workspace/claim-materialization.concurrency.postgres.test.ts',
   'tests/workspace/claim-materialization.hardening.postgres.test.ts',
   'tests/workspace/claim-materialization.postgres.test.ts',

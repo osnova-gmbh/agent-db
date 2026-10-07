@@ -8,7 +8,7 @@ import type {
   SDK_SURFACE,
 } from './catalog.js';
 
-export const CLAIM_RESOURCE_CONTRACT_VERSION = 'agentdb.claim-resource.v1' as const;
+export const CLAIM_RESOURCE_CONTRACT_VERSION = 'agentdb.claim-resource.v2' as const;
 
 /**
  * Dedicated worker operation for attempt-scoped artifact fetch (not client-auth getArtifactContent).
@@ -25,7 +25,9 @@ export const CLAIM_RESOURCE_LIMITS = {
   maxModelIdLength: 128,
   maxManifestItems: 256,
   maxSnapshotItemVersions: 256,
-  claimPayloadVersion: 1,
+  maxEffectiveCapabilities: 128,
+  maxEffectiveCapabilitiesUtf8Bytes: 32_768,
+  claimPayloadVersion: 2,
 } as const;
 
 export type ClaimParentShape = 'run' | 'task' | 'run_plus_task';
@@ -176,10 +178,18 @@ export interface ClaimReleaseCompatibility {
   claimPayloadVersion: typeof CLAIM_RESOURCE_LIMITS.claimPayloadVersion;
 }
 
+/** Only exact unscoped or module authority is portable to invocation preflight. */
+export interface ClaimEffectiveCapability {
+  name: string;
+  scope: { moduleKey?: never } | { moduleKey: string };
+}
+
 export interface ClaimResource {
   contractVersion: typeof CLAIM_RESOURCE_CONTRACT_VERSION;
   tenantId: AgentDbId;
   tenantDerived: true;
+  principalId: AgentDbId;
+  effectiveCapabilities: ClaimEffectiveCapability[];
   workItemId: AgentDbId;
   dispatchId: AgentDbId;
   attemptId: AgentDbId;

@@ -168,15 +168,16 @@ export const RELEASE_MANIFEST = {
       '000180__module_command_exact_replay',
       '000181__module_object_type_conflict',
       '000182__module_capability_scope',
+      '000183__claim_invocation_permissions',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000182__module_capability_scope',
+    schema: '000183__claim_invocation_permissions',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '1ffe903511c662baa2aa3ea6b4ca14edda295e6191820d4243c0088e6d030b72',
-    sdk: '1/0.1.2',
+    openapi: 'bdc5cb60ad64e8be69610e784ca19f4fe10aa7b8018dd1529b968ade7fb2fd0f',
+    sdk: '1/0.1.3',
   },
   api: {
     package: '@agentdb/api',
@@ -234,7 +235,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '93865899539e6685aa617e254157ab6b446a354bfa1f0f271675bc7c153b479e',
-    python: 'bc3f6269c3ddbe8d885e650e0500e3b08af1dbadf5eea0d9b43aa6a6e197d407',
+    typescript: '9ed526a500d9931368c215765fa5506782e8cba42dcb9c44b5c14776ad1b275d',
+    python: '80f02609dabb1b58d3d8f212d1b3e67568a9fadcf21c2f6db6f3e56cdc09566d',
   },
 } as const;
