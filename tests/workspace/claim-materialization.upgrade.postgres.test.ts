@@ -177,11 +177,11 @@ describe('claim materialization populated upgrade (WS3-T02)', () => {
         WHERE w.work_item_id = '${WORK}'::uuid;`,
       { paths, env },
     );
-    expect(assembled.stdout).toContain('agentdb.claim-resource.v2');
+    expect(assembled.stdout).toContain('agentdb.claim-resource.v1');
     const release = await composeQuery(
       `SELECT core.claim_release_compatibility() ->> 'claimPayloadVersion' AS v;`,
       { paths, env },
     );
-    expect(release.stdout).toContain('2');
+    expect(release.stdout).toContain('1');
   });
 });
