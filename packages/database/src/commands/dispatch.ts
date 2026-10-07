@@ -13,6 +13,7 @@ import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing.js';
 import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './specialization.js';
 import { dispatchProcessingEventsCommand } from './processing-events.js';
+import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
@@ -194,6 +195,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchRuntimeAuditCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??

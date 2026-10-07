@@ -411,7 +411,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000181__module_object_type_conflict']
+    schemaSurface: Literal['000191__runtime_audit_events']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.1']
     claimPayloadVersion: Literal[1]
@@ -1310,6 +1310,16 @@ class RecordProcessingEventRequest:
 
 
 @dataclass(frozen=True)
+class RecordRuntimeAuditRequest:
+    generation: int
+    eventKey: str
+    kind: Literal['lifecycle', 'model', 'tool', 'decision']
+    phase: Literal['started', 'completed', 'failed', 'parked', 'requested', 'succeeded', 'uncertain', 'observed', 'expired']
+    details: dict[str, Any] | None = None
+    payloadArtifact: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class RecoveryResource:
     mode: Literal['active', 'freeze']
 
@@ -1423,6 +1433,16 @@ class RunResult:
 
 
 @dataclass(frozen=True)
+class RuntimeAuditReceipt:
+    eventId: str
+    executionId: str
+    eventKey: str
+    kind: Literal['lifecycle', 'model', 'tool', 'decision']
+    phase: Literal['started', 'completed', 'failed', 'parked', 'requested', 'succeeded', 'uncertain', 'observed', 'expired']
+    replayed: bool
+
+
+@dataclass(frozen=True)
 class SettleProcessingAttemptRequest:
     generation: int
     outcome: Literal['completed', 'retry', 'review_required', 'paused']
@@ -1510,7 +1530,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000181__module_object_type_conflict']
+    schema: Literal['000191__runtime_audit_events']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1709,6 +1729,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
     'RecordProcessingEventRequest': RecordProcessingEventRequest,
+    'RecordRuntimeAuditRequest': RecordRuntimeAuditRequest,
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
@@ -1722,6 +1743,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
+    'RuntimeAuditReceipt': RuntimeAuditReceipt,
     'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
@@ -2347,6 +2369,9 @@ class AgentDbClient:
 
     def recordProcessingEvent(self, body: RecordProcessingEventRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ProcessingEventReceipt:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/processing-events", executionId=executionId), body, 'attempt', options), 'ProcessingEventReceipt')
+
+    def recordRuntimeAudit(self, body: RecordRuntimeAuditRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> RuntimeAuditReceipt:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/audit-events", executionId=executionId), body, 'attempt', options), 'RuntimeAuditReceipt')
 
     def getAgentSpecializationCatalog(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationCatalogResource:
         return _decode(self._request('POST', "/v1/agent-specializations/catalog", body, 'client', options), 'AgentSpecializationCatalogResource')

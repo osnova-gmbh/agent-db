@@ -167,14 +167,15 @@ export const RELEASE_MANIFEST = {
       '000179__module_resource_projection',
       '000180__module_command_exact_replay',
       '000181__module_object_type_conflict',
+      '000191__runtime_audit_events',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000181__module_object_type_conflict',
+    schema: '000191__runtime_audit_events',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'c849f8dae9d191a2127e313dd5ed817e6a10dde50d25421544a1c543cae78f60',
+    openapi: '96d1726fcb509d425a99af4359d734260d595f69d0c2e79e94084c08d217a200',
     sdk: '1/0.1.1',
   },
   api: {
@@ -233,7 +234,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'bef148bfb89735a36db88aa28101cc3c5ba0f3d7147e02675199b44493e598b4',
-    python: 'ecd9516216517b5aaefdbfdca300c66f3f5a026256495adbe315b4c8e04fbada',
+    typescript: '4352da75cd7637585a07e687686374d5453feab8ee0de03a52a5803261adf6bf',
+    python: 'd425404da09fdf9dd7683c34c3ace6c19c9b882a6f6416de395e5c447ee5d2b3',
   },
 } as const;

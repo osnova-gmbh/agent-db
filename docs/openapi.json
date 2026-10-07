@@ -15620,6 +15620,140 @@
         }
       ]
     },
+    "/v1/worker/executions/{executionId}/audit-events": {
+      "post": {
+        "operationId": "recordRuntimeAudit",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "RuntimeAuditReceipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeAuditReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRuntimeAuditRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/agent-specializations/catalog": {
       "post": {
         "operationId": "getAgentSpecializationCatalog",
@@ -19863,7 +19997,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000181__module_object_type_conflict"
+            "const": "000191__runtime_audit_events"
           },
           "queueSurface": {
             "type": "string",
@@ -24953,6 +25087,156 @@
           }
         ]
       },
+      "RecordRuntimeAuditRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "eventKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9._-]{0,127}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lifecycle",
+              "model",
+              "tool",
+              "decision"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "started",
+              "completed",
+              "failed",
+              "parked",
+              "requested",
+              "succeeded",
+              "uncertain",
+              "observed",
+              "expired"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9._-]{0,127}$"
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$"
+              },
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$"
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9._-]{0,127}$"
+              },
+              "decisionId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "requestSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "resultSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "inputTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "outputTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "reasonCode": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9._-]{0,127}$"
+              },
+              "elapsedMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400000
+              }
+            },
+            "additionalProperties": false
+          },
+          "payloadArtifact": {
+            "type": "object",
+            "properties": {
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "byteLength": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000000
+              },
+              "mediaType": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 128,
+                "pattern": "^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$"
+              }
+            },
+            "required": [
+              "artifactId",
+              "sha256",
+              "byteLength",
+              "mediaType"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "generation",
+          "eventKey",
+          "kind",
+          "phase"
+        ]
+      },
       "RecoveryResource": {
         "type": "object",
         "additionalProperties": true,
@@ -25647,6 +25931,64 @@
           "sha256"
         ]
       },
+      "RuntimeAuditReceipt": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "executionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "eventKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9._-]{0,127}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lifecycle",
+              "model",
+              "tool",
+              "decision"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "started",
+              "completed",
+              "failed",
+              "parked",
+              "requested",
+              "succeeded",
+              "uncertain",
+              "observed",
+              "expired"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "executionId",
+          "eventKey",
+          "kind",
+          "phase",
+          "replayed"
+        ]
+      },
       "SettleProcessingAttemptRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -26092,7 +26434,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000181__module_object_type_conflict"
+            "const": "000191__runtime_audit_events"
           },
           "api": {
             "type": "string",

@@ -28,6 +28,7 @@ import { dispatchM5Http } from './routes-m5.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
 import { dispatchSpecializationHttp } from './specialization-routes.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
+import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
 import { dispatchGovernanceHttp } from './routes-governance.js';
 import { dispatchModuleHttp } from './module-routes.js';
 import { dispatchQueueHttp } from './routes-queue.js';
@@ -277,6 +278,8 @@ export async function dispatchHttp(
   if (specialization !== undefined) return specialization;
   const stageEvents = await dispatchProcessingEventsHttp(method, path, body, command);
   if (stageEvents !== undefined) return stageEvents;
+  const runtimeAudit = await dispatchRuntimeAuditHttp(method, path, body, identity, command);
+  if (runtimeAudit !== undefined) return runtimeAudit;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
   const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));
