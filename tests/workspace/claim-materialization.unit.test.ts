@@ -16,7 +16,7 @@ describe('claim materialization unit (WS3-T02)', () => {
 
   it('documents idempotency redaction defers same-worker replay to WS3-T03', () => {
     const stored = {
-      contractVersion: 'agentdb.claim-resource.v1',
+      contractVersion: 'agentdb.claim-resource.v2',
       attemptId: '44444444-4444-4444-8444-444444444444',
       generation: 1,
     };

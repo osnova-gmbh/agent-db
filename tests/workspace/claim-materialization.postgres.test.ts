@@ -40,7 +40,7 @@ describe('claim materialization shapes (WS3-T02 postgres)', () => {
       expect(resource.input.delivery.fetch.authorization).toBe('attempt');
     }
     expect(resource.context.manifest.itemCount).toBeGreaterThan(0);
-    expect(resource.release.claimPayloadVersion).toBe(1);
+    expect(resource.release.claimPayloadVersion).toBe(2);
   });
 
   it('materializes run-plus-task claims', async () => {
