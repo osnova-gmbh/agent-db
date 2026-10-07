@@ -134,6 +134,53 @@ const file = closed({
   path: { type: 'string', maxLength: 240, pattern: '^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)+$' },
   sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
 });
+const semanticReference = closed({ formatVersion: { const: 1 }, ...file.properties });
+const semanticContract = closed(
+  {
+    formatVersion: { const: 1 },
+    source: closed({ modelKey: key, modelVersion: version, sha256: file.properties.sha256 }),
+    constraints: array(
+      closed({
+        id: key,
+        kind: {
+          enum: [
+            'enum',
+            'nullability',
+            'required',
+            'bound',
+            'arithmetic',
+            'date',
+            'pattern',
+            'cross_field',
+          ],
+        },
+        sourcePointer: { type: 'string', maxLength: 512, pattern: '^/' },
+      }),
+      128,
+    ),
+    structural: array(
+      closed({
+        constraintId: key,
+        exportKey: key,
+        schema: { enum: ['input', 'output'] },
+        assertionPointer: { type: 'string', maxLength: 512, pattern: '^/' },
+        expected: {},
+      }),
+      128,
+    ),
+    omissions: array(
+      closed({
+        constraintId: key,
+        reason: { enum: ['runtime_rule', 'validation_query'] },
+        enforcementExportKey: key,
+        ruleId: key,
+      }),
+      128,
+    ),
+    validationQuery: closed({ exportKey: key }),
+  },
+  ['formatVersion', 'source', 'constraints', 'structural', 'omissions'],
+);
 const policy = closed({
   key,
   version,
@@ -196,6 +243,7 @@ const manifest = closed(
       128,
     ),
     files: array(reference('file'), 128),
+    semanticContract: reference('semanticReference'),
     exports: array(reference('export'), 128),
     resources: array(reference('resource'), 64),
     settings: closed(
@@ -230,10 +278,21 @@ const manifest = closed(
     'evidence',
   ],
 );
-const definitions = { assertion, export: exp, resource, evidence, file, policy, hooks, manifest };
+const definitions = {
+  assertion,
+  export: exp,
+  resource,
+  evidence,
+  file,
+  semanticReference,
+  semanticContract,
+  policy,
+  hooks,
+  manifest,
+};
 export const MODULE_CONTRACT_SCHEMAS = Object.freeze(
   Object.fromEntries(
-    ['manifest', 'export', 'resource', 'evidence'].map((name) => [
+    ['manifest', 'export', 'resource', 'evidence', 'semanticContract'].map((name) => [
       name,
       {
         $schema: 'https://json-schema.org/draft/2020-12/schema',

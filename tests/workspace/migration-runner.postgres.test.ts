@@ -266,6 +266,7 @@ describe('core migration runner', () => {
         '000181__module_object_type_conflict',
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
+        '000184__module_semantic_catalog',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -284,11 +285,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=1ffe903511c662baa2aa3ea6b4ca14edda295e6191820d4243c0088e6d030b72',
+        'openapi=66ba2aee6c0f908c3158299353c89d845a46f737f59e180690183ad4d8ff623f',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000183__claim_invocation_permissions',
-        'sdk=1/0.1.3',
+        'schema=000184__module_semantic_catalog',
+        'sdk=1/0.1.4',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

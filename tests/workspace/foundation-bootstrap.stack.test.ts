@@ -247,6 +247,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000181__module_object_type_conflict',
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
+        '000184__module_semantic_catalog',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

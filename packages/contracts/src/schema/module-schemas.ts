@@ -17,6 +17,69 @@ const VERSION: JsonSchema = {
   maxLength: 32,
 };
 const JSON_OBJECT: JsonSchema = { type: 'object', additionalProperties: true, maxProperties: 128 };
+const SEMANTIC_CONTRACT: JsonSchema = responseObject(
+  {
+    formatVersion: { type: 'integer', enum: [1] },
+    source: responseObject({ modelKey: KEY, modelVersion: VERSION, sha256: SHA256_SCHEMA }, [
+      'modelKey',
+      'modelVersion',
+      'sha256',
+    ]),
+    constraints: {
+      type: 'array',
+      maxItems: 128,
+      items: responseObject(
+        {
+          id: KEY,
+          kind: {
+            type: 'string',
+            enum: [
+              'enum',
+              'nullability',
+              'required',
+              'bound',
+              'arithmetic',
+              'date',
+              'pattern',
+              'cross_field',
+            ],
+          },
+          sourcePointer: { type: 'string', maxLength: 512 },
+        },
+        ['id', 'kind', 'sourcePointer'],
+      ),
+    },
+    structural: {
+      type: 'array',
+      maxItems: 128,
+      items: responseObject(
+        {
+          constraintId: KEY,
+          exportKey: KEY,
+          schema: { type: 'string', enum: ['input', 'output'] },
+          assertionPointer: { type: 'string', maxLength: 512 },
+          expected: {},
+        },
+        ['constraintId', 'exportKey', 'schema', 'assertionPointer', 'expected'],
+      ),
+    },
+    omissions: {
+      type: 'array',
+      maxItems: 128,
+      items: responseObject(
+        {
+          constraintId: KEY,
+          reason: { type: 'string', enum: ['runtime_rule', 'validation_query'] },
+          enforcementExportKey: KEY,
+          ruleId: KEY,
+        },
+        ['constraintId', 'reason', 'enforcementExportKey', 'ruleId'],
+      ),
+    },
+    validationQuery: responseObject({ exportKey: KEY }, ['exportKey']),
+  },
+  ['formatVersion', 'source', 'constraints', 'structural', 'omissions'],
+);
 export const MODULE_SCHEMAS: ContractSchemaRegistry = {
   ModuleInput: JSON_OBJECT,
   ModuleEnvelopeRequest: strictRequest(
@@ -59,8 +122,30 @@ export const MODULE_SCHEMAS: ContractSchemaRegistry = {
     {
       formatVersion: { type: 'integer', enum: [1] },
       resources: { type: 'array', maxItems: 64, items: JSON_OBJECT },
+      packageContracts: {
+        type: 'array',
+        maxItems: 128,
+        items: responseObject(
+          {
+            moduleKey: KEY,
+            moduleVersion: VERSION,
+            artifactSha256: SHA256_SCHEMA,
+            contractKind: { type: 'string', enum: ['package_semantic_v1'] },
+            structuralDialect: { type: 'string', enum: ['agentdb-assertion-v1'] },
+            semanticContract: SEMANTIC_CONTRACT,
+          },
+          [
+            'moduleKey',
+            'moduleVersion',
+            'artifactSha256',
+            'contractKind',
+            'structuralDialect',
+            'semanticContract',
+          ],
+        ),
+      },
     },
-    ['formatVersion', 'resources'],
+    ['formatVersion', 'resources', 'packageContracts'],
   ),
   ModuleDependencies: responseObject(
     {
