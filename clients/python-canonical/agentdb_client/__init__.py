@@ -224,6 +224,9 @@ __all__ = [
     "RecordResolutionCandidateRequest",
     "RecordResolutionCandidateRequestOneOf",
     "RecordResolutionCandidateRequestOneOf1",
+    "RecordRuntimeAuditRequest",
+    "RecordRuntimeAuditRequestDetails",
+    "RecordRuntimeAuditRequestPayloadArtifact",
     "RecoveryResource",
     "RedriveWorkResult",
     "RegisterMailboxSourceRequest",
@@ -242,6 +245,7 @@ __all__ = [
     "RunGrantResource",
     "RunResource",
     "RunResult",
+    "RuntimeAuditReceipt",
     "SettleProcessingAttemptRequest",
     "SpecializationExtensionField",
     "SpecializationExtensionFieldOneOf",
@@ -472,6 +476,9 @@ from agentdb_client.models.record_processing_event_request_details import Record
 from agentdb_client.models.record_resolution_candidate_request import RecordResolutionCandidateRequest as RecordResolutionCandidateRequest
 from agentdb_client.models.record_resolution_candidate_request_one_of import RecordResolutionCandidateRequestOneOf as RecordResolutionCandidateRequestOneOf
 from agentdb_client.models.record_resolution_candidate_request_one_of1 import RecordResolutionCandidateRequestOneOf1 as RecordResolutionCandidateRequestOneOf1
+from agentdb_client.models.record_runtime_audit_request import RecordRuntimeAuditRequest as RecordRuntimeAuditRequest
+from agentdb_client.models.record_runtime_audit_request_details import RecordRuntimeAuditRequestDetails as RecordRuntimeAuditRequestDetails
+from agentdb_client.models.record_runtime_audit_request_payload_artifact import RecordRuntimeAuditRequestPayloadArtifact as RecordRuntimeAuditRequestPayloadArtifact
 from agentdb_client.models.recovery_resource import RecoveryResource as RecoveryResource
 from agentdb_client.models.redrive_work_result import RedriveWorkResult as RedriveWorkResult
 from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest as RegisterMailboxSourceRequest
@@ -490,6 +497,7 @@ from agentdb_client.models.resumed_task_resource import ResumedTaskResource as R
 from agentdb_client.models.run_grant_resource import RunGrantResource as RunGrantResource
 from agentdb_client.models.run_resource import RunResource as RunResource
 from agentdb_client.models.run_result import RunResult as RunResult
+from agentdb_client.models.runtime_audit_receipt import RuntimeAuditReceipt as RuntimeAuditReceipt
 from agentdb_client.models.settle_processing_attempt_request import SettleProcessingAttemptRequest as SettleProcessingAttemptRequest
 from agentdb_client.models.specialization_extension_field import SpecializationExtensionField as SpecializationExtensionField
 from agentdb_client.models.specialization_extension_field_one_of import SpecializationExtensionFieldOneOf as SpecializationExtensionFieldOneOf
