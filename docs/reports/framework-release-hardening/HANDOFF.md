@@ -56,7 +56,7 @@ The [invoice fixture](../../../tests/workspace/invoice-package.postgres.test.ts)
 
 ## Deferred cards under the invoice-only assignment
 
-The original card contracts remain open. No current invoice acceptance failure has been shown to require the following general framework work.
+The original card contracts remain open. D04 and D05 appear in the assignment's "Start here" list, but the parent invoice-only scope defers them because no current invoice acceptance failure has been shown to require those general framework changes. The later cards remain deferred for the same scope boundary or their listed prerequisites.
 
 | Card | Reason to defer now; prerequisite or consumer                                                                                                                                                                                                                                                                                                                                          |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,4 +74,4 @@ The original card contracts remain open. No current invoice acceptance failure h
 
 ## Pending closure and consumers
 
-Consumers may use the exact reviewed [release manifest](../../../docs/release-manifest.json), [OpenAPI](../../../docs/openapi.json), generated clients, and immutable invoice package identities above. The locally built canonical Python wheel remains unpublished and is retained at `C:/cogit/cogit-core/.worktrees/framework-release-hardening/agentdb-invoice-successor/dist/python-canonical/agentdb_client-0.2.7-py3-none-any.whl` for verification; its SHA-256 is recorded above. The four-repository invoice assembly acceptance remains pending; this AgentDb handoff does not claim completion of another repository's work.
+Consumers may use the exact reviewed [release manifest](../../../docs/release-manifest.json), [OpenAPI](../../../docs/openapi.json), generated clients, and immutable invoice package identities above. The unpublished canonical Python wheel was built locally from the recorded source and candidate provenance; its SHA-256 is recorded above. The wheel is an ignored file in a temporary worktree, so consumers should rebuild and verify it before use rather than assume the local file will remain available. The four-repository invoice assembly acceptance remains pending; this AgentDb handoff does not claim completion of another repository's work.
