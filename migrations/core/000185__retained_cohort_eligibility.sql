@@ -306,3 +306,9 @@ END $$;
 ALTER FUNCTION core.retire_agent_cohort(uuid,uuid,uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.retire_agent_cohort(uuid,uuid,uuid)
   FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api;
+
+UPDATE core.component_versions SET version='000185__retained_cohort_eligibility',
+  recorded_at=clock_timestamp() WHERE component='schema';
+UPDATE core.component_versions
+  SET version='55f9d9168689386868072eb1dd365060585d0f9720e060ff3ce184e6b2d73c9e',
+      recorded_at=clock_timestamp() WHERE component='openapi';

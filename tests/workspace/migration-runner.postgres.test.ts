@@ -264,6 +264,7 @@ describe('core migration runner', () => {
         '000179__module_resource_projection',
         '000180__module_command_exact_replay',
         '000181__module_object_type_conflict',
+        '000185__retained_cohort_eligibility',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -282,10 +283,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=c849f8dae9d191a2127e313dd5ed817e6a10dde50d25421544a1c543cae78f60',
+        'openapi=55f9d9168689386868072eb1dd365060585d0f9720e060ff3ce184e6b2d73c9e',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000181__module_object_type_conflict',
+        'schema=000185__retained_cohort_eligibility',
         'sdk=1/0.1.1',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

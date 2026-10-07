@@ -167,14 +167,15 @@ export const RELEASE_MANIFEST = {
       '000179__module_resource_projection',
       '000180__module_command_exact_replay',
       '000181__module_object_type_conflict',
+      '000185__retained_cohort_eligibility',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000181__module_object_type_conflict',
+    schema: '000185__retained_cohort_eligibility',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'c849f8dae9d191a2127e313dd5ed817e6a10dde50d25421544a1c543cae78f60',
+    openapi: '55f9d9168689386868072eb1dd365060585d0f9720e060ff3ce184e6b2d73c9e',
     sdk: '1/0.1.1',
   },
   api: {
@@ -233,7 +234,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'bef148bfb89735a36db88aa28101cc3c5ba0f3d7147e02675199b44493e598b4',
-    python: 'ecd9516216517b5aaefdbfdca300c66f3f5a026256495adbe315b4c8e04fbada',
+    typescript: '754762523ea05417b6e0e8d5517d4614ec99495eb6ffd3d22834eb31b0487216',
+    python: '8574dd8a16d05ed13d6c69306e6b640ba18b000421b89d3574144e31e52d56a4',
   },
 } as const;
