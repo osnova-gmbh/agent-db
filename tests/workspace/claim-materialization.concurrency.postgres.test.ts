@@ -44,6 +44,6 @@ describe('claim materialization concurrency (WS3-T02 postgres)', () => {
 });
 
 function parseClaimResourceSafe(body: Record<string, unknown>) {
-  expect(body['contractVersion']).toBe('agentdb.claim-resource.v1');
+  expect(body['contractVersion']).toBe('agentdb.claim-resource.v2');
   expect(body['token']).toBeDefined();
 }

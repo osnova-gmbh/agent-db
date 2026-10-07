@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.1'
-SDK_PACKAGE_VERSION = '0.1.1'
+PYTHON_CLIENT_SURFACE = '1/0.1.3'
+SDK_PACKAGE_VERSION = '0.1.3'
 
 
 @dataclass(frozen=True)
@@ -385,6 +385,12 @@ class ClaimContextSnapshotProvenance:
 
 
 @dataclass(frozen=True)
+class ClaimEffectiveCapability:
+    name: str
+    scope: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ClaimImmutableRoute:
     installationId: str
     definitionId: str
@@ -411,17 +417,19 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000181__module_object_type_conflict']
+    schemaSurface: Literal['000183__claim_invocation_permissions']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.1']
-    claimPayloadVersion: Literal[1]
+    sdkSurface: Literal['1/0.1.3']
+    claimPayloadVersion: Literal[2]
 
 
 @dataclass(frozen=True)
 class ClaimResource:
-    contractVersion: Literal['agentdb.claim-resource.v1']
+    contractVersion: Literal['agentdb.claim-resource.v2']
     tenantId: str
     tenantDerived: Literal[True]
+    principalId: str
+    effectiveCapabilities: list[ClaimEffectiveCapability]
     workItemId: str
     dispatchId: str
     attemptId: str
@@ -1510,11 +1518,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000181__module_object_type_conflict']
+    schema: Literal['000183__claim_invocation_permissions']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.1']
+    sdk: Literal['1/0.1.3']
 
 
 @dataclass(frozen=True)
@@ -1603,6 +1611,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimContextManifest': ClaimContextManifest,
     'ClaimContextSnapshot': ClaimContextSnapshot,
     'ClaimContextSnapshotProvenance': ClaimContextSnapshotProvenance,
+    'ClaimEffectiveCapability': ClaimEffectiveCapability,
     'ClaimImmutableRoute': ClaimImmutableRoute,
     'ClaimInputCommitment': ClaimInputCommitment,
     'ClaimReleaseCompatibility': ClaimReleaseCompatibility,

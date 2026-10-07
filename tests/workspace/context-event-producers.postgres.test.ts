@@ -492,10 +492,10 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000181__module_object_type_conflict',
+      schemaSurface: '000183__claim_invocation_permissions',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.1',
-      claimPayloadVersion: 1,
+      sdkSurface: '1/0.1.3',
+      claimPayloadVersion: 2,
     });
     const priv = await stack.ownerQuery(
       `SELECT has_function_privilege('agentdb_api', 'core.claim_release_compatibility()', 'EXECUTE') AS api,

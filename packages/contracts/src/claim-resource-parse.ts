@@ -7,7 +7,9 @@ import {
 } from './catalog.js';
 import {
   CLAIM_RESOURCE_CONTRACT_VERSION,
+  CLAIM_RESOURCE_LIMITS,
   FORBIDDEN_CLAIM_QUEUE_FIELDS,
+  type ClaimEffectiveCapability,
   type ClaimImmutableRoute,
   type ClaimParentShape,
   type ClaimReleaseCompatibility,
@@ -134,15 +136,56 @@ function parseReleaseCompatibility(value: unknown): ClaimReleaseCompatibility {
   if (record['schemaSurface'] !== SCHEMA_SURFACE) throw new Error('validation_failed');
   if (record['queueSurface'] !== QUEUE_SURFACE) throw new Error('validation_failed');
   if (record['sdkSurface'] !== SDK_SURFACE) throw new Error('validation_failed');
-  if (record['claimPayloadVersion'] !== 1) throw new Error('validation_failed');
+  if (record['claimPayloadVersion'] !== CLAIM_RESOURCE_LIMITS.claimPayloadVersion) {
+    throw new Error('validation_failed');
+  }
   return {
     productVersion: PRODUCT_VERSION,
     apiVersion: API_VERSION,
     schemaSurface: SCHEMA_SURFACE,
     queueSurface: QUEUE_SURFACE,
     sdkSurface: SDK_SURFACE,
-    claimPayloadVersion: 1,
+    claimPayloadVersion: CLAIM_RESOURCE_LIMITS.claimPayloadVersion,
   };
+}
+
+const CAPABILITY_NAME = /^[a-z][a-z0-9._-]{1,127}$/;
+const MODULE_KEY = /^[a-z][a-z0-9._-]{1,95}$/;
+
+export function parseClaimEffectiveCapabilities(value: unknown): ClaimEffectiveCapability[] {
+  if (!Array.isArray(value) || value.length > CLAIM_RESOURCE_LIMITS.maxEffectiveCapabilities) {
+    throw new Error('validation_failed');
+  }
+  const seen = new Set<string>();
+  const parsed = value.map((item): ClaimEffectiveCapability => {
+    const record = asRecord(item);
+    assertExactKeys(record, ['name', 'scope']);
+    const name = requireString(record, 'name', 128);
+    if (name !== record['name'] || !CAPABILITY_NAME.test(name)) {
+      throw new Error('validation_failed');
+    }
+    const scope = asRecord(record['scope']);
+    assertExactKeys(scope, ['moduleKey']);
+    let parsedScope: ClaimEffectiveCapability['scope'] = {};
+    if ('moduleKey' in scope) {
+      const moduleKey = requireString(scope, 'moduleKey', 96);
+      if (moduleKey !== scope['moduleKey'] || !MODULE_KEY.test(moduleKey)) {
+        throw new Error('validation_failed');
+      }
+      parsedScope = { moduleKey };
+    }
+    const identity = `${name}\u0000${'moduleKey' in parsedScope ? parsedScope.moduleKey : ''}`;
+    if (seen.has(identity)) throw new Error('validation_failed');
+    seen.add(identity);
+    return { name, scope: parsedScope };
+  });
+  if (
+    new TextEncoder().encode(JSON.stringify(parsed)).length >
+    CLAIM_RESOURCE_LIMITS.maxEffectiveCapabilitiesUtf8Bytes
+  ) {
+    throw new Error('validation_failed');
+  }
+  return parsed;
 }
 
 function hasUuid(record: Record<string, unknown>, key: string): boolean {
@@ -232,6 +275,8 @@ export function parseClaimResource(value: unknown): ClaimResource {
     contractVersion: CLAIM_RESOURCE_CONTRACT_VERSION,
     tenantId: requireUuid(record, 'tenantId'),
     tenantDerived: true,
+    principalId: requireUuid(record, 'principalId'),
+    effectiveCapabilities: parseClaimEffectiveCapabilities(record['effectiveCapabilities']),
     workItemId: requireUuid(record, 'workItemId'),
     dispatchId: requireUuid(record, 'dispatchId'),
     attemptId: requireUuid(record, 'attemptId'),
@@ -245,6 +290,7 @@ export function parseClaimResource(value: unknown): ClaimResource {
     context: parseClaimContextDelivery(record['context']),
     release: parseReleaseCompatibility(record['release']),
   };
+  if (claim.principalId !== claim.route.agentPrincipalId) throw new Error('validation_failed');
 
   if (record['delivery'] !== undefined) {
     claim.delivery = parseDelivery(record['delivery'], claim.attemptId, claim.token);
