@@ -70,7 +70,7 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.6")
+        self.assertEqual(agentdb_client.__version__, "0.2.7")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -101,6 +101,7 @@ class CanonicalTransportTests(unittest.TestCase):
         response(201, claim_payload())
         claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
         self.assertEqual(claim.release.schema_surface, release_head)
+        self.assertEqual(claim.release.sdk_surface, version_payload()["sdk"])
 
     def test_attempt_fence_and_camelcase_payload(self) -> None:
         self.error(409, "stale_attempt")
