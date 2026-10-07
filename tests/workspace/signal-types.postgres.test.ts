@@ -79,7 +79,7 @@ describe('signal types migration (WS4-T01)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000179__module_resource_projection');
+    expect(schema.stdout).toContain('000180__module_command_exact_replay');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants on signal tables', async () => {

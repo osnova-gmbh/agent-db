@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000179__module_resource_projection']):
-            raise ValueError("must be one of enum values ('000179__module_resource_projection')")
+        if value not in set(['000180__module_command_exact_replay']):
+            raise ValueError("must be one of enum values ('000180__module_command_exact_replay')")
         return value
 
     @field_validator('queue_surface')

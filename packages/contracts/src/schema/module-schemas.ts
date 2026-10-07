@@ -50,7 +50,11 @@ export const MODULE_SCHEMAS: ContractSchemaRegistry = {
     },
     ['input'],
   ),
-  ModuleResult: JSON_OBJECT,
+  ModuleResult: {
+    ...JSON_OBJECT,
+    description:
+      'Tenant command replay requires an unchanged request and exact stored module version, artifact SHA256, export version and contract ID after current authority checks. Changed input returns idempotency_conflict; changed immutable pins return version_conflict (HTTP 409). The original receipt and effect are preserved.',
+  },
   ModuleCatalog: responseObject(
     {
       formatVersion: { type: 'integer', enum: [1] },

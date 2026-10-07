@@ -384,6 +384,7 @@ describe('bootstrap and queue install contracts', () => {
       '000177__module_object_events',
       '000178__optional_database_modules_release',
       '000179__module_resource_projection',
+      '000180__module_command_exact_replay',
     ]);
   });
 

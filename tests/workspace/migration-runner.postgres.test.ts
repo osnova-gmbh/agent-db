@@ -262,6 +262,7 @@ describe('core migration runner', () => {
         '000177__module_object_events',
         '000178__optional_database_modules_release',
         '000179__module_resource_projection',
+        '000180__module_command_exact_replay',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -280,10 +281,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=ad33fc6eebd92d730d56aa3e467a6a4c627a3168dfb059bd07375031b6783b96',
+        'openapi=5f4ca5d646bc9442f86e27e653787c69df44221237d70e42826db77f112cf45e',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000179__module_resource_projection',
+        'schema=000180__module_command_exact_replay',
         'sdk=1/0.1.0',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

@@ -19863,7 +19863,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000179__module_resource_projection"
+            "const": "000180__module_command_exact_replay"
           },
           "queueSurface": {
             "type": "string",
@@ -23261,7 +23261,8 @@
       "ModuleResult": {
         "type": "object",
         "additionalProperties": true,
-        "maxProperties": 128
+        "maxProperties": 128,
+        "description": "Tenant command replay requires an unchanged request and exact stored module version, artifact SHA256, export version and contract ID after current authority checks. Changed input returns idempotency_conflict; changed immutable pins return version_conflict (HTTP 409). The original receipt and effect are preserved."
       },
       "ModuleSettingsRequest": {
         "type": "object",
@@ -26091,7 +26092,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000179__module_resource_projection"
+            "const": "000180__module_command_exact_replay"
           },
           "api": {
             "type": "string",

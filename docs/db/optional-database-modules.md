@@ -83,8 +83,8 @@ Versioned interchange schemas live in `docs/contracts/database-module/v1`.
 verifies an offline artifact and emits its immutable catalog, OpenAPI document,
 typed Python and TypeScript clients, and interchange schemas. Installed versions
 store the same generated contract bundle. Package contracts remain distinct from
-the stable generated platform transport client (`agentdb-client==0.2.5`, schema
-179). Catalog list/get/create/actions resolve registered export keys and concrete
+the stable generated platform transport client (`agentdb-client==0.2.6`, schema
+180). Catalog list/get/create/actions resolve registered export keys and concrete
 contracts, bounded pagination, projection, filters and sorting. No caller SQL or
 unregistered fields are accepted.
 
@@ -152,6 +152,18 @@ bounded reason, then return HTTP403 with no business mutation. Successful comman
 receipts and domain writes commit together. Business worker request identity is
 stable across retry attempts while HTTP idempotency is attempt scoped; replay
 requires unchanged input, package pins and current authority.
+
+Tenant command keys are scoped to tenant, principal, module and export. Replay
+rechecks current authority and explicit request pins, then compares the canonical
+request commitment and the receipt's exact module version, artifact SHA256, export
+version and contract ID before current input validation or evidence loading.
+Changed input returns typed `idempotency_conflict`; changed immutable pins return
+typed `version_conflict`, both HTTP409. The original receipt and business effect
+remain intact. A request accepted by an old input schema is never reinterpreted
+as a current result after an upgrade. Material preparation applies the same checks
+and returns `{materials:[],maxBytes:1048576}` for exact replay; actual command
+dispatch returns the original business result. Choose a new key only for a new
+intentional operation, never automatically to evade a replay conflict.
 
 ## Generated client type checks
 

@@ -184,7 +184,7 @@ export async function handleModuleEvidence(input: {
   const metadata = await input.unitOfWork.run(input.identity, (scope) =>
     scope.queries.execute({
       name: match ? 'module.material' : 'module.resource_material',
-      input: request,
+      input: { ...request, idempotencyKey: input.idempotencyKey },
     }),
   );
   const materials: object[] = [];

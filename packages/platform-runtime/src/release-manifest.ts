@@ -165,14 +165,15 @@ export const RELEASE_MANIFEST = {
       '000177__module_object_events',
       '000178__optional_database_modules_release',
       '000179__module_resource_projection',
+      '000180__module_command_exact_replay',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000179__module_resource_projection',
+    schema: '000180__module_command_exact_replay',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ad33fc6eebd92d730d56aa3e467a6a4c627a3168dfb059bd07375031b6783b96',
+    openapi: '5f4ca5d646bc9442f86e27e653787c69df44221237d70e42826db77f112cf45e',
     sdk: '1/0.1.0',
   },
   api: {
@@ -231,7 +232,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '546b01ebb8ebae26200ffa65c40a4cc030525e455681e41f702b2b6949741ab1',
-    python: '16661fdd6c41904e040e5efbfc4e5a8e3b9c806f6a63a851a5b70b5a8e76766c',
+    typescript: 'ce7f5c8469e42d7f74aebdb8fd9fb4a131f2820479fe723b88fda93259fe2081',
+    python: '8405338f456edf1f362034dcfcfb6761b6476742b5ab6343ea0e574ae842980d',
   },
 } as const;
