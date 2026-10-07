@@ -82,8 +82,10 @@ BEGIN
     END IF;
   END LOOP;
 
-  SELECT * INTO v_exec FROM core.executions
-    WHERE execution_id=(p->>'executionId')::uuid;
+  SELECT e.* INTO v_exec FROM core.executions e
+    JOIN core.request_contexts ctx ON ctx.attempt_id=e.attempt_id
+      AND ctx.backend_pid=pg_backend_pid() AND ctx.xact_id=pg_current_xact_id()
+    WHERE e.execution_id=(p->>'executionId')::uuid;
   IF v_exec.execution_id IS NULL THEN PERFORM core.fail_closed('not_found','execution'); END IF;
   IF NOT EXISTS(SELECT 1 FROM core.request_contexts WHERE backend_pid=pg_backend_pid()
     AND xact_id=pg_current_xact_id() AND attempt_id=v_exec.attempt_id) THEN
