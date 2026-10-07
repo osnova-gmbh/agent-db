@@ -14,7 +14,7 @@ import {
 import { publishBundle } from '../../packages/deployment/src/modules/registry.ts';
 import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
-import { claimAndParse } from './claim-materialization.helpers.ts';
+import { processingFixture } from './durable-processing.helpers.ts';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 
 const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
@@ -879,46 +879,125 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) FROM PUBLIC
     }
   }, 120000);
 
-  it('fences retained v1 and current v2 worker natural-key races at the exact key lock', async () => {
-    const variant = 'fenced';
-    const workerKey = `test.other-${suffix}${variant}`;
-    const workerType = `${typeKey}${variant}`;
-    const workerTable = `${table}${variant}`;
-    const workerCreateV2 = `${createFunction}${variant}_v2`;
-    const workerCapability = capability.replaceAll(suffix, suffix + variant);
+  it('drains every live processing state and installation binding before replacement', async () => {
+    const variant = 'drain';
     const v1 = await bundle('1.0.0', undefined, true, variant, 1, createFunction, false, true);
-    const v2 = await bundle(
-      '2.0.0',
-      `CREATE FUNCTION {{tenantSchema}}.${workerCreateV2}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE id uuid;
-BEGIN
- PERFORM core.require_module_context(ctx,'${workerKey}','${workerCapability}',ARRAY['tenant_client','fenced_worker']);
- id:=core.module_object_create(ctx,'${workerType}',2,p->>'label');
- INSERT INTO {{tenantSchema}}.${workerTable}(tenant_id,object_id,label) VALUES((ctx->>'tenantId')::uuid,id,p->>'label') ON CONFLICT(tenant_id,label) DO NOTHING;
- RETURN jsonb_build_object('objectId',id,'label',p->>'label');
-END $$;
-ALTER FUNCTION {{tenantSchema}}.${workerCreateV2}(jsonb,jsonb) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION {{tenantSchema}}.${workerCreateV2}(jsonb,jsonb) FROM PUBLIC;`,
-      true,
-      variant,
-      2,
-      `${createFunction}_v2`,
-      false,
-      true,
-    );
-    const install = async (candidate: Awaited<ReturnType<typeof bundle>>, revision: number) => {
+    const v2 = await bundle('2.0.0', undefined, true, variant, 1, createFunction, false, true);
+    const install = (
+      candidate: Awaited<ReturnType<typeof bundle>>,
+      revision: number,
+      exports: boolean,
+    ) => {
       const entry = candidate.manifest.exports.find((item) => item.key === 'records.create')!;
       return applyModule(
         config,
         {
-          tenantId: tenant,
+          ...request(candidate, tenant, revision),
           installationId: stack.ids['installationA'],
-          bundlePath: candidate.path,
-          approvedArtifactSha256: candidate.digest,
-          expectedRevision: revision,
           requirements: [
             {
-              module_key: workerKey,
+              module_key: candidate.manifest.moduleKey,
+              version: candidate.manifest.version,
+              artifact_sha256: candidate.digest,
+              exports: exports
+                ? [
+                    {
+                      kind: 'command',
+                      key: entry.key,
+                      export_version: entry.version,
+                      contract_id: entry.contractId,
+                    },
+                  ]
+                : [],
+            },
+          ],
+        },
+        candidate.approved,
+      );
+    };
+    await install(v1, 0, true);
+    const fixture = processingFixture(stack);
+    const { item } = await fixture.admit(`drain-${suffix}`);
+    const processingId = String(item['processingId']);
+    const runId = String(item['runId']);
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='failed' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, runId],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.runs SET lifecycle='failed' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, runId],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1 AND dispatch_id=$2",
+      [tenant, item['dispatchId']],
+    );
+    for (const state of ['queued', 'processing', 'retry', 'paused', 'review_required']) {
+      await stack.ownerQuery(
+        'UPDATE core.processing_items SET state=$3 WHERE tenant_id=$1 AND processing_id=$2',
+        [tenant, processingId, state],
+      );
+      await expect(install(v2, 1, true)).rejects.toMatchObject({
+        code: 'validation_failed',
+        detail: 'module dependency drain required',
+      });
+      const held = await stack.ownerQuery(
+        'SELECT admission_hold FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+        [tenant, v1.manifest.moduleKey],
+      );
+      expect(held.rows[0]['admission_hold']).toBeNull();
+    }
+    await stack.ownerQuery(
+      "UPDATE core.processing_items SET state='completed' WHERE tenant_id=$1 AND processing_id=$2",
+      [tenant, processingId],
+    );
+    const input = await finalizeArtifactViaApi(stack, 'drain-binding', randomUUID());
+    const admitted = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids['installationA'], input: { sha256: input.sha256 } },
+      stack.ada(randomUUID()),
+    );
+    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
+    await expect(install(v1, 1, false)).rejects.toMatchObject({
+      detail: 'module dependency drain required',
+    });
+    await expect(install(v2, 1, true)).rejects.toMatchObject({
+      detail: 'module dependency drain required',
+    });
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='succeeded' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, admitted.body['runId']],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.runs SET lifecycle='succeeded' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, admitted.body['runId']],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1 AND dispatch_id=$2",
+      [tenant, admitted.body['dispatchId']],
+    );
+    expect((await install(v1, 1, false)).reused).toBe(true);
+    expect((await install(v2, 1, true)).revision).toBe(2);
+  }, 180000);
+
+  it('lets an admitted run win the lock race and reject package replacement', async () => {
+    const variant = 'drainrace';
+    const v1 = await bundle('1.0.0', undefined, true, variant, 1, createFunction, false, true);
+    const v2 = await bundle('2.0.0', undefined, true, variant, 1, createFunction, false, true);
+    const install = (
+      candidate: Awaited<ReturnType<typeof bundle>>,
+      revision: number,
+      timeoutMs = 20_000,
+    ) => {
+      const entry = candidate.manifest.exports.find((item) => item.key === 'records.create')!;
+      return applyModule(
+        config,
+        {
+          ...request(candidate, tenant, revision),
+          installationId: stack.ids['installationA'],
+          requirements: [
+            {
+              module_key: candidate.manifest.moduleKey,
               version: candidate.manifest.version,
               artifact_sha256: candidate.digest,
               exports: [
@@ -933,172 +1012,93 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${workerCreateV2}(jsonb,jsonb) FROM PUBL
           ],
         },
         candidate.approved,
+        { timeoutMs },
       );
-    };
-    const admit = async (name: string) => {
-      const input = await finalizeArtifactViaApi(stack, name, randomUUID());
-      const query = await stack.post(
-        '/v1/queries',
-        { installationId: stack.ids['installationA'], input: { sha256: input.sha256 } },
-        stack.ada(randomUUID()),
-      );
-      expect(query.status, JSON.stringify(query.body)).toBe(202);
-      return query.body;
     };
     await install(v1, 0);
-    const oldRun = await admit('retained-v1-input');
-    await install(v2, 1);
-    const newRun = await admit('current-v2-input');
-    const pins = await stack.ownerQuery(
-      'SELECT run_id,version FROM core.run_module_dependencies WHERE tenant_id=$1 AND module_key=$2 AND run_id=ANY($3::uuid[]) ORDER BY version',
-      [tenant, workerKey, [oldRun['runId'], newRun['runId']]],
+    const input = await finalizeArtifactViaApi(stack, 'drain-race', randomUUID());
+    const source = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids['installationA'], input: { sha256: input.sha256 } },
+      stack.ada(randomUUID()),
     );
-    expect(pins.rows.map((row) => row['version'])).toEqual(['1.0.0', '2.0.0']);
-
-    const running = async (dispatchId: string) => {
-      const active = (await claimAndParse(stack, dispatchId, randomUUID())).resource;
-      const started = await stack.post(
-        `/v1/worker/attempts/${active.attemptId}/executions`,
-        { generation: active.generation },
-        stack.workerAttempt(active.token, randomUUID()),
-      );
-      expect(started.status, JSON.stringify(started.body)).toBe(201);
-      return { active, executionId: String(started.body['executionId']) };
-    };
-    const oldAttempt = await running(String(oldRun['dispatchId']));
-    const newAttempt = await running(String(newRun['dispatchId']));
-    const call = (
-      run: Awaited<ReturnType<typeof running>>,
-      candidate: Awaited<ReturnType<typeof bundle>>,
-      natural: string,
-    ) => {
-      const entry = candidate.manifest.exports.find((item) => item.key === 'records.create')!;
-      return stack.post(
-        `/v1/worker/attempts/${run.active.attemptId}/modules/${workerKey}/commands/records.create`,
-        {
-          generation: run.active.generation,
-          executionId: run.executionId,
-          moduleVersion: candidate.manifest.version,
-          artifactSha256: candidate.digest,
-          exportVersion: entry.version,
-          contractId: entry.contractId,
-          workerRequestId: randomUUID(),
-          input: { label: natural },
-        },
-        stack.workerAttempt(run.active.token, randomUUID()),
-      );
-    };
-    const race = async (natural: string) => {
-      const blocker = await publicationClient();
-      const identity = `${tenant}${workerType}${natural}`;
-      try {
-        const pid = Number((await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
-        await blocker.query('SELECT pg_advisory_lock(hashtextextended($1,169))', [identity]);
-        const calls = [call(oldAttempt, v1, natural), call(newAttempt, v2, natural)];
-        await expect
-          .poll(
-            async () =>
-              Number(
-                (
-                  await blocker.query(
-                    "SELECT count(*) AS waiting FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE l.locktype='advisory' AND NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))",
-                    [pid],
-                  )
-                ).rows[0].waiting,
-              ),
-            { timeout: 10_000 },
-          )
-          .toBe(2);
-        await blocker.query('SELECT pg_advisory_unlock(hashtextextended($1,169))', [identity]);
-        return Promise.all(calls);
-      } finally {
-        await blocker.end();
-      }
-    };
-    const effects = async () => {
-      const result = await stack.ownerQuery(
-        `SELECT
-          (SELECT count(*)::int FROM core.objects WHERE tenant_id=$1 AND type_key=$2) AS objects,
-          (SELECT count(*)::int FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2) AS keys,
-          (SELECT count(*)::int FROM ${schemaName}.${workerTable} WHERE tenant_id=$1) AS domain_rows,
-          (SELECT count(*)::int FROM core.events WHERE tenant_id=$1 AND type_key='module.command.succeeded' AND payload->>'moduleKey'=$3) AS events,
-          (SELECT count(*)::int FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$3) AS invocation_receipts,
-          (SELECT count(*)::int FROM core.module_worker_receipts WHERE tenant_id=$1 AND module_key=$3) AS worker_receipts`,
-        [tenant, workerType, workerKey],
-      );
-      return result.rows[0] as {
-        objects: number;
-        keys: number;
-        domain_rows: number;
-        events: number;
-        invocation_receipts: number;
-        worker_receipts: number;
-      };
-    };
-    const before = await effects();
-    expect(before).toEqual({
-      objects: 0,
-      keys: 0,
-      domain_rows: 0,
-      events: 0,
-      invocation_receipts: 0,
-      worker_receipts: 0,
-    });
-    const existing = await call(oldAttempt, v1, 'retained-existing');
-    expect(existing.status, JSON.stringify(existing)).toBe(200);
-    const afterCreate = await effects();
-    expect(afterCreate).toEqual({
-      ...before,
-      objects: before.objects + 1,
-      keys: before.keys + 1,
-      domain_rows: before.domain_rows + 1,
-      events: before.events + 1,
-      worker_receipts: before.worker_receipts + 1,
-    });
-    const onExisting = await race('retained-existing');
-    expect(onExisting.map((row) => row.status).sort()).toEqual([200, 409]);
-    expect(onExisting[0].body['objectId']).toBe(existing.body['objectId']);
-    expect(onExisting[1].body['code']).toBe('version_conflict');
-    const afterExistingRace = await effects();
-    expect(afterExistingRace).toEqual({
-      ...afterCreate,
-      events: afterCreate.events + 1,
-      worker_receipts: afterCreate.worker_receipts + 1,
-    });
-
-    const onAbsent = await race('retained-absent');
-    expect(onAbsent.map((row) => row.status).sort()).toEqual([200, 409]);
-    expect(onAbsent.find((row) => row.status === 409)?.body['code']).toBe('version_conflict');
-    const afterAbsentRace = await effects();
-    expect(afterAbsentRace).toEqual({
-      ...afterExistingRace,
-      objects: afterExistingRace.objects + 1,
-      keys: afterExistingRace.keys + 1,
-      domain_rows: afterExistingRace.domain_rows + 1,
-      events: afterExistingRace.events + 1,
-      worker_receipts: afterExistingRace.worker_receipts + 1,
-    });
-    const identities = await stack.ownerQuery(
-      'SELECT k.natural_key,k.object_id,k.object_type_version,o.type_key,o.type_version FROM core.module_object_keys k JOIN core.objects o ON o.tenant_id=k.tenant_id AND o.object_id=k.object_id WHERE k.tenant_id=$1 AND k.object_type=$2 AND k.natural_key IN($3,$4) ORDER BY k.natural_key',
-      [tenant, workerType, 'retained-absent', 'retained-existing'],
+    expect(source.status, JSON.stringify(source.body)).toBe(202);
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='succeeded' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, source.body['runId']],
     );
-    expect(identities.rows).toEqual([
-      {
-        natural_key: 'retained-absent',
-        object_id: onAbsent.find((row) => row.status === 200)?.body['objectId'],
-        object_type_version: onAbsent[0].status === 200 ? 1 : 2,
-        type_key: workerType,
-        type_version: onAbsent[0].status === 200 ? 1 : 2,
-      },
-      {
-        natural_key: 'retained-existing',
-        object_id: existing.body['objectId'],
-        object_type_version: 1,
-        type_key: workerType,
-        type_version: 1,
-      },
-    ]);
-  }, 180000);
+    await stack.ownerQuery(
+      "UPDATE core.runs SET lifecycle='succeeded' WHERE tenant_id=$1 AND run_id=$2",
+      [tenant, source.body['runId']],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1 AND dispatch_id=$2",
+      [tenant, source.body['dispatchId']],
+    );
+    const blocker = await publicationClient();
+    const observer = new pg.Client(config);
+    await observer.connect();
+    let replacement: Promise<unknown> | undefined;
+    try {
+      await blocker.query('BEGIN');
+      const pid = Number((await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0]['pid']);
+      const admittedRunId = randomUUID();
+      await blocker.query(
+        "INSERT INTO core.objects(tenant_id,object_id,type_key,type_version,workspace_id) SELECT tenant_id,$2,'run',1,workspace_id FROM core.objects WHERE tenant_id=$1 AND object_id=$3",
+        [tenant, admittedRunId, source.body['runId']],
+      );
+      await blocker.query(
+        "INSERT INTO core.runs(tenant_id,run_id,workspace_id,installation_id,definition_id,version_id,deployment_id,pool_id,lifecycle,input_artifact_id) SELECT tenant_id,$2,workspace_id,installation_id,definition_id,version_id,deployment_id,pool_id,'queued',input_artifact_id FROM core.runs WHERE tenant_id=$1 AND run_id=$3",
+        [tenant, admittedRunId, source.body['runId']],
+      );
+      const started = Date.now();
+      await expect(install(v2, 1, 300)).rejects.toMatchObject({
+        name: 'DeploymentBusyError',
+        message: 'deployment_busy',
+      });
+      expect(Date.now() - started).toBeLessThan(4000);
+      const noHold = await stack.ownerQuery(
+        'SELECT admission_hold FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+        [tenant, v1.manifest.moduleKey],
+      );
+      expect(noHold.rows[0]['admission_hold']).toBeNull();
+      let replacementState: unknown = 'pending';
+      replacement = install(v2, 1).then(
+        () => (replacementState = null),
+        (error: unknown) => (replacementState = error),
+      );
+      await expect
+        .poll(
+          async () => {
+            const waiting = Number(
+              (
+                await observer.query(
+                  'SELECT count(*) AS waiting FROM pg_stat_activity a WHERE $1=ANY(pg_blocking_pids(a.pid))',
+                  [pid],
+                )
+              ).rows[0]['waiting'],
+            );
+            if (!waiting && replacementState !== 'pending')
+              throw new Error(`replacement settled before lock: ${String(replacementState)}`);
+            return waiting;
+          },
+          { timeout: 10_000 },
+        )
+        .toBeGreaterThan(0);
+      await blocker.query('COMMIT');
+      expect(await replacement).toMatchObject({ detail: 'module dependency drain required' });
+      const current = await stack.ownerQuery(
+        'SELECT version,admission_hold FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+        [tenant, v1.manifest.moduleKey],
+      );
+      expect(current.rows).toEqual([{ version: '1.0.0', admission_hold: null }]);
+    } finally {
+      await blocker.query('ROLLBACK').catch(() => undefined);
+      if (replacement) await replacement;
+      await blocker.end();
+      await observer.end();
+    }
+  }, 120000);
 
   it('reconciles a crashed applying transaction and clears its hold without losing committed data', async () => {
     const variant = 'crash';
