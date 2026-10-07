@@ -1,5 +1,9 @@
 -- D07: the claim carries a bounded snapshot of live AgentDb invocation authority.
 -- Effects continue to use their own current grant checks; this snapshot is preflight only.
+CREATE INDEX capability_grants_claim_active_idx
+  ON core.capability_grants (tenant_id, principal_id)
+  WHERE revoked_at IS NULL;
+
 CREATE FUNCTION core.claim_effective_capabilities(
   p_tenant uuid, p_installation uuid, p_principal uuid
 ) RETURNS jsonb
