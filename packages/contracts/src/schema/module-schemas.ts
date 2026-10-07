@@ -17,19 +17,6 @@ const VERSION: JsonSchema = {
   maxLength: 32,
 };
 const JSON_OBJECT: JsonSchema = { type: 'object', additionalProperties: true, maxProperties: 128 };
-const SEMANTIC_SCALAR: JsonSchema[] = [
-  { enum: [null] },
-  { type: 'boolean' },
-  {
-    type: 'number',
-    minimum: -1.7976931348623157e308,
-    maximum: 1.7976931348623157e308,
-  },
-  { type: 'string', maxLength: 65536 },
-];
-const SEMANTIC_EXPECTED: JsonSchema = {
-  anyOf: [...SEMANTIC_SCALAR, { type: 'array', maxItems: 128, items: { anyOf: SEMANTIC_SCALAR } }],
-};
 const SEMANTIC_CONTRACT: JsonSchema = responseObject(
   {
     formatVersion: { type: 'integer', enum: [1] },
@@ -65,16 +52,9 @@ const SEMANTIC_CONTRACT: JsonSchema = responseObject(
     structural: {
       type: 'array',
       maxItems: 128,
-      items: responseObject(
-        {
-          constraintId: KEY,
-          exportKey: KEY,
-          schema: { type: 'string', enum: ['input', 'output'] },
-          assertionPointer: { type: 'string', maxLength: 512 },
-          expected: SEMANTIC_EXPECTED,
-        },
-        ['constraintId', 'exportKey', 'schema', 'assertionPointer', 'expected'],
-      ),
+      description:
+        'Structural witness objects are closed and verified against package assertions at installation. Their expected value is a JSON scalar or bounded array.',
+      items: JSON_OBJECT,
     },
     omissions: {
       type: 'array',

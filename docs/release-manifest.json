@@ -177,7 +177,7 @@
     "schema": "000184__module_semantic_catalog",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "7c7aeb9cbd0475051fa64cb2f08bf7d69be176f11a11265a0da38447108b3699",
+    "openapi": "005dbf2b0235ec88aa35f58bcab4725a38440a90c747dd22e3ee63a4e4190b2d",
     "sdk": "1/0.1.4"
   },
   "api": {
@@ -236,7 +236,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "069fe64f133ff59a7fc24701dc569b817955298a494519f0bf49eda4d7436e72",
+    "typescript": "79d394e976723c08daf11a3476d6b664902060d0691cc81fac1e2b7c095e69b0",
     "python": "e85a01dad6d790ef2a097b05e208a8f867b9f8cfcbfaa01e589adbd7b89839fc"
   }
 }

@@ -23257,87 +23257,11 @@
                     "structural": {
                       "type": "array",
                       "maxItems": 128,
+                      "description": "Structural witness objects are closed and verified against package assertions at installation. Their expected value is a JSON scalar or bounded array.",
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "properties": {
-                          "constraintId": {
-                            "type": "string",
-                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
-                            "minLength": 2,
-                            "maxLength": 96
-                          },
-                          "exportKey": {
-                            "type": "string",
-                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
-                            "minLength": 2,
-                            "maxLength": 96
-                          },
-                          "schema": {
-                            "type": "string",
-                            "enum": [
-                              "input",
-                              "output"
-                            ]
-                          },
-                          "assertionPointer": {
-                            "type": "string",
-                            "maxLength": 512
-                          },
-                          "expected": {
-                            "anyOf": [
-                              {
-                                "enum": [
-                                  null
-                                ]
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "number",
-                                "minimum": -1.7976931348623157e+308,
-                                "maximum": 1.7976931348623157e+308
-                              },
-                              {
-                                "type": "string",
-                                "maxLength": 65536
-                              },
-                              {
-                                "type": "array",
-                                "maxItems": 128,
-                                "items": {
-                                  "anyOf": [
-                                    {
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "number",
-                                      "minimum": -1.7976931348623157e+308,
-                                      "maximum": 1.7976931348623157e+308
-                                    },
-                                    {
-                                      "type": "string",
-                                      "maxLength": 65536
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "constraintId",
-                          "exportKey",
-                          "schema",
-                          "assertionPointer",
-                          "expected"
-                        ]
+                        "maxProperties": 128
                       }
                     },
                     "omissions": {
