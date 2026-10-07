@@ -190,6 +190,8 @@ __all__ = [
     "ModuleReadinessFailuresInner",
     "ModuleSettingsRequest",
     "MutateParticipantRequest",
+    "ParkAttemptRequest",
+    "ParkAttemptResource",
     "ParticipantResource",
     "PolicyBindingResource",
     "PolicyVersionResource",
@@ -438,6 +440,8 @@ from agentdb_client.models.module_readiness import ModuleReadiness as ModuleRead
 from agentdb_client.models.module_readiness_failures_inner import ModuleReadinessFailuresInner as ModuleReadinessFailuresInner
 from agentdb_client.models.module_settings_request import ModuleSettingsRequest as ModuleSettingsRequest
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest as MutateParticipantRequest
+from agentdb_client.models.park_attempt_request import ParkAttemptRequest as ParkAttemptRequest
+from agentdb_client.models.park_attempt_resource import ParkAttemptResource as ParkAttemptResource
 from agentdb_client.models.participant_resource import ParticipantResource as ParticipantResource
 from agentdb_client.models.policy_binding_resource import PolicyBindingResource as PolicyBindingResource
 from agentdb_client.models.policy_version_resource import PolicyVersionResource as PolicyVersionResource
