@@ -23284,7 +23284,52 @@
                             "type": "string",
                             "maxLength": 512
                           },
-                          "expected": {}
+                          "expected": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  null
+                                ]
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "number",
+                                "minimum": -1.7976931348623157e+308,
+                                "maximum": 1.7976931348623157e+308
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 65536
+                              },
+                              {
+                                "type": "array",
+                                "maxItems": 128,
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        null
+                                      ]
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "number",
+                                      "minimum": -1.7976931348623157e+308,
+                                      "maximum": 1.7976931348623157e+308
+                                    },
+                                    {
+                                      "type": "string",
+                                      "maxLength": 65536
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
                         },
                         "required": [
                           "constraintId",

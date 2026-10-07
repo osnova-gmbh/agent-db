@@ -285,7 +285,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=66ba2aee6c0f908c3158299353c89d845a46f737f59e180690183ad4d8ff623f',
+        'openapi=7c7aeb9cbd0475051fa64cb2f08bf7d69be176f11a11265a0da38447108b3699',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000184__module_semantic_catalog',
