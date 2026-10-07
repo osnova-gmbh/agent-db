@@ -29,6 +29,11 @@ never passwords, database URLs, SQL bodies or artifact contents.
 
 Build the repository, then execute
 `node scripts/module-deploy.mjs --operation initializeApplication|plan|apply|inspect`.
+Optionally append `--lock-timeout-ms N` (1–60000; default 5000). The same
+deadline covers global migration lock acquisition and, for apply, tenant lock
+acquisition. Contention returns the stable `deployment_busy` code with
+`retryable:true`; a later attempt can retry after the holder releases its lock.
+The error also reports the configured `lockTimeoutMs`.
 Pass one JSON request on stdin and read one JSON result on stdout. Database
 credentials and approvals are environment values, never command arguments.
 
@@ -51,8 +56,12 @@ installation ID when supplied and whether the package was reused. `inspect`
 accepts `{tenantId}` and returns installed identities, ledgers and immutable
 versioned contracts. Core validates every returned identity before accepting it.
 
-One session migration lock and a tenant session lock cover attempt persistence,
-DDL, result persistence and recovery. Admission takes tenant-module locks before
+One exclusive session migration lock serializes `initializeApplication`, `plan`,
+`inspect`, `apply` and core migration runs. Apply then takes a tenant session
+lock; lock acquisition uses nonblocking attempts until the single deadline.
+Both session locks are released and their connection is closed on failure and
+success. The locks cover attempt persistence, DDL, result persistence and
+recovery. Admission takes tenant-module locks before
 installation dependency locks. The durable admission hold remains across the
 committed attempt boundary. SQL and ledger entries commit atomically. Failure
 records a separate bounded failed attempt and preserves the previous installed
