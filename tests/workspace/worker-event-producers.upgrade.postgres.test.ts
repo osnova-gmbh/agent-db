@@ -29,7 +29,7 @@ import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts
 
 const TARGET_PRE = '000076__case_task_event_producers';
 const TARGET = '000077__worker_event_producers';
-const SCHEMA_HEAD = '000181__module_object_type_conflict';
+const SCHEMA_HEAD = '000191__runtime_audit_events';
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WORKSPACE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const RUN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

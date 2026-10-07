@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.1'
-SDK_PACKAGE_VERSION = '0.1.1'
+PYTHON_CLIENT_SURFACE = '1/0.1.10'
+SDK_PACKAGE_VERSION = '0.1.10'
 
 
 @dataclass(frozen=True)
@@ -385,6 +385,12 @@ class ClaimContextSnapshotProvenance:
 
 
 @dataclass(frozen=True)
+class ClaimEffectiveCapability:
+    name: str
+    scope: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ClaimImmutableRoute:
     installationId: str
     definitionId: str
@@ -413,15 +419,17 @@ class ClaimReleaseCompatibility:
     apiVersion: Literal['0.1.0']
     schemaSurface: Literal['000191__runtime_audit_events']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.1']
-    claimPayloadVersion: Literal[1]
+    sdkSurface: Literal['1/0.1.10']
+    claimPayloadVersion: Literal[2]
 
 
 @dataclass(frozen=True)
 class ClaimResource:
-    contractVersion: Literal['agentdb.claim-resource.v1']
+    contractVersion: Literal['agentdb.claim-resource.v2']
     tenantId: str
     tenantDerived: Literal[True]
+    principalId: str
+    effectiveCapabilities: list[ClaimEffectiveCapability]
     workItemId: str
     dispatchId: str
     attemptId: str
@@ -993,6 +1001,7 @@ class MembershipResource:
 class ModuleCatalog:
     formatVersion: Literal[1]
     resources: list[dict[str, Any]]
+    packageContracts: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -1534,7 +1543,7 @@ class VersionResponse:
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.1']
+    sdk: Literal['1/0.1.10']
 
 
 @dataclass(frozen=True)
@@ -1623,6 +1632,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimContextManifest': ClaimContextManifest,
     'ClaimContextSnapshot': ClaimContextSnapshot,
     'ClaimContextSnapshotProvenance': ClaimContextSnapshotProvenance,
+    'ClaimEffectiveCapability': ClaimEffectiveCapability,
     'ClaimImmutableRoute': ClaimImmutableRoute,
     'ClaimInputCommitment': ClaimInputCommitment,
     'ClaimReleaseCompatibility': ClaimReleaseCompatibility,

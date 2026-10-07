@@ -23,6 +23,7 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.claim_context_delivery import ClaimContextDelivery
+from agentdb_client.models.claim_effective_capability import ClaimEffectiveCapability
 from agentdb_client.models.claim_immutable_route import ClaimImmutableRoute
 from agentdb_client.models.claim_input_commitment import ClaimInputCommitment
 from agentdb_client.models.claim_release_compatibility import ClaimReleaseCompatibility
@@ -40,6 +41,8 @@ class ClaimResource(BaseModel):
     contract_version: StrictStr = Field(alias="contractVersion")
     tenant_id: UUID = Field(alias="tenantId")
     tenant_derived: StrictBool = Field(alias="tenantDerived")
+    principal_id: UUID = Field(alias="principalId")
+    effective_capabilities: Annotated[List[ClaimEffectiveCapability], Field(max_length=128)] = Field(alias="effectiveCapabilities")
     work_item_id: UUID = Field(alias="workItemId")
     dispatch_id: UUID = Field(alias="dispatchId")
     attempt_id: UUID = Field(alias="attemptId")
@@ -57,7 +60,7 @@ class ClaimResource(BaseModel):
     processing: Optional[ProcessingClaim] = None
     run_id: Optional[UUID] = Field(default=None, alias="runId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "workItemId", "dispatchId", "attemptId", "generation", "token", "delivery", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId"]
+    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "principalId", "effectiveCapabilities", "workItemId", "dispatchId", "attemptId", "generation", "token", "delivery", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId"]
 
     @field_validator('token', mode='before')
     def token_validate_regular_expression(cls, value):
@@ -124,6 +127,13 @@ class ClaimResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of each item in effective_capabilities (list)
+        _items = []
+        if self.effective_capabilities:
+            for _item_effective_capabilities in self.effective_capabilities:
+                if _item_effective_capabilities:
+                    _items.append(_item_effective_capabilities.to_dict())
+            _dict['effectiveCapabilities'] = _items
         # override the default output from pydantic by calling `to_dict()` of delivery
         if self.delivery:
             _dict['delivery'] = self.delivery.to_dict()
@@ -169,6 +179,8 @@ class ClaimResource(BaseModel):
             "contractVersion": obj.get("contractVersion"),
             "tenantId": obj.get("tenantId"),
             "tenantDerived": obj.get("tenantDerived"),
+            "principalId": obj.get("principalId"),
+            "effectiveCapabilities": [ClaimEffectiveCapability.from_dict(_item) for _item in obj["effectiveCapabilities"]] if obj.get("effectiveCapabilities") is not None else None,
             "workItemId": obj.get("workItemId"),
             "dispatchId": obj.get("dispatchId"),
             "attemptId": obj.get("attemptId"),

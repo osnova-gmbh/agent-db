@@ -167,6 +167,9 @@
       "000179__module_resource_projection",
       "000180__module_command_exact_replay",
       "000181__module_object_type_conflict",
+      "000182__module_capability_scope",
+      "000183__claim_invocation_permissions",
+      "000184__module_semantic_catalog",
       "000191__runtime_audit_events"
     ]
   },
@@ -175,8 +178,8 @@
     "schema": "000191__runtime_audit_events",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "96d1726fcb509d425a99af4359d734260d595f69d0c2e79e94084c08d217a200",
-    "sdk": "1/0.1.1"
+    "openapi": "ab928b6d38888867928704ddbd56e466e20e637ae583992791f860e8d062f06d",
+    "sdk": "1/0.1.10"
   },
   "api": {
     "package": "@agentdb/api",
@@ -234,7 +237,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "4352da75cd7637585a07e687686374d5453feab8ee0de03a52a5803261adf6bf",
-    "python": "d425404da09fdf9dd7683c34c3ace6c19c9b882a6f6416de395e5c447ee5d2b3"
+    "typescript": "0f15fec92ab7accb455e1865ee3648ecf1d62c9e003688befe87662346aa4793",
+    "python": "68ff55134a189a8b409c5ee0d03001b38018463944ac098f1c318535ad643536"
   }
 }
