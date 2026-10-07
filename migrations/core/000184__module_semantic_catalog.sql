@@ -18,6 +18,7 @@ BEGIN
  END;
  RETURN result;
 END $$;
+
 ALTER FUNCTION core.module_execute_read_only(name,name,jsonb,jsonb) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.module_execute_read_only(name,name,jsonb,jsonb) FROM PUBLIC,agentdb_api;
 
@@ -227,3 +228,25 @@ BEGIN
  DELETE FROM core.module_dispatch_contexts WHERE context_id=(c->>'contextId')::uuid;
  RETURN result;
 END $$;
+
+-- Keep live claim compatibility and the installed component ledger aligned with
+-- the schema and generated contract surfaces introduced by this migration.
+CREATE OR REPLACE FUNCTION core.claim_release_compatibility() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT jsonb_build_object(
+  'productVersion','0.1.0',
+  'apiVersion','0.1.0',
+  'schemaSurface',(SELECT version FROM core.component_versions WHERE component='schema'),
+  'queueSurface','12.27.0/37',
+  'sdkSurface','1/0.1.4',
+  'claimPayloadVersion',2);
+$$;
+ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.claim_release_compatibility() FROM PUBLIC;
+UPDATE core.component_versions SET version='000184__module_semantic_catalog',
+  recorded_at=clock_timestamp() WHERE component='schema';
+UPDATE core.component_versions SET version='1/0.1.4',
+  recorded_at=clock_timestamp() WHERE component='sdk';
+UPDATE core.component_versions
+  SET version='005dbf2b0235ec88aa35f58bcab4725a38440a90c747dd22e3ee63a4e4190b2d',
+      recorded_at=clock_timestamp() WHERE component='openapi';

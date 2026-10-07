@@ -20,6 +20,7 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
+from agentdb_client.models.module_catalog_package_contracts_inner import ModuleCatalogPackageContractsInner
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -29,8 +30,9 @@ class ModuleCatalog(BaseModel):
     """ # noqa: E501
     format_version: StrictInt = Field(alias="formatVersion")
     resources: Annotated[List[Dict[str, Any]], Field(max_length=64)]
+    package_contracts: Annotated[List[ModuleCatalogPackageContractsInner], Field(max_length=128)] = Field(alias="packageContracts")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["formatVersion", "resources"]
+    __properties: ClassVar[List[str]] = ["formatVersion", "resources", "packageContracts"]
 
     @field_validator('format_version')
     def format_version_validate_enum(cls, value):
@@ -79,6 +81,13 @@ class ModuleCatalog(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of each item in package_contracts (list)
+        _items = []
+        if self.package_contracts:
+            for _item_package_contracts in self.package_contracts:
+                if _item_package_contracts:
+                    _items.append(_item_package_contracts.to_dict())
+            _dict['packageContracts'] = _items
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -98,7 +107,8 @@ class ModuleCatalog(BaseModel):
 
         _obj = cls.model_validate({
             "formatVersion": obj.get("formatVersion"),
-            "resources": obj.get("resources")
+            "resources": obj.get("resources"),
+            "packageContracts": [ModuleCatalogPackageContractsInner.from_dict(_item) for _item in obj["packageContracts"]] if obj.get("packageContracts") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():
