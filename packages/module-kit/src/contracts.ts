@@ -76,6 +76,37 @@ export interface ModuleFile {
   path: string;
   sha256: string;
 }
+export interface SemanticContractReference extends ModuleFile {
+  formatVersion: 1;
+}
+export type SemanticConstraintKind =
+  | 'enum'
+  | 'nullability'
+  | 'required'
+  | 'bound'
+  | 'arithmetic'
+  | 'date'
+  | 'pattern'
+  | 'cross_field';
+export interface SemanticContract {
+  formatVersion: 1;
+  source: { modelKey: string; modelVersion: string; sha256: string };
+  constraints: { id: string; kind: SemanticConstraintKind; sourcePointer: string }[];
+  structural: {
+    constraintId: string;
+    exportKey: string;
+    schema: 'input' | 'output';
+    assertionPointer: string;
+    expected: unknown;
+  }[];
+  omissions: {
+    constraintId: string;
+    reason: 'runtime_rule' | 'validation_query';
+    enforcementExportKey: string;
+    ruleId: string;
+  }[];
+  validationQuery?: { exportKey: string };
+}
 export interface ModuleManifest {
   formatVersion: 1;
   moduleKey: string;
@@ -85,6 +116,7 @@ export interface ModuleManifest {
   retention: 'preserve';
   migrations: (ModuleFile & { id: string })[];
   files: ModuleFile[];
+  semanticContract?: SemanticContractReference;
   exports: ModuleExport[];
   resources: ModuleResource[];
   settings?: { schema: AssertionSchema; defaults: Record<string, unknown>; validator?: string };
@@ -121,6 +153,7 @@ export interface ModuleBundle {
   manifest: ModuleManifest;
   artifactSha256: string;
   files: ReadonlyMap<string, Uint8Array>;
+  semanticContract?: SemanticContract;
 }
 export class ModuleContractError extends Error {
   readonly code = 'validation_failed';

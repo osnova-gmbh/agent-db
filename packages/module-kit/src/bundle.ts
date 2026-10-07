@@ -3,6 +3,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { ModuleContractError, MODULE_SHA256, type ModuleBundle } from './contracts.js';
 import { manifestDigest, parseModuleManifest } from './manifest.js';
+import { parseSemanticContract } from './semantic.js';
 async function readBounded(path: string, limit: number): Promise<Buffer> {
   const file = await open(path, 'r');
   try {
@@ -63,7 +64,16 @@ export async function loadModuleBundle(directory: string, approval: string): Pro
         throw new ModuleContractError('resource hash or byte limit');
       files.set(file.path, content);
     }
-    return { manifest, artifactSha256, files };
+    const semanticBytes = manifest.semanticContract && files.get(manifest.semanticContract.path);
+    if (manifest.semanticContract && (!semanticBytes || semanticBytes.length > 65536))
+      throw new ModuleContractError('semantic contract byte limit');
+    const semanticContract = semanticBytes
+      ? parseSemanticContract(
+          JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(semanticBytes)),
+          manifest,
+        )
+      : undefined;
+    return { manifest, artifactSha256, files, ...(semanticContract && { semanticContract }) };
   } catch (error) {
     if (error instanceof ModuleContractError) throw error;
     throw new ModuleContractError('package resources unavailable or malformed');

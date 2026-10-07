@@ -494,7 +494,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       apiVersion: '0.1.0',
       schemaSurface: '000185__retained_cohort_eligibility',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.3',
+      sdkSurface: '1/0.1.4',
       claimPayloadVersion: 2,
     });
     const priv = await stack.ownerQuery(

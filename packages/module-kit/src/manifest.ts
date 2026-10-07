@@ -62,6 +62,7 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
       'retention',
       'migrations',
       'files',
+      'semanticContract',
       'exports',
       'resources',
       'settings',
@@ -139,6 +140,24 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
   distinct(migrationIds);
   if (paths.length > 128 || migrationIds.join('|') !== [...migrationIds].sort().join('|'))
     throw new ModuleContractError('ordered migration limit');
+  if (m['semanticContract'] !== undefined) {
+    const reference = object(
+      m['semanticContract'],
+      ['formatVersion', 'path', 'sha256'],
+      ['formatVersion', 'path', 'sha256'],
+    );
+    if (
+      reference['formatVersion'] !== 1 ||
+      typeof reference['path'] !== 'string' ||
+      !reference['path'].endsWith('.json') ||
+      typeof reference['sha256'] !== 'string' ||
+      !MODULE_SHA256.test(reference['sha256']) ||
+      !(m['files'] as { path: string; sha256: string }[]).some(
+        (file) => file.path === reference['path'] && file.sha256 === reference['sha256'],
+      )
+    )
+      throw new ModuleContractError('semantic contract reference');
+  }
   const exports = boundedArray(m['exports'], 128).map((exp) => {
     const e = object(
       exp,

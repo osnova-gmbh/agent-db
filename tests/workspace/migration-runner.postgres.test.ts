@@ -266,6 +266,7 @@ describe('core migration runner', () => {
         '000181__module_object_type_conflict',
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
+        '000184__module_semantic_catalog',
         '000185__retained_cohort_eligibility',
       ]);
       const before = await composeQuery(
@@ -285,11 +286,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=7007fc2b859dad76fa53389712445e5e2e1101a86528c6148042ae04fcbabe0f',
+        'openapi=ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000185__retained_cohort_eligibility',
-        'sdk=1/0.1.3',
+        'sdk=1/0.1.4',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

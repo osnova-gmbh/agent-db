@@ -125,7 +125,7 @@ async function writeBundle(
       digest,
       m,
       DEPLOYMENT_PRINCIPAL,
-      generateModuleContractBundle(m, digest),
+      generateModuleContractBundle(m, digest, bundle.semanticContract),
     ],
   );
   for (const e of m.exports)

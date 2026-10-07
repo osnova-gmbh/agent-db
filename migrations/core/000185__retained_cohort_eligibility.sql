@@ -310,5 +310,5 @@ REVOKE ALL ON FUNCTION core.retire_agent_cohort(uuid,uuid,uuid)
 UPDATE core.component_versions SET version='000185__retained_cohort_eligibility',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions
-  SET version='7007fc2b859dad76fa53389712445e5e2e1101a86528c6148042ae04fcbabe0f',
+  SET version='ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef',
       recorded_at=clock_timestamp() WHERE component='openapi';

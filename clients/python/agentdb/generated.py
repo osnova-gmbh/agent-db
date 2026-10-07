@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.3'
-SDK_PACKAGE_VERSION = '0.1.3'
+PYTHON_CLIENT_SURFACE = '1/0.1.4'
+SDK_PACKAGE_VERSION = '0.1.4'
 
 
 @dataclass(frozen=True)
@@ -419,7 +419,7 @@ class ClaimReleaseCompatibility:
     apiVersion: Literal['0.1.0']
     schemaSurface: Literal['000185__retained_cohort_eligibility']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.3']
+    sdkSurface: Literal['1/0.1.4']
     claimPayloadVersion: Literal[2]
 
 
@@ -1001,6 +1001,7 @@ class MembershipResource:
 class ModuleCatalog:
     formatVersion: Literal[1]
     resources: list[dict[str, Any]]
+    packageContracts: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -1522,7 +1523,7 @@ class VersionResponse:
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.3']
+    sdk: Literal['1/0.1.4']
 
 
 @dataclass(frozen=True)

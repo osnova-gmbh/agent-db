@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000183__claim_invocation_permissions']):
-            raise ValueError("must be one of enum values ('000183__claim_invocation_permissions')")
+        if value not in set(['000184__module_semantic_catalog']):
+            raise ValueError("must be one of enum values ('000184__module_semantic_catalog')")
         return value
 
     @field_validator('queue_surface')
@@ -66,8 +66,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('sdk_surface')
     def sdk_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.3']):
-            raise ValueError("must be one of enum values ('1/0.1.3')")
+        if value not in set(['1/0.1.4']):
+            raise ValueError("must be one of enum values ('1/0.1.4')")
         return value
 
     @field_validator('claim_payload_version')
