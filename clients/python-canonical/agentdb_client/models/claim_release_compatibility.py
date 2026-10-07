@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000180__module_command_exact_replay']):
-            raise ValueError("must be one of enum values ('000180__module_command_exact_replay')")
+        if value not in set(['000181__module_object_type_conflict']):
+            raise ValueError("must be one of enum values ('000181__module_object_type_conflict')")
         return value
 
     @field_validator('queue_surface')
@@ -66,8 +66,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('sdk_surface')
     def sdk_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.0']):
-            raise ValueError("must be one of enum values ('1/0.1.0')")
+        if value not in set(['1/0.1.1']):
+            raise ValueError("must be one of enum values ('1/0.1.1')")
         return value
 
     @field_validator('claim_payload_version')
