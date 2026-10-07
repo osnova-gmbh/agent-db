@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000179__module_resource_projection');
+    expect(row.rows[0]?.['version']).toBe('000180__module_command_exact_replay');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

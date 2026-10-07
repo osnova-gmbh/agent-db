@@ -156,6 +156,7 @@ describe('module evidence boundary', () => {
         name: 'module.resource_material',
         input: expect.objectContaining({
           resourceKey: 'invoices',
+          idempotencyKey: 'attempt-request',
           input: { evidenceArtifactId: artifactId },
         }),
       });
@@ -179,7 +180,10 @@ describe('module evidence boundary', () => {
       kind: 'command',
       attemptToken: identity.attemptToken,
     };
-    expect(h.query).toHaveBeenCalledWith({ name: 'module.material', input: request });
+    expect(h.query).toHaveBeenCalledWith({
+      name: 'module.material',
+      input: { ...request, idempotencyKey: 'attempt-request' },
+    });
     const ref = reference();
     expect(h.command).toHaveBeenCalledWith({
       name: 'module.command',

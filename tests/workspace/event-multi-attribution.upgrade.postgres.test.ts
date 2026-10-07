@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000179__module_resource_projection';
+const SCHEMA_HEAD = '000180__module_command_exact_replay';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

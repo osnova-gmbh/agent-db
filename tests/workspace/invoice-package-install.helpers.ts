@@ -103,7 +103,7 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.governance_test_evaluator(jsonb,jsonb) F
     formatVersion: 1,
     moduleKey,
     version: '1.0.0',
-    platform: { minSchema: 178, maxSchema: 179 },
+    platform: { minSchema: 178, maxSchema: 180 },
     upgradeFrom: [],
     retention: 'preserve',
     migrations: [
