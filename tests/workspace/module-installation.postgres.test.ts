@@ -11,7 +11,10 @@ import {
   initializeApplication,
   planModule,
 } from '../../packages/deployment/src/index.ts';
+import { publishBundle } from '../../packages/deployment/src/modules/registry.ts';
 import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+import { claimAndParse } from './claim-materialization.helpers.ts';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 
 const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
@@ -97,28 +100,50 @@ let tenantB: string;
 let schemaName: string;
 const scratch = new Set<string>();
 
-async function bundle(version = '1.0.0', extraSql?: string, alternate = false, variant = 'b') {
+async function bundle(
+  version = '1.0.0',
+  extraSql?: string | string[],
+  alternate = false,
+  variant = 'b',
+  objectVersion = 1,
+  createName = createFunction,
+  dualVersion = false,
+  worker = false,
+) {
   const path = await mkdtemp(join(tmpdir(), 'agentdb-module-test-'));
   scratch.add(path);
   await mkdir(join(path, 'migrations'));
   const key = alternate ? `test.other-${suffix}${variant === 'b' ? '' : variant}` : moduleKey;
-  const sql = alternate
+  let sql = alternate
     ? migration
         .replaceAll(suffix, suffix + variant)
         .replaceAll(`test.install-${suffix}${variant}`, key)
     : migration;
+  if (dualVersion || worker)
+    sql = sql.replace(
+      "VALUES((ctx->>'tenantId')::uuid,id,p->>'label');",
+      "VALUES((ctx->>'tenantId')::uuid,id,p->>'label') ON CONFLICT(tenant_id,label) DO NOTHING;",
+    );
+  if (worker)
+    sql = sql.replaceAll("ARRAY['tenant_client']", "ARRAY['tenant_client','fenced_worker']");
+  if (worker)
+    sql = sql.replace(
+      'USING(tenant_id=core.current_tenant_id()) WITH CHECK(tenant_id=core.current_tenant_id())',
+      "USING(current_user='agentdb_owner') WITH CHECK(current_user='agentdb_owner')",
+    );
   const hash = (text: string) => createHash('sha256').update(text).digest('hex');
   await writeFile(join(path, 'migrations/000001__records.sql'), sql);
   const migrations = [
     { id: '000001__records', path: 'migrations/000001__records.sql', sha256: hash(sql) },
   ];
-  if (extraSql !== undefined) {
-    await writeFile(join(path, 'migrations/000002__upgrade.sql'), extraSql);
-    migrations.push({
-      id: '000002__upgrade',
-      path: 'migrations/000002__upgrade.sql',
-      sha256: hash(extraSql),
-    });
+  for (const [index, sql] of (typeof extraSql === 'string'
+    ? [extraSql]
+    : (extraSql ?? [])
+  ).entries()) {
+    const id = `${String(index + 2).padStart(6, '0')}__upgrade`;
+    const migrationPath = `migrations/${id}.sql`;
+    await writeFile(join(path, migrationPath), sql);
+    migrations.push({ id, path: migrationPath, sha256: hash(sql) });
   }
   const names = (value: string) => (alternate ? value.replaceAll(suffix, suffix + variant) : value);
   const exported = (
@@ -134,10 +159,10 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false, v
     functionName: names(functionName),
     version: '1.0.0',
     contractId: `test.contract-${names(suffix)}.${key}.v1`,
-    callerKinds: ['tenant_client'],
+    callerKinds: worker ? ['tenant_client', 'fenced_worker'] : ['tenant_client'],
     capability: names(capability),
     policyScope: 'tenant_module',
-    requiredPolicies: key === 'records.create' ? [names(policyKey)] : [],
+    requiredPolicies: key === 'records.create' && !worker ? [names(policyKey)] : [],
     inputSchema,
     outputSchema,
     ...(internal ? { internal: true } : {}),
@@ -147,12 +172,15 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false, v
     moduleKey: key,
     version,
     platform: { minSchema: 177, maxSchema: 199 },
-    upgradeFrom: version === '1.0.0' ? [] : ['1.0.0'],
+    upgradeFrom: version === '1.0.0' ? [] : ['1.0.0', '1.1.1'],
     retention: 'preserve',
     migrations,
     files: [],
     exports: [
-      exported('records.create', 'command', createFunction, input, output),
+      exported('records.create', 'command', createName, input, output),
+      ...(dualVersion
+        ? [exported('records.create-v2', 'command', `${createFunction}_v2`, input, output)]
+        : []),
       exported('records.get', 'query', getFunction, schema({ objectId }, ['objectId']), output),
       exported(
         'records.list',
@@ -191,7 +219,7 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false, v
       {
         key: names(resourceKey),
         objectType: names(typeKey),
-        objectTypeVersion: 1,
+        objectTypeVersion: objectVersion,
         list: 'records.list',
         get: 'records.get',
         create: 'records.create',
@@ -201,6 +229,23 @@ async function bundle(version = '1.0.0', extraSql?: string, alternate = false, v
         sorts: [],
         maxPageSize: 100,
       },
+      ...(dualVersion
+        ? [
+            {
+              key: `${names(resourceKey)}-v2`,
+              objectType: names(typeKey),
+              objectTypeVersion: 2,
+              list: 'records.list',
+              get: 'records.get',
+              create: 'records.create-v2',
+              actions: {},
+              fields: { label },
+              filters: [],
+              sorts: [],
+              maxPageSize: 100,
+            },
+          ]
+        : []),
     ],
     policies: [
       {
@@ -231,6 +276,21 @@ function request(
     bundlePath: candidate.path,
     approvedArtifactSha256: candidate.digest,
     ...(expectedRevision === undefined ? {} : { expectedRevision }),
+  };
+}
+
+async function publicationClient(): Promise<pg.Client> {
+  const client = new pg.Client(config);
+  await client.connect();
+  await client.query('SET ROLE agentdb_owner');
+  return client;
+}
+
+function publication(manifest: typeof base.manifest) {
+  return {
+    manifest,
+    artifactSha256: manifestDigest(manifest),
+    files: new Map<string, Uint8Array>(),
   };
 }
 
@@ -309,6 +369,167 @@ describe('approved module installation transactions', () => {
     expect(attempts.rows).toHaveLength(2);
     expect(attempts.rows.every((row) => row['status'] === 'installed')).toBe(true);
   });
+
+  it('requires a transaction and preserves immutable object contracts on direct publication', async () => {
+    const client = await publicationClient();
+    try {
+      const reordered = structuredClone(base.manifest);
+      reordered.resources[0]!.fields.label = { maxLength: 64, type: 'string', minLength: 1 };
+      await client.query('BEGIN');
+      await publishBundle(client, publication(reordered));
+      await client.query('COMMIT');
+
+      const equal = structuredClone(base.manifest);
+      equal.version = '9.0.0';
+      await client.query('BEGIN');
+      await publishBundle(client, publication(equal));
+      await client.query('COMMIT');
+
+      const outside = structuredClone(base.manifest);
+      outside.version = '9.0.1';
+      await expect(publishBundle(client, publication(outside))).rejects.toThrow();
+      const variants = [
+        { type: 'integer', minimum: 0 },
+        { type: 'string', minLength: 1, maxLength: 64, enum: ['one', 'two'] },
+        { type: ['string', 'null'], minLength: 1, maxLength: 64 },
+      ] as const;
+      for (const [index, field] of variants.entries()) {
+        const changed = structuredClone(base.manifest);
+        changed.version = `9.0.${index + 2}`;
+        changed.resources[0]!.fields.label = field;
+        await client.query('BEGIN');
+        await expect(publishBundle(client, publication(changed))).rejects.toThrow(
+          'validation_failed',
+        );
+        await client.query('COMMIT');
+      }
+      const changedStorage = structuredClone(base.manifest);
+      changedStorage.version = '9.0.5';
+      changedStorage.resources[0]!.objectType = `test_storage_${suffix}`;
+      await client.query('BEGIN');
+      await client.query('INSERT INTO core.object_types(type_key,display_name) VALUES($1,$2)', [
+        changedStorage.resources[0]!.objectType,
+        'storage collision fixture',
+      ]);
+      await client.query(
+        'INSERT INTO core.object_type_versions(type_key,type_version,contract) VALUES($1,1,$2)',
+        [
+          changedStorage.resources[0]!.objectType,
+          { moduleKey, fields: { label }, storage: 'foreign_domain' },
+        ],
+      );
+      await client.query('COMMIT');
+      await client.query('BEGIN');
+      await expect(publishBundle(client, publication(changedStorage))).rejects.toThrow(
+        'validation_failed',
+      );
+      await client.query('COMMIT');
+      const foreign = structuredClone(base.manifest);
+      foreign.moduleKey = `test.competing-${suffix}`;
+      await client.query('BEGIN');
+      await expect(publishBundle(client, publication(foreign))).rejects.toThrow(
+        'validation_failed',
+      );
+      await client.query('COMMIT');
+
+      const incomplete = structuredClone(base.manifest);
+      incomplete.moduleKey = `test.incomplete-${suffix}`;
+      incomplete.resources[0]!.objectType = `test_incomplete_${suffix}`;
+      const incompleteBundle = publication(incomplete);
+      await client.query('BEGIN');
+      await client.query(
+        "INSERT INTO core.modules(module_key,publication_authority) VALUES($1,'approved_first_party')",
+        [incomplete.moduleKey],
+      );
+      await client.query(
+        'INSERT INTO core.module_versions(module_key,version,artifact_sha256,manifest,approved_by) VALUES($1,$2,$3,$4,$5)',
+        [
+          incomplete.moduleKey,
+          incomplete.version,
+          incompleteBundle.artifactSha256,
+          incomplete,
+          '11111111-1111-1111-1111-111111111111',
+        ],
+      );
+      await client.query('INSERT INTO core.module_resources VALUES($1,$2,$3,$4)', [
+        incomplete.moduleKey,
+        incomplete.version,
+        incomplete.resources[0]!.key,
+        incomplete.resources[0],
+      ]);
+      await client.query('COMMIT');
+      await client.query('BEGIN');
+      await expect(publishBundle(client, incompleteBundle)).rejects.toThrow('validation_failed');
+      await client.query('COMMIT');
+
+      const published = await stack.ownerQuery(
+        'SELECT module_key,version FROM core.module_versions WHERE (module_key=$1 AND version LIKE $2) OR module_key=$3 ORDER BY module_key,version',
+        [moduleKey, '9.0.%', foreign.moduleKey],
+      );
+      expect(published.rows).toEqual([{ module_key: moduleKey, version: '9.0.0' }]);
+      const object = await stack.ownerQuery(
+        'SELECT contract FROM core.object_type_versions WHERE type_key=$1 AND type_version=1',
+        [typeKey],
+      );
+      expect(object.rows).toEqual([
+        { contract: { moduleKey, fields: { label }, storage: 'tenant_domain' } },
+      ]);
+      const absent = await stack.ownerQuery(
+        'SELECT 1 FROM core.object_type_versions WHERE type_key=$1',
+        [incomplete.resources[0]!.objectType],
+      );
+      expect(absent.rowCount).toBe(0);
+    } finally {
+      await client.end();
+    }
+  });
+
+  it('serializes independent direct publishers across versions and owners', async () => {
+    for (const [index, competingOwner] of [false, true].entries()) {
+      const winner = await publicationClient();
+      const loser = await publicationClient();
+      const first = structuredClone(base.manifest);
+      first.version = `9.1.${index}`;
+      const second = structuredClone(base.manifest);
+      second.version = `9.2.${index}`;
+      if (competingOwner) second.moduleKey = `test.racing-${suffix}`;
+      else second.resources[0]!.fields.label = { ...label, enum: ['conflict'] };
+      try {
+        await winner.query('BEGIN');
+        await loser.query('BEGIN');
+        const loserPid = Number((await loser.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+        await publishBundle(winner, publication(first));
+        const pending = publishBundle(loser, publication(second)).then(
+          () => ({ accepted: true }),
+          () => ({ accepted: false }),
+        );
+        await expect
+          .poll(
+            async () =>
+              Boolean(
+                (
+                  await winner.query('SELECT cardinality(pg_blocking_pids($1))>0 AS waiting', [
+                    loserPid,
+                  ])
+                ).rows[0].waiting,
+              ),
+            { timeout: 10_000 },
+          )
+          .toBe(true);
+        await winner.query('COMMIT');
+        expect(await pending).toEqual({ accepted: false });
+        await loser.query('COMMIT');
+        const rows = await stack.ownerQuery(
+          'SELECT module_key,version FROM core.module_versions WHERE (module_key=$1 AND version=$2) OR (module_key=$3 AND version=$4)',
+          [moduleKey, first.version, second.moduleKey, second.version],
+        );
+        expect(rows.rows).toEqual([{ module_key: moduleKey, version: first.version }]);
+      } finally {
+        await winner.end();
+        await loser.end();
+      }
+    }
+  }, 60_000);
 
   it('commits a denial receipt without domain writes and replays the same denial', async () => {
     const body = { label: 'denied' };
@@ -483,6 +704,401 @@ describe('approved module installation transactions', () => {
     expect(listed.status).toBe(200);
     expect(labelsFromItems(listed.body)).toEqual(['retained']);
   }, 120000);
+
+  it('conflicts on a retained natural key across object versions without another effect', async () => {
+    const createV2 = `${createFunction}_v2`;
+    const upgraded = await bundle(
+      '2.0.0',
+      [
+        `ALTER TABLE {{tenantSchema}}.${table} ADD COLUMN extra_label text;`,
+        `CREATE FUNCTION {{tenantSchema}}.${createV2}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE id uuid;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${moduleKey}','${capability}',ARRAY['tenant_client']);
+ id:=core.module_object_create(ctx,'${typeKey}',2,p->>'label');
+ INSERT INTO {{tenantSchema}}.${table}(tenant_id,object_id,label) VALUES((ctx->>'tenantId')::uuid,id,p->>'label') ON CONFLICT(tenant_id,label) DO NOTHING;
+ RETURN jsonb_build_object('objectId',id,'label',p->>'label');
+END $$;
+ALTER FUNCTION {{tenantSchema}}.${createV2}(jsonb,jsonb) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION {{tenantSchema}}.${createV2}(jsonb,jsonb) FROM PUBLIC;`,
+      ],
+      false,
+      'b',
+      2,
+      createV2,
+    );
+    await applyModule(config, request(upgraded, tenant, 2), upgraded.approved);
+    const counts = async () =>
+      (
+        await stack.ownerQuery(
+          `SELECT (SELECT count(*) FROM core.objects WHERE tenant_id=$1 AND type_key=$2) AS objects,
+           (SELECT count(*) FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2) AS keys,
+           (SELECT count(*) FROM ${schemaName}.${table} WHERE tenant_id=$1) AS domain,
+           (SELECT count(*) FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$3) AS receipts`,
+          [tenant, typeKey, moduleKey],
+        )
+      ).rows[0];
+    const before = await counts();
+    const conflict = await stack.post(
+      `/v1/data/${resourceKey}`,
+      { label: 'retained' },
+      stack.ada(`v2-collision-${suffix}`),
+    );
+    expect(conflict.status).toBe(409);
+    expect(conflict.body['code']).toBe('version_conflict');
+    expect(await counts()).toEqual(before);
+
+    const first = await stack.post(
+      `/v1/data/${resourceKey}`,
+      { label: 'v2-fresh' },
+      stack.ada(`v2-first-${suffix}`),
+    );
+    const second = await stack.post(
+      `/v1/data/${resourceKey}`,
+      { label: 'v2-fresh' },
+      stack.ada(`v2-second-${suffix}`),
+    );
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body['objectId']).toBe(first.body['objectId']);
+    const sameKey = await stack.ownerQuery(
+      'SELECT object_type_version,object_id FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2 AND natural_key=$3',
+      [tenant, typeKey, 'v2-fresh'],
+    );
+    expect(sameKey.rows).toEqual([{ object_type_version: 2, object_id: first.body['objectId'] }]);
+    const otherTenant = await stack.post(
+      `/v1/data/${resourceKey}`,
+      { label: 'v2-fresh' },
+      stack.bev(`v1-other-tenant-${suffix}`),
+    );
+    expect(otherTenant.status).toBe(201);
+    expect(otherTenant.body['objectId']).not.toBe(first.body['objectId']);
+  }, 120000);
+
+  it('serializes authorized cross-version natural-key races for absent and existing keys', async () => {
+    const variant = 'race';
+    const raceKey = `test.other-${suffix}${variant}`;
+    const raceType = `${typeKey}${variant}`;
+    const raceTable = `${table}${variant}`;
+    const raceCreateV2 = `${createFunction}${variant}_v2`;
+    const raceResource = `${resourceKey.replaceAll(suffix, suffix + variant)}`;
+    const race = await bundle(
+      '1.0.0',
+      `CREATE FUNCTION {{tenantSchema}}.${raceCreateV2}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE id uuid;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${raceKey}','${capability.replaceAll(suffix, suffix + variant)}',ARRAY['tenant_client']);
+ id:=core.module_object_create(ctx,'${raceType}',2,p->>'label');
+ INSERT INTO {{tenantSchema}}.${raceTable}(tenant_id,object_id,label) VALUES((ctx->>'tenantId')::uuid,id,p->>'label') ON CONFLICT(tenant_id,label) DO NOTHING;
+ RETURN jsonb_build_object('objectId',id,'label',p->>'label');
+END $$;
+ALTER FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) FROM PUBLIC;`,
+      true,
+      variant,
+      1,
+      createFunction,
+      true,
+    );
+    await applyModule(config, request(race), race.approved);
+    const call = (version: 1 | 2, label: string) =>
+      stack.post(
+        `/v1/data/${raceResource}${version === 2 ? '-v2' : ''}`,
+        { label },
+        stack.ada(`race-${version}-${label}-${randomUUID()}`),
+      );
+    const absent = await Promise.all([call(1, 'simultaneous'), call(2, 'simultaneous')]);
+    expect(absent.map((row) => row.status).sort()).toEqual([201, 409]);
+    expect(absent.find((row) => row.status === 409)?.body['code']).toBe('version_conflict');
+    const winnerVersion = absent[0].status === 201 ? 1 : 2;
+    const key = await stack.ownerQuery(
+      'SELECT object_type_version,object_id FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2 AND natural_key=$3',
+      [tenant, raceType, 'simultaneous'],
+    );
+    expect(key.rows).toHaveLength(1);
+    expect(key.rows[0]['object_type_version']).toBe(winnerVersion);
+    const effects = await stack.ownerQuery(
+      `SELECT (SELECT count(*) FROM core.objects WHERE tenant_id=$1 AND type_key=$2) AS objects,
+       (SELECT count(*) FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2) AS keys,
+       (SELECT count(*) FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$3) AS receipts`,
+      [tenant, raceType, raceKey],
+    );
+    expect(effects.rows).toEqual([{ objects: '1', keys: '1', receipts: '1' }]);
+    const list = await stack.get(`/v1/data/${raceResource}`, stack.ada(randomUUID()));
+    expect(list.status).toBe(200);
+    expect(labelsFromItems(list.body)).toEqual(['simultaneous']);
+
+    const existing = await call(1, 'existing');
+    expect(existing.status).toBe(201);
+    const both = await Promise.all([call(1, 'existing'), call(2, 'existing')]);
+    expect(both.map((row) => row.status).sort()).toEqual([201, 409]);
+    expect(both[0].body['objectId']).toBe(existing.body['objectId']);
+    expect(both[1].body['code']).toBe('version_conflict');
+    const remaining = await stack.ownerQuery(
+      'SELECT object_type_version,object_id FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2 AND natural_key=$3',
+      [tenant, raceType, 'existing'],
+    );
+    expect(remaining.rows).toEqual([
+      { object_type_version: 1, object_id: existing.body['objectId'] },
+    ]);
+
+    for (const fixture of [
+      { label: 'wrong-key-version', keyVersion: 2, canonicalType: raceType, canonicalVersion: 1 },
+      {
+        label: 'wrong-object-version',
+        keyVersion: 1,
+        canonicalType: raceType,
+        canonicalVersion: 2,
+      },
+      { label: 'wrong-object-type', keyVersion: 1, canonicalType: typeKey, canonicalVersion: 1 },
+    ]) {
+      const objectId = randomUUID();
+      await stack.ownerQuery(
+        'INSERT INTO core.objects(tenant_id,object_id,type_key,type_version) VALUES($1,$2,$3,$4)',
+        [tenant, objectId, fixture.canonicalType, fixture.canonicalVersion],
+      );
+      await stack.ownerQuery(
+        'INSERT INTO core.module_object_keys(tenant_id,object_type,object_type_version,natural_key,object_id) VALUES($1,$2,$3,$4,$5)',
+        [tenant, raceType, fixture.keyVersion, fixture.label, objectId],
+      );
+      const before = await stack.ownerQuery(
+        'SELECT count(*) AS receipts FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$2',
+        [tenant, raceKey],
+      );
+      const domainBefore = await stack.get(`/v1/data/${raceResource}`, stack.ada(randomUUID()));
+      const rejected = await call(1, fixture.label);
+      expect(rejected.status).toBe(409);
+      expect(rejected.body['code']).toBe('version_conflict');
+      const after = await stack.ownerQuery(
+        'SELECT count(*) AS receipts FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$2',
+        [tenant, raceKey],
+      );
+      expect(after.rows).toEqual(before.rows);
+      const domainAfter = await stack.get(`/v1/data/${raceResource}`, stack.ada(randomUUID()));
+      expect(domainAfter).toEqual(domainBefore);
+    }
+  }, 120000);
+
+  it('fences retained v1 and current v2 worker natural-key races at the exact key lock', async () => {
+    const variant = 'fenced';
+    const workerKey = `test.other-${suffix}${variant}`;
+    const workerType = `${typeKey}${variant}`;
+    const workerTable = `${table}${variant}`;
+    const workerCreateV2 = `${createFunction}${variant}_v2`;
+    const workerCapability = capability.replaceAll(suffix, suffix + variant);
+    const v1 = await bundle('1.0.0', undefined, true, variant, 1, createFunction, false, true);
+    const v2 = await bundle(
+      '2.0.0',
+      `CREATE FUNCTION {{tenantSchema}}.${workerCreateV2}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE id uuid;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${workerKey}','${workerCapability}',ARRAY['tenant_client','fenced_worker']);
+ id:=core.module_object_create(ctx,'${workerType}',2,p->>'label');
+ INSERT INTO {{tenantSchema}}.${workerTable}(tenant_id,object_id,label) VALUES((ctx->>'tenantId')::uuid,id,p->>'label') ON CONFLICT(tenant_id,label) DO NOTHING;
+ RETURN jsonb_build_object('objectId',id,'label',p->>'label');
+END $$;
+ALTER FUNCTION {{tenantSchema}}.${workerCreateV2}(jsonb,jsonb) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION {{tenantSchema}}.${workerCreateV2}(jsonb,jsonb) FROM PUBLIC;`,
+      true,
+      variant,
+      2,
+      `${createFunction}_v2`,
+      false,
+      true,
+    );
+    const install = async (candidate: Awaited<ReturnType<typeof bundle>>, revision: number) => {
+      const entry = candidate.manifest.exports.find((item) => item.key === 'records.create')!;
+      return applyModule(
+        config,
+        {
+          tenantId: tenant,
+          installationId: stack.ids['installationA'],
+          bundlePath: candidate.path,
+          approvedArtifactSha256: candidate.digest,
+          expectedRevision: revision,
+          requirements: [
+            {
+              module_key: workerKey,
+              version: candidate.manifest.version,
+              artifact_sha256: candidate.digest,
+              exports: [
+                {
+                  kind: 'command',
+                  key: entry.key,
+                  export_version: entry.version,
+                  contract_id: entry.contractId,
+                },
+              ],
+            },
+          ],
+        },
+        candidate.approved,
+      );
+    };
+    const admit = async (name: string) => {
+      const input = await finalizeArtifactViaApi(stack, name, randomUUID());
+      const query = await stack.post(
+        '/v1/queries',
+        { installationId: stack.ids['installationA'], input: { sha256: input.sha256 } },
+        stack.ada(randomUUID()),
+      );
+      expect(query.status, JSON.stringify(query.body)).toBe(202);
+      return query.body;
+    };
+    await install(v1, 0);
+    const oldRun = await admit('retained-v1-input');
+    await install(v2, 1);
+    const newRun = await admit('current-v2-input');
+    const pins = await stack.ownerQuery(
+      'SELECT run_id,version FROM core.run_module_dependencies WHERE tenant_id=$1 AND module_key=$2 AND run_id=ANY($3::uuid[]) ORDER BY version',
+      [tenant, workerKey, [oldRun['runId'], newRun['runId']]],
+    );
+    expect(pins.rows.map((row) => row['version'])).toEqual(['1.0.0', '2.0.0']);
+
+    const running = async (dispatchId: string) => {
+      const active = (await claimAndParse(stack, dispatchId, randomUUID())).resource;
+      const started = await stack.post(
+        `/v1/worker/attempts/${active.attemptId}/executions`,
+        { generation: active.generation },
+        stack.workerAttempt(active.token, randomUUID()),
+      );
+      expect(started.status, JSON.stringify(started.body)).toBe(201);
+      return { active, executionId: String(started.body['executionId']) };
+    };
+    const oldAttempt = await running(String(oldRun['dispatchId']));
+    const newAttempt = await running(String(newRun['dispatchId']));
+    const call = (
+      run: Awaited<ReturnType<typeof running>>,
+      candidate: Awaited<ReturnType<typeof bundle>>,
+      natural: string,
+    ) => {
+      const entry = candidate.manifest.exports.find((item) => item.key === 'records.create')!;
+      return stack.post(
+        `/v1/worker/attempts/${run.active.attemptId}/modules/${workerKey}/commands/records.create`,
+        {
+          generation: run.active.generation,
+          executionId: run.executionId,
+          moduleVersion: candidate.manifest.version,
+          artifactSha256: candidate.digest,
+          exportVersion: entry.version,
+          contractId: entry.contractId,
+          workerRequestId: randomUUID(),
+          input: { label: natural },
+        },
+        stack.workerAttempt(run.active.token, randomUUID()),
+      );
+    };
+    const race = async (natural: string) => {
+      const blocker = await publicationClient();
+      const identity = `${tenant}${workerType}${natural}`;
+      try {
+        const pid = Number((await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0].pid);
+        await blocker.query('SELECT pg_advisory_lock(hashtextextended($1,169))', [identity]);
+        const calls = [call(oldAttempt, v1, natural), call(newAttempt, v2, natural)];
+        await expect
+          .poll(
+            async () =>
+              Number(
+                (
+                  await blocker.query(
+                    "SELECT count(*) AS waiting FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE l.locktype='advisory' AND NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))",
+                    [pid],
+                  )
+                ).rows[0].waiting,
+              ),
+            { timeout: 10_000 },
+          )
+          .toBe(2);
+        await blocker.query('SELECT pg_advisory_unlock(hashtextextended($1,169))', [identity]);
+        return Promise.all(calls);
+      } finally {
+        await blocker.end();
+      }
+    };
+    const effects = async () => {
+      const result = await stack.ownerQuery(
+        `SELECT
+          (SELECT count(*)::int FROM core.objects WHERE tenant_id=$1 AND type_key=$2) AS objects,
+          (SELECT count(*)::int FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2) AS keys,
+          (SELECT count(*)::int FROM ${schemaName}.${workerTable} WHERE tenant_id=$1) AS domain_rows,
+          (SELECT count(*)::int FROM core.events WHERE tenant_id=$1 AND type_key='module.command.succeeded' AND payload->>'moduleKey'=$3) AS events,
+          (SELECT count(*)::int FROM core.module_command_invocations WHERE tenant_id=$1 AND module_key=$3) AS invocation_receipts,
+          (SELECT count(*)::int FROM core.module_worker_receipts WHERE tenant_id=$1 AND module_key=$3) AS worker_receipts`,
+        [tenant, workerType, workerKey],
+      );
+      return result.rows[0] as {
+        objects: number;
+        keys: number;
+        domain_rows: number;
+        events: number;
+        invocation_receipts: number;
+        worker_receipts: number;
+      };
+    };
+    const before = await effects();
+    expect(before).toEqual({
+      objects: 0,
+      keys: 0,
+      domain_rows: 0,
+      events: 0,
+      invocation_receipts: 0,
+      worker_receipts: 0,
+    });
+    const existing = await call(oldAttempt, v1, 'retained-existing');
+    expect(existing.status, JSON.stringify(existing)).toBe(200);
+    const afterCreate = await effects();
+    expect(afterCreate).toEqual({
+      ...before,
+      objects: before.objects + 1,
+      keys: before.keys + 1,
+      domain_rows: before.domain_rows + 1,
+      events: before.events + 1,
+      worker_receipts: before.worker_receipts + 1,
+    });
+    const onExisting = await race('retained-existing');
+    expect(onExisting.map((row) => row.status).sort()).toEqual([200, 409]);
+    expect(onExisting[0].body['objectId']).toBe(existing.body['objectId']);
+    expect(onExisting[1].body['code']).toBe('version_conflict');
+    const afterExistingRace = await effects();
+    expect(afterExistingRace).toEqual({
+      ...afterCreate,
+      events: afterCreate.events + 1,
+      worker_receipts: afterCreate.worker_receipts + 1,
+    });
+
+    const onAbsent = await race('retained-absent');
+    expect(onAbsent.map((row) => row.status).sort()).toEqual([200, 409]);
+    expect(onAbsent.find((row) => row.status === 409)?.body['code']).toBe('version_conflict');
+    const afterAbsentRace = await effects();
+    expect(afterAbsentRace).toEqual({
+      ...afterExistingRace,
+      objects: afterExistingRace.objects + 1,
+      keys: afterExistingRace.keys + 1,
+      domain_rows: afterExistingRace.domain_rows + 1,
+      events: afterExistingRace.events + 1,
+      worker_receipts: afterExistingRace.worker_receipts + 1,
+    });
+    const identities = await stack.ownerQuery(
+      'SELECT k.natural_key,k.object_id,k.object_type_version,o.type_key,o.type_version FROM core.module_object_keys k JOIN core.objects o ON o.tenant_id=k.tenant_id AND o.object_id=k.object_id WHERE k.tenant_id=$1 AND k.object_type=$2 AND k.natural_key IN($3,$4) ORDER BY k.natural_key',
+      [tenant, workerType, 'retained-absent', 'retained-existing'],
+    );
+    expect(identities.rows).toEqual([
+      {
+        natural_key: 'retained-absent',
+        object_id: onAbsent.find((row) => row.status === 200)?.body['objectId'],
+        object_type_version: onAbsent[0].status === 200 ? 1 : 2,
+        type_key: workerType,
+        type_version: onAbsent[0].status === 200 ? 1 : 2,
+      },
+      {
+        natural_key: 'retained-existing',
+        object_id: existing.body['objectId'],
+        object_type_version: 1,
+        type_key: workerType,
+        type_version: 1,
+      },
+    ]);
+  }, 180000);
 
   it('reconciles a crashed applying transaction and clears its hold without losing committed data', async () => {
     const variant = 'crash';

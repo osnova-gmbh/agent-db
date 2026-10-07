@@ -19863,7 +19863,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000180__module_command_exact_replay"
+            "const": "000181__module_object_type_conflict"
           },
           "queueSurface": {
             "type": "string",
@@ -19871,7 +19871,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.0"
+            "const": "1/0.1.1"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -26092,7 +26092,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000180__module_command_exact_replay"
+            "const": "000181__module_object_type_conflict"
           },
           "api": {
             "type": "string",
@@ -26110,7 +26110,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.0"
+            "const": "1/0.1.1"
           }
         },
         "required": [
