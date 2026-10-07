@@ -492,9 +492,9 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
     expect(row.rows[0]?.['body']).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000181__module_object_type_conflict',
+      schemaSurface: '000187__checkpoint_bound_park',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.1',
+      sdkSurface: '1/0.1.6',
       claimPayloadVersion: 1,
     });
     const priv = await stack.ownerQuery(

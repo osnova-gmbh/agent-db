@@ -26,7 +26,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/runs/{runId}/grants/{grantId}/revoke","operationId":"revokeRunGrant","response":"RunGrantResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/worker/claims","operationId":"claimWork","response":"ClaimResource","status":201,"emptyStatus":204,"auth":"poolWorker","request":"ClaimWorkRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/heartbeat","operationId":"heartbeatAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
-  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/park","operationId":"parkAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
+  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/park","operationId":"parkAttempt","response":"ParkAttemptResource","status":200,"auth":"attempt","request":"ParkAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/complete","operationId":"completeAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"CompleteAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/fail","operationId":"failAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/executions","operationId":"startExecution","response":"ExecutionResource","status":201,"auth":"attempt","request":"WorkerAttemptRequest"},

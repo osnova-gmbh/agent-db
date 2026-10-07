@@ -2805,11 +2805,11 @@
         ],
         "responses": {
           "200": {
-            "description": "AttemptResource",
+            "description": "ParkAttemptResource",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AttemptResource"
+                  "$ref": "#/components/schemas/ParkAttemptResource"
                 }
               }
             }
@@ -2909,7 +2909,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkerAttemptRequest"
+                "$ref": "#/components/schemas/ParkAttemptRequest"
               }
             }
           }
@@ -19863,7 +19863,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000181__module_object_type_conflict"
+            "const": "000187__checkpoint_bound_park"
           },
           "queueSurface": {
             "type": "string",
@@ -19871,7 +19871,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.1"
+            "const": "1/0.1.6"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -23316,6 +23316,70 @@
           "principalId"
         ]
       },
+      "ParkAttemptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "generation",
+          "checkpointId"
+        ]
+      },
+      "ParkAttemptResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "lifecycle": {
+            "type": "string",
+            "const": "parked"
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "priorExecutionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "successorDispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "attemptId",
+          "lifecycle",
+          "checkpointId",
+          "priorExecutionId",
+          "waiting"
+        ]
+      },
       "ParticipantResource": {
         "type": "object",
         "additionalProperties": true,
@@ -26092,7 +26156,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000181__module_object_type_conflict"
+            "const": "000187__checkpoint_bound_park"
           },
           "api": {
             "type": "string",
@@ -26110,7 +26174,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.1"
+            "const": "1/0.1.6"
           }
         },
         "required": [

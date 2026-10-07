@@ -216,6 +216,7 @@ export {
   parseEvidenceRequest,
   parseFinishExecutionRequest,
   parseGrantRunAccessRequest,
+  parseParkAttemptRequest,
   parseWorkerAttemptRequest,
   type AcceptQueryRequest,
   type CancelRunRequest,
@@ -224,6 +225,7 @@ export {
   type EvidenceRequest,
   type FinishExecutionRequest,
   type GrantRunAccessRequest,
+  type ParkAttemptRequest,
   type WorkerAttemptRequest,
 } from './query-run.js';
 export {

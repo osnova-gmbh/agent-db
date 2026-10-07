@@ -27,12 +27,12 @@ export async function heartbeatAttempt(
 
 export async function parkAttempt(
   client: SqlClient,
-  input: { attemptId: string; generation: number },
+  input: { attemptId: string; generation: number; checkpointId: string },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_park_attempt: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_park_attempt($1::uuid, $2)`,
-    [input.attemptId, input.generation],
+    `SELECT core.cmd_park_attempt($1::uuid, $2, $3::uuid)`,
+    [input.attemptId, input.generation, input.checkpointId],
   );
   return row?.cmd_park_attempt ?? {};
 }
