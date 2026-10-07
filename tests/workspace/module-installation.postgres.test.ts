@@ -1242,6 +1242,9 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) FROM PUBLIC
     await expect(install(v2, 1, true)).rejects.toMatchObject({
       detail: 'module dependency drain required',
     });
+    await expect(applyModule(config, request(v2, tenant, 1), v2.approved)).rejects.toMatchObject({
+      detail: 'module dependency drain required',
+    });
     await stack.ownerQuery(
       "UPDATE core.work_items SET lifecycle='settled',settlement_kind='succeeded' WHERE tenant_id=$1 AND run_id=$2",
       [tenant, admitted.body['runId']],
