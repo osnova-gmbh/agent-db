@@ -113,6 +113,36 @@ describe('authoritative invocation capability claims (D07 postgres)', () => {
     ]);
 
     await stack.ownerQuery(
+      `INSERT INTO core.module_versions
+       (module_key,version,artifact_sha256,manifest,approved_by)
+       VALUES ($1,'2.0.0',$2,$3::jsonb,$4::uuid)`,
+      [moduleB, 'b'.repeat(64), { moduleKey: moduleB }, platformPrincipal],
+    );
+    await stack.ownerQuery(
+      `UPDATE core.tenant_modules SET version='2.0.0',artifact_sha256=$3,revision=revision+1
+       WHERE tenant_id=$1::uuid AND module_key=$2`,
+      [tenant, moduleB, 'b'.repeat(64)],
+    );
+    try {
+      const retainedReplay = await stack.post(
+        '/v1/worker/claims',
+        {},
+        stack.worker('worker-1', 'd07-colliding-names-claim'),
+      );
+      expect(retainedReplay.status).toBe(201);
+      expect(parseClaimResource(retainedReplay.body).effectiveCapabilities).toContainEqual({
+        name: capability,
+        scope: { moduleKey: moduleB },
+      });
+    } finally {
+      await stack.ownerQuery(
+        `UPDATE core.tenant_modules SET version='1.0.0',artifact_sha256=$3,revision=revision+1
+         WHERE tenant_id=$1::uuid AND module_key=$2`,
+        [tenant, moduleB, digest],
+      );
+    }
+
+    await stack.ownerQuery(
       `UPDATE core.capability_grants SET revoked_at=clock_timestamp(),version=version+1
        WHERE tenant_id=$1::uuid AND grant_id=$2::uuid`,
       [tenant, grantA],
