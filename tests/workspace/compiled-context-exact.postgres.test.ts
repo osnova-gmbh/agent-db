@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000183__claim_invocation_permissions');
+    expect(row.rows[0]?.['version']).toBe('000185__retained_cohort_eligibility');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

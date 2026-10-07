@@ -26,5 +26,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.3';
 export const SDK_SURFACE = '1/0.1.3';
-export const SCHEMA_SURFACE = '000183__claim_invocation_permissions';
+export const SCHEMA_SURFACE = '000185__retained_cohort_eligibility';
 export const QUEUE_SURFACE = '12.27.0/37';
