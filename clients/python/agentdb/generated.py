@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.1'
-SDK_PACKAGE_VERSION = '0.1.1'
+PYTHON_CLIENT_SURFACE = '1/0.1.2'
+SDK_PACKAGE_VERSION = '0.1.2'
 
 
 @dataclass(frozen=True)
@@ -411,9 +411,9 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000181__module_object_type_conflict']
+    schemaSurface: Literal['000182__module_capability_scope']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.1']
+    sdkSurface: Literal['1/0.1.2']
     claimPayloadVersion: Literal[1]
 
 
@@ -1510,11 +1510,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000181__module_object_type_conflict']
+    schema: Literal['000182__module_capability_scope']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.1']
+    sdk: Literal['1/0.1.2']
 
 
 @dataclass(frozen=True)
