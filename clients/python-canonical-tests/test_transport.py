@@ -103,6 +103,19 @@ class CanonicalTransportTests(unittest.TestCase):
         self.assertEqual(claim.release.schema_surface, release_head)
         self.assertEqual(claim.release.sdk_surface, version_payload()["sdk"])
 
+    def test_claim_keeps_core_and_module_capabilities_distinct(self) -> None:
+        payload = claim_payload()
+        payload["effectiveCapabilities"] = [
+            {"name": "records.read", "scope": {}},
+            {"name": "records.read", "scope": {"moduleKey": "invoice.core"}},
+        ]
+        response(201, payload)
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        self.assertEqual(claim.principal_id, UUID(ID))
+        self.assertEqual(
+            claim.to_dict()["effectiveCapabilities"], payload["effectiveCapabilities"]
+        )
+
     def test_attempt_fence_and_camelcase_payload(self) -> None:
         self.error(409, "stale_attempt")
         with self.assertRaises(ConflictException) as raised:

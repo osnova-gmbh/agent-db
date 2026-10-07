@@ -92,6 +92,8 @@ __all__ = [
     "ClaimContextSnapshotDeliveryOneOf1Fetch",
     "ClaimContextSnapshotItemVersionsInner",
     "ClaimContextSnapshotProvenance",
+    "ClaimEffectiveCapability",
+    "ClaimEffectiveCapabilityScope",
     "ClaimImmutableRoute",
     "ClaimInputCommitment",
     "ClaimInputCommitmentDelivery",
@@ -340,6 +342,8 @@ from agentdb_client.models.claim_context_snapshot_delivery_one_of1 import ClaimC
 from agentdb_client.models.claim_context_snapshot_delivery_one_of1_fetch import ClaimContextSnapshotDeliveryOneOf1Fetch as ClaimContextSnapshotDeliveryOneOf1Fetch
 from agentdb_client.models.claim_context_snapshot_item_versions_inner import ClaimContextSnapshotItemVersionsInner as ClaimContextSnapshotItemVersionsInner
 from agentdb_client.models.claim_context_snapshot_provenance import ClaimContextSnapshotProvenance as ClaimContextSnapshotProvenance
+from agentdb_client.models.claim_effective_capability import ClaimEffectiveCapability as ClaimEffectiveCapability
+from agentdb_client.models.claim_effective_capability_scope import ClaimEffectiveCapabilityScope as ClaimEffectiveCapabilityScope
 from agentdb_client.models.claim_immutable_route import ClaimImmutableRoute as ClaimImmutableRoute
 from agentdb_client.models.claim_input_commitment import ClaimInputCommitment as ClaimInputCommitment
 from agentdb_client.models.claim_input_commitment_delivery import ClaimInputCommitmentDelivery as ClaimInputCommitmentDelivery
