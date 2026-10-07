@@ -19863,7 +19863,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000187__checkpoint_bound_park"
+            "const": "000188__resume_parent_cancellation"
           },
           "queueSurface": {
             "type": "string",
@@ -19871,7 +19871,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.6"
+            "const": "1/0.1.7"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -25521,6 +25521,18 @@
             "minLength": 36,
             "maxLength": 36
           },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "workItemId": {
             "type": "string",
             "format": "uuid",
@@ -25539,10 +25551,17 @@
             "minLength": 36,
             "maxLength": 36
           },
+          "priorExecutionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "parentShape": {
             "type": "string",
             "enum": [
-              "task"
+              "task",
+              "run_plus_task"
             ]
           },
           "rootWorkItemId": {
@@ -25578,9 +25597,11 @@
         },
         "required": [
           "taskId",
+          "caseId",
           "workItemId",
           "dispatchId",
           "checkpointId",
+          "priorExecutionId",
           "parentShape",
           "rootWorkItemId",
           "supersedesWorkItemId"
@@ -26156,7 +26177,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000187__checkpoint_bound_park"
+            "const": "000188__resume_parent_cancellation"
           },
           "api": {
             "type": "string",
@@ -26174,7 +26195,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.6"
+            "const": "1/0.1.7"
           }
         },
         "required": [

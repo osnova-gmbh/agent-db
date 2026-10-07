@@ -95,7 +95,11 @@ describe('waits, resume, and replacement', () => {
     await stack.ownerQuery(`SELECT core.set_test_clock($1::timestamptz)`, [dueAt]);
     const resumed = await stack.post(`/v1/tasks/${taskId}/resume`, {}, stack.ada('m3-22-resume'));
     expect(resumed.status).toBe(200);
-    expect(resumed.body['parentShape']).toBe('task');
+    expect(resumed.body['parentShape']).toBe('run_plus_task');
+    expect(resumed.body['runId']).toBe(query.body['runId']);
+    expect(resumed.body['caseId']).toBe(caseId);
+    expect(resumed.body['priorExecutionId']).toBe(exec.body['executionId']);
+    expect(resumed.body['checkpointId']).toBe(checkpoint.body['checkpointId']);
     expect(resumed.body['dispatchId']).toBeTruthy();
     expect(resumed.body['dispatchId']).not.toBe(work.rows[0]?.['dispatch_id']);
     const replacement = await stack.ownerQuery(
@@ -114,6 +118,18 @@ describe('waits, resume, and replacement', () => {
       stack.post('/v1/worker/claims', {}, stack.worker('worker-2', 'm3-22-replace')),
     );
     expect(next.status, JSON.stringify(next.body)).toBe(201);
+    expect(next.body['parentShape']).toBe('run_plus_task');
+    expect(next.body['runId']).toBe(query.body['runId']);
+    expect(next.body['parents']).toMatchObject({
+      parentShape: 'run_plus_task',
+      runId: query.body['runId'],
+      caseId,
+      taskId,
+    });
+    expect(next.body['resume']).toMatchObject({
+      checkpointId: checkpoint.body['checkpointId'],
+      priorExecutionId: exec.body['executionId'],
+    });
     const nextToken = String(next.body['token']);
     const nextExec = await stack.post(
       `/v1/worker/attempts/${String(next.body['attemptId'])}/executions`,

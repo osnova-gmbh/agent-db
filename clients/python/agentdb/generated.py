@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.6'
-SDK_PACKAGE_VERSION = '0.1.6'
+PYTHON_CLIENT_SURFACE = '1/0.1.7'
+SDK_PACKAGE_VERSION = '0.1.7'
 
 
 @dataclass(frozen=True)
@@ -411,9 +411,9 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000187__checkpoint_bound_park']
+    schemaSurface: Literal['000188__resume_parent_cancellation']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.6']
+    sdkSurface: Literal['1/0.1.7']
     claimPayloadVersion: Literal[1]
 
 
@@ -1402,12 +1402,15 @@ class ResolvePrincipalRequest:
 @dataclass(frozen=True)
 class ResumedTaskResource:
     taskId: str
+    caseId: str
     workItemId: str
     dispatchId: str
     checkpointId: str
-    parentShape: Literal['task']
+    priorExecutionId: str
+    parentShape: Literal['task', 'run_plus_task']
     rootWorkItemId: str
     supersedesWorkItemId: str
+    runId: str | None = None
     manifestId: str | None = None
     snapshotId: str | None = None
     contextSha256: str | None = None
@@ -1526,11 +1529,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000187__checkpoint_bound_park']
+    schema: Literal['000188__resume_parent_cancellation']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.6']
+    sdk: Literal['1/0.1.7']
 
 
 @dataclass(frozen=True)
