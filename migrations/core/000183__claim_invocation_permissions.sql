@@ -110,5 +110,5 @@ UPDATE core.component_versions SET version='000183__claim_invocation_permissions
 UPDATE core.component_versions SET version='1/0.1.3',
   recorded_at=clock_timestamp() WHERE component='sdk';
 UPDATE core.component_versions
-  SET version='2b4c7c2cf5b21eeabe23fef1dd8d665c013a46d47f56098b7bdca5bdd68d79e5',
+  SET version='bdc5cb60ad64e8be69610e784ca19f4fe10aa7b8018dd1529b968ade7fb2fd0f',
       recorded_at=clock_timestamp() WHERE component='openapi';

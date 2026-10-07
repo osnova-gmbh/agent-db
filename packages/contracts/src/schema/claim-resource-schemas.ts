@@ -86,22 +86,17 @@ export const CLAIM_EFFECTIVE_CAPABILITY: JsonSchema = strictRequest(
       maxLength: 128,
       pattern: '^[a-z][a-z0-9._-]{1,127}$',
     },
-    scope: {
-      oneOf: [
-        strictRequest({}, []),
-        strictRequest(
-          {
-            moduleKey: {
-              type: 'string',
-              minLength: 2,
-              maxLength: 96,
-              pattern: '^[a-z][a-z0-9._-]{1,95}$',
-            },
-          },
-          ['moduleKey'],
-        ),
-      ],
-    },
+    scope: strictRequest(
+      {
+        moduleKey: {
+          type: 'string',
+          minLength: 2,
+          maxLength: 96,
+          pattern: '^[a-z][a-z0-9._-]{1,95}$',
+        },
+      },
+      [],
+    ),
   },
   ['name', 'scope'],
 );
