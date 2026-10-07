@@ -1,30 +1,117 @@
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import type pg from 'pg';
-import { acquireCoreMigrationLock, type LockSession } from '@agentdb/db-core';
+import {
+  acquireCoreMigrationLock,
+  waitForAdvisoryLock,
+  MigrationInputError,
+  type LockSession,
+} from '@agentdb/db-core';
 import { ModuleContractError } from '@agentdb/module-kit';
 export const DEPLOYMENT_PRINCIPAL = '11111111-1111-1111-1111-111111111111';
+export const DEFAULT_DEPLOYMENT_LOCK_TIMEOUT_MS = 5_000;
+export type ModuleLockOptions = { timeoutMs?: number };
+
+export class DeploymentBusyError extends Error {
+  readonly retryable = true;
+  constructor() {
+    super('deployment_busy');
+    this.name = 'DeploymentBusyError';
+  }
+}
+
+function lockDeadline(options: ModuleLockOptions): number {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_DEPLOYMENT_LOCK_TIMEOUT_MS;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000)
+    throw new ModuleContractError('deployment lock timeout');
+  return performance.now() + timeoutMs;
+}
+
+function deploymentLockError(error: unknown): never {
+  if (error instanceof MigrationInputError && error.code === 'LOCK')
+    throw new DeploymentBusyError();
+  throw error;
+}
+
 export async function moduleSession<T>(
   config: pg.ClientConfig,
-  work: (client: pg.Client) => Promise<T>,
+  work: (client: pg.Client, deadlineAt: number, restoreStatementTimeoutMs: number) => Promise<T>,
+  options: ModuleLockOptions = {},
 ): Promise<T> {
+  const deadlineAt = lockDeadline(options);
   let lock: LockSession | undefined;
+  let failed = false;
   try {
-    lock = await acquireCoreMigrationLock(config);
-    return await work(lock.client);
+    try {
+      lock = await acquireCoreMigrationLock(config, { deadlineAt });
+    } catch (error) {
+      deploymentLockError(error);
+    }
+    return await work(lock.client, deadlineAt, config.statement_timeout || 0);
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    if (lock) await lock.release();
+    if (lock) {
+      if (failed) await lock.release().catch(() => undefined);
+      else await lock.release();
+    }
   }
 }
 export async function tenantInstallLock<T>(
   client: pg.Client,
   tenantId: string,
   work: () => Promise<T>,
+  deadlineAt: number,
+  restoreStatementTimeoutMs: number,
 ): Promise<T> {
-  await client.query('SELECT pg_advisory_lock(hashtextextended($1,168))', [tenantId]);
+  try {
+    await waitForAdvisoryLock(
+      client,
+      'SELECT pg_try_advisory_lock(hashtextextended($1,168)) AS locked',
+      [tenantId],
+      deadlineAt,
+      restoreStatementTimeoutMs,
+    );
+  } catch (error) {
+    // A late reply can acquire a session lock just before the deadline expires.
+    // Undo it even when waitForAdvisoryLock rejects during timeout restoration.
+    await client
+      .query('SELECT pg_advisory_unlock(hashtextextended($1,168))', [tenantId])
+      .catch(() => undefined);
+    deploymentLockError(error);
+  }
+  let failed = false;
   try {
     return await work();
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    await client.query('SELECT pg_advisory_unlock(hashtextextended($1,168))', [tenantId]);
+    try {
+      await client.query('SELECT pg_advisory_unlock(hashtextextended($1,168))', [tenantId]);
+    } catch (error) {
+      if (!failed) throw error;
+    }
+  }
+}
+
+export async function transactionInstallLock(
+  client: pg.Client,
+  key: string,
+  deadlineAt: number,
+  restoreStatementTimeoutMs: number,
+): Promise<void> {
+  try {
+    await waitForAdvisoryLock(
+      client,
+      'SELECT pg_try_advisory_xact_lock(hashtextextended($1,168)) AS locked',
+      [key],
+      deadlineAt,
+      restoreStatementTimeoutMs,
+    );
+  } catch (error) {
+    deploymentLockError(error);
   }
 }
 export async function transaction<T>(client: pg.Client, work: () => Promise<T>): Promise<T> {
@@ -76,6 +163,7 @@ export function safeCode(error: unknown): string {
     'policy_denied',
     'invalid_transition',
     'tenant_selection_required',
+    'deployment_busy',
   ].includes(code)
     ? code
     : 'installation_failed';

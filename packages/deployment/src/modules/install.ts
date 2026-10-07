@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import type pg from 'pg';
 
 import {
@@ -16,6 +17,8 @@ import {
   record,
   uuid,
   safeCode,
+  DeploymentBusyError,
+  type ModuleLockOptions,
 } from './session.js';
 import {
   publishBundle,
@@ -166,6 +169,98 @@ async function readPlan(
     status: current?.version === m.version ? 'installed' : 'ready',
   };
 }
+async function assertReplacementDrained(
+  client: pg.Client,
+  p: InstallRequest,
+  bundle: ModuleBundle,
+  refs: Record<string, unknown>[],
+): Promise<void> {
+  const moduleKey = bundle.manifest.moduleKey;
+  const current = await client.query(
+    'SELECT version,artifact_sha256 FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+    [p.tenantId, moduleKey],
+  );
+  const active = current.rows[0] as { version: string; artifact_sha256: string } | undefined;
+  const packageReplacement =
+    active !== undefined &&
+    (active.version !== bundle.manifest.version ||
+      active.artifact_sha256 !== bundle.artifactSha256);
+  const bindingReplacement = p.installationId
+    ? (
+        await client.query(
+          'SELECT 1 FROM core.agent_installation_modules WHERE tenant_id=$1 AND installation_id=$2 AND module_key=$3 AND (version<>$4 OR artifact_sha256<>$5 OR exports<>$6::jsonb)',
+          [
+            p.tenantId,
+            p.installationId,
+            moduleKey,
+            bundle.manifest.version,
+            bundle.artifactSha256,
+            JSON.stringify(refs),
+          ],
+        )
+      ).rowCount !== 0
+    : false;
+  if (!packageReplacement && !bindingReplacement) return;
+
+  // Pins are authoritative for current runs. The installation binding conservatively
+  // covers runs admitted before the pin trigger existed.
+  const live = await client.query(
+    `SELECT 1 FROM core.runs r
+      WHERE r.tenant_id=$1
+        AND ($3::uuid IS NULL OR r.installation_id=$3)
+        AND (
+          EXISTS (SELECT 1 FROM core.run_module_dependencies d
+            WHERE d.tenant_id=r.tenant_id AND d.run_id=r.run_id AND d.module_key=$2)
+          OR (NOT EXISTS (SELECT 1 FROM core.run_module_dependencies d
+                WHERE d.tenant_id=r.tenant_id AND d.run_id=r.run_id)
+            AND EXISTS (SELECT 1 FROM core.agent_installation_modules i
+              WHERE i.tenant_id=r.tenant_id AND i.installation_id=r.installation_id AND i.module_key=$2))
+        )
+        AND (
+          r.lifecycle NOT IN ('succeeded','failed','cancelled')
+          OR EXISTS (SELECT 1 FROM core.work_items w
+            WHERE w.tenant_id=r.tenant_id AND w.run_id=r.run_id
+              AND w.lifecycle NOT IN ('settled','dead'))
+          OR EXISTS (SELECT 1 FROM core.processing_items p
+            WHERE p.tenant_id=r.tenant_id AND p.run_id=r.run_id
+              AND p.state IN ('queued','processing','retry','paused','review_required'))
+          OR EXISTS (SELECT 1 FROM core.action_work_bindings b
+            JOIN core.work_items w USING (tenant_id,work_item_id)
+            JOIN core.actions a USING (tenant_id,action_id)
+            WHERE w.tenant_id=r.tenant_id AND w.run_id=r.run_id
+              AND a.lifecycle NOT IN ('succeeded','failed','rejected','cancelled'))
+        )
+      LIMIT 1`,
+    [p.tenantId, moduleKey, packageReplacement ? null : p.installationId],
+  );
+  if (live.rowCount) throw new ModuleContractError('module dependency drain required');
+}
+async function lockActivationRow(
+  client: pg.Client,
+  tenantId: string,
+  moduleKey: string,
+  deadlineAt: number,
+): Promise<void> {
+  const remainingMs = Math.ceil(deadlineAt - performance.now());
+  if (remainingMs <= 0) throw new DeploymentBusyError();
+  try {
+    // Transaction-local settings restore automatically on commit or rollback.
+    await client.query("SELECT set_config('lock_timeout',$1,true)", [`${remainingMs}ms`]);
+    await client.query(
+      'SELECT 1 FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2 FOR UPDATE',
+      [tenantId, moduleKey],
+    );
+  } catch (error) {
+    if (
+      error !== null &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error.code === '55P03' || error.code === '57014')
+    )
+      throw new DeploymentBusyError();
+    throw error;
+  }
+}
 function requireApproval(bundle: ModuleBundle, approval: ApprovedModuleArtifact[]): void {
   if (
     !approval.some(
@@ -179,16 +274,30 @@ export async function planModule(
   config: pg.ClientConfig,
   value: unknown,
   approvals: ApprovedModuleArtifact[],
+  options: ModuleLockOptions = {},
 ): Promise<ModulePlan> {
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
   requireApproval(bundle, approvals);
-  return moduleSession(config, (c) => transaction(c, () => readPlan(c, p, bundle)));
+  const refs = p.installationId
+    ? dependencyExports(p.requirements, bundle.manifest, bundle.artifactSha256)
+    : [];
+  return moduleSession(
+    config,
+    (c) =>
+      transaction(c, async () => {
+        const plan = await readPlan(c, p, bundle);
+        await assertReplacementDrained(c, p, bundle, refs);
+        return plan;
+      }),
+    options,
+  );
 }
 export async function applyModule(
   config: pg.ClientConfig,
   value: unknown,
   approvals: ApprovedModuleArtifact[],
+  options: ModuleLockOptions = {},
 ): Promise<ModuleInstallResult> {
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
@@ -198,170 +307,196 @@ export async function applyModule(
   const refs = p.installationId
     ? dependencyExports(p.requirements, bundle.manifest, bundle.artifactSha256)
     : [];
-  return moduleSession(config, async (client) =>
-    tenantInstallLock(client, p.tenantId, async () => {
-      const attemptId = randomUUID();
-      let plan: ModulePlan;
-      await transaction(client, async () => {
-        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [p.tenantId]);
-        // Interrupted transactions roll back SQL; success ledger is the reconciliation authority.
-        await client.query(
-          "UPDATE core.module_installation_runs SET status=CASE WHEN EXISTS(SELECT 1 FROM core.tenant_modules t WHERE t.tenant_id=$1 AND t.module_key=$2 AND t.version=target_version AND t.artifact_sha256=module_installation_runs.artifact_sha256) THEN 'installed' ELSE 'failed' END,error_code='interrupted_installation',finished_at=clock_timestamp() WHERE tenant_id=$1 AND module_key=$2 AND status IN('pending','applying')",
-          [p.tenantId, bundle.manifest.moduleKey],
-        );
-        await client.query(
-          'UPDATE core.tenant_modules SET admission_hold=NULL WHERE tenant_id=$1 AND module_key=$2 AND admission_hold IS NOT NULL',
-          [p.tenantId, bundle.manifest.moduleKey],
-        );
-        plan = await readPlan(client, p, bundle);
-        await client.query(
-          "INSERT INTO core.module_installation_runs(tenant_id,attempt_id,module_key,target_version,artifact_sha256,base_version,base_revision,status) VALUES($1,$2,$3,$4,$5,$6,$7,'applying')",
-          [
-            p.tenantId,
-            attemptId,
-            plan.moduleKey,
-            plan.moduleVersion,
-            plan.artifactSha256,
-            plan.baseVersion,
-            plan.baseRevision,
-          ],
-        );
-        await client.query(
-          'UPDATE core.tenant_modules SET admission_hold=$3 WHERE tenant_id=$1 AND module_key=$2',
-          [p.tenantId, plan.moduleKey, attemptId],
-        );
-      });
-      try {
-        return await transaction(client, async () => {
-          await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
-            p.tenantId,
-          ]);
-          const checked = await readPlan(client, p, bundle);
-          if (checked.baseRevision !== plan.baseRevision) throw new Error('version_conflict');
-          await publishBundle(client, bundle);
-          const schema = `tenant_t_${p.tenantId.replaceAll('-', '')}`;
-          await client.query(
-            'INSERT INTO core.tenant_domain_schemas(tenant_id,schema_name) VALUES($1,$2) ON CONFLICT DO NOTHING',
-            [p.tenantId, schema],
-          );
-          await client.query(
-            `CREATE SCHEMA IF NOT EXISTS ${`"${schema}"`} AUTHORIZATION agentdb_owner`,
-          );
-          await client.query(
-            `REVOKE ALL ON SCHEMA ${`"${schema}"`} FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator`,
-          );
-          const retained = await retainedFunctionDefinitions(client, schema);
-          for (const migration of bundle.manifest.migrations.filter((f) =>
-            plan.pendingMigrations.some((p) => p.id === f.id),
-          )) {
-            await client.query(
-              Buffer.from(bundle.files.get(migration.path)!)
-                .toString('utf8')
-                .replaceAll('{{tenantSchema}}', `"${schema}"`),
-            );
-            await client.query(
-              'INSERT INTO core.module_migrations(tenant_id,module_key,migration_id,sha256,attempt_id) VALUES($1,$2,$3,$4,$5)',
-              [p.tenantId, plan.moduleKey, migration.id, migration.sha256, attemptId],
-            );
-          }
-          await verifyRetainedFunctions(client, schema, retained);
-          await verifyModuleCatalog(client, schema, bundle.manifest);
-          const revision = plan.status === 'installed' ? plan.baseRevision : plan.baseRevision + 1;
-          await client.query(
-            "INSERT INTO core.tenant_modules(tenant_id,module_key,version,artifact_sha256,revision,status) VALUES($1,$2,$3,$4,$5,'installed') ON CONFLICT(tenant_id,module_key) DO UPDATE SET version=EXCLUDED.version,artifact_sha256=EXCLUDED.artifact_sha256,revision=EXCLUDED.revision,status='installed',admission_hold=NULL",
-            [p.tenantId, plan.moduleKey, plan.moduleVersion, plan.artifactSha256, revision],
-          );
-          await installPolicyBindings(client, p.tenantId, bundle.manifest);
-          if (p.installationId)
-            await installPolicyBindings(client, p.tenantId, bundle.manifest, p.installationId);
-          await grantExports(client, p.tenantId, bundle.manifest, p.installationId, refs);
-          if (p.installationId && bundle.manifest.hooks?.legacyPolicies?.length)
-            await client.query('SELECT core.ensure_module_legacy_policy_bindings($1,$2)', [
+  return moduleSession(
+    config,
+    async (client, deadlineAt, restoreStatementTimeoutMs) =>
+      tenantInstallLock(
+        client,
+        p.tenantId,
+        async () => {
+          const attemptId = randomUUID();
+          let plan: ModulePlan;
+          await transaction(client, async () => {
+            await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
               p.tenantId,
-              p.installationId,
             ]);
-          await client.query(
-            "UPDATE core.module_installation_runs SET status='installed',finished_at=clock_timestamp() WHERE tenant_id=$1 AND attempt_id=$2",
-            [p.tenantId, attemptId],
-          );
-          await client.query(
-            "SELECT core.append_event($1,$2,'module.installed',$3,NULL,NULL,core.tenant_audit_stream_id($1),$4,NULL,NULL)",
-            [
+            await lockActivationRow(client, p.tenantId, bundle.manifest.moduleKey, deadlineAt);
+            // Interrupted transactions roll back SQL; success ledger is the reconciliation authority.
+            await client.query(
+              "UPDATE core.module_installation_runs SET status=CASE WHEN EXISTS(SELECT 1 FROM core.tenant_modules t WHERE t.tenant_id=$1 AND t.module_key=$2 AND t.version=target_version AND t.artifact_sha256=module_installation_runs.artifact_sha256) THEN 'installed' ELSE 'failed' END,error_code='interrupted_installation',finished_at=clock_timestamp() WHERE tenant_id=$1 AND module_key=$2 AND status IN('pending','applying')",
+              [p.tenantId, bundle.manifest.moduleKey],
+            );
+            await client.query(
+              'UPDATE core.tenant_modules SET admission_hold=NULL WHERE tenant_id=$1 AND module_key=$2 AND admission_hold IS NOT NULL',
+              [p.tenantId, bundle.manifest.moduleKey],
+            );
+          });
+          await transaction(client, async () => {
+            await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
               p.tenantId,
-              randomUUID(),
-              {
+            ]);
+            // Admission takes this row FOR SHARE before it pins a run. Keep the
+            // row lock through the drain scan and durable hold commit.
+            await lockActivationRow(client, p.tenantId, bundle.manifest.moduleKey, deadlineAt);
+            plan = await readPlan(client, p, bundle);
+            await assertReplacementDrained(client, p, bundle, refs);
+            await client.query(
+              "INSERT INTO core.module_installation_runs(tenant_id,attempt_id,module_key,target_version,artifact_sha256,base_version,base_revision,status) VALUES($1,$2,$3,$4,$5,$6,$7,'applying')",
+              [
+                p.tenantId,
+                attemptId,
+                plan.moduleKey,
+                plan.moduleVersion,
+                plan.artifactSha256,
+                plan.baseVersion,
+                plan.baseRevision,
+              ],
+            );
+            await client.query(
+              'UPDATE core.tenant_modules SET admission_hold=$3 WHERE tenant_id=$1 AND module_key=$2',
+              [p.tenantId, plan.moduleKey, attemptId],
+            );
+          });
+          try {
+            return await transaction(client, async () => {
+              await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
+                p.tenantId,
+              ]);
+              const checked = await readPlan(client, p, bundle);
+              if (checked.baseRevision !== plan.baseRevision) throw new Error('version_conflict');
+              await publishBundle(client, bundle);
+              const schema = `tenant_t_${p.tenantId.replaceAll('-', '')}`;
+              await client.query(
+                'INSERT INTO core.tenant_domain_schemas(tenant_id,schema_name) VALUES($1,$2) ON CONFLICT DO NOTHING',
+                [p.tenantId, schema],
+              );
+              await client.query(
+                `CREATE SCHEMA IF NOT EXISTS ${`"${schema}"`} AUTHORIZATION agentdb_owner`,
+              );
+              await client.query(
+                `REVOKE ALL ON SCHEMA ${`"${schema}"`} FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator`,
+              );
+              const retained = await retainedFunctionDefinitions(client, schema);
+              for (const migration of bundle.manifest.migrations.filter((f) =>
+                plan.pendingMigrations.some((p) => p.id === f.id),
+              )) {
+                await client.query(
+                  Buffer.from(bundle.files.get(migration.path)!)
+                    .toString('utf8')
+                    .replaceAll('{{tenantSchema}}', `"${schema}"`),
+                );
+                await client.query(
+                  'INSERT INTO core.module_migrations(tenant_id,module_key,migration_id,sha256,attempt_id) VALUES($1,$2,$3,$4,$5)',
+                  [p.tenantId, plan.moduleKey, migration.id, migration.sha256, attemptId],
+                );
+              }
+              await verifyRetainedFunctions(client, schema, retained);
+              await verifyModuleCatalog(client, schema, bundle.manifest);
+              const revision =
+                plan.status === 'installed' ? plan.baseRevision : plan.baseRevision + 1;
+              await client.query(
+                "INSERT INTO core.tenant_modules(tenant_id,module_key,version,artifact_sha256,revision,status) VALUES($1,$2,$3,$4,$5,'installed') ON CONFLICT(tenant_id,module_key) DO UPDATE SET version=EXCLUDED.version,artifact_sha256=EXCLUDED.artifact_sha256,revision=EXCLUDED.revision,status='installed',admission_hold=NULL",
+                [p.tenantId, plan.moduleKey, plan.moduleVersion, plan.artifactSha256, revision],
+              );
+              await installPolicyBindings(client, p.tenantId, bundle.manifest);
+              if (p.installationId)
+                await installPolicyBindings(client, p.tenantId, bundle.manifest, p.installationId);
+              await grantExports(client, p.tenantId, bundle.manifest, p.installationId, refs);
+              if (p.installationId && bundle.manifest.hooks?.legacyPolicies?.length)
+                await client.query('SELECT core.ensure_module_legacy_policy_bindings($1,$2)', [
+                  p.tenantId,
+                  p.installationId,
+                ]);
+              await client.query(
+                "UPDATE core.module_installation_runs SET status='installed',finished_at=clock_timestamp() WHERE tenant_id=$1 AND attempt_id=$2",
+                [p.tenantId, attemptId],
+              );
+              await client.query(
+                "SELECT core.append_event($1,$2,'module.installed',$3,NULL,NULL,core.tenant_audit_stream_id($1),$4,NULL,NULL)",
+                [
+                  p.tenantId,
+                  randomUUID(),
+                  {
+                    moduleKey: plan.moduleKey,
+                    moduleVersion: plan.moduleVersion,
+                    artifactSha256: plan.artifactSha256,
+                    attemptId,
+                    revision,
+                    installationId: p.installationId ?? null,
+                  },
+                  `module-install:${attemptId}`,
+                ],
+              );
+              const result: ModuleInstallResult = {
+                tenantId: p.tenantId,
                 moduleKey: plan.moduleKey,
                 moduleVersion: plan.moduleVersion,
                 artifactSha256: plan.artifactSha256,
                 attemptId,
+                status: 'installed',
                 revision,
-                installationId: p.installationId ?? null,
-              },
-              `module-install:${attemptId}`,
-            ],
-          );
-          const result: ModuleInstallResult = {
-            tenantId: p.tenantId,
-            moduleKey: plan.moduleKey,
-            moduleVersion: plan.moduleVersion,
-            artifactSha256: plan.artifactSha256,
-            attemptId,
-            status: 'installed',
-            revision,
-            ledger: bundle.manifest.migrations.map((f) => ({ id: f.id, sha256: f.sha256 })),
-            reused: plan.status === 'installed',
-          };
-          if (p.installationId) result.installationId = p.installationId;
-          return result;
-        });
-      } catch (error) {
-        await transaction(client, async () => {
-          await client.query(
-            "UPDATE core.module_installation_runs SET status='failed',error_code=$3,finished_at=clock_timestamp() WHERE tenant_id=$1 AND attempt_id=$2",
-            [p.tenantId, attemptId, safeCode(error)],
-          );
-          await client.query(
-            'UPDATE core.tenant_modules SET admission_hold=NULL WHERE tenant_id=$1 AND module_key=$2 AND admission_hold=$3',
-            [p.tenantId, bundle.manifest.moduleKey, attemptId],
-          );
-          await client.query(
-            "SELECT core.append_event($1,$2,'module.installation.failed',$3,NULL,NULL,core.tenant_audit_stream_id($1),$4,NULL,NULL)",
-            [
-              p.tenantId,
-              randomUUID(),
-              { moduleKey: bundle.manifest.moduleKey, attemptId, errorCode: safeCode(error) },
-              `module-install:${attemptId}`,
-            ],
-          );
-        });
-        throw error;
-      }
-    }),
+                ledger: bundle.manifest.migrations.map((f) => ({ id: f.id, sha256: f.sha256 })),
+                reused: plan.status === 'installed',
+              };
+              if (p.installationId) result.installationId = p.installationId;
+              return result;
+            });
+          } catch (error) {
+            await transaction(client, async () => {
+              await client.query(
+                "UPDATE core.module_installation_runs SET status='failed',error_code=$3,finished_at=clock_timestamp() WHERE tenant_id=$1 AND attempt_id=$2",
+                [p.tenantId, attemptId, safeCode(error)],
+              );
+              await client.query(
+                'UPDATE core.tenant_modules SET admission_hold=NULL WHERE tenant_id=$1 AND module_key=$2 AND admission_hold=$3',
+                [p.tenantId, bundle.manifest.moduleKey, attemptId],
+              );
+              await client.query(
+                "SELECT core.append_event($1,$2,'module.installation.failed',$3,NULL,NULL,core.tenant_audit_stream_id($1),$4,NULL,NULL)",
+                [
+                  p.tenantId,
+                  randomUUID(),
+                  { moduleKey: bundle.manifest.moduleKey, attemptId, errorCode: safeCode(error) },
+                  `module-install:${attemptId}`,
+                ],
+              );
+            });
+            throw error;
+          }
+        },
+        deadlineAt,
+        restoreStatementTimeoutMs,
+      ),
+    options,
   );
 }
 export async function inspectModules(
   config: pg.ClientConfig,
   value: unknown,
+  options: ModuleLockOptions = {},
 ): Promise<Record<string, unknown>> {
   const p = record(value, ['tenantId', 'moduleKey', 'attemptId'], ['tenantId']);
   const tenantId = uuid(p['tenantId']);
   if (p['moduleKey'] !== undefined && !MODULE_KEY.test(String(p['moduleKey'])))
     throw new ModuleContractError('module key');
-  return moduleSession(config, (c) =>
-    transaction(c, async () => ({
-      tenantId,
-      modules: (
-        await c.query(
-          'SELECT t.module_key AS "moduleKey",t.version AS "moduleVersion",t.artifact_sha256 AS "artifactSha256",t.revision,t.status,t.admission_hold AS "admissionHold",v.contract_bundle AS contracts FROM core.tenant_modules t JOIN core.module_versions v ON v.module_key=t.module_key AND v.version=t.version WHERE t.tenant_id=$1 AND ($2::text IS NULL OR t.module_key=$2)',
-          [tenantId, p['moduleKey'] ?? null],
-        )
-      ).rows,
-      attempts: (
-        await c.query(
-          'SELECT attempt_id AS "attemptId",module_key AS "moduleKey",target_version AS "targetVersion",artifact_sha256 AS "artifactSha256",status,error_code AS "errorCode" FROM core.module_installation_runs WHERE tenant_id=$1 AND ($2::text IS NULL OR module_key=$2) AND ($3::uuid IS NULL OR attempt_id=$3) ORDER BY created_at DESC LIMIT 100',
-          [tenantId, p['moduleKey'] ?? null, p['attemptId'] ?? null],
-        )
-      ).rows,
-    })),
+  return moduleSession(
+    config,
+    (c) =>
+      transaction(c, async () => ({
+        tenantId,
+        modules: (
+          await c.query(
+            'SELECT t.module_key AS "moduleKey",t.version AS "moduleVersion",t.artifact_sha256 AS "artifactSha256",t.revision,t.status,t.admission_hold AS "admissionHold",v.contract_bundle AS contracts FROM core.tenant_modules t JOIN core.module_versions v ON v.module_key=t.module_key AND v.version=t.version WHERE t.tenant_id=$1 AND ($2::text IS NULL OR t.module_key=$2)',
+            [tenantId, p['moduleKey'] ?? null],
+          )
+        ).rows,
+        attempts: (
+          await c.query(
+            'SELECT attempt_id AS "attemptId",module_key AS "moduleKey",target_version AS "targetVersion",artifact_sha256 AS "artifactSha256",status,error_code AS "errorCode" FROM core.module_installation_runs WHERE tenant_id=$1 AND ($2::text IS NULL OR module_key=$2) AND ($3::uuid IS NULL OR attempt_id=$3) ORDER BY created_at DESC LIMIT 100',
+            [tenantId, p['moduleKey'] ?? null, p['attemptId'] ?? null],
+          )
+        ).rows,
+      })),
+    options,
   );
 }
