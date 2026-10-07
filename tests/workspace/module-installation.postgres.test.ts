@@ -705,6 +705,284 @@ describe('approved module installation transactions', () => {
     expect(labelsFromItems(listed.body)).toEqual(['retained']);
   }, 120000);
 
+  it('retains a read-only v1 resource alias beside a successor type until explicitly retired', async () => {
+    const variant = 'alias';
+    const oldKey = `${resourceKey.replaceAll(suffix, suffix + variant)}`;
+    const oldType = `${typeKey}${variant}`;
+    const nextType = `${oldType}_next`;
+    const nextTable = `${table}${variant}_next`;
+    const nextCreate = `${createFunction}${variant}_v2`;
+    const oldGetFunction = `${getFunction}${variant}`;
+    const nextGet = `${getFunction}${variant}_v2`;
+    const nextList = `${listFunction}${variant}_v2`;
+    const old = await bundle('1.0.0', undefined, true, variant);
+    await applyModule(config, request(old, tenant, 0), old.approved);
+    const created = await stack.post(
+      `/v1/data/${oldKey}`,
+      { label: 'historical' },
+      stack.ada(`alias-v1-create-${suffix}`),
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const oldId = String(created.body['objectId']);
+    const before = await stack.ownerQuery(
+      'SELECT object_id,type_key,type_version FROM core.objects WHERE tenant_id=$1 AND object_id=$2',
+      [tenant, oldId],
+    );
+    expect(before.rows).toEqual([{ object_id: oldId, type_key: oldType, type_version: 1 }]);
+
+    const upgradeSql = `
+CREATE TABLE {{tenantSchema}}.${nextTable} (
+ tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id),
+ object_id uuid NOT NULL, label text NOT NULL, detail text NOT NULL,
+ PRIMARY KEY(tenant_id,label),
+ FOREIGN KEY(tenant_id,object_id) REFERENCES core.objects(tenant_id,object_id));
+ALTER TABLE {{tenantSchema}}.${nextTable} OWNER TO agentdb_owner;
+ALTER TABLE {{tenantSchema}}.${nextTable} ENABLE ROW LEVEL SECURITY;
+ALTER TABLE {{tenantSchema}}.${nextTable} FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_scope ON {{tenantSchema}}.${nextTable} USING(tenant_id=core.current_tenant_id()) WITH CHECK(tenant_id=core.current_tenant_id());
+REVOKE ALL ON {{tenantSchema}}.${nextTable} FROM PUBLIC,agentdb_api,agentdb_coordinator;
+CREATE FUNCTION {{tenantSchema}}.${nextCreate}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE id uuid;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${old.manifest.moduleKey}','${capability.replaceAll(suffix, suffix + variant)}',ARRAY['tenant_client']);
+ id:=core.module_object_create(ctx,'${nextType}',1,p->>'label');
+ INSERT INTO {{tenantSchema}}.${nextTable}(tenant_id,object_id,label,detail) VALUES((ctx->>'tenantId')::uuid,id,p->>'label',p->>'detail');
+ RETURN jsonb_build_object('objectId',id,'label',p->>'label','detail',p->>'detail');
+END $$;
+CREATE FUNCTION {{tenantSchema}}.${nextGet}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE result jsonb;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${old.manifest.moduleKey}','${capability.replaceAll(suffix, suffix + variant)}',ARRAY['tenant_client']);
+ SELECT jsonb_build_object('objectId',object_id,'label',label,'detail',detail) INTO result FROM {{tenantSchema}}.${nextTable} WHERE tenant_id=(ctx->>'tenantId')::uuid AND object_id=(p->>'objectId')::uuid;
+ IF result IS NULL THEN PERFORM core.fail_closed('not_found','record'); END IF;
+ RETURN result;
+END $$;
+CREATE FUNCTION {{tenantSchema}}.${nextList}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE items jsonb;
+BEGIN
+ PERFORM core.require_module_context(ctx,'${old.manifest.moduleKey}','${capability.replaceAll(suffix, suffix + variant)}',ARRAY['tenant_client']);
+ SELECT COALESCE(jsonb_agg(jsonb_build_object('label',label,'detail',detail) ORDER BY label),'[]'::jsonb) INTO items FROM (
+  SELECT label,detail FROM {{tenantSchema}}.${nextTable} WHERE tenant_id=(ctx->>'tenantId')::uuid
+   AND (COALESCE(p->>'after','')='' OR label>p->>'after')
+  ORDER BY label LIMIT (p->>'limit')::integer) records;
+ RETURN jsonb_build_object('items',items);
+END $$;
+ALTER FUNCTION {{tenantSchema}}.${nextCreate}(jsonb,jsonb) OWNER TO agentdb_owner;
+ALTER FUNCTION {{tenantSchema}}.${nextGet}(jsonb,jsonb) OWNER TO agentdb_owner;
+ALTER FUNCTION {{tenantSchema}}.${nextList}(jsonb,jsonb) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION {{tenantSchema}}.${nextCreate}(jsonb,jsonb),{{tenantSchema}}.${nextGet}(jsonb,jsonb),{{tenantSchema}}.${nextList}(jsonb,jsonb) FROM PUBLIC;`;
+    const detail = { type: 'string' as const, minLength: 1, maxLength: 64 };
+    const nextOutput = schema({ objectId, label, detail }, ['objectId', 'label', 'detail']);
+    const nextInput = schema({ label, detail }, ['label', 'detail']);
+    const buildSuccessor = async (version: string, retireOld: boolean, rewriteOld = false) => {
+      const rewriteSql = `CREATE OR REPLACE FUNCTION {{tenantSchema}}.${oldGetFunction}(ctx jsonb,p jsonb) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$ SELECT '{}'::jsonb $$;`;
+      const candidate = await bundle(
+        version,
+        rewriteOld ? [upgradeSql, rewriteSql] : upgradeSql,
+        true,
+        variant,
+      );
+      const manifest = structuredClone(candidate.manifest);
+      manifest.upgradeFrom = version === '2.0.0' ? ['1.0.0'] : ['2.0.0'];
+      manifest.policies = [];
+      const oldCreate = manifest.exports.find((entry) => entry.key === 'records.create')!;
+      manifest.exports = manifest.exports.filter((entry) => entry.key !== 'records.create');
+      manifest.exports.push({
+        ...oldCreate,
+        key: 'records.create-v2',
+        functionName: nextCreate,
+        contractId: `${oldCreate.contractId}.successor`,
+        requiredPolicies: [],
+        inputSchema: nextInput,
+        outputSchema: nextOutput,
+      });
+      const get = manifest.exports.find((entry) => entry.key === 'records.get')!;
+      const list = manifest.exports.find((entry) => entry.key === 'records.list')!;
+      manifest.exports.push({
+        ...get,
+        key: 'records.get-v2',
+        functionName: nextGet,
+        contractId: `${get.contractId}.successor`,
+        outputSchema: nextOutput,
+      });
+      manifest.exports.push({
+        ...list,
+        key: 'records.list-v2',
+        functionName: nextList,
+        contractId: `${list.contractId}.successor`,
+        outputSchema: schema(
+          {
+            items: {
+              type: 'array',
+              maxItems: 100,
+              items: schema({ label, detail }, ['label', 'detail']),
+            },
+          },
+          ['items'],
+        ),
+      });
+      const oldAlias = manifest.resources[0]!;
+      delete oldAlias.create;
+      manifest.resources.push({
+        ...oldAlias,
+        key: `${oldKey}-v2`,
+        objectType: nextType,
+        objectTypeVersion: 1,
+        get: 'records.get-v2',
+        list: 'records.list-v2',
+        create: 'records.create-v2',
+        fields: { label, detail },
+      });
+      if (retireOld) {
+        manifest.resources = manifest.resources.filter((entry) => entry.key !== oldKey);
+        manifest.exports = manifest.exports.filter(
+          (entry) => !['records.get', 'records.list'].includes(entry.key),
+        );
+      }
+      const approvedManifest = parseModuleManifest(manifest);
+      await writeFile(join(candidate.path, 'manifest.json'), JSON.stringify(approvedManifest));
+      const digest = manifestDigest(approvedManifest);
+      return {
+        ...candidate,
+        manifest: approvedManifest,
+        digest,
+        approved: [{ moduleKey: approvedManifest.moduleKey, artifactSha256: digest }],
+      };
+    };
+    const next = await buildSuccessor('2.0.0', false);
+    await applyModule(config, request(next, tenant, 1), next.approved);
+    const catalog = await stack.get('/v1/data/catalog', stack.ada(`alias-catalog-${suffix}`));
+    expect(catalog.status).toBe(200);
+    const resources = catalog.body['resources'] as Record<string, unknown>[];
+    expect(resources.map((entry) => entry['key'])).toEqual(
+      expect.arrayContaining([oldKey, `${oldKey}-v2`]),
+    );
+    const oldRead = await stack.get(
+      `/v1/data/${oldKey}/${oldId}`,
+      stack.ada(`alias-old-get-${suffix}`),
+    );
+    expect(oldRead.status, JSON.stringify(oldRead.body)).toBe(200);
+    expect(oldRead.body).toEqual({ objectId: oldId, label: 'historical' });
+    const oldList = await stack.get(`/v1/data/${oldKey}`, stack.ada(`alias-old-list-${suffix}`));
+    expect(oldList.status).toBe(200);
+    expect(labelsFromItems(oldList.body)).toEqual(['historical']);
+    const oldWrite = await stack.post(
+      `/v1/data/${oldKey}`,
+      { label: 'should-fail' },
+      stack.ada(`alias-old-write-${suffix}`),
+    );
+    expect(oldWrite.status).toBe(404);
+    const current = await stack.post(
+      `/v1/data/${oldKey}-v2`,
+      { label: 'historical', detail: 'new shape' },
+      stack.ada(`alias-v2-create-${suffix}`),
+    );
+    expect(current.status, JSON.stringify(current.body)).toBe(201);
+    expect(current.body).toMatchObject({ label: 'historical', detail: 'new shape' });
+    expect(current.body['objectId']).not.toBe(oldId);
+    const currentRead = await stack.get(
+      `/v1/data/${oldKey}-v2/${current.body['objectId']}`,
+      stack.ada(`alias-v2-get-${suffix}`),
+    );
+    expect(currentRead.status).toBe(200);
+    expect(currentRead.body).toEqual(current.body);
+    const oldListAfter = await stack.get(
+      `/v1/data/${oldKey}`,
+      stack.ada(`alias-old-list-after-${suffix}`),
+    );
+    const nextListAfter = await stack.get(
+      `/v1/data/${oldKey}-v2`,
+      stack.ada(`alias-next-list-after-${suffix}`),
+    );
+    expect(oldListAfter.status).toBe(200);
+    expect(nextListAfter.status).toBe(200);
+    expect(oldListAfter.body['items']).toEqual([{ label: 'historical' }]);
+    expect(nextListAfter.body['items']).toEqual([{ label: 'historical', detail: 'new shape' }]);
+    const after = await stack.ownerQuery(
+      'SELECT object_id,type_key,type_version FROM core.objects WHERE tenant_id=$1 AND object_id=$2',
+      [tenant, oldId],
+    );
+    expect(after.rows).toEqual(before.rows);
+
+    await initializeApplication(config, {
+      applicationKey: `test.second-${suffix}`,
+      mode: 'attach',
+      tenantId: tenantB,
+      operatorPrincipalId: stack.ids['bev'],
+    });
+    await applyModule(config, request(old, tenantB, 0), old.approved);
+    const otherOld = await stack.post(
+      `/v1/data/${oldKey}`,
+      { label: 'tenant-b' },
+      stack.bev(`alias-other-v1-${suffix}`),
+    );
+    expect(otherOld.status).toBe(201);
+    await applyModule(config, request(next, tenantB, 1), next.approved);
+    const otherNext = await stack.post(
+      `/v1/data/${oldKey}-v2`,
+      { label: 'tenant-b', detail: 'other tenant' },
+      stack.bev(`alias-other-v2-${suffix}`),
+    );
+    expect(otherNext.status).toBe(201);
+    const otherOldList = await stack.get(
+      `/v1/data/${oldKey}`,
+      stack.bev(`alias-other-old-list-${suffix}`),
+    );
+    const otherNextList = await stack.get(
+      `/v1/data/${oldKey}-v2`,
+      stack.bev(`alias-other-next-list-${suffix}`),
+    );
+    expect(otherOldList.status).toBe(200);
+    expect(otherNextList.status).toBe(200);
+    expect(otherOldList.body['items']).toEqual([{ label: 'tenant-b' }]);
+    expect(otherNextList.body['items']).toEqual([{ label: 'tenant-b', detail: 'other tenant' }]);
+    for (const key of [oldKey, `${oldKey}-v2`]) {
+      const denied = await stack.get(
+        `/v1/data/${key}/${key === oldKey ? oldId : current.body['objectId']}`,
+        stack.bev(`alias-cross-tenant-${key}-${suffix}`),
+      );
+      expect(denied.status).toBe(404);
+    }
+    const rewritten = await buildSuccessor('3.0.0', false, true);
+    const rewriteError = await applyModule(
+      config,
+      request(rewritten, tenant, 2),
+      rewritten.approved,
+    ).catch((error) => error);
+    expect(rewriteError).toMatchObject({
+      code: 'validation_failed',
+      detail: 'retained module function changed',
+    });
+    const active = await stack.ownerQuery(
+      'SELECT version,revision FROM core.tenant_modules WHERE tenant_id=$1 AND module_key=$2',
+      [tenant, old.manifest.moduleKey],
+    );
+    expect(active.rows).toEqual([{ version: '2.0.0', revision: '2' }]);
+    const unchanged = await stack.get(
+      `/v1/data/${oldKey}/${oldId}`,
+      stack.ada(`alias-rewrite-rejected-${suffix}`),
+    );
+    expect(unchanged.status).toBe(200);
+    expect(unchanged.body).toEqual(oldRead.body);
+    const retired = await buildSuccessor('3.0.0', true);
+    await applyModule(config, request(retired, tenant, 2), retired.approved);
+    const gone = await stack.get(
+      `/v1/data/${oldKey}/${oldId}`,
+      stack.ada(`alias-retired-${suffix}`),
+    );
+    expect(gone.status).toBe(404);
+    const goneList = await stack.get(
+      `/v1/data/${oldKey}`,
+      stack.ada(`alias-retired-list-${suffix}`),
+    );
+    expect(goneList.status).toBe(404);
+    const retained = await stack.get(
+      `/v1/data/${oldKey}-v2/${current.body['objectId']}`,
+      stack.ada(`alias-current-retained-${suffix}`),
+    );
+    expect(retained.status).toBe(200);
+  }, 120000);
+
   it('conflicts on a retained natural key across object versions without another effect', async () => {
     const createV2 = `${createFunction}_v2`;
     const upgraded = await bundle(
