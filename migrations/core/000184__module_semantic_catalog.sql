@@ -227,4 +227,3 @@ BEGIN
  DELETE FROM core.module_dispatch_contexts WHERE context_id=(c->>'contextId')::uuid;
  RETURN result;
 END $$;
-
