@@ -25,7 +25,7 @@ import {
 
 const TARGET_PRE = '000077__worker_event_producers';
 const TARGET = '000078__context_event_producers';
-const SCHEMA_HEAD = '000180__module_command_exact_replay';
+const SCHEMA_HEAD = '000181__module_object_type_conflict';
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const UPLOAD = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ARTIFACT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';

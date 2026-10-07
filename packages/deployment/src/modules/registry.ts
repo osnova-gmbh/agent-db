@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { CORE_MIGRATION_LOCK_KEYS } from '@agentdb/db-core';
 import {
   canonicalJson,
   generateModuleContractBundle,
@@ -10,6 +11,7 @@ import {
   type ModuleManifest,
   ModuleContractError,
 } from '@agentdb/module-kit';
+import { assertObjectContracts } from './object-types.js';
 import { DEPLOYMENT_PRINCIPAL, record } from './session.js';
 function compatibleLegacySchema(old: unknown, next: unknown): boolean {
   if (
@@ -87,18 +89,34 @@ async function registerSettingsContract(
   // validator retains the legacy pattern and unique-item assertions.
 }
 export async function publishBundle(client: pg.Client, bundle: ModuleBundle): Promise<void> {
+  // A RELEASE probe fails outside an explicit caller transaction before any write.
+  // The second savepoint contains every helper write if a direct caller catches
+  // a publication error before committing its transaction.
+  await client.query('SAVEPOINT module_publish_probe');
+  await client.query('RELEASE SAVEPOINT module_publish_probe');
+  await client.query('SAVEPOINT module_publish');
+  try {
+    await client.query('SELECT pg_advisory_xact_lock($1,$2)', [...CORE_MIGRATION_LOCK_KEYS]);
+    const checked = await assertObjectContracts(client, bundle);
+    if (!checked.reused) await writeBundle(client, bundle, checked.missing);
+    await client.query('RELEASE SAVEPOINT module_publish');
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT module_publish');
+    await client.query('RELEASE SAVEPOINT module_publish');
+    throw error;
+  }
+}
+
+async function writeBundle(
+  client: pg.Client,
+  bundle: ModuleBundle,
+  missingTypes: ReadonlySet<string>,
+): Promise<void> {
   const { manifest: m, artifactSha256: digest } = bundle;
   await client.query(
     "INSERT INTO core.modules(module_key,publication_authority) VALUES($1,'approved_first_party') ON CONFLICT DO NOTHING",
     [m.moduleKey],
   );
-  const existing = await client.query(
-    'SELECT artifact_sha256 FROM core.module_versions WHERE module_key=$1 AND version=$2',
-    [m.moduleKey, m.version],
-  );
-  if (existing.rows[0] && existing.rows[0].artifact_sha256 !== digest)
-    throw new ModuleContractError('immutable module version hash');
-  if (existing.rowCount) return;
   await client.query(
     'INSERT INTO core.module_versions(module_key,version,artifact_sha256,manifest,approved_by,contract_bundle) VALUES($1,$2,$3,$4,$5,$6)',
     [
@@ -120,6 +138,7 @@ export async function publishBundle(client: pg.Client, bundle: ModuleBundle): Pr
       e.contractId,
       e,
     ]);
+  const insertedTypes = new Set<string>();
   for (const r of m.resources) {
     await client.query('INSERT INTO core.module_resources VALUES($1,$2,$3,$4)', [
       m.moduleKey,
@@ -127,16 +146,8 @@ export async function publishBundle(client: pg.Client, bundle: ModuleBundle): Pr
       r.key,
       r,
     ]);
-    const found = await client.query(
-      'SELECT contract FROM core.object_type_versions WHERE type_key=$1 AND type_version=$2',
-      [r.objectType, r.objectTypeVersion],
-    );
-    if (
-      found.rowCount &&
-      ![m.moduleKey, `${m.moduleKey}.v1`].includes(String(found.rows[0].contract.moduleKey))
-    )
-      throw new ModuleContractError('object type collision');
-    if (!found.rowCount) {
+    const typeIdentity = `${r.objectType}/${r.objectTypeVersion}`;
+    if (missingTypes.has(typeIdentity) && !insertedTypes.has(typeIdentity)) {
       await client.query(
         'INSERT INTO core.object_types(type_key,display_name) VALUES($1,$2) ON CONFLICT DO NOTHING',
         [r.objectType, r.key],
@@ -149,6 +160,7 @@ export async function publishBundle(client: pg.Client, bundle: ModuleBundle): Pr
           { moduleKey: m.moduleKey, fields: r.fields, storage: 'tenant_domain' },
         ],
       );
+      insertedTypes.add(typeIdentity);
     }
   }
   if (m.settings)
