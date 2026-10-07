@@ -266,7 +266,7 @@ export async function startQueryWaitStack(options: {
         : {}),
       auth: createIntegrationTestAuthPorts(pool),
       port: pilot ? 0 : options.adminPort,
-      artifacts,
+      ...(artifacts ? { artifacts } : {}),
       telemetry,
       readiness: async () => {
         const client = await inspect.connect();
@@ -315,7 +315,12 @@ export async function startQueryWaitStack(options: {
         await composeQuery(`CREATE DATABASE "${database}"`, { paths, env });
         isolatedDatabaseCreated = true;
       }
-      const bootstrapValues = readComposeEnv(paths);
+      const bootstrapValues: Record<string, string> = {};
+      for (const [key, value] of Object.entries(readComposeEnv(paths))) {
+        if (typeof value !== 'string')
+          throw new Error('Invalid fixture bootstrap environment value');
+        bootstrapValues[key] = value;
+      }
       const bootstrap = async (sql: string) => {
         if (options.isolatedDatabase === undefined) return composeQuery(sql, { paths, env });
         const client = new pg.Client({
@@ -458,6 +463,9 @@ export async function startQueryWaitStack(options: {
         scannerGrants.release();
       }
     }
+    const { tenantA, tenantB, ada, bev } = ids;
+    if (!tenantA || !tenantB || !ada || !bev)
+      throw new Error('Query-wait fixture is missing seeded tenant or principal identities');
     return {
       apiConnection: {
         host: '127.0.0.1',
@@ -472,12 +480,11 @@ export async function startQueryWaitStack(options: {
       post,
       get,
       putContent,
-      ada: (key) => tenantHeaders('https://idp.example', 'ada', ids.tenantA, key),
-      bev: (key) => tenantHeaders('https://idp.example', 'bev', ids.tenantB, key),
-      approver: (key) => tenantHeaders('https://idp.example', 'a2-approver', ids.tenantA, key),
-      scanner: (key) => tenantHeaders('https://idp.example', 'a2-scanner', ids.tenantA, key),
-      mailboxAdmin: (key) =>
-        tenantHeaders('https://idp.example', 'a2-mailbox-admin', ids.tenantA, key),
+      ada: (key) => tenantHeaders('https://idp.example', 'ada', tenantA, key),
+      bev: (key) => tenantHeaders('https://idp.example', 'bev', tenantB, key),
+      approver: (key) => tenantHeaders('https://idp.example', 'a2-approver', tenantA, key),
+      scanner: (key) => tenantHeaders('https://idp.example', 'a2-scanner', tenantA, key),
+      mailboxAdmin: (key) => tenantHeaders('https://idp.example', 'a2-mailbox-admin', tenantA, key),
       worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
       workerAttempt: (attemptToken, key, subject) =>
         attemptWorkerHeaders(String(attemptToken), key, subject),
@@ -498,7 +505,7 @@ export async function startQueryWaitStack(options: {
           owner.release();
         }
         if (!tenantId) throw new Error(`fixture dispatch ${dispatchId} is absent`);
-        const principalId = tenantId === ids.tenantA ? ids.ada : ids.bev;
+        const principalId = tenantId === tenantA ? ada : bev;
         await withQueueTransaction(
           queuePool,
           {

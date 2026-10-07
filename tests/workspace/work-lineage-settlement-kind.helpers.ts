@@ -18,8 +18,22 @@ export async function startWorkLineageStack(options: {
   adminPort: number;
 }): Promise<WorkLineageStack> {
   const stack = await startActionArtifactStack(options);
-  await seedWorkerSettlementArtifacts(stack.ownerQuery, stack.ids.tenantA);
-  return stack;
+  try {
+    const tenantId = stack.ids.tenantA;
+    if (!tenantId) throw new Error('Work-lineage fixture is missing its seeded tenant identity');
+    await seedWorkerSettlementArtifacts(stack.ownerQuery, tenantId);
+    return stack;
+  } catch (error) {
+    try {
+      await stack.stop();
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        'Work-lineage fixture setup and cleanup failed',
+      );
+    }
+    throw error;
+  }
 }
 
 export async function countTable(
