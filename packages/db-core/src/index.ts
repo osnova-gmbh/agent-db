@@ -39,6 +39,7 @@ export {
   CORE_MIGRATION_LOCK_KEYS,
   LEDGER_TABLE,
   acquireCoreMigrationLock,
+  waitForAdvisoryLock,
   runCoreMigrations,
   type LockSession,
   type RunCoreMigrationsOptions,

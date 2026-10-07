@@ -15,12 +15,25 @@ const safeCodes = new Set([
   'policy_denied',
   'invalid_transition',
   'tenant_selection_required',
+  'deployment_busy',
 ]);
+let lockTimeoutMs = 5_000;
 try {
-  if (process.argv.length !== 4 || process.argv[2] !== '--operation')
+  if (
+    (process.argv.length !== 4 && process.argv.length !== 6) ||
+    process.argv[2] !== '--operation' ||
+    (process.argv.length === 6 && process.argv[4] !== '--lock-timeout-ms')
+  )
     throw new Error('validation_failed');
   const operation = process.argv[3];
   if (!['initializeApplication', 'plan', 'apply', 'inspect'].includes(operation))
+    throw new Error('validation_failed');
+  lockTimeoutMs = process.argv.length === 6 ? Number(process.argv[5]) : 5_000;
+  if (
+    (process.argv.length === 6 && !/^[1-9][0-9]*$/.test(process.argv[5])) ||
+    !Number.isSafeInteger(lockTimeoutMs) ||
+    lockTimeoutMs > 60_000
+  )
     throw new Error('validation_failed');
   const connectionString = process.env.AGENTDB_DEPLOYMENT_DATABASE_URL;
   if (!connectionString) throw new Error('authentication_required');
@@ -51,14 +64,15 @@ try {
   )
     throw new Error('validation_failed');
   const config = { connectionString };
+  const lockOptions = { timeoutMs: lockTimeoutMs };
   const result =
     operation === 'initializeApplication'
-      ? await initializeApplication(config, input)
+      ? await initializeApplication(config, input, lockOptions)
       : operation === 'plan'
-        ? await planModule(config, input, approvals)
+        ? await planModule(config, input, approvals, lockOptions)
         : operation === 'apply'
-          ? await applyModule(config, input, approvals)
-          : await inspectModules(config, input);
+          ? await applyModule(config, input, approvals, lockOptions)
+          : await inspectModules(config, input, lockOptions);
   process.stdout.write(`${JSON.stringify(result)}\n`);
 } catch (error) {
   const code = safeCodes.has(error?.message)
@@ -67,7 +81,7 @@ try {
       ? 'authentication_required'
       : 'installation_failed';
   process.stdout.write(
-    `${JSON.stringify({ error: { code, message: code, retryable: code === 'version_conflict' } })}\n`,
+    `${JSON.stringify({ error: { code, message: code, retryable: code === 'version_conflict' || code === 'deployment_busy', ...(code === 'deployment_busy' ? { lockTimeoutMs } : {}) } })}\n`,
   );
   process.exitCode = 1;
 }
