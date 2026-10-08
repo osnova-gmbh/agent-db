@@ -1,4 +1,5 @@
 import { parseInputAttachments, type InputAttachment } from './binary-artifacts.js';
+import { parseModelSpendCap, type ModelSpendCap } from './model-spend.js';
 import type { AgentDbId } from './ids.js';
 import { createHash } from 'node:crypto';
 import { assertExactKeys, requireUuid } from './event-parse-primitives.js';
@@ -17,6 +18,7 @@ export interface AcceptQueryRequest {
   taskId?: AgentDbId;
   input: { text?: string; sha256?: string };
   inputAttachments?: InputAttachment[];
+  modelSpend?: ModelSpendCap;
 }
 
 export interface CancelRunRequest {
@@ -69,6 +71,7 @@ const ACCEPT_QUERY_KEYS = [
   'taskId',
   'input',
   'inputAttachments',
+  'modelSpend',
 ] as const;
 
 function parseQueryInputBody(value: unknown): { text?: string; sha256?: string } {
@@ -107,6 +110,9 @@ export function parseAcceptQueryRequest(value: unknown): AcceptQueryRequest {
   };
   if ('inputAttachments' in record)
     request.inputAttachments = parseInputAttachments(record['inputAttachments']);
+  if ('modelSpend' in record) {
+    request.modelSpend = parseModelSpendCap(record['modelSpend']);
+  }
   const installationId = optionalString(record, 'installationId');
   const caseId = optionalString(record, 'caseId');
   const taskId = optionalString(record, 'taskId');

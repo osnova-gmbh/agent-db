@@ -147,6 +147,7 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
         release: { $ref: '#/components/schemas/ClaimReleaseCompatibility' },
         processing: { $ref: '#/components/schemas/ProcessingClaim' },
         runId: AGENTDB_ID,
+        modelSpend: { $ref: '#/components/schemas/ClaimModelSpend' },
       },
       [
         'contractVersion',
@@ -179,6 +180,10 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
       ifThen(
         { properties: { parentShape: { const: 'task' } }, required: ['parentShape'] },
         { type: 'object', not: { required: ['runId'] } },
+      ),
+      ifThen(
+        { properties: { parentShape: { const: 'task' } }, required: ['parentShape'] },
+        { type: 'object', not: { required: ['modelSpend'] } },
       ),
     ],
   },

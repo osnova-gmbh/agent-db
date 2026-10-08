@@ -17707,6 +17707,581 @@
           }
         }
       ]
+    },
+    "/v1/worker/executions/{executionId}/model-spend/reservations": {
+      "post": {
+        "operationId": "reserveModelSpend",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "ModelSpendReservationResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSpendReservationResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveModelSpendRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle": {
+      "post": {
+        "operationId": "settleModelSpend",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ModelSpendSettlementResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSpendSettlementResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleModelSpendRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        },
+        {
+          "name": "callId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain": {
+      "post": {
+        "operationId": "markModelSpendUncertain",
+        "tags": [
+          "attempt"
+        ],
+        "security": [
+          {
+            "attemptAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ModelSpendUncertaintyResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSpendUncertaintyResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-AgentDb-Worker-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkModelSpendUncertainRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "executionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        },
+        {
+          "name": "callId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
+    "/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile": {
+      "post": {
+        "operationId": "reconcileModelSpend",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ModelSpendReconciliationResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSpendReconciliationResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "callId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileModelSpendRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "runId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        },
+        {
+          "name": "callId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -17891,6 +18466,24 @@
               "$ref": "#/components/schemas/InputAttachment"
             },
             "maxItems": 32
+          },
+          "modelSpend": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "maxCost": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$"
+              }
+            },
+            "required": [
+              "currency",
+              "maxCost"
+            ]
           }
         },
         "required": [
@@ -20386,6 +20979,80 @@
           "delivery"
         ]
       },
+      "ClaimModelSpend": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "settingsVersionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "settingsSha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "priceVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$"
+          },
+          "cap": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "spent": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "available": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,12})?$"
+          }
+        },
+        "required": [
+          "runId",
+          "installationId",
+          "settingsVersionId",
+          "settingsSha256",
+          "priceVersion",
+          "currency",
+          "cap",
+          "spent",
+          "outstanding",
+          "available"
+        ]
+      },
       "ClaimReleaseCompatibility": {
         "type": "object",
         "additionalProperties": false,
@@ -20527,6 +21194,9 @@
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
+          },
+          "modelSpend": {
+            "$ref": "#/components/schemas/ClaimModelSpend"
           }
         },
         "required": [
@@ -20586,6 +21256,26 @@
               "not": {
                 "required": [
                   "runId"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "parentShape": {
+                  "const": "task"
+                }
+              },
+              "required": [
+                "parentShape"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "modelSpend"
                 ]
               }
             }
@@ -23812,6 +24502,27 @@
           "checkpointKey"
         ]
       },
+      "MarkModelSpendUncertainRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reasonSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "generation",
+          "reasonSha256"
+        ]
+      },
       "MembershipResource": {
         "type": "object",
         "additionalProperties": true,
@@ -23847,6 +24558,174 @@
           "principalId",
           "role",
           "version"
+        ]
+      },
+      "ModelSpendBalanceResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "priceVersion": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "cap": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "spent": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "available": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]{1,12})?$"
+          },
+          "settingsVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "runId",
+          "currency",
+          "priceVersion",
+          "cap",
+          "spent",
+          "outstanding",
+          "available",
+          "settingsVersionId"
+        ]
+      },
+      "ModelSpendReconciliationResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "callId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "charged",
+              "not_charged"
+            ]
+          },
+          "actualCost": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ModelSpendBalanceResource"
+          }
+        },
+        "required": [
+          "callId",
+          "outcome",
+          "actualCost",
+          "balance"
+        ]
+      },
+      "ModelSpendReservationResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "callId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "reservedCost": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "priceVersion": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ModelSpendBalanceResource"
+          }
+        },
+        "required": [
+          "callId",
+          "reservedCost",
+          "currency",
+          "priceVersion",
+          "balance"
+        ]
+      },
+      "ModelSpendSettlementResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "callId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "actualCost": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ModelSpendBalanceResource"
+          }
+        },
+        "required": [
+          "callId",
+          "actualCost",
+          "balance"
+        ]
+      },
+      "ModelSpendUncertaintyResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "callId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "uncertain"
+            ]
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ModelSpendBalanceResource"
+          }
+        },
+        "required": [
+          "callId",
+          "state",
+          "balance"
         ]
       },
       "ModuleCatalog": {
@@ -25665,6 +26544,68 @@
           "dispatchFrozen"
         ]
       },
+      "ReconcileModelSpendRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "generation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "expectedReasonSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "charged",
+              "not_charged"
+            ]
+          },
+          "actualInputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "actualOutputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "evidenceArtifactId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "evidenceSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "attemptId",
+          "generation",
+          "expectedReasonSha256",
+          "outcome",
+          "actualInputTokens",
+          "actualOutputTokens",
+          "evidenceArtifactId",
+          "evidenceSha256"
+        ]
+      },
       "RecordProcessingEventRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -26327,6 +27268,66 @@
           "reasonCode"
         ]
       },
+      "ReserveModelSpendRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "callId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
+          },
+          "requestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "modelKey": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$"
+          },
+          "priceVersion": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "maxInputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": [
+          "generation",
+          "callId",
+          "requestId",
+          "requestSha256",
+          "modelKey",
+          "priceVersion",
+          "currency",
+          "maxInputTokens",
+          "maxOutputTokens"
+        ]
+      },
       "ResolutionCandidateResource": {
         "type": "object",
         "additionalProperties": true,
@@ -26948,6 +27949,39 @@
           "kind",
           "phase",
           "replayed"
+        ]
+      },
+      "SettleModelSpendRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "actualInputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "actualOutputTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "evidenceSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "generation",
+          "actualInputTokens",
+          "actualOutputTokens",
+          "evidenceSha256"
         ]
       },
       "SettleProcessingAttemptRequest": {

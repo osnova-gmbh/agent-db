@@ -22,6 +22,7 @@ import { GOVERNANCE_SCHEMAS } from './governance-schemas.js';
 import { MODULE_SCHEMAS } from './module-schemas.js';
 import { INTAKE_SCHEMAS } from './intake-schemas.js';
 import { MAILBOX_QUEUE_SCHEMAS } from './mailbox-queue-schemas.js';
+import { MODEL_SPEND_SCHEMAS } from './model-spend-schemas.js';
 import { HUMAN_DECISION_SCHEMAS } from './human-decision-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
@@ -42,6 +43,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   RUNTIME_AUDIT_SCHEMAS,
   GOVERNANCE_SCHEMAS,
   MAILBOX_QUEUE_SCHEMAS,
+  MODEL_SPEND_SCHEMAS,
   HUMAN_DECISION_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,

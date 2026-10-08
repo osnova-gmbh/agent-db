@@ -1283,5 +1283,41 @@
     "auth": "client",
     "request": "ModuleSettingsRequest",
     "response": "ModuleResult"
+  },
+  {
+    "operationId": "reserveModelSpend",
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/model-spend/reservations",
+    "status": 201,
+    "auth": "attempt",
+    "request": "ReserveModelSpendRequest",
+    "response": "ModelSpendReservationResource"
+  },
+  {
+    "operationId": "settleModelSpend",
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle",
+    "status": 200,
+    "auth": "attempt",
+    "request": "SettleModelSpendRequest",
+    "response": "ModelSpendSettlementResource"
+  },
+  {
+    "operationId": "markModelSpendUncertain",
+    "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain",
+    "status": 200,
+    "auth": "attempt",
+    "request": "MarkModelSpendUncertainRequest",
+    "response": "ModelSpendUncertaintyResource"
+  },
+  {
+    "operationId": "reconcileModelSpend",
+    "method": "POST",
+    "path": "/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile",
+    "status": 200,
+    "auth": "client",
+    "request": "ReconcileModelSpendRequest",
+    "response": "ModelSpendReconciliationResource"
   }
 ]
