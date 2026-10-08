@@ -8,6 +8,32 @@ const CURRENCY = { type: 'string', pattern: '^[A-Z]{3}$' } as const;
 const PRICE = { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,127}$' } as const;
 
 export const MODEL_SPEND_SCHEMAS: ContractSchemaRegistry = {
+  ClaimModelSpend: responseObject(
+    {
+      runId: AGENTDB_ID,
+      installationId: AGENTDB_ID,
+      settingsVersionId: { type: ['string', 'null'], format: 'uuid' },
+      settingsSha256: { type: ['string', 'null'], pattern: '^[0-9a-f]{64}$' },
+      priceVersion: { type: ['string', 'null'], pattern: '^[a-z0-9][a-z0-9._-]{0,127}$' },
+      currency: { type: ['string', 'null'], pattern: '^[A-Z]{3}$' },
+      cap: MONEY,
+      spent: MONEY,
+      outstanding: MONEY,
+      available: { type: 'string', pattern: '^-?[0-9]+(\\.[0-9]{1,12})?$' },
+    },
+    [
+      'runId',
+      'installationId',
+      'settingsVersionId',
+      'settingsSha256',
+      'priceVersion',
+      'currency',
+      'cap',
+      'spent',
+      'outstanding',
+      'available',
+    ],
+  ),
   ReserveModelSpendRequest: strictRequest(
     {
       generation: GENERATION,

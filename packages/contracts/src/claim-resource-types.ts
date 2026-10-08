@@ -184,6 +184,20 @@ export interface ClaimEffectiveCapability {
   scope: { moduleKey?: never } | { moduleKey: string };
 }
 
+/** Immutable run admission authority plus the ledger state observed at claim time. */
+export interface ClaimModelSpend {
+  runId: AgentDbId;
+  installationId: AgentDbId;
+  settingsVersionId: AgentDbId | null;
+  settingsSha256: string | null;
+  priceVersion: string | null;
+  currency: string | null;
+  cap: string;
+  spent: string;
+  outstanding: string;
+  available: string;
+}
+
 export interface ClaimResource {
   contractVersion: typeof CLAIM_RESOURCE_CONTRACT_VERSION;
   tenantId: AgentDbId;
@@ -215,4 +229,5 @@ export interface ClaimResource {
   resume?: ClaimResumeState;
   release: ClaimReleaseCompatibility;
   runId?: AgentDbId;
+  modelSpend?: ClaimModelSpend;
 }

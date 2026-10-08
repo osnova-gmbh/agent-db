@@ -89,6 +89,21 @@ describe('per-run model spend admission', () => {
       settings_version_id: null,
       price_version: null,
     });
+    const noPolicyClaim = (
+      await claimAndParse(stack, String(absent.query.body['dispatchId']), key())
+    ).resource;
+    expect(noPolicyClaim.modelSpend).toMatchObject({
+      runId: absent.query.body['runId'],
+      installationId: stack.ids.installationA,
+      settingsVersionId: null,
+      settingsSha256: null,
+      priceVersion: null,
+      currency: null,
+      cap: '0.000000000000',
+      spent: '0.000000000000',
+      outstanding: '0.000000000000',
+      available: '0.000000000000',
+    });
 
     await stack.ownerQuery(
       `INSERT INTO core.model_price_versions(price_version,currency,rates,content_sha256,reviewed_by)
@@ -123,16 +138,59 @@ describe('per-run model spend admission', () => {
       price_version: version,
     });
     expect(pinned.rows[0]?.['settings_version_id']).toBe(policy.body['settingsVersionId']);
+    const pinnedClaim = (
+      await claimAndParse(stack, String(lowered.query.body['dispatchId']), key())
+    ).resource;
+    expect(pinnedClaim.modelSpend).toMatchObject({
+      runId: lowered.query.body['runId'],
+      installationId: stack.ids.installationA,
+      settingsVersionId: policy.body['settingsVersionId'],
+      settingsSha256: policy.body['contentSha256'],
+      priceVersion: version,
+      currency: 'USD',
+      cap: '3.250000000000',
+      spent: '0.000000000000',
+      outstanding: '0.000000000000',
+      available: '3.250000000000',
+    });
 
     const raised = await accept({ modelSpend: { currency: 'USD', maxCost: '10.000000000002' } });
     expect(raised.query.status).not.toBe(202);
     const mismatch = await accept({ modelSpend: { currency: 'EUR', maxCost: '1' } });
     expect(mismatch.query.status).not.toBe(202);
     const original = await stack.ownerQuery(
-      'SELECT cap::text FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
+      'SELECT cap::text, settings_version_id FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
       [stack.ids.tenantA, lowered.query.body['runId']],
     );
     expect(original.rows[0]?.['cap']).toBe('3.250000000000');
+    const revisedPolicy = await stack.post(
+      '/v1/agent-settings',
+      {
+        installationId: stack.ids.installationA,
+        settingsKey: 'model-spend',
+        schemaKey: 'model.spend.v1',
+        expectedVersion: 1,
+        values: { currency: 'USD', priceVersion: version, maxRunCost: '20' },
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(revisedPolicy.status, JSON.stringify(revisedPolicy.body)).toBe(200);
+    const admittedAfterRevision = await accept();
+    expect(admittedAfterRevision.query.status, JSON.stringify(admittedAfterRevision.query.body)).toBe(202);
+    const caps = await stack.ownerQuery(
+      `SELECT run_id, cap::text, settings_version_id FROM core.run_model_spend
+       WHERE tenant_id=$1::uuid AND run_id IN ($2::uuid,$3::uuid)`,
+      [stack.ids.tenantA, lowered.query.body['runId'], admittedAfterRevision.query.body['runId']],
+    );
+    const byRun = new Map(caps.rows.map((row) => [row['run_id'], row]));
+    expect(byRun.get(lowered.query.body['runId'])).toMatchObject({
+      cap: '3.250000000000',
+      settings_version_id: policy.body['settingsVersionId'],
+    });
+    expect(byRun.get(admittedAfterRevision.query.body['runId'])).toMatchObject({
+      cap: '20.000000000000',
+      settings_version_id: revisedPolicy.body['settingsVersionId'],
+    });
   }, 180000);
 
   it('keeps reviewed prices and run snapshots immutable and rejects unsupported policy rates', async () => {

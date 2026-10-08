@@ -1,6 +1,6 @@
 # D12 AgentDb model spend contract for Runtime R10
 
-Status: migration 000190, admission/reservation SQL, and worker/reconciliation HTTP routes are implemented in this branch. Claim projection, release metadata, and canonical clients follow after D10 migration 000188 and D11 migration 000189 land. Do not treat this provisional branch as a released wire surface.
+Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. D10/D11 integration, release metadata, and canonical clients remain. Do not treat this provisional branch as a released wire surface.
 
 ## Admission and reviewed price authority
 
@@ -13,16 +13,16 @@ Status: migration 000190, admission/reservation SQL, and worker/reconciliation H
 
 The worker HTTP operations use an attempt token and the current execution fence:
 
-| Action | Path | Body |
-| --- | --- | --- |
-| Reserve | `POST /v1/worker/executions/{executionId}/model-spend/reservations` | `generation`, stable `callId` and `requestId`, `requestSha256`, `modelKey`, pinned `priceVersion` and `currency`, conservative integer `maxInputTokens` and `maxOutputTokens` |
-| Settle | `POST /v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle` | `generation`, integer `actualInputTokens` and `actualOutputTokens`, `evidenceSha256` |
-| Mark uncertain | `POST /v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain` | `generation`, `reasonSha256` |
-| Reconcile | `POST /v1/runs/{runId}/model-spend/reservations/{callId}/reconcile` | exact old `attemptId`, `generation`, `expectedReasonSha256`, `outcome`, actual token counts, finalized `evidenceArtifactId` and `evidenceSha256` |
+| Action         | Path                                                                                   | Body                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reserve        | `POST /v1/worker/executions/{executionId}/model-spend/reservations`                    | `generation`, stable `callId` and `requestId`, `requestSha256`, `modelKey`, pinned `priceVersion` and `currency`, conservative integer `maxInputTokens` and `maxOutputTokens` |
+| Settle         | `POST /v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle`    | `generation`, integer `actualInputTokens` and `actualOutputTokens`, `evidenceSha256`                                                                                          |
+| Mark uncertain | `POST /v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain` | `generation`, `reasonSha256`                                                                                                                                                  |
+| Reconcile      | `POST /v1/runs/{runId}/model-spend/reservations/{callId}/reconcile`                    | exact old `attemptId`, `generation`, `expectedReasonSha256`, `outcome`, actual token counts, finalized `evidenceArtifactId` and `evidenceSha256`                              |
 
 Reservation cost is computed by AgentDb from reviewed decimal rates and integer maximum tokens, rounded **up** to 12 fractional places. Under a lock on the immutable run budget row, AgentDb adds the new bound to all unresolved reservations and settled actual cost. The total cannot exceed the admission cap. Identical stable call commitments and settlements replay; changed commitments or evidence conflict. A timeout leaves the bound held even if the worker cannot report an uncertainty marker. A marked uncertain call cannot be directly settled. Explicit tenant-admin reconciliation requires the exact old attempt and reason fence, a finalized tenant artifact, and the old attempt no longer active. Unknown usage never releases its bound.
 
-The cost ledger is one row per run and spans steps, attempts, fallback models, and D10 resume successors retaining that run ID. Once D10/D11 wire integration lands, the claim will expose the pinned cap, currency, price version, settings version, spent amount, outstanding amount, and available amount as decimal strings. A successor claim must preserve the same budget identity and cannot replace its policy revision.
+The cost ledger is one row per run and spans steps, attempts, fallback models, and D10 resume successors retaining that run ID. Current run claims expose the pinned installation, settings version/hash, cap, currency, price version, spent amount, outstanding amount, and available amount as decimal strings. A successor claim must preserve the same budget identity and cannot replace its policy revision; the focused D10 resume proof remains to be run after dependency integration.
 
 ## Existing SDK float bridge
 

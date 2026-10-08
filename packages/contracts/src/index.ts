@@ -255,6 +255,7 @@ export {
   type ClaimEffectiveCapability,
   type ClaimExactCommitment,
   type ClaimImmutableRoute,
+  type ClaimModelSpend,
   type ClaimInputCommitment,
   type ClaimParentShape,
   type ClaimReleaseCompatibility,

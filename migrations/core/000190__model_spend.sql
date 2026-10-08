@@ -286,6 +286,41 @@ END $$;
 ALTER FUNCTION core.model_spend_balance(uuid,uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.model_spend_balance(uuid,uuid) FROM PUBLIC,agentdb_api,agentdb_coordinator;
 
+-- Claims expose the same immutable admission authority and live ledger across
+-- attempts. The wrapper preserves earlier parent/resume guards and claim fields.
+ALTER FUNCTION core.claim_assemble_resource(
+  uuid,core.work_items,core.queue_dispatches,uuid,integer,text,timestamptz
+) RENAME TO claim_assemble_before_model_spend;
+REVOKE ALL ON FUNCTION core.claim_assemble_before_model_spend(
+  uuid,core.work_items,core.queue_dispatches,uuid,integer,text,timestamptz
+) FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api;
+CREATE FUNCTION core.claim_assemble_resource(
+  p_tenant uuid,p_work core.work_items,p_dispatch core.queue_dispatches,
+  p_attempt_id uuid,p_generation integer,p_token_hex text,p_lease timestamptz
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE claim jsonb; budget core.run_model_spend;
+BEGIN
+  claim := core.claim_assemble_before_model_spend(
+    p_tenant,p_work,p_dispatch,p_attempt_id,p_generation,p_token_hex,p_lease
+  );
+  IF p_work.run_id IS NULL THEN RETURN claim; END IF;
+  SELECT * INTO budget FROM core.run_model_spend
+    WHERE tenant_id=p_tenant AND run_id=p_work.run_id FOR SHARE;
+  IF budget.run_id IS NULL THEN PERFORM core.fail_closed('not_found','run model spend'); END IF;
+  RETURN claim || jsonb_build_object('modelSpend',
+    core.model_spend_balance(p_tenant,p_work.run_id) || jsonb_build_object(
+      'installationId',budget.installation_id,
+      'settingsSha256',CASE WHEN budget.settings_sha256 IS NULL THEN NULL
+        ELSE encode(budget.settings_sha256,'hex') END
+    ));
+END $$;
+ALTER FUNCTION core.claim_assemble_resource(
+  uuid,core.work_items,core.queue_dispatches,uuid,integer,text,timestamptz
+) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.claim_assemble_resource(
+  uuid,core.work_items,core.queue_dispatches,uuid,integer,text,timestamptz
+) FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api;
+
 CREATE FUNCTION core.cmd_reserve_model_spend(p jsonb, p_token text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE execution core.executions; budget core.run_model_spend; intent core.model_call_intents;
