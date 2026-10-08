@@ -31,6 +31,7 @@ import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchGovernanceHttp } from './routes-governance.js';
 import { dispatchModuleHttp } from './module-routes.js';
 import { dispatchQueueHttp } from './routes-queue.js';
+import { dispatchModelSpendHttp } from './routes-model-spend.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -275,6 +276,8 @@ export async function dispatchHttp(
   const specialization = await dispatchSpecializationHttp(method, path, body, command, query);
   const governance = await dispatchGovernanceHttp(method, path, body, command, query);
   if (governance !== undefined) return governance;
+  const modelSpend = dispatchModelSpendHttp(method, path, body, identity, command);
+  if (modelSpend !== undefined) return modelSpend;
   if (specialization !== undefined) return specialization;
   const stageEvents = await dispatchProcessingEventsHttp(method, path, body, command);
   if (stageEvents !== undefined) return stageEvents;

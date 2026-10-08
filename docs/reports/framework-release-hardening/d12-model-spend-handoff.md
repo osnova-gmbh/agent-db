@@ -1,6 +1,6 @@
 # D12 AgentDb model spend contract for Runtime R10
 
-Status: migration 000190 and the admission/reservation SQL are implemented in this branch. The worker HTTP routes, claim projection, release metadata, and canonical clients follow after D10 migration 000188 and D11 migration 000189 land. Do not treat this provisional branch as a released wire surface.
+Status: migration 000190, admission/reservation SQL, and worker/reconciliation HTTP routes are implemented in this branch. Claim projection, release metadata, and canonical clients follow after D10 migration 000188 and D11 migration 000189 land. Do not treat this provisional branch as a released wire surface.
 
 ## Admission and reviewed price authority
 
@@ -11,9 +11,9 @@ Status: migration 000190 and the admission/reservation SQL are implemented in th
 
 ## Worker call commitments
 
-The planned worker HTTP operations use an attempt token and the current execution fence:
+The worker HTTP operations use an attempt token and the current execution fence:
 
-| Action | Proposed path | Body |
+| Action | Path | Body |
 | --- | --- | --- |
 | Reserve | `POST /v1/worker/executions/{executionId}/model-spend/reservations` | `generation`, stable `callId` and `requestId`, `requestSha256`, `modelKey`, pinned `priceVersion` and `currency`, conservative integer `maxInputTokens` and `maxOutputTokens` |
 | Settle | `POST /v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle` | `generation`, integer `actualInputTokens` and `actualOutputTokens`, `evidenceSha256` |

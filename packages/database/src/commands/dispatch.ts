@@ -15,6 +15,7 @@ import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './sp
 import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchM5Command } from './dispatch-m5.js';
+import { dispatchModelSpendCommand } from './model-spend.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
 import { listDeadLetterWork, listQueueItems, redriveDeadWork } from './queue.js';
@@ -199,6 +200,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
+            dispatchModelSpendCommand(client, command.name, input) ??
             dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
