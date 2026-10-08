@@ -719,6 +719,13 @@ BEGIN
   SELECT * INTO v_request FROM core.human_decision_requests
    WHERE tenant_id=core.current_tenant_id() AND request_id=p_request_id;
   IF v_request.request_id IS NULL THEN PERFORM core.fail_closed('not_found','human decision'); END IF;
+  -- Match decide/wake's work-then-request lock order. Authorization must use
+  -- the locked state, or a concurrent approval could follow an admin check.
+  PERFORM 1 FROM core.work_items WHERE tenant_id=v_request.tenant_id
+    AND work_item_id=v_request.work_item_id FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN PERFORM core.fail_closed('not_found','human decision work'); END IF;
+  SELECT * INTO v_request FROM core.human_decision_requests
+   WHERE tenant_id=core.current_tenant_id() AND request_id=p_request_id FOR UPDATE;
   IF NOT (
     (core.current_principal_id() = v_request.authorized_decider_id
       AND core.human_decider_authorized(v_request.tenant_id,core.current_principal_id()))
@@ -733,6 +740,8 @@ BEGIN
     PERFORM core.fail_closed('permission_denied','human decider');
   END IF;
   RETURN core.wake_human_decision(p_request_id);
+EXCEPTION WHEN lock_not_available THEN
+  PERFORM core.fail_closed('version_conflict','human decision changing');
 END $$;
 ALTER FUNCTION core.cmd_wake_human_decision(uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.cmd_wake_human_decision(uuid) FROM PUBLIC;

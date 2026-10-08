@@ -783,6 +783,49 @@ describe('human decision continuation', () => {
     expect([401, 409]).toContain(latePark.status);
   }, 120_000);
 
+  it('does not let an admin continue a decision already approved before expiry', async () => {
+    const expiryAt = new Date(Date.now() + 60_000).toISOString();
+    const work = await claimedDecision('hd-approved-expiry', expiryAt, {
+      deciderId: stack.ids.approver,
+    });
+    const approved = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve' },
+      stack.approver('hd-approved-expiry-decide'),
+    );
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body['state']).toBe('approved');
+    await stack.ownerQuery('SELECT core.set_test_clock($1::timestamptz)', [
+      new Date(Date.parse(expiryAt) + 1_000).toISOString(),
+    ]);
+    try {
+      const admin = await stack.post(
+        `/v1/human-decisions/${work.requestId}/wake`,
+        {},
+        stack.mailboxAdmin('hd-approved-expiry-admin'),
+      );
+      expect(admin.status).toBe(403);
+      expect(await readDecisionState(work.requestId)).toMatchObject({
+        state: 'approved',
+        wait_lifecycle: 'pending',
+        attention_lifecycle: 'open',
+        successors: 0,
+      });
+      const parked = await stack.post(
+        `/v1/worker/attempts/${work.attemptId}/park`,
+        { generation: work.generation, checkpointId: work.checkpointId },
+        stack.workerAttempt(work.token, 'hd-approved-expiry-park'),
+      );
+      expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+      expect(parked.body['humanDecision']).toMatchObject({
+        requestId: work.requestId,
+        state: 'continued',
+      });
+    } finally {
+      await stack.ownerQuery('SELECT core.set_test_clock(NULL::timestamptz)');
+    }
+  }, 120_000);
+
   it('does not revive a cancelled parent and expires a parked request', async () => {
     const cancelled = await claimedDecision(
       'hd-cancel',
