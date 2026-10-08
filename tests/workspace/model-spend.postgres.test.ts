@@ -127,6 +127,42 @@ describe('per-run model spend admission', () => {
     );
     expect(policy.status, JSON.stringify(policy.body)).toBe(200);
 
+    await stack.ownerQuery(
+      `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
+       VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'agent.settings.write',
+               jsonb_build_object('installationId', $3::text))`,
+      [stack.ids.tenantA, stack.ids.cam, stack.ids.installationA],
+    );
+    const delegatedAuthority = await stack.ownerQuery(
+      `SELECT
+         EXISTS(SELECT 1 FROM core.capability_grants WHERE tenant_id=$1::uuid
+           AND principal_id=$2::uuid AND capability='agent.settings.write'
+           AND scope->>'installationId'=$3::text AND revoked_at IS NULL) AS writer,
+         EXISTS(SELECT 1 FROM core.memberships WHERE tenant_id=$1::uuid
+           AND principal_id=$2::uuid AND role_name='tenant_admin'
+           AND revoked_at IS NULL) AS admin`,
+      [stack.ids.tenantA, stack.ids.cam, stack.ids.installationA],
+    );
+    expect(delegatedAuthority.rows[0]).toMatchObject({ writer: true, admin: false });
+    const delegatedRaise = await stack.post(
+      '/v1/agent-settings',
+      {
+        installationId: stack.ids.installationA,
+        settingsKey: 'model-spend',
+        schemaKey: 'model.spend.v1',
+        expectedVersion: 1,
+        values: { currency: 'USD', priceVersion: version, maxRunCost: '1000000' },
+      },
+      stack.cam(key()),
+    );
+    expect(delegatedRaise.status, JSON.stringify(delegatedRaise.body)).toBe(403);
+    const unchangedPolicy = await stack.ownerQuery(
+      `SELECT version FROM core.agent_settings
+        WHERE tenant_id=$1::uuid AND installation_id=$2::uuid AND settings_key='model-spend'`,
+      [stack.ids.tenantA, stack.ids.installationA],
+    );
+    expect(unchangedPolicy.rows[0]?.['version']).toBe('1');
+
     const lowered = await accept({ modelSpend: { currency: 'USD', maxCost: '3.25' } });
     expect(lowered.query.status, JSON.stringify(lowered.query.body)).toBe(202);
     const pinned = await stack.ownerQuery(
@@ -424,6 +460,18 @@ describe('per-run model spend admission', () => {
     await expect(
       tenantSql('cmd_reconcile_model_spend', {
         ...reconcile,
+        evidenceArtifactId: null,
+      }),
+    ).rejects.toThrow(/validation_failed/);
+    const unresolved = await stack.ownerQuery(
+      `SELECT count(*)::int AS count FROM core.model_call_resolutions
+        WHERE tenant_id=$1::uuid AND run_id=$2::uuid AND call_id=$3::uuid`,
+      [stack.ids.tenantA, reconcile.runId, reconcile.callId],
+    );
+    expect(unresolved.rows[0]?.['count']).toBe(0);
+    await expect(
+      tenantSql('cmd_reconcile_model_spend', {
+        ...reconcile,
         outcome: 'charged',
         actualInputTokens: 600000,
         actualOutputTokens: 600000,
@@ -454,6 +502,15 @@ describe('per-run model spend admission', () => {
       spent: '0.375000000000',
       outstanding: '0.000000000000',
       available: '2.875000000000',
+    });
+    const pinnedEvidence = await stack.ownerQuery(
+      `SELECT source, evidence_artifact_id FROM core.model_call_resolutions
+        WHERE tenant_id=$1::uuid AND run_id=$2::uuid AND call_id=$3::uuid`,
+      [stack.ids.tenantA, reconcile.runId, reconcile.callId],
+    );
+    expect(pinnedEvidence.rows[0]).toMatchObject({
+      source: 'reconciliation',
+      evidence_artifact_id: evidence.artifactId,
     });
     expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved.body);
   }, 180000);
