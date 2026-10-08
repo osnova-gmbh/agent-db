@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 import { acceptQueryWithFinalizedInput, claimAndParse } from './claim-materialization.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
 
 let stack: GovernanceStack;
 const key = () => randomUUID();
@@ -176,7 +177,10 @@ describe('per-run model spend admission', () => {
     );
     expect(revisedPolicy.status, JSON.stringify(revisedPolicy.body)).toBe(200);
     const admittedAfterRevision = await accept();
-    expect(admittedAfterRevision.query.status, JSON.stringify(admittedAfterRevision.query.body)).toBe(202);
+    expect(
+      admittedAfterRevision.query.status,
+      JSON.stringify(admittedAfterRevision.query.body),
+    ).toBe(202);
     const caps = await stack.ownerQuery(
       `SELECT run_id, cap::text, settings_version_id FROM core.run_model_spend
        WHERE tenant_id=$1::uuid AND run_id IN ($2::uuid,$3::uuid)`,
@@ -370,6 +374,38 @@ describe('per-run model spend admission', () => {
       evidenceArtifactId: evidence.artifactId,
       evidenceSha256: evidence.sha256,
     };
+    const tenantBAdmin = await stack.post(
+      '/v1/admin/memberships',
+      { tenantId: stack.ids.tenantB, principalId: stack.ids.bev, role: 'tenant_admin' },
+      platformHeaders(`spend-b-admin-${key()}`),
+    );
+    expect(tenantBAdmin.status, JSON.stringify(tenantBAdmin.body)).toBe(201);
+    const tenantBAuthority = await stack.ownerQuery(
+      `SELECT tenant.lifecycle,
+         EXISTS(SELECT 1 FROM core.memberships membership
+           WHERE membership.tenant_id=tenant.tenant_id
+             AND membership.principal_id=$2::uuid
+             AND membership.role_name='tenant_admin'
+             AND membership.revoked_at IS NULL) AS is_admin
+       FROM core.tenants tenant WHERE tenant.tenant_id=$1::uuid`,
+      [stack.ids.tenantB, stack.ids.bev],
+    );
+    expect(tenantBAuthority.rows[0]).toMatchObject({ lifecycle: 'active', is_admin: true });
+    const wrongTenant = await stack.post(
+      `/v1/runs/${reconcile.runId}/model-spend/reservations/${reconcile.callId}/reconcile`,
+      {
+        attemptId: reconcile.attemptId,
+        generation: reconcile.generation,
+        expectedReasonSha256: reconcile.expectedReasonSha256,
+        outcome: reconcile.outcome,
+        actualInputTokens: reconcile.actualInputTokens,
+        actualOutputTokens: reconcile.actualOutputTokens,
+        evidenceArtifactId: reconcile.evidenceArtifactId,
+        evidenceSha256: reconcile.evidenceSha256,
+      },
+      stack.bev(key()),
+    );
+    expect(wrongTenant.status, JSON.stringify(wrongTenant.body)).toBe(403);
     await expect(tenantSql('cmd_reconcile_model_spend', reconcile)).rejects.toThrow(
       /invalid_transition/,
     );
