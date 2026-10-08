@@ -90,6 +90,8 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000182__module_capability_scope',
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
+      '000185__retained_cohort_eligibility',
+      '000186__retained_cohort_readiness',
       '000187__checkpoint_bound_park',
     ]);
     expect(

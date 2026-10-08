@@ -55,15 +55,18 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     }
   }
 
-  async function seedWorkerPrincipal(workerId: string) {
+  async function seedWorkerPrincipal(workerId: string, tenantId: string) {
     const publisherId = randomUUID();
     const definitionId = randomUUID();
     const versionId = randomUUID();
     const poolId = randomUUID();
+    const installationId = randomUUID();
+    const deploymentId = randomUUID();
+    const agentPrincipalId = randomUUID();
     await ownerQuery(
       `INSERT INTO core.publishers (publisher_id, slug, display_name, status)
-       VALUES ($1::uuid, 'sec-pub', 'Security Publisher', 'active')`,
-      [publisherId],
+       VALUES ($1::uuid, $2, 'Security Publisher', 'active')`,
+      [publisherId, 'sec-pub-' + publisherId.slice(0, 8)],
     );
     await ownerQuery(
       `INSERT INTO core.agent_definitions (definition_id, publisher_id, stable_key, display_name, status)
@@ -92,6 +95,26 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
        VALUES ($1::uuid, $2::uuid, $3::uuid, 'active')`,
       [poolId, randomUUID(), workerId],
     );
+    await ownerQuery(
+      `INSERT INTO core.principals (principal_id, kind, status, display_name)
+       VALUES ($1::uuid, 'agent', 'active', 'sec-agent-principal')`,
+      [agentPrincipalId],
+    );
+    await ownerQuery(
+      `INSERT INTO core.agent_installations (
+         tenant_id, installation_id, definition_id, version_id, agent_principal_id,
+         status, executable_sha256, manifest_sha256
+       ) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,'active',
+         decode(repeat('ab', 32), 'hex'),decode(repeat('cd', 32), 'hex'))`,
+      [tenantId, installationId, definitionId, versionId, agentPrincipalId],
+    );
+    await ownerQuery(
+      `INSERT INTO core.agent_deployments (
+         tenant_id,deployment_id,installation_id,pool_id,definition_id,version_id,status
+       ) VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,'active')`,
+      [tenantId, deploymentId, installationId, poolId, definitionId, versionId],
+    );
+    return poolId;
   }
 
   async function insertTenant(slug: string) {
@@ -111,7 +134,7 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     return tenantId;
   }
 
-  async function seedTaskWorkItem(tenantId: string) {
+  async function seedTaskWorkItem(tenantId: string, poolId?: string) {
     const workspaceId = randomUUID();
     const caseId = randomUUID();
     const taskId = randomUUID();
@@ -147,9 +170,10 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     await ownerQuery(
       `INSERT INTO core.work_items (
          tenant_id, work_item_id, root_work_item_id, parent_shape,
-         case_id, task_id, lifecycle, generation
-       ) VALUES ($1::uuid, $2::uuid, $2::uuid, 'task', $3::uuid, $4::uuid, 'queued', 1)`,
-      [tenantId, workItemId, caseId, taskId],
+         case_id, task_id, pool_id, lifecycle, generation
+       ) VALUES ($1::uuid, $2::uuid, $2::uuid, 'task', $3::uuid, $4::uuid,
+         $5::uuid, 'queued', 1)`,
+      [tenantId, workItemId, caseId, taskId, poolId ?? null],
     );
     return { workspaceId, caseId, taskId, workItemId };
   }
@@ -292,13 +316,8 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     const attemptId = randomUUID();
     const dispatchId = randomUUID();
     const tenantId = await insertTenant('sec-tenant-a');
-    await ownerQuery(
-      `INSERT INTO core.principals (principal_id, kind, status, display_name)
-       VALUES ($1::uuid, 'service', 'active', 'sec-worker')
-       ON CONFLICT DO NOTHING`,
-      [workerId],
-    );
-    const { workItemId } = await seedTaskWorkItem(tenantId);
+    const poolId = await seedWorkerPrincipal(workerId, tenantId);
+    const { workItemId } = await seedTaskWorkItem(tenantId, poolId);
     await ownerQuery(
       `INSERT INTO core.queue_dispatches (
          tenant_id, dispatch_id, work_item_id, queue_name, job_id, generation, lifecycle
@@ -431,8 +450,8 @@ describe('coordinator scheduler security on PostgreSQL 17', () => {
     const workerId = randomUUID();
     const attemptId = randomUUID();
     const dispatchId = randomUUID();
-    await seedWorkerPrincipal(workerId);
-    const { workItemId } = await seedTaskWorkItem(tenantId);
+    const poolId = await seedWorkerPrincipal(workerId, tenantId);
+    const { workItemId } = await seedTaskWorkItem(tenantId, poolId);
     await ownerQuery(
       `UPDATE core.work_items
           SET lifecycle = 'claimed', current_attempt_id = $3::uuid

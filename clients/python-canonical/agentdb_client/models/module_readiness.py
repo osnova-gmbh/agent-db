@@ -17,9 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
+from uuid import UUID
 from agentdb_client.models.module_readiness_failures_inner import ModuleReadinessFailuresInner
 from typing import Optional, Set
 from typing_extensions import Self
@@ -29,10 +30,22 @@ class ModuleReadiness(BaseModel):
     ModuleReadiness
     """ # noqa: E501
     ready: StrictBool
+    installation_id: UUID = Field(alias="installationId")
+    agent_version_id: UUID = Field(alias="agentVersionId")
+    deployment_id: UUID = Field(alias="deploymentId")
+    pool_id: UUID = Field(alias="poolId")
+    cohort_status: StrictStr = Field(alias="cohortStatus")
     database_packages: Annotated[List[Dict[str, Any]], Field(max_length=64)] = Field(alias="databasePackages")
     failures: Annotated[List[ModuleReadinessFailuresInner], Field(max_length=128)]
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["ready", "databasePackages", "failures"]
+    __properties: ClassVar[List[str]] = ["ready", "installationId", "agentVersionId", "deploymentId", "poolId", "cohortStatus", "databasePackages", "failures"]
+
+    @field_validator('cohort_status')
+    def cohort_status_validate_enum(cls, value):
+        """Validates the enum"""
+        if value not in set(['active', 'retained']):
+            raise ValueError("must be one of enum values ('active', 'retained')")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -100,6 +113,11 @@ class ModuleReadiness(BaseModel):
 
         _obj = cls.model_validate({
             "ready": obj.get("ready"),
+            "installationId": obj.get("installationId"),
+            "agentVersionId": obj.get("agentVersionId"),
+            "deploymentId": obj.get("deploymentId"),
+            "poolId": obj.get("poolId"),
+            "cohortStatus": obj.get("cohortStatus"),
             "databasePackages": obj.get("databasePackages"),
             "failures": [ModuleReadinessFailuresInner.from_dict(_item) for _item in obj["failures"]] if obj.get("failures") is not None else None
         })

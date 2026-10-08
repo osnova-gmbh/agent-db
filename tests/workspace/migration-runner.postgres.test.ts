@@ -267,6 +267,8 @@ describe('core migration runner', () => {
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
+        '000185__retained_cohort_eligibility',
+        '000186__retained_cohort_readiness',
         '000187__checkpoint_bound_park',
       ]);
       const before = await composeQuery(
@@ -286,7 +288,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633',
+        'openapi=a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000187__checkpoint_bound_park',

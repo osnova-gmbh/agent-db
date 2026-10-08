@@ -170,6 +170,8 @@ export const RELEASE_MANIFEST = {
       '000182__module_capability_scope',
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
+      '000185__retained_cohort_eligibility',
+      '000186__retained_cohort_readiness',
       '000187__checkpoint_bound_park',
     ],
   },
@@ -178,7 +180,7 @@ export const RELEASE_MANIFEST = {
     schema: '000187__checkpoint_bound_park',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633',
+    openapi: 'a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843',
     sdk: '1/0.1.6',
   },
   api: {
@@ -237,7 +239,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '2e5440cace2ac49ec392d786cc6852286e826e1dbace8906a816569e67d80060',
-    python: '5ace3f4e8f538a81c2590f43a369122f42e28a53c20d630f3cd976d06e5ce92e',
+    typescript: '5b9e5c80ed32e1cf414da91e9611eec8a77c05ddf1499467ab8319f40cedf0ae',
+    python: 'cdd18bc13f7ec7dad61faad4c7cf1df97354a944533e16f9b31b23969517d4a8',
   },
 } as const;
