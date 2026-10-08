@@ -418,6 +418,14 @@ describe('per-run model spend admission', () => {
     await expect(
       tenantSql('cmd_reconcile_model_spend', {
         ...reconcile,
+        outcome: 'charged',
+        actualInputTokens: 600000,
+        actualOutputTokens: 600000,
+      }),
+    ).rejects.toThrow(/validation_failed/);
+    await expect(
+      tenantSql('cmd_reconcile_model_spend', {
+        ...reconcile,
         expectedReasonSha256: 'f'.repeat(64),
       }),
     ).rejects.toThrow(/version_conflict/);

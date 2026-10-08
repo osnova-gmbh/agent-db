@@ -527,6 +527,10 @@ BEGIN
      ((p->>'actualInputTokens')::bigint<>0 OR (p->>'actualOutputTokens')::bigint<>0) THEN
     PERFORM core.fail_closed('validation_failed','no-charge usage');
   END IF;
+  IF (p->>'actualInputTokens')::bigint > intent.max_input_tokens OR
+     (p->>'actualOutputTokens')::bigint > intent.max_output_tokens THEN
+    PERFORM core.fail_closed('validation_failed','model usage exceeds commitment');
+  END IF;
   amount := CASE WHEN p->>'outcome'='not_charged' THEN 0 ELSE
     core.model_spend_cost(intent.price_version,intent.model_key,
       (p->>'actualInputTokens')::bigint,(p->>'actualOutputTokens')::bigint) END;
@@ -577,4 +581,19 @@ REVOKE ALL ON FUNCTION core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,
 GRANT EXECUTE ON FUNCTION core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb,jsonb)
   TO agentdb_api, agentdb_coordinator, agentdb_queue_api;
 
--- The final release/component update is held for the D10/D11 migration sequence.
+UPDATE core.component_versions SET version='000190__model_spend',
+  recorded_at=clock_timestamp() WHERE component='schema';
+UPDATE core.component_versions
+  SET version='12201d114be6e876c6db50e54de71aafe42aa3e7ab540b6a731fde71a49bdf4e',
+      recorded_at=clock_timestamp() WHERE component='openapi';
+UPDATE core.component_versions SET version='1/0.1.9',
+  recorded_at=clock_timestamp() WHERE component='sdk';
+CREATE OR REPLACE FUNCTION core.claim_release_compatibility() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT jsonb_build_object('productVersion','0.1.0','apiVersion','0.1.0',
+  'schemaSurface',(SELECT version FROM core.component_versions WHERE component='schema'),
+  'queueSurface','12.27.0/37','sdkSurface','1/0.1.9',
+  'claimPayloadVersion',2);
+$$;
+ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.claim_release_compatibility() FROM PUBLIC;
