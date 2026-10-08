@@ -1,0 +1,7 @@
+# D13 runtime audit handoff (R14)
+
+AgentDb accepts bounded, attempt-scoped observations at `POST /v1/worker/executions/{executionId}/audit-events`. Runtime must send the active attempt credential, its current generation, a stable `eventKey` for the logical observation, a `kind` (`lifecycle`, `model`, `tool`, or `decision`), an allowed phase for that kind, and an idempotency key. Retry the same request after an ambiguous response. AgentDb returns the original `eventId` with `replayed: true`; changing content under the same execution and event key fails with `idempotency_conflict`.
+
+`details` contains only allowlisted identifiers, hashes, token counts, reason codes, and duration. The command rejects raw prompts, outputs, arbitrary metadata, and oversized values. Runtime may attach one finalized artifact reference (ID, SHA-256, byte length, and media type) when full evidence is needed. The artifact must belong to the execution's run, case, task, or execution context. Streaming tokens are not individual audit writes.
+
+AgentDb checks the current attempt, generation, queue delivery, execution state, tenant, and artifact link before appending an immutable `runtime.audit` event to the tenant and work timelines. The event is an observation: Runtime must still use the authoritative commands for model spend, tools, decisions, settlement, and cancellation. Once the attempt loses authority, audit writes fail closed even when a prior event key exists. R14 owns Runtime emission and retry behavior.

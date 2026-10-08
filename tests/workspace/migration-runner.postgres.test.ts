@@ -273,6 +273,7 @@ describe('core migration runner', () => {
         '000188__resume_parent_cancellation',
         '000189__human_decision_waits',
         '000190__model_spend',
+        '000191__runtime_audit_events',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -291,11 +292,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
+        'openapi=8c30ea64bbfb40389ca61020e0b595126564491a2ee3ab07675961ea58918e02',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000190__model_spend',
-        'sdk=1/0.1.9',
+        'schema=000191__runtime_audit_events',
+        'sdk=1/0.1.10',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

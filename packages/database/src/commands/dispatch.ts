@@ -14,6 +14,7 @@ import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing
 import { dispatchHumanDecisionCommand } from './human-decisions.js';
 import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './specialization.js';
 import { dispatchProcessingEventsCommand } from './processing-events.js';
+import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchModelSpendCommand } from './model-spend.js';
@@ -196,6 +197,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchRuntimeAuditCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??

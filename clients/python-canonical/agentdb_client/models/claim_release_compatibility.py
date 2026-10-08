@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000190__model_spend']):
-            raise ValueError("must be one of enum values ('000190__model_spend')")
+        if value not in set(['000191__runtime_audit_events']):
+            raise ValueError("must be one of enum values ('000191__runtime_audit_events')")
         return value
 
     @field_validator('queue_surface')
@@ -66,8 +66,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('sdk_surface')
     def sdk_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.9']):
-            raise ValueError("must be one of enum values ('1/0.1.9')")
+        if value not in set(['1/0.1.10']):
+            raise ValueError("must be one of enum values ('1/0.1.10')")
         return value
 
     @field_validator('claim_payload_version')

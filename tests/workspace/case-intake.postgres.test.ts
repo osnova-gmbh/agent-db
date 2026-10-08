@@ -61,7 +61,7 @@ describe('case intake storage migration (WS2-T02)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000190__model_spend');
+    expect(schema.stdout).toContain('000191__runtime_audit_events');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {

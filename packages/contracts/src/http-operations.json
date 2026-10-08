@@ -1174,6 +1174,15 @@
   },
   {
     "method": "POST",
+    "path": "/v1/worker/executions/{executionId}/audit-events",
+    "operationId": "recordRuntimeAudit",
+    "request": "RecordRuntimeAuditRequest",
+    "response": "RuntimeAuditReceipt",
+    "status": 201,
+    "auth": "attempt"
+  },
+  {
+    "method": "POST",
     "path": "/v1/agent-specializations/catalog",
     "operationId": "getAgentSpecializationCatalog",
     "request": "LookupAgentSpecializationRequest",

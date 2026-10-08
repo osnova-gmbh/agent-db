@@ -135,6 +135,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/agent-specializations/lookup","operationId":"lookupAgentSpecialization","request":"LookupAgentSpecializationRequest","response":"AgentSpecializationResource","status":200,"auth":"client"},
   {"method":"GET","path":"/v1/agent-specializations/versions/{specializationVersionId}","operationId":"getAgentSpecializationVersion","response":"AgentSpecializationResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/worker/executions/{executionId}/processing-events","operationId":"recordProcessingEvent","request":"RecordProcessingEventRequest","response":"ProcessingEventReceipt","status":201,"auth":"attempt"},
+  {"method":"POST","path":"/v1/worker/executions/{executionId}/audit-events","operationId":"recordRuntimeAudit","request":"RecordRuntimeAuditRequest","response":"RuntimeAuditReceipt","status":201,"auth":"attempt"},
   {"method":"POST","path":"/v1/agent-specializations/catalog","operationId":"getAgentSpecializationCatalog","request":"LookupAgentSpecializationRequest","response":"AgentSpecializationCatalogResource","status":200,"auth":"client"},
   {"operationId":"getModuleCatalog","method":"GET","path":"/v1/data/catalog","status":200,"auth":"client","response":"ModuleCatalog"},
   {"operationId":"listModuleResource","method":"GET","path":"/v1/data/{resourceKey}","status":200,"auth":"client","response":"ModuleResult"},

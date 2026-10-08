@@ -48,6 +48,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/human-decision.postgres.test.ts',
   'tests/workspace/retained-cohort.postgres.test.ts',
   'tests/workspace/queue-transaction-conflict.postgres.test.ts',
+  'tests/workspace/runtime-audit.postgres.test.ts',
   'tests/workspace/scheduler-security.postgres.test.ts',
   'tests/workspace/signal-types.postgres.test.ts',
   'tests/workspace/task-dependency-conditions.postgres.test.ts',

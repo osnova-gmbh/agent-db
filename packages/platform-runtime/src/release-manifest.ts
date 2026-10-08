@@ -176,15 +176,16 @@ export const RELEASE_MANIFEST = {
       '000188__resume_parent_cancellation',
       '000189__human_decision_waits',
       '000190__model_spend',
+      '000191__runtime_audit_events',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000190__model_spend',
+    schema: '000191__runtime_audit_events',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
-    sdk: '1/0.1.9',
+    openapi: '8c30ea64bbfb40389ca61020e0b595126564491a2ee3ab07675961ea58918e02',
+    sdk: '1/0.1.10',
   },
   api: {
     package: '@agentdb/api',
@@ -242,7 +243,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '8629aa15df311318138fda7484301b4c5293629a9d6565ece137fbe448696877',
-    python: '32c55c71efa283c3776e6877c884d03e3de243f90a0608163f86f1940a0c6632',
+    typescript: 'a4f6a0327161f168f082817cfdbd5640c82cf67ca85b4a54e7b4f405bd2ec3a4',
+    python: '5a7547ee7b147918b0623724913fff0b4945b498204e40597a6448af8b6888e3',
   },
 } as const;
