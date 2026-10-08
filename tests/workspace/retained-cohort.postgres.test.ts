@@ -103,6 +103,75 @@ describe('retained cohort eligibility (D09 postgres)', () => {
     stack = await startGovernanceStack('retained_main', 18876);
   });
 
+  it('keeps pure runless task successors on the active pool route', async () => {
+    const cohort = await route();
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Runless successor cohort' },
+      stack.ada('runless-successor-case-' + randomUUID()),
+    );
+    expect(opened.status).toBe(201);
+    const task = await stack.post(
+      `/v1/cases/${opened.body['caseId']}/tasks`,
+      { title: 'Runless successor task' },
+      stack.ada('runless-successor-task-' + randomUUID()),
+    );
+    expect(task.status).toBe(201);
+    const rootId = randomUUID();
+    const rootDispatchId = randomUUID();
+    const successorId = randomUUID();
+    const successorDispatchId = randomUUID();
+    await stack.ownerQuery(
+      `SELECT core.create_work_with_dispatch(
+        $1::uuid,$2::uuid,$3::uuid,'task',NULL,$4::uuid,$5::uuid,$6::uuid,1,
+        $2::uuid,NULL,NULL,NULL,NULL,'{}'::jsonb,NULL)`,
+      [
+        stack.ids.tenantA,
+        rootId,
+        rootDispatchId,
+        opened.body['caseId'],
+        task.body['taskId'],
+        cohort['pool_id'],
+      ],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='continued' WHERE tenant_id=$1::uuid AND work_item_id=$2::uuid",
+      [stack.ids.tenantA, rootId],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1::uuid AND dispatch_id=$2::uuid",
+      [stack.ids.tenantA, rootDispatchId],
+    );
+    await stack.ownerQuery(
+      `SELECT core.create_work_with_dispatch(
+        $1::uuid,$2::uuid,$3::uuid,'task',NULL,$4::uuid,$5::uuid,$6::uuid,2,
+        $7::uuid,$7::uuid,$8::uuid,NULL,NULL,'{}'::jsonb,'settled')`,
+      [
+        stack.ids.tenantA,
+        successorId,
+        successorDispatchId,
+        opened.body['caseId'],
+        task.body['taskId'],
+        cohort['pool_id'],
+        rootId,
+        rootDispatchId,
+      ],
+    );
+    await stack.ownerQuery('SELECT core.require_claim_cohort($1::uuid,$2::uuid,$3::uuid)', [
+      stack.ids.tenantA,
+      successorId,
+      stack.ids.worker1,
+    ]);
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='failed' WHERE tenant_id=$1::uuid AND work_item_id=$2::uuid",
+      [stack.ids.tenantA, successorId],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1::uuid AND dispatch_id=$2::uuid",
+      [stack.ids.tenantA, successorDispatchId],
+    );
+  });
+
   it('routes new v2 work while v1 retry and paused work remain claimable', async () => {
     const v1 = await route();
     const fixture = processingFixture(stack);

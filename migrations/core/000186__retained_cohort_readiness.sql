@@ -9,7 +9,14 @@ BEGIN
  SELECT * INTO w FROM core.work_items
   WHERE tenant_id=p_tenant AND work_item_id=p_work;
  IF w.work_item_id IS NULL THEN PERFORM core.fail_closed('not_found','work item'); END IF;
- IF w.run_id IS NOT NULL OR w.supersedes_work_item_id IS NOT NULL THEN
+ -- A supersedes chain is retained-eligible only when its immutable root has
+ -- a run route. Pure task-only chains carry a pool pin and stay active-only.
+ IF w.run_id IS NOT NULL OR EXISTS (
+   SELECT 1 FROM core.work_items root
+    WHERE root.tenant_id=p_tenant
+      AND root.work_item_id=w.root_work_item_id
+      AND root.run_id IS NOT NULL
+ ) THEN
    r:=core.claim_find_lineage_run(p_tenant,w);
    SELECT * INTO i FROM core.agent_installations
     WHERE tenant_id=p_tenant AND installation_id=r.installation_id FOR SHARE;
