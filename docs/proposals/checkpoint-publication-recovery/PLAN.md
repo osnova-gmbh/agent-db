@@ -54,5 +54,17 @@ The source build, strict fixture TypeScript check, and generated-contract check
 passed. The contract suite passed 196 cases; its existing TypeScript shadow
 generator case hit its 30-second timer under host load. The targeted five-case
 generator rerun passed in 19.62 seconds with every original assertion retained.
-Canonical Python client 0.2.8 generation follows the source provenance commit;
-its immutable wheel, remaining exact-head checks, and PR merge are still pending.
+Canonical Python client 0.2.8 was generated from source commit
+`1dd95804bda05e9967cfb82502b9d0a6e1d15be5`; all 22 transport tests passed.
+The wheel SHA-256 is
+`0c38a9dafd4a252760c542ef0799549c08cae91542110c6cb521f1f2bfcc517b`.
+Its OpenAPI SHA-256 is
+`20f6921e52e33d3167ea1e459cd8b47249174dd2ff7bed2bcf97ff85d16e9c9b`.
+
+A separately reviewed fixture-only change uses the existing direct PostgreSQL
+bootstrap path for ordinary cold fixtures too. It preserves the selected
+localhost port, bootstrap credentials, original SQL order, one connection and
+autocommit per statement, and container cleanup. Its fresh-database recovery
+smoke passed in 42.34 seconds, replacing the repeated Docker process overhead.
+Production startup is unchanged. Exact-head hosted checks and PR merge remain
+pending; no registry publication or deployment is claimed.
