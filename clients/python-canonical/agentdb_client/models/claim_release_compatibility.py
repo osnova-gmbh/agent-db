@@ -73,8 +73,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('claim_payload_version')
     def claim_payload_version_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set([1]):
-            raise ValueError("must be one of enum values (1)")
+        if value not in set([2]):
+            raise ValueError("must be one of enum values (2)")
         return value
 
     model_config = ConfigDict(
