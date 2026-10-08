@@ -424,6 +424,7 @@ describe('bootstrap and queue install contracts', () => {
       '000191__runtime_audit_events',
       '000192__checkpoint_publication_recovery',
       '000193__recovery_artifact_reads',
+      '000194__managed_decision_recovery',
     ]);
   });
 

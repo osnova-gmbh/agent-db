@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000192__checkpoint_publication_recovery');
+    expect(row.rows[0]?.['version']).toBe('000194__managed_decision_recovery');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

@@ -249,6 +249,8 @@ describe('production queue install and catalog audit', () => {
         '000190__model_spend',
         '000191__runtime_audit_events',
         '000192__checkpoint_publication_recovery',
+        '000193__recovery_artifact_reads',
+        '000194__managed_decision_recovery',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

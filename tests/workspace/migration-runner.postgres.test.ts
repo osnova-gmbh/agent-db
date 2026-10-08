@@ -275,6 +275,8 @@ describe('core migration runner', () => {
         '000190__model_spend',
         '000191__runtime_audit_events',
         '000192__checkpoint_publication_recovery',
+        '000193__recovery_artifact_reads',
+        '000194__managed_decision_recovery',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -296,7 +298,7 @@ describe('core migration runner', () => {
         'openapi=20f6921e52e33d3167ea1e459cd8b47249174dd2ff7bed2bcf97ff85d16e9c9b',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000192__checkpoint_publication_recovery',
+        'schema=000194__managed_decision_recovery',
         'sdk=1/0.1.10',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
