@@ -347,6 +347,12 @@ BEGIN
     WHERE tenant_id = execution.tenant_id AND run_id = execution.run_id AND call_id = v_call_id;
   IF intent.call_id IS NOT NULL THEN
     IF intent.commitment IS DISTINCT FROM p THEN PERFORM core.fail_closed('idempotency_conflict','model call commitment'); END IF;
+    IF EXISTS(SELECT 1 FROM core.model_call_uncertainties WHERE tenant_id=execution.tenant_id
+        AND run_id=execution.run_id AND call_id=v_call_id) OR
+       EXISTS(SELECT 1 FROM core.model_call_resolutions WHERE tenant_id=execution.tenant_id
+        AND run_id=execution.run_id AND call_id=v_call_id) THEN
+      PERFORM core.fail_closed('invalid_transition','model call is uncertain or resolved');
+    END IF;
     RETURN jsonb_build_object('callId',v_call_id,'reservedCost',intent.reserved_cost::text,
       'currency',intent.currency,'priceVersion',intent.price_version,'balance',core.model_spend_balance(execution.tenant_id,execution.run_id));
   END IF;
