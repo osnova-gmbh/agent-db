@@ -270,6 +270,14 @@ BEGIN
     OR d.version_id IS DISTINCT FROM i.version_id THEN
    PERFORM core.fail_closed('invalid_transition','active cohort required');
  END IF;
+ -- Runless task work has a pool pin but no immutable installation/version pin.
+ -- Admission takes the installation row FOR SHARE, so this scan and transition
+ -- serialize with a racing insertion on the same pool.
+ IF EXISTS (SELECT 1 FROM core.work_items w
+   WHERE w.tenant_id=p_tenant AND w.run_id IS NULL AND w.pool_id=d.pool_id
+     AND w.lifecycle NOT IN ('settled','dead')) THEN
+   PERFORM core.fail_closed('invalid_transition','runless work remains');
+ END IF;
  UPDATE core.agent_deployments SET status='retained',version=version+1,updated_at=core.now()
   WHERE tenant_id=p_tenant AND deployment_id=p_deployment;
  UPDATE core.agent_installations SET status='retained',version=version+1,updated_at=core.now()

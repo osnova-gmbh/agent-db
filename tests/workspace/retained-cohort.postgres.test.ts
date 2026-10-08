@@ -101,6 +101,67 @@ describe('retained cohort eligibility (D09 postgres)', () => {
     stack = await startGovernanceStack('retained_main', 18876);
   });
 
+  it('keeps unfinished runless task work on its active cohort', async () => {
+    const cohort = await route();
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Runless retention guard' },
+      stack.ada('runless-case-' + randomUUID()),
+    );
+    expect(opened.status).toBe(201);
+    const task = await stack.post(
+      `/v1/cases/${opened.body['caseId']}/tasks`,
+      { title: 'Runless task' },
+      stack.ada('runless-task-' + randomUUID()),
+    );
+    expect(task.status).toBe(201);
+    const workId = randomUUID();
+    const dispatchId = randomUUID();
+    await stack.ownerQuery(
+      `SELECT core.create_work_with_dispatch(
+        $1::uuid,$2::uuid,$3::uuid,'task',NULL,$4::uuid,$5::uuid,$6::uuid,1,
+        $2::uuid,NULL,NULL,NULL,NULL,'{}'::jsonb,NULL)`,
+      [
+        stack.ids.tenantA,
+        workId,
+        dispatchId,
+        opened.body['caseId'],
+        task.body['taskId'],
+        cohort['pool_id'],
+      ],
+    );
+    await expect(
+      stack.ownerQuery('SELECT core.retain_agent_cohort($1::uuid,$2::uuid,$3::uuid)', [
+        stack.ids.tenantA,
+        stack.ids.installationA,
+        cohort['deployment_id'],
+      ]),
+    ).rejects.toMatchObject({ message: 'invalid_transition', detail: 'runless work remains' });
+    const status = await stack.ownerQuery(
+      `SELECT i.status AS installation,d.status AS deployment
+         FROM core.agent_installations i
+         JOIN core.agent_deployments d USING(tenant_id,installation_id)
+        WHERE i.tenant_id=$1::uuid AND i.installation_id=$2::uuid`,
+      [stack.ids.tenantA, stack.ids.installationA],
+    );
+    expect(status.rows).toEqual([{ installation: 'active', deployment: 'active' }]);
+    await stack.ownerQuery(
+      "UPDATE core.work_items SET lifecycle='settled',settlement_kind='failed' WHERE tenant_id=$1::uuid AND work_item_id=$2::uuid",
+      [stack.ids.tenantA, workId],
+    );
+    await stack.ownerQuery(
+      "UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1::uuid AND dispatch_id=$2::uuid",
+      [stack.ids.tenantA, dispatchId],
+    );
+    const retained = await stack.ownerQuery(
+      'SELECT core.retain_agent_cohort($1::uuid,$2::uuid,$3::uuid) AS result',
+      [stack.ids.tenantA, stack.ids.installationA, cohort['deployment_id']],
+    );
+    expect(retained.rows[0]['result']).toMatchObject({ status: 'retained' });
+    await stack.stop();
+    stack = await startGovernanceStack('retained_after_runless', 18878);
+  });
+
   it('fails closed for retained claims and refuses retirement while unfinished processing remains', async () => {
     const cohort = await route();
     const status = await stack.ownerQuery(
