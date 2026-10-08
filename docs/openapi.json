@@ -19892,7 +19892,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000184__module_semantic_catalog"
+            "const": "000185__retained_cohort_eligibility"
           },
           "queueSurface": {
             "type": "string",
@@ -26335,7 +26335,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000184__module_semantic_catalog"
+            "const": "000185__retained_cohort_eligibility"
           },
           "api": {
             "type": "string",

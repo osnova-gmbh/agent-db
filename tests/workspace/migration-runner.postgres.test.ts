@@ -267,6 +267,7 @@ describe('core migration runner', () => {
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
+        '000185__retained_cohort_eligibility',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -285,10 +286,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=005dbf2b0235ec88aa35f58bcab4725a38440a90c747dd22e3ee63a4e4190b2d',
+        'openapi=ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000184__module_semantic_catalog',
+        'schema=000185__retained_cohort_eligibility',
         'sdk=1/0.1.4',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

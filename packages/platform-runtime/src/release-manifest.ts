@@ -170,14 +170,15 @@ export const RELEASE_MANIFEST = {
       '000182__module_capability_scope',
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
+      '000185__retained_cohort_eligibility',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000184__module_semantic_catalog',
+    schema: '000185__retained_cohort_eligibility',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '005dbf2b0235ec88aa35f58bcab4725a38440a90c747dd22e3ee63a4e4190b2d',
+    openapi: 'ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef',
     sdk: '1/0.1.4',
   },
   api: {
@@ -236,7 +237,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '79d394e976723c08daf11a3476d6b664902060d0691cc81fac1e2b7c095e69b0',
-    python: 'e85a01dad6d790ef2a097b05e208a8f867b9f8cfcbfaa01e589adbd7b89839fc',
+    typescript: '3554db861eade8f38162c2d24252e78c644bc696cb041594833288b20449b3c7',
+    python: '66637019061a3876d73aa4570825e8c360e810ba130a59d5fc97aa4ee9aac3ab',
   },
 } as const;
