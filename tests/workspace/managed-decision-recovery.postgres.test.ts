@@ -109,10 +109,7 @@ describe('managed D11 decision recovery', () => {
   }
 
   async function processing(processingId: unknown, key: string) {
-    const response = await stack.get(
-      `/v1/processing-items/${processingId}`,
-      stack.ada(key),
-    );
+    const response = await stack.get(`/v1/processing-items/${processingId}`, stack.ada(key));
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     return response.body;
   }
@@ -128,7 +125,10 @@ describe('managed D11 decision recovery', () => {
     return parked.body;
   }
 
-  async function decide(work: Awaited<ReturnType<typeof claimedDecision>>, decision: 'approve' | 'reject') {
+  async function decide(
+    work: Awaited<ReturnType<typeof claimedDecision>>,
+    decision: 'approve' | 'reject',
+  ) {
     const response = await stack.post(
       `/v1/human-decisions/${work.requestId}/decide`,
       { ...work.decision, decision },
@@ -195,7 +195,10 @@ describe('managed D11 decision recovery', () => {
     expect(duplicate.status, JSON.stringify(duplicate.body)).toBe(200);
     expect(duplicate.body['successorWorkItemId']).toBe(successorId);
     expect(duplicate.body['successorDispatchId']).toBe(successorDispatch);
-    const afterDuplicate = await processing(work.item['processingId'], `${work.key}-duplicate-state`);
+    const afterDuplicate = await processing(
+      work.item['processingId'],
+      `${work.key}-duplicate-state`,
+    );
     expect(afterDuplicate).toEqual(queued);
     const rows = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.work_items WHERE work_item_id=$1::uuid`,
