@@ -408,10 +408,9 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
       stack.ada('ws3-race-satisfy'),
     );
     expect(satisfied.status).toBe(200);
-    const before = await stack.ownerQuery(
-      'SELECT version FROM core.runs WHERE run_id=$1::uuid',
-      [line.runId],
-    );
+    const before = await stack.ownerQuery('SELECT version FROM core.runs WHERE run_id=$1::uuid', [
+      line.runId,
+    ]);
     const [resumed, cancelled] = await Promise.all([
       stack.post(`/v1/tasks/${taskId}/resume`, {}, stack.ada('ws3-race-resume')),
       stack.post(
@@ -430,7 +429,11 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
     );
     expect(
       cancelled.status,
-      JSON.stringify({ cancelled: cancelled.body, resumed: resumed.body, dispatches: dispatches.rows }),
+      JSON.stringify({
+        cancelled: cancelled.body,
+        resumed: resumed.body,
+        dispatches: dispatches.rows,
+      }),
     ).toBe(200);
     expect([200, 409]).toContain(resumed.status);
     const state = await stack.ownerQuery(

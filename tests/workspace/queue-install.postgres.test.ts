@@ -239,6 +239,7 @@ describe('production queue install and catalog audit', () => {
         '000180__module_command_exact_replay',
         '000181__module_object_type_conflict',
         '000188__resume_parent_cancellation',
+        '000189__human_decision_waits',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

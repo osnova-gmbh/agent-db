@@ -10,6 +10,12 @@ export {
 } from './binary-artifacts.js';
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
 export {
+  parseRequestHumanDecisionRequest,
+  parseDecideHumanRequest,
+  type RequestHumanDecisionRequest,
+  type DecideHumanRequest,
+} from './human-decisions.js';
+export {
   QUEUE_DELIVERY_CONTRACT_VERSION,
   type QueueJobKind,
   type QueueDeliveryIdentity,
