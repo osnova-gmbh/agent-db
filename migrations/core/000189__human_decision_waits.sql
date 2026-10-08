@@ -104,6 +104,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog 
      AND member.revoked_at IS NULL AND member.valid_from<=core.now()
      AND (member.valid_until IS NULL OR member.valid_until>core.now())
      AND grant_row.revoked_at IS NULL AND grant_row.capability='human.decide'
+     AND grant_row.scope='{}'::jsonb
  );
 $$;
 ALTER FUNCTION core.human_decider_authorized(uuid,uuid) OWNER TO agentdb_owner;
@@ -463,19 +464,27 @@ BEGIN
   UPDATE core.waits SET lifecycle='satisfied',version=version+1,updated_at=core.now()
    WHERE tenant_id=v_request.tenant_id AND wait_id=v_request.wait_id
      AND lifecycle='pending';
-  IF NOT FOUND THEN PERFORM core.fail_closed('version_conflict','human wait'); END IF;
+  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM core.waits
+      WHERE tenant_id=v_request.tenant_id AND wait_id=v_request.wait_id
+        AND lifecycle='satisfied') THEN
+    PERFORM core.fail_closed('version_conflict','human wait'); END IF;
+  UPDATE core.attention_items SET lifecycle='resolved',version=version+1,
+    updated_at=core.now()
+   WHERE tenant_id=v_request.tenant_id AND attention_id=v_request.attention_id
+     AND lifecycle='open';
+  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM core.attention_items
+      WHERE tenant_id=v_request.tenant_id AND attention_id=v_request.attention_id
+        AND lifecycle='resolved') THEN
+    PERFORM core.fail_closed('version_conflict','human attention'); END IF;
   IF EXISTS(SELECT 1 FROM core.waits w WHERE w.tenant_id=v_request.tenant_id
       AND w.lifecycle='pending' AND w.mandatory
       AND (v_request.case_id IS NOT NULL AND w.case_id=v_request.case_id
         AND (w.task_id IS NULL OR w.task_id=v_request.task_id)
         OR v_request.case_id IS NULL AND w.run_id=v_request.run_id)) THEN
-    PERFORM core.fail_closed('completion_requirements_unmet','other mandatory wait');
+    -- The approval and its receipt are durable even while another wait holds
+    -- the parked work. The authorized decider can repeat wake after that wait.
+    RETURN core.human_decision_json(v_request);
   END IF;
-  UPDATE core.attention_items SET lifecycle='resolved',version=version+1,
-    updated_at=core.now()
-   WHERE tenant_id=v_request.tenant_id AND attention_id=v_request.attention_id
-     AND lifecycle='open';
-  IF NOT FOUND THEN PERFORM core.fail_closed('version_conflict','human attention'); END IF;
   IF v_request.case_id IS NOT NULL AND NOT EXISTS(
     SELECT 1 FROM core.waits WHERE tenant_id=v_request.tenant_id
       AND case_id=v_request.case_id AND lifecycle='pending') THEN
@@ -759,7 +768,7 @@ GRANT EXECUTE ON FUNCTION core.queue_park_attempt(uuid,integer,text,uuid)
 UPDATE core.component_versions SET version='000189__human_decision_waits',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions
-  SET version='70d94fa664b9c5e61c2d8e4a3a20193b61194f86c2d5b63b44f4fc209b4d9b75',
+  SET version='68491961d1f64352fa5c440f92f89b2b298ecac67ea8b48c9b735b983b95ae4d',
       recorded_at=clock_timestamp() WHERE component='openapi';
 UPDATE core.component_versions SET version='1/0.1.8',
   recorded_at=clock_timestamp() WHERE component='sdk';

@@ -152,6 +152,11 @@ export const MODULE_SCHEMAS: ContractSchemaRegistry = {
   ModuleReadiness: responseObject(
     {
       ready: { type: 'boolean' },
+      installationId: AGENTDB_ID,
+      agentVersionId: AGENTDB_ID,
+      deploymentId: AGENTDB_ID,
+      poolId: AGENTDB_ID,
+      cohortStatus: { type: 'string', enum: ['active', 'retained'] },
       databasePackages: { type: 'array', maxItems: 64, items: JSON_OBJECT },
       failures: {
         type: 'array',
@@ -166,7 +171,16 @@ export const MODULE_SCHEMAS: ContractSchemaRegistry = {
         ),
       },
     },
-    ['ready', 'databasePackages', 'failures'],
+    [
+      'ready',
+      'installationId',
+      'agentVersionId',
+      'deploymentId',
+      'poolId',
+      'cohortStatus',
+      'databasePackages',
+      'failures',
+    ],
   ),
   ModuleSettingsRequest: strictRequest(
     {

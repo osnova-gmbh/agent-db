@@ -170,6 +170,8 @@ export const RELEASE_MANIFEST = {
       '000182__module_capability_scope',
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
+      '000185__retained_cohort_eligibility',
+      '000186__retained_cohort_readiness',
       '000187__checkpoint_bound_park',
       '000188__resume_parent_cancellation',
       '000189__human_decision_waits',
@@ -180,7 +182,7 @@ export const RELEASE_MANIFEST = {
     schema: '000189__human_decision_waits',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '70d94fa664b9c5e61c2d8e4a3a20193b61194f86c2d5b63b44f4fc209b4d9b75',
+    openapi: '68491961d1f64352fa5c440f92f89b2b298ecac67ea8b48c9b735b983b95ae4d',
     sdk: '1/0.1.8',
   },
   api: {
@@ -239,7 +241,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '13ae0d541f2c9aeaf84279a9d972753e70ebdb7ee1262e9cf17932a130eab915',
-    python: '4217e5460c990853eecfa3648cd4f760d7a383d4d10afcf60221d189f0f08e22',
+    typescript: 'f0aa2155a709766f893e6048f0cac762d37bf46226fa7e39f97271b378f86998',
+    python: 'baa258e86e1575e70099df052222c78b68b2fa3dd383369bf4b1670579ee69cd',
   },
 } as const;

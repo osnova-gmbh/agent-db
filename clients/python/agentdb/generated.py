@@ -1063,6 +1063,11 @@ ModuleInput = dict[str, Any]
 @dataclass(frozen=True)
 class ModuleReadiness:
     ready: bool
+    installationId: str
+    agentVersionId: str
+    deploymentId: str
+    poolId: str
+    cohortStatus: Literal['active', 'retained']
     databasePackages: list[dict[str, Any]]
     failures: list[dict[str, Any]]
 
@@ -2465,8 +2470,8 @@ class AgentDbClient:
     def getWorkerModuleDependencies(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> ModuleDependencies:
         return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/module-dependencies", attemptId=attemptId), None, 'attempt', options), 'ModuleDependencies')
 
-    def getWorkerModuleReadiness(self, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
-        return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options), 'ModuleReadiness')
+    def getWorkerModuleReadiness(self, installationId: str, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
+        return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options, params={'installationId': installationId}), 'ModuleReadiness')
 
     def putModuleSettings(self, body: ModuleSettingsRequest, moduleKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
         return _decode(self._request('POST', self._path("/v1/modules/{moduleKey}/settings", moduleKey=moduleKey), body, 'client', options), 'ModuleResult')
