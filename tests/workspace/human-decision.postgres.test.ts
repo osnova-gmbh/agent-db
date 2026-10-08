@@ -28,21 +28,29 @@ describe('human decision continuation', () => {
     await stack?.stop();
   }, 120_000);
 
-  async function claimedDecision(prefix: string, expiresAt: string) {
-    const opened = await stack.post('/v1/cases', { title: prefix }, stack.ada(`${prefix}-case`));
-    expect(opened.status).toBe(201);
-    const caseId = String(opened.body['caseId']);
-    const task = await stack.post(
-      `/v1/cases/${caseId}/tasks`,
-      { title: 'Review' },
-      stack.ada(`${prefix}-task`),
-    );
-    expect(task.status).toBe(201);
-    const taskId = String(task.body['taskId']);
+  async function claimedDecision(
+    prefix: string,
+    expiresAt: string,
+    options: { runOnly?: boolean; deciderId?: string } = {},
+  ) {
+    let caseId = '';
+    let taskId = '';
+    if (!options.runOnly) {
+      const opened = await stack.post('/v1/cases', { title: prefix }, stack.ada(`${prefix}-case`));
+      expect(opened.status).toBe(201);
+      caseId = String(opened.body['caseId']);
+      const task = await stack.post(
+        `/v1/cases/${caseId}/tasks`,
+        { title: 'Review' },
+        stack.ada(`${prefix}-task`),
+      );
+      expect(task.status).toBe(201);
+      taskId = String(task.body['taskId']);
+    }
     const input = await prepareQueryInput(stack, { text: prefix }, `${prefix}-input`);
     const query = await stack.post(
       '/v1/queries',
-      { caseId, taskId, input },
+      options.runOnly ? { input } : { caseId, taskId, input },
       stack.ada(`${prefix}-query`),
     );
     expect(query.status).toBe(202);
@@ -90,7 +98,7 @@ describe('human decision continuation', () => {
         generation,
         operationId: 'review.approve',
         payloadSha256,
-        authorizedDeciderId: stack.ids.ada,
+        authorizedDeciderId: options.deciderId ?? stack.ids.ada,
         expiresAt,
       },
       stack.workerAttempt(token, `${prefix}-request`),
@@ -106,6 +114,9 @@ describe('human decision continuation', () => {
       caseId,
       taskId,
       runId: String(query.body['runId']),
+      dispatchId: String(dispatch.rows[0]?.['dispatch_id']),
+      workItemId: String(requested.body['workItemId']),
+      expiresAt,
       attemptId,
       generation,
       token,
@@ -124,6 +135,28 @@ describe('human decision continuation', () => {
     );
     expect(parked.status, JSON.stringify(parked.body)).toBe(200);
     expect(parked.body['waiting']).toBe(true);
+  }
+
+  async function readDecisionState(requestId: string) {
+    const state = await stack.ownerQuery(
+      `SELECT request.state,work.lifecycle AS work_lifecycle,
+              wait.lifecycle AS wait_lifecycle,
+              attention.lifecycle AS attention_lifecycle,
+              run.lifecycle AS run_lifecycle,task.lifecycle AS task_lifecycle,
+              case_row.lifecycle AS case_lifecycle,
+              (SELECT count(*)::int FROM core.work_items successor
+                WHERE successor.work_item_id=request.successor_work_item_id) AS successors
+         FROM core.human_decision_requests request
+         JOIN core.work_items work ON work.work_item_id=request.work_item_id
+         JOIN core.waits wait ON wait.wait_id=request.wait_id
+         JOIN core.attention_items attention ON attention.attention_id=request.attention_id
+         JOIN core.runs run ON run.run_id=request.run_id
+         LEFT JOIN core.tasks task ON task.task_id=request.task_id
+         LEFT JOIN core.cases case_row ON case_row.case_id=request.case_id
+        WHERE request.request_id=$1::uuid`,
+      [requestId],
+    );
+    return state.rows[0] ?? {};
   }
 
   it('records approval before park and creates exactly one fenced continuation', async () => {
@@ -304,6 +337,12 @@ describe('human decision continuation', () => {
       stack.ada('hd-reject-bad-version'),
     );
     expect(badVersion.status).toBe(409);
+    const badPins = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve', packagePinsSha256: 'f'.repeat(64) },
+      stack.ada('hd-reject-bad-pins'),
+    );
+    expect(badPins.status).toBe(409);
     await parkDecision(work, 'hd-reject');
     const rejected = await stack.post(
       `/v1/human-decisions/${work.requestId}/decide`,
@@ -326,19 +365,262 @@ describe('human decision continuation', () => {
     expect(wake.body['state']).toBe('rejected');
     const state = await stack.ownerQuery(
       `SELECT w.lifecycle, wait.lifecycle AS wait_lifecycle,
+         r_run.lifecycle AS run_lifecycle,t.lifecycle AS task_lifecycle,
+         c.lifecycle AS case_lifecycle,
+         attention.lifecycle AS attention_lifecycle,
          (SELECT count(*)::int FROM core.work_items successor
           WHERE successor.work_item_id=r.successor_work_item_id) AS successors
        FROM core.human_decision_requests r
        JOIN core.work_items w ON w.work_item_id=r.work_item_id
        JOIN core.waits wait ON wait.wait_id=r.wait_id
+       JOIN core.attention_items attention ON attention.attention_id=r.attention_id
+       JOIN core.runs r_run ON r_run.run_id=r.run_id
+       JOIN core.tasks t ON t.task_id=r.task_id
+       JOIN core.cases c ON c.case_id=r.case_id
        WHERE r.request_id=$1::uuid`,
       [work.requestId],
     );
     expect(state.rows[0]).toMatchObject({
       lifecycle: 'dead',
       wait_lifecycle: 'cancelled',
+      attention_lifecycle: 'resolved',
+      run_lifecycle: 'failed',
+      task_lifecycle: 'failed',
+      case_lifecycle: 'open',
       successors: 0,
     });
+  }, 120_000);
+
+  it('requires a replacement delivery to reassert the same approved request before parking', async () => {
+    const work = await claimedDecision(
+      'hd-reclaim',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+    );
+    await stack.ownerQuery(
+      `UPDATE pgboss.job job SET retry_limit=2
+       FROM core.work_attempts attempt
+       WHERE attempt.attempt_id=$1::uuid AND job.id=attempt.pgboss_job_id`,
+      [work.attemptId],
+    );
+    await stack.expireFixtureAttempt(work.attemptId);
+    const retry = await stack.ownerQuery(
+      `SELECT j.state,j.retry_count,j.retry_limit,j.expire_seconds,
+              j.heartbeat_seconds,j.heartbeat_on,j.started_on,
+              a.pgboss_retry_count,a.pgboss_job_id,a.lifecycle AS attempt_lifecycle,
+              w.lifecycle AS work_lifecycle,
+              w.generation,t.lifecycle AS task_lifecycle,c.lifecycle AS case_lifecycle
+         FROM core.work_attempts a
+         JOIN pgboss.job j ON j.id=a.pgboss_job_id
+         JOIN core.work_items w ON w.work_item_id=a.work_item_id
+         LEFT JOIN core.tasks t ON t.task_id=w.task_id
+         LEFT JOIN core.cases c ON c.case_id=w.case_id
+        WHERE a.attempt_id=$1::uuid`,
+      [work.attemptId],
+    );
+    expect(retry.rows[0]).toMatchObject({ state: 'retry', retry_count: 0, retry_limit: 2 });
+    const replacement = await stack.withOnlyFixtureDispatch(work.dispatchId, () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'hd-reclaim-replacement-claim')),
+    );
+    expect(replacement.status, JSON.stringify(replacement.body)).toBe(201);
+    const nextAttempt = String(replacement.body['attemptId']);
+    const nextToken = String(replacement.body['token']);
+    const nextGeneration = Number(replacement.body['generation']);
+    expect(nextAttempt).not.toBe(work.attemptId);
+    expect(nextGeneration).toBeGreaterThan(work.generation);
+    const stale = await stack.post(
+      `/v1/worker/attempts/${work.attemptId}/human-decisions`,
+      {
+        generation: work.generation,
+        operationId: work.decision.operationId,
+        payloadSha256: work.decision.payloadSha256,
+        authorizedDeciderId: stack.ids.ada,
+        expiresAt: work.expiresAt,
+      },
+      stack.workerAttempt(work.token, 'hd-reclaim-stale'),
+    );
+    expect([401, 409]).toContain(stale.status);
+    const execution = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/executions`,
+      { generation: nextGeneration },
+      stack.workerAttempt(nextToken, 'hd-reclaim-execution'),
+    );
+    expect(execution.status, JSON.stringify(execution.body)).toBe(201);
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      {
+        generation: nextGeneration,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'hd-reclaim' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(nextToken, 'hd-reclaim-checkpoint'),
+    );
+    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
+    const earlyPark = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/park`,
+      { generation: nextGeneration, checkpointId: checkpoint.body['checkpointId'] },
+      stack.workerAttempt(nextToken, 'hd-reclaim-early-park'),
+    );
+    expect(earlyPark.status).toBe(409);
+    const approved = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve' },
+      stack.ada('hd-reclaim-approve'),
+    );
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body['state']).toBe('approved');
+    const requestBody = {
+      generation: nextGeneration,
+      operationId: work.decision.operationId,
+      payloadSha256: work.decision.payloadSha256,
+      authorizedDeciderId: stack.ids.ada,
+      expiresAt: work.expiresAt,
+    };
+    const altered = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/human-decisions`,
+      { ...requestBody, payloadSha256: 'f'.repeat(64) },
+      stack.workerAttempt(nextToken, 'hd-reclaim-altered'),
+    );
+    expect(altered.status).toBe(409);
+    const alteredDecider = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/human-decisions`,
+      { ...requestBody, authorizedDeciderId: stack.ids.approver },
+      stack.workerAttempt(nextToken, 'hd-reclaim-altered-decider'),
+    );
+    expect(alteredDecider.status).toBe(409);
+    const reasserted = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/human-decisions`,
+      requestBody,
+      stack.workerAttempt(nextToken, 'hd-reclaim-new-request-key'),
+    );
+    expect(reasserted.status, JSON.stringify(reasserted.body)).toBe(201);
+    expect(reasserted.body['requestId']).toBe(work.requestId);
+    const exactRetry = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/human-decisions`,
+      requestBody,
+      stack.workerAttempt(nextToken, 'hd-reclaim-new-request-key'),
+    );
+    expect(exactRetry.status).toBe(201);
+    await expect(
+      stack.ownerQuery(
+        "UPDATE core.work_attempts SET lifecycle='succeeded' WHERE attempt_id=$1::uuid",
+        [nextAttempt],
+      ),
+    ).rejects.toThrow();
+    const parked = await stack.post(
+      `/v1/worker/attempts/${nextAttempt}/park`,
+      { generation: nextGeneration, checkpointId: checkpoint.body['checkpointId'] },
+      stack.workerAttempt(nextToken, 'hd-reclaim-park'),
+    );
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    expect(parked.body['humanDecision']).toMatchObject({
+      requestId: work.requestId,
+      state: 'continued',
+    });
+    const state = await stack.ownerQuery(
+      `SELECT r.attempt_id,r.generation,r.continuation_attempt_id,
+          r.continuation_generation,r.state,
+          (SELECT count(*)::int FROM core.human_decision_receipts d
+            WHERE d.request_id=r.request_id) AS receipts,
+          (SELECT count(*)::int FROM core.work_items successor
+            WHERE successor.work_item_id=r.successor_work_item_id) AS successors
+       FROM core.human_decision_requests r WHERE r.request_id=$1::uuid`,
+      [work.requestId],
+    );
+    expect(state.rows[0]).toMatchObject({
+      attempt_id: work.attemptId,
+      generation: work.generation,
+      continuation_attempt_id: nextAttempt,
+      continuation_generation: nextGeneration,
+      state: 'continued',
+      receipts: 1,
+      successors: 1,
+    });
+  }, 120_000);
+
+  it('parks and continues a run-only human decision', async () => {
+    const work = await claimedDecision(
+      'hd-run-only',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+      { runOnly: true },
+    );
+    await parkDecision(work, 'hd-run-only');
+    const approved = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve' },
+      stack.ada('hd-run-only-approve'),
+    );
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body['state']).toBe('continued');
+    const successor = await stack.ownerQuery(
+      `SELECT successor.parent_shape,successor.run_id,successor.case_id,
+              successor.task_id,successor.resume_checkpoint_id,
+              successor.prior_execution_id
+         FROM core.human_decision_requests request
+         JOIN core.work_items successor
+           ON successor.work_item_id=request.successor_work_item_id
+        WHERE request.request_id=$1::uuid`,
+      [work.requestId],
+    );
+    expect(successor.rows).toHaveLength(1);
+    expect(successor.rows[0]).toMatchObject({
+      parent_shape: 'run',
+      run_id: work.runId,
+      case_id: null,
+      task_id: null,
+      resume_checkpoint_id: work.checkpointId,
+    });
+    expect(successor.rows[0]?.['prior_execution_id']).toBeTruthy();
+  }, 120_000);
+
+  it('rejects a human decision request for a claimed processing item', async () => {
+    const work = await claimedDecision(
+      'hd-processing',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+    );
+    const intakeId = randomUUID();
+    await stack.ownerQuery(
+      `INSERT INTO core.case_intakes(tenant_id,intake_id,source,external_event_id,
+         artifact_id,artifact_sha256,artifact_byte_length,artifact_media_type,
+         artifact_classification,source_type)
+       SELECT run.tenant_id,$2::uuid,'test',$3,artifact.artifact_id,
+         artifact.sha256,artifact.byte_length,artifact.media_type,
+         artifact.classification,'api.upload'
+       FROM core.runs run JOIN core.artifacts artifact
+         ON artifact.tenant_id=run.tenant_id
+        AND artifact.artifact_id=run.input_artifact_id
+       WHERE run.run_id=$1::uuid`,
+      [work.runId, intakeId, `human-processing-${intakeId}`],
+    );
+    await stack.ownerQuery(
+      `INSERT INTO core.processing_items(tenant_id,namespace,content_sha256,
+         configuration_sha256,source_artifact_id,intake_id,run_id,
+         work_item_id,dispatch_id,state,attempts)
+       SELECT run.tenant_id,'test.human.decision',
+         sha256(convert_to($2,'UTF8')),sha256(convert_to('config','UTF8')),
+         run.input_artifact_id,$3::uuid,run.run_id,$4::uuid,$5::uuid,
+         'processing',1
+       FROM core.runs run WHERE run.run_id=$1::uuid`,
+      [work.runId, intakeId, intakeId, work.workItemId, work.dispatchId],
+    );
+    const denied = await stack.post(
+      `/v1/worker/attempts/${work.attemptId}/human-decisions`,
+      {
+        generation: work.generation,
+        operationId: work.decision.operationId,
+        payloadSha256: work.decision.payloadSha256,
+        authorizedDeciderId: stack.ids.ada,
+        expiresAt: work.expiresAt,
+      },
+      stack.workerAttempt(work.token, 'hd-processing-denied'),
+    );
+    expect(denied.status, JSON.stringify(denied.body)).toBe(409);
+    expect(denied.body['code']).toBe('invalid_transition');
   }, 120_000);
 
   it('does not treat a module-scoped human.decide grant as decision authority', async () => {
@@ -469,6 +751,81 @@ describe('human decision continuation', () => {
     expect(duplicate.body['successorDispatchId']).toBe(continued.body['successorDispatchId']);
   }, 120_000);
 
+  it('closes the decision wait and attention when the run is cancelled before park', async () => {
+    const work = await claimedDecision(
+      'hd-cancel-before-park',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+    );
+    const currentRun = await stack.get(
+      `/v1/runs/${work.runId}`,
+      stack.ada('hd-cancel-before-park-read'),
+    );
+    expect(currentRun.status).toBe(200);
+    const cancelled = await stack.post(
+      `/v1/runs/${work.runId}/cancel`,
+      { expectedVersion: currentRun.body['version'] },
+      stack.ada('hd-cancel-before-park-cancel'),
+    );
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    expect(await readDecisionState(work.requestId)).toMatchObject({
+      state: 'cancelled',
+      work_lifecycle: 'settled',
+      wait_lifecycle: 'cancelled',
+      attention_lifecycle: 'resolved',
+      run_lifecycle: 'cancelled',
+      successors: 0,
+    });
+    const latePark = await stack.post(
+      `/v1/worker/attempts/${work.attemptId}/park`,
+      { generation: work.generation, checkpointId: work.checkpointId },
+      stack.workerAttempt(work.token, 'hd-cancel-before-park-late-park'),
+    );
+    expect([401, 409]).toContain(latePark.status);
+  }, 120_000);
+
+  it('does not let an admin continue a decision already approved before expiry', async () => {
+    const expiryAt = new Date(Date.now() + 60_000).toISOString();
+    const work = await claimedDecision('hd-approved-expiry', expiryAt, {
+      deciderId: stack.ids.approver,
+    });
+    const approved = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve' },
+      stack.approver('hd-approved-expiry-decide'),
+    );
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body['state']).toBe('approved');
+    await stack.ownerQuery('SELECT core.set_test_clock($1::timestamptz)', [
+      new Date(Date.parse(expiryAt) + 1_000).toISOString(),
+    ]);
+    try {
+      const admin = await stack.post(
+        `/v1/human-decisions/${work.requestId}/wake`,
+        {},
+        stack.mailboxAdmin('hd-approved-expiry-admin'),
+      );
+      expect(admin.status).toBe(403);
+      expect(await readDecisionState(work.requestId)).toMatchObject({
+        state: 'approved',
+        wait_lifecycle: 'pending',
+        attention_lifecycle: 'open',
+        successors: 0,
+      });
+      const parked = await stack.post(
+        `/v1/worker/attempts/${work.attemptId}/park`,
+        { generation: work.generation, checkpointId: work.checkpointId },
+        stack.workerAttempt(work.token, 'hd-approved-expiry-park'),
+      );
+      expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+      expect(parked.body['humanDecision']).toMatchObject({
+        requestId: work.requestId,
+        state: 'continued',
+      });
+    } finally {
+      await stack.ownerQuery('SELECT core.set_test_clock(NULL::timestamptz)');
+    }
+  }, 120_000);
+
   it('does not revive a cancelled parent and expires a parked request', async () => {
     const cancelled = await claimedDecision(
       'hd-cancel',
@@ -489,32 +846,50 @@ describe('human decision continuation', () => {
       stack.ada('hd-cancel-late'),
     );
     expect(denied.status).toBe(409);
-    const cancelledState = await stack.ownerQuery(
-      `SELECT count(*)::int AS successors FROM core.work_items successor
-       JOIN core.human_decision_requests r
-         ON successor.work_item_id=r.successor_work_item_id
-       WHERE r.request_id=$1::uuid`,
-      [cancelled.requestId],
-    );
-    expect(cancelledState.rows[0]?.['successors']).toBe(0);
+    expect(await readDecisionState(cancelled.requestId)).toMatchObject({
+      state: 'cancelled',
+      work_lifecycle: 'settled',
+      wait_lifecycle: 'cancelled',
+      attention_lifecycle: 'resolved',
+      run_lifecycle: 'cancelled',
+      successors: 0,
+    });
 
     const expiryAt = new Date(Date.now() + 60_000).toISOString();
-    const expired = await claimedDecision('hd-expire', expiryAt);
+    const expired = await claimedDecision('hd-expire', expiryAt, {
+      deciderId: stack.ids.approver,
+    });
     await parkDecision(expired, 'hd-expire');
+    const earlyAdmin = await stack.post(
+      `/v1/human-decisions/${expired.requestId}/wake`,
+      {},
+      stack.mailboxAdmin('hd-expire-early-admin'),
+    );
+    expect(earlyAdmin.status).toBe(403);
     await stack.ownerQuery('SELECT core.set_test_clock($1::timestamptz)', [
       new Date(Date.parse(expiryAt) + 1_000).toISOString(),
     ]);
     const expiredWake = await stack.post(
       `/v1/human-decisions/${expired.requestId}/wake`,
       {},
-      stack.ada('hd-expire-wake'),
+      stack.mailboxAdmin('hd-expire-wake'),
     );
     expect(expiredWake.status, JSON.stringify(expiredWake.body)).toBe(200);
     expect(expiredWake.body['state']).toBe('expired');
+    expect(await readDecisionState(expired.requestId)).toMatchObject({
+      state: 'expired',
+      work_lifecycle: 'dead',
+      wait_lifecycle: 'expired',
+      attention_lifecycle: 'resolved',
+      run_lifecycle: 'failed',
+      task_lifecycle: 'failed',
+      case_lifecycle: 'open',
+      successors: 0,
+    });
     const lateApproval = await stack.post(
       `/v1/human-decisions/${expired.requestId}/decide`,
       { ...expired.decision, decision: 'approve' },
-      stack.ada('hd-expire-late'),
+      stack.approver('hd-expire-late'),
     );
     expect(lateApproval.status).toBe(409);
   }, 120_000);
