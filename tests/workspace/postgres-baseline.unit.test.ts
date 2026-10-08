@@ -73,14 +73,15 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(61);
   expect(reused.size).toBe(62);
-  expect(files).toHaveLength(91);
-  expect(cold).toHaveLength(29);
+  expect(files).toHaveLength(92);
+  expect(cold).toHaveLength(30);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   expect(
     files.filter((file) => file.includes('.upgrade.')).every((file) => cold.includes(file)),
   ).toBe(true);
   for (const proof of [
     'application-initialization',
+    'checkpoint-publication-recovery',
     'invoice-package',
     'migration-runner',
     'queue-install',
