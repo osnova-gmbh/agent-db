@@ -23,6 +23,19 @@ export {
 } from './worker-artifacts.js';
 export { ERROR_CODES, isErrorCode, type AgentDbError, type ErrorCode } from './errors.js';
 export {
+  decimalMoneyFromFloat,
+  parseModelSpendCap,
+  parseReserveModelSpendRequest,
+  parseSettleModelSpendRequest,
+  parseMarkModelSpendUncertainRequest,
+  parseReconcileModelSpendRequest,
+  type ModelSpendCap,
+  type ReserveModelSpendRequest,
+  type SettleModelSpendRequest,
+  type MarkModelSpendUncertainRequest,
+  type ReconcileModelSpendRequest,
+} from './model-spend.js';
+export {
   parseActivateTenantRequest,
   parseCreateMembershipRequest,
   parseCreateTenantRequest,

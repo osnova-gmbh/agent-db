@@ -105,12 +105,16 @@ export function dispatchM2Command(
         inputSha256?: string;
         inputText?: string;
         inputAttachments?: unknown[];
+        modelSpend?: { currency: string; maxCost: string };
         caseId?: string;
         taskId?: string;
       } = { idempotencyKey, requestHash: hash };
       query.inputAttachments = Array.isArray(input['inputAttachments'])
         ? input['inputAttachments']
         : [];
+      if (input['modelSpend'] !== undefined) {
+        query.modelSpend = input['modelSpend'] as { currency: string; maxCost: string };
+      }
       const installationId = optionalText(input, 'installationId');
       const inputSha256 = optionalText(input, 'inputSha256');
       const inputText = optionalText(input, 'inputText');

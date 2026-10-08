@@ -1,0 +1,318 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
+import { acceptQueryWithFinalizedInput, claimAndParse } from './claim-materialization.helpers.ts';
+import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+
+let stack: GovernanceStack;
+const key = () => randomUUID();
+const version = `reviewed-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+
+async function accept(extra?: Record<string, unknown>) {
+  return acceptQueryWithFinalizedInput(
+    stack,
+    `spend-${key()}`,
+    JSON.stringify({ prompt: 'one' }),
+    extra,
+  );
+}
+
+async function workerSql(functionName: string, input: object, attemptId: string, token: string) {
+  const client = new pg.Client(stack.apiConnection);
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT core.begin_request($1,$2,$3,$4,$5,$6)', [
+      'worker',
+      null,
+      stack.ids.worker1,
+      key(),
+      key(),
+      attemptId,
+    ]);
+    const result = await client.query<{ result: Record<string, unknown> }>(
+      `SELECT core.${functionName}($1::jsonb,$2) AS result`,
+      [input, token],
+    );
+    await client.query('COMMIT');
+    return result.rows[0]?.result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+async function tenantSql(functionName: string, input: object) {
+  const client = new pg.Client(stack.apiConnection);
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT core.begin_request($1,$2,$3,$4,$5,NULL)', [
+      'tenant',
+      stack.ids.tenantA,
+      stack.ids['a2-mailbox-admin'],
+      key(),
+      key(),
+    ]);
+    const result = await client.query<{ result: Record<string, unknown> }>(
+      `SELECT core.${functionName}($1::jsonb) AS result`,
+      [input],
+    );
+    await client.query('COMMIT');
+    return result.rows[0]?.result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+describe('per-run model spend admission', () => {
+  beforeAll(async () => {
+    stack = await startGovernanceStack('model_spend', 18827);
+  }, 180000);
+  afterAll(async () => stack?.stop(), 120000);
+
+  it('fails closed without a reviewed installation policy, then pins the exact policy and a lower caller cap', async () => {
+    const absent = await accept();
+    expect(absent.query.status, JSON.stringify(absent.query.body)).toBe(202);
+    const noPolicy = await stack.ownerQuery(
+      'SELECT cap::text, settings_version_id, price_version FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
+      [stack.ids.tenantA, absent.query.body['runId']],
+    );
+    expect(noPolicy.rows[0]).toMatchObject({
+      cap: '0.000000000000',
+      settings_version_id: null,
+      price_version: null,
+    });
+
+    await stack.ownerQuery(
+      `INSERT INTO core.model_price_versions(price_version,currency,rates,content_sha256,reviewed_by)
+       VALUES($1,'USD',$2::jsonb,decode(repeat('00',32),'hex'),'test-reviewer')`,
+      [
+        version,
+        JSON.stringify({ 'model.test': { inputPerMillion: '1.25', outputPerMillion: '2.5' } }),
+      ],
+    );
+    const policy = await stack.post(
+      '/v1/agent-settings',
+      {
+        installationId: stack.ids.installationA,
+        settingsKey: 'model-spend',
+        schemaKey: 'model.spend.v1',
+        expectedVersion: 0,
+        values: { currency: 'USD', priceVersion: version, maxRunCost: '10.000000000001' },
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(policy.status, JSON.stringify(policy.body)).toBe(200);
+
+    const lowered = await accept({ modelSpend: { currency: 'USD', maxCost: '3.25' } });
+    expect(lowered.query.status, JSON.stringify(lowered.query.body)).toBe(202);
+    const pinned = await stack.ownerQuery(
+      'SELECT cap::text, currency, price_version, settings_version_id FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
+      [stack.ids.tenantA, lowered.query.body['runId']],
+    );
+    expect(pinned.rows[0]).toMatchObject({
+      cap: '3.250000000000',
+      currency: 'USD',
+      price_version: version,
+    });
+    expect(pinned.rows[0]?.['settings_version_id']).toBe(policy.body['settingsVersionId']);
+
+    const raised = await accept({ modelSpend: { currency: 'USD', maxCost: '10.000000000002' } });
+    expect(raised.query.status).not.toBe(202);
+    const mismatch = await accept({ modelSpend: { currency: 'EUR', maxCost: '1' } });
+    expect(mismatch.query.status).not.toBe(202);
+    const original = await stack.ownerQuery(
+      'SELECT cap::text FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
+      [stack.ids.tenantA, lowered.query.body['runId']],
+    );
+    expect(original.rows[0]?.['cap']).toBe('3.250000000000');
+  }, 180000);
+
+  it('keeps reviewed prices and run snapshots immutable and rejects unsupported policy rates', async () => {
+    await expect(
+      stack.ownerQuery('UPDATE core.model_price_versions SET currency=$2 WHERE price_version=$1', [
+        version,
+        'EUR',
+      ]),
+    ).rejects.toThrow();
+    await expect(
+      stack.ownerQuery('UPDATE core.run_model_spend SET cap=100 WHERE price_version=$1', [version]),
+    ).rejects.toThrow();
+    await expect(
+      stack.ownerQuery(
+        `INSERT INTO core.model_price_versions(price_version,currency,rates,content_sha256,reviewed_by)
+         VALUES($1,'USD',$2::jsonb,decode(repeat('00',32),'hex'),'test-reviewer')`,
+        [
+          `invalid-${key()}`,
+          JSON.stringify({ bad: { inputPerMillion: '-1', outputPerMillion: '2' } }),
+        ],
+      ),
+    ).rejects.toThrow();
+  }, 120000);
+
+  it('serializes decimal reservations, replays exact commitments, and retains uncertain funds', async () => {
+    const accepted = await accept({ modelSpend: { currency: 'USD', maxCost: '3.25' } });
+    expect(accepted.query.status, JSON.stringify(accepted.query.body)).toBe(202);
+    const claim = (await claimAndParse(stack, String(accepted.query.body['dispatchId']), key()))
+      .resource;
+    const started = await stack.post(
+      `/v1/worker/attempts/${claim.attemptId}/executions`,
+      { generation: claim.generation },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const executionId = String(started.body['executionId']);
+    const call = (callId: string, requestId: string) => ({
+      executionId,
+      generation: claim.generation,
+      callId,
+      requestId,
+      requestSha256: 'a'.repeat(64),
+      modelKey: 'model.test',
+      priceVersion: version,
+      currency: 'USD',
+      maxInputTokens: 500000,
+      maxOutputTokens: 500000,
+    });
+    const first = call(key(), `req-${key()}`);
+    const second = call(key(), `req-${key()}`);
+    const [one, two] = await Promise.allSettled([
+      workerSql('cmd_reserve_model_spend', first, claim.attemptId, claim.token),
+      workerSql('cmd_reserve_model_spend', second, claim.attemptId, claim.token),
+    ]);
+    expect(
+      [one.status, two.status].sort(),
+      JSON.stringify([
+        one.status === 'rejected' ? String(one.reason) : one.value,
+        two.status === 'rejected' ? String(two.reason) : two.value,
+      ]),
+    ).toEqual(['fulfilled', 'rejected']);
+    const winner = one.status === 'fulfilled' ? first : second;
+    const denied =
+      one.status === 'rejected' ? one.reason : two.status === 'rejected' ? two.reason : undefined;
+    expect(String(denied)).toContain('policy_denied');
+    const exact = await workerSql('cmd_reserve_model_spend', winner, claim.attemptId, claim.token);
+    expect(exact?.['reservedCost']).toBe('1.875000000000');
+    await expect(
+      workerSql(
+        'cmd_reserve_model_spend',
+        { ...winner, maxOutputTokens: 499999 },
+        claim.attemptId,
+        claim.token,
+      ),
+    ).rejects.toThrow(/idempotency_conflict/);
+    const settled = {
+      executionId,
+      generation: claim.generation,
+      callId: winner.callId,
+      actualInputTokens: 100000,
+      actualOutputTokens: 100000,
+      evidenceSha256: 'b'.repeat(64),
+    };
+    const receipt = await workerSql(
+      'cmd_settle_model_spend',
+      settled,
+      claim.attemptId,
+      claim.token,
+    );
+    expect(receipt?.['actualCost']).toBe('0.375000000000');
+    expect(
+      await workerSql('cmd_settle_model_spend', settled, claim.attemptId, claim.token),
+    ).toEqual(receipt);
+    await expect(
+      workerSql(
+        'cmd_settle_model_spend',
+        { ...settled, evidenceSha256: 'c'.repeat(64) },
+        claim.attemptId,
+        claim.token,
+      ),
+    ).rejects.toThrow(/idempotency_conflict/);
+    const next = call(key(), `req-${key()}`);
+    await workerSql('cmd_reserve_model_spend', next, claim.attemptId, claim.token);
+    const uncertain = {
+      executionId,
+      generation: claim.generation,
+      callId: next.callId,
+      reasonSha256: 'd'.repeat(64),
+    };
+    const held = await workerSql(
+      'cmd_mark_model_spend_uncertain',
+      uncertain,
+      claim.attemptId,
+      claim.token,
+    );
+    expect(held?.['state']).toBe('uncertain');
+    expect(
+      await workerSql('cmd_mark_model_spend_uncertain', uncertain, claim.attemptId, claim.token),
+    ).toEqual(held);
+    await expect(
+      workerSql(
+        'cmd_settle_model_spend',
+        { ...settled, callId: next.callId },
+        claim.attemptId,
+        claim.token,
+      ),
+    ).rejects.toThrow(/invalid_transition/);
+    const balance = await stack.ownerQuery(
+      'SELECT core.model_spend_balance($1::uuid,$2::uuid) AS balance',
+      [stack.ids.tenantA, accepted.query.body['runId']],
+    );
+    expect(balance.rows[0]?.['balance']).toMatchObject({
+      spent: '0.375000000000',
+      outstanding: '1.875000000000',
+      available: '1.000000000000',
+    });
+
+    const evidence = await finalizeArtifactViaApi(
+      stack,
+      JSON.stringify({
+        provider: 'test',
+        callId: next.callId,
+        outcome: 'not_charged',
+        reviewed: true,
+      }),
+      `spend-reconcile-${key()}`,
+    );
+    const reconcile = {
+      runId: accepted.query.body['runId'],
+      callId: next.callId,
+      attemptId: claim.attemptId,
+      generation: claim.generation,
+      expectedReasonSha256: uncertain.reasonSha256,
+      outcome: 'not_charged',
+      actualInputTokens: 0,
+      actualOutputTokens: 0,
+      evidenceArtifactId: evidence.artifactId,
+      evidenceSha256: evidence.sha256,
+    };
+    await expect(tenantSql('cmd_reconcile_model_spend', reconcile)).rejects.toThrow(
+      /invalid_transition/,
+    );
+    const failed = await stack.post(
+      `/v1/worker/attempts/${claim.attemptId}/fail`,
+      { generation: claim.generation },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    await expect(
+      tenantSql('cmd_reconcile_model_spend', {
+        ...reconcile,
+        expectedReasonSha256: 'f'.repeat(64),
+      }),
+    ).rejects.toThrow(/version_conflict/);
+    const resolved = await tenantSql('cmd_reconcile_model_spend', reconcile);
+    expect(resolved?.['balance']).toMatchObject({
+      spent: '0.375000000000',
+      outstanding: '0.000000000000',
+      available: '2.875000000000',
+    });
+    expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved);
+  }, 180000);
+});

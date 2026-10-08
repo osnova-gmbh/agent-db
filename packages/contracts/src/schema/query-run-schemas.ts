@@ -95,6 +95,15 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
         items: { $ref: '#/components/schemas/InputAttachment' },
         maxItems: 32,
       },
+      modelSpend: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+          maxCost: { type: 'string', pattern: '^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$' },
+        },
+        required: ['currency', 'maxCost'],
+      },
     },
     ['input'],
   ),

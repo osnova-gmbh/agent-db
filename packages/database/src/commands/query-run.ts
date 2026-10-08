@@ -11,13 +11,14 @@ export async function acceptQuery(
     inputSha256?: string;
     inputText?: string;
     inputAttachments?: unknown[];
+    modelSpend?: { currency: string; maxCost: string };
     idempotencyKey: string;
     requestHash: Buffer;
   },
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ cmd_accept_query: Record<string, unknown> }>(
     client,
-    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9, $10::uuid, $11::uuid, $12::jsonb)`,
+    `SELECT core.cmd_accept_query($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::uuid, $8, $9, $10::uuid, $11::uuid, $12::jsonb, $13::jsonb)`,
     [
       randomUUID(),
       randomUUID(),
@@ -31,6 +32,7 @@ export async function acceptQuery(
       input.caseId ?? null,
       input.taskId ?? null,
       JSON.stringify(input.inputAttachments ?? []),
+      input.modelSpend ? JSON.stringify(input.modelSpend) : null,
     ],
   );
   return row?.cmd_accept_query ?? {};

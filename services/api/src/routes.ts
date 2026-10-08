@@ -131,6 +131,7 @@ export async function dispatchHttp(
         inputSha256: parsed.input?.sha256,
         inputText: parsed.input?.text,
         inputAttachments: parsed.inputAttachments,
+        ...(parsed.modelSpend ? { modelSpend: parsed.modelSpend } : {}),
       },
       202,
     );
