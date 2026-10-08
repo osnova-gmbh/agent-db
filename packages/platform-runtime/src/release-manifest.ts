@@ -173,15 +173,16 @@ export const RELEASE_MANIFEST = {
       '000185__retained_cohort_eligibility',
       '000186__retained_cohort_readiness',
       '000187__checkpoint_bound_park',
+      '000188__resume_parent_cancellation',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000187__checkpoint_bound_park',
+    schema: '000188__resume_parent_cancellation',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843',
-    sdk: '1/0.1.6',
+    openapi: 'c2f3a84e072f54267c9f1c64494eb087247d174c9e596b671b611abb2cc6e4fb',
+    sdk: '1/0.1.7',
   },
   api: {
     package: '@agentdb/api',
@@ -239,7 +240,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '5b9e5c80ed32e1cf414da91e9611eec8a77c05ddf1499467ab8319f40cedf0ae',
-    python: 'cdd18bc13f7ec7dad61faad4c7cf1df97354a944533e16f9b31b23969517d4a8',
+    typescript: '0a4f8688f6ba3e42ad11fb334f80f414cc4959ff1744332af6697260727daaca',
+    python: 'd00fe170d450a1664361432183bd1100edcd584d4660952a39d5864c5429216b',
   },
 } as const;

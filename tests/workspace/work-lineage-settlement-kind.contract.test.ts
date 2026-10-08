@@ -26,7 +26,10 @@ describe('work lineage contract (WS3-T04)', () => {
     expect(resumed.properties?.supersedesWorkItemId).toBeDefined();
     expect(resumed.required).toContain('rootWorkItemId');
     expect(resumed.required).toContain('supersedesWorkItemId');
-    expect(resumed.properties?.parentShape?.enum).toEqual(['task']);
+    expect(resumed.properties?.parentShape?.enum).toEqual(['task', 'run_plus_task']);
+    expect(resumed.required).toContain('caseId');
+    expect(resumed.required).toContain('priorExecutionId');
+    expect(resumed.properties?.runId).toBeDefined();
   });
 
   it('accepts run_plus_task query acceptance shape', () => {

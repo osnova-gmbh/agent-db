@@ -29,9 +29,12 @@ class ResumedTaskResource(BaseModel):
     ResumedTaskResource
     """ # noqa: E501
     task_id: UUID = Field(alias="taskId")
+    case_id: UUID = Field(alias="caseId")
+    run_id: Optional[UUID] = Field(default=None, alias="runId")
     work_item_id: UUID = Field(alias="workItemId")
     dispatch_id: UUID = Field(alias="dispatchId")
     checkpoint_id: UUID = Field(alias="checkpointId")
+    prior_execution_id: UUID = Field(alias="priorExecutionId")
     parent_shape: StrictStr = Field(alias="parentShape")
     root_work_item_id: UUID = Field(alias="rootWorkItemId")
     supersedes_work_item_id: UUID = Field(alias="supersedesWorkItemId")
@@ -39,13 +42,13 @@ class ResumedTaskResource(BaseModel):
     snapshot_id: Optional[UUID] = Field(default=None, alias="snapshotId")
     context_sha256: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = Field(default=None, alias="contextSha256")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["taskId", "workItemId", "dispatchId", "checkpointId", "parentShape", "rootWorkItemId", "supersedesWorkItemId", "manifestId", "snapshotId", "contextSha256"]
+    __properties: ClassVar[List[str]] = ["taskId", "caseId", "runId", "workItemId", "dispatchId", "checkpointId", "priorExecutionId", "parentShape", "rootWorkItemId", "supersedesWorkItemId", "manifestId", "snapshotId", "contextSha256"]
 
     @field_validator('parent_shape')
     def parent_shape_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['task']):
-            raise ValueError("must be one of enum values ('task')")
+        if value not in set(['task', 'run_plus_task']):
+            raise ValueError("must be one of enum values ('task', 'run_plus_task')")
         return value
 
     @field_validator('context_sha256', mode='before')
@@ -118,9 +121,12 @@ class ResumedTaskResource(BaseModel):
 
         _obj = cls.model_validate({
             "taskId": obj.get("taskId"),
+            "caseId": obj.get("caseId"),
+            "runId": obj.get("runId"),
             "workItemId": obj.get("workItemId"),
             "dispatchId": obj.get("dispatchId"),
             "checkpointId": obj.get("checkpointId"),
+            "priorExecutionId": obj.get("priorExecutionId"),
             "parentShape": obj.get("parentShape"),
             "rootWorkItemId": obj.get("rootWorkItemId"),
             "supersedesWorkItemId": obj.get("supersedesWorkItemId"),

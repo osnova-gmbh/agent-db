@@ -266,6 +266,7 @@ describe('pg-boss API delivery boundary', () => {
         `SELECT core.queue_finish_mutation(${id},${id},'fail','key',${hash},'{}'::jsonb)`,
       ],
       [queuePool, `SELECT core.queue_finalize_run_cancel(${id})`],
+      [queuePool, `SELECT core.queue_run_cancel_jobs(${id})`],
       [corePool, `SELECT core.cmd_cancel_run(${id},0::bigint,'key',${hash})`],
       [queueCoordinatorPool, `SELECT core.queue_action_delivery_target(${id})`],
       [
@@ -412,7 +413,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000187__checkpoint_bound_park',
+      '000188__resume_parent_cancellation',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
