@@ -205,7 +205,7 @@ UPDATE core.component_versions SET version='000191__runtime_audit_events',
 UPDATE core.component_versions SET version='1/0.1.10',
   recorded_at=clock_timestamp() WHERE component='sdk';
 UPDATE core.component_versions
-  SET version='0c6e21f80548a3d499b2ca038fb75cdfbe5dd435b836ff49d22a2b0b0d2a06d1',
+  SET version='8c30ea64bbfb40389ca61020e0b595126564491a2ee3ab07675961ea58918e02',
       recorded_at=clock_timestamp() WHERE component='openapi';
 
 CREATE OR REPLACE FUNCTION core.claim_release_compatibility() RETURNS jsonb
