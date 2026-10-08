@@ -148,6 +148,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
     'recovery_mode()',
     'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb)',
+    'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)',
     'cmd_admit_processing_intake(jsonb, text, bytea)',
     'cmd_admit_governed_processing_intake(jsonb, text, bytea)',
     'cmd_heartbeat_attempt(uuid, integer)',
