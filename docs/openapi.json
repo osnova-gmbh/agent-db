@@ -19892,7 +19892,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000183__claim_invocation_permissions"
+            "const": "000184__module_semantic_catalog"
           },
           "queueSurface": {
             "type": "string",
@@ -19900,7 +19900,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.3"
+            "const": "1/0.1.4"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -23141,11 +23141,210 @@
               "additionalProperties": true,
               "maxProperties": 128
             }
+          },
+          "packageContracts": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "moduleKey": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                  "minLength": 2,
+                  "maxLength": 96
+                },
+                "moduleVersion": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                  "maxLength": 32
+                },
+                "artifactSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "minLength": 64,
+                  "maxLength": 64
+                },
+                "contractKind": {
+                  "type": "string",
+                  "enum": [
+                    "package_semantic_v1"
+                  ]
+                },
+                "structuralDialect": {
+                  "type": "string",
+                  "enum": [
+                    "agentdb-assertion-v1"
+                  ]
+                },
+                "semanticContract": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "formatVersion": {
+                      "type": "integer",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "source": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "modelKey": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                          "minLength": 2,
+                          "maxLength": 96
+                        },
+                        "modelVersion": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                          "maxLength": 32
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$",
+                          "minLength": 64,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "modelKey",
+                        "modelVersion",
+                        "sha256"
+                      ]
+                    },
+                    "constraints": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                            "minLength": 2,
+                            "maxLength": 96
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "enum",
+                              "nullability",
+                              "required",
+                              "bound",
+                              "arithmetic",
+                              "date",
+                              "pattern",
+                              "cross_field"
+                            ]
+                          },
+                          "sourcePointer": {
+                            "type": "string",
+                            "maxLength": 512
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "sourcePointer"
+                        ]
+                      }
+                    },
+                    "structural": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "description": "Structural witness objects are closed and verified against package assertions at installation. Their expected value is a JSON scalar or bounded array.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "maxProperties": 128
+                      }
+                    },
+                    "omissions": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "properties": {
+                          "constraintId": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                            "minLength": 2,
+                            "maxLength": 96
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "runtime_rule",
+                              "validation_query"
+                            ]
+                          },
+                          "enforcementExportKey": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                            "minLength": 2,
+                            "maxLength": 96
+                          },
+                          "ruleId": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                            "minLength": 2,
+                            "maxLength": 96
+                          }
+                        },
+                        "required": [
+                          "constraintId",
+                          "reason",
+                          "enforcementExportKey",
+                          "ruleId"
+                        ]
+                      }
+                    },
+                    "validationQuery": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "exportKey": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                          "minLength": 2,
+                          "maxLength": 96
+                        }
+                      },
+                      "required": [
+                        "exportKey"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "formatVersion",
+                    "source",
+                    "constraints",
+                    "structural",
+                    "omissions"
+                  ]
+                }
+              },
+              "required": [
+                "moduleKey",
+                "moduleVersion",
+                "artifactSha256",
+                "contractKind",
+                "structuralDialect",
+                "semanticContract"
+              ]
+            }
           }
         },
         "required": [
           "formatVersion",
-          "resources"
+          "resources",
+          "packageContracts"
         ]
       },
       "ModuleDependencies": {
@@ -26136,7 +26335,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000183__claim_invocation_permissions"
+            "const": "000184__module_semantic_catalog"
           },
           "api": {
             "type": "string",
@@ -26154,7 +26353,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.3"
+            "const": "1/0.1.4"
           }
         },
         "required": [
