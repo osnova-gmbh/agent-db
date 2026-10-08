@@ -247,6 +247,7 @@ describe('production queue install and catalog audit', () => {
         '000188__resume_parent_cancellation',
         '000189__human_decision_waits',
         '000190__model_spend',
+        '000191__runtime_audit_events',
         '000192__checkpoint_publication_recovery',
       ]);
       const second = await runCoreMigrations(
