@@ -605,7 +605,7 @@ GRANT EXECUTE ON FUNCTION core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uu
 UPDATE core.component_versions SET version='000190__model_spend',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions
-  SET version='12201d114be6e876c6db50e54de71aafe42aa3e7ab540b6a731fde71a49bdf4e',
+  SET version='2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
       recorded_at=clock_timestamp() WHERE component='openapi';
 UPDATE core.component_versions SET version='1/0.1.9',
   recorded_at=clock_timestamp() WHERE component='sdk';
