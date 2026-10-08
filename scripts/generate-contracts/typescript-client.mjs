@@ -1,4 +1,4 @@
-import { isCaseGraph, isPaginated } from './operation-rules.mjs';
+import { isCaseGraph, isModuleReadiness, isPaginated } from './operation-rules.mjs';
 import { buildTypeAliases } from './schema-to-typescript.mjs';
 
 function pathTemplate(template) {
@@ -38,6 +38,9 @@ function buildMethod(operation) {
         : 'query?: { limit?: number; after?: string; purpose?: string }',
     );
   }
+  if (isModuleReadiness(operation)) {
+    args.push('query: { installationId: string }');
+  }
   if (operation.auth !== 'public') args.push('options?: AgentDbRequestOptions');
   const bodyArg = operation.request ? 'input' : 'undefined';
   if (isPaginated(operation)) {
@@ -50,6 +53,12 @@ ${isCaseGraph(operation) ? "    if (query?.edgeLimit !== undefined) queryParams.
     if (query?.purpose) queryParams.set('purpose', query.purpose);
     const suffix = queryParams.toString();
     return this.request('${operation.method}', suffix ? \`\${resolvedPath}?\${suffix}\` : resolvedPath, ${bodyArg}, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
+  }`;
+  }
+  if (isModuleReadiness(operation)) {
+    return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
+    const queryParams = new URLSearchParams({ installationId: query.installationId });
+    return this.request('${operation.method}', \`${operation.path}?\${queryParams}\`, ${bodyArg}, '${operation.auth}', options);
   }`;
   }
   const pathExpr =

@@ -289,7 +289,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=12201d114be6e876c6db50e54de71aafe42aa3e7ab540b6a731fde71a49bdf4e',
+        'openapi=2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000190__model_spend',
