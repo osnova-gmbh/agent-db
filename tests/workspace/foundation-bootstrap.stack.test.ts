@@ -249,6 +249,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
         '000185__retained_cohort_eligibility',
+        '000186__retained_cohort_readiness',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

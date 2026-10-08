@@ -93,6 +93,16 @@ describe('contract generation', () => {
     expect(openapi.paths['/v1/worker/claims'].post.responses['204']).toEqual({
       description: 'No work available',
     });
+    expect(openapi.paths['/v1/worker/module-readiness'].get.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'installationId',
+          in: 'query',
+          required: true,
+          schema: { $ref: '#/components/schemas/AgentDbId' },
+        }),
+      ]),
+    );
     expect(openapi.paths['/v1/provider-callbacks/{provider}'].post.security).toEqual([
       { providerCallbackSignature: [] },
     ]);
@@ -172,12 +182,43 @@ describe('contract generation', () => {
     expect(typeof client.getRun).toBe('function');
   });
 
+  it('passes the loaded installation selector in worker readiness requests', async () => {
+    const urls: string[] = [];
+    const installationId = '00000000-0000-4000-8000-000000000001';
+    const client = new AgentDbClient({
+      baseUrl: 'http://127.0.0.1:9',
+      fetchImpl: async (url) => {
+        urls.push(String(url));
+        return new Response(
+          JSON.stringify({
+            ready: true,
+            installationId,
+            agentVersionId: '00000000-0000-4000-8000-000000000002',
+            deploymentId: '00000000-0000-4000-8000-000000000003',
+            poolId: '00000000-0000-4000-8000-000000000004',
+            cohortStatus: 'retained',
+            databasePackages: [],
+            failures: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+    const readiness = await client.getWorkerModuleReadiness(
+      { installationId },
+      { serviceToken: 'worker-credential' },
+    );
+    expect(readiness.cohortStatus).toBe('retained');
+    expect(new URL(urls[0]!).searchParams.get('installationId')).toBe(installationId);
+  });
+
   it('generates importable Python client with AgentDbError semantics', () => {
     const generated = readFileSync(join(repoRoot, 'clients/python/agentdb/generated.py'), 'utf8');
     expect(generated).toContain('class AgentDbClient');
     expect(generated).toContain('class AgentDbError(Exception)');
     expect(generated).not.toMatch(/^@dataclass\(frozen=True\)\nclass AgentDbError:/m);
     expect(generated).toContain('def _decode(');
+    expect(generated).toContain('def getWorkerModuleReadiness(self, installationId: str,');
     execSync(
       'python -m py_compile clients/python/agentdb/generated.py clients/python/agentdb/__init__.py',
       {

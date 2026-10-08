@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.4'
-SDK_PACKAGE_VERSION = '0.1.4'
+PYTHON_CLIENT_SURFACE = '1/0.1.5'
+SDK_PACKAGE_VERSION = '0.1.5'
 
 
 @dataclass(frozen=True)
@@ -417,9 +417,9 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000185__retained_cohort_eligibility']
+    schemaSurface: Literal['000186__retained_cohort_readiness']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.4']
+    sdkSurface: Literal['1/0.1.5']
     claimPayloadVersion: Literal[2]
 
 
@@ -1029,6 +1029,11 @@ ModuleInput = dict[str, Any]
 @dataclass(frozen=True)
 class ModuleReadiness:
     ready: bool
+    installationId: str
+    agentVersionId: str
+    deploymentId: str
+    poolId: str
+    cohortStatus: Literal['active', 'retained']
     databasePackages: list[dict[str, Any]]
     failures: list[dict[str, Any]]
 
@@ -1519,11 +1524,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000185__retained_cohort_eligibility']
+    schema: Literal['000186__retained_cohort_readiness']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.4']
+    sdk: Literal['1/0.1.5']
 
 
 @dataclass(frozen=True)
@@ -2388,8 +2393,8 @@ class AgentDbClient:
     def getWorkerModuleDependencies(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> ModuleDependencies:
         return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/module-dependencies", attemptId=attemptId), None, 'attempt', options), 'ModuleDependencies')
 
-    def getWorkerModuleReadiness(self, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
-        return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options), 'ModuleReadiness')
+    def getWorkerModuleReadiness(self, installationId: str, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
+        return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options, params={'installationId': installationId}), 'ModuleReadiness')
 
     def putModuleSettings(self, body: ModuleSettingsRequest, moduleKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
         return _decode(self._request('POST', self._path("/v1/modules/{moduleKey}/settings", moduleKey=moduleKey), body, 'client', options), 'ModuleResult')

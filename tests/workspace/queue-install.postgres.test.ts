@@ -242,6 +242,7 @@ describe('production queue install and catalog audit', () => {
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
         '000185__retained_cohort_eligibility',
+        '000186__retained_cohort_readiness',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

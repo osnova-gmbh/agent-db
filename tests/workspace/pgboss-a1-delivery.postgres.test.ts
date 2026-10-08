@@ -414,6 +414,7 @@ describe('pg-boss API delivery boundary', () => {
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
       '000184__module_semantic_catalog',
       '000185__retained_cohort_eligibility',
+      '000186__retained_cohort_readiness',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);

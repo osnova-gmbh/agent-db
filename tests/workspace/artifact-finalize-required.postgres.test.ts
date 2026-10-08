@@ -34,7 +34,7 @@ describe('artifact finalize required success paths', () => {
     const row = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
     );
-    expect(row.rows[0]?.['version']).toBe('000185__retained_cohort_eligibility');
+    expect(row.rows[0]?.['version']).toBe('000186__retained_cohort_readiness');
   });
 
   it('records evidence via allocate, upload, finalize, and links without new artifact rows', async () => {
