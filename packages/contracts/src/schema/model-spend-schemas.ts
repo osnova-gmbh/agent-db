@@ -8,7 +8,7 @@ const CURRENCY = { type: 'string', pattern: '^[A-Z]{3}$' } as const;
 const PRICE = { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,127}$' } as const;
 
 export const MODEL_SPEND_SCHEMAS: ContractSchemaRegistry = {
-  ClaimModelSpend: responseObject(
+  ClaimModelSpend: strictRequest(
     {
       runId: AGENTDB_ID,
       installationId: AGENTDB_ID,

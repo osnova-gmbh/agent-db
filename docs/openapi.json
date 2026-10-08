@@ -20473,7 +20473,7 @@
       },
       "ClaimModelSpend": {
         "type": "object",
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "runId": {
             "type": "string",
