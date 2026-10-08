@@ -267,6 +267,8 @@ describe('core migration runner', () => {
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
+        '000185__retained_cohort_eligibility',
+        '000186__retained_cohort_readiness',
         '000187__checkpoint_bound_park',
         '000188__resume_parent_cancellation',
       ]);
@@ -287,7 +289,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=01d8909b59c49ec7e4fbf942f90a9b25f33cbd4270d3d84a970df047ca571e54',
+        'openapi=c2f3a84e072f54267c9f1c64494eb087247d174c9e596b671b611abb2cc6e4fb',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000188__resume_parent_cancellation',

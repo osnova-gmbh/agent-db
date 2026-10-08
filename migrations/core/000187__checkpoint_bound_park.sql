@@ -173,7 +173,7 @@ UPDATE core.component_versions
    SET version = '000187__checkpoint_bound_park', recorded_at = clock_timestamp()
  WHERE component = 'schema';
 UPDATE core.component_versions
-   SET version = '6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633',
+   SET version = 'a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843',
        recorded_at = clock_timestamp()
  WHERE component = 'openapi';
 UPDATE core.component_versions

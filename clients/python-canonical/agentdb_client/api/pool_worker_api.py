@@ -16,6 +16,7 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
+from uuid import UUID
 from agentdb_client.models.claim_resource import ClaimResource
 from agentdb_client.models.claim_work_request import ClaimWorkRequest
 from agentdb_client.models.module_readiness import ModuleReadiness
@@ -330,6 +331,7 @@ class PoolWorkerApi:
     @validate_call
     def get_worker_module_readiness(
         self,
+        installation_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -346,6 +348,8 @@ class PoolWorkerApi:
         """get_worker_module_readiness
 
 
+        :param installation_id: (required)
+        :type installation_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -369,6 +373,7 @@ class PoolWorkerApi:
         """ # noqa: E501
 
         _param = self._get_worker_module_readiness_serialize(
+            installation_id=installation_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -397,6 +402,7 @@ class PoolWorkerApi:
     @validate_call
     def get_worker_module_readiness_with_http_info(
         self,
+        installation_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -413,6 +419,8 @@ class PoolWorkerApi:
         """get_worker_module_readiness
 
 
+        :param installation_id: (required)
+        :type installation_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -436,6 +444,7 @@ class PoolWorkerApi:
         """ # noqa: E501
 
         _param = self._get_worker_module_readiness_serialize(
+            installation_id=installation_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -464,6 +473,7 @@ class PoolWorkerApi:
     @validate_call
     def get_worker_module_readiness_without_preload_content(
         self,
+        installation_id: UUID,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -480,6 +490,8 @@ class PoolWorkerApi:
         """get_worker_module_readiness
 
 
+        :param installation_id: (required)
+        :type installation_id: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -503,6 +515,7 @@ class PoolWorkerApi:
         """ # noqa: E501
 
         _param = self._get_worker_module_readiness_serialize(
+            installation_id=installation_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -526,6 +539,7 @@ class PoolWorkerApi:
 
     def _get_worker_module_readiness_serialize(
         self,
+        installation_id,
         _request_auth,
         _content_type,
         _headers,
@@ -548,6 +562,10 @@ class PoolWorkerApi:
 
         # process the path parameters
         # process the query parameters
+        if installation_id is not None:
+
+            _query_params.append(('installationId', installation_id))
+
         # process the header parameters
         # process the form parameters
         # process the body parameter

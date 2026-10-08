@@ -13,8 +13,11 @@ import {
 } from '../../packages/deployment/src/index.ts';
 import { publishBundle } from '../../packages/deployment/src/modules/registry.ts';
 import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import { parseClaimResource } from '../../packages/contracts/src/index.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
+import { claimAndParse } from './claim-materialization.helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 
 const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
@@ -1573,4 +1576,233 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) FROM PUBLIC
       await blocker.end();
     }
   }, 120_000);
+
+  it('serializes retained and current agent cohorts at one module natural key', async () => {
+    const variant = 'cohorts';
+    const candidate = await bundle(
+      '1.0.0',
+      undefined,
+      true,
+      variant,
+      1,
+      createFunction,
+      false,
+      true,
+    );
+    const key = candidate.manifest.moduleKey;
+    const objectType = `${typeKey}${variant}`;
+    const command = candidate.manifest.exports.find((entry) => entry.key === 'records.create')!;
+    const attach = (installationId: string) =>
+      applyModule(
+        config,
+        {
+          ...request(candidate, tenant, 1),
+          installationId,
+          requirements: [
+            {
+              module_key: key,
+              version: candidate.manifest.version,
+              artifact_sha256: candidate.digest,
+              exports: [
+                {
+                  kind: 'command',
+                  key: command.key,
+                  export_version: command.version,
+                  contract_id: command.contractId,
+                },
+              ],
+            },
+          ],
+        },
+        candidate.approved,
+      );
+    await applyModule(
+      config,
+      {
+        ...request(candidate, tenant, 0),
+        installationId: stack.ids.installationA,
+        requirements: [
+          {
+            module_key: key,
+            version: candidate.manifest.version,
+            artifact_sha256: candidate.digest,
+            exports: [
+              {
+                kind: 'command',
+                key: command.key,
+                export_version: command.version,
+                contract_id: command.contractId,
+              },
+            ],
+          },
+        ],
+      },
+      candidate.approved,
+    );
+    const v1 = (
+      await stack.ownerQuery(
+        'SELECT definition_id,version_id,deployment_id,pool_id FROM core.agent_deployments WHERE tenant_id=$1 AND installation_id=$2',
+        [tenant, stack.ids.installationA],
+      )
+    ).rows[0]!;
+    const admit = async (installationId: string, name: string) => {
+      const input = await finalizeArtifactViaApi(stack, name, randomUUID());
+      const response = await stack.post(
+        '/v1/queries',
+        {
+          installationId,
+          input: { sha256: input.sha256 },
+        },
+        stack.ada(randomUUID()),
+      );
+      expect(response.status, JSON.stringify(response.body)).toBe(202);
+      return response.body;
+    };
+    const oldRun = await admit(stack.ids.installationA, 'retained-cohort-old');
+    await stack.ownerQuery(
+      "UPDATE core.pool_workers SET status='disabled' WHERE pool_id=$1 AND principal_id=$2",
+      [v1['pool_id'], stack.ids.worker2],
+    );
+    await stack.ownerQuery('SELECT core.retain_agent_cohort($1,$2,$3)', [
+      tenant,
+      stack.ids.installationA,
+      v1['deployment_id'],
+    ]);
+    const version = await stack.post(
+      `/v1/admin/agent-definitions/${v1['definition_id']}/versions`,
+      {
+        versionLabel: '2.0.0',
+        executableSha256: '33'.repeat(32),
+        manifestSha256: '44'.repeat(32),
+      },
+      platformHeaders(`cohort-version-${suffix}`),
+    );
+    expect(version.status, JSON.stringify(version.body)).toBe(201);
+    const pool = await stack.post(
+      '/v1/admin/pools',
+      {
+        definitionId: v1['definition_id'],
+        versionId: version.body['versionId'],
+        name: `cohort-v2-${suffix}`,
+      },
+      platformHeaders(`cohort-pool-${suffix}`),
+    );
+    expect(pool.status, JSON.stringify(pool.body)).toBe(201);
+    const worker = await stack.post(
+      `/v1/admin/pools/${pool.body['poolId']}/workers`,
+      {
+        principalId: stack.ids.worker2,
+      },
+      platformHeaders(`cohort-worker-${suffix}`),
+    );
+    expect(worker.status, JSON.stringify(worker.body)).toBe(201);
+    const installation = await stack.post(
+      '/v1/admin/installations',
+      {
+        tenantId: tenant,
+        definitionId: v1['definition_id'],
+        versionId: version.body['versionId'],
+        agentPrincipalId: stack.ids.agent,
+      },
+      platformHeaders(`cohort-install-${suffix}`),
+    );
+    expect(installation.status, JSON.stringify(installation.body)).toBe(201);
+    const deployment = await stack.post(
+      '/v1/admin/deployments',
+      {
+        tenantId: tenant,
+        installationId: installation.body['installationId'],
+        poolId: pool.body['poolId'],
+      },
+      platformHeaders(`cohort-deploy-${suffix}`),
+    );
+    expect(deployment.status, JSON.stringify(deployment.body)).toBe(201);
+    const reused = await attach(String(installation.body['installationId']));
+    expect(reused.reused).toBe(true);
+    const newRun = await admit(String(installation.body['installationId']), 'current-cohort-new');
+    const pins = await stack.ownerQuery(
+      'SELECT run_id,version,artifact_sha256 FROM core.run_module_dependencies WHERE tenant_id=$1 AND module_key=$2 AND run_id=ANY($3::uuid[]) ORDER BY run_id',
+      [tenant, key, [oldRun['runId'], newRun['runId']]],
+    );
+    expect(pins.rows).toHaveLength(2);
+    expect(pins.rows.every((row) => row['version'] === '1.0.0')).toBe(true);
+    const claim = async (dispatchId: string, workerName: 'worker-1' | 'worker-2') => {
+      if (workerName === 'worker-1')
+        return (await claimAndParse(stack, dispatchId, randomUUID())).resource;
+      await stack.admitFixtureDispatch(dispatchId);
+      const response = await stack.withOnlyFixtureDispatch(dispatchId, () =>
+        stack.post('/v1/worker/claims', {}, stack.worker(workerName, randomUUID())),
+      );
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      return parseClaimResource(response.body);
+    };
+    const start = async (dispatchId: string, workerName: 'worker-1' | 'worker-2') => {
+      const active = await claim(dispatchId, workerName);
+      const response = await stack.post(
+        `/v1/worker/attempts/${active.attemptId}/executions`,
+        {
+          generation: active.generation,
+        },
+        stack.workerAttempt(active.token, randomUUID(), workerName),
+      );
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      return { active, workerName, executionId: String(response.body['executionId']) };
+    };
+    const oldAttempt = await start(String(oldRun['dispatchId']), 'worker-1');
+    const newAttempt = await start(String(newRun['dispatchId']), 'worker-2');
+    const call = (attempt: Awaited<ReturnType<typeof start>>, natural: string) =>
+      stack.post(
+        `/v1/worker/attempts/${attempt.active.attemptId}/modules/${key}/commands/records.create`,
+        {
+          generation: attempt.active.generation,
+          executionId: attempt.executionId,
+          moduleVersion: candidate.manifest.version,
+          artifactSha256: candidate.digest,
+          exportVersion: command.version,
+          contractId: command.contractId,
+          workerRequestId: randomUUID(),
+          input: { label: natural },
+        },
+        stack.workerAttempt(attempt.active.token, randomUUID(), attempt.workerName),
+      );
+    const natural = `retained-current-${suffix}`;
+    const blocker = await publicationClient();
+    const identity = `${tenant}${objectType}${natural}`;
+    try {
+      const pid = Number((await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0]['pid']);
+      await blocker.query('SELECT pg_advisory_lock(hashtextextended($1,169))', [identity]);
+      const calls = [call(oldAttempt, natural), call(newAttempt, natural)];
+      await expect
+        .poll(
+          async () =>
+            Number(
+              (
+                await blocker.query(
+                  "SELECT count(*) AS waiting FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid WHERE l.locktype='advisory' AND NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))",
+                  [pid],
+                )
+              ).rows[0]['waiting'],
+            ),
+          { timeout: 10_000 },
+        )
+        .toBe(2);
+      await blocker.query('SELECT pg_advisory_unlock(hashtextextended($1,169))', [identity]);
+      const results = await Promise.all(calls);
+      expect(results.map((result) => result.status)).toEqual([200, 200]);
+      expect(results[0].body['objectId']).toBe(results[1].body['objectId']);
+      const effects = await stack.ownerQuery(
+        `SELECT
+          (SELECT count(*)::int FROM core.objects WHERE tenant_id=$1 AND type_key=$2) AS objects,
+          (SELECT count(*)::int FROM core.module_object_keys WHERE tenant_id=$1 AND object_type=$2) AS keys,
+          (SELECT count(*)::int FROM core.module_worker_receipts WHERE tenant_id=$1 AND module_key=$3) AS receipts`,
+        [tenant, objectType, key],
+      );
+      expect(effects.rows).toEqual([{ objects: 1, keys: 1, receipts: 2 }]);
+    } finally {
+      await blocker
+        .query('SELECT pg_advisory_unlock(hashtextextended($1,169))', [identity])
+        .catch(() => undefined);
+      await blocker.end();
+    }
+  }, 180_000);
 });

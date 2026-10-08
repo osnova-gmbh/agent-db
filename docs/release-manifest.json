@@ -170,6 +170,8 @@
       "000182__module_capability_scope",
       "000183__claim_invocation_permissions",
       "000184__module_semantic_catalog",
+      "000185__retained_cohort_eligibility",
+      "000186__retained_cohort_readiness",
       "000187__checkpoint_bound_park",
       "000188__resume_parent_cancellation"
     ]
@@ -179,7 +181,7 @@
     "schema": "000188__resume_parent_cancellation",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "01d8909b59c49ec7e4fbf942f90a9b25f33cbd4270d3d84a970df047ca571e54",
+    "openapi": "c2f3a84e072f54267c9f1c64494eb087247d174c9e596b671b611abb2cc6e4fb",
     "sdk": "1/0.1.7"
   },
   "api": {
@@ -238,7 +240,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "ab17ba5ddb948d0f03ddc7d45291f091b2c6dcd5a520c0ef9669e5185c35b704",
-    "python": "477b5d81a9beeb48b31be64e74b81d5f7e727226bfdee4c011b5e663a06a42ea"
+    "typescript": "0a4f8688f6ba3e42ad11fb334f80f414cc4959ff1744332af6697260727daaca",
+    "python": "d00fe170d450a1664361432183bd1100edcd584d4660952a39d5864c5429216b"
   }
 }
