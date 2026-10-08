@@ -309,6 +309,9 @@ describe('per-run model spend admission', () => {
       await workerSql('cmd_settle_model_spend', settled, claim.attemptId, claim.token),
     ).toEqual(receipt.body);
     await expect(
+      workerSql('cmd_reserve_model_spend', winner, claim.attemptId, claim.token),
+    ).rejects.toThrow(/invalid_transition/);
+    await expect(
       workerSql(
         'cmd_settle_model_spend',
         { ...settled, evidenceSha256: 'c'.repeat(64) },
@@ -334,6 +337,9 @@ describe('per-run model spend admission', () => {
     expect(
       await workerSql('cmd_mark_model_spend_uncertain', uncertain, claim.attemptId, claim.token),
     ).toEqual(held.body);
+    await expect(
+      workerSql('cmd_reserve_model_spend', next, claim.attemptId, claim.token),
+    ).rejects.toThrow(/invalid_transition/);
     await expect(
       workerSql(
         'cmd_settle_model_spend',
