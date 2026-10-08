@@ -241,6 +241,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_tenant uuid; v_dispatch core.queue_dispatches%ROWTYPE;
   v_job record; v_jobs jsonb := '[]'::jsonb; v_run_lifecycle text;
 BEGIN
+  PERFORM core.queue_require_recovery_active();
   PERFORM core.require_scope('tenant');
   v_tenant := core.require_run_permission(p_run, 'run.cancel');
   -- Serialize before collecting jobs, including a successor committed by resume.
@@ -275,6 +276,7 @@ CREATE OR REPLACE FUNCTION core.queue_finalize_run_cancel(p_run uuid) RETURNS vo
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_tenant uuid; v_dispatch core.queue_dispatches%ROWTYPE;
 BEGIN
+  PERFORM core.queue_require_recovery_active();
   PERFORM core.require_scope('tenant');
   v_tenant := core.require_run_permission(p_run,'run.cancel');
   IF NOT EXISTS (SELECT 1 FROM core.runs WHERE tenant_id=v_tenant
