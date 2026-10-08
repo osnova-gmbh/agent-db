@@ -890,18 +890,19 @@ describe('pg-boss API delivery boundary', () => {
       attemptWorkerHeaders(token, `park-exec-${randomUUID()}`),
     );
     expect(execution.status).toBe(201);
-    const checkpoint = await post(
+    const v2Payload = {
+      format: 'agentdb.checkpoint.v2',
+      cursor: { kind: 'deterministic', value: 'park' },
+      completedActions: [],
+      pendingWaits: [],
+      pendingActions: [],
+      resumeFormat: 'agentdb.checkpoint.v2',
+    };
+    let checkpoint = await post(
       `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
       {
         generation: claim.body['generation'],
-        payload: {
-          format: 'agentdb.checkpoint.v2',
-          cursor: { kind: 'deterministic', value: 'park' },
-          completedActions: [],
-          pendingWaits: [],
-          pendingActions: [],
-          resumeFormat: 'agentdb.checkpoint.v2',
-        },
+        payload: v2Payload,
       },
       attemptWorkerHeaders(token, `park-checkpoint-${randomUUID()}`),
     );
@@ -922,6 +923,25 @@ describe('pg-boss API delivery boundary', () => {
       attemptWorkerHeaders(token, `park-wrong-generation-${randomUUID()}`),
     );
     expect(wrongGeneration.status).toBe(409);
+    const newerV1 = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      { generation: claim.body['generation'], payload: { format: 'agentdb.checkpoint.v1' } },
+      attemptWorkerHeaders(token, `park-v1-after-v2-${randomUUID()}`),
+    );
+    expect(newerV1.status).toBe(201);
+    const staleV2Park = await post(
+      path,
+      { generation: claim.body['generation'], checkpointId: checkpoint.body['checkpointId'] },
+      attemptWorkerHeaders(token, `park-stale-v2-${randomUUID()}`),
+    );
+    expect(staleV2Park.status).toBe(409);
+    expect(staleV2Park.body['code']).toBe('completion_requirements_unmet');
+    checkpoint = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      { generation: claim.body['generation'], payload: v2Payload },
+      attemptWorkerHeaders(token, `park-current-v2-${randomUUID()}`),
+    );
+    expect(checkpoint.status).toBe(201);
     const headers = attemptWorkerHeaders(token, `park-settle-${randomUUID()}`);
     const parkRequest = {
       generation: claim.body['generation'],

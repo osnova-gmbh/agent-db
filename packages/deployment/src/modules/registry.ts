@@ -125,7 +125,7 @@ async function writeBundle(
       digest,
       m,
       DEPLOYMENT_PRINCIPAL,
-      generateModuleContractBundle(m, digest),
+      generateModuleContractBundle(m, digest, bundle.semanticContract),
     ],
   );
   for (const e of m.exports)
@@ -443,8 +443,8 @@ export async function grantExports(
     for (const p of principals) {
       const grantId = randomUUID();
       const added = await client.query(
-        'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS(SELECT 1 FROM core.capability_grants WHERE tenant_id=$1 AND principal_id=$3 AND capability=$4 AND revoked_at IS NULL)',
-        [tenantId, grantId, p, e.capability, { moduleKey: m.moduleKey }],
+        "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS(SELECT 1 FROM core.capability_grants WHERE tenant_id=$1 AND principal_id=$3 AND capability=$4 AND scope=jsonb_build_object('moduleKey',$6::text) AND revoked_at IS NULL) ON CONFLICT DO NOTHING",
+        [tenantId, grantId, p, e.capability, { moduleKey: m.moduleKey }, m.moduleKey],
       );
       if (added.rowCount)
         await client.query(

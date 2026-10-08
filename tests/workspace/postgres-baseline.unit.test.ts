@@ -71,18 +71,20 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     .map((file) => `tests/workspace/${file}`);
   const reused = new Set([...REUSABLE_POSTGRES_FILES, POSTGRES_FIXTURE_PROOFS]);
   const cold = files.filter((file) => !reused.has(file));
-  expect(REUSABLE_POSTGRES_FILES).toHaveLength(56);
-  expect(reused.size).toBe(57);
-  expect(files).toHaveLength(84);
-  expect(cold).toHaveLength(27);
+  expect(REUSABLE_POSTGRES_FILES).toHaveLength(58);
+  expect(reused.size).toBe(59);
+  expect(files).toHaveLength(87);
+  expect(cold).toHaveLength(28);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   expect(
     files.filter((file) => file.includes('.upgrade.')).every((file) => cold.includes(file)),
   ).toBe(true);
   for (const proof of [
     'application-initialization',
+    'deployment-lock-contention',
     'invoice-package',
     'migration-runner',
+    'module-semantic-contract',
     'queue-install',
     'roles-provision',
     'process-restart-recovery',

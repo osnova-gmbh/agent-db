@@ -495,7 +495,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       schemaSurface: '000188__resume_parent_cancellation',
       queueSurface: '12.27.0/37',
       sdkSurface: '1/0.1.7',
-      claimPayloadVersion: 1,
+      claimPayloadVersion: 2,
     });
     const priv = await stack.ownerQuery(
       `SELECT has_function_privilege('agentdb_api', 'core.claim_release_compatibility()', 'EXECUTE') AS api,

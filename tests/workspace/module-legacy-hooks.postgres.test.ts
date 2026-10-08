@@ -127,8 +127,8 @@ describe('registered legacy module adapters', () => {
     );
     await stack.ownerQuery(
       `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
-      SELECT tenant_id,gen_random_uuid(),agent_principal_id,$3,'{}' FROM core.agent_installations WHERE tenant_id=$1 AND installation_id=$2`,
-      [tenant, installation, capability],
+      SELECT tenant_id,gen_random_uuid(),agent_principal_id,$3,jsonb_build_object('moduleKey',$4::text) FROM core.agent_installations WHERE tenant_id=$1 AND installation_id=$2`,
+      [tenant, installation, capability, moduleKey],
     );
   }, 120000);
   afterAll(async () => {

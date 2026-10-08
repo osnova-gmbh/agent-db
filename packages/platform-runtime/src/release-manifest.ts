@@ -167,6 +167,9 @@ export const RELEASE_MANIFEST = {
       '000179__module_resource_projection',
       '000180__module_command_exact_replay',
       '000181__module_object_type_conflict',
+      '000182__module_capability_scope',
+      '000183__claim_invocation_permissions',
+      '000184__module_semantic_catalog',
       '000187__checkpoint_bound_park',
       '000188__resume_parent_cancellation',
     ],
@@ -176,7 +179,7 @@ export const RELEASE_MANIFEST = {
     schema: '000188__resume_parent_cancellation',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'd78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
+    openapi: '01d8909b59c49ec7e4fbf942f90a9b25f33cbd4270d3d84a970df047ca571e54',
     sdk: '1/0.1.7',
   },
   api: {
@@ -235,7 +238,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '8d0188b519b1417d4422b3a6becd153f53018623ad565566c5f4d59a8de3bfac',
-    python: 'e7d5c619a2fdeda55849cf0836e100cc6e180d058497443a93760b874584d088',
+    typescript: 'ab17ba5ddb948d0f03ddc7d45291f091b2c6dcd5a520c0ef9669e5185c35b704',
+    python: '477b5d81a9beeb48b31be64e74b81d5f7e727226bfdee4c011b5e663a06a42ea',
   },
 } as const;

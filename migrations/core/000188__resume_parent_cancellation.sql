@@ -477,7 +477,7 @@ UPDATE core.component_versions
    SET version='000188__resume_parent_cancellation',recorded_at=clock_timestamp()
  WHERE component='schema';
 UPDATE core.component_versions
-   SET version='d78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
+   SET version='01d8909b59c49ec7e4fbf942f90a9b25f33cbd4270d3d84a970df047ca571e54',
        recorded_at=clock_timestamp()
  WHERE component='openapi';
 UPDATE core.component_versions
@@ -489,7 +489,7 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
     'productVersion','0.1.0','apiVersion','0.1.0',
     'schemaSurface',(SELECT version FROM core.component_versions WHERE component='schema'),
     'queueSurface','12.27.0/37','sdkSurface','1/0.1.7',
-    'claimPayloadVersion',1
+    'claimPayloadVersion',2
   );
 $$;
 ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
