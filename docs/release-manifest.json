@@ -172,16 +172,17 @@
       "000184__module_semantic_catalog",
       "000187__checkpoint_bound_park",
       "000188__resume_parent_cancellation",
-      "000189__human_decision_waits"
+      "000189__human_decision_waits",
+      "000190__model_spend"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000189__human_decision_waits",
+    "schema": "000190__model_spend",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "b6ee4c690b3b62f6a54d6f79242551973dc6613b0c70bf71d7574cb72c3e21a2",
-    "sdk": "1/0.1.8"
+    "openapi": "12201d114be6e876c6db50e54de71aafe42aa3e7ab540b6a731fde71a49bdf4e",
+    "sdk": "1/0.1.9"
   },
   "api": {
     "package": "@agentdb/api",
@@ -239,7 +240,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "f98ce535f35b0ac9cfcf993134a758699eebb6924eb979bcff3b5090cb4aea4a",
-    "python": "d95fe4989e21c24e8a145dfb4723b362bce79ddfa4340f0a9a4faad9f91c6331"
+    "typescript": "f29e03a9ad8825e9b7273efd24ea69f3eeabe8740bebe0ccee7274f4f8e78fd9",
+    "python": "f8f22e53c81789beb5f61580a5adef19cea13c3fdec2669b0035e637a94c032f"
   }
 }

@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000189__human_decision_waits';
+const SCHEMA_HEAD = '000190__model_spend';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

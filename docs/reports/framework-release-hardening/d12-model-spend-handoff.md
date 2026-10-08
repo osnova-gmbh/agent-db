@@ -1,6 +1,6 @@
 # D12 AgentDb model spend contract for Runtime R10
 
-Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. Provisional D10/D11 source is integrated and its focused PostgreSQL tests pass. Final dependency integration, release metadata, and canonical clients remain. Do not treat this provisional branch as a released wire surface.
+Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. Provisional D10/D11 source is integrated; schema 000190 and SDK 0.1.9 metadata are generated. The focused spend, decision, and migration PostgreSQL suites pass 10/10. Final D09/D10/D11 dependency integration and canonical client regeneration remain. Do not treat this provisional branch as a released wire surface.
 
 ## Admission and reviewed price authority
 

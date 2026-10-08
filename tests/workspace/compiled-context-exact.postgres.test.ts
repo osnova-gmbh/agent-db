@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000189__human_decision_waits');
+    expect(row.rows[0]?.['version']).toBe('000190__model_spend');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {
