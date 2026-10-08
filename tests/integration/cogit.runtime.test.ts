@@ -1,27 +1,40 @@
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, unlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import pg from 'pg';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { expect, it } from 'vitest';
 import { disposableComposeProjectName } from '../../packages/deployment/src/index.ts';
 import { ensureEnv, envFile, readEnvFile, runCompose } from '../../scripts/hndb.mjs';
 import { seedPublication } from '../workspace/query-wait.seed.ts';
-import { httpJson, httpPutContent, tenantHeaders } from '../workspace/publication-stack.helpers.ts';
+import {
+  httpJson,
+  httpPutContent,
+  platformHeaders,
+  tenantHeaders,
+} from '../workspace/publication-stack.helpers.ts';
+
+type ProbeCohort = {
+  python: string;
+  cohortReceipt: string;
+  manifestPath: string;
+  agentEntrypoint: string;
+  installationId: string;
+  poolId: string;
+};
 
 function pythonProbe(
   root: string,
+  cohort: ProbeCohort,
   config: object,
   abandon = false,
 ): Promise<Record<string, unknown>> {
-  const python = join(
-    root,
-    '.venv',
-    process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
-  );
   return new Promise((resolveProbe, reject) => {
-    const child = spawn(python, ['scripts/prove_agentdb_worker.py'], {
+    const child = spawn(cohort.python, ['-I', 'scripts/prove_agentdb_worker.py'], {
       cwd: root,
       shell: false,
       windowsHide: true,
@@ -50,7 +63,15 @@ function pythonProbe(
         }
       }
     });
-    child.stdin.end(JSON.stringify({ config, abandon }));
+    child.stdin.end(
+      JSON.stringify({
+        config,
+        abandon,
+        cohortReceipt: cohort.cohortReceipt,
+        manifestPath: cohort.manifestPath,
+        agentEntrypoint: cohort.agentEntrypoint,
+      }),
+    );
   });
 }
 
@@ -108,6 +129,166 @@ async function expirePgBossAttempt(
   expect(expired.rows[0]).toMatchObject({ state: 'retry', retry_count: 0 });
 }
 
+async function publishProbeCohort(
+  root: string,
+  project: string,
+  ids: Record<string, string>,
+  db: pg.Client,
+  post: (
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ) => Promise<{
+    status: number;
+    body: Record<string, unknown>;
+  }>,
+): Promise<ProbeCohort> {
+  const requiredWheel = (name: string): string => {
+    const value = process.env[name];
+    if (!value) throw new Error(`${name} must name the exact packaged wheel`);
+    return resolve(value);
+  };
+  const builderPython = join(
+    root,
+    '.venv',
+    process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+  );
+  const outputDirectory = join(root, '.quality', 'reports', 'agentdb-packaged', project, 'cohort');
+  const specPath = `${outputDirectory}.spec.json`;
+  await mkdir(dirname(specPath), { recursive: true });
+  await writeFile(
+    specPath,
+    JSON.stringify({
+      outputDirectory,
+      sourceDirectory: fileURLToPath(new URL('./fixtures/runtime_probe_agent/', import.meta.url)),
+      entrypoint: 'runtime_probe_agent:RuntimeProbeAgent',
+      packageRequirement: {},
+      manifest: {
+        name: 'AgentDb packaged Runtime probe',
+        version: '1.0.0',
+        description: 'Installed canonical worker recovery proof',
+        runtime: { worker: { concurrency: 1 }, model: { profile: 'disabled' } },
+      },
+      runtimeWheel: requiredWheel('COGIT_RUNTIME_WHEEL'),
+      sdkWheel: requiredWheel('COGIT_SDK_WHEEL'),
+      clientWheel: requiredWheel('COGIT_CLIENT_WHEEL'),
+    }),
+  );
+  const builder = join(root, 'tests', 'cohort_fixture.py');
+  const { stdout } = await promisify(execFile)(builderPython, [builder, '--spec', specPath], {
+    windowsHide: true,
+    timeout: 180_000,
+    maxBuffer: 1024 * 1024,
+  });
+  const prepared = JSON.parse(stdout.trim()) as {
+    root: string;
+    python: string;
+    manifestPath: string;
+    agentEntrypoint: string;
+    executableSha256: string;
+    manifestSha256: string;
+  };
+  const suffix = `runtime-probe-${randomBytes(6).toString('hex')}`;
+  const admin = async (path: string, body: object, key: string) => {
+    const result = await post(path, body, platformHeaders(`${suffix}:${key}`));
+    expect(result.status, `${path}: ${JSON.stringify(result.body)}`).toBe(201);
+    return result.body;
+  };
+  const publisher = await admin(
+    '/v1/admin/publishers',
+    {
+      slug: suffix,
+      displayName: suffix,
+    },
+    'publisher',
+  );
+  const definition = await admin(
+    '/v1/admin/agent-definitions',
+    {
+      publisherId: publisher['publisherId'],
+      stableKey: suffix,
+      displayName: suffix,
+    },
+    'definition',
+  );
+  const version = await admin(
+    `/v1/admin/agent-definitions/${definition['definitionId']}/versions`,
+    {
+      versionLabel: '1.0.0',
+      executableSha256: prepared.executableSha256,
+      manifestSha256: prepared.manifestSha256,
+    },
+    'version',
+  );
+  const pool = await admin(
+    '/v1/admin/pools',
+    {
+      definitionId: definition['definitionId'],
+      versionId: version['versionId'],
+      name: suffix,
+    },
+    'pool',
+  );
+  // Remove only this disposable test worker's seeded legacy route before admission.
+  await db.query("UPDATE core.pool_workers SET status='disabled' WHERE principal_id=$1", [
+    ids['worker1'],
+  ]);
+  await admin(
+    `/v1/admin/pools/${pool['poolId']}/workers`,
+    {
+      principalId: ids['worker1'],
+    },
+    'worker',
+  );
+  const installation = await admin(
+    '/v1/admin/installations',
+    {
+      tenantId: ids['tenantA'],
+      definitionId: definition['definitionId'],
+      versionId: version['versionId'],
+      agentPrincipalId: ids['agent'],
+    },
+    'installation',
+  );
+  const deployment = await admin(
+    '/v1/admin/deployments',
+    {
+      tenantId: ids['tenantA'],
+      installationId: installation['installationId'],
+      poolId: pool['poolId'],
+    },
+    'deployment',
+  );
+  const cohortReceipt = join(prepared.root, 'cohort.json');
+  await writeFile(
+    cohortReceipt,
+    JSON.stringify({
+      contractVersion: 'cogit.worker-cohort.v1',
+      tenantId: ids['tenantA'],
+      route: {
+        installationId: installation['installationId'],
+        definitionId: definition['definitionId'],
+        versionId: version['versionId'],
+        deploymentId: deployment['deploymentId'],
+        poolId: pool['poolId'],
+        agentPrincipalId: ids['agent'],
+        executableSha256: prepared.executableSha256,
+        manifestSha256: prepared.manifestSha256,
+      },
+      manifest: 'cogit.yaml',
+      executable: 'executable.json',
+    }),
+  );
+  return {
+    python: prepared.python,
+    cohortReceipt,
+    manifestPath: prepared.manifestPath,
+    agentEntrypoint: prepared.agentEntrypoint,
+    installationId: String(installation['installationId']),
+    poolId: String(pool['poolId']),
+  };
+}
+
 it('executes through a real Runtime process and preserves recovery across container recreation', async () => {
   const runtime = process.env['COGIT_RUNTIME_CHECKOUT'];
   if (!runtime)
@@ -155,14 +336,14 @@ it('executes through a real Runtime process and preserves recovery across contai
     await runCompose(['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api'], false, env);
     db = new pg.Client(databaseConfig);
     await db.connect();
-    const pool = await db.query('SELECT pool_id FROM core.pool_workers WHERE principal_id = $1', [
-      ids.worker1,
-    ]);
+    const cohort = await publishProbeCohort(root, project, ids, db, post);
     const config = {
       url: base,
-      pool_id: pool.rows[0].pool_id,
+      pool_id: cohort.poolId,
+      installation_id: cohort.installationId,
       worker_token: env.AGENTDB_WORKER_CREDENTIAL,
       api_version: '0.1.0',
+      cohort_receipt: cohort.cohortReceipt,
     };
 
     async function enqueue(instruction: string): Promise<string> {
@@ -194,7 +375,7 @@ it('executes through a real Runtime process and preserves recovery across contai
         { sha256, byteLength: Buffer.byteLength(content) },
         ada(randomUUID()),
       );
-      const body = { installationId: ids.installationA, input: { sha256 } };
+      const body = { installationId: cohort.installationId, input: { sha256 } };
       const headers = ada(randomUUID());
       const query = await post('/v1/queries', body, headers);
       expect((await post('/v1/queries', body, headers)).body).toEqual(query.body);
@@ -202,7 +383,7 @@ it('executes through a real Runtime process and preserves recovery across contai
     }
 
     const runId = await enqueue('Persist a deterministic answer');
-    const abandoned = await pythonProbe(root, config, true);
+    const abandoned = await pythonProbe(root, cohort, config, true);
     await expirePgBossAttempt(
       db,
       String(abandoned['attemptId']),
@@ -214,7 +395,7 @@ it('executes through a real Runtime process and preserves recovery across contai
       false,
       env,
     );
-    expect(await pythonProbe(root, config)).toMatchObject({ claimed: 1, completed: 1 });
+    expect(await pythonProbe(root, cohort, config)).toMatchObject({ claimed: 1, completed: 1 });
     const redelivery = await db.query(
       `SELECT count(*)::integer AS n FROM core.work_attempts next
          JOIN core.work_attempts prior ON prior.pgboss_job_id=next.pgboss_job_id
@@ -266,8 +447,8 @@ it('executes through a real Runtime process and preserves recovery across contai
       output: { answer: 42 },
     });
     await enqueue('Continue with another task');
-    expect(await pythonProbe(root, config)).toMatchObject({ claimed: 1, completed: 1 });
-    expect(await pythonProbe(root, config)).toMatchObject({ claimed: 0, completed: 0 });
+    expect(await pythonProbe(root, cohort, config)).toMatchObject({ claimed: 1, completed: 1 });
+    expect(await pythonProbe(root, cohort, config)).toMatchObject({ claimed: 0, completed: 0 });
   } finally {
     await db?.end();
     try {
