@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
@@ -201,5 +202,47 @@ describe('bounded runtime audit events', () => {
       [body.eventKey],
     );
     expect(count.rows[0]['n']).toBe(0);
+  }, 120_000);
+
+  it('rejects null audit kind and phase in direct SQL worker commands', async () => {
+    const work = await activeExecution();
+    for (const malformed of [
+      { kind: null, phase: 'succeeded' },
+      { kind: 'model', phase: null },
+    ]) {
+      const client = new pg.Client(stack.apiConnection);
+      await client.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT core.begin_request($1,$2,$3,$4,$5,$6)', [
+          'worker',
+          null,
+          stack.ids.worker1,
+          randomUUID(),
+          randomUUID(),
+          work.attemptId,
+        ]);
+        await expect(
+          client.query('SELECT core.cmd_record_runtime_audit($1::jsonb,$2,$3)', [
+            {
+              executionId: work.executionId,
+              generation: work.generation,
+              eventKey: 'model.null-enum',
+              ...malformed,
+              attemptToken: work.token,
+            },
+            randomUUID(),
+            Buffer.alloc(32),
+          ]),
+        ).rejects.toThrow(/validation_failed/);
+      } finally {
+        await client.query('ROLLBACK');
+        await client.end();
+      }
+    }
+    const events = await stack.ownerQuery(
+      "SELECT count(*)::int AS n FROM core.events WHERE type_key='runtime.audit' AND payload->>'eventKey'='model.null-enum'",
+    );
+    expect(events.rows[0]?.['n']).toBe(0);
   }, 120_000);
 });

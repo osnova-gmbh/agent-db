@@ -48,6 +48,7 @@ BEGIN
   v_generation:=(p->>'generation')::integer;
   v_event_key:=p->>'eventKey'; v_kind:=p->>'kind'; v_phase:=p->>'phase';
   IF v_event_key IS NULL OR v_event_key !~ '^[a-z][a-z0-9._-]{0,127}$'
+    OR v_kind IS NULL OR v_phase IS NULL
     OR NOT (
       (v_kind='lifecycle' AND v_phase IN ('started','completed','failed','parked'))
       OR (v_kind='model' AND v_phase IN ('requested','succeeded','failed','uncertain'))
