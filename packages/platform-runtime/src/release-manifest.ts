@@ -177,7 +177,7 @@ export const RELEASE_MANIFEST = {
     schema: '000184__module_semantic_catalog',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '005dbf2b0235ec88aa35f58bcab4725a38440a90c747dd22e3ee63a4e4190b2d',
+    openapi: '11f7098d48f647d6f1ac57b941ac416af974fe82c0fafc23ae35a7ffa57f6739',
     sdk: '1/0.1.4',
   },
   api: {
@@ -236,7 +236,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '79d394e976723c08daf11a3476d6b664902060d0691cc81fac1e2b7c095e69b0',
-    python: 'e85a01dad6d790ef2a097b05e208a8f867b9f8cfcbfaa01e589adbd7b89839fc',
+    typescript: '4aef02d97ec363e53b4f8589f6f3519e3fbe554f151d2332bd6a0b1e3618206e',
+    python: '30c22c58b1a4be38601bb7c3896418a92631fa3fc590904ce0c1e7ac72f00b4a',
   },
 } as const;

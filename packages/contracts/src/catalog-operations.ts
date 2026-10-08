@@ -144,4 +144,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"operationId":"getWorkerModuleDependencies","method":"GET","path":"/v1/worker/attempts/{attemptId}/module-dependencies","status":200,"auth":"attempt","response":"ModuleDependencies"},
   {"operationId":"getWorkerModuleReadiness","method":"GET","path":"/v1/worker/module-readiness","status":200,"auth":"poolWorker","response":"ModuleReadiness"},
   {"operationId":"putModuleSettings","method":"POST","path":"/v1/modules/{moduleKey}/settings","status":200,"auth":"client","request":"ModuleSettingsRequest","response":"ModuleResult"},
+  {"operationId":"reserveModelSpend","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations","status":201,"auth":"attempt","request":"ReserveModelSpendRequest","response":"ModelSpendReservationResource"},
+  {"operationId":"settleModelSpend","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle","status":200,"auth":"attempt","request":"SettleModelSpendRequest","response":"ModelSpendSettlementResource"},
+  {"operationId":"markModelSpendUncertain","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain","status":200,"auth":"attempt","request":"MarkModelSpendUncertainRequest","response":"ModelSpendUncertaintyResource"},
+  {"operationId":"reconcileModelSpend","method":"POST","path":"/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile","status":200,"auth":"client","request":"ReconcileModelSpendRequest","response":"ModelSpendReconciliationResource"},
 ];

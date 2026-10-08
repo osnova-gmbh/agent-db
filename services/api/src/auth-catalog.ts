@@ -9,6 +9,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{definitionId\}/g, UUID)
     .replace(/\{poolId\}/g, UUID)
     .replace(/\{runId\}/g, UUID)
+    .replace(/\{callId\}/g, UUID)
     .replace(/\{grantId\}/g, UUID)
     .replace(/\{attemptId\}/g, UUID)
     .replace(/\{executionId\}/g, UUID)

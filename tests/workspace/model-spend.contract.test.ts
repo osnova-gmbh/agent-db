@@ -11,6 +11,7 @@ import {
 import { dispatchModelSpendCommand } from '../../packages/database/src/commands/model-spend.ts';
 import type { SqlClient } from '../../packages/database/src/sql.ts';
 import { dispatchModelSpendHttp } from '../../services/api/src/routes-model-spend.ts';
+import { resolveHttpAuthClass } from '../../services/api/src/auth-catalog.ts';
 
 describe('model spend wire commitments', () => {
   const callId = randomUUID();
@@ -116,6 +117,18 @@ describe('model spend wire commitments', () => {
       calls.push({ name, input: input as Record<string, unknown>, status });
       return { status, body: { ok: true } };
     };
+    expect(
+      resolveHttpAuthClass(
+        'POST',
+        `/v1/worker/executions/${executionId}/model-spend/reservations/${callId}/settle`,
+      ),
+    ).toBe('attempt');
+    expect(
+      resolveHttpAuthClass(
+        'POST',
+        `/v1/runs/${runId}/model-spend/reservations/${callId}/reconcile`,
+      ),
+    ).toBe('client');
     await dispatchModelSpendHttp(
       'POST',
       `/v1/worker/executions/${executionId}/model-spend/reservations`,

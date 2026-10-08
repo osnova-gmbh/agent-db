@@ -256,8 +256,23 @@ describe('per-run model spend admission', () => {
     const denied =
       one.status === 'rejected' ? one.reason : two.status === 'rejected' ? two.reason : undefined;
     expect(String(denied)).toContain('policy_denied');
-    const exact = await workerSql('cmd_reserve_model_spend', winner, claim.attemptId, claim.token);
-    expect(exact?.['reservedCost']).toBe('1.875000000000');
+    const exact = await stack.post(
+      `/v1/worker/executions/${executionId}/model-spend/reservations`,
+      {
+        generation: winner.generation,
+        callId: winner.callId,
+        requestId: winner.requestId,
+        requestSha256: winner.requestSha256,
+        modelKey: winner.modelKey,
+        priceVersion: winner.priceVersion,
+        currency: winner.currency,
+        maxInputTokens: winner.maxInputTokens,
+        maxOutputTokens: winner.maxOutputTokens,
+      },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(exact.status, JSON.stringify(exact.body)).toBe(201);
+    expect(exact.body['reservedCost']).toBe('1.875000000000');
     await expect(
       workerSql(
         'cmd_reserve_model_spend',
@@ -274,16 +289,21 @@ describe('per-run model spend admission', () => {
       actualOutputTokens: 100000,
       evidenceSha256: 'b'.repeat(64),
     };
-    const receipt = await workerSql(
-      'cmd_settle_model_spend',
-      settled,
-      claim.attemptId,
-      claim.token,
+    const receipt = await stack.post(
+      `/v1/worker/executions/${executionId}/model-spend/reservations/${winner.callId}/settle`,
+      {
+        generation: claim.generation,
+        actualInputTokens: settled.actualInputTokens,
+        actualOutputTokens: settled.actualOutputTokens,
+        evidenceSha256: settled.evidenceSha256,
+      },
+      stack.workerAttempt(claim.token, key()),
     );
-    expect(receipt?.['actualCost']).toBe('0.375000000000');
+    expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
+    expect(receipt.body['actualCost']).toBe('0.375000000000');
     expect(
       await workerSql('cmd_settle_model_spend', settled, claim.attemptId, claim.token),
-    ).toEqual(receipt);
+    ).toEqual(receipt.body);
     await expect(
       workerSql(
         'cmd_settle_model_spend',
@@ -300,16 +320,16 @@ describe('per-run model spend admission', () => {
       callId: next.callId,
       reasonSha256: 'd'.repeat(64),
     };
-    const held = await workerSql(
-      'cmd_mark_model_spend_uncertain',
-      uncertain,
-      claim.attemptId,
-      claim.token,
+    const held = await stack.post(
+      `/v1/worker/executions/${executionId}/model-spend/reservations/${next.callId}/uncertain`,
+      { generation: claim.generation, reasonSha256: uncertain.reasonSha256 },
+      stack.workerAttempt(claim.token, key()),
     );
-    expect(held?.['state']).toBe('uncertain');
+    expect(held.status, JSON.stringify(held.body)).toBe(200);
+    expect(held.body['state']).toBe('uncertain');
     expect(
       await workerSql('cmd_mark_model_spend_uncertain', uncertain, claim.attemptId, claim.token),
-    ).toEqual(held);
+    ).toEqual(held.body);
     await expect(
       workerSql(
         'cmd_settle_model_spend',
@@ -365,12 +385,26 @@ describe('per-run model spend admission', () => {
         expectedReasonSha256: 'f'.repeat(64),
       }),
     ).rejects.toThrow(/version_conflict/);
-    const resolved = await tenantSql('cmd_reconcile_model_spend', reconcile);
-    expect(resolved?.['balance']).toMatchObject({
+    const resolved = await stack.post(
+      `/v1/runs/${reconcile.runId}/model-spend/reservations/${reconcile.callId}/reconcile`,
+      {
+        attemptId: reconcile.attemptId,
+        generation: reconcile.generation,
+        expectedReasonSha256: reconcile.expectedReasonSha256,
+        outcome: reconcile.outcome,
+        actualInputTokens: reconcile.actualInputTokens,
+        actualOutputTokens: reconcile.actualOutputTokens,
+        evidenceArtifactId: reconcile.evidenceArtifactId,
+        evidenceSha256: reconcile.evidenceSha256,
+      },
+      stack.mailboxAdmin(key()),
+    );
+    expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
+    expect(resolved.body['balance']).toMatchObject({
       spent: '0.375000000000',
       outstanding: '0.000000000000',
       available: '2.875000000000',
     });
-    expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved);
+    expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved.body);
   }, 180000);
 });
