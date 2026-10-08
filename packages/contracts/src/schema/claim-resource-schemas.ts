@@ -181,6 +181,10 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
         { properties: { parentShape: { const: 'task' } }, required: ['parentShape'] },
         { type: 'object', not: { required: ['runId'] } },
       ),
+      ifThen(
+        { properties: { parentShape: { const: 'task' } }, required: ['parentShape'] },
+        { type: 'object', not: { required: ['modelSpend'] } },
+      ),
     ],
   },
 };

@@ -20751,6 +20751,26 @@
                 ]
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "parentShape": {
+                  "const": "task"
+                }
+              },
+              "required": [
+                "parentShape"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "modelSpend"
+                ]
+              }
+            }
           }
         ]
       },

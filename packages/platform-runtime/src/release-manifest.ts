@@ -177,7 +177,7 @@ export const RELEASE_MANIFEST = {
     schema: '000184__module_semantic_catalog',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '5c3d4f69fc99c3be9349ef8b13caae3de3a9485e205a91498cb3d56db56b7a8c',
+    openapi: 'a54467086d79c2bd3444071b157736a7168537b5eb97822f019b7265260c6568',
     sdk: '1/0.1.4',
   },
   api: {
