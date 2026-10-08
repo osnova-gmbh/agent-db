@@ -252,6 +252,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000186__retained_cohort_readiness',
         '000187__checkpoint_bound_park',
         '000188__resume_parent_cancellation',
+        '000189__human_decision_waits',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

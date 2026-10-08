@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.7'
-SDK_PACKAGE_VERSION = '0.1.7'
+PYTHON_CLIENT_SURFACE = '1/0.1.8'
+SDK_PACKAGE_VERSION = '0.1.8'
 
 
 @dataclass(frozen=True)
@@ -417,9 +417,9 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000188__resume_parent_cancellation']
+    schemaSurface: Literal['000189__human_decision_waits']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.7']
+    sdkSurface: Literal['1/0.1.8']
     claimPayloadVersion: Literal[2]
 
 
@@ -655,6 +655,15 @@ class DeadLetterPage:
 
 
 @dataclass(frozen=True)
+class DecideHumanRequest:
+    decision: Literal['approve', 'reject']
+    operationId: str
+    payloadSha256: str
+    agentVersionId: str
+    packagePinsSha256: str
+
+
+@dataclass(frozen=True)
 class DefinitionResource:
     definitionId: str
     publisherId: str
@@ -838,6 +847,31 @@ class GrantRunAccessRequest:
 class HealthResponse:
     status: Literal['alive']
     service: Literal['api', 'coordinator']
+
+
+@dataclass(frozen=True)
+class HumanDecisionResource:
+    requestId: str
+    workItemId: str
+    attemptId: str
+    generation: int
+    operationId: str
+    payloadSha256: str
+    authorizedDeciderId: str
+    expiresAt: str
+    agentVersionId: str
+    packagePinsSha256: str
+    waitId: str
+    attentionId: str
+    state: Literal['pending', 'approved', 'rejected', 'expired', 'cancelled', 'continued']
+    runId: str | None = None
+    caseId: str | None = None
+    taskId: str | None = None
+    agentManifestSha256: str | None = None
+    packagePins: list[dict[str, Any]] | None = None
+    successorWorkItemId: str | None = None
+    successorDispatchId: str | None = None
+    decision: Literal['approve', 'reject'] | None = None
 
 
 @dataclass(frozen=True)
@@ -1375,6 +1409,15 @@ class RequestAttentionRequest:
 
 
 @dataclass(frozen=True)
+class RequestHumanDecisionRequest:
+    generation: int
+    operationId: str
+    payloadSha256: str
+    authorizedDeciderId: str
+    expiresAt: str
+
+
+@dataclass(frozen=True)
 class RequeueProcessingItemRequest:
     expectedVersion: int
     reasonCode: str
@@ -1544,11 +1587,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000188__resume_parent_cancellation']
+    schema: Literal['000189__human_decision_waits']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.7']
+    sdk: Literal['1/0.1.8']
 
 
 @dataclass(frozen=True)
@@ -1669,6 +1712,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateVersionRequest': CreateVersionRequest,
     'CreateWaitRequest': CreateWaitRequest,
     'DeadLetterPage': DeadLetterPage,
+    'DecideHumanRequest': DecideHumanRequest,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
@@ -1691,6 +1735,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
+    'HumanDecisionResource': HumanDecisionResource,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
@@ -1751,6 +1796,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
+    'RequestHumanDecisionRequest': RequestHumanDecisionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
     'ResolutionCandidateResource': ResolutionCandidateResource,
     'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
@@ -1931,6 +1977,15 @@ class AgentDbClient:
 
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')
+
+    def requestHumanDecision(self, body: RequestHumanDecisionRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/human-decisions", attemptId=attemptId), body, 'attempt', options), 'HumanDecisionResource')
+
+    def decideHuman(self, body: DecideHumanRequest, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/decide", requestId=requestId), body, 'client', options), 'HumanDecisionResource')
+
+    def wakeHumanDecision(self, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/wake", requestId=requestId), None, 'client', options), 'HumanDecisionResource')
 
     def getReady(self) -> ReadyResponse:
         return _decode(self._request('GET', "/ready", None, 'public', None), 'ReadyResponse')

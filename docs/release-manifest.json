@@ -173,16 +173,17 @@
       "000185__retained_cohort_eligibility",
       "000186__retained_cohort_readiness",
       "000187__checkpoint_bound_park",
-      "000188__resume_parent_cancellation"
+      "000188__resume_parent_cancellation",
+      "000189__human_decision_waits"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000188__resume_parent_cancellation",
+    "schema": "000189__human_decision_waits",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "c2f3a84e072f54267c9f1c64494eb087247d174c9e596b671b611abb2cc6e4fb",
-    "sdk": "1/0.1.7"
+    "openapi": "68491961d1f64352fa5c440f92f89b2b298ecac67ea8b48c9b735b983b95ae4d",
+    "sdk": "1/0.1.8"
   },
   "api": {
     "package": "@agentdb/api",
@@ -240,7 +241,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "0a4f8688f6ba3e42ad11fb334f80f414cc4959ff1744332af6697260727daaca",
-    "python": "d00fe170d450a1664361432183bd1100edcd584d4660952a39d5864c5429216b"
+    "typescript": "f0aa2155a709766f893e6048f0cac762d37bf46226fa7e39f97271b378f86998",
+    "python": "baa258e86e1575e70099df052222c78b68b2fa3dd383369bf4b1670579ee69cd"
   }
 }
