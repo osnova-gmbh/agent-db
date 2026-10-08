@@ -22,6 +22,7 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.accept_query_request_input import AcceptQueryRequestInput
+from agentdb_client.models.accept_query_request_model_spend import AcceptQueryRequestModelSpend
 from agentdb_client.models.input_attachment import InputAttachment
 from typing import Optional, Set
 from typing_extensions import Self
@@ -35,8 +36,9 @@ class AcceptQueryRequest(BaseModel):
     task_id: Optional[UUID] = Field(default=None, alias="taskId")
     input: AcceptQueryRequestInput
     input_attachments: Optional[Annotated[List[InputAttachment], Field(max_length=32)]] = Field(default=None, alias="inputAttachments")
+    model_spend: Optional[AcceptQueryRequestModelSpend] = Field(default=None, alias="modelSpend")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["installationId", "caseId", "taskId", "input", "inputAttachments"]
+    __properties: ClassVar[List[str]] = ["installationId", "caseId", "taskId", "input", "inputAttachments", "modelSpend"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -89,6 +91,9 @@ class AcceptQueryRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
+        # override the default output from pydantic by calling `to_dict()` of model_spend
+        if self.model_spend:
+            _dict['modelSpend'] = self.model_spend.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -113,7 +118,8 @@ class AcceptQueryRequest(BaseModel):
             "caseId": obj.get("caseId"),
             "taskId": obj.get("taskId"),
             "input": AcceptQueryRequestInput.from_dict(obj["input"]) if obj.get("input") is not None else None,
-            "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None
+            "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None,
+            "modelSpend": AcceptQueryRequestModelSpend.from_dict(obj["modelSpend"]) if obj.get("modelSpend") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

@@ -80,6 +80,7 @@ from agentdb_client.models.mailbox_heartbeat_result import MailboxHeartbeatResul
 from agentdb_client.models.mailbox_scan_claim import MailboxScanClaim
 from agentdb_client.models.mailbox_scan_result import MailboxScanResult
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource
+from agentdb_client.models.model_spend_reconciliation_resource import ModelSpendReconciliationResource
 from agentdb_client.models.module_catalog import ModuleCatalog
 from agentdb_client.models.module_settings_request import ModuleSettingsRequest
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest
@@ -94,6 +95,7 @@ from agentdb_client.models.put_discovery_checkpoint_request import PutDiscoveryC
 from agentdb_client.models.quarantine_case_intake_request import QuarantineCaseIntakeRequest
 from agentdb_client.models.query_accepted import QueryAccepted
 from agentdb_client.models.queue_item_page import QueueItemPage
+from agentdb_client.models.reconcile_model_spend_request import ReconcileModelSpendRequest
 from agentdb_client.models.record_resolution_candidate_request import RecordResolutionCandidateRequest
 from agentdb_client.models.redrive_work_result import RedriveWorkResult
 from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest
@@ -23221,6 +23223,337 @@ class ClientApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/case-intakes/{intakeId}/quarantine',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def reconcile_model_spend(
+        self,
+        run_id: UUID,
+        call_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        reconcile_model_spend_request: ReconcileModelSpendRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ModelSpendReconciliationResource:
+        """reconcile_model_spend
+
+
+        :param run_id: (required)
+        :type run_id: str
+        :param call_id: (required)
+        :type call_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param reconcile_model_spend_request: (required)
+        :type reconcile_model_spend_request: ReconcileModelSpendRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._reconcile_model_spend_serialize(
+            run_id=run_id,
+            call_id=call_id,
+            idempotency_key=idempotency_key,
+            reconcile_model_spend_request=reconcile_model_spend_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModelSpendReconciliationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def reconcile_model_spend_with_http_info(
+        self,
+        run_id: UUID,
+        call_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        reconcile_model_spend_request: ReconcileModelSpendRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[ModelSpendReconciliationResource]:
+        """reconcile_model_spend
+
+
+        :param run_id: (required)
+        :type run_id: str
+        :param call_id: (required)
+        :type call_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param reconcile_model_spend_request: (required)
+        :type reconcile_model_spend_request: ReconcileModelSpendRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._reconcile_model_spend_serialize(
+            run_id=run_id,
+            call_id=call_id,
+            idempotency_key=idempotency_key,
+            reconcile_model_spend_request=reconcile_model_spend_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModelSpendReconciliationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def reconcile_model_spend_without_preload_content(
+        self,
+        run_id: UUID,
+        call_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        reconcile_model_spend_request: ReconcileModelSpendRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """reconcile_model_spend
+
+
+        :param run_id: (required)
+        :type run_id: str
+        :param call_id: (required)
+        :type call_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param reconcile_model_spend_request: (required)
+        :type reconcile_model_spend_request: ReconcileModelSpendRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._reconcile_model_spend_serialize(
+            run_id=run_id,
+            call_id=call_id,
+            idempotency_key=idempotency_key,
+            reconcile_model_spend_request=reconcile_model_spend_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "ModelSpendReconciliationResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _reconcile_model_spend_serialize(
+        self,
+        run_id,
+        call_id,
+        idempotency_key,
+        reconcile_model_spend_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if run_id is not None:
+            _path_params['runId'] = run_id
+        if call_id is not None:
+            _path_params['callId'] = call_id
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if reconcile_model_spend_request is not None:
+            _body_params = reconcile_model_spend_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
