@@ -65,5 +65,23 @@ describe('processing request boundaries', () => {
         resultArtifactId: id,
       }),
     ).toThrow();
+    expect(
+      parseSettleProcessingAttemptRequest({
+        generation: 1,
+        outcome: 'paused',
+        reasonCode: 'awaiting_action',
+        resultArtifactId: id,
+        checkpointId: id,
+      }).checkpointId,
+    ).toBe(id);
+    expect(() =>
+      parseSettleProcessingAttemptRequest({
+        generation: 1,
+        outcome: 'completed',
+        reasonCode: 'ok',
+        resultArtifactId: id,
+        checkpointId: id,
+      }),
+    ).toThrow();
   });
 });

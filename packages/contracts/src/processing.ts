@@ -81,9 +81,12 @@ export function parseSettleProcessingAttemptRequest(value: unknown) {
     'reasonCode',
     'resultArtifactId',
     'awaitedActionId',
+    'checkpointId',
   ]);
   const outcome = bounded(record, 'outcome');
   if (!(PROCESSING_OUTCOMES as readonly string[]).includes(outcome))
+    throw new Error('validation_failed');
+  if (record['checkpointId'] !== undefined && outcome !== 'paused')
     throw new Error('validation_failed');
   return {
     generation: requireInteger(record, 'generation'),
@@ -93,6 +96,7 @@ export function parseSettleProcessingAttemptRequest(value: unknown) {
     ...(record['awaitedActionId'] === undefined
       ? {}
       : { awaitedActionId: uuid(record, 'awaitedActionId') }),
+    ...(record['checkpointId'] === undefined ? {} : { checkpointId: uuid(record, 'checkpointId') }),
   };
 }
 

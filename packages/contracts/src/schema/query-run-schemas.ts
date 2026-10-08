@@ -123,6 +123,10 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
   ),
   ClaimWorkRequest: strictRequestOptional({ dispatchId: AGENTDB_ID }),
   WorkerAttemptRequest: strictRequest({ generation: POSITIVE_INT }, ['generation']),
+  ParkAttemptRequest: strictRequest({ generation: POSITIVE_INT, checkpointId: AGENTDB_ID }, [
+    'generation',
+    'checkpointId',
+  ]),
   CompleteAttemptRequest: strictRequest(
     {
       generation: POSITIVE_INT,
@@ -228,6 +232,17 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       jobId: { type: 'string', minLength: 1, maxLength: 128 },
     },
     ['attemptId'],
+  ),
+  ParkAttemptResource: responseObject(
+    {
+      attemptId: AGENTDB_ID,
+      lifecycle: { type: 'string', const: 'parked' },
+      checkpointId: AGENTDB_ID,
+      priorExecutionId: AGENTDB_ID,
+      waiting: { type: 'boolean' },
+      successorDispatchId: AGENTDB_ID,
+    },
+    ['attemptId', 'lifecycle', 'checkpointId', 'priorExecutionId', 'waiting'],
   ),
   ExecutionResource: responseObject(
     {

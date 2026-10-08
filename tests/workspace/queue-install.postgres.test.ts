@@ -241,6 +241,8 @@ describe('production queue install and catalog audit', () => {
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
+        '000187__checkpoint_bound_park',
+        '000188__resume_parent_cancellation',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

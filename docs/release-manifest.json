@@ -169,16 +169,18 @@
       "000181__module_object_type_conflict",
       "000182__module_capability_scope",
       "000183__claim_invocation_permissions",
-      "000184__module_semantic_catalog"
+      "000184__module_semantic_catalog",
+      "000187__checkpoint_bound_park",
+      "000188__resume_parent_cancellation"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000184__module_semantic_catalog",
+    "schema": "000188__resume_parent_cancellation",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "a54467086d79c2bd3444071b157736a7168537b5eb97822f019b7265260c6568",
-    "sdk": "1/0.1.4"
+    "openapi": "beeea8a15fbecaa9b57814ac655696f94b1bd0a5f9187f373bd3fe49431dd4f3",
+    "sdk": "1/0.1.7"
   },
   "api": {
     "package": "@agentdb/api",
@@ -236,7 +238,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "4aef02d97ec363e53b4f8589f6f3519e3fbe554f151d2332bd6a0b1e3618206e",
-    "python": "30c22c58b1a4be38601bb7c3896418a92631fa3fc590904ce0c1e7ac72f00b4a"
+    "typescript": "fcd14bdab234934c3579895b9644b77ac0236d61edff6cb5c01bf768305d90bf",
+    "python": "cb58a024278d865a2acf49a370082a270278083251d8d302ffa2b68486f665e6"
   }
 }

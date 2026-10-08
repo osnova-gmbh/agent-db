@@ -2805,11 +2805,11 @@
         ],
         "responses": {
           "200": {
-            "description": "AttemptResource",
+            "description": "ParkAttemptResource",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AttemptResource"
+                  "$ref": "#/components/schemas/ParkAttemptResource"
                 }
               }
             }
@@ -2909,7 +2909,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkerAttemptRequest"
+                "$ref": "#/components/schemas/ParkAttemptRequest"
               }
             }
           }
@@ -20559,7 +20559,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000184__module_semantic_catalog"
+            "const": "000188__resume_parent_cancellation"
           },
           "queueSurface": {
             "type": "string",
@@ -20567,7 +20567,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.4"
+            "const": "1/0.1.7"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -24438,6 +24438,70 @@
           "principalId"
         ]
       },
+      "ParkAttemptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "generation",
+          "checkpointId"
+        ]
+      },
+      "ParkAttemptResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "lifecycle": {
+            "type": "string",
+            "const": "parked"
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "priorExecutionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "successorDispatchId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "attemptId",
+          "lifecycle",
+          "checkpointId",
+          "priorExecutionId",
+          "waiting"
+        ]
+      },
       "ParticipantResource": {
         "type": "object",
         "additionalProperties": true,
@@ -26701,6 +26765,18 @@
             "minLength": 36,
             "maxLength": 36
           },
+          "caseId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "workItemId": {
             "type": "string",
             "format": "uuid",
@@ -26719,10 +26795,17 @@
             "minLength": 36,
             "maxLength": 36
           },
+          "priorExecutionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "parentShape": {
             "type": "string",
             "enum": [
-              "task"
+              "task",
+              "run_plus_task"
             ]
           },
           "rootWorkItemId": {
@@ -26758,9 +26841,11 @@
         },
         "required": [
           "taskId",
+          "caseId",
           "workItemId",
           "dispatchId",
           "checkpointId",
+          "priorExecutionId",
           "parentShape",
           "rootWorkItemId",
           "supersedesWorkItemId"
@@ -26954,6 +27039,12 @@
             "maxLength": 36
           },
           "awaitedActionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "checkpointId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
@@ -27369,7 +27460,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000184__module_semantic_catalog"
+            "const": "000188__resume_parent_cancellation"
           },
           "api": {
             "type": "string",
@@ -27387,7 +27478,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.4"
+            "const": "1/0.1.7"
           }
         },
         "required": [

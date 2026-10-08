@@ -100,7 +100,7 @@ describe('artifact finalize settlement and upload fencing', () => {
     expect(checkpoint.status).toBe(201);
     await stack.post(
       `/v1/worker/attempts/${ctx.attemptId}/park`,
-      { generation: ctx.generation },
+      { generation: ctx.generation, checkpointId: checkpoint.body['checkpointId'] },
       stack.workerAttempt(ctx.token, 'ws5-park-stale'),
     );
     const replacement = await stack.post(

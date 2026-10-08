@@ -444,6 +444,159 @@ describe('per-run model spend admission', () => {
     expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved.body);
   }, 180000);
 
+  it('carries one pinned budget and outstanding reservation through a checkpoint-bound task resume', async () => {
+    const opened = await stack.post('/v1/cases', { title: 'Spend resume' }, stack.ada(key()));
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    const caseId = String(opened.body['caseId']);
+    const task = await stack.post(
+      `/v1/cases/${caseId}/tasks`,
+      { title: 'Resume with outstanding usage' },
+      stack.ada(key()),
+    );
+    expect(task.status, JSON.stringify(task.body)).toBe(201);
+    const taskId = String(task.body['taskId']);
+    const accepted = await accept({
+      caseId,
+      taskId,
+      modelSpend: { currency: 'USD', maxCost: '1' },
+    });
+    expect(accepted.query.status, JSON.stringify(accepted.query.body)).toBe(202);
+    const first = (await claimAndParse(stack, String(accepted.query.body['dispatchId']), key()))
+      .resource;
+    expect(first.parentShape).toBe('run_plus_task');
+    expect(first.modelSpend).toMatchObject({
+      runId: accepted.query.body['runId'],
+      cap: '1.000000000000',
+      outstanding: '0.000000000000',
+    });
+    const started = await stack.post(
+      `/v1/worker/attempts/${first.attemptId}/executions`,
+      { generation: first.generation },
+      stack.workerAttempt(first.token, key()),
+    );
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const executionId = String(started.body['executionId']);
+    const reservation = {
+      executionId,
+      generation: first.generation,
+      callId: key(),
+      requestId: `resume-${key()}`,
+      requestSha256: 'a'.repeat(64),
+      modelKey: 'model.test',
+      priceVersion: version,
+      currency: 'USD',
+      maxInputTokens: 100000,
+      maxOutputTokens: 100000,
+    };
+    const reserved = await workerSql(
+      'cmd_reserve_model_spend',
+      reservation,
+      first.attemptId,
+      first.token,
+    );
+    expect(reserved?.['balance']).toMatchObject({
+      outstanding: '0.375000000000',
+      available: '0.625000000000',
+    });
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${executionId}/checkpoints`,
+      {
+        generation: first.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'spend-before-wait' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(first.token, key()),
+    );
+    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
+    const wait = await stack.post(
+      `/v1/cases/${caseId}/waits`,
+      {
+        kind: 'time',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+        mandatory: true,
+        taskId,
+      },
+      stack.ada(key()),
+    );
+    expect(wait.status, JSON.stringify(wait.body)).toBe(201);
+    const parked = await stack.post(
+      `/v1/worker/attempts/${first.attemptId}/park`,
+      { generation: first.generation, checkpointId: checkpoint.body['checkpointId'] },
+      stack.workerAttempt(first.token, key()),
+    );
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    expect(parked.body['waiting']).toBe(true);
+    const satisfied = await stack.post(
+      `/v1/waits/${String(wait.body['waitId'])}/satisfy`,
+      {},
+      stack.ada(key()),
+    );
+    expect(satisfied.status, JSON.stringify(satisfied.body)).toBe(200);
+    const resumed = await stack.post(`/v1/tasks/${taskId}/resume`, {}, stack.ada(key()));
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    expect(resumed.body).toMatchObject({
+      runId: accepted.query.body['runId'],
+      checkpointId: checkpoint.body['checkpointId'],
+      priorExecutionId: executionId,
+      parentShape: 'run_plus_task',
+    });
+    const next = (await claimAndParse(stack, String(resumed.body['dispatchId']), key())).resource;
+    expect(next.runId).toBe(first.runId);
+    expect(next.parents).toMatchObject({ parentShape: 'run_plus_task', runId: first.runId });
+    expect(next.resume).toMatchObject({
+      checkpointId: checkpoint.body['checkpointId'],
+      priorExecutionId: executionId,
+    });
+    expect(next.modelSpend).toMatchObject({
+      runId: first.runId,
+      installationId: first.modelSpend?.installationId,
+      settingsVersionId: first.modelSpend?.settingsVersionId,
+      settingsSha256: first.modelSpend?.settingsSha256,
+      priceVersion: first.modelSpend?.priceVersion,
+      currency: 'USD',
+      cap: '1.000000000000',
+      spent: '0.000000000000',
+      outstanding: '0.375000000000',
+      available: '0.625000000000',
+    });
+    await expect(
+      workerSql('cmd_reserve_model_spend', reservation, first.attemptId, first.token),
+    ).rejects.toThrow();
+    const snapshots = await stack.ownerQuery(
+      'SELECT count(*)::int AS n FROM core.run_model_spend WHERE tenant_id=$1::uuid AND run_id=$2::uuid',
+      [stack.ids.tenantA, first.runId],
+    );
+    expect(snapshots.rows[0]?.['n']).toBe(1);
+    const nextExecution = await stack.post(
+      `/v1/worker/attempts/${next.attemptId}/executions`,
+      { generation: next.generation },
+      stack.workerAttempt(next.token, key()),
+    );
+    expect(nextExecution.status, JSON.stringify(nextExecution.body)).toBe(201);
+    const successorReservation = await workerSql(
+      'cmd_reserve_model_spend',
+      {
+        ...reservation,
+        executionId: nextExecution.body['executionId'],
+        generation: next.generation,
+        callId: key(),
+        requestId: `successor-${key()}`,
+      },
+      next.attemptId,
+      next.token,
+    );
+    expect(successorReservation?.['balance']).toMatchObject({
+      outstanding: '0.750000000000',
+      available: '0.250000000000',
+    });
+  }, 180000);
+
   it('holds a crashed worker reservation until fenced administrator adjudication', async () => {
     const accepted = await accept({ modelSpend: { currency: 'USD', maxCost: '1' } });
     expect(accepted.query.status, JSON.stringify(accepted.query.body)).toBe(202);

@@ -167,6 +167,7 @@ export function dispatchM2Command(
       return parkAttempt(client, {
         attemptId: text(input, 'attemptId'),
         generation: Number(input['generation']),
+        checkpointId: text(input, 'checkpointId'),
       });
     case 'worker.complete':
       return completeAttempt(client, {

@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.4'
-SDK_PACKAGE_VERSION = '0.1.4'
+PYTHON_CLIENT_SURFACE = '1/0.1.7'
+SDK_PACKAGE_VERSION = '0.1.7'
 
 
 @dataclass(frozen=True)
@@ -432,9 +432,9 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000184__module_semantic_catalog']
+    schemaSurface: Literal['000188__resume_parent_cancellation']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.4']
+    sdkSurface: Literal['1/0.1.7']
     claimPayloadVersion: Literal[2]
 
 
@@ -1115,6 +1115,22 @@ class MutateParticipantRequest:
 
 
 @dataclass(frozen=True)
+class ParkAttemptRequest:
+    generation: int
+    checkpointId: str
+
+
+@dataclass(frozen=True)
+class ParkAttemptResource:
+    attemptId: str
+    lifecycle: Literal['parked']
+    checkpointId: str
+    priorExecutionId: str
+    waiting: bool
+    successorDispatchId: str | None = None
+
+
+@dataclass(frozen=True)
 class ParticipantResource:
     caseId: str
     principalId: str
@@ -1485,12 +1501,15 @@ class ResolvePrincipalRequest:
 @dataclass(frozen=True)
 class ResumedTaskResource:
     taskId: str
+    caseId: str
     workItemId: str
     dispatchId: str
     checkpointId: str
-    parentShape: Literal['task']
+    priorExecutionId: str
+    parentShape: Literal['task', 'run_plus_task']
     rootWorkItemId: str
     supersedesWorkItemId: str
+    runId: str | None = None
     manifestId: str | None = None
     snapshotId: str | None = None
     contextSha256: str | None = None
@@ -1536,6 +1555,7 @@ class SettleProcessingAttemptRequest:
     reasonCode: str
     resultArtifactId: str
     awaitedActionId: str | None = None
+    checkpointId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1617,11 +1637,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000184__module_semantic_catalog']
+    schema: Literal['000188__resume_parent_cancellation']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.4']
+    sdk: Literal['1/0.1.7']
 
 
 @dataclass(frozen=True)
@@ -1797,6 +1817,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ModuleReadiness': ModuleReadiness,
     'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
+    'ParkAttemptRequest': ParkAttemptRequest,
+    'ParkAttemptResource': ParkAttemptResource,
     'ParticipantResource': ParticipantResource,
     'PolicyBindingResource': PolicyBindingResource,
     'PolicyVersionResource': PolicyVersionResource,
@@ -2102,8 +2124,8 @@ class AgentDbClient:
     def heartbeatAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
-    def parkAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
+    def parkAttempt(self, body: ParkAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ParkAttemptResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'ParkAttemptResource')
 
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')

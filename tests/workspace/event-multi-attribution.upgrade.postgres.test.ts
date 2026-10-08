@@ -35,7 +35,7 @@ import {
 } from './event-multi-attribution.helpers.ts';
 
 const TARGET_PRE = '000068__scheduler_security_hardening';
-const SCHEMA_HEAD = '000184__module_semantic_catalog';
+const SCHEMA_HEAD = '000188__resume_parent_cancellation';
 
 async function migrateUpTo(targetIdentity: string) {
   const config = {

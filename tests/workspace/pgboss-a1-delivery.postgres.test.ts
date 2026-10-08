@@ -255,7 +255,7 @@ describe('pg-boss API delivery boundary', () => {
     const calls: Array<[pg.Pool, string]> = [
       [corePool, `SELECT core.queue_delivery_target(${id},${id},'token')`],
       [queuePool, `SELECT core.queue_fail_attempt(${id},0,'token','retry',NULL::uuid)`],
-      [queuePool, `SELECT core.queue_park_attempt(${id},0,'token')`],
+      [queuePool, `SELECT core.queue_park_attempt(${id},0,'token',${id})`],
       [queuePool, `SELECT core.queue_admission_target(${id})`],
       [queuePool, `SELECT core.queue_bind_job(${id},${id})`],
       [queuePool, 'SELECT core.queue_transaction_targets()'],
@@ -266,6 +266,7 @@ describe('pg-boss API delivery boundary', () => {
         `SELECT core.queue_finish_mutation(${id},${id},'fail','key',${hash},'{}'::jsonb)`,
       ],
       [queuePool, `SELECT core.queue_finalize_run_cancel(${id})`],
+      [queuePool, `SELECT core.queue_run_cancel_jobs(${id})`],
       [corePool, `SELECT core.cmd_cancel_run(${id},0::bigint,'key',${hash})`],
       [queueCoordinatorPool, `SELECT core.queue_action_delivery_target(${id})`],
       [
@@ -412,7 +413,7 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000184__module_semantic_catalog',
+      '000188__resume_parent_cancellation',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);
     expect((claim['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(0);
@@ -860,6 +861,16 @@ describe('pg-boss API delivery boundary', () => {
   }, 120_000);
 
   it('parks a fetched attempt with one atomically bound successor and replays once', async () => {
+    const oldPark = await admin.query(`SELECT
+      to_regprocedure('core.cmd_park_attempt(uuid,integer)') IS NULL AS direct_absent,
+      to_regprocedure('core.queue_park_attempt(uuid,integer,text)') IS NULL AS queue_absent,
+      NOT has_function_privilege('agentdb_queue_api',
+        'core.queue_park_attempt_unbound(uuid,integer,text)', 'EXECUTE') AS alias_sealed`);
+    expect(oldPark.rows[0]).toMatchObject({
+      direct_absent: true,
+      queue_absent: true,
+      alias_sealed: true,
+    });
     const admitted = await post(
       '/v1/queries',
       { installationId: ids.installationA, input: { sha256: SHA } },
@@ -879,28 +890,72 @@ describe('pg-boss API delivery boundary', () => {
       attemptWorkerHeaders(token, `park-exec-${randomUUID()}`),
     );
     expect(execution.status).toBe(201);
-    const checkpoint = await post(
+    const v2Payload = {
+      format: 'agentdb.checkpoint.v2',
+      cursor: { kind: 'deterministic', value: 'park' },
+      completedActions: [],
+      pendingWaits: [],
+      pendingActions: [],
+      resumeFormat: 'agentdb.checkpoint.v2',
+    };
+    let checkpoint = await post(
       `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
       {
         generation: claim.body['generation'],
-        payload: {
-          format: 'agentdb.checkpoint.v2',
-          cursor: { kind: 'deterministic', value: 'park' },
-          completedActions: [],
-          pendingWaits: [],
-          pendingActions: [],
-          resumeFormat: 'agentdb.checkpoint.v2',
-        },
+        payload: v2Payload,
       },
       attemptWorkerHeaders(token, `park-checkpoint-${randomUUID()}`),
     );
     expect(checkpoint.status).toBe(201);
     const path = `/v1/worker/attempts/${attemptId}/park`;
+    const wrongCheckpoint = await post(
+      path,
+      { generation: claim.body['generation'], checkpointId: randomUUID() },
+      attemptWorkerHeaders(token, `park-wrong-checkpoint-${randomUUID()}`),
+    );
+    expect([409, 422]).toContain(wrongCheckpoint.status);
+    const wrongGeneration = await post(
+      path,
+      {
+        generation: Number(claim.body['generation']) + 1,
+        checkpointId: checkpoint.body['checkpointId'],
+      },
+      attemptWorkerHeaders(token, `park-wrong-generation-${randomUUID()}`),
+    );
+    expect(wrongGeneration.status).toBe(409);
+    const newerV1 = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      { generation: claim.body['generation'], payload: { format: 'agentdb.checkpoint.v1' } },
+      attemptWorkerHeaders(token, `park-v1-after-v2-${randomUUID()}`),
+    );
+    expect(newerV1.status).toBe(201);
+    const staleV2Park = await post(
+      path,
+      { generation: claim.body['generation'], checkpointId: checkpoint.body['checkpointId'] },
+      attemptWorkerHeaders(token, `park-stale-v2-${randomUUID()}`),
+    );
+    expect(staleV2Park.status).toBe(409);
+    expect(staleV2Park.body['code']).toBe('completion_requirements_unmet');
+    checkpoint = await post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      { generation: claim.body['generation'], payload: v2Payload },
+      attemptWorkerHeaders(token, `park-current-v2-${randomUUID()}`),
+    );
+    expect(checkpoint.status).toBe(201);
     const headers = attemptWorkerHeaders(token, `park-settle-${randomUUID()}`);
-    const parked = await post(path, { generation: claim.body['generation'] }, headers);
+    const parkRequest = {
+      generation: claim.body['generation'],
+      checkpointId: checkpoint.body['checkpointId'],
+    };
+    const parked = await post(path, parkRequest, headers);
     expect(parked.status, JSON.stringify(parked.body)).toBe(200);
     expect(parked.body['waiting']).toBe(false);
-    expect(await post(path, { generation: claim.body['generation'] }, headers)).toEqual(parked);
+    expect(parked.body['checkpointId']).toBe(checkpoint.body['checkpointId']);
+    expect(parked.body['priorExecutionId']).toBe(execution.body['executionId']);
+    expect(await post(path, parkRequest, headers)).toEqual(parked);
+    const changedReplay = await post(path, { ...parkRequest, checkpointId: randomUUID() }, headers);
+    expect(changedReplay.status).toBe(409);
+    expect(changedReplay.body['code']).toBe('idempotency_conflict');
     const bound = await admin.query(
       `SELECT d.dispatch_id,d.pgboss_job_id,j.state,j.retry_limit,
          d.cutover_attempts_consumed,d.cutover_max_attempts
@@ -921,6 +976,15 @@ describe('pg-boss API delivery boundary', () => {
     );
     expect(successor.status, JSON.stringify(successor.body)).toBe(201);
     expect(successor.body['dispatchId']).toBe(bound.rows[0].dispatch_id);
+    expect(successor.body['runId']).toBe(claim.body['runId']);
+    expect(successor.body['workItemId']).toBe(claim.body['workItemId']);
+    expect(successor.body['parents']).toEqual(claim.body['parents']);
+    expect(successor.body['resume']).toMatchObject({
+      checkpointId: checkpoint.body['checkpointId'],
+      checkpointFormat: 'agentdb.checkpoint.v2',
+      priorExecutionId: execution.body['executionId'],
+      artifactId: checkpoint.body['checkpointId'],
+    });
   }, 120_000);
 
   it('moves a processing item to the bound successor when its worker parks', async () => {
@@ -1000,7 +1064,7 @@ describe('pg-boss API delivery boundary', () => {
     expect(checkpoint.status).toBe(201);
     const parked = await post(
       `/v1/worker/attempts/${attemptId}/park`,
-      { generation: first.body['generation'] },
+      { generation: first.body['generation'], checkpointId: checkpoint.body['checkpointId'] },
       attemptWorkerHeaders(token, `processing-park-settle-${suffix}`),
     );
     expect(parked.status, JSON.stringify(parked.body)).toBe(200);
@@ -1021,6 +1085,16 @@ describe('pg-boss API delivery boundary', () => {
     );
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     expect(second.body['dispatchId']).toBe(successor.rows[0].dispatch_id);
+    expect(second.body['runId']).toBe(first.body['runId']);
+    expect(second.body['workItemId']).toBe(first.body['workItemId']);
+    expect(second.body['processing']).toMatchObject({
+      processingId: (first.body['processing'] as Record<string, unknown>)['processingId'],
+    });
+    expect(second.body['resume']).toMatchObject({
+      checkpointId: checkpoint.body['checkpointId'],
+      checkpointFormat: 'agentdb.checkpoint.v2',
+      priorExecutionId: execution.body['executionId'],
+    });
     expect(
       (
         await admin.query(

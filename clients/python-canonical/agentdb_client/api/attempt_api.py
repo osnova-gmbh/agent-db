@@ -42,6 +42,8 @@ from agentdb_client.models.governance_snapshot_resource import GovernanceSnapsho
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest
 from agentdb_client.models.module_dependencies import ModuleDependencies
 from agentdb_client.models.module_envelope_request import ModuleEnvelopeRequest
+from agentdb_client.models.park_attempt_request import ParkAttemptRequest
+from agentdb_client.models.park_attempt_resource import ParkAttemptResource
 from agentdb_client.models.processing_event_receipt import ProcessingEventReceipt
 from agentdb_client.models.processing_item_resource import ProcessingItemResource
 from agentdb_client.models.record_processing_event_request import RecordProcessingEventRequest
@@ -6000,7 +6002,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        park_attempt_request: ParkAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -6014,7 +6016,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> AttemptResource:
+    ) -> ParkAttemptResource:
         """park_attempt
 
 
@@ -6022,8 +6024,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param park_attempt_request: (required)
+        :type park_attempt_request: ParkAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -6051,7 +6053,7 @@ class AttemptApi:
         _param = self._park_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            park_attempt_request=park_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -6060,7 +6062,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "AttemptResource",
+            '200': "ParkAttemptResource",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -6083,7 +6085,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        park_attempt_request: ParkAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -6097,7 +6099,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[AttemptResource]:
+    ) -> ApiResponse[ParkAttemptResource]:
         """park_attempt
 
 
@@ -6105,8 +6107,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param park_attempt_request: (required)
+        :type park_attempt_request: ParkAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -6134,7 +6136,7 @@ class AttemptApi:
         _param = self._park_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            park_attempt_request=park_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -6143,7 +6145,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "AttemptResource",
+            '200': "ParkAttemptResource",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -6166,7 +6168,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        park_attempt_request: ParkAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -6188,8 +6190,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param park_attempt_request: (required)
+        :type park_attempt_request: ParkAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -6217,7 +6219,7 @@ class AttemptApi:
         _param = self._park_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            park_attempt_request=park_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -6226,7 +6228,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "AttemptResource",
+            '200': "ParkAttemptResource",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -6244,7 +6246,7 @@ class AttemptApi:
         self,
         attempt_id,
         x_agent_db_attempt_token,
-        worker_attempt_request,
+        park_attempt_request,
         x_agent_db_worker_request_id,
         _request_auth,
         _content_type,
@@ -6277,8 +6279,8 @@ class AttemptApi:
             _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
         # process the form parameters
         # process the body parameter
-        if worker_attempt_request is not None:
-            _body_params = worker_attempt_request
+        if park_attempt_request is not None:
+            _body_params = park_attempt_request
 
 
         # set the HTTP header `Accept`

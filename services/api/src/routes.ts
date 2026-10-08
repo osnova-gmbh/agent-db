@@ -16,6 +16,7 @@ import {
   parseEvidenceRequest,
   parseFinishExecutionRequest,
   parseGrantRunAccessRequest,
+  parseParkAttemptRequest,
   parseResolvePrincipalRequest,
   parseWorkerAttemptRequest,
   type RequestIdentity,
@@ -230,13 +231,15 @@ export async function dispatchHttp(
         200,
       );
     }
+    if (action === 'park') {
+      return command(
+        'worker.park',
+        { attemptId: attempt[1], ...parseParkAttemptRequest(body) },
+        200,
+      );
+    }
     const parsed = parseWorkerAttemptRequest(body);
-    const name =
-      action === 'heartbeat'
-        ? 'worker.heartbeat'
-        : action === 'park'
-          ? 'worker.park'
-          : 'worker.fail';
+    const name = action === 'heartbeat' ? 'worker.heartbeat' : 'worker.fail';
     return command(name, { attemptId: attempt[1], ...parsed }, 200);
   }
   const execStart = new RegExp(`^/v1/worker/attempts/(${UUID})/executions$`).exec(path);
