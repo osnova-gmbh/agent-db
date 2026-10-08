@@ -267,7 +267,7 @@ REVOKE ALL ON FUNCTION core.model_spend_cost(text,text,bigint,bigint) FROM PUBLI
 
 CREATE FUNCTION core.model_spend_balance(p_tenant uuid, p_run uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE budget core.run_model_spend; spent numeric; outstanding numeric;
+DECLARE budget core.run_model_spend; spent numeric(36,12); outstanding numeric(36,12);
 BEGIN
   SELECT * INTO budget FROM core.run_model_spend WHERE tenant_id = p_tenant AND run_id = p_run;
   IF budget.run_id IS NULL THEN PERFORM core.fail_closed('not_found', 'run model spend'); END IF;
