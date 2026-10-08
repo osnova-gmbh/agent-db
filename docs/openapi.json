@@ -26399,6 +26399,12 @@
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
+          },
+          "checkpointId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
           }
         },
         "required": [

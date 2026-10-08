@@ -759,7 +759,7 @@ GRANT EXECUTE ON FUNCTION core.queue_park_attempt(uuid,integer,text,uuid)
 UPDATE core.component_versions SET version='000189__human_decision_waits',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions
-  SET version='58ed1d0efd636197b9311304d53a12592b1c07ea590af6de1ff89ad3ecb2dace',
+  SET version='4689ff62f0621908cf27b986ea10c8c4f0383a13de4ad54a6e8b8237a7e1c30b',
       recorded_at=clock_timestamp() WHERE component='openapi';
 UPDATE core.component_versions SET version='1/0.1.8',
   recorded_at=clock_timestamp() WHERE component='sdk';

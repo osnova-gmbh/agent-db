@@ -123,6 +123,7 @@ export const PROCESSING_SCHEMAS: ContractSchemaRegistry = {
       reasonCode,
       resultArtifactId: AGENTDB_ID,
       awaitedActionId: AGENTDB_ID,
+      checkpointId: AGENTDB_ID,
     },
     ['generation', 'outcome', 'reasonCode', 'resultArtifactId'],
   ),

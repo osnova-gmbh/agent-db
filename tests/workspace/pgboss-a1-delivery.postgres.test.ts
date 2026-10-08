@@ -266,6 +266,7 @@ describe('pg-boss API delivery boundary', () => {
         `SELECT core.queue_finish_mutation(${id},${id},'fail','key',${hash},'{}'::jsonb)`,
       ],
       [queuePool, `SELECT core.queue_finalize_run_cancel(${id})`],
+      [queuePool, `SELECT core.queue_run_cancel_jobs(${id})`],
       [corePool, `SELECT core.cmd_cancel_run(${id},0::bigint,'key',${hash})`],
       [queueCoordinatorPool, `SELECT core.queue_action_delivery_target(${id})`],
       [
