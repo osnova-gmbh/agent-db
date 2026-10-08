@@ -21077,7 +21077,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000192__checkpoint_publication_recovery"
+            "const": "000194__managed_decision_recovery"
           },
           "queueSurface": {
             "type": "string",
@@ -28481,7 +28481,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000192__checkpoint_publication_recovery"
+            "const": "000194__managed_decision_recovery"
           },
           "api": {
             "type": "string",

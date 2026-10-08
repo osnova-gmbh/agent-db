@@ -256,6 +256,8 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000190__model_spend',
         '000191__runtime_audit_events',
         '000192__checkpoint_publication_recovery',
+        '000193__recovery_artifact_reads',
+        '000194__managed_decision_recovery',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({
