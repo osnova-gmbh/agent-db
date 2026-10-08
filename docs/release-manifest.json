@@ -171,16 +171,17 @@
       "000183__claim_invocation_permissions",
       "000184__module_semantic_catalog",
       "000187__checkpoint_bound_park",
-      "000188__resume_parent_cancellation"
+      "000188__resume_parent_cancellation",
+      "000189__human_decision_waits"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000188__resume_parent_cancellation",
+    "schema": "000189__human_decision_waits",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "beeea8a15fbecaa9b57814ac655696f94b1bd0a5f9187f373bd3fe49431dd4f3",
-    "sdk": "1/0.1.7"
+    "openapi": "b6ee4c690b3b62f6a54d6f79242551973dc6613b0c70bf71d7574cb72c3e21a2",
+    "sdk": "1/0.1.8"
   },
   "api": {
     "package": "@agentdb/api",
@@ -238,7 +239,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "fcd14bdab234934c3579895b9644b77ac0236d61edff6cb5c01bf768305d90bf",
-    "python": "cb58a024278d865a2acf49a370082a270278083251d8d302ffa2b68486f665e6"
+    "typescript": "f98ce535f35b0ac9cfcf993134a758699eebb6924eb979bcff3b5090cb4aea4a",
+    "python": "d95fe4989e21c24e8a145dfb4723b362bce79ddfa4340f0a9a4faad9f91c6331"
   }
 }

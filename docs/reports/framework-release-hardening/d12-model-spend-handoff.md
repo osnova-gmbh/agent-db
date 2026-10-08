@@ -1,6 +1,6 @@
 # D12 AgentDb model spend contract for Runtime R10
 
-Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. D10/D11 integration, release metadata, and canonical clients remain. Do not treat this provisional branch as a released wire surface.
+Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. Provisional D10/D11 source is integrated and its focused PostgreSQL tests pass. Final dependency integration, release metadata, and canonical clients remain. Do not treat this provisional branch as a released wire surface.
 
 ## Admission and reviewed price authority
 
@@ -22,7 +22,7 @@ The worker HTTP operations use an attempt token and the current execution fence:
 
 Reservation cost is computed by AgentDb from reviewed decimal rates and integer maximum tokens, rounded **up** to 12 fractional places. Under a lock on the immutable run budget row, AgentDb adds the new bound to all unresolved reservations and settled actual cost. The total cannot exceed the admission cap. Identical stable call commitments and settlements replay; changed commitments or evidence conflict. A timeout leaves the bound held even if the worker cannot report an uncertainty marker. A marked uncertain call cannot be directly settled. Explicit tenant-admin reconciliation requires the exact old attempt, a finalized tenant artifact, and the old attempt no longer active. It matches an existing worker reason or immutably pins the administrator's reason on a previously unmarked call. Unknown usage never releases its bound without that adjudication.
 
-The cost ledger is one row per run and spans steps, attempts, fallback models, and D10 resume successors retaining that run ID. Current run claims expose the pinned installation, settings version/hash, cap, currency, price version, spent amount, outstanding amount, and available amount as decimal strings. A successor claim must preserve the same budget identity and cannot replace its policy revision; the focused D10 resume proof remains to be run after dependency integration.
+The cost ledger is one row per run and spans steps, attempts, fallback models, and D10 resume successors retaining that run ID. Current run claims expose the pinned installation, settings version/hash, cap, currency, price version, spent amount, outstanding amount, and available amount as decimal strings. The focused real PostgreSQL resume proof shows the successor preserves the same budget identity, exact v2 checkpoint, prior execution, outstanding reservation, and available balance while the stale attempt cannot reserve.
 
 ## Existing SDK float bridge
 

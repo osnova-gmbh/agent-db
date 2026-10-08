@@ -45,6 +45,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/publication-runs.postgres.test.ts',
   'tests/workspace/query-wait-cases.postgres.test.ts',
   'tests/workspace/query-wait-resume.postgres.test.ts',
+  'tests/workspace/human-decision.postgres.test.ts',
   'tests/workspace/queue-transaction-conflict.postgres.test.ts',
   'tests/workspace/scheduler-security.postgres.test.ts',
   'tests/workspace/signal-types.postgres.test.ts',

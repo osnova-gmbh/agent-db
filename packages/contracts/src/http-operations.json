@@ -8,6 +8,32 @@
     "auth": "public"
   },
   {
+    "method": "POST",
+    "path": "/v1/worker/attempts/{attemptId}/human-decisions",
+    "operationId": "requestHumanDecision",
+    "response": "HumanDecisionResource",
+    "status": 201,
+    "auth": "attempt",
+    "request": "RequestHumanDecisionRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/human-decisions/{requestId}/decide",
+    "operationId": "decideHuman",
+    "response": "HumanDecisionResource",
+    "status": 200,
+    "auth": "client",
+    "request": "DecideHumanRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/human-decisions/{requestId}/wake",
+    "operationId": "wakeHumanDecision",
+    "response": "HumanDecisionResource",
+    "status": 200,
+    "auth": "client"
+  },
+  {
     "method": "GET",
     "path": "/ready",
     "operationId": "getReady",

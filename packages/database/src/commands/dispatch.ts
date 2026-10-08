@@ -11,6 +11,7 @@ import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing.js';
+import { dispatchHumanDecisionCommand } from './human-decisions.js';
 import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './specialization.js';
 import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
@@ -201,7 +202,8 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchModelSpendCommand(client, command.name, input) ??
-            dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash);
+            dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchHumanDecisionCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
