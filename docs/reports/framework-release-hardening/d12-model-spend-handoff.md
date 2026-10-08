@@ -1,6 +1,6 @@
 # D12 AgentDb model spend contract for Runtime R10
 
-Status: migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are implemented in this branch. Provisional D10/D11 source is integrated; schema 000190 and SDK 0.1.9 metadata are generated. The focused spend, decision, and migration PostgreSQL suites pass 10/10. Final D09/D10/D11 dependency integration and canonical client regeneration remain. Do not treat this provisional branch as a released wire surface.
+Migration 000190, admission/reservation SQL, worker/reconciliation HTTP routes, and run-claim projection are integrated with D09–D11. The generated surface is schema 000190, SDK 1/0.1.9, and OpenAPI digest `2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827`; the canonical Python candidate has matching provenance. Local real PostgreSQL proofs pass for human decisions (10/10), model spend (5/5), and cold migration (2/2). R10 can consume the operations and fixtures below.
 
 ## Admission and reviewed price authority
 
