@@ -443,4 +443,94 @@ describe('per-run model spend admission', () => {
     });
     expect(await tenantSql('cmd_reconcile_model_spend', reconcile)).toEqual(resolved.body);
   }, 180000);
+
+  it('holds a crashed worker reservation until fenced administrator adjudication', async () => {
+    const accepted = await accept({ modelSpend: { currency: 'USD', maxCost: '1' } });
+    expect(accepted.query.status, JSON.stringify(accepted.query.body)).toBe(202);
+    const claim = (await claimAndParse(stack, String(accepted.query.body['dispatchId']), key()))
+      .resource;
+    const started = await stack.post(
+      `/v1/worker/attempts/${claim.attemptId}/executions`,
+      { generation: claim.generation },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const executionId = String(started.body['executionId']);
+    const callId = key();
+    const reserved = await stack.post(
+      `/v1/worker/executions/${executionId}/model-spend/reservations`,
+      {
+        generation: claim.generation,
+        callId,
+        requestId: `crashed-${key()}`,
+        requestSha256: '1'.repeat(64),
+        modelKey: 'model.test',
+        priceVersion: version,
+        currency: 'USD',
+        maxInputTokens: 100000,
+        maxOutputTokens: 100000,
+      },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(reserved.status, JSON.stringify(reserved.body)).toBe(201);
+    expect(reserved.body['balance']).toMatchObject({
+      outstanding: '0.375000000000',
+      available: '0.625000000000',
+    });
+    const evidence = await finalizeArtifactViaApi(
+      stack,
+      JSON.stringify({ provider: 'test', callId, outcome: 'not_charged', reviewed: true }),
+      `spend-crash-${key()}`,
+    );
+    const path = `/v1/runs/${accepted.query.body['runId']}/model-spend/reservations/${callId}/reconcile`;
+    const body = {
+      attemptId: claim.attemptId,
+      generation: claim.generation,
+      expectedReasonSha256: '2'.repeat(64),
+      outcome: 'not_charged',
+      actualInputTokens: 0,
+      actualOutputTokens: 0,
+      evidenceArtifactId: evidence.artifactId,
+      evidenceSha256: evidence.sha256,
+    };
+    const tooEarly = await stack.post(path, body, stack.mailboxAdmin(key()));
+    expect(tooEarly.body['code']).toBe('invalid_transition');
+    const held = await stack.ownerQuery(
+      'SELECT core.model_spend_balance($1::uuid,$2::uuid) AS balance',
+      [stack.ids.tenantA, accepted.query.body['runId']],
+    );
+    expect(held.rows[0]?.['balance']).toMatchObject({ outstanding: '0.375000000000' });
+    const failed = await stack.post(
+      `/v1/worker/attempts/${claim.attemptId}/fail`,
+      { generation: claim.generation },
+      stack.workerAttempt(claim.token, key()),
+    );
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    const wrongFence = await stack.post(
+      path,
+      { ...body, generation: claim.generation + 1 },
+      stack.mailboxAdmin(key()),
+    );
+    expect(wrongFence.body['code']).toBe('version_conflict');
+    const resolved = await stack.post(path, body, stack.mailboxAdmin(key()));
+    expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
+    expect(resolved.body['balance']).toMatchObject({
+      spent: '0.000000000000',
+      outstanding: '0.000000000000',
+      available: '1.000000000000',
+    });
+    expect((await stack.post(path, body, stack.mailboxAdmin(key()))).body).toEqual(resolved.body);
+    const changedReason = await stack.post(
+      path,
+      { ...body, expectedReasonSha256: '3'.repeat(64) },
+      stack.mailboxAdmin(key()),
+    );
+    expect(changedReason.body['code']).toBe('version_conflict');
+    const marker = await stack.ownerQuery(
+      `SELECT encode(reason_sha256,'hex') AS reason FROM core.model_call_uncertainties
+       WHERE tenant_id=$1::uuid AND run_id=$2::uuid AND call_id=$3::uuid`,
+      [stack.ids.tenantA, accepted.query.body['runId'], callId],
+    );
+    expect(marker.rows[0]?.['reason']).toBe(body.expectedReasonSha256);
+  }, 180000);
 });

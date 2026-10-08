@@ -472,7 +472,8 @@ CREATE FUNCTION core.cmd_reconcile_model_spend(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE tenant uuid; actor uuid; budget core.run_model_spend; intent core.model_call_intents;
   uncertainty core.model_call_uncertainties; resolution core.model_call_resolutions;
-  v_run_id uuid; v_call_id uuid; v_attempt_id uuid; digest bytea; amount numeric(24,12);
+  v_run_id uuid; v_call_id uuid; v_attempt_id uuid; digest bytea; reason_digest bytea;
+  amount numeric(24,12);
 BEGIN
   PERFORM core.require_scope('tenant');
   tenant := core.current_tenant_id(); actor := core.current_principal_id();
@@ -491,20 +492,33 @@ BEGIN
   v_run_id := (p->>'runId')::uuid; v_call_id := (p->>'callId')::uuid;
   v_attempt_id := (p->>'attemptId')::uuid;
   digest := core.require_sha256(p->>'evidenceSha256');
+  reason_digest := core.require_sha256(p->>'expectedReasonSha256');
   PERFORM core.lock_finalized_artifact(tenant,(p->>'evidenceArtifactId')::uuid,digest);
   SELECT * INTO budget FROM core.run_model_spend WHERE tenant_id=tenant AND run_id=v_run_id FOR UPDATE;
   IF budget.run_id IS NULL THEN PERFORM core.fail_closed('not_found','run model spend'); END IF;
   SELECT * INTO intent FROM core.model_call_intents WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
-  SELECT * INTO uncertainty FROM core.model_call_uncertainties WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
-  IF intent.call_id IS NULL OR uncertainty.call_id IS NULL
-     OR intent.attempt_id IS DISTINCT FROM v_attempt_id
-     OR intent.generation IS DISTINCT FROM (p->>'generation')::integer
-     OR uncertainty.reason_sha256 IS DISTINCT FROM core.require_sha256(p->>'expectedReasonSha256') THEN
+  IF intent.call_id IS NULL OR intent.attempt_id IS DISTINCT FROM v_attempt_id
+     OR intent.generation IS DISTINCT FROM (p->>'generation')::integer THEN
     PERFORM core.fail_closed('version_conflict','uncertain model call fence');
   END IF;
   IF EXISTS(SELECT 1 FROM core.work_attempts WHERE tenant_id=tenant AND attempt_id=v_attempt_id
       AND lifecycle='active') THEN
     PERFORM core.fail_closed('invalid_transition','old attempt still active');
+  END IF;
+  SELECT * INTO resolution FROM core.model_call_resolutions
+    WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
+  IF resolution.call_id IS NOT NULL AND resolution.source IS DISTINCT FROM 'reconciliation' THEN
+    PERFORM core.fail_closed('invalid_transition','model call already settled');
+  END IF;
+  SELECT * INTO uncertainty FROM core.model_call_uncertainties
+    WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
+  IF uncertainty.call_id IS NULL THEN
+    -- A crashed worker may never have reported the timeout. Keep the bound
+    -- until an administrator supplies finalized adjudication and pins a reason.
+    INSERT INTO core.model_call_uncertainties(tenant_id,run_id,call_id,reason_sha256)
+      VALUES(tenant,v_run_id,v_call_id,reason_digest);
+  ELSIF uncertainty.reason_sha256 IS DISTINCT FROM reason_digest THEN
+    PERFORM core.fail_closed('version_conflict','uncertain model call reason');
   END IF;
   IF p->>'outcome' NOT IN ('charged','not_charged') OR p->>'outcome' IS NULL THEN
     PERFORM core.fail_closed('validation_failed','model reconciliation outcome');
@@ -516,7 +530,6 @@ BEGIN
   amount := CASE WHEN p->>'outcome'='not_charged' THEN 0 ELSE
     core.model_spend_cost(intent.price_version,intent.model_key,
       (p->>'actualInputTokens')::bigint,(p->>'actualOutputTokens')::bigint) END;
-  SELECT * INTO resolution FROM core.model_call_resolutions WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
   IF resolution.call_id IS NOT NULL THEN
     IF resolution.source IS DISTINCT FROM 'reconciliation' OR resolution.outcome IS DISTINCT FROM p->>'outcome'
        OR resolution.actual_input_tokens IS DISTINCT FROM (p->>'actualInputTokens')::bigint
