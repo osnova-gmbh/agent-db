@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   API_VERSION,
@@ -15,6 +16,7 @@ import {
   getContractSchema,
   parseClaimDeliverableContent,
   parseClaimExactCommitment,
+  parseClaimEffectiveCapabilities,
   parseClaimResource,
   parseClaimWorkParents,
 } from '../../packages/contracts/src/index.ts';
@@ -110,13 +112,15 @@ describe('ClaimResource contract (WS3-T01)', () => {
     const claim = parseClaimResource(baseClaimResource('run'));
     expect(claim.contractVersion).toBe(CLAIM_RESOURCE_CONTRACT_VERSION);
     expect(claim.tenantDerived).toBe(true);
+    expect(claim.principalId).toBe(claim.route.agentPrincipalId);
+    expect(claim.effectiveCapabilities).toEqual([]);
     expect(claim.release).toEqual({
       productVersion: PRODUCT_VERSION,
       apiVersion: API_VERSION,
       schemaSurface: SCHEMA_SURFACE,
       queueSurface: QUEUE_SURFACE,
       sdkSurface: SDK_SURFACE,
-      claimPayloadVersion: 1,
+      claimPayloadVersion: 2,
     });
     expect(() => parseClaimResource({ ...baseClaimResource('run'), tenantDerived: false })).toThrow(
       /validation_failed/,
@@ -127,6 +131,81 @@ describe('ClaimResource contract (WS3-T01)', () => {
         release: { ...baseClaimResource('run').release, productVersion: '9.9.9' },
       }),
     ).toThrow(/validation_failed/);
+  });
+
+  it('accepts only bounded exact core and module invocation grants', () => {
+    const granted = [
+      { name: 'records.read', scope: {} },
+      { name: 'records.read', scope: { moduleKey: 'invoice.core' } },
+      { name: 'records.read', scope: { moduleKey: 'records.core' } },
+    ];
+    expect(parseClaimEffectiveCapabilities(granted)).toEqual(granted);
+    expect(() =>
+      parseClaimEffectiveCapabilities([{ name: 'records.read', scope: { objectId: 'x' } }]),
+    ).toThrow(/validation_failed/);
+    expect(() =>
+      parseClaimEffectiveCapabilities([
+        { name: 'records.read', scope: { moduleKey: 'invoice.core', objectId: 'x' } },
+      ]),
+    ).toThrow(/validation_failed/);
+    expect(() => parseClaimEffectiveCapabilities([granted[1], granted[1]])).toThrow(
+      /validation_failed/,
+    );
+    expect(() =>
+      parseClaimEffectiveCapabilities(
+        Array.from({ length: CLAIM_RESOURCE_LIMITS.maxEffectiveCapabilities + 1 }, (_, index) => ({
+          name: `records.read-${index}`,
+          scope: {},
+        })),
+      ),
+    ).toThrow(/validation_failed/);
+    expect(() =>
+      parseClaimResource({
+        ...baseClaimResource('run'),
+        principalId: '11111111-1111-4111-8111-111111111111',
+      }),
+    ).toThrow(/validation_failed/);
+    expect(() =>
+      parseClaimResource({ ...baseClaimResource('run'), effectiveCapabilities: undefined }),
+    ).toThrow(/validation_failed/);
+  });
+
+  it('publishes exact D07 wire and requirement fixtures for SDK/Runtime R04', () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        new URL('../../docs/contracts/claim-invocation-permissions-v2.json', import.meta.url),
+        'utf8',
+      ),
+    ) as {
+      claimFragment: {
+        contractVersion: string;
+        principalId: string;
+        route: { agentPrincipalId: string };
+        release: { claimPayloadVersion: number };
+        effectiveCapabilities: Array<{ name: string; scope: { moduleKey?: string } }>;
+      };
+      matchingExamples: Array<{
+        requirement: string | { name: string; scope: { moduleKey?: string } };
+        allowed: boolean;
+      }>;
+    };
+    const claim = fixture.claimFragment;
+    expect(claim.contractVersion).toBe(CLAIM_RESOURCE_CONTRACT_VERSION);
+    expect(claim.release.claimPayloadVersion).toBe(CLAIM_RESOURCE_LIMITS.claimPayloadVersion);
+    expect(claim.principalId).toBe(claim.route.agentPrincipalId);
+    const grants = parseClaimEffectiveCapabilities(claim.effectiveCapabilities);
+    const matches = (requirement: (typeof fixture.matchingExamples)[number]['requirement']) => {
+      const name = typeof requirement === 'string' ? requirement : requirement.name;
+      const scope = typeof requirement === 'string' ? {} : requirement.scope;
+      return grants.some(
+        (grant) =>
+          grant.name === name &&
+          ('moduleKey' in grant.scope ? grant.scope.moduleKey : undefined) === scope.moduleKey,
+      );
+    };
+    expect(fixture.matchingExamples.map((example) => matches(example.requirement))).toEqual(
+      fixture.matchingExamples.map((example) => example.allowed),
+    );
   });
 
   it('rejects parentless, case-only, and parent/top-level runId drift', () => {

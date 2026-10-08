@@ -494,8 +494,8 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       apiVersion: '0.1.0',
       schemaSurface: '000185__retained_cohort_eligibility',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.1',
-      claimPayloadVersion: 1,
+      sdkSurface: '1/0.1.4',
+      claimPayloadVersion: 2,
     });
     const priv = await stack.ownerQuery(
       `SELECT has_function_privilege('agentdb_api', 'core.claim_release_compatibility()', 'EXECUTE') AS api,

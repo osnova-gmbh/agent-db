@@ -69,6 +69,7 @@ describe('approved module contract boundaries', () => {
       'export',
       'resource',
       'evidence',
+      'semanticContract',
     ]);
     expect(bundle.catalog).not.toHaveProperty('functionName');
   });

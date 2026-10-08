@@ -1,7 +1,13 @@
 import { canonicalJson, parseModuleManifest } from './manifest.js';
 import { typescriptType } from './client-types.js';
 import { pythonClient } from './python-client.js';
-import { MODULE_SHA256, ModuleContractError, type ModuleManifest } from './contracts.js';
+import {
+  MODULE_SHA256,
+  ModuleContractError,
+  type ModuleManifest,
+  type SemanticContract,
+} from './contracts.js';
+import { parseSemanticContract } from './semantic.js';
 export interface ModuleContractBundle {
   formatVersion: 1;
   moduleKey: string;
@@ -16,10 +22,14 @@ export interface ModuleContractBundle {
 export function generateModuleContractBundle(
   value: ModuleManifest,
   artifactSha256: string,
+  semanticContract?: SemanticContract,
 ): ModuleContractBundle {
   const m = parseModuleManifest(value);
   if (!MODULE_SHA256.test(artifactSha256))
     throw new ModuleContractError('contract artifact digest');
+  if (Boolean(m.semanticContract) !== Boolean(semanticContract))
+    throw new ModuleContractError('semantic contract artifact required');
+  if (semanticContract) parseSemanticContract(semanticContract, m);
   const exports = m.exports.filter((e) => !e.internal && ['query', 'command'].includes(e.kind));
   const components: Record<string, unknown> = {};
   const paths: Record<string, unknown> = {};
@@ -266,6 +276,7 @@ export function generateModuleContractBundle(
       exports: exports.map((e) => ({ ...e, functionName: undefined })),
       resources: m.resources,
       eventTypes: m.eventTypes ?? [],
+      ...(semanticContract ? { semanticContract } : {}),
     },
     openapi: {
       openapi: '3.1.0',

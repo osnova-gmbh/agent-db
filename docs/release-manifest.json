@@ -167,6 +167,9 @@
       "000179__module_resource_projection",
       "000180__module_command_exact_replay",
       "000181__module_object_type_conflict",
+      "000182__module_capability_scope",
+      "000183__claim_invocation_permissions",
+      "000184__module_semantic_catalog",
       "000185__retained_cohort_eligibility"
     ]
   },
@@ -175,8 +178,8 @@
     "schema": "000185__retained_cohort_eligibility",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "55f9d9168689386868072eb1dd365060585d0f9720e060ff3ce184e6b2d73c9e",
-    "sdk": "1/0.1.1"
+    "openapi": "ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef",
+    "sdk": "1/0.1.4"
   },
   "api": {
     "package": "@agentdb/api",
@@ -234,7 +237,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "754762523ea05417b6e0e8d5517d4614ec99495eb6ffd3d22834eb31b0487216",
-    "python": "8574dd8a16d05ed13d6c69306e6b640ba18b000421b89d3574144e31e52d56a4"
+    "typescript": "3554db861eade8f38162c2d24252e78c644bc696cb041594833288b20449b3c7",
+    "python": "66637019061a3876d73aa4570825e8c360e810ba130a59d5fc97aa4ee9aac3ab"
   }
 }
