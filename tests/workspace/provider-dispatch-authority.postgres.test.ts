@@ -459,7 +459,30 @@ describe('provider dispatch authority', () => {
         expect(response.status, JSON.stringify(response.body)).toBe(201);
         return response.body;
       }
-      async function settle(awaited: Record<string, unknown>, reasonCode = 'awaiting_action') {
+      async function checkpoint() {
+        const response = await stack.post(
+          '/v1/worker/executions/' + execution.body.executionId + '/checkpoints',
+          {
+            generation: c.generation,
+            payload: {
+              format: 'agentdb.checkpoint.v2',
+              cursor: { kind: 'deterministic', value: key },
+              completedActions: [],
+              pendingWaits: [],
+              pendingActions: [],
+              resumeFormat: 'agentdb.checkpoint.v2',
+            },
+          },
+          stack.workerAttempt(c.token, key + '-checkpoint'),
+        );
+        expect(response.status, JSON.stringify(response.body)).toBe(201);
+        return response.body;
+      }
+      async function settle(
+        awaited: Record<string, unknown>,
+        reasonCode = 'awaiting_action',
+        checkpointId?: string,
+      ) {
         return stack.post(
           '/v1/worker/attempts/' + c.attemptId + '/processing-outcome',
           {
@@ -468,6 +491,7 @@ describe('provider dispatch authority', () => {
             reasonCode,
             resultArtifactId: stored.body.artifactId,
             awaitedActionId: awaited.actionId,
+            ...(checkpointId ? { checkpointId } : {}),
           },
           stack.workerAttempt(c.token, key + '-pause'),
         );
@@ -477,7 +501,15 @@ describe('provider dispatch authority', () => {
           await stack.get('/v1/processing-items/' + item.processingId, stack.ada(key + '-read'))
         ).body;
       }
-      return { item, action, settle, read };
+      return {
+        item,
+        active: c,
+        executionId: execution.body.executionId,
+        action,
+        checkpoint,
+        settle,
+        read,
+      };
     }
     async function succeed(action: Record<string, unknown>) {
       const d = (await claims()).find((x) => x.actionId === action.actionId)!;
@@ -490,7 +522,12 @@ describe('provider dispatch authority', () => {
     const prior = await normal.action('-ingest');
     await succeed(prior);
     const awaited = await normal.action('-assign');
-    const paused = await normal.settle(awaited);
+    const resumeCheckpoint = await normal.checkpoint();
+    const paused = await normal.settle(
+      awaited,
+      'awaiting_action',
+      String(resumeCheckpoint.checkpointId),
+    );
     expect(paused.status, JSON.stringify(paused.body)).toBe(200);
     expect((await normal.read()).state).toBe('paused');
     await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [prior.actionId]);
@@ -500,6 +537,16 @@ describe('provider dispatch authority', () => {
     expect(resumed.state).toBe('queued');
     expect(resumed.attempts).toBe(0);
     expect(resumed.dispatchId).not.toBe(normal.item.dispatchId);
+    const replacement = await fixture.claim(resumed, 'managed-wake-replacement');
+    expect(replacement.runId).toBe(normal.active.runId);
+    expect(replacement.workItemId).toBe(normal.active.workItemId);
+    expect(replacement.processing?.processingId).toBe(normal.item.processingId);
+    expect(replacement.resume).toMatchObject({
+      artifactId: resumeCheckpoint.checkpointId,
+      checkpointId: resumeCheckpoint.checkpointId,
+      checkpointFormat: 'agentdb.checkpoint.v2',
+      priorExecutionId: normal.executionId,
+    });
     await stack.ownerQuery('SELECT core.wake_processing_for_action($1)', [awaited.actionId]);
     expect((await normal.read()).dispatchId).toBe(resumed.dispatchId);
     expect(
@@ -513,8 +560,18 @@ describe('provider dispatch authority', () => {
     const raced = await managed('managed-race');
     const terminal = await raced.action('-terminal');
     await succeed(terminal);
-    expect((await raced.settle(terminal)).status).toBe(200);
-    expect((await raced.read()).state).toBe('queued');
+    const racedCheckpoint = await raced.checkpoint();
+    expect(
+      (await raced.settle(terminal, 'awaiting_action', String(racedCheckpoint.checkpointId)))
+        .status,
+    ).toBe(200);
+    const racedQueued = await raced.read();
+    expect(racedQueued.state).toBe('queued');
+    const racedReplacement = await fixture.claim(racedQueued, 'managed-race-replacement');
+    expect(racedReplacement.resume).toMatchObject({
+      checkpointId: racedCheckpoint.checkpointId,
+      priorExecutionId: raced.executionId,
+    });
     const unrelated = await managed('managed-other-reason');
     const ignored = await unrelated.action('-terminal');
     expect((await unrelated.settle(ignored, 'credentials_unavailable')).status).toBe(200);

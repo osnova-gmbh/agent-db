@@ -1448,6 +1448,7 @@ class SettleProcessingAttemptRequest:
     reasonCode: str
     resultArtifactId: str
     awaitedActionId: str | None = None
+    checkpointId: str | None = None
 
 
 @dataclass(frozen=True)

@@ -284,7 +284,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=77d0920b9a5e1d07e35dfcb5f243c861f460ec6b1306a1c15fe9763a37bc456b',
+        'openapi=d78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000188__resume_parent_cancellation',

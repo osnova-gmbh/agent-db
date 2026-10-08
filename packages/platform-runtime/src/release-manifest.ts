@@ -176,7 +176,7 @@ export const RELEASE_MANIFEST = {
     schema: '000188__resume_parent_cancellation',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '77d0920b9a5e1d07e35dfcb5f243c861f460ec6b1306a1c15fe9763a37bc456b',
+    openapi: 'd78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
     sdk: '1/0.1.7',
   },
   api: {
@@ -235,7 +235,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '29549e437b1dfc731d379c83d675ab08533d214bdea8942f594d164c4131fd84',
-    python: 'f95c5b7368822031b21d76397b20bd4f142d08c93fcc5bb5a125b8d0934409f2',
+    typescript: '8d0188b519b1417d4422b3a6becd153f53018623ad565566c5f4d59a8de3bfac',
+    python: 'e7d5c619a2fdeda55849cf0836e100cc6e180d058497443a93760b874584d088',
   },
 } as const;

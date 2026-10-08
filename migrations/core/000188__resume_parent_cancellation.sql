@@ -362,11 +362,112 @@ REVOKE ALL ON FUNCTION core.claim_assemble_resource(
   uuid,core.work_items,core.queue_dispatches,uuid,integer,text,timestamptz
 ) FROM PUBLIC;
 
+-- A paused processing outcome may pin the same current v2 checkpoint as park.
+-- Keep the pin through an action wake-up, while retries and review requeues
+-- continue with a fresh execution as before.
+CREATE OR REPLACE FUNCTION core.cmd_settle_processing_attempt(
+  p jsonb, p_key text, p_hash bytea
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+  v_attempt core.work_attempts%ROWTYPE;
+  v_checkpoint core.checkpoints%ROWTYPE;
+  v_result jsonb;
+  v_actor uuid := core.current_principal_id();
+BEGIN
+  PERFORM core.require_scope('worker');
+  v_result := core.claim_idempotency(NULL,v_actor,'processing.outcome',p_key,p_hash);
+  IF v_result IS NOT NULL THEN RETURN v_result; END IF;
+  v_attempt := core.require_current_attempt(
+    (p->>'attemptId')::uuid,(p->>'generation')::integer
+  );
+  IF p->>'resultArtifactId' IS NULL THEN
+    PERFORM core.fail_closed('validation_failed','processing evidence required');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM core.events event
+     WHERE event.tenant_id=v_attempt.tenant_id
+       AND event.type_key='execution.evidence'
+       AND event.payload->>'attemptId'=v_attempt.attempt_id::text
+       AND event.payload->>'artifactId'=p->>'resultArtifactId'
+  ) THEN
+    PERFORM core.fail_closed('not_found','attempt result evidence');
+  END IF;
+  IF p->>'checkpointId' IS NOT NULL THEN
+    IF p->>'outcome' IS DISTINCT FROM 'paused' THEN
+      PERFORM core.fail_closed('validation_failed','checkpoint requires paused outcome');
+    END IF;
+    v_checkpoint := core.require_park_checkpoint(
+      v_attempt.attempt_id,(p->>'generation')::integer,(p->>'checkpointId')::uuid
+    );
+    UPDATE core.work_items work
+       SET resume_checkpoint_id=v_checkpoint.checkpoint_id,
+           prior_execution_id=v_checkpoint.execution_id,
+           version=work.version+1,updated_at=core.now()
+     WHERE work.tenant_id=v_attempt.tenant_id
+       AND work.work_item_id=v_attempt.work_item_id
+       AND work.current_attempt_id=v_attempt.attempt_id
+       AND work.lifecycle='claimed';
+    IF NOT FOUND THEN
+      PERFORM core.fail_closed('stale_attempt','processing checkpoint binding');
+    END IF;
+  END IF;
+  v_result := core.processing_apply_outcome(
+    v_attempt,p->>'outcome',p->>'reasonCode',
+    (p->>'resultArtifactId')::uuid,false,(p->>'awaitedActionId')::uuid
+  );
+  PERFORM core.finish_idempotency(
+    NULL,v_actor,'processing.outcome',p_key,200,v_result,'attempt',v_attempt.attempt_id
+  );
+  RETURN v_result;
+END; $$;
+ALTER FUNCTION core.cmd_settle_processing_attempt(jsonb,text,bytea) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_settle_processing_attempt(jsonb,text,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_settle_processing_attempt(jsonb,text,bytea) TO agentdb_api;
+
+CREATE OR REPLACE FUNCTION core.processing_schedule(
+  p core.processing_items,p_due timestamptz
+) RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE v_new uuid := gen_random_uuid(); v_old core.queue_dispatches%ROWTYPE;
+BEGIN
+  SELECT * INTO v_old FROM core.queue_dispatches
+   WHERE tenant_id=p.tenant_id AND dispatch_id=p.dispatch_id FOR UPDATE;
+  UPDATE core.queue_dispatches SET lifecycle='obsolete'
+   WHERE tenant_id=p.tenant_id AND dispatch_id=p.dispatch_id;
+  UPDATE core.work_items work
+     SET lifecycle='queued',settlement_kind=NULL,current_attempt_id=NULL,
+         generation=work.generation+1,
+         resume_checkpoint_id=CASE WHEN p.state='paused'
+           THEN work.resume_checkpoint_id ELSE NULL END,
+         prior_execution_id=CASE WHEN p.state='paused'
+           THEN work.prior_execution_id ELSE NULL END,
+         version=work.version+1,updated_at=core.now()
+   WHERE work.tenant_id=p.tenant_id AND work.work_item_id=p.work_item_id;
+  UPDATE core.runs SET lifecycle='queued',version=version+1,updated_at=core.now()
+   WHERE tenant_id=p.tenant_id AND run_id=p.run_id;
+  INSERT INTO core.queue_dispatches(
+    tenant_id,dispatch_id,work_item_id,queue_name,job_id,generation,lifecycle,
+    supersedes_dispatch_id,eligible_at
+  ) VALUES (
+    p.tenant_id,v_new,p.work_item_id,v_old.queue_name,core.queue_job_id(v_new),
+    v_old.generation+1,'pending',p.dispatch_id,p_due
+  );
+  PERFORM core.write_outbox_dest(
+    p.tenant_id,'queue.publication',jsonb_build_object(
+      'kind','queue.publication','dispatchId',v_new,'jobId',core.queue_job_id(v_new),
+      'queueName',v_old.queue_name,'workItemId',p.work_item_id
+    )
+  );
+  RETURN v_new;
+END; $$;
+ALTER FUNCTION core.processing_schedule(core.processing_items,timestamptz) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.processing_schedule(core.processing_items,timestamptz)
+  FROM PUBLIC,agentdb_api,agentdb_coordinator;
+
 UPDATE core.component_versions
    SET version='000188__resume_parent_cancellation',recorded_at=clock_timestamp()
  WHERE component='schema';
 UPDATE core.component_versions
-   SET version='77d0920b9a5e1d07e35dfcb5f243c861f460ec6b1306a1c15fe9763a37bc456b',
+   SET version='d78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
        recorded_at=clock_timestamp()
  WHERE component='openapi';
 UPDATE core.component_versions
