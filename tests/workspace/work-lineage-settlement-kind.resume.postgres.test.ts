@@ -137,6 +137,125 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
     expect(newDispatch.rows[0]?.['lifecycle']).toBe('published');
   });
 
+  it('claims a resumed task-shaped successor with its run-root input and exact checkpoint', async () => {
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Task-shaped resume claim' },
+      stack.ada('ws3-r-task-claim-case'),
+    );
+    expect(opened.status).toBe(201);
+    const caseId = String(opened.body['caseId']);
+    const task = await stack.post(
+      `/v1/cases/${caseId}/tasks`,
+      { title: 'Task-shaped resume' },
+      stack.ada('ws3-r-task-claim-task'),
+    );
+    expect(task.status).toBe(201);
+    const taskId = String(task.body['taskId']);
+    const input = await prepareQueryInput(
+      stack,
+      { text: 'task-shaped-resume-input' },
+      'ws3-r-task-claim-input',
+    );
+    const query = await stack.post(
+      '/v1/queries',
+      { caseId, taskId, input },
+      stack.ada('ws3-r-task-claim-query'),
+    );
+    expect(query.status).toBe(202);
+    const pool = await stack.ownerQuery('SELECT pool_id FROM core.runs WHERE run_id=$1::uuid', [
+      query.body['runId'],
+    ]);
+    const taskWorkId = randomUUID();
+    const taskDispatchId = randomUUID();
+    await ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA, {
+      workItemId: taskWorkId,
+      dispatchId: taskDispatchId,
+      parentShape: 'task',
+      caseId,
+      taskId,
+      poolId: String(pool.rows[0]?.['pool_id']),
+      generation: 2,
+      rootWorkItemId: String(query.body['rootWorkItemId']),
+      supersedesWorkItemId: String(query.body['workItemId']),
+    });
+    const claim = await claimDispatch(stack, taskDispatchId, 'ws3-r-task-claim-first');
+    expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+    expect(claim.body['parentShape']).toBe('task');
+    expect(claim.body['input']).toMatchObject({ sha256: input.sha256 });
+    const token = String(claim.body['token']);
+    const execution = await stack.post(
+      `/v1/worker/attempts/${String(claim.body['attemptId'])}/executions`,
+      { generation: claim.body['generation'] },
+      stack.workerAttempt(token, 'ws3-r-task-claim-execution'),
+    );
+    expect(execution.status).toBe(201);
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${String(execution.body['executionId'])}/checkpoints`,
+      {
+        generation: claim.body['generation'],
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'deterministic', value: 'ws3-r-task-claim-before-wait' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          resumeFormat: 'agentdb.checkpoint.v2',
+        },
+      },
+      stack.workerAttempt(token, 'ws3-r-task-claim-checkpoint'),
+    );
+    expect(checkpoint.status).toBe(201);
+    const wait = await stack.post(
+      `/v1/cases/${caseId}/waits`,
+      {
+        kind: 'time',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+        mandatory: true,
+        taskId,
+      },
+      stack.ada('ws3-r-task-claim-wait'),
+    );
+    expect(wait.status).toBe(201);
+    const parked = await stack.post(
+      `/v1/worker/attempts/${String(claim.body['attemptId'])}/park`,
+      { generation: claim.body['generation'], checkpointId: checkpoint.body['checkpointId'] },
+      stack.workerAttempt(token, 'ws3-r-task-claim-park'),
+    );
+    expect(parked.status).toBe(200);
+    expect(parked.body['waiting']).toBe(true);
+    const satisfied = await stack.post(
+      `/v1/waits/${String(wait.body['waitId'])}/satisfy`,
+      {},
+      stack.ada('ws3-r-task-claim-satisfy'),
+    );
+    expect(satisfied.status).toBe(200);
+    const resumed = await stack.post(
+      `/v1/tasks/${taskId}/resume`,
+      {},
+      stack.ada('ws3-r-task-claim-resume'),
+    );
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    expect(resumed.body['parentShape']).toBe('task');
+    expect(resumed.body['runId']).toBeUndefined();
+    const replacement = await claimDispatch(
+      stack,
+      String(resumed.body['dispatchId']),
+      'ws3-r-task-claim-replacement',
+    );
+    expect(replacement.status, JSON.stringify(replacement.body)).toBe(201);
+    expect(replacement.body['parentShape']).toBe('task');
+    expect(replacement.body['runId']).toBeUndefined();
+    expect(replacement.body['parents']).toEqual({ parentShape: 'task', caseId, taskId });
+    expect(replacement.body['input']).toMatchObject({ sha256: input.sha256 });
+    expect(replacement.body['resume']).toMatchObject({
+      checkpointId: checkpoint.body['checkpointId'],
+      checkpointFormat: 'agentdb.checkpoint.v2',
+      priorExecutionId: execution.body['executionId'],
+      artifactId: checkpoint.body['checkpointId'],
+    });
+  });
+
   it('settles a committed run successor before its queue job is bound on cancellation', async () => {
     const admitted = await acceptRunQuery(stack, 'ws3-r-unbound-cancel');
     expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
