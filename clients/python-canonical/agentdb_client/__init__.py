@@ -40,6 +40,7 @@ __all__ = [
     "AcceptCaseIntakeRequestArtifact",
     "AcceptQueryRequest",
     "AcceptQueryRequestInput",
+    "AcceptQueryRequestModelSpend",
     "ActionGovernanceSnapshotResource",
     "ActionGovernanceSnapshotResourceOneOf",
     "ActionResource",
@@ -98,6 +99,7 @@ __all__ = [
     "ClaimInputCommitmentDelivery",
     "ClaimInputCommitmentDeliveryOneOf",
     "ClaimInputCommitmentDeliveryOneOfFetch",
+    "ClaimModelSpend",
     "ClaimReleaseCompatibility",
     "ClaimResource",
     "ClaimResumeState",
@@ -186,7 +188,13 @@ __all__ = [
     "MailboxScanClaim",
     "MailboxScanResult",
     "MailboxSourceResource",
+    "MarkModelSpendUncertainRequest",
     "MembershipResource",
+    "ModelSpendBalanceResource",
+    "ModelSpendReconciliationResource",
+    "ModelSpendReservationResource",
+    "ModelSpendSettlementResource",
+    "ModelSpendUncertaintyResource",
     "ModuleCatalog",
     "ModuleCatalogPackageContractsInner",
     "ModuleCatalogPackageContractsInnerSemanticContract",
@@ -231,6 +239,7 @@ __all__ = [
     "QueueItemResource",
     "QueueItemResourceStartedWork",
     "ReadyResponse",
+    "ReconcileModelSpendRequest",
     "RecordProcessingEventRequest",
     "RecordProcessingEventRequestDetails",
     "RecordResolutionCandidateRequest",
@@ -243,6 +252,7 @@ __all__ = [
     "RequestAttentionRequest",
     "RequestHumanDecisionRequest",
     "RequeueProcessingItemRequest",
+    "ReserveModelSpendRequest",
     "ResolutionCandidateResource",
     "ResolveCaseIntakeRequest",
     "ResolveCaseIntakeRequestOneOf",
@@ -255,6 +265,7 @@ __all__ = [
     "RunGrantResource",
     "RunResource",
     "RunResult",
+    "SettleModelSpendRequest",
     "SettleProcessingAttemptRequest",
     "SpecializationExtensionField",
     "SpecializationExtensionFieldOneOf",
@@ -301,6 +312,7 @@ from agentdb_client.models.accept_case_intake_request import AcceptCaseIntakeReq
 from agentdb_client.models.accept_case_intake_request_artifact import AcceptCaseIntakeRequestArtifact as AcceptCaseIntakeRequestArtifact
 from agentdb_client.models.accept_query_request import AcceptQueryRequest as AcceptQueryRequest
 from agentdb_client.models.accept_query_request_input import AcceptQueryRequestInput as AcceptQueryRequestInput
+from agentdb_client.models.accept_query_request_model_spend import AcceptQueryRequestModelSpend as AcceptQueryRequestModelSpend
 from agentdb_client.models.action_governance_snapshot_resource import ActionGovernanceSnapshotResource as ActionGovernanceSnapshotResource
 from agentdb_client.models.action_governance_snapshot_resource_one_of import ActionGovernanceSnapshotResourceOneOf as ActionGovernanceSnapshotResourceOneOf
 from agentdb_client.models.action_resource import ActionResource as ActionResource
@@ -359,6 +371,7 @@ from agentdb_client.models.claim_input_commitment import ClaimInputCommitment as
 from agentdb_client.models.claim_input_commitment_delivery import ClaimInputCommitmentDelivery as ClaimInputCommitmentDelivery
 from agentdb_client.models.claim_input_commitment_delivery_one_of import ClaimInputCommitmentDeliveryOneOf as ClaimInputCommitmentDeliveryOneOf
 from agentdb_client.models.claim_input_commitment_delivery_one_of_fetch import ClaimInputCommitmentDeliveryOneOfFetch as ClaimInputCommitmentDeliveryOneOfFetch
+from agentdb_client.models.claim_model_spend import ClaimModelSpend as ClaimModelSpend
 from agentdb_client.models.claim_release_compatibility import ClaimReleaseCompatibility as ClaimReleaseCompatibility
 from agentdb_client.models.claim_resource import ClaimResource as ClaimResource
 from agentdb_client.models.claim_resume_state import ClaimResumeState as ClaimResumeState
@@ -447,7 +460,13 @@ from agentdb_client.models.mailbox_heartbeat_result import MailboxHeartbeatResul
 from agentdb_client.models.mailbox_scan_claim import MailboxScanClaim as MailboxScanClaim
 from agentdb_client.models.mailbox_scan_result import MailboxScanResult as MailboxScanResult
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
+from agentdb_client.models.mark_model_spend_uncertain_request import MarkModelSpendUncertainRequest as MarkModelSpendUncertainRequest
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
+from agentdb_client.models.model_spend_balance_resource import ModelSpendBalanceResource as ModelSpendBalanceResource
+from agentdb_client.models.model_spend_reconciliation_resource import ModelSpendReconciliationResource as ModelSpendReconciliationResource
+from agentdb_client.models.model_spend_reservation_resource import ModelSpendReservationResource as ModelSpendReservationResource
+from agentdb_client.models.model_spend_settlement_resource import ModelSpendSettlementResource as ModelSpendSettlementResource
+from agentdb_client.models.model_spend_uncertainty_resource import ModelSpendUncertaintyResource as ModelSpendUncertaintyResource
 from agentdb_client.models.module_catalog import ModuleCatalog as ModuleCatalog
 from agentdb_client.models.module_catalog_package_contracts_inner import ModuleCatalogPackageContractsInner as ModuleCatalogPackageContractsInner
 from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract import ModuleCatalogPackageContractsInnerSemanticContract as ModuleCatalogPackageContractsInnerSemanticContract
@@ -492,6 +511,7 @@ from agentdb_client.models.queue_item_page import QueueItemPage as QueueItemPage
 from agentdb_client.models.queue_item_resource import QueueItemResource as QueueItemResource
 from agentdb_client.models.queue_item_resource_started_work import QueueItemResourceStartedWork as QueueItemResourceStartedWork
 from agentdb_client.models.ready_response import ReadyResponse as ReadyResponse
+from agentdb_client.models.reconcile_model_spend_request import ReconcileModelSpendRequest as ReconcileModelSpendRequest
 from agentdb_client.models.record_processing_event_request import RecordProcessingEventRequest as RecordProcessingEventRequest
 from agentdb_client.models.record_processing_event_request_details import RecordProcessingEventRequestDetails as RecordProcessingEventRequestDetails
 from agentdb_client.models.record_resolution_candidate_request import RecordResolutionCandidateRequest as RecordResolutionCandidateRequest
@@ -504,6 +524,7 @@ from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeReq
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
 from agentdb_client.models.request_human_decision_request import RequestHumanDecisionRequest as RequestHumanDecisionRequest
 from agentdb_client.models.requeue_processing_item_request import RequeueProcessingItemRequest as RequeueProcessingItemRequest
+from agentdb_client.models.reserve_model_spend_request import ReserveModelSpendRequest as ReserveModelSpendRequest
 from agentdb_client.models.resolution_candidate_resource import ResolutionCandidateResource as ResolutionCandidateResource
 from agentdb_client.models.resolve_case_intake_request import ResolveCaseIntakeRequest as ResolveCaseIntakeRequest
 from agentdb_client.models.resolve_case_intake_request_one_of import ResolveCaseIntakeRequestOneOf as ResolveCaseIntakeRequestOneOf
@@ -516,6 +537,7 @@ from agentdb_client.models.resumed_task_resource import ResumedTaskResource as R
 from agentdb_client.models.run_grant_resource import RunGrantResource as RunGrantResource
 from agentdb_client.models.run_resource import RunResource as RunResource
 from agentdb_client.models.run_result import RunResult as RunResult
+from agentdb_client.models.settle_model_spend_request import SettleModelSpendRequest as SettleModelSpendRequest
 from agentdb_client.models.settle_processing_attempt_request import SettleProcessingAttemptRequest as SettleProcessingAttemptRequest
 from agentdb_client.models.specialization_extension_field import SpecializationExtensionField as SpecializationExtensionField
 from agentdb_client.models.specialization_extension_field_one_of import SpecializationExtensionFieldOneOf as SpecializationExtensionFieldOneOf
