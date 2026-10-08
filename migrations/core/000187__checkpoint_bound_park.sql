@@ -173,7 +173,7 @@ UPDATE core.component_versions
    SET version = '000187__checkpoint_bound_park', recorded_at = clock_timestamp()
  WHERE component = 'schema';
 UPDATE core.component_versions
-   SET version = '2280b5197c67e5ae38e0051393be388bef72c6a96bc9115219b22b7c0aa13eed',
+   SET version = '6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633',
        recorded_at = clock_timestamp()
  WHERE component = 'openapi';
 UPDATE core.component_versions
@@ -191,7 +191,7 @@ AS $$
     'schemaSurface', (SELECT version FROM core.component_versions WHERE component = 'schema'),
     'queueSurface', '12.27.0/37',
     'sdkSurface', '1/0.1.6',
-    'claimPayloadVersion', 1
+    'claimPayloadVersion', 2
   );
 $$;
 ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
