@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000192__checkpoint_publication_recovery']):
-            raise ValueError("must be one of enum values ('000192__checkpoint_publication_recovery')")
+        if value not in set(['000193__recovery_artifact_reads']):
+            raise ValueError("must be one of enum values ('000193__recovery_artifact_reads')")
         return value
 
     @field_validator('queue_surface')
