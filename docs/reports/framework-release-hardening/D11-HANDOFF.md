@@ -47,8 +47,10 @@ each replacement attempt uses a fresh HTTP key. A duplicate decision or wake
 cannot mint another successor. Rejection or expiry closes the owned wait and
 attention, fails the run and task, and reopens a waiting case when no mandatory
 wait remains. Run cancellation closes the owned wait and attention whether it
-arrives before or after park. Human-decision requests for processing items are
-rejected because processing attempts settle through their outcome endpoint.
+arrives before or after park. At the original D11 handoff (schema 000189),
+human-decision requests for processing items were rejected. Schema 000194 adds
+the managed processing transition described in `docs/durable-processing.md`;
+managed run cancellation remains fenced with 409.
 If the approval is durable but another mandatory wait still holds the parked
 work, `/wake` returns `approved` with no successor. Runtime must call `/wake`
 again after that other wait resolves; only then can AgentDb create the

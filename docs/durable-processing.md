@@ -44,6 +44,27 @@ config conflicts, immutable links, direct-settlement rejection, result-evidence
 fencing, delayed retries, exhaustion, pause/refund, versioned requeue, lease expiry,
 checkpoint creation races, and terminal import scheduling.
 
+## Human decisions
+
+A current managed processing attempt may request a D11 human decision and park
+with a v2 checkpoint. Parking pauses the processing item and refunds that
+attempt. Approval creates one distinct successor work item and dispatch, then
+rebinds the same processing ID, source, configuration, intake and run to the
+successor before it can be claimed. The successor claim carries the processing
+identity and checkpoint resume context; its outcome settles the original
+processing item. An unresolved decision blocks worker processing outcome and
+tenant requeue, including an approval received before park. Rejection or expiry
+moves the paused item to `review_required` without a successor, and requeue
+remains denied. Managed run cancellation still returns 409 and leaves the
+processing and decision state unchanged.
+
+Pg-boss retry of a claimed managed attempt requires the replacement worker to
+reassert the same decision with a fresh request key and current v2 checkpoint
+before parking. The original request and decision receipt remain stable.
+Coordinator lease recovery excludes queue-backed attempts; its separate
+successor-dispatch branch is defensive for future routing and has no current
+managed processing acceptance path.
+
 ## Access, recovery, and action waits
 
 Processing reads and linked receipt lookup require the existing run.read grant.
