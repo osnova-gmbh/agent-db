@@ -40,8 +40,6 @@ BEGIN
     FROM core.checkpoints
    WHERE tenant_id = v_attempt.tenant_id
      AND attempt_id = p_attempt_id
-     AND format_version = 2
-     AND payload ->> 'format' = 'agentdb.checkpoint.v2'
    ORDER BY created_at DESC, checkpoint_id DESC
    LIMIT 1;
   IF v_latest IS DISTINCT FROM p_checkpoint_id THEN
