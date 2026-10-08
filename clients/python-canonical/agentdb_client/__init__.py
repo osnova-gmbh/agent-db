@@ -76,7 +76,6 @@ __all__ = [
     "CaseGraphPageEdgesInner",
     "CaseGraphPageNodesInner",
     "CaseIntakeResource",
-    "CaseIntakeResourceArtifact",
     "CaseResource",
     "CaseStartTemplateResource",
     "CaseStartTemplateResourceTasksInner",
@@ -138,6 +137,7 @@ __all__ = [
     "CreateVersionRequest",
     "CreateWaitRequest",
     "DeadLetterPage",
+    "DecideHumanRequest",
     "DefinitionResource",
     "DeploymentResource",
     "DiscoveryCheckpointResource",
@@ -163,6 +163,8 @@ __all__ = [
     "GovernanceSnapshotResourcePoliciesInner",
     "GrantRunAccessRequest",
     "HealthResponse",
+    "HumanDecisionResource",
+    "HumanDecisionResourcePackagePinsInner",
     "ImportProcessingItemRequest",
     "InputAttachment",
     "InstallationResource",
@@ -190,6 +192,8 @@ __all__ = [
     "ModuleReadinessFailuresInner",
     "ModuleSettingsRequest",
     "MutateParticipantRequest",
+    "ParkAttemptRequest",
+    "ParkAttemptResource",
     "ParticipantResource",
     "PolicyBindingResource",
     "PolicyVersionResource",
@@ -229,6 +233,7 @@ __all__ = [
     "RegisterMailboxSourceRequest",
     "RejectCaseIntakeRequest",
     "RequestAttentionRequest",
+    "RequestHumanDecisionRequest",
     "RequeueProcessingItemRequest",
     "ResolutionCandidateResource",
     "ResolveCaseIntakeRequest",
@@ -324,7 +329,6 @@ from agentdb_client.models.case_graph_page import CaseGraphPage as CaseGraphPage
 from agentdb_client.models.case_graph_page_edges_inner import CaseGraphPageEdgesInner as CaseGraphPageEdgesInner
 from agentdb_client.models.case_graph_page_nodes_inner import CaseGraphPageNodesInner as CaseGraphPageNodesInner
 from agentdb_client.models.case_intake_resource import CaseIntakeResource as CaseIntakeResource
-from agentdb_client.models.case_intake_resource_artifact import CaseIntakeResourceArtifact as CaseIntakeResourceArtifact
 from agentdb_client.models.case_resource import CaseResource as CaseResource
 from agentdb_client.models.case_start_template_resource import CaseStartTemplateResource as CaseStartTemplateResource
 from agentdb_client.models.case_start_template_resource_tasks_inner import CaseStartTemplateResourceTasksInner as CaseStartTemplateResourceTasksInner
@@ -386,6 +390,7 @@ from agentdb_client.models.create_tenant_request import CreateTenantRequest as C
 from agentdb_client.models.create_version_request import CreateVersionRequest as CreateVersionRequest
 from agentdb_client.models.create_wait_request import CreateWaitRequest as CreateWaitRequest
 from agentdb_client.models.dead_letter_page import DeadLetterPage as DeadLetterPage
+from agentdb_client.models.decide_human_request import DecideHumanRequest as DecideHumanRequest
 from agentdb_client.models.definition_resource import DefinitionResource as DefinitionResource
 from agentdb_client.models.deployment_resource import DeploymentResource as DeploymentResource
 from agentdb_client.models.discovery_checkpoint_resource import DiscoveryCheckpointResource as DiscoveryCheckpointResource
@@ -411,6 +416,8 @@ from agentdb_client.models.governance_snapshot_resource import GovernanceSnapsho
 from agentdb_client.models.governance_snapshot_resource_policies_inner import GovernanceSnapshotResourcePoliciesInner as GovernanceSnapshotResourcePoliciesInner
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
+from agentdb_client.models.human_decision_resource import HumanDecisionResource as HumanDecisionResource
+from agentdb_client.models.human_decision_resource_package_pins_inner import HumanDecisionResourcePackagePinsInner as HumanDecisionResourcePackagePinsInner
 from agentdb_client.models.import_processing_item_request import ImportProcessingItemRequest as ImportProcessingItemRequest
 from agentdb_client.models.input_attachment import InputAttachment as InputAttachment
 from agentdb_client.models.installation_resource import InstallationResource as InstallationResource
@@ -438,6 +445,8 @@ from agentdb_client.models.module_readiness import ModuleReadiness as ModuleRead
 from agentdb_client.models.module_readiness_failures_inner import ModuleReadinessFailuresInner as ModuleReadinessFailuresInner
 from agentdb_client.models.module_settings_request import ModuleSettingsRequest as ModuleSettingsRequest
 from agentdb_client.models.mutate_participant_request import MutateParticipantRequest as MutateParticipantRequest
+from agentdb_client.models.park_attempt_request import ParkAttemptRequest as ParkAttemptRequest
+from agentdb_client.models.park_attempt_resource import ParkAttemptResource as ParkAttemptResource
 from agentdb_client.models.participant_resource import ParticipantResource as ParticipantResource
 from agentdb_client.models.policy_binding_resource import PolicyBindingResource as PolicyBindingResource
 from agentdb_client.models.policy_version_resource import PolicyVersionResource as PolicyVersionResource
@@ -477,6 +486,7 @@ from agentdb_client.models.redrive_work_result import RedriveWorkResult as Redri
 from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest as RegisterMailboxSourceRequest
 from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeRequest as RejectCaseIntakeRequest
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
+from agentdb_client.models.request_human_decision_request import RequestHumanDecisionRequest as RequestHumanDecisionRequest
 from agentdb_client.models.requeue_processing_item_request import RequeueProcessingItemRequest as RequeueProcessingItemRequest
 from agentdb_client.models.resolution_candidate_resource import ResolutionCandidateResource as ResolutionCandidateResource
 from agentdb_client.models.resolve_case_intake_request import ResolveCaseIntakeRequest as ResolveCaseIntakeRequest

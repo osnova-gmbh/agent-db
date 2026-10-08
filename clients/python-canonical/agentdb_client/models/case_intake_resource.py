@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.case_intake_resource_artifact import CaseIntakeResourceArtifact
+from agentdb_client.models.accept_case_intake_request_artifact import AcceptCaseIntakeRequestArtifact
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -35,7 +35,7 @@ class CaseIntakeResource(BaseModel):
     source: Annotated[str, Field(min_length=1, strict=True, max_length=128)]
     external_event_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="externalEventId")
     artifact_id: UUID = Field(alias="artifactId")
-    artifact: CaseIntakeResourceArtifact
+    artifact: AcceptCaseIntakeRequestArtifact
     source_type: Annotated[str, Field(min_length=1, strict=True, max_length=64)] = Field(alias="sourceType")
     source_metadata: Dict[str, Any] = Field(alias="sourceMetadata")
     fingerprint: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None
@@ -145,7 +145,7 @@ class CaseIntakeResource(BaseModel):
             "source": obj.get("source"),
             "externalEventId": obj.get("externalEventId"),
             "artifactId": obj.get("artifactId"),
-            "artifact": CaseIntakeResourceArtifact.from_dict(obj["artifact"]) if obj.get("artifact") is not None else None,
+            "artifact": AcceptCaseIntakeRequestArtifact.from_dict(obj["artifact"]) if obj.get("artifact") is not None else None,
             "sourceType": obj.get("sourceType"),
             "sourceMetadata": obj.get("sourceMetadata"),
             "fingerprint": obj.get("fingerprint"),
