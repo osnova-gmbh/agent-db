@@ -527,6 +527,10 @@ BEGIN
      ((p->>'actualInputTokens')::bigint<>0 OR (p->>'actualOutputTokens')::bigint<>0) THEN
     PERFORM core.fail_closed('validation_failed','no-charge usage');
   END IF;
+  IF (p->>'actualInputTokens')::bigint > intent.max_input_tokens OR
+     (p->>'actualOutputTokens')::bigint > intent.max_output_tokens THEN
+    PERFORM core.fail_closed('validation_failed','model usage exceeds commitment');
+  END IF;
   amount := CASE WHEN p->>'outcome'='not_charged' THEN 0 ELSE
     core.model_spend_cost(intent.price_version,intent.model_key,
       (p->>'actualInputTokens')::bigint,(p->>'actualOutputTokens')::bigint) END;
