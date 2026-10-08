@@ -82,6 +82,15 @@ BEGIN
   install := (p->>'installationId')::uuid;
   tenant := core.require_settings_authority(install, true);
   actor := core.current_principal_id();
+  IF NOT EXISTS (
+    SELECT 1 FROM core.memberships m
+     WHERE m.tenant_id = tenant AND m.principal_id = actor
+       AND m.role_name = 'tenant_admin' AND m.revoked_at IS NULL
+       AND m.valid_from <= clock_timestamp()
+       AND (m.valid_until IS NULL OR m.valid_until > clock_timestamp())
+  ) THEN
+    PERFORM core.fail_closed('permission_denied', 'model spend policy administrator');
+  END IF;
   result := core.claim_idempotency(tenant, actor, 'agent.settings.put', p_key, p_hash);
   IF result IS NOT NULL THEN RETURN result; END IF;
   PERFORM core.assert_jsonb_exact_keys(p, ARRAY['installationId','settingsKey','schemaKey','values','expectedVersion']);
@@ -237,6 +246,7 @@ CREATE TABLE core.model_call_resolutions (
   PRIMARY KEY(tenant_id, run_id, call_id),
   FOREIGN KEY(tenant_id, run_id, call_id) REFERENCES core.model_call_intents(tenant_id, run_id, call_id),
   FOREIGN KEY(tenant_id, evidence_artifact_id) REFERENCES core.artifacts(tenant_id, artifact_id),
+  CHECK(source <> 'reconciliation' OR evidence_artifact_id IS NOT NULL),
   CHECK(outcome = 'charged' OR (actual_input_tokens = 0 AND actual_output_tokens = 0 AND actual_cost = 0))
 );
 DO $$ DECLARE table_name text; BEGIN
@@ -479,7 +489,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE tenant uuid; actor uuid; budget core.run_model_spend; intent core.model_call_intents;
   uncertainty core.model_call_uncertainties; resolution core.model_call_resolutions;
   v_run_id uuid; v_call_id uuid; v_attempt_id uuid; digest bytea; reason_digest bytea;
-  amount numeric(24,12);
+  v_evidence_artifact_id uuid; amount numeric(24,12);
 BEGIN
   PERFORM core.require_scope('tenant');
   tenant := core.current_tenant_id(); actor := core.current_principal_id();
@@ -495,11 +505,16 @@ BEGIN
   PERFORM core.assert_jsonb_int_range(p->'generation',1,2147483647,'generation');
   PERFORM core.assert_jsonb_int_range(p->'actualInputTokens',0,1000000000,'actualInputTokens');
   PERFORM core.assert_jsonb_int_range(p->'actualOutputTokens',0,1000000000,'actualOutputTokens');
+  IF jsonb_typeof(p->'evidenceArtifactId') IS DISTINCT FROM 'string'
+     OR p->>'evidenceArtifactId' IS NULL THEN
+    PERFORM core.fail_closed('validation_failed','model reconciliation evidence identity');
+  END IF;
   v_run_id := (p->>'runId')::uuid; v_call_id := (p->>'callId')::uuid;
   v_attempt_id := (p->>'attemptId')::uuid;
   digest := core.require_sha256(p->>'evidenceSha256');
   reason_digest := core.require_sha256(p->>'expectedReasonSha256');
-  PERFORM core.lock_finalized_artifact(tenant,(p->>'evidenceArtifactId')::uuid,digest);
+  v_evidence_artifact_id := core.lock_finalized_artifact(
+    tenant,(p->>'evidenceArtifactId')::uuid,digest);
   SELECT * INTO budget FROM core.run_model_spend WHERE tenant_id=tenant AND run_id=v_run_id FOR UPDATE;
   IF budget.run_id IS NULL THEN PERFORM core.fail_closed('not_found','run model spend'); END IF;
   SELECT * INTO intent FROM core.model_call_intents WHERE tenant_id=tenant AND run_id=v_run_id AND call_id=v_call_id;
@@ -544,7 +559,7 @@ BEGIN
     IF resolution.source IS DISTINCT FROM 'reconciliation' OR resolution.outcome IS DISTINCT FROM p->>'outcome'
        OR resolution.actual_input_tokens IS DISTINCT FROM (p->>'actualInputTokens')::bigint
        OR resolution.actual_output_tokens IS DISTINCT FROM (p->>'actualOutputTokens')::bigint
-       OR resolution.evidence_artifact_id IS DISTINCT FROM (p->>'evidenceArtifactId')::uuid
+       OR resolution.evidence_artifact_id IS DISTINCT FROM v_evidence_artifact_id
        OR resolution.evidence_sha256 IS DISTINCT FROM digest THEN
       PERFORM core.fail_closed('idempotency_conflict','model reconciliation');
     END IF;
@@ -553,7 +568,7 @@ BEGIN
       actual_input_tokens,actual_output_tokens,actual_cost,evidence_sha256,evidence_artifact_id)
     VALUES(tenant,v_run_id,v_call_id,'reconciliation',p->>'outcome',
       (p->>'actualInputTokens')::bigint,(p->>'actualOutputTokens')::bigint,amount,digest,
-      (p->>'evidenceArtifactId')::uuid);
+      v_evidence_artifact_id);
   END IF;
   RETURN jsonb_build_object('callId',v_call_id,'outcome',p->>'outcome','actualCost',amount::text,
     'balance',core.model_spend_balance(tenant,v_run_id));
