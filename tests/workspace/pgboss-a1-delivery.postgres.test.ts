@@ -413,7 +413,6 @@ describe('pg-boss API delivery boundary', () => {
     const claim = first.status === 201 ? first.body : second.body;
     const winningKey = first.status === 201 ? 'claim-1' : 'claim-2';
     expect((claim['release'] as Record<string, unknown>)['schemaSurface']).toBe(
-      '000194__managed_decision_recovery',
       '000195__definition_uuid_stable_keys',
     );
     expect((claim['delivery'] as Record<string, unknown>)['jobId']).toBe(jobs.rows[0].id);

@@ -129,6 +129,7 @@ __all__ = [
     "CreateContextItemRequest",
     "CreateContextManifestRequest",
     "CreateDefinitionRequest",
+    "CreateDefinitionRequestStableKey",
     "CreateDeploymentRequest",
     "CreateGovernanceSnapshotRequest",
     "CreateInstallationRequest",
@@ -405,6 +406,7 @@ from agentdb_client.models.create_checkpoint_request_payload_one_of1_cursor impo
 from agentdb_client.models.create_context_item_request import CreateContextItemRequest as CreateContextItemRequest
 from agentdb_client.models.create_context_manifest_request import CreateContextManifestRequest as CreateContextManifestRequest
 from agentdb_client.models.create_definition_request import CreateDefinitionRequest as CreateDefinitionRequest
+from agentdb_client.models.create_definition_request_stable_key import CreateDefinitionRequestStableKey as CreateDefinitionRequestStableKey
 from agentdb_client.models.create_deployment_request import CreateDeploymentRequest as CreateDeploymentRequest
 from agentdb_client.models.create_governance_snapshot_request import CreateGovernanceSnapshotRequest as CreateGovernanceSnapshotRequest
 from agentdb_client.models.create_installation_request import CreateInstallationRequest as CreateInstallationRequest

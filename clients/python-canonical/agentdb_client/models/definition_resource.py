@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from uuid import UUID
+from agentdb_client.models.create_definition_request_stable_key import CreateDefinitionRequestStableKey
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -30,20 +31,12 @@ class DefinitionResource(BaseModel):
     """ # noqa: E501
     definition_id: UUID = Field(alias="definitionId")
     publisher_id: UUID = Field(alias="publisherId")
-    stable_key: Annotated[str, Field(min_length=2, strict=True, max_length=63)] = Field(alias="stableKey")
+    stable_key: CreateDefinitionRequestStableKey = Field(alias="stableKey")
     display_name: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="displayName")
     status: StrictStr
     version: Annotated[int, Field(le=2147483647, strict=True, ge=1)]
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["definitionId", "publisherId", "stableKey", "displayName", "status", "version"]
-
-    @field_validator('stable_key', mode='before')
-    def stable_key_validate_regular_expression(cls, value):
-        """Validates the regular expression"""
-        candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9-]{1,62}$", candidate):
-            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9-]{1,62}$/")
-        return value
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -92,6 +85,9 @@ class DefinitionResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of stable_key
+        if self.stable_key:
+            _dict['stableKey'] = self.stable_key.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -112,7 +108,7 @@ class DefinitionResource(BaseModel):
         _obj = cls.model_validate({
             "definitionId": obj.get("definitionId"),
             "publisherId": obj.get("publisherId"),
-            "stableKey": obj.get("stableKey"),
+            "stableKey": CreateDefinitionRequestStableKey.from_dict(obj["stableKey"]) if obj.get("stableKey") is not None else None,
             "displayName": obj.get("displayName"),
             "status": obj.get("status"),
             "version": obj.get("version")
