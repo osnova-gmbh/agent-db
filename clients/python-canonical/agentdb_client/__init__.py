@@ -91,6 +91,8 @@ __all__ = [
     "ClaimContextSnapshotDeliveryOneOf1Fetch",
     "ClaimContextSnapshotItemVersionsInner",
     "ClaimContextSnapshotProvenance",
+    "ClaimEffectiveCapability",
+    "ClaimEffectiveCapabilityScope",
     "ClaimImmutableRoute",
     "ClaimInputCommitment",
     "ClaimInputCommitmentDelivery",
@@ -186,6 +188,12 @@ __all__ = [
     "MailboxSourceResource",
     "MembershipResource",
     "ModuleCatalog",
+    "ModuleCatalogPackageContractsInner",
+    "ModuleCatalogPackageContractsInnerSemanticContract",
+    "ModuleCatalogPackageContractsInnerSemanticContractConstraintsInner",
+    "ModuleCatalogPackageContractsInnerSemanticContractOmissionsInner",
+    "ModuleCatalogPackageContractsInnerSemanticContractSource",
+    "ModuleCatalogPackageContractsInnerSemanticContractValidationQuery",
     "ModuleDependencies",
     "ModuleEnvelopeRequest",
     "ModuleReadiness",
@@ -344,6 +352,8 @@ from agentdb_client.models.claim_context_snapshot_delivery_one_of1 import ClaimC
 from agentdb_client.models.claim_context_snapshot_delivery_one_of1_fetch import ClaimContextSnapshotDeliveryOneOf1Fetch as ClaimContextSnapshotDeliveryOneOf1Fetch
 from agentdb_client.models.claim_context_snapshot_item_versions_inner import ClaimContextSnapshotItemVersionsInner as ClaimContextSnapshotItemVersionsInner
 from agentdb_client.models.claim_context_snapshot_provenance import ClaimContextSnapshotProvenance as ClaimContextSnapshotProvenance
+from agentdb_client.models.claim_effective_capability import ClaimEffectiveCapability as ClaimEffectiveCapability
+from agentdb_client.models.claim_effective_capability_scope import ClaimEffectiveCapabilityScope as ClaimEffectiveCapabilityScope
 from agentdb_client.models.claim_immutable_route import ClaimImmutableRoute as ClaimImmutableRoute
 from agentdb_client.models.claim_input_commitment import ClaimInputCommitment as ClaimInputCommitment
 from agentdb_client.models.claim_input_commitment_delivery import ClaimInputCommitmentDelivery as ClaimInputCommitmentDelivery
@@ -439,6 +449,12 @@ from agentdb_client.models.mailbox_scan_result import MailboxScanResult as Mailb
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
 from agentdb_client.models.module_catalog import ModuleCatalog as ModuleCatalog
+from agentdb_client.models.module_catalog_package_contracts_inner import ModuleCatalogPackageContractsInner as ModuleCatalogPackageContractsInner
+from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract import ModuleCatalogPackageContractsInnerSemanticContract as ModuleCatalogPackageContractsInnerSemanticContract
+from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract_constraints_inner import ModuleCatalogPackageContractsInnerSemanticContractConstraintsInner as ModuleCatalogPackageContractsInnerSemanticContractConstraintsInner
+from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract_omissions_inner import ModuleCatalogPackageContractsInnerSemanticContractOmissionsInner as ModuleCatalogPackageContractsInnerSemanticContractOmissionsInner
+from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract_source import ModuleCatalogPackageContractsInnerSemanticContractSource as ModuleCatalogPackageContractsInnerSemanticContractSource
+from agentdb_client.models.module_catalog_package_contracts_inner_semantic_contract_validation_query import ModuleCatalogPackageContractsInnerSemanticContractValidationQuery as ModuleCatalogPackageContractsInnerSemanticContractValidationQuery
 from agentdb_client.models.module_dependencies import ModuleDependencies as ModuleDependencies
 from agentdb_client.models.module_envelope_request import ModuleEnvelopeRequest as ModuleEnvelopeRequest
 from agentdb_client.models.module_readiness import ModuleReadiness as ModuleReadiness

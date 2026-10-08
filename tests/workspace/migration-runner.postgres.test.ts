@@ -264,6 +264,9 @@ describe('core migration runner', () => {
         '000179__module_resource_projection',
         '000180__module_command_exact_replay',
         '000181__module_object_type_conflict',
+        '000182__module_capability_scope',
+        '000183__claim_invocation_permissions',
+        '000184__module_semantic_catalog',
         '000187__checkpoint_bound_park',
         '000188__resume_parent_cancellation',
         '000189__human_decision_waits',
@@ -285,7 +288,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=d78c2e0c47549abc15a95265e3d525ee69a5aa29e3a6fdb86d9072b3938ae506',
+        'openapi=70d94fa664b9c5e61c2d8e4a3a20193b61194f86c2d5b63b44f4fc209b4d9b75',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000189__human_decision_waits',

@@ -240,7 +240,19 @@ describe('case cancellation propagation (WS3-T09 postgres)', () => {
       ),
       completeAttemptWithResult(stack, flow, 'ws3-cancel-race-complete'),
     ]);
-    expect(cancelled.status).toBe(200);
+    if (cancelled.status === 409) {
+      // Settlement can advance the case version before cancellation takes the
+      // case lock. Reconcile that valid ordering with a fresh expected version.
+      expect(cancelled.body['code']).toBe('version_conflict');
+      const retried = await stack.post(
+        `/v1/cases/${flow.caseId}/cancel`,
+        { expectedVersion: await currentCaseVersion(flow.caseId) },
+        stack.ada('ws3-cancel-race-command-retry'),
+      );
+      expect(retried.status, JSON.stringify(retried.body)).toBe(200);
+    } else {
+      expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    }
     expect([200, 401, 404, 409]).toContain(completed.status);
     const row = await stack.ownerQuery(
       `SELECT c.lifecycle AS case_lifecycle,

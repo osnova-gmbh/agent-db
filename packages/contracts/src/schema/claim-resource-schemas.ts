@@ -11,7 +11,7 @@ import { RFC3339_UTC_TIMESTAMP } from './event-schemas.js';
 import { ifThen } from './conditional-schema.js';
 import { AGENTDB_ID, POSITIVE_INT } from './primitives.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
-import { responseObject } from './types.js';
+import { responseObject, strictRequest } from './types.js';
 import {
   CLAIM_AUTHORIZED_FETCH_REF,
   CLAIM_ARTIFACT_COMMITMENT,
@@ -77,6 +77,30 @@ export const CLAIM_RELEASE_COMPATIBILITY: JsonSchema = {
   ],
 };
 
+/** Portable invocation authority has only exact empty/core or module scope. */
+export const CLAIM_EFFECTIVE_CAPABILITY: JsonSchema = strictRequest(
+  {
+    name: {
+      type: 'string',
+      minLength: 2,
+      maxLength: 128,
+      pattern: '^[a-z][a-z0-9._-]{1,127}$',
+    },
+    scope: strictRequest(
+      {
+        moduleKey: {
+          type: 'string',
+          minLength: 2,
+          maxLength: 96,
+          pattern: '^[a-z][a-z0-9._-]{1,95}$',
+        },
+      },
+      [],
+    ),
+  },
+  ['name', 'scope'],
+);
+
 export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
   QueueDeliveryClaim: QUEUE_DELIVERY_CLAIM,
   ClaimArtifactCommitment: CLAIM_ARTIFACT_COMMITMENT,
@@ -94,12 +118,19 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
   ClaimContextDelivery: CLAIM_CONTEXT_DELIVERY,
   ClaimResumeState: CLAIM_RESUME_STATE,
   ClaimReleaseCompatibility: CLAIM_RELEASE_COMPATIBILITY,
+  ClaimEffectiveCapability: CLAIM_EFFECTIVE_CAPABILITY,
   ClaimResource: {
     ...responseObject(
       {
         contractVersion: { type: 'string', const: CLAIM_RESOURCE_CONTRACT_VERSION },
         tenantId: AGENTDB_ID,
         tenantDerived: { type: 'boolean', const: true },
+        principalId: AGENTDB_ID,
+        effectiveCapabilities: {
+          type: 'array',
+          maxItems: CLAIM_RESOURCE_LIMITS.maxEffectiveCapabilities,
+          items: { $ref: '#/components/schemas/ClaimEffectiveCapability' },
+        },
         workItemId: AGENTDB_ID,
         dispatchId: AGENTDB_ID,
         attemptId: AGENTDB_ID,
@@ -121,6 +152,8 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
         'contractVersion',
         'tenantId',
         'tenantDerived',
+        'principalId',
+        'effectiveCapabilities',
         'workItemId',
         'dispatchId',
         'attemptId',

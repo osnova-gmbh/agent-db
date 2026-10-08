@@ -167,6 +167,9 @@
       "000179__module_resource_projection",
       "000180__module_command_exact_replay",
       "000181__module_object_type_conflict",
+      "000182__module_capability_scope",
+      "000183__claim_invocation_permissions",
+      "000184__module_semantic_catalog",
       "000187__checkpoint_bound_park",
       "000188__resume_parent_cancellation",
       "000189__human_decision_waits"
@@ -177,7 +180,7 @@
     "schema": "000189__human_decision_waits",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "4689ff62f0621908cf27b986ea10c8c4f0383a13de4ad54a6e8b8237a7e1c30b",
+    "openapi": "70d94fa664b9c5e61c2d8e4a3a20193b61194f86c2d5b63b44f4fc209b4d9b75",
     "sdk": "1/0.1.8"
   },
   "api": {
@@ -236,7 +239,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "e52fbb177a99b657395c09106e432bb61df1680c4399e4d17f077590522e6d9f",
-    "python": "363ca92ccd9fdfb38954e38835a1342f7ca3b13a6b2e7561f66dd65626f6a632"
+    "typescript": "13ae0d541f2c9aeaf84279a9d972753e70ebdb7ee1262e9cf17932a130eab915",
+    "python": "4217e5460c990853eecfa3648cd4f760d7a383d4d10afcf60221d189f0f08e22"
   }
 }

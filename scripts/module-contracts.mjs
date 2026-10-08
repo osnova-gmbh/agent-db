@@ -11,7 +11,11 @@ const [bundlePath, digest, outputDirectory] = process.argv.slice(2);
 if (!bundlePath || !digest || !outputDirectory || process.argv.length !== 5)
   throw new Error('usage: module-contracts.mjs BUNDLE_PATH EXACT_SHA256 OUTPUT_DIRECTORY');
 const bundle = await loadModuleBundle(bundlePath, digest);
-const contracts = generateModuleContractBundle(bundle.manifest, bundle.artifactSha256);
+const contracts = generateModuleContractBundle(
+  bundle.manifest,
+  bundle.artifactSha256,
+  bundle.semanticContract,
+);
 const output = resolve(outputDirectory);
 await mkdir(output, { recursive: true });
 for (const [name, value] of Object.entries({

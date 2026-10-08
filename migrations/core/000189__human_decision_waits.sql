@@ -759,7 +759,7 @@ GRANT EXECUTE ON FUNCTION core.queue_park_attempt(uuid,integer,text,uuid)
 UPDATE core.component_versions SET version='000189__human_decision_waits',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions
-  SET version='4689ff62f0621908cf27b986ea10c8c4f0383a13de4ad54a6e8b8237a7e1c30b',
+  SET version='70d94fa664b9c5e61c2d8e4a3a20193b61194f86c2d5b63b44f4fc209b4d9b75',
       recorded_at=clock_timestamp() WHERE component='openapi';
 UPDATE core.component_versions SET version='1/0.1.8',
   recorded_at=clock_timestamp() WHERE component='sdk';
@@ -768,7 +768,7 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT jsonb_build_object('productVersion','0.1.0','apiVersion','0.1.0',
   'schemaSurface',(SELECT version FROM core.component_versions WHERE component='schema'),
   'queueSurface','12.27.0/37','sdkSurface','1/0.1.8',
-  'claimPayloadVersion',1);
+  'claimPayloadVersion',2);
 $$;
 ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.claim_release_compatibility() FROM PUBLIC;
