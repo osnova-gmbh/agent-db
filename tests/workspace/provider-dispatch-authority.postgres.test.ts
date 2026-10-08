@@ -557,6 +557,53 @@ describe('provider dispatch authority', () => {
         )
       ).rows[0].n,
     ).toBe(1);
+    const nextExecution = await stack.post(
+      `/v1/worker/attempts/${replacement.attemptId}/executions`,
+      { generation: replacement.generation },
+      stack.workerAttempt(replacement.token, 'managed-wake-next-exec'),
+    );
+    expect(nextExecution.status).toBe(201);
+    const nextEvidence = await stack.post(
+      `/v1/worker/executions/${String(nextExecution.body.executionId)}/artifacts`,
+      {
+        generation: replacement.generation,
+        mediaType: 'application/json',
+        content: JSON.stringify({ key: 'managed-wake-next' }),
+      },
+      stack.workerAttempt(replacement.token, 'managed-wake-next-evidence'),
+    );
+    expect(nextEvidence.status).toBe(201);
+    const nextAction = await stack.post(
+      `/v1/worker/executions/${String(nextExecution.body.executionId)}/actions`,
+      {
+        generation: replacement.generation,
+        provider: 'test',
+        credentialAccount: 'managed-wake',
+        operation: 'succeed',
+        idempotencyKey: 'managed-wake-next-action',
+        inputSha256: nextEvidence.body.sha256,
+        inputArtifactId: nextEvidence.body.artifactId,
+      },
+      stack.workerAttempt(replacement.token, 'managed-wake-next-action'),
+    );
+    expect(nextAction.status).toBe(201);
+    const legacyPause = await stack.post(
+      `/v1/worker/attempts/${replacement.attemptId}/processing-outcome`,
+      {
+        generation: replacement.generation,
+        outcome: 'paused',
+        reasonCode: 'awaiting_action',
+        resultArtifactId: nextEvidence.body.artifactId,
+        awaitedActionId: nextAction.body.actionId,
+      },
+      stack.workerAttempt(replacement.token, 'managed-wake-next-pause'),
+    );
+    expect(legacyPause.status, JSON.stringify(legacyPause.body)).toBe(200);
+    await succeed(nextAction.body);
+    const legacyQueued = await normal.read();
+    expect(legacyQueued.state).toBe('queued');
+    const legacyReplacement = await fixture.claim(legacyQueued, 'managed-wake-legacy-replacement');
+    expect(legacyReplacement.resume).toBeUndefined();
     const raced = await managed('managed-race');
     const terminal = await raced.action('-terminal');
     await succeed(terminal);

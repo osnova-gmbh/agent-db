@@ -410,6 +410,16 @@ BEGIN
     IF NOT FOUND THEN
       PERFORM core.fail_closed('stale_attempt','processing checkpoint binding');
     END IF;
+  ELSIF p->>'outcome'='paused' THEN
+    -- A resumed worker may pause again using the legacy request shape. Never
+    -- carry its previous attempt's checkpoint into another replacement claim.
+    UPDATE core.work_items work
+       SET resume_checkpoint_id=NULL,prior_execution_id=NULL,
+           version=work.version+1,updated_at=core.now()
+     WHERE work.tenant_id=v_attempt.tenant_id
+       AND work.work_item_id=v_attempt.work_item_id
+       AND work.current_attempt_id=v_attempt.attempt_id
+       AND (work.resume_checkpoint_id IS NOT NULL OR work.prior_execution_id IS NOT NULL);
   END IF;
   v_result := core.processing_apply_outcome(
     v_attempt,p->>'outcome',p->>'reasonCode',
