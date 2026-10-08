@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000184__module_semantic_catalog']):
-            raise ValueError("must be one of enum values ('000184__module_semantic_catalog')")
+        if value not in set(['000185__retained_cohort_eligibility']):
+            raise ValueError("must be one of enum values ('000185__retained_cohort_eligibility')")
         return value
 
     @field_validator('api')
