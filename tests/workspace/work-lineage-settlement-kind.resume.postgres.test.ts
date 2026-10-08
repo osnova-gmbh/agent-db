@@ -86,7 +86,7 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
     );
     const parked = await stack.post(
       `/v1/worker/attempts/${String(claim.body['attemptId'])}/park`,
-      { generation: claim.body['generation'] },
+      { generation: claim.body['generation'], checkpointId: checkpoint.body['checkpointId'] },
       stack.workerAttempt(token, 'ws3-r-park'),
     );
     expect(parked.status).toBe(200);

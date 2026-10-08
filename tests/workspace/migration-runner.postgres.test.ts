@@ -269,6 +269,7 @@ describe('core migration runner', () => {
         '000184__module_semantic_catalog',
         '000185__retained_cohort_eligibility',
         '000186__retained_cohort_readiness',
+        '000187__checkpoint_bound_park',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -287,11 +288,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=53b93d8fbfbac9c03e2e0f504b34c6ee8dec8ed3d437868628b59f8dbe42c313',
+        'openapi=a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000186__retained_cohort_readiness',
-        'sdk=1/0.1.5',
+        'schema=000187__checkpoint_bound_park',
+        'sdk=1/0.1.6',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

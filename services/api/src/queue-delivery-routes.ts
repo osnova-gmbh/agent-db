@@ -5,6 +5,7 @@ import {
   parseClaimWorkRequest,
   parseCancelRunRequest,
   parseCompleteAttemptRequest,
+  parseParkAttemptRequest,
   parseSettleProcessingAttemptRequest,
   parseWorkerAttemptRequest,
   type RequestIdentity,
@@ -86,9 +87,11 @@ export async function dispatchQueueDeliveryHttp(
   const input =
     verb === 'complete'
       ? parseCompleteAttemptRequest(body)
-      : verb === 'processing-outcome'
-        ? parseSettleProcessingAttemptRequest(body)
-        : parseWorkerAttemptRequest(body);
+      : verb === 'park'
+        ? parseParkAttemptRequest(body)
+        : verb === 'processing-outcome'
+          ? parseSettleProcessingAttemptRequest(body)
+          : parseWorkerAttemptRequest(body);
   const action =
     verb === 'processing-outcome'
       ? 'processing.outcome'

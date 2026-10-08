@@ -533,7 +533,7 @@ describe('publication, query, run, and worker claim', () => {
       (
         await post(
           `/v1/worker/attempts/${attemptId}/park`,
-          { generation },
+          { generation, checkpointId: checkpoint.body['checkpointId'] },
           winnerAttempt('m2-park'),
         )
       ).status,
@@ -561,7 +561,7 @@ describe('publication, query, run, and worker claim', () => {
       (
         await post(
           `/v1/worker/attempts/${attemptId}/park`,
-          { generation },
+          { generation, checkpointId: checkpoint.body['checkpointId'] },
           winnerAttempt('m2-park-stale'),
         )
       ).status,

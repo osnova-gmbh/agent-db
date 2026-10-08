@@ -61,7 +61,7 @@ describe('case intake storage migration (WS2-T02)', () => {
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
       { paths, env },
     );
-    expect(schema.stdout).toContain('000186__retained_cohort_readiness');
+    expect(schema.stdout).toContain('000187__checkpoint_bound_park');
   });
 
   it('assigns agentdb_owner and runtime SELECT-only grants', async () => {

@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.5'
-SDK_PACKAGE_VERSION = '0.1.5'
+PYTHON_CLIENT_SURFACE = '1/0.1.6'
+SDK_PACKAGE_VERSION = '0.1.6'
 
 
 @dataclass(frozen=True)
@@ -417,9 +417,9 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000186__retained_cohort_readiness']
+    schemaSurface: Literal['000187__checkpoint_bound_park']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.5']
+    sdkSurface: Literal['1/0.1.6']
     claimPayloadVersion: Literal[2]
 
 
@@ -1055,6 +1055,22 @@ class MutateParticipantRequest:
 
 
 @dataclass(frozen=True)
+class ParkAttemptRequest:
+    generation: int
+    checkpointId: str
+
+
+@dataclass(frozen=True)
+class ParkAttemptResource:
+    attemptId: str
+    lifecycle: Literal['parked']
+    checkpointId: str
+    priorExecutionId: str
+    waiting: bool
+    successorDispatchId: str | None = None
+
+
+@dataclass(frozen=True)
 class ParticipantResource:
     caseId: str
     principalId: str
@@ -1524,11 +1540,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000186__retained_cohort_readiness']
+    schema: Literal['000187__checkpoint_bound_park']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.5']
+    sdk: Literal['1/0.1.6']
 
 
 @dataclass(frozen=True)
@@ -1697,6 +1713,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ModuleReadiness': ModuleReadiness,
     'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
+    'ParkAttemptRequest': ParkAttemptRequest,
+    'ParkAttemptResource': ParkAttemptResource,
     'ParticipantResource': ParticipantResource,
     'PolicyBindingResource': PolicyBindingResource,
     'PolicyVersionResource': PolicyVersionResource,
@@ -1999,8 +2017,8 @@ class AgentDbClient:
     def heartbeatAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
-    def parkAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
+    def parkAttempt(self, body: ParkAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ParkAttemptResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'ParkAttemptResource')
 
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')

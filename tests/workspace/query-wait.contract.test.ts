@@ -5,6 +5,7 @@ import {
   parseCreateCheckpointRequest,
   parseCreateWaitRequest,
   parseMutateParticipantRequest,
+  parseParkAttemptRequest,
   parseTransitionCaseRequest,
 } from '../../packages/contracts/src/index.ts';
 
@@ -21,6 +22,24 @@ describe('query and wait contract schemas', () => {
     );
     expect(() => parseMutateParticipantRequest({ tenantId: 'x', principalId: 'p' })).toThrow(
       /tenant_scope_violation/,
+    );
+  });
+
+  it('requires one exact v2 checkpoint ID for park', () => {
+    const checkpointId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    expect(parseParkAttemptRequest({ generation: 2, checkpointId })).toEqual({
+      generation: 2,
+      checkpointId,
+    });
+    expect(() => parseParkAttemptRequest({ generation: 2 })).toThrow(/validation_failed/);
+    expect(() => parseParkAttemptRequest({ generation: 2, checkpointId: 'bad' })).toThrow(
+      /validation_failed/,
+    );
+    expect(() =>
+      parseParkAttemptRequest({ generation: 2, checkpointId, principalId: checkpointId }),
+    ).toThrow(/tenant_scope_violation/);
+    expect(() => parseParkAttemptRequest({ generation: 2, checkpointId, extra: true })).toThrow(
+      /validation_failed/,
     );
   });
 

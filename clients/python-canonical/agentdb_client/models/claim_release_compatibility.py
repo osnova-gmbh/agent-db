@@ -52,8 +52,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000186__retained_cohort_readiness']):
-            raise ValueError("must be one of enum values ('000186__retained_cohort_readiness')")
+        if value not in set(['000187__checkpoint_bound_park']):
+            raise ValueError("must be one of enum values ('000187__checkpoint_bound_park')")
         return value
 
     @field_validator('queue_surface')
@@ -66,8 +66,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('sdk_surface')
     def sdk_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.5']):
-            raise ValueError("must be one of enum values ('1/0.1.5')")
+        if value not in set(['1/0.1.6']):
+            raise ValueError("must be one of enum values ('1/0.1.6')")
         return value
 
     @field_validator('claim_payload_version')

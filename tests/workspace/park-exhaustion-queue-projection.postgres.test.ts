@@ -110,7 +110,8 @@ describe('park settlement, work exhaustion, and queue projection', () => {
       { generation: work.generation },
       stack.workerAttempt(work.token, 'park-bare'),
     );
-    expect([409, 422]).toContain(barePark.status);
+    expect(barePark.status).toBe(400);
+    expect(barePark.body['code']).toBe('validation_failed');
     expect(await readWork(work.workItemId)).toMatchObject({
       lifecycle: 'claimed',
       current_attempt_id: work.attemptId,
@@ -142,7 +143,7 @@ describe('park settlement, work exhaustion, and queue projection', () => {
     );
     const parked = await stack.post(
       `/v1/worker/attempts/${work.attemptId}/park`,
-      { generation: work.generation },
+      { generation: work.generation, checkpointId: checkpoint.body['checkpointId'] },
       stack.workerAttempt(work.token, 'park-valid'),
     );
     expect(parked.status).toBe(200);
@@ -166,7 +167,7 @@ describe('park settlement, work exhaustion, and queue projection', () => {
 
     const stale = await stack.post(
       `/v1/worker/attempts/${work.attemptId}/park`,
-      { generation: work.generation },
+      { generation: work.generation, checkpointId: checkpoint.body['checkpointId'] },
       stack.workerAttempt(work.token, 'park-stale'),
     );
     expect([409, 401]).toContain(stale.status);

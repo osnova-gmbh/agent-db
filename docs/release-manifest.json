@@ -171,16 +171,17 @@
       "000183__claim_invocation_permissions",
       "000184__module_semantic_catalog",
       "000185__retained_cohort_eligibility",
-      "000186__retained_cohort_readiness"
+      "000186__retained_cohort_readiness",
+      "000187__checkpoint_bound_park"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000186__retained_cohort_readiness",
+    "schema": "000187__checkpoint_bound_park",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "53b93d8fbfbac9c03e2e0f504b34c6ee8dec8ed3d437868628b59f8dbe42c313",
-    "sdk": "1/0.1.5"
+    "openapi": "a503794e97a132b361cb8331ae5376e9712e629fb2fbc8e2334778d78baed843",
+    "sdk": "1/0.1.6"
   },
   "api": {
     "package": "@agentdb/api",
@@ -238,7 +239,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "e552b084529fa0cb9861bb973417644d62a5b85c070f9b19663277f9d3bf254e",
-    "python": "7ae17ccb3af256d576dc41a63ff42c67c2a55a34a142b57bc2a4952e26b3e508"
+    "typescript": "5b9e5c80ed32e1cf414da91e9611eec8a77c05ddf1499467ab8319f40cedf0ae",
+    "python": "cdd18bc13f7ec7dad61faad4c7cf1df97354a944533e16f9b31b23969517d4a8"
   }
 }

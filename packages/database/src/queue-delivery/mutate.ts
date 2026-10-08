@@ -44,8 +44,8 @@ async function businessMutation(
   if (action === 'park') {
     const row = await queryOne<{ result: unknown }>(
       client,
-      'SELECT core.queue_park_attempt($1::uuid,$2,$3) AS result',
-      [attemptId, generation, identity.attemptToken],
+      'SELECT core.queue_park_attempt($1::uuid,$2,$3,$4::uuid) AS result',
+      [attemptId, generation, identity.attemptToken, field(input, 'checkpointId')],
     );
     return row?.result;
   }

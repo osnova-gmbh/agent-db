@@ -230,7 +230,7 @@ async function parkTaskLineage(
   );
   const parked = await stack.post(
     `/v1/worker/attempts/${attemptId}/park`,
-    { generation },
+    { generation, checkpointId: checkpoint.body['checkpointId'] },
     stack.workerAttempt(token, `${prefix}-park`),
   );
   expect(parked.status).toBe(200);

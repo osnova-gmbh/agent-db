@@ -221,10 +221,10 @@
     "method": "POST",
     "path": "/v1/worker/attempts/{attemptId}/park",
     "operationId": "parkAttempt",
-    "response": "AttemptResource",
+    "response": "ParkAttemptResource",
     "status": 200,
     "auth": "attempt",
-    "request": "WorkerAttemptRequest"
+    "request": "ParkAttemptRequest"
   },
   {
     "method": "POST",
