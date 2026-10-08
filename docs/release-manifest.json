@@ -176,15 +176,16 @@
       "000188__resume_parent_cancellation",
       "000189__human_decision_waits",
       "000190__model_spend",
-      "000191__runtime_audit_events"
+      "000191__runtime_audit_events",
+      "000192__checkpoint_publication_recovery"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000191__runtime_audit_events",
+    "schema": "000192__checkpoint_publication_recovery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "8c30ea64bbfb40389ca61020e0b595126564491a2ee3ab07675961ea58918e02",
+    "openapi": "20f6921e52e33d3167ea1e459cd8b47249174dd2ff7bed2bcf97ff85d16e9c9b",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -243,7 +244,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "a4f6a0327161f168f082817cfdbd5640c82cf67ca85b4a54e7b4f405bd2ec3a4",
-    "python": "5a7547ee7b147918b0623724913fff0b4945b498204e40597a6448af8b6888e3"
+    "typescript": "ff523966775e1ec85e57dd4694baef435fd9a3a09dfa301af82e8ae39c3e1602",
+    "python": "dfb38278df6572dae6cb6bbc3e6ce87d67cc909a12cea18f61aec4b36e3b0663"
   }
 }

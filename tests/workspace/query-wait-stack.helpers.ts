@@ -308,35 +308,39 @@ export async function startQueryWaitStack(options: {
       await pilotPhase('cold-startup', async () => {
         await composeUp({ paths, env });
       });
-      await pilotPhase('cold-roles', async () => {
-        for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
-      });
-      if (options.isolatedDatabase !== undefined) {
-        await composeQuery(`CREATE DATABASE "${database}"`, { paths, env });
-        isolatedDatabaseCreated = true;
-      }
       const bootstrapValues: Record<string, string> = {};
       for (const [key, value] of Object.entries(readComposeEnv(paths))) {
         if (typeof value !== 'string')
           throw new Error('Invalid fixture bootstrap environment value');
         bootstrapValues[key] = value;
       }
-      const bootstrap = async (sql: string) => {
-        if (options.isolatedDatabase === undefined) return composeQuery(sql, { paths, env });
+      // Each fixture statement retains its own connection and autocommit.
+      // Avoid Docker preflight/exec processes per statement after healthy startup.
+      const bootstrap = async (sql: string, targetDatabase = database) => {
         const client = new pg.Client({
           host: '127.0.0.1',
           port: options.port,
           user: bootstrapValues['POSTGRES_USER'] || 'agentdb_local',
           password: bootstrapValues['POSTGRES_PASSWORD'],
-          database,
+          database: targetDatabase,
         });
-        await client.connect();
         try {
-          return await client.query(sql.replaceAll('DATABASE agentdb', `DATABASE "${database}"`));
+          await client.connect();
+          return await client.query(
+            sql.replaceAll('DATABASE agentdb', `DATABASE "${targetDatabase}"`),
+          );
         } finally {
           await client.end();
         }
       };
+      const adminDatabase = bootstrapValues['POSTGRES_DB'] || 'agentdb';
+      await pilotPhase('cold-roles', async () => {
+        for (const sql of provisionRoleStatements(env)) await bootstrap(sql, adminDatabase);
+      });
+      if (options.isolatedDatabase !== undefined) {
+        await bootstrap(`CREATE DATABASE "${database}"`, adminDatabase);
+        isolatedDatabaseCreated = true;
+      }
       await pilotPhase('cold-hardening', async () => {
         for (const sql of databaseHardenStatements()) await bootstrap(sql);
       });

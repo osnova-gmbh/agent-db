@@ -97,6 +97,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000189__human_decision_waits',
       '000190__model_spend',
       '000191__runtime_audit_events',
+      '000192__checkpoint_publication_recovery',
     ]);
     expect(
       (
