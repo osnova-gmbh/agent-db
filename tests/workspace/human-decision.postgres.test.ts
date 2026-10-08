@@ -578,7 +578,7 @@ describe('human decision continuation', () => {
     expect(successor.rows[0]?.['prior_execution_id']).toBeTruthy();
   }, 120_000);
 
-  it('rejects a human decision request for a claimed processing item', async () => {
+  it('rejects retroactive processing binding to an unmanaged decision', async () => {
     const work = await claimedDecision(
       'hd-processing',
       new Date(Date.now() + 60 * 60_000).toISOString(),
@@ -620,7 +620,17 @@ describe('human decision continuation', () => {
       stack.workerAttempt(work.token, 'hd-processing-denied'),
     );
     expect(denied.status, JSON.stringify(denied.body)).toBe(409);
-    expect(denied.body['code']).toBe('invalid_transition');
+    expect(denied.body['code']).toBe('idempotency_conflict');
+    const persisted = await stack.ownerQuery(
+      `SELECT request.processing_id,processing.state
+         FROM core.human_decision_requests request
+         JOIN core.processing_items processing
+           ON processing.tenant_id=request.tenant_id
+          AND processing.work_item_id=request.work_item_id
+        WHERE request.request_id=$1::uuid`,
+      [work.requestId],
+    );
+    expect(persisted.rows[0]).toMatchObject({ processing_id: null, state: 'processing' });
   }, 120_000);
 
   it('does not treat a module-scoped human.decide grant as decision authority', async () => {
