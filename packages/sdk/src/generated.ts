@@ -1,10 +1,10 @@
 import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
 
-export const SDK_SURFACE = '1/0.1.8' as const;
-export const SDK_PACKAGE_VERSION = '0.1.8' as const;
+export const SDK_SURFACE = '1/0.1.9' as const;
+export const SDK_PACKAGE_VERSION = '0.1.9' as const;
 
 export type AcceptCaseIntakeRequest = { inboxId?: string; source: string; externalEventId: string; artifactId: string; artifact: { sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted' }; sourceType: string; sourceMetadata?: Record<string, unknown>; fingerprint?: string };
-export type AcceptQueryRequest = { installationId?: string; caseId?: string; taskId?: string; input: { text?: string; sha256?: string }; inputAttachments?: ReadonlyArray<InputAttachment> };
+export type AcceptQueryRequest = { installationId?: string; caseId?: string; taskId?: string; input: { text?: string; sha256?: string }; inputAttachments?: ReadonlyArray<InputAttachment>; modelSpend?: { currency: string; maxCost: string } };
 export type ActionGovernanceSnapshotResource = GovernanceSnapshotResource | { governed: false };
 export type ActionResource = { actionId: string; lifecycle: 'prepared' | 'awaiting_approval' | 'retry_authorized' | 'approved' | 'rejected' | 'dispatching' | 'succeeded' | 'failed' | 'unknown' | 'reconciliation_required' | 'review_required' | 'cancelled' | 'compensating'; version: number; caseId?: string; provider?: string; credentialAccount?: string; operation?: string; idempotencyKey?: string; requiresApproval?: boolean; riskClass?: string; inputSha256?: string; inputArtifact?: InputAttachment; inputAttachments?: ReadonlyArray<InputAttachment>; evidenceArtifacts?: ReadonlyArray<InputAttachment>; compensatesActionId?: string };
 export type ActionReviewClaimRequest = Record<string, never>;
@@ -44,8 +44,9 @@ export type ClaimContextSnapshotProvenance = { compilerVersion: number; configur
 export type ClaimEffectiveCapability = { name: string; scope: { moduleKey?: string } };
 export type ClaimImmutableRoute = { installationId: string; definitionId: string; versionId: string; deploymentId: string; poolId: string; agentPrincipalId: string; executableSha256: string; manifestSha256: string };
 export type ClaimInputCommitment = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
-export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000189__human_decision_waits'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.8'; claimPayloadVersion: 2 };
-export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v2'; tenantId: string; tenantDerived: true; principalId: string; effectiveCapabilities: ReadonlyArray<ClaimEffectiveCapability>; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; delivery?: QueueDeliveryClaim; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; processing?: ProcessingClaim; runId?: string };
+export type ClaimModelSpend = { runId: string; installationId: string; settingsVersionId: unknown; settingsSha256: unknown; priceVersion: unknown; currency: unknown; cap: string; spent: string; outstanding: string; available: string };
+export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000190__model_spend'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.9'; claimPayloadVersion: 2 };
+export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v2'; tenantId: string; tenantDerived: true; principalId: string; effectiveCapabilities: ReadonlyArray<ClaimEffectiveCapability>; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; delivery?: QueueDeliveryClaim; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; processing?: ProcessingClaim; runId?: string; modelSpend?: ClaimModelSpend };
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
 export type ClaimWorkRequest = { dispatchId?: string };
@@ -118,7 +119,13 @@ export type MailboxHeartbeatResult = { jobId: string; deliveryGeneration: number
 export type MailboxScanClaim = { tenantId: string; sourceId: string; source: string; namespace: string; checkpointKey: string; kind: 'scan'; jobId: string; deliveryGeneration: number; checkpointVersion: number; checkpointState: Record<string, unknown> };
 export type MailboxScanResult = { sourceId: string; checkpointVersion: number; attachmentJobsQueued: number };
 export type MailboxSourceResource = { sourceId: string; source: string; namespace: string; checkpointKey: string };
+export type MarkModelSpendUncertainRequest = { generation: number; reasonSha256: string };
 export type MembershipResource = { membershipId: string; principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; version: number };
+export type ModelSpendBalanceResource = { runId: string; currency: string; priceVersion: string; cap: string; spent: string; outstanding: string; available: string; settingsVersionId: string };
+export type ModelSpendReconciliationResource = { callId: string; outcome: 'charged' | 'not_charged'; actualCost: string; balance: ModelSpendBalanceResource };
+export type ModelSpendReservationResource = { callId: string; reservedCost: string; currency: string; priceVersion: string; balance: ModelSpendBalanceResource };
+export type ModelSpendSettlementResource = { callId: string; actualCost: string; balance: ModelSpendBalanceResource };
+export type ModelSpendUncertaintyResource = { callId: string; state: 'uncertain'; balance: ModelSpendBalanceResource };
 export type ModuleCatalog = { formatVersion: 1; resources: ReadonlyArray<Record<string, unknown>>; packageContracts: ReadonlyArray<{ moduleKey: string; moduleVersion: string; artifactSha256: string; contractKind: 'package_semantic_v1'; structuralDialect: 'agentdb-assertion-v1'; semanticContract: { formatVersion: 1; source: { modelKey: string; modelVersion: string; sha256: string }; constraints: ReadonlyArray<{ id: string; kind: 'enum' | 'nullability' | 'required' | 'bound' | 'arithmetic' | 'date' | 'pattern' | 'cross_field'; sourcePointer: string }>; structural: ReadonlyArray<Record<string, unknown>>; omissions: ReadonlyArray<{ constraintId: string; reason: 'runtime_rule' | 'validation_query'; enforcementExportKey: string; ruleId: string }>; validationQuery?: { exportKey: string } } }> };
 export type ModuleDependencies = { agentVersionId: string; runId: string; installationId: string; databasePackages: ReadonlyArray<Record<string, unknown>> };
 export type ModuleEnvelopeRequest = { generation: number; executionId: string; moduleVersion: string; artifactSha256: string; exportVersion: string; contractId: string; input: Record<string, unknown>; workerRequestId?: string };
@@ -156,6 +163,7 @@ export type QueueDeliveryClaim = { contractVersion: 'pgboss-1'; jobId: string; d
 export type QueueItemPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
 export type QueueItemResource = { workItemId: string; rootWorkItemId: string; supersedesWorkItemId?: string; parentShape: 'run' | 'task' | 'run_plus_task'; runId?: string; caseId?: string; taskId?: string; intakeId?: string; triageRunId?: string; startedWork?: { taskId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string }; lifecycle: 'ready' | 'queued' | 'claimed' | 'parked' | 'settled' | 'dead'; generation: number; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; dispatchId: string; dispatchLifecycle: 'pending' | 'published' | 'obsolete' | 'settled'; attemptId?: string; leaseExpiresAt?: string; updatedAt: string };
 export type ReadyResponse = { status: 'ready' | 'unavailable'; dispatchFrozen: boolean };
+export type ReconcileModelSpendRequest = { attemptId: string; generation: number; expectedReasonSha256: string; outcome: 'charged' | 'not_charged'; actualInputTokens: number; actualOutputTokens: number; evidenceArtifactId: string; evidenceSha256: string };
 export type RecordProcessingEventRequest = { generation: number; stageKey: string; stageOrder: number; status: 'started' | 'completed' | 'failed' | 'recorded'; reasonCode?: string; details?: { contentHashPrefix?: string; margin?: string; elapsedSeconds?: number; attachmentCount?: number; pageCount?: number; fieldCount?: number; candidateCount?: number; validationIssueCount?: number; artifactCount?: number; attempt?: number; promptChars?: number; responseChars?: number; ruleCount?: number; messageCount?: number; acceptedCount?: number; skippedCount?: number; reviewCount?: number; retryCount?: number; outcome?: string; classification?: string; failureCode?: string; model?: string; provider?: string; policyRevision?: string; inputSha256?: string }; evidence?: ReadonlyArray<InputAttachment> };
 export type RecordResolutionCandidateRequest = { expectedVersion: number; candidateCaseId: string; disposition: 'attach'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> } | { expectedVersion: number; disposition: 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string> };
 export type RecoveryResource = { mode: 'active' | 'freeze' };
@@ -165,6 +173,7 @@ export type RejectCaseIntakeRequest = { expectedVersion: number; reasonCode?: st
 export type RequestAttentionRequest = { reason: string };
 export type RequestHumanDecisionRequest = { generation: number; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string };
 export type RequeueProcessingItemRequest = { expectedVersion: number; reasonCode: string };
+export type ReserveModelSpendRequest = { generation: number; callId: string; requestId: string; requestSha256: string; modelKey: string; priceVersion: string; currency: string; maxInputTokens: number; maxOutputTokens: number };
 export type ResolutionCandidateResource = { candidateId: string; intakeId: string; sequence: number; candidateCaseId?: string; disposition: 'attach' | 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string>; requiresAttention: boolean; createdAt: string };
 export type ResolveCaseIntakeRequest = { expectedVersion: number; candidateId: string; disposition: 'attach'; caseId: string } | { expectedVersion: number; candidateId: string; disposition: 'create'; caseTitle: string } | { expectedVersion: number; candidateId: string; disposition: 'create'; caseTitle: string; startTemplateKey: string; startTemplateVersion: number } | { expectedVersion: number; candidateId: string; disposition: 'reject' | 'unresolved' };
 export type ResolveCaseIntakeResult = { intake: CaseIntakeResource; case?: CaseResource; decisionId: string; resolutionEventId: string; startTemplateKey?: string; startTemplateVersion?: number; startedWork: ReadonlyArray<CaseStartedWorkResource> };
@@ -173,6 +182,7 @@ export type ResumedTaskResource = { taskId: string; caseId: string; runId?: stri
 export type RunGrantResource = { grantId: string; principalId?: string; permissions?: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'>; revoked?: boolean };
 export type RunResource = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; version: number; installationId?: string; versionId?: string };
 export type RunResult = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; resultArtifactId: string; sha256: string };
+export type SettleModelSpendRequest = { generation: number; actualInputTokens: number; actualOutputTokens: number; evidenceSha256: string };
 export type SettleProcessingAttemptRequest = { generation: number; outcome: 'completed' | 'retry' | 'review_required' | 'paused'; reasonCode: string; resultArtifactId: string; awaitedActionId?: string; checkpointId?: string };
 export type SpecializationExtensionField = { name: string; type: 'string'; maxLength: number } | { name: string; type: 'integer' | 'boolean' };
 export type StoreExecutionArtifactRequest = { generation: number; mediaType: 'application/json' | 'text/plain'; content: string };
@@ -184,7 +194,7 @@ export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'block
 export type TriageAdmissionResource = { intakeId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string; parentShape: 'run' };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000189__human_decision_waits'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.8' };
+export type VersionResponse = { product: '0.1.0'; schema: '000190__model_spend'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.9' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerArtifactUploadResource = { uploadId: string; generation: number; expiresAt: string };
 export type WorkerAttemptRequest = { generation: number };
@@ -1001,5 +1011,21 @@ export class AgentDbClient {
 
   async putModuleSettings(input: ModuleSettingsRequest, path: { moduleKey: string }, options?: AgentDbRequestOptions): Promise<ModuleResult> {
     return this.request('POST', `/v1/modules/${encodeURIComponent(path.moduleKey)}/settings`, input, 'client', options);
+  }
+
+  async reserveModelSpend(input: ReserveModelSpendRequest, path: { executionId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendReservationResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/model-spend/reservations`, input, 'attempt', options);
+  }
+
+  async settleModelSpend(input: SettleModelSpendRequest, path: { executionId: string; callId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendSettlementResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/model-spend/reservations/${encodeURIComponent(path.callId)}/settle`, input, 'attempt', options);
+  }
+
+  async markModelSpendUncertain(input: MarkModelSpendUncertainRequest, path: { executionId: string; callId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendUncertaintyResource> {
+    return this.request('POST', `/v1/worker/executions/${encodeURIComponent(path.executionId)}/model-spend/reservations/${encodeURIComponent(path.callId)}/uncertain`, input, 'attempt', options);
+  }
+
+  async reconcileModelSpend(input: ReconcileModelSpendRequest, path: { runId: string; callId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendReconciliationResource> {
+    return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/model-spend/reservations/${encodeURIComponent(path.callId)}/reconcile`, input, 'client', options);
   }
 }

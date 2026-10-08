@@ -11,6 +11,7 @@ import {
   FORBIDDEN_CLAIM_QUEUE_FIELDS,
   type ClaimEffectiveCapability,
   type ClaimImmutableRoute,
+  type ClaimModelSpend,
   type ClaimParentShape,
   type ClaimReleaseCompatibility,
   type ClaimResource,
@@ -50,6 +51,60 @@ const CHECKPOINT_FORMATS = new Set<ClaimResumeState['checkpointFormat']>([
 ]);
 
 const FORBIDDEN_STORAGE_KEYS = ['handle', 'storageHandle', 'uploadUrl', 'downloadUrl'] as const;
+const DECIMAL = /^(0|[1-9][0-9]{0,23})(\.[0-9]{1,12})?$/;
+const SIGNED_DECIMAL = /^-?(0|[1-9][0-9]{0,23})(\.[0-9]{1,12})?$/;
+
+function parseModelSpendClaim(value: unknown, runId: string): ClaimModelSpend {
+  const record = asRecord(value);
+  assertExactKeys(record, [
+    'runId',
+    'installationId',
+    'settingsVersionId',
+    'settingsSha256',
+    'priceVersion',
+    'currency',
+    'cap',
+    'spent',
+    'outstanding',
+    'available',
+  ]);
+  if (requireUuid(record, 'runId') !== runId) throw new Error('validation_failed');
+  const settingId = record['settingsVersionId'];
+  const settingHash = record['settingsSha256'];
+  const priceVersion = record['priceVersion'];
+  const currency = record['currency'];
+  if ((settingId === null) !== (settingHash === null)) throw new Error('validation_failed');
+  if ((settingId === null) !== (priceVersion === null)) throw new Error('validation_failed');
+  if ((settingId === null) !== (currency === null)) throw new Error('validation_failed');
+  if (settingId !== null) requireUuid(record, 'settingsVersionId');
+  if (settingHash !== null && (typeof settingHash !== 'string' || !SHA256.test(settingHash)))
+    throw new Error('validation_failed');
+  if (
+    priceVersion !== null &&
+    (typeof priceVersion !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,127}$/.test(priceVersion))
+  )
+    throw new Error('validation_failed');
+  if (currency !== null && (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)))
+    throw new Error('validation_failed');
+  for (const key of ['cap', 'spent', 'outstanding'] as const) {
+    if (typeof record[key] !== 'string' || !DECIMAL.test(record[key]))
+      throw new Error('validation_failed');
+  }
+  if (typeof record['available'] !== 'string' || !SIGNED_DECIMAL.test(record['available']))
+    throw new Error('validation_failed');
+  return {
+    runId,
+    installationId: requireUuid(record, 'installationId'),
+    settingsVersionId: settingId as string | null,
+    settingsSha256: settingHash as string | null,
+    priceVersion: priceVersion as string | null,
+    currency: currency as string | null,
+    cap: record['cap'] as string,
+    spent: record['spent'] as string,
+    outstanding: record['outstanding'] as string,
+    available: record['available'],
+  };
+}
 
 function requireSha256(record: Record<string, unknown>, key: string): string {
   const value = requireString(record, key, 64);
@@ -298,6 +353,7 @@ export function parseClaimResource(value: unknown): ClaimResource {
 
   if (parentShape === 'task') {
     if ('runId' in record) throw new Error('validation_failed');
+    if ('modelSpend' in record) throw new Error('validation_failed');
   } else {
     claim.runId = requireUuid(record, 'runId');
     const expectedRunId =
@@ -305,6 +361,9 @@ export function parseClaimResource(value: unknown): ClaimResource {
         ? parents.runId
         : undefined;
     if (!expectedRunId || claim.runId !== expectedRunId) throw new Error('validation_failed');
+    if (record['modelSpend'] !== undefined) {
+      claim.modelSpend = parseModelSpendClaim(record['modelSpend'], claim.runId);
+    }
   }
 
   if (record['processing'] !== undefined) {

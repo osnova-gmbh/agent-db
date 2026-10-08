@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.8'
-SDK_PACKAGE_VERSION = '0.1.8'
+PYTHON_CLIENT_SURFACE = '1/0.1.9'
+SDK_PACKAGE_VERSION = '0.1.9'
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,7 @@ class AcceptQueryRequest:
     caseId: str | None = None
     taskId: str | None = None
     inputAttachments: list[InputAttachment] | None = None
+    modelSpend: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -414,12 +415,26 @@ class ClaimInputCommitment:
 
 
 @dataclass(frozen=True)
+class ClaimModelSpend:
+    runId: str
+    installationId: str
+    settingsVersionId: Any
+    settingsSha256: Any
+    priceVersion: Any
+    currency: Any
+    cap: str
+    spent: str
+    outstanding: str
+    available: str
+
+
+@dataclass(frozen=True)
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000189__human_decision_waits']
+    schemaSurface: Literal['000190__model_spend']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.8']
+    sdkSurface: Literal['1/0.1.9']
     claimPayloadVersion: Literal[2]
 
 
@@ -446,6 +461,7 @@ class ClaimResource:
     resume: ClaimResumeState | None = None
     processing: ProcessingClaim | None = None
     runId: str | None = None
+    modelSpend: ClaimModelSpend | None = None
 
 
 @dataclass(frozen=True)
@@ -1024,11 +1040,60 @@ class MailboxSourceResource:
 
 
 @dataclass(frozen=True)
+class MarkModelSpendUncertainRequest:
+    generation: int
+    reasonSha256: str
+
+
+@dataclass(frozen=True)
 class MembershipResource:
     membershipId: str
     principalId: str
     role: Literal['tenant_admin', 'member', 'viewer']
     version: int
+
+
+@dataclass(frozen=True)
+class ModelSpendBalanceResource:
+    runId: str
+    currency: str
+    priceVersion: str
+    cap: str
+    spent: str
+    outstanding: str
+    available: str
+    settingsVersionId: str
+
+
+@dataclass(frozen=True)
+class ModelSpendReconciliationResource:
+    callId: str
+    outcome: Literal['charged', 'not_charged']
+    actualCost: str
+    balance: ModelSpendBalanceResource
+
+
+@dataclass(frozen=True)
+class ModelSpendReservationResource:
+    callId: str
+    reservedCost: str
+    currency: str
+    priceVersion: str
+    balance: ModelSpendBalanceResource
+
+
+@dataclass(frozen=True)
+class ModelSpendSettlementResource:
+    callId: str
+    actualCost: str
+    balance: ModelSpendBalanceResource
+
+
+@dataclass(frozen=True)
+class ModelSpendUncertaintyResource:
+    callId: str
+    state: Literal['uncertain']
+    balance: ModelSpendBalanceResource
 
 
 @dataclass(frozen=True)
@@ -1363,6 +1428,18 @@ class ReadyResponse:
 
 
 @dataclass(frozen=True)
+class ReconcileModelSpendRequest:
+    attemptId: str
+    generation: int
+    expectedReasonSha256: str
+    outcome: Literal['charged', 'not_charged']
+    actualInputTokens: int
+    actualOutputTokens: int
+    evidenceArtifactId: str
+    evidenceSha256: str
+
+
+@dataclass(frozen=True)
 class RecordProcessingEventRequest:
     generation: int
     stageKey: str
@@ -1421,6 +1498,19 @@ class RequestHumanDecisionRequest:
 class RequeueProcessingItemRequest:
     expectedVersion: int
     reasonCode: str
+
+
+@dataclass(frozen=True)
+class ReserveModelSpendRequest:
+    generation: int
+    callId: str
+    requestId: str
+    requestSha256: str
+    modelKey: str
+    priceVersion: str
+    currency: str
+    maxInputTokens: int
+    maxOutputTokens: int
 
 
 @dataclass(frozen=True)
@@ -1496,6 +1586,14 @@ class RunResult:
     lifecycle: Literal['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled']
     resultArtifactId: str
     sha256: str
+
+
+@dataclass(frozen=True)
+class SettleModelSpendRequest:
+    generation: int
+    actualInputTokens: int
+    actualOutputTokens: int
+    evidenceSha256: str
 
 
 @dataclass(frozen=True)
@@ -1587,11 +1685,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000189__human_decision_waits']
+    schema: Literal['000190__model_spend']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.8']
+    sdk: Literal['1/0.1.9']
 
 
 @dataclass(frozen=True)
@@ -1683,6 +1781,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimEffectiveCapability': ClaimEffectiveCapability,
     'ClaimImmutableRoute': ClaimImmutableRoute,
     'ClaimInputCommitment': ClaimInputCommitment,
+    'ClaimModelSpend': ClaimModelSpend,
     'ClaimReleaseCompatibility': ClaimReleaseCompatibility,
     'ClaimResource': ClaimResource,
     'ClaimResumeState': ClaimResumeState,
@@ -1755,7 +1854,13 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'MailboxScanClaim': MailboxScanClaim,
     'MailboxScanResult': MailboxScanResult,
     'MailboxSourceResource': MailboxSourceResource,
+    'MarkModelSpendUncertainRequest': MarkModelSpendUncertainRequest,
     'MembershipResource': MembershipResource,
+    'ModelSpendBalanceResource': ModelSpendBalanceResource,
+    'ModelSpendReconciliationResource': ModelSpendReconciliationResource,
+    'ModelSpendReservationResource': ModelSpendReservationResource,
+    'ModelSpendSettlementResource': ModelSpendSettlementResource,
+    'ModelSpendUncertaintyResource': ModelSpendUncertaintyResource,
     'ModuleCatalog': ModuleCatalog,
     'ModuleDependencies': ModuleDependencies,
     'ModuleEnvelopeRequest': ModuleEnvelopeRequest,
@@ -1790,6 +1895,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
+    'ReconcileModelSpendRequest': ReconcileModelSpendRequest,
     'RecordProcessingEventRequest': RecordProcessingEventRequest,
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
@@ -1798,6 +1904,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RequestAttentionRequest': RequestAttentionRequest,
     'RequestHumanDecisionRequest': RequestHumanDecisionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
+    'ReserveModelSpendRequest': ReserveModelSpendRequest,
     'ResolutionCandidateResource': ResolutionCandidateResource,
     'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
@@ -1805,6 +1912,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
+    'SettleModelSpendRequest': SettleModelSpendRequest,
     'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
@@ -2475,3 +2583,15 @@ class AgentDbClient:
 
     def putModuleSettings(self, body: ModuleSettingsRequest, moduleKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
         return _decode(self._request('POST', self._path("/v1/modules/{moduleKey}/settings", moduleKey=moduleKey), body, 'client', options), 'ModuleResult')
+
+    def reserveModelSpend(self, body: ReserveModelSpendRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReservationResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations", executionId=executionId), body, 'attempt', options), 'ModelSpendReservationResource')
+
+    def settleModelSpend(self, body: SettleModelSpendRequest, executionId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendSettlementResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle", executionId=executionId, callId=callId), body, 'attempt', options), 'ModelSpendSettlementResource')
+
+    def markModelSpendUncertain(self, body: MarkModelSpendUncertainRequest, executionId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendUncertaintyResource:
+        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain", executionId=executionId, callId=callId), body, 'attempt', options), 'ModelSpendUncertaintyResource')
+
+    def reconcileModelSpend(self, body: ReconcileModelSpendRequest, runId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReconciliationResource:
+        return _decode(self._request('POST', self._path("/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile", runId=runId, callId=callId), body, 'client', options), 'ModelSpendReconciliationResource')

@@ -272,6 +272,7 @@ describe('core migration runner', () => {
         '000187__checkpoint_bound_park',
         '000188__resume_parent_cancellation',
         '000189__human_decision_waits',
+        '000190__model_spend',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -290,11 +291,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=68491961d1f64352fa5c440f92f89b2b298ecac67ea8b48c9b735b983b95ae4d',
+        'openapi=2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000189__human_decision_waits',
-        'sdk=1/0.1.8',
+        'schema=000190__model_spend',
+        'sdk=1/0.1.9',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

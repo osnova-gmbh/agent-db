@@ -175,15 +175,16 @@ export const RELEASE_MANIFEST = {
       '000187__checkpoint_bound_park',
       '000188__resume_parent_cancellation',
       '000189__human_decision_waits',
+      '000190__model_spend',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000189__human_decision_waits',
+    schema: '000190__model_spend',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '68491961d1f64352fa5c440f92f89b2b298ecac67ea8b48c9b735b983b95ae4d',
-    sdk: '1/0.1.8',
+    openapi: '2ab26f7ee8b077ee2572c2c131fc416267ae82f96bb278b5b67a4cf357774827',
+    sdk: '1/0.1.9',
   },
   api: {
     package: '@agentdb/api',
@@ -241,7 +242,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'f0aa2155a709766f893e6048f0cac762d37bf46226fa7e39f97271b378f86998',
-    python: 'baa258e86e1575e70099df052222c78b68b2fa3dd383369bf4b1670579ee69cd',
+    typescript: '8629aa15df311318138fda7484301b4c5293629a9d6565ece137fbe448696877',
+    python: '32c55c71efa283c3776e6877c884d03e3de243f90a0608163f86f1940a0c6632',
   },
 } as const;
