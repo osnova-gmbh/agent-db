@@ -178,14 +178,15 @@ export const RELEASE_MANIFEST = {
       '000190__model_spend',
       '000191__runtime_audit_events',
       '000192__checkpoint_publication_recovery',
+      '000193__recovery_artifact_reads',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000192__checkpoint_publication_recovery',
+    schema: '000193__recovery_artifact_reads',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '20f6921e52e33d3167ea1e459cd8b47249174dd2ff7bed2bcf97ff85d16e9c9b',
+    openapi: '4c3e187ae747b45abf042df8a5783079a72d3f6fd24a62475a88346ea0e00761',
     sdk: '1/0.1.10',
   },
   api: {
@@ -244,7 +245,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'ff523966775e1ec85e57dd4694baef435fd9a3a09dfa301af82e8ae39c3e1602',
-    python: 'dfb38278df6572dae6cb6bbc3e6ce87d67cc909a12cea18f61aec4b36e3b0663',
+    typescript: '2dc63869c721bd6b9b972ae4509fc9d309aeeb43f436315ce56aa5df151a44ba',
+    python: 'ad83b93fb3850af986e5aa4482414947e23f399cb87ca7100eeeb384375911b6',
   },
 } as const;

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/index.ts';
 import {
@@ -7,6 +7,7 @@ import {
   startClaimMaterializationStack,
   type ClaimMaterializationStack,
 } from './claim-materialization.helpers.ts';
+import { ownerCallCreateWork } from './work-lineage-settlement-kind.helpers.ts';
 
 describe('attempt-scoped Runtime artifacts', () => {
   let stack: ClaimMaterializationStack;
@@ -45,6 +46,68 @@ describe('attempt-scoped Runtime artifacts', () => {
     );
     expect(started.status).toBe(201);
     return { resource, input, query, executionId: String(started.body['executionId']) };
+  }
+
+  type Active = Awaited<ReturnType<typeof execution>>;
+
+  async function output(active: Active, key: string) {
+    const stored = await stack.post(
+      `/v1/worker/executions/${active.executionId}/artifacts`,
+      {
+        generation: active.resource.generation,
+        mediaType: 'application/json',
+        content: JSON.stringify({ key }),
+      },
+      stack.workerAttempt(active.resource.token, `recovery-output-${key}`),
+    );
+    expect(stored.status, JSON.stringify(stored.body)).toBe(201);
+    return stored.body;
+  }
+
+  function ref(artifact: Record<string, unknown>) {
+    return {
+      id: artifact['artifactId'],
+      mime_type: artifact['mediaType'],
+      size: artifact['byteLength'],
+      metadata: { hash: artifact['sha256'] },
+    };
+  }
+
+  async function recoveryCheckpoint(active: Active, runtime: Record<string, unknown>) {
+    const published = await stack.post(
+      `/v1/worker/executions/${active.executionId}/checkpoints`,
+      {
+        generation: active.resource.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          resumeFormat: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'cogit.runtime.continuation.v1', value: '1' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          runtime: {
+            format: 'cogit.runtime.continuation.v1',
+            execution_id: active.executionId,
+            original_work_id: active.query.body['rootWorkItemId'],
+            ...runtime,
+          },
+        },
+      },
+      stack.workerAttempt(active.resource.token, `recovery-checkpoint-${randomUUID()}`),
+    );
+    expect(published.status, JSON.stringify(published.body)).toBe(201);
+    return published.body;
+  }
+
+  async function recoveryRead(
+    claim: ReturnType<typeof parseClaimResource>,
+    artifactId: unknown,
+    key: string,
+  ) {
+    return stack.get(
+      `/v1/worker/attempts/${claim.attemptId}/artifacts/${String(artifactId)}/content`,
+      stack.workerAttempt(claim.token, `recovery-read-${key}`),
+    );
   }
 
   it('fetches only claimed input, stores evidence once, settles, and reads bytes after restart', async () => {
@@ -219,4 +282,243 @@ describe('attempt-scoped Runtime artifacts', () => {
       (await stack.post(path, body, stack.workerAttempt(current.token, 'wrong-execution'))).status,
     );
   }, 60_000);
+
+  it('reads only exact finalized outputs in the pinned Runtime checkpoint', async () => {
+    const active = await execution('recovery-exact');
+    const supported = await Promise.all(
+      ['model', 'pipeline', 'loop-initial', 'loop-snapshot', 'tool-request', 'tool-result'].map(
+        (key) => output(active, key),
+      ),
+    );
+    const unpinned = await output(active, 'unpinned');
+    const wrongHash = await output(active, 'wrong-hash');
+    const wrongSize = await output(active, 'wrong-size');
+    const wrongMedia = await output(active, 'wrong-media');
+    const unrelated = await execution('recovery-other-run');
+    const foreignRun = await output(unrelated, 'foreign-run');
+    const foreignBytes = Buffer.from('{"foreign":"tenant"}', 'utf8');
+    const foreignCommitment = {
+      sha256: createHash('sha256').update(foreignBytes).digest('hex'),
+      byteLength: foreignBytes.length,
+      mediaType: 'application/json',
+    };
+    const foreignAllocation = await stack.post(
+      '/v1/artifact-uploads',
+      { ...foreignCommitment, classification: 'restricted' },
+      stack.bev('recovery-foreign-allocate'),
+    );
+    expect(foreignAllocation.status).toBe(201);
+    const foreignUpload = `/v1/artifact-uploads/${String(foreignAllocation.body['uploadId'])}`;
+    expect(
+      (
+        await stack.putContent(
+          foreignUpload + '/content',
+          foreignBytes,
+          stack.bev('recovery-foreign-put'),
+        )
+      ).status,
+    ).toBe(200);
+    const foreignTenant = await stack.post(
+      foreignUpload + '/finalize',
+      { sha256: foreignCommitment.sha256, byteLength: foreignCommitment.byteLength },
+      stack.bev('recovery-foreign-finalize'),
+    );
+    expect(foreignTenant.status).toBe(200);
+    const checkpoint = await recoveryCheckpoint(active, {
+      model_slots: { model: { phase: 'completed', response: ref(supported[0]!) } },
+      pipelines: {
+        pipeline: {
+          steps: {
+            completed: { phase: 'completed', result: ref(supported[1]!) },
+            wrong_hash: {
+              phase: 'completed',
+              result: { ...ref(wrongHash), metadata: { hash: 'a'.repeat(64) } },
+            },
+            wrong_size: {
+              phase: 'completed',
+              result: { ...ref(wrongSize), size: Number(wrongSize['byteLength']) + 1 },
+            },
+            wrong_media: {
+              phase: 'completed',
+              result: { ...ref(wrongMedia), mime_type: 'text/plain' },
+            },
+            foreign_run: { phase: 'completed', result: ref(foreignRun) },
+            foreign_tenant: { phase: 'completed', result: ref(foreignTenant.body) },
+          },
+        },
+      },
+      loops: {
+        loop: { initial: ref(supported[2]!), snapshot: ref(supported[3]!) },
+      },
+      loop_tools: {
+        tool: {
+          phase: 'completed',
+          request: ref(supported[4]!),
+          result: ref(supported[5]!),
+        },
+      },
+      arbitrary: { result: ref(unpinned) },
+    });
+    expect(checkpoint['checkpointId']).toBeTruthy();
+    const links = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.artifact_links
+        WHERE object_id=$1::uuid AND rel='execution_output'`,
+      [active.executionId],
+    );
+    expect(links.rows[0]?.['n']).toBe(10);
+    await stack.expireFixtureAttempt(active.resource.attemptId);
+    const { resource: replacement } = await claimAndParse(
+      stack,
+      String(active.query.body['dispatchId']),
+      'recovery-exact-replacement',
+    );
+    for (const [index, artifact] of supported.entries()) {
+      const read = await recoveryRead(replacement, artifact['artifactId'], `supported-${index}`);
+      expect(read.status, JSON.stringify(read.body)).toBe(200);
+      expect(read.body['content']).toBe(
+        JSON.stringify({
+          key: [
+            'model',
+            'pipeline',
+            'loop-initial',
+            'loop-snapshot',
+            'tool-request',
+            'tool-result',
+          ][index],
+        }),
+      );
+    }
+    for (const artifact of [
+      unpinned,
+      wrongHash,
+      wrongSize,
+      wrongMedia,
+      foreignRun,
+      foreignTenant.body,
+    ]) {
+      const read = await recoveryRead(
+        replacement,
+        artifact['artifactId'],
+        String(artifact['artifactId']),
+      );
+      expect(read.status, JSON.stringify(read.body)).toBe(404);
+    }
+    const stale = await recoveryRead(active.resource, supported[0]!['artifactId'], 'stale');
+    expect([401, 409]).toContain(stale.status);
+    const wrongToken = await stack.get(
+      `/v1/worker/attempts/${replacement.attemptId}/artifacts/${String(supported[0]!['artifactId'])}/content`,
+      stack.workerAttempt(active.resource.token, 'recovery-wrong-token'),
+    );
+    expect([401, 409]).toContain(wrongToken.status);
+  }, 120_000);
+
+  it('keeps ancestor output readable across two successor works and excludes another root', async () => {
+    const first = await execution('recovery-ancestor');
+    const ancestorOutput = await output(first, 'ancestor-output');
+    const firstCheckpoint = await recoveryCheckpoint(first, {
+      pipelines: { p: { steps: { a: { phase: 'completed', result: ref(ancestorOutput) } } } },
+    });
+    const runId = String(first.query.body['runId']);
+    const rootId = String(first.query.body['rootWorkItemId']);
+    const pool = await stack.ownerQuery('SELECT pool_id FROM core.runs WHERE run_id=$1::uuid', [
+      runId,
+    ]);
+    const poolId = String(pool.rows[0]?.['pool_id']);
+
+    const otherRootId = randomUUID();
+    const otherDispatchId = randomUUID();
+    await ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA!, {
+      workItemId: otherRootId,
+      dispatchId: otherDispatchId,
+      parentShape: 'run',
+      runId,
+      poolId,
+    });
+    const { resource: otherRootClaim } = await claimAndParse(
+      stack,
+      otherDispatchId,
+      'recovery-other-root',
+    );
+    const otherRootExecution = await stack.post(
+      `/v1/worker/attempts/${otherRootClaim.attemptId}/executions`,
+      { generation: otherRootClaim.generation },
+      stack.workerAttempt(otherRootClaim.token, 'recovery-other-root-start'),
+    );
+    expect(otherRootExecution.status).toBe(201);
+    const otherRootOutput = await output(
+      {
+        ...first,
+        resource: otherRootClaim,
+        executionId: String(otherRootExecution.body['executionId']),
+      },
+      'same-run-other-root',
+    );
+
+    async function successor(
+      priorWorkId: string,
+      priorExecutionId: string,
+      priorCheckpointId: string,
+      generation: number,
+    ) {
+      const workItemId = randomUUID();
+      const dispatchId = randomUUID();
+      await ownerCallCreateWork(stack.ownerQuery, stack.ids.tenantA!, {
+        workItemId,
+        dispatchId,
+        parentShape: 'run',
+        runId,
+        poolId,
+        generation,
+        rootWorkItemId: rootId,
+        supersedesWorkItemId: priorWorkId,
+      });
+      await stack.ownerQuery(
+        `UPDATE core.work_items SET resume_checkpoint_id=$2::uuid,
+          prior_execution_id=$3::uuid WHERE work_item_id=$1::uuid`,
+        [workItemId, priorCheckpointId, priorExecutionId],
+      );
+      const { resource } = await claimAndParse(stack, dispatchId, `recovery-hop-${generation}`);
+      return { workItemId, dispatchId, resource };
+    }
+
+    const second = await successor(
+      String(first.query.body['workItemId']),
+      first.executionId,
+      String(firstCheckpoint['checkpointId']),
+      2,
+    );
+    expect(
+      (await recoveryRead(second.resource, ancestorOutput['artifactId'], 'second')).status,
+    ).toBe(200);
+    expect(
+      (await recoveryRead(second.resource, otherRootOutput['artifactId'], 'other-root')).status,
+    ).toBe(404);
+    const secondExecution = await stack.post(
+      `/v1/worker/attempts/${second.resource.attemptId}/executions`,
+      { generation: second.resource.generation },
+      stack.workerAttempt(second.resource.token, 'recovery-second-start'),
+    );
+    expect(secondExecution.status).toBe(201);
+    const secondActive: Active = {
+      ...first,
+      resource: second.resource,
+      executionId: String(secondExecution.body['executionId']),
+    };
+    const secondCheckpoint = await recoveryCheckpoint(secondActive, {
+      pipelines: { p: { steps: { a: { phase: 'completed', result: ref(ancestorOutput) } } } },
+    });
+    const third = await successor(
+      second.workItemId,
+      secondActive.executionId,
+      String(secondCheckpoint['checkpointId']),
+      3,
+    );
+    expect((await recoveryRead(third.resource, ancestorOutput['artifactId'], 'third')).status).toBe(
+      200,
+    );
+    expect(
+      (await recoveryRead(third.resource, otherRootOutput['artifactId'], 'other-root-third'))
+        .status,
+    ).toBe(404);
+  }, 120_000);
 });
