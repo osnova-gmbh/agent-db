@@ -130,7 +130,7 @@ export type ModuleCatalog = { formatVersion: 1; resources: ReadonlyArray<Record<
 export type ModuleDependencies = { agentVersionId: string; runId: string; installationId: string; databasePackages: ReadonlyArray<Record<string, unknown>> };
 export type ModuleEnvelopeRequest = { generation: number; executionId: string; moduleVersion: string; artifactSha256: string; exportVersion: string; contractId: string; input: Record<string, unknown>; workerRequestId?: string };
 export type ModuleInput = Record<string, unknown>;
-export type ModuleReadiness = { ready: boolean; databasePackages: ReadonlyArray<Record<string, unknown>>; failures: ReadonlyArray<{ moduleKey: string; code: string; message: string }> };
+export type ModuleReadiness = { ready: boolean; installationId: string; agentVersionId: string; deploymentId: string; poolId: string; cohortStatus: 'active' | 'retained'; databasePackages: ReadonlyArray<Record<string, unknown>>; failures: ReadonlyArray<{ moduleKey: string; code: string; message: string }> };
 export type ModuleResult = Record<string, unknown>;
 export type ModuleSettingsRequest = { expectedRevision: number; installationId?: string; values: Record<string, unknown> };
 export type MutateParticipantRequest = { principalId: string; role?: 'owner' | 'member' | 'completer'; remove?: boolean };
@@ -1010,8 +1010,9 @@ export class AgentDbClient {
     return this.request('GET', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/module-dependencies`, undefined, 'attempt', options);
   }
 
-  async getWorkerModuleReadiness(options?: AgentDbRequestOptions): Promise<ModuleReadiness> {
-    return this.request('GET', '/v1/worker/module-readiness', undefined, 'poolWorker', options);
+  async getWorkerModuleReadiness(query: { installationId: string }, options?: AgentDbRequestOptions): Promise<ModuleReadiness> {
+    const queryParams = new URLSearchParams({ installationId: query.installationId });
+    return this.request('GET', `/v1/worker/module-readiness?${queryParams}`, undefined, 'poolWorker', options);
   }
 
   async putModuleSettings(input: ModuleSettingsRequest, path: { moduleKey: string }, options?: AgentDbRequestOptions): Promise<ModuleResult> {

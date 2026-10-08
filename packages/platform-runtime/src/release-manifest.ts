@@ -182,7 +182,7 @@ export const RELEASE_MANIFEST = {
     schema: '000191__runtime_audit_events',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '0c6e21f80548a3d499b2ca038fb75cdfbe5dd435b836ff49d22a2b0b0d2a06d1',
+    openapi: '8c30ea64bbfb40389ca61020e0b595126564491a2ee3ab07675961ea58918e02',
     sdk: '1/0.1.10',
   },
   api: {
@@ -241,7 +241,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '87fe73bcdc697471ba3f0872ce40d3cfd79609156ef4dbd0bb0ab0323203cd86',
-    python: 'f61b2666e5f5f37197d81822a966187d9b79cf0e071e4e8eebd18d7547d48c2e',
+    typescript: 'a4f6a0327161f168f082817cfdbd5640c82cf67ca85b4a54e7b4f405bd2ec3a4',
+    python: '5a7547ee7b147918b0623724913fff0b4945b498204e40597a6448af8b6888e3',
   },
 } as const;

@@ -341,6 +341,134 @@ describe('human decision continuation', () => {
     });
   }, 120_000);
 
+  it('does not treat a module-scoped human.decide grant as decision authority', async () => {
+    const work = await claimedDecision(
+      'hd-scoped-grant',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+    );
+    await stack.ownerQuery(
+      `UPDATE core.capability_grants SET scope='{"moduleKey":"test.module"}'::jsonb
+       WHERE tenant_id=$1::uuid AND principal_id=$2::uuid
+         AND capability='human.decide' AND revoked_at IS NULL`,
+      [stack.ids.tenantA, stack.ids.ada],
+    );
+    try {
+      const scopedOnly = await stack.ownerQuery(
+        'SELECT core.human_decider_authorized($1::uuid,$2::uuid) AS authorized',
+        [stack.ids.tenantA, stack.ids.ada],
+      );
+      expect(scopedOnly.rows[0]?.['authorized']).toBe(false);
+      const request = await stack.post(
+        `/v1/worker/attempts/${work.attemptId}/human-decisions`,
+        {
+          generation: work.generation,
+          operationId: work.decision.operationId,
+          payloadSha256: work.decision.payloadSha256,
+          authorizedDeciderId: stack.ids.ada,
+          expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        },
+        stack.workerAttempt(work.token, 'hd-scoped-grant-request-denied'),
+      );
+      expect(request.status, JSON.stringify(request.body)).toBe(403);
+      const decided = await stack.post(
+        `/v1/human-decisions/${work.requestId}/decide`,
+        { ...work.decision, decision: 'approve' },
+        stack.ada('hd-scoped-grant-decide'),
+      );
+      expect(decided.status, JSON.stringify(decided.body)).toBe(403);
+      const wake = await stack.post(
+        `/v1/human-decisions/${work.requestId}/wake`,
+        {},
+        stack.ada('hd-scoped-grant-wake'),
+      );
+      expect(wake.status, JSON.stringify(wake.body)).toBe(403);
+      const receipt = await stack.ownerQuery(
+        'SELECT count(*)::int AS n FROM core.human_decision_receipts WHERE request_id=$1::uuid',
+        [work.requestId],
+      );
+      expect(receipt.rows[0]?.['n']).toBe(0);
+    } finally {
+      await stack.ownerQuery(
+        `UPDATE core.capability_grants SET scope='{}'::jsonb
+         WHERE tenant_id=$1::uuid AND principal_id=$2::uuid
+           AND capability='human.decide' AND revoked_at IS NULL`,
+        [stack.ids.tenantA, stack.ids.ada],
+      );
+    }
+  }, 120_000);
+
+  it('keeps an approved receipt durable until another mandatory wait resolves', async () => {
+    const work = await claimedDecision(
+      'hd-other-wait',
+      new Date(Date.now() + 60 * 60_000).toISOString(),
+    );
+    const otherWait = await stack.post(
+      `/v1/cases/${work.caseId}/waits`,
+      {
+        kind: 'time',
+        dueAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+        mandatory: true,
+        taskId: work.taskId,
+      },
+      stack.ada('hd-other-wait-create'),
+    );
+    expect(otherWait.status, JSON.stringify(otherWait.body)).toBe(201);
+    await parkDecision(work, 'hd-other-wait');
+    const approved = await stack.post(
+      `/v1/human-decisions/${work.requestId}/decide`,
+      { ...work.decision, decision: 'approve' },
+      stack.ada('hd-other-wait-decide'),
+    );
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body['state']).toBe('approved');
+    const pending = await stack.ownerQuery(
+      `SELECT r.state,
+        (SELECT count(*)::int FROM core.human_decision_receipts receipt
+          WHERE receipt.request_id=r.request_id) AS receipts,
+        (SELECT lifecycle FROM core.waits WHERE wait_id=r.wait_id) AS decision_wait,
+        (SELECT lifecycle FROM core.attention_items WHERE attention_id=r.attention_id) AS attention,
+        (SELECT count(*)::int FROM core.work_items successor
+          WHERE successor.work_item_id=r.successor_work_item_id) AS successors
+       FROM core.human_decision_requests r WHERE r.request_id=$1::uuid`,
+      [work.requestId],
+    );
+    expect(pending.rows[0]).toMatchObject({
+      state: 'approved',
+      receipts: 1,
+      decision_wait: 'satisfied',
+      attention: 'resolved',
+      successors: 0,
+    });
+    await stack.restartApi();
+    const stillWaiting = await stack.post(
+      `/v1/human-decisions/${work.requestId}/wake`,
+      {},
+      stack.ada('hd-other-wait-early-wake'),
+    );
+    expect(stillWaiting.status, JSON.stringify(stillWaiting.body)).toBe(200);
+    expect(stillWaiting.body['state']).toBe('approved');
+    const satisfied = await stack.post(
+      `/v1/waits/${String(otherWait.body['waitId'])}/satisfy`,
+      {},
+      stack.ada('hd-other-wait-satisfy'),
+    );
+    expect(satisfied.status, JSON.stringify(satisfied.body)).toBe(200);
+    const continued = await stack.post(
+      `/v1/human-decisions/${work.requestId}/wake`,
+      {},
+      stack.ada('hd-other-wait-final-wake'),
+    );
+    expect(continued.status, JSON.stringify(continued.body)).toBe(200);
+    expect(continued.body['state']).toBe('continued');
+    const duplicate = await stack.post(
+      `/v1/human-decisions/${work.requestId}/wake`,
+      {},
+      stack.ada('hd-other-wait-duplicate-wake'),
+    );
+    expect(duplicate.status, JSON.stringify(duplicate.body)).toBe(200);
+    expect(duplicate.body['successorDispatchId']).toBe(continued.body['successorDispatchId']);
+  }, 120_000);
+
   it('does not revive a cancelled parent and expires a parked request', async () => {
     const cancelled = await claimedDecision(
       'hd-cancel',

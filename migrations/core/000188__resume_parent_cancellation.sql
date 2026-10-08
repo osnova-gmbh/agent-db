@@ -477,7 +477,7 @@ UPDATE core.component_versions
    SET version='000188__resume_parent_cancellation',recorded_at=clock_timestamp()
  WHERE component='schema';
 UPDATE core.component_versions
-   SET version='01d8909b59c49ec7e4fbf942f90a9b25f33cbd4270d3d84a970df047ca571e54',
+   SET version='c2f3a84e072f54267c9f1c64494eb087247d174c9e596b671b611abb2cc6e4fb',
        recorded_at=clock_timestamp()
  WHERE component='openapi';
 UPDATE core.component_versions
