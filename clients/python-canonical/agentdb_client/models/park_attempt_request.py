@@ -17,37 +17,21 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
+from uuid import UUID
 from typing import Optional, Set
 from typing_extensions import Self
 
-class CaseIntakeResourceArtifact(BaseModel):
+class ParkAttemptRequest(BaseModel):
     """
-    CaseIntakeResourceArtifact
+    ParkAttemptRequest
     """ # noqa: E501
-    sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)]
-    byte_length: Annotated[int, Field(strict=True, ge=0)] = Field(alias="byteLength")
-    media_type: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="mediaType")
-    classification: StrictStr
+    generation: Annotated[int, Field(strict=True, ge=1)]
+    checkpoint_id: UUID = Field(alias="checkpointId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["sha256", "byteLength", "mediaType", "classification"]
-
-    @field_validator('sha256', mode='before')
-    def sha256_validate_regular_expression(cls, value):
-        """Validates the regular expression"""
-        candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[0-9a-f]{64}$", candidate):
-            raise ValueError(r"must validate the regular expression /^[0-9a-f]{64}$/")
-        return value
-
-    @field_validator('classification')
-    def classification_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['public', 'internal', 'confidential', 'restricted']):
-            raise ValueError("must be one of enum values ('public', 'internal', 'confidential', 'restricted')")
-        return value
+    __properties: ClassVar[List[str]] = ["generation", "checkpointId"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -67,7 +51,7 @@ class CaseIntakeResourceArtifact(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of CaseIntakeResourceArtifact from a JSON string"""
+        """Create an instance of ParkAttemptRequest from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -99,7 +83,7 @@ class CaseIntakeResourceArtifact(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of CaseIntakeResourceArtifact from a dict"""
+        """Create an instance of ParkAttemptRequest from a dict"""
         if obj is None:
             return None
 
@@ -110,10 +94,8 @@ class CaseIntakeResourceArtifact(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "sha256": obj.get("sha256"),
-            "byteLength": obj.get("byteLength"),
-            "mediaType": obj.get("mediaType"),
-            "classification": obj.get("classification")
+            "generation": obj.get("generation"),
+            "checkpointId": obj.get("checkpointId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

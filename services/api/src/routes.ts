@@ -16,6 +16,7 @@ import {
   parseEvidenceRequest,
   parseFinishExecutionRequest,
   parseGrantRunAccessRequest,
+  parseParkAttemptRequest,
   parseResolvePrincipalRequest,
   parseWorkerAttemptRequest,
   type RequestIdentity,
@@ -26,6 +27,7 @@ import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
+import { dispatchHumanDecisionHttp } from './routes-human-decisions.js';
 import { dispatchSpecializationHttp } from './specialization-routes.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
@@ -229,13 +231,15 @@ export async function dispatchHttp(
         200,
       );
     }
+    if (action === 'park') {
+      return command(
+        'worker.park',
+        { attemptId: attempt[1], ...parseParkAttemptRequest(body) },
+        200,
+      );
+    }
     const parsed = parseWorkerAttemptRequest(body);
-    const name =
-      action === 'heartbeat'
-        ? 'worker.heartbeat'
-        : action === 'park'
-          ? 'worker.park'
-          : 'worker.fail';
+    const name = action === 'heartbeat' ? 'worker.heartbeat' : 'worker.fail';
     return command(name, { attemptId: attempt[1], ...parsed }, 200);
   }
   const execStart = new RegExp(`^/v1/worker/attempts/(${UUID})/executions$`).exec(path);
@@ -282,6 +286,8 @@ export async function dispatchHttp(
   if (runtimeAudit !== undefined) return runtimeAudit;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
+  const humanDecision = await dispatchHumanDecisionHttp(method, path, body, command);
+  if (humanDecision) return humanDecision;
   const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));
   if (queue) return queue;
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);

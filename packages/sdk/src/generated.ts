@@ -74,6 +74,7 @@ export type CreateTenantRequest = { slug: string; displayName: string };
 export type CreateVersionRequest = { versionLabel: string; executableSha256: string; manifestSha256: string };
 export type CreateWaitRequest = { kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; taskId?: string };
 export type DeadLetterPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
+export type DecideHumanRequest = { decision: 'approve' | 'reject'; operationId: string; payloadSha256: string; agentVersionId: string; packagePinsSha256: string };
 export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
 export type DiscoveryCheckpointResource = { namespace: string; key: string; version: number; state: Record<string, unknown> };
@@ -97,6 +98,7 @@ export type GovernanceEvaluationResource = { snapshotId: string; enforcementPoin
 export type GovernanceSnapshotResource = { snapshotId: string; settings: AgentSettingsResource; policies: ReadonlyArray<{ bindingId: string; bindingVersion: number; policyKey: string; policyVersionId: string; enforcementPoint: string; evaluatorKey: string; evaluatorVersion: number; parameters: Record<string, unknown>; required: boolean }>; contentSha256: string; createdAt?: string; governed?: boolean };
 export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
 export type HealthResponse = { status: 'alive'; service: 'api' | 'coordinator' };
+export type HumanDecisionResource = { requestId: string; workItemId: string; attemptId: string; generation: number; runId?: string; caseId?: string; taskId?: string; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string; agentVersionId: string; agentManifestSha256?: string; packagePins?: ReadonlyArray<{ moduleKey: string; version: string; artifactSha256: string }>; packagePinsSha256: string; waitId: string; attentionId: string; state: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'continued'; successorWorkItemId?: string; successorDispatchId?: string; decision?: 'approve' | 'reject' };
 export type ImportProcessingItemRequest = { admission: AdmitProcessingIntakeRequest; state: 'completed' | 'review_required'; reasonCode: string; resultArtifactId: string; attempts: number; legacyId: string };
 export type InputAttachment = { artifactId: string; sha256: string; byteLength: number; mediaType: string };
 export type InstallationResource = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'inactive'; version: number };
@@ -125,6 +127,8 @@ export type ModuleReadiness = { ready: boolean; databasePackages: ReadonlyArray<
 export type ModuleResult = Record<string, unknown>;
 export type ModuleSettingsRequest = { expectedRevision: number; installationId?: string; values: Record<string, unknown> };
 export type MutateParticipantRequest = { principalId: string; role?: 'owner' | 'member' | 'completer'; remove?: boolean };
+export type ParkAttemptRequest = { generation: number; checkpointId: string };
+export type ParkAttemptResource = { attemptId: string; lifecycle: 'parked'; checkpointId: string; priorExecutionId: string; waiting: boolean; successorDispatchId?: string };
 export type ParticipantResource = { participantId?: string; caseId: string; principalId: string; role?: 'owner' | 'member' | 'completer'; removed?: boolean };
 export type PolicyBindingResource = { installationId: string; bindingId: string; policyVersionId: string; version: number; required: boolean; active: boolean };
 export type PolicyVersionResource = { policyId: string; policyKey: string; policyVersionId: string; version: number; evaluatorKey: string; evaluatorVersion: number; enforcementPoint: string; parameters: Record<string, unknown>; contentSha256: string };
@@ -160,17 +164,18 @@ export type RedriveWorkResult = { workItemId: string; dispatchId: string; rootWo
 export type RegisterMailboxSourceRequest = { source: string; namespace: string; checkpointKey: string; scannerPrincipalId: string };
 export type RejectCaseIntakeRequest = { expectedVersion: number; reasonCode?: string };
 export type RequestAttentionRequest = { reason: string };
+export type RequestHumanDecisionRequest = { generation: number; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string };
 export type RequeueProcessingItemRequest = { expectedVersion: number; reasonCode: string };
 export type ResolutionCandidateResource = { candidateId: string; intakeId: string; sequence: number; candidateCaseId?: string; disposition: 'attach' | 'create' | 'reject' | 'unresolved'; resolverVersion: string; confidence?: number; evidenceRefs: ReadonlyArray<string>; requiresAttention: boolean; createdAt: string };
 export type ResolveCaseIntakeRequest = { expectedVersion: number; candidateId: string; disposition: 'attach'; caseId: string } | { expectedVersion: number; candidateId: string; disposition: 'create'; caseTitle: string } | { expectedVersion: number; candidateId: string; disposition: 'create'; caseTitle: string; startTemplateKey: string; startTemplateVersion: number } | { expectedVersion: number; candidateId: string; disposition: 'reject' | 'unresolved' };
 export type ResolveCaseIntakeResult = { intake: CaseIntakeResource; case?: CaseResource; decisionId: string; resolutionEventId: string; startTemplateKey?: string; startTemplateVersion?: number; startedWork: ReadonlyArray<CaseStartedWorkResource> };
 export type ResolvePrincipalRequest = { issuer: string; subject: string; kind: 'user' | 'agent' | 'service'; displayName: string };
-export type ResumedTaskResource = { taskId: string; workItemId: string; dispatchId: string; checkpointId: string; parentShape: 'task'; rootWorkItemId: string; supersedesWorkItemId: string; manifestId?: string; snapshotId?: string; contextSha256?: string };
+export type ResumedTaskResource = { taskId: string; caseId: string; runId?: string; workItemId: string; dispatchId: string; checkpointId: string; priorExecutionId: string; parentShape: 'task' | 'run_plus_task'; rootWorkItemId: string; supersedesWorkItemId: string; manifestId?: string; snapshotId?: string; contextSha256?: string };
 export type RunGrantResource = { grantId: string; principalId?: string; permissions?: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'>; revoked?: boolean };
 export type RunResource = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; version: number; installationId?: string; versionId?: string };
 export type RunResult = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; resultArtifactId: string; sha256: string };
 export type RuntimeAuditReceipt = { eventId: string; executionId: string; eventKey: string; kind: 'lifecycle' | 'model' | 'tool' | 'decision'; phase: 'started' | 'completed' | 'failed' | 'parked' | 'requested' | 'succeeded' | 'uncertain' | 'observed' | 'expired'; replayed: boolean };
-export type SettleProcessingAttemptRequest = { generation: number; outcome: 'completed' | 'retry' | 'review_required' | 'paused'; reasonCode: string; resultArtifactId: string; awaitedActionId?: string };
+export type SettleProcessingAttemptRequest = { generation: number; outcome: 'completed' | 'retry' | 'review_required' | 'paused'; reasonCode: string; resultArtifactId: string; awaitedActionId?: string; checkpointId?: string };
 export type SpecializationExtensionField = { name: string; type: 'string'; maxLength: number } | { name: string; type: 'integer' | 'boolean' };
 export type StoreExecutionArtifactRequest = { generation: number; mediaType: 'application/json' | 'text/plain'; content: string };
 export type TaskResource = { taskId: string; caseId: string; title: string; required?: boolean; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number };
@@ -369,6 +374,18 @@ export class AgentDbClient {
     return this.request('GET', '/health', undefined, 'public');
   }
 
+  async requestHumanDecision(input: RequestHumanDecisionRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<HumanDecisionResource> {
+    return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/human-decisions`, input, 'attempt', options);
+  }
+
+  async decideHuman(input: DecideHumanRequest, path: { requestId: string }, options?: AgentDbRequestOptions): Promise<HumanDecisionResource> {
+    return this.request('POST', `/v1/human-decisions/${encodeURIComponent(path.requestId)}/decide`, input, 'client', options);
+  }
+
+  async wakeHumanDecision(path: { requestId: string }, options?: AgentDbRequestOptions): Promise<HumanDecisionResource> {
+    return this.request('POST', `/v1/human-decisions/${encodeURIComponent(path.requestId)}/wake`, undefined, 'client', options);
+  }
+
   async getReady(): Promise<ReadyResponse> {
     return this.request('GET', '/ready', undefined, 'public');
   }
@@ -479,7 +496,7 @@ export class AgentDbClient {
     return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/heartbeat`, input, 'attempt', options);
   }
 
-  async parkAttempt(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+  async parkAttempt(input: ParkAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<ParkAttemptResource> {
     return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/park`, input, 'attempt', options);
   }
 

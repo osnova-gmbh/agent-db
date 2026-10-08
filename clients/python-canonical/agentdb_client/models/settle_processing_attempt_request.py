@@ -33,8 +33,9 @@ class SettleProcessingAttemptRequest(BaseModel):
     reason_code: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="reasonCode")
     result_artifact_id: UUID = Field(alias="resultArtifactId")
     awaited_action_id: Optional[UUID] = Field(default=None, alias="awaitedActionId")
+    checkpoint_id: Optional[UUID] = Field(default=None, alias="checkpointId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["generation", "outcome", "reasonCode", "resultArtifactId", "awaitedActionId"]
+    __properties: ClassVar[List[str]] = ["generation", "outcome", "reasonCode", "resultArtifactId", "awaitedActionId", "checkpointId"]
 
     @field_validator('outcome')
     def outcome_validate_enum(cls, value):
@@ -108,7 +109,8 @@ class SettleProcessingAttemptRequest(BaseModel):
             "outcome": obj.get("outcome"),
             "reasonCode": obj.get("reasonCode"),
             "resultArtifactId": obj.get("resultArtifactId"),
-            "awaitedActionId": obj.get("awaitedActionId")
+            "awaitedActionId": obj.get("awaitedActionId"),
+            "checkpointId": obj.get("checkpointId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

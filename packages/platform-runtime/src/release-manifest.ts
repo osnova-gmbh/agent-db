@@ -170,6 +170,9 @@ export const RELEASE_MANIFEST = {
       '000182__module_capability_scope',
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
+      '000187__checkpoint_bound_park',
+      '000188__resume_parent_cancellation',
+      '000189__human_decision_waits',
       '000191__runtime_audit_events',
     ],
   },
@@ -178,7 +181,7 @@ export const RELEASE_MANIFEST = {
     schema: '000191__runtime_audit_events',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ab928b6d38888867928704ddbd56e466e20e637ae583992791f860e8d062f06d',
+    openapi: '45eec658bed58da4ffe0836d4826e2ce876af1b58ac9f0ed8754456b9e67bf31',
     sdk: '1/0.1.10',
   },
   api: {
@@ -237,7 +240,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '0f15fec92ab7accb455e1865ee3648ecf1d62c9e003688befe87662346aa4793',
-    python: '68ff55134a189a8b409c5ee0d03001b38018463944ac098f1c318535ad643536',
+    typescript: '4e85d56b11c430bb1d1c6789f7a956e4068cca5a74065af60617ccfac88a7969',
+    python: 'cae3d009851895a227c15134bb15c00f3e62ec89e6148aa339ddc01c7efec18f',
   },
 } as const;

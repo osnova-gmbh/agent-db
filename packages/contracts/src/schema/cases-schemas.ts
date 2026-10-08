@@ -155,10 +155,13 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
   ResumedTaskResource: responseObject(
     {
       taskId: AGENTDB_ID,
+      caseId: AGENTDB_ID,
+      runId: AGENTDB_ID,
       workItemId: AGENTDB_ID,
       dispatchId: AGENTDB_ID,
       checkpointId: AGENTDB_ID,
-      parentShape: { type: 'string', enum: ['task'] },
+      priorExecutionId: AGENTDB_ID,
+      parentShape: { type: 'string', enum: ['task', 'run_plus_task'] },
       rootWorkItemId: AGENTDB_ID,
       supersedesWorkItemId: AGENTDB_ID,
       manifestId: AGENTDB_ID,
@@ -167,9 +170,11 @@ export const CASES_SCHEMAS: ContractSchemaRegistry = {
     },
     [
       'taskId',
+      'caseId',
       'workItemId',
       'dispatchId',
       'checkpointId',
+      'priorExecutionId',
       'parentShape',
       'rootWorkItemId',
       'supersedesWorkItemId',

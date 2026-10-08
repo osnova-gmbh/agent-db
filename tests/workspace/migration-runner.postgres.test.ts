@@ -267,6 +267,9 @@ describe('core migration runner', () => {
         '000182__module_capability_scope',
         '000183__claim_invocation_permissions',
         '000184__module_semantic_catalog',
+        '000187__checkpoint_bound_park',
+        '000188__resume_parent_cancellation',
+        '000189__human_decision_waits',
         '000191__runtime_audit_events',
       ]);
       const before = await composeQuery(
@@ -286,7 +289,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=ab928b6d38888867928704ddbd56e466e20e637ae583992791f860e8d062f06d',
+        'openapi=45eec658bed58da4ffe0836d4826e2ce876af1b58ac9f0ed8754456b9e67bf31',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000191__runtime_audit_events',

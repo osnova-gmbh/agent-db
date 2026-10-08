@@ -655,6 +655,15 @@ class DeadLetterPage:
 
 
 @dataclass(frozen=True)
+class DecideHumanRequest:
+    decision: Literal['approve', 'reject']
+    operationId: str
+    payloadSha256: str
+    agentVersionId: str
+    packagePinsSha256: str
+
+
+@dataclass(frozen=True)
 class DefinitionResource:
     definitionId: str
     publisherId: str
@@ -838,6 +847,31 @@ class GrantRunAccessRequest:
 class HealthResponse:
     status: Literal['alive']
     service: Literal['api', 'coordinator']
+
+
+@dataclass(frozen=True)
+class HumanDecisionResource:
+    requestId: str
+    workItemId: str
+    attemptId: str
+    generation: int
+    operationId: str
+    payloadSha256: str
+    authorizedDeciderId: str
+    expiresAt: str
+    agentVersionId: str
+    packagePinsSha256: str
+    waitId: str
+    attentionId: str
+    state: Literal['pending', 'approved', 'rejected', 'expired', 'cancelled', 'continued']
+    runId: str | None = None
+    caseId: str | None = None
+    taskId: str | None = None
+    agentManifestSha256: str | None = None
+    packagePins: list[dict[str, Any]] | None = None
+    successorWorkItemId: str | None = None
+    successorDispatchId: str | None = None
+    decision: Literal['approve', 'reject'] | None = None
 
 
 @dataclass(frozen=True)
@@ -1047,6 +1081,22 @@ class MutateParticipantRequest:
     principalId: str
     role: Literal['owner', 'member', 'completer'] | None = None
     remove: bool | None = None
+
+
+@dataclass(frozen=True)
+class ParkAttemptRequest:
+    generation: int
+    checkpointId: str
+
+
+@dataclass(frozen=True)
+class ParkAttemptResource:
+    attemptId: str
+    lifecycle: Literal['parked']
+    checkpointId: str
+    priorExecutionId: str
+    waiting: bool
+    successorDispatchId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1364,6 +1414,15 @@ class RequestAttentionRequest:
 
 
 @dataclass(frozen=True)
+class RequestHumanDecisionRequest:
+    generation: int
+    operationId: str
+    payloadSha256: str
+    authorizedDeciderId: str
+    expiresAt: str
+
+
+@dataclass(frozen=True)
 class RequeueProcessingItemRequest:
     expectedVersion: int
     reasonCode: str
@@ -1405,12 +1464,15 @@ class ResolvePrincipalRequest:
 @dataclass(frozen=True)
 class ResumedTaskResource:
     taskId: str
+    caseId: str
     workItemId: str
     dispatchId: str
     checkpointId: str
-    parentShape: Literal['task']
+    priorExecutionId: str
+    parentShape: Literal['task', 'run_plus_task']
     rootWorkItemId: str
     supersedesWorkItemId: str
+    runId: str | None = None
     manifestId: str | None = None
     snapshotId: str | None = None
     contextSha256: str | None = None
@@ -1458,6 +1520,7 @@ class SettleProcessingAttemptRequest:
     reasonCode: str
     resultArtifactId: str
     awaitedActionId: str | None = None
+    checkpointId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1664,6 +1727,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateVersionRequest': CreateVersionRequest,
     'CreateWaitRequest': CreateWaitRequest,
     'DeadLetterPage': DeadLetterPage,
+    'DecideHumanRequest': DecideHumanRequest,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
@@ -1686,6 +1750,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
+    'HumanDecisionResource': HumanDecisionResource,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
@@ -1712,6 +1777,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ModuleReadiness': ModuleReadiness,
     'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
+    'ParkAttemptRequest': ParkAttemptRequest,
+    'ParkAttemptResource': ParkAttemptResource,
     'ParticipantResource': ParticipantResource,
     'PolicyBindingResource': PolicyBindingResource,
     'PolicyVersionResource': PolicyVersionResource,
@@ -1745,6 +1812,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
+    'RequestHumanDecisionRequest': RequestHumanDecisionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
     'ResolutionCandidateResource': ResolutionCandidateResource,
     'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
@@ -1927,6 +1995,15 @@ class AgentDbClient:
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')
 
+    def requestHumanDecision(self, body: RequestHumanDecisionRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/human-decisions", attemptId=attemptId), body, 'attempt', options), 'HumanDecisionResource')
+
+    def decideHuman(self, body: DecideHumanRequest, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/decide", requestId=requestId), body, 'client', options), 'HumanDecisionResource')
+
+    def wakeHumanDecision(self, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
+        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/wake", requestId=requestId), None, 'client', options), 'HumanDecisionResource')
+
     def getReady(self) -> ReadyResponse:
         return _decode(self._request('GET', "/ready", None, 'public', None), 'ReadyResponse')
 
@@ -2016,8 +2093,8 @@ class AgentDbClient:
     def heartbeatAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/heartbeat", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
-    def parkAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
-        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
+    def parkAttempt(self, body: ParkAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ParkAttemptResource:
+        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/park", attemptId=attemptId), body, 'attempt', options), 'ParkAttemptResource')
 
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')

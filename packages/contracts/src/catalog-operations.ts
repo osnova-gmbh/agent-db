@@ -2,6 +2,9 @@ import type { HttpOperation } from './catalog.js';
 
 export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"GET","path":"/health","operationId":"getHealth","response":"HealthResponse","status":200,"auth":"public"},
+  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/human-decisions","operationId":"requestHumanDecision","response":"HumanDecisionResource","status":201,"auth":"attempt","request":"RequestHumanDecisionRequest"},
+  {"method":"POST","path":"/v1/human-decisions/{requestId}/decide","operationId":"decideHuman","response":"HumanDecisionResource","status":200,"auth":"client","request":"DecideHumanRequest"},
+  {"method":"POST","path":"/v1/human-decisions/{requestId}/wake","operationId":"wakeHumanDecision","response":"HumanDecisionResource","status":200,"auth":"client"},
   {"method":"GET","path":"/ready","operationId":"getReady","response":"ReadyResponse","status":200,"auth":"public"},
   {"method":"GET","path":"/version","operationId":"getVersion","response":"VersionResponse","status":200,"auth":"public"},
   {"method":"POST","path":"/v1/admin/tenants","operationId":"createTenant","response":"TenantResource","status":201,"auth":"platformAdmin","request":"CreateTenantRequest"},
@@ -26,7 +29,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/runs/{runId}/grants/{grantId}/revoke","operationId":"revokeRunGrant","response":"RunGrantResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/worker/claims","operationId":"claimWork","response":"ClaimResource","status":201,"emptyStatus":204,"auth":"poolWorker","request":"ClaimWorkRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/heartbeat","operationId":"heartbeatAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
-  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/park","operationId":"parkAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
+  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/park","operationId":"parkAttempt","response":"ParkAttemptResource","status":200,"auth":"attempt","request":"ParkAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/complete","operationId":"completeAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"CompleteAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/fail","operationId":"failAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/executions","operationId":"startExecution","response":"ExecutionResource","status":201,"auth":"attempt","request":"WorkerAttemptRequest"},

@@ -322,7 +322,7 @@ describe('worker attributed event producers (WS1-T04 postgres)', () => {
     expect(checkpoint.status).toBe(201);
     const parked = await stack.post(
       `/v1/worker/attempts/${ctx.attemptId}/park`,
-      { generation: ctx.generation },
+      { generation: ctx.generation, checkpointId: checkpoint.body['checkpointId'] },
       stack.workerAttempt(ctx.token, `${key}-park`),
     );
     expect(parked.status).toBe(200);

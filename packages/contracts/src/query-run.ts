@@ -1,7 +1,7 @@
 import { parseInputAttachments, type InputAttachment } from './binary-artifacts.js';
 import type { AgentDbId } from './ids.js';
 import { createHash } from 'node:crypto';
-import { assertExactKeys } from './event-parse-primitives.js';
+import { assertExactKeys, requireUuid } from './event-parse-primitives.js';
 import {
   SHA256,
   asRecord,
@@ -34,6 +34,11 @@ export interface ClaimWorkRequest {
 
 export interface WorkerAttemptRequest {
   generation: number;
+}
+
+export interface ParkAttemptRequest {
+  generation: number;
+  checkpointId: AgentDbId;
 }
 
 export interface CompleteAttemptRequest {
@@ -141,6 +146,16 @@ export function parseClaimWorkRequest(value: unknown): ClaimWorkRequest {
 
 export function parseWorkerAttemptRequest(value: unknown): WorkerAttemptRequest {
   return { generation: requireInteger(asRecord(value), 'generation') };
+}
+
+export function parseParkAttemptRequest(value: unknown): ParkAttemptRequest {
+  const record = asRecord(value);
+  rejectCallerIdentity(record);
+  assertExactKeys(record, ['generation', 'checkpointId']);
+  return {
+    generation: requireInteger(record, 'generation'),
+    checkpointId: requireUuid(record, 'checkpointId'),
+  };
 }
 
 export function parseCompleteAttemptRequest(value: unknown): CompleteAttemptRequest {
