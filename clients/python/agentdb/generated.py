@@ -385,6 +385,12 @@ class ClaimContextSnapshotProvenance:
 
 
 @dataclass(frozen=True)
+class ClaimEffectiveCapability:
+    name: str
+    scope: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class ClaimImmutableRoute:
     installationId: str
     definitionId: str
@@ -414,14 +420,16 @@ class ClaimReleaseCompatibility:
     schemaSurface: Literal['000187__checkpoint_bound_park']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.6']
-    claimPayloadVersion: Literal[1]
+    claimPayloadVersion: Literal[2]
 
 
 @dataclass(frozen=True)
 class ClaimResource:
-    contractVersion: Literal['agentdb.claim-resource.v1']
+    contractVersion: Literal['agentdb.claim-resource.v2']
     tenantId: str
     tenantDerived: Literal[True]
+    principalId: str
+    effectiveCapabilities: list[ClaimEffectiveCapability]
     workItemId: str
     dispatchId: str
     attemptId: str
@@ -993,6 +1001,7 @@ class MembershipResource:
 class ModuleCatalog:
     formatVersion: Literal[1]
     resources: list[dict[str, Any]]
+    packageContracts: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -1619,6 +1628,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimContextManifest': ClaimContextManifest,
     'ClaimContextSnapshot': ClaimContextSnapshot,
     'ClaimContextSnapshotProvenance': ClaimContextSnapshotProvenance,
+    'ClaimEffectiveCapability': ClaimEffectiveCapability,
     'ClaimImmutableRoute': ClaimImmutableRoute,
     'ClaimInputCommitment': ClaimInputCommitment,
     'ClaimReleaseCompatibility': ClaimReleaseCompatibility,

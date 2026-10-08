@@ -167,6 +167,9 @@
       "000179__module_resource_projection",
       "000180__module_command_exact_replay",
       "000181__module_object_type_conflict",
+      "000182__module_capability_scope",
+      "000183__claim_invocation_permissions",
+      "000184__module_semantic_catalog",
       "000187__checkpoint_bound_park"
     ]
   },
@@ -175,7 +178,7 @@
     "schema": "000187__checkpoint_bound_park",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "2280b5197c67e5ae38e0051393be388bef72c6a96bc9115219b22b7c0aa13eed",
+    "openapi": "6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633",
     "sdk": "1/0.1.6"
   },
   "api": {
@@ -234,7 +237,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "2646dd647e61952af4b8cfe9603446b6bf10e49b2d73b86014accc41c91d71c2",
-    "python": "d9b99a111c9863308f9e96d74fcb7eb9e72fec85eaf67897c225b35ce094f0b6"
+    "typescript": "2e5440cace2ac49ec392d786cc6852286e826e1dbace8906a816569e67d80060",
+    "python": "5ace3f4e8f538a81c2590f43a369122f42e28a53c20d630f3cd976d06e5ce92e"
   }
 }

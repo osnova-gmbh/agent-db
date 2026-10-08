@@ -71,9 +71,11 @@ def claim_payload() -> dict[str, object]:
     }
     version = version_payload()
     return {
-        "contractVersion": "agentdb.claim-resource.v1",
+        "contractVersion": "agentdb.claim-resource.v2",
         "tenantId": ID,
         "tenantDerived": True,
+        "principalId": ID,
+        "effectiveCapabilities": [],
         "workItemId": ID,
         "dispatchId": ID,
         "attemptId": ID,
@@ -126,7 +128,7 @@ def claim_payload() -> dict[str, object]:
             "schemaSurface": version["schema"],
             "queueSurface": version["queue"],
             "sdkSurface": version["sdk"],
-            "claimPayloadVersion": 1,
+            "claimPayloadVersion": 2,
         },
         "futureAdditiveField": "preserved",
     }

@@ -264,6 +264,9 @@ describe('core migration runner', () => {
         '000179__module_resource_projection',
         '000180__module_command_exact_replay',
         '000181__module_object_type_conflict',
+        '000182__module_capability_scope',
+        '000183__claim_invocation_permissions',
+        '000184__module_semantic_catalog',
         '000187__checkpoint_bound_park',
       ]);
       const before = await composeQuery(
@@ -283,7 +286,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=2280b5197c67e5ae38e0051393be388bef72c6a96bc9115219b22b7c0aa13eed',
+        'openapi=6e7c451b676309205d3c0c7349c624944775ec231de4ee4d741e6acaed073633',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000187__checkpoint_bound_park',
