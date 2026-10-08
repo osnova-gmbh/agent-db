@@ -432,7 +432,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000194__managed_decision_recovery']
+    schemaSurface: Literal['000195__definition_uuid_stable_keys']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.10']
     claimPayloadVersion: Literal[2]
@@ -585,7 +585,7 @@ class CreateContextManifestRequest:
 @dataclass(frozen=True)
 class CreateDefinitionRequest:
     publisherId: str
-    stableKey: str
+    stableKey: Any
     displayName: str
 
 
@@ -683,7 +683,7 @@ class DecideHumanRequest:
 class DefinitionResource:
     definitionId: str
     publisherId: str
-    stableKey: str
+    stableKey: Any
     displayName: str
     status: Literal['active', 'inactive']
     version: int
@@ -1705,7 +1705,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000194__managed_decision_recovery']
+    schema: Literal['000195__definition_uuid_stable_keys']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

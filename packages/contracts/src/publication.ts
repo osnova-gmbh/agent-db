@@ -2,6 +2,7 @@ import type { AgentDbId } from './ids.js';
 import {
   SHA256,
   SLUG,
+  UUID_KEY,
   asRecord,
   optionalString,
   rejectCallerIdentity,
@@ -61,7 +62,7 @@ export function parseCreateDefinitionRequest(value: unknown): CreateDefinitionRe
   const record = asRecord(value);
   rejectCallerIdentity(record);
   const stableKey = requireString(record, 'stableKey').toLowerCase();
-  if (!SLUG.test(stableKey)) throw new Error('validation_failed');
+  if (!SLUG.test(stableKey) && !UUID_KEY.test(stableKey)) throw new Error('validation_failed');
   return {
     publisherId: requireString(record, 'publisherId'),
     stableKey,

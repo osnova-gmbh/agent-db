@@ -179,15 +179,16 @@
       "000191__runtime_audit_events",
       "000192__checkpoint_publication_recovery",
       "000193__recovery_artifact_reads",
-      "000194__managed_decision_recovery"
+      "000194__managed_decision_recovery",
+      "000195__definition_uuid_stable_keys"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000194__managed_decision_recovery",
+    "schema": "000195__definition_uuid_stable_keys",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "020bdb5e722dc4483943ce99bd412206fe9428985cc8982b203820447e10fdc1",
+    "openapi": "e9fe7a9efa7191b5fd40dcce8bdae24ff41aedad0038082a8c9d8bfd4b0484cb",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -246,7 +247,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "a17356f5a1179ccbe92fec8c0d4e57eda00be1561217d9c14a71e6b1c19a2d77",
-    "python": "361cc4cbea6c59a4f8e67cb5ac5ebfb5eff2427a48605fdeb0bb5cb3a91cf8be"
+    "typescript": "edf483fa6202d8e0de0c01e76d2a73208d727861e937d54df180f3b8e98d7b08",
+    "python": "c84a6023a3180751e486d7728e148192222c1a8257b03728aec78eae533ce2cf"
   }
 }

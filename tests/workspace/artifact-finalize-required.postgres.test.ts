@@ -34,7 +34,7 @@ describe('artifact finalize required success paths', () => {
     const row = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component = 'schema';`,
     );
-    expect(row.rows[0]?.['version']).toBe('000194__managed_decision_recovery');
+    expect(row.rows[0]?.['version']).toBe('000195__definition_uuid_stable_keys');
   });
 
   it('records evidence via allocate, upload, finalize, and links without new artifact rows', async () => {

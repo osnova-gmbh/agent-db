@@ -425,6 +425,7 @@ describe('bootstrap and queue install contracts', () => {
       '000192__checkpoint_publication_recovery',
       '000193__recovery_artifact_reads',
       '000194__managed_decision_recovery',
+      '000195__definition_uuid_stable_keys',
     ]);
   });
 

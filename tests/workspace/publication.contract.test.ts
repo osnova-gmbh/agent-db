@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseAcceptQueryRequest,
   parseClaimWorkRequest,
+  parseCreateDefinitionRequest,
   parseCreatePublisherRequest,
   parseCreateVersionRequest,
   parseGrantRunAccessRequest,
@@ -77,5 +78,20 @@ describe('publication contract schemas', () => {
       permissions: ['run.read', 'run.result'],
     });
     expect(grant.permissions).toEqual(['run.read', 'run.result']);
+  });
+
+  it('accepts UUID definition stable keys and preserves legacy slug keys', () => {
+    const publisherId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const stableKey = '20000000-0000-4000-8000-000000000001';
+    expect(
+      parseCreateDefinitionRequest({ publisherId, stableKey, displayName: 'Agent' }).stableKey,
+    ).toBe(stableKey);
+    expect(
+      parseCreateDefinitionRequest({ publisherId, stableKey: 'researcher', displayName: 'Agent' })
+        .stableKey,
+    ).toBe('researcher');
+    expect(() =>
+      parseCreateDefinitionRequest({ publisherId, stableKey: '2not-a-uuid', displayName: 'Agent' }),
+    ).toThrow(/validation_failed/);
   });
 });

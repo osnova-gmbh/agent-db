@@ -29,7 +29,7 @@ import {
 
 const TARGET_PRE = '000075__claim_materialization';
 const TARGET = '000076__case_task_event_producers';
-const SCHEMA_HEAD = '000194__managed_decision_recovery';
+const SCHEMA_HEAD = '000195__definition_uuid_stable_keys';
 const LEGACY_CASE = '11111111-1111-4111-8111-111111111111';
 const LEGACY_TASK = '22222222-2222-4222-8222-222222222222';
 const env = {

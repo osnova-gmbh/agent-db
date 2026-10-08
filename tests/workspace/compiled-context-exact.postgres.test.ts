@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000194__managed_decision_recovery');
+    expect(row.rows[0]?.['version']).toBe('000195__definition_uuid_stable_keys');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

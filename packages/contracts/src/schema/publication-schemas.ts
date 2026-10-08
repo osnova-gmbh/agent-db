@@ -19,7 +19,7 @@ export const PUBLICATION_SCHEMAS: ContractSchemaRegistry = {
   CreateDefinitionRequest: strictRequest(
     {
       publisherId: AGENTDB_ID,
-      stableKey: SLUG_SCHEMA,
+      stableKey: { anyOf: [AGENTDB_ID, SLUG_SCHEMA] },
       displayName: NON_EMPTY_STRING(256),
     },
     ['publisherId', 'stableKey', 'displayName'],
@@ -72,7 +72,7 @@ export const PUBLICATION_SCHEMAS: ContractSchemaRegistry = {
     {
       definitionId: AGENTDB_ID,
       publisherId: AGENTDB_ID,
-      stableKey: SLUG_SCHEMA,
+      stableKey: { anyOf: [AGENTDB_ID, SLUG_SCHEMA] },
       displayName: NON_EMPTY_STRING(256),
       status: { type: 'string', enum: ['active', 'inactive'] },
       version: VERSION_INT,

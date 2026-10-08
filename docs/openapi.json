@@ -21077,7 +21077,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000194__managed_decision_recovery"
+            "const": "000195__definition_uuid_stable_keys"
           },
           "queueSurface": {
             "type": "string",
@@ -22188,10 +22188,20 @@
             "maxLength": 36
           },
           "stableKey": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{1,62}$",
-            "minLength": 2,
-            "maxLength": 63
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,62}$",
+                "minLength": 2,
+                "maxLength": 63
+              }
+            ]
           },
           "displayName": {
             "type": "string",
@@ -22578,10 +22588,20 @@
             "maxLength": 36
           },
           "stableKey": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{1,62}$",
-            "minLength": 2,
-            "maxLength": 63
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,62}$",
+                "minLength": 2,
+                "maxLength": 63
+              }
+            ]
           },
           "displayName": {
             "type": "string",
@@ -28481,7 +28501,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000194__managed_decision_recovery"
+            "const": "000195__definition_uuid_stable_keys"
           },
           "api": {
             "type": "string",

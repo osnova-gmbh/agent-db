@@ -296,7 +296,11 @@ describe('publication, query, run, and worker claim', () => {
     ids.publisher = String(pub.body['publisherId']);
     const def = await post(
       '/v1/admin/agent-definitions',
-      { publisherId: ids.publisher, stableKey: 'researcher', displayName: 'Researcher' },
+      {
+        publisherId: ids.publisher,
+        stableKey: '20000000-0000-4000-8000-000000000001',
+        displayName: 'Researcher',
+      },
       platformHeaders('m2-def'),
     );
     ids.definition = String(def.body['definitionId']);

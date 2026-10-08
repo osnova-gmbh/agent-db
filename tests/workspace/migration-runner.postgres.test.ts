@@ -277,6 +277,7 @@ describe('core migration runner', () => {
         '000192__checkpoint_publication_recovery',
         '000193__recovery_artifact_reads',
         '000194__managed_decision_recovery',
+        '000195__definition_uuid_stable_keys',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -295,10 +296,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=020bdb5e722dc4483943ce99bd412206fe9428985cc8982b203820447e10fdc1',
+        'openapi=e9fe7a9efa7191b5fd40dcce8bdae24ff41aedad0038082a8c9d8bfd4b0484cb',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000194__managed_decision_recovery',
+        'schema=000195__definition_uuid_stable_keys',
         'sdk=1/0.1.10',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

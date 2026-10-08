@@ -45,4 +45,5 @@ export function rejectCallerIdentity(record: Record<string, unknown>): void {
 }
 
 export const SLUG = /^[a-z][a-z0-9-]{1,62}$/;
+export const UUID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const SHA256 = /^[0-9a-f]{64}$/;

@@ -1,4 +1,5 @@
 .env
+/infra/compose/.env.standalone
 /infra/compose/.env.p0-*
 /infra/compose/.compose.p0-*.yaml
 .factory.db

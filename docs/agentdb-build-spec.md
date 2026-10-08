@@ -566,7 +566,7 @@ until a replacement is committed atomically.
 ### 10.2 Agent publication and routing
 
 - `publishers`: governed global publisher identity.
-- `agent_definitions`: stable `(publisher_id, stable_key)` identity.
+- `agent_definitions`: stable `(publisher_id, stable_key)` identity. New agents use a canonical UUID as `stable_key`, separate from the readable repository slug and the service-assigned `definition_id`. Existing slug keys remain valid so published identities are preserved.
 - `agent_versions`: immutable executable and manifest digest version.
 - `agent_installations`: tenant binding to one definition/version and one agent
   principal.
