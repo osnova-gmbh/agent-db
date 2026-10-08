@@ -21,6 +21,10 @@ export function isCaseGraph(operation) {
   return operation.method === 'GET' && operation.response === 'CaseGraphPage';
 }
 
+export function isModuleReadiness(operation) {
+  return operation.operationId === 'getWorkerModuleReadiness';
+}
+
 export function securityForAuth(auth) {
   switch (auth) {
     case 'public':
@@ -127,6 +131,14 @@ export function operationParameters(operation) {
         schema: { type: 'string', minLength: 1, maxLength: 512 },
       },
     );
+  }
+  if (isModuleReadiness(operation)) {
+    parameters.push({
+      name: 'installationId',
+      in: 'query',
+      required: true,
+      schema: { $ref: '#/components/schemas/AgentDbId' },
+    });
   }
   return parameters;
 }

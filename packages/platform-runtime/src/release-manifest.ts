@@ -171,15 +171,16 @@ export const RELEASE_MANIFEST = {
       '000183__claim_invocation_permissions',
       '000184__module_semantic_catalog',
       '000185__retained_cohort_eligibility',
+      '000186__retained_cohort_readiness',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000185__retained_cohort_eligibility',
+    schema: '000186__retained_cohort_readiness',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ad797e6d7cdae2bdfd7a19a9711c10d65be62f5e02cb833950b5b5e026cd34ef',
-    sdk: '1/0.1.4',
+    openapi: '53b93d8fbfbac9c03e2e0f504b34c6ee8dec8ed3d437868628b59f8dbe42c313',
+    sdk: '1/0.1.5',
   },
   api: {
     package: '@agentdb/api',
@@ -237,7 +238,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '3554db861eade8f38162c2d24252e78c644bc696cb041594833288b20449b3c7',
-    python: '66637019061a3876d73aa4570825e8c360e810ba130a59d5fc97aa4ee9aac3ab',
+    typescript: 'e552b084529fa0cb9861bb973417644d62a5b85c070f9b19663277f9d3bf254e',
+    python: '7ae17ccb3af256d576dc41a63ff42c67c2a55a34a142b57bc2a4952e26b3e508',
   },
 } as const;

@@ -17066,7 +17066,17 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "installationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ]
       }
     },
     "/v1/modules/{moduleKey}/settings": {
@@ -19892,7 +19902,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000185__retained_cohort_eligibility"
+            "const": "000186__retained_cohort_readiness"
           },
           "queueSurface": {
             "type": "string",
@@ -19900,7 +19910,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.4"
+            "const": "1/0.1.5"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -23456,6 +23466,37 @@
           "ready": {
             "type": "boolean"
           },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "agentVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deploymentId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "poolId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "cohortStatus": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retained"
+            ]
+          },
           "databasePackages": {
             "type": "array",
             "maxItems": 64,
@@ -23497,6 +23538,11 @@
         },
         "required": [
           "ready",
+          "installationId",
+          "agentVersionId",
+          "deploymentId",
+          "poolId",
+          "cohortStatus",
           "databasePackages",
           "failures"
         ]
@@ -26335,7 +26381,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000185__retained_cohort_eligibility"
+            "const": "000186__retained_cohort_readiness"
           },
           "api": {
             "type": "string",
@@ -26353,7 +26399,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.4"
+            "const": "1/0.1.5"
           }
         },
         "required": [

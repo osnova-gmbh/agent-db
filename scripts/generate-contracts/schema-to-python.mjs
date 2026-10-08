@@ -1,4 +1,4 @@
-import { isCaseGraph, isPaginated } from './operation-rules.mjs';
+import { isCaseGraph, isModuleReadiness, isPaginated } from './operation-rules.mjs';
 
 function pyLiteral(value) {
   if (typeof value === 'boolean') return value ? 'True' : 'False';
@@ -125,6 +125,7 @@ export function pythonMethodSignature(operation) {
   if (operation.request) args.push(`body: ${operation.request}`);
   const pathParams = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
   for (const param of pathParams) args.push(`${param}: str`);
+  if (isModuleReadiness(operation)) args.push('installationId: str');
   if (isPaginated(operation)) {
     args.push('limit: int | None = None', 'after: str | None = None');
     if (isCaseGraph(operation)) {
@@ -178,10 +179,12 @@ ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            param
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
-    : operation.emptyStatus
-      ? `        result = self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}${emptyStatusArg})
+    : isModuleReadiness(operation)
+      ? `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params={'installationId': installationId}), '${operation.response}')`
+      : operation.emptyStatus
+        ? `        result = self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}${emptyStatusArg})
         return None if result is None else _decode(result, '${operation.response}')`
-      : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
+        : `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}), '${operation.response}')`;
   const baseArgs = [];
   if (operation.request) baseArgs.push('body');
   baseArgs.push(...pathParams);
@@ -189,6 +192,7 @@ ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            param
   return `    def ${operation.operationId}(self${baseArgs.length ? ', ' : ''}${[
     operation.request ? `body: ${operation.request}` : null,
     ...pathParams.map((param) => `${param}: str`),
+    isModuleReadiness(operation) ? 'installationId: str' : null,
     isPaginated(operation)
       ? isCaseGraph(operation)
         ? 'limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None'
