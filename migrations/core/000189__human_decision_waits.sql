@@ -20,6 +20,8 @@ CREATE TABLE core.human_decision_requests (
   work_item_id uuid NOT NULL,
   attempt_id uuid NOT NULL,
   generation integer NOT NULL CHECK (generation > 0),
+  continuation_attempt_id uuid NOT NULL,
+  continuation_generation integer NOT NULL CHECK (continuation_generation > 0),
   run_id uuid,
   case_id uuid,
   task_id uuid,
@@ -52,6 +54,8 @@ CREATE TABLE core.human_decision_requests (
   UNIQUE (tenant_id, successor_dispatch_id),
   FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.work_items(tenant_id, work_item_id),
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts(tenant_id, attempt_id),
+  FOREIGN KEY (tenant_id, continuation_attempt_id)
+    REFERENCES core.work_attempts(tenant_id, attempt_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs(tenant_id, run_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases(tenant_id, case_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks(tenant_id, task_id),
@@ -129,11 +133,42 @@ $$;
 ALTER FUNCTION core.human_decision_json(core.human_decision_requests) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.human_decision_json(core.human_decision_requests) FROM PUBLIC;
 
+-- Close the owned wait and attention together when the decision cannot create a
+-- continuation. The origin request and an existing immutable receipt remain.
+CREATE FUNCTION core.close_human_decision(p_tenant uuid,p_request uuid,p_reason text)
+RETURNS core.human_decision_requests LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE request core.human_decision_requests%ROWTYPE;
+BEGIN
+  IF p_reason NOT IN ('rejected','expired','cancelled') THEN
+    PERFORM core.fail_closed('validation_failed','human decision close reason');
+  END IF;
+  SELECT * INTO request FROM core.human_decision_requests
+   WHERE tenant_id=p_tenant AND request_id=p_request FOR UPDATE;
+  IF request.request_id IS NULL THEN PERFORM core.fail_closed('not_found','human decision'); END IF;
+  IF request.state='continued' THEN RETURN request; END IF;
+  IF p_reason='cancelled' AND request.state IN ('pending','approved') THEN
+    UPDATE core.human_decision_requests SET state='cancelled'
+     WHERE tenant_id=p_tenant AND request_id=p_request RETURNING * INTO request;
+  ELSIF p_reason='expired' AND request.state='pending' THEN
+    UPDATE core.human_decision_requests SET state='expired'
+     WHERE tenant_id=p_tenant AND request_id=p_request RETURNING * INTO request;
+  END IF;
+  UPDATE core.waits SET lifecycle=CASE WHEN request.state='expired' THEN 'expired'
+      ELSE 'cancelled' END,version=version+1,updated_at=core.now()
+   WHERE tenant_id=p_tenant AND wait_id=request.wait_id AND lifecycle='pending';
+  UPDATE core.attention_items SET lifecycle='resolved',version=version+1,updated_at=core.now()
+   WHERE tenant_id=p_tenant AND attention_id=request.attention_id AND lifecycle='open';
+  RETURN request;
+END $$;
+ALTER FUNCTION core.close_human_decision(uuid,uuid,text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.close_human_decision(uuid,uuid,text) FROM PUBLIC;
+
 CREATE FUNCTION core.cmd_request_human_decision(p jsonb,p_key text,p_hash bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
   v_actor uuid:=core.current_principal_id();
   v_attempt core.work_attempts%ROWTYPE;
+  v_origin core.work_attempts%ROWTYPE;
   v_work core.work_items%ROWTYPE;
   v_run core.runs%ROWTYPE;
   v_installation uuid;
@@ -151,8 +186,6 @@ DECLARE
   v_expected_manifest bytea;
 BEGIN
   PERFORM core.require_scope('worker');
-  v_replay:=core.claim_idempotency(NULL,v_actor,'human.decision.request',p_key,p_hash);
-  IF v_replay IS NOT NULL THEN RETURN v_replay; END IF;
   IF jsonb_typeof(p)<>'object' OR p->>'operationId' !~ '^[a-z][a-z0-9._-]{1,127}$'
      OR p->>'payloadSha256' !~ '^[0-9a-f]{64}$'
      OR p->>'authorizedDeciderId' !~ '^[0-9a-f-]{36}$'
@@ -162,7 +195,7 @@ BEGIN
   v_decider:=(p->>'authorizedDeciderId')::uuid;
   v_expiry:=(p->>'expiresAt')::timestamptz;
   v_payload:=decode(p->>'payloadSha256','hex');
-  IF v_expiry<=core.now() OR v_expiry>core.now()+interval '30 days' THEN
+  IF v_expiry>core.now()+interval '30 days' THEN
     PERFORM core.fail_closed('validation_failed','human decision expiry');
   END IF;
   v_attempt:=core.require_current_attempt(
@@ -173,6 +206,10 @@ BEGIN
   IF v_work.lifecycle<>'claimed' OR v_work.current_attempt_id IS DISTINCT FROM v_attempt.attempt_id
      OR v_work.case_id IS NULL AND v_work.run_id IS NULL THEN
     PERFORM core.fail_closed('stale_attempt','human decision work');
+  END IF;
+  IF EXISTS(SELECT 1 FROM core.processing_items WHERE tenant_id=v_work.tenant_id
+      AND work_item_id=v_work.work_item_id) THEN
+    PERFORM core.fail_closed('invalid_transition','processing requires outcome');
   END IF;
   IF NOT core.human_decider_authorized(v_attempt.tenant_id,v_decider)
      OR v_decider=v_actor THEN
@@ -247,25 +284,61 @@ BEGIN
       IF NOT FOUND THEN PERFORM core.fail_closed('invalid_transition','terminal task'); END IF;
     END IF;
   END IF;
+  v_replay:=core.claim_idempotency(NULL,v_actor,'human.decision.request',p_key,p_hash);
+  IF v_replay IS NOT NULL THEN RETURN v_replay; END IF;
   SELECT * INTO v_request FROM core.human_decision_requests
    WHERE tenant_id=v_work.tenant_id AND work_item_id=v_work.work_item_id FOR UPDATE;
   IF v_request.request_id IS NOT NULL THEN
-    IF v_request.stable_key IS DISTINCT FROM p_key
-       OR v_request.request_sha256 IS DISTINCT FROM p_hash
-       OR v_request.operation_id IS DISTINCT FROM p->>'operationId'
+    IF v_request.operation_id IS DISTINCT FROM p->>'operationId'
        OR v_request.payload_sha256 IS DISTINCT FROM v_payload
        OR v_request.authorized_decider_id IS DISTINCT FROM v_decider
        OR v_request.expires_at IS DISTINCT FROM v_expiry
+       OR v_request.installation_id IS DISTINCT FROM v_installation
        OR v_request.agent_version_id IS DISTINCT FROM v_version
+       OR v_request.agent_manifest_sha256 IS DISTINCT FROM v_manifest
        OR v_request.package_pins IS DISTINCT FROM v_packages THEN
       PERFORM core.fail_closed('idempotency_conflict','human decision identity');
     END IF;
+    IF v_request.attempt_id = v_attempt.attempt_id THEN
+      IF v_request.stable_key IS DISTINCT FROM p_key
+         OR v_request.request_sha256 IS DISTINCT FROM p_hash THEN
+        PERFORM core.fail_closed('idempotency_conflict','human decision origin key');
+      END IF;
+    ELSE
+      IF v_request.state IN ('continued','cancelled') THEN
+        PERFORM core.fail_closed('invalid_transition','human decision closed');
+      END IF;
+      SELECT * INTO v_origin FROM core.work_attempts
+       WHERE tenant_id=v_request.tenant_id AND attempt_id=v_request.attempt_id;
+      IF v_origin.lifecycle IS DISTINCT FROM 'expired'
+         OR v_origin.work_item_id IS DISTINCT FROM v_attempt.work_item_id
+         OR v_origin.dispatch_id IS DISTINCT FROM v_attempt.dispatch_id
+         OR v_origin.pgboss_job_id IS NULL
+         OR v_origin.pgboss_retry_count IS NULL
+         OR v_attempt.pgboss_job_id IS NULL
+         OR v_attempt.pgboss_retry_count IS NULL
+         OR v_origin.pgboss_job_id IS DISTINCT FROM v_attempt.pgboss_job_id
+         OR v_origin.pgboss_retry_count >= v_attempt.pgboss_retry_count
+         OR v_request.generation >= v_attempt.generation THEN
+        PERFORM core.fail_closed('stale_attempt','human decision replacement');
+      END IF;
+      UPDATE core.human_decision_requests
+         SET continuation_attempt_id=v_attempt.attempt_id,
+             continuation_generation=v_attempt.generation
+       WHERE tenant_id=v_request.tenant_id AND request_id=v_request.request_id
+       RETURNING * INTO v_request;
+    END IF;
   ELSE
+    IF v_expiry<=core.now() THEN
+      PERFORM core.fail_closed('validation_failed','human decision expiry');
+    END IF;
     v_request.tenant_id:=v_work.tenant_id;
     v_request.request_id:=gen_random_uuid();
     v_request.work_item_id:=v_work.work_item_id;
     v_request.attempt_id:=v_attempt.attempt_id;
     v_request.generation:=v_attempt.generation;
+    v_request.continuation_attempt_id:=v_attempt.attempt_id;
+    v_request.continuation_generation:=v_attempt.generation;
     v_request.run_id:=v_work.run_id;
     v_request.case_id:=v_work.case_id;
     v_request.task_id:=v_work.task_id;
@@ -292,14 +365,16 @@ BEGIN
     VALUES(v_work.tenant_id,v_request.attention_id,v_work.case_id,v_work.run_id,
       'human decision: '||v_request.operation_id,'open');
     INSERT INTO core.human_decision_requests(
-      tenant_id,request_id,work_item_id,attempt_id,generation,run_id,case_id,
+      tenant_id,request_id,work_item_id,attempt_id,generation,
+      continuation_attempt_id,continuation_generation,run_id,case_id,
       task_id,operation_id,stable_key,request_sha256,payload_sha256,
       authorized_decider_id,expires_at,installation_id,agent_version_id,
       agent_manifest_sha256,package_pins,package_pins_sha256,wait_id,attention_id,
       successor_work_item_id,successor_dispatch_id
     ) VALUES (
       v_request.tenant_id,v_request.request_id,v_request.work_item_id,
-      v_request.attempt_id,v_request.generation,v_request.run_id,
+      v_request.attempt_id,v_request.generation,
+      v_request.continuation_attempt_id,v_request.continuation_generation,v_request.run_id,
       v_request.case_id,v_request.task_id,v_request.operation_id,
       v_request.stable_key,v_request.request_sha256,v_request.payload_sha256,
       v_request.authorized_decider_id,v_request.expires_at,v_request.installation_id,
@@ -353,13 +428,18 @@ BEGIN
    FOR UPDATE NOWAIT;
   SELECT * INTO v_request FROM core.human_decision_requests
    WHERE tenant_id=v_request.tenant_id AND request_id=p_request_id FOR UPDATE;
-  IF v_work.work_item_id IS NULL OR v_work.generation IS DISTINCT FROM v_request.generation
-     OR v_work.run_id IS DISTINCT FROM v_request.run_id
+  IF v_work.work_item_id IS NULL OR v_work.run_id IS DISTINCT FROM v_request.run_id
      OR v_work.case_id IS DISTINCT FROM v_request.case_id
      OR v_work.task_id IS DISTINCT FROM v_request.task_id THEN
     PERFORM core.fail_closed('version_conflict','human decision lineage');
   END IF;
   IF v_request.state='continued' THEN
+    RETURN core.human_decision_json(v_request);
+  END IF;
+  IF v_work.lifecycle IN ('dead','settled') OR EXISTS(
+      SELECT 1 FROM core.runs WHERE tenant_id=v_request.tenant_id
+        AND run_id=v_request.run_id AND lifecycle='cancelled') THEN
+    v_request:=core.close_human_decision(v_request.tenant_id,v_request.request_id,'cancelled');
     RETURN core.human_decision_json(v_request);
   END IF;
   IF v_request.state='pending' AND v_request.expires_at<=core.now() THEN
@@ -370,19 +450,28 @@ BEGIN
   IF v_work.lifecycle<>'parked' THEN
     RETURN core.human_decision_json(v_request);
   END IF;
+  IF v_work.generation IS DISTINCT FROM v_request.continuation_generation THEN
+    PERFORM core.fail_closed('version_conflict','human decision continuation generation');
+  END IF;
   IF v_request.state IN ('rejected','expired','cancelled') THEN
-    UPDATE core.waits SET lifecycle=CASE WHEN v_request.state='expired' THEN 'expired'
-      ELSE 'cancelled' END,version=version+1,updated_at=core.now()
-     WHERE tenant_id=v_request.tenant_id AND wait_id=v_request.wait_id
-       AND lifecycle='pending';
-    UPDATE core.attention_items SET lifecycle='resolved',version=version+1,
-      updated_at=core.now()
-     WHERE tenant_id=v_request.tenant_id AND attention_id=v_request.attention_id
-       AND lifecycle='open';
+    v_request:=core.close_human_decision(v_request.tenant_id,v_request.request_id,v_request.state);
     UPDATE core.work_items SET lifecycle='dead',current_attempt_id=NULL,
       version=version+1,updated_at=core.now()
      WHERE tenant_id=v_request.tenant_id AND work_item_id=v_work.work_item_id
        AND lifecycle='parked';
+    UPDATE core.runs SET lifecycle='failed',version=version+1,updated_at=core.now()
+     WHERE tenant_id=v_request.tenant_id AND run_id=v_request.run_id
+       AND lifecycle IN ('accepted','queued','running','waiting');
+    UPDATE core.tasks SET lifecycle='failed',version=version+1,updated_at=core.now()
+     WHERE tenant_id=v_request.tenant_id AND task_id=v_request.task_id
+       AND lifecycle IN ('ready','in_progress','waiting');
+    IF v_request.case_id IS NOT NULL AND NOT EXISTS(
+        SELECT 1 FROM core.waits WHERE tenant_id=v_request.tenant_id
+          AND case_id=v_request.case_id AND lifecycle='pending') THEN
+      UPDATE core.cases SET lifecycle='open',version=version+1,updated_at=core.now()
+       WHERE tenant_id=v_request.tenant_id AND case_id=v_request.case_id
+         AND lifecycle='waiting';
+    END IF;
     RETURN core.human_decision_json(v_request);
   END IF;
   IF v_request.state<>'approved' THEN
@@ -440,8 +529,8 @@ BEGIN
     END IF;
   END IF;
   SELECT * INTO v_attempt FROM core.work_attempts
-   WHERE tenant_id=v_request.tenant_id AND attempt_id=v_request.attempt_id
-     AND work_item_id=v_request.work_item_id AND generation=v_request.generation
+   WHERE tenant_id=v_request.tenant_id AND attempt_id=v_request.continuation_attempt_id
+     AND work_item_id=v_request.work_item_id AND generation=v_request.continuation_generation
      AND lifecycle='parked';
   SELECT * INTO v_checkpoint FROM core.checkpoints
    WHERE tenant_id=v_request.tenant_id
@@ -630,12 +719,29 @@ BEGIN
   SELECT * INTO v_request FROM core.human_decision_requests
    WHERE tenant_id=core.current_tenant_id() AND request_id=p_request_id;
   IF v_request.request_id IS NULL THEN PERFORM core.fail_closed('not_found','human decision'); END IF;
-  IF core.current_principal_id() IS DISTINCT FROM v_request.authorized_decider_id
-     OR NOT core.human_decider_authorized(v_request.tenant_id,
-       core.current_principal_id()) THEN
+  -- Match decide/wake's work-then-request lock order. Authorization must use
+  -- the locked state, or a concurrent approval could follow an admin check.
+  PERFORM 1 FROM core.work_items WHERE tenant_id=v_request.tenant_id
+    AND work_item_id=v_request.work_item_id FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN PERFORM core.fail_closed('not_found','human decision work'); END IF;
+  SELECT * INTO v_request FROM core.human_decision_requests
+   WHERE tenant_id=core.current_tenant_id() AND request_id=p_request_id FOR UPDATE;
+  IF NOT (
+    (core.current_principal_id() = v_request.authorized_decider_id
+      AND core.human_decider_authorized(v_request.tenant_id,core.current_principal_id()))
+    OR (v_request.state IN ('pending','expired') AND v_request.expires_at<=core.now()
+      AND EXISTS(SELECT 1 FROM core.memberships member
+        WHERE member.tenant_id=v_request.tenant_id
+          AND member.principal_id=core.current_principal_id()
+          AND member.role_name='tenant_admin' AND member.revoked_at IS NULL
+          AND member.valid_from<=core.now()
+          AND (member.valid_until IS NULL OR member.valid_until>core.now())))
+  ) THEN
     PERFORM core.fail_closed('permission_denied','human decider');
   END IF;
   RETURN core.wake_human_decision(p_request_id);
+EXCEPTION WHEN lock_not_available THEN
+  PERFORM core.fail_closed('version_conflict','human decision changing');
 END $$;
 ALTER FUNCTION core.cmd_wake_human_decision(uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.cmd_wake_human_decision(uuid) FROM PUBLIC;
@@ -705,7 +811,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
   IF NEW.lifecycle='succeeded' AND OLD.lifecycle IS DISTINCT FROM 'succeeded'
      AND EXISTS(SELECT 1 FROM core.human_decision_requests request
-       WHERE request.tenant_id=OLD.tenant_id AND request.attempt_id=OLD.attempt_id) THEN
+       WHERE request.tenant_id=OLD.tenant_id
+         AND request.work_item_id=OLD.work_item_id
+         AND request.state<>'continued') THEN
     PERFORM core.fail_closed('completion_requirements_unmet','human decision pending continuation');
   END IF;
   RETURN NEW;
@@ -715,6 +823,84 @@ REVOKE ALL ON FUNCTION core.guard_human_decision_attempt_success() FROM PUBLIC;
 CREATE TRIGGER work_attempt_human_decision_success_guard
   BEFORE UPDATE OF lifecycle ON core.work_attempts
   FOR EACH ROW EXECUTE FUNCTION core.guard_human_decision_attempt_success();
+
+CREATE FUNCTION core.human_decision_for_park(p_attempt uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE request core.human_decision_requests%ROWTYPE;
+BEGIN
+  SELECT request_row.* INTO request FROM core.work_attempts attempt
+    JOIN core.human_decision_requests request_row
+      ON request_row.tenant_id=attempt.tenant_id
+     AND request_row.work_item_id=attempt.work_item_id
+   WHERE attempt.attempt_id=p_attempt FOR UPDATE OF request_row;
+  IF request.request_id IS NULL THEN RETURN NULL; END IF;
+  IF request.continuation_attempt_id IS DISTINCT FROM p_attempt THEN
+    PERFORM core.fail_closed('stale_attempt','human decision reassertion required');
+  END IF;
+  RETURN request.request_id;
+END $$;
+ALTER FUNCTION core.human_decision_for_park(uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.human_decision_for_park(uuid) FROM PUBLIC;
+
+-- The established park predicate only sees case/task waits. A run-shaped
+-- human request has no case, so include its own pending run wait.
+CREATE OR REPLACE FUNCTION core.unmanaged_park_attempt(
+  p_attempt_id uuid,p_generation integer
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+  v_attempt core.work_attempts%ROWTYPE;
+  v_work core.work_items%ROWTYPE;
+  v_checkpoint core.checkpoints%ROWTYPE;
+  v_waiting boolean:=false;
+  v_execution_id uuid;
+BEGIN
+  v_attempt:=core.require_current_attempt(p_attempt_id,p_generation);
+  SELECT * INTO v_work FROM core.work_items
+   WHERE tenant_id=v_attempt.tenant_id AND work_item_id=v_attempt.work_item_id FOR UPDATE;
+  SELECT c.* INTO v_checkpoint FROM core.checkpoints c
+   WHERE c.tenant_id=v_attempt.tenant_id AND c.attempt_id=p_attempt_id
+     AND c.format_version=2 AND c.payload->>'format'='agentdb.checkpoint.v2'
+   ORDER BY c.created_at DESC,c.checkpoint_id DESC LIMIT 1;
+  IF v_checkpoint.checkpoint_id IS NULL THEN
+    PERFORM core.fail_closed('completion_requirements_unmet','checkpoint v2 required');
+  END IF;
+  v_execution_id:=core.latest_attempt_execution_id(v_attempt.tenant_id,p_attempt_id);
+  IF v_execution_id IS NULL OR v_checkpoint.execution_id IS DISTINCT FROM v_execution_id THEN
+    PERFORM core.fail_closed('completion_requirements_unmet','current checkpoint v2 required');
+  END IF;
+  SELECT EXISTS(SELECT 1 FROM core.waits wait_row
+   WHERE wait_row.tenant_id=v_work.tenant_id AND wait_row.lifecycle='pending'
+     AND ((v_work.case_id IS NOT NULL AND
+       (wait_row.case_id=v_work.case_id OR wait_row.task_id=v_work.task_id))
+       OR (v_work.case_id IS NULL AND wait_row.kind='human'
+         AND wait_row.run_id=v_work.run_id))) INTO v_waiting;
+  UPDATE core.work_attempts SET lifecycle='parked',version=version+1,updated_at=core.now()
+   WHERE tenant_id=v_attempt.tenant_id AND attempt_id=p_attempt_id;
+  IF v_waiting THEN
+    UPDATE core.work_items SET lifecycle='parked',current_attempt_id=NULL,
+      version=version+1,updated_at=core.now()
+     WHERE tenant_id=v_attempt.tenant_id AND work_item_id=v_attempt.work_item_id;
+    UPDATE core.queue_dispatches SET lifecycle='obsolete'
+     WHERE tenant_id=v_attempt.tenant_id AND dispatch_id=v_attempt.dispatch_id;
+  ELSE
+    UPDATE core.work_items SET lifecycle='queued',current_attempt_id=NULL,
+      generation=generation+1,version=version+1,updated_at=core.now()
+     WHERE tenant_id=v_attempt.tenant_id AND work_item_id=v_attempt.work_item_id;
+  END IF;
+  PERFORM core.append_work_shape_attributed_event(
+    v_attempt.tenant_id,gen_random_uuid(),'work.parked',
+    jsonb_strip_nulls(jsonb_build_object('workItemId',v_work.work_item_id,
+      'dispatchId',v_attempt.dispatch_id,'attemptId',p_attempt_id,
+      'checkpointId',v_checkpoint.checkpoint_id,'waiting',v_waiting,
+      'executionId',v_execution_id)),
+    v_work.parent_shape,v_work.run_id,v_work.case_id,v_work.task_id,
+    v_execution_id,NULL,NULL,NULL);
+  RETURN jsonb_build_object('attemptId',p_attempt_id,'lifecycle','parked',
+    'checkpointId',v_checkpoint.checkpoint_id,'waiting',v_waiting);
+END $$;
+ALTER FUNCTION core.unmanaged_park_attempt(uuid,integer) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.unmanaged_park_attempt(uuid,integer)
+  FROM PUBLIC,agentdb_api,agentdb_coordinator;
 
 -- The park transaction itself wakes an earlier approval after the exact v2
 -- checkpoint has been bound. A later approval uses the same wake function.
@@ -728,8 +914,7 @@ DECLARE v_result jsonb; v_request uuid;
 BEGIN
   v_result:=core.cmd_park_attempt_before_human_decision(
     p_attempt,p_generation,p_checkpoint);
-  SELECT request_id INTO v_request FROM core.human_decision_requests
-   WHERE attempt_id=p_attempt;
+  v_request:=core.human_decision_for_park(p_attempt);
   IF v_request IS NOT NULL THEN
     v_result:=v_result||jsonb_build_object('humanDecision',
       core.wake_human_decision(v_request));
@@ -752,8 +937,7 @@ DECLARE v_result jsonb; v_request uuid;
 BEGIN
   v_result:=core.queue_park_attempt_before_human_decision(
     p_attempt,p_generation,p_token,p_checkpoint);
-  SELECT request_id INTO v_request FROM core.human_decision_requests
-   WHERE attempt_id=p_attempt;
+  v_request:=core.human_decision_for_park(p_attempt);
   IF v_request IS NOT NULL THEN
     v_result:=v_result||jsonb_build_object('humanDecision',
       core.wake_human_decision(v_request));
@@ -764,6 +948,26 @@ ALTER FUNCTION core.queue_park_attempt(uuid,integer,text,uuid) OWNER TO agentdb_
 REVOKE ALL ON FUNCTION core.queue_park_attempt(uuid,integer,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.queue_park_attempt(uuid,integer,text,uuid)
   TO agentdb_queue_api;
+
+-- Run cancellation is finalized only after the fetched queue jobs are settled.
+-- Close the decision's owned wait/attention in that same transaction.
+ALTER FUNCTION core.queue_finalize_run_cancel(uuid)
+  RENAME TO queue_finalize_run_cancel_before_human_decision;
+REVOKE ALL ON FUNCTION core.queue_finalize_run_cancel_before_human_decision(uuid)
+  FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator;
+CREATE FUNCTION core.queue_finalize_run_cancel(p_run uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE request record;
+BEGIN
+  PERFORM core.queue_finalize_run_cancel_before_human_decision(p_run);
+  FOR request IN SELECT tenant_id,request_id FROM core.human_decision_requests
+    WHERE run_id=p_run AND state<>'continued' ORDER BY request_id LOOP
+    PERFORM core.close_human_decision(request.tenant_id,request.request_id,'cancelled');
+  END LOOP;
+END $$;
+ALTER FUNCTION core.queue_finalize_run_cancel(uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.queue_finalize_run_cancel(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.queue_finalize_run_cancel(uuid) TO agentdb_queue_api;
 
 UPDATE core.component_versions SET version='000189__human_decision_waits',
   recorded_at=clock_timestamp() WHERE component='schema';
