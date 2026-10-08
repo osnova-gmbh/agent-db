@@ -4,6 +4,7 @@ import { startGovernanceStack, type GovernanceStack } from './governance-postgre
 import { processingFixture } from './durable-processing.helpers.ts';
 import { claimDispatch } from './work-lineage-settlement-kind.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
 
 describe('bounded runtime audit events', () => {
   let stack: GovernanceStack;
@@ -50,12 +51,29 @@ describe('bounded runtime audit events', () => {
       details: { model: 'test/model-v1', inputTokens: 3, outputTokens: 4 },
       payloadArtifact: work.body.inputAttachments[0],
     };
-    const first = await stack.post(path, body, stack.workerAttempt(work.token, randomUUID()));
+    const requestKey = randomUUID();
+    const first = await stack.post(path, body, stack.workerAttempt(work.token, requestKey));
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     expect(first.body['replayed']).toBe(false);
+    const sameRequest = await stack.post(path, body, stack.workerAttempt(work.token, requestKey));
+    expect(sameRequest.status, JSON.stringify(sameRequest.body)).toBe(201);
+    expect(sameRequest.body).toEqual({ ...first.body, replayed: true });
     const replay = await stack.post(path, body, stack.workerAttempt(work.token, randomUUID()));
     expect(replay.status, JSON.stringify(replay.body)).toBe(201);
     expect(replay.body).toEqual({ ...first.body, replayed: true });
+    for (const observation of [
+      { eventKey: 'lifecycle.started', kind: 'lifecycle', phase: 'started' },
+      { eventKey: 'tool.call-one.requested', kind: 'tool', phase: 'requested' },
+    ]) {
+      const next = await stack.post(
+        path,
+        { generation: work.generation, ...observation },
+        stack.workerAttempt(work.token, randomUUID()),
+      );
+      expect(next.status, JSON.stringify(next.body)).toBe(201);
+      expect(next.body['eventId']).not.toBe(first.body['eventId']);
+      expect(next.body['replayed']).toBe(false);
+    }
     const changed = await stack.post(
       path,
       { ...body, details: { model: 'test/model-v1', inputTokens: 5 } },
@@ -77,6 +95,21 @@ describe('bounded runtime audit events', () => {
       eventKey: body.eventKey,
       details: body.details,
     });
+    const other = await activeExecution();
+    const repeatedKey = await stack.post(
+      `/v1/worker/executions/${other.executionId}/audit-events`,
+      {
+        generation: other.generation,
+        eventKey: body.eventKey,
+        kind: body.kind,
+        phase: body.phase,
+        details: body.details,
+      },
+      stack.workerAttempt(other.token, randomUUID()),
+    );
+    expect(repeatedKey.status, JSON.stringify(repeatedKey.body)).toBe(201);
+    expect(repeatedKey.body['replayed']).toBe(false);
+    expect(repeatedKey.body['eventId']).not.toBe(first.body['eventId']);
     await stack.restartApi();
     const timeline = await stack.get(`/v1/runs/${work.runId}/events`, stack.ada(randomUUID()));
     expect(timeline.status, JSON.stringify(timeline.body)).toBe(200);
@@ -102,7 +135,45 @@ describe('bounded runtime audit events', () => {
     expect(stale.status).toBe(409);
     const forged = await stack.post(path, body, stack.workerAttempt(other.token, randomUUID()));
     expect(forged.status).toBe(401);
-    const crossTenant = await stack.post(path, body, stack.bev(randomUUID()));
+    const wrongScope = await stack.post(path, body, stack.bev(randomUUID()));
+    expect(wrongScope.status).toBe(401);
+    const deployment = await stack.ownerQuery(
+      'SELECT definition_id,version_id,pool_id FROM core.deployment_pools LIMIT 1',
+    );
+    const installedB = await stack.post(
+      '/v1/admin/installations',
+      {
+        tenantId: stack.ids.tenantB,
+        definitionId: deployment.rows[0]?.['definition_id'],
+        versionId: deployment.rows[0]?.['version_id'],
+        agentPrincipalId: stack.ids.agent,
+      },
+      platformHeaders(`audit-install-b-${randomUUID()}`),
+    );
+    expect(installedB.status, JSON.stringify(installedB.body)).toBe(201);
+    const deployedB = await stack.post(
+      '/v1/admin/deployments',
+      {
+        tenantId: stack.ids.tenantB,
+        installationId: installedB.body['installationId'],
+        poolId: deployment.rows[0]?.['pool_id'],
+      },
+      platformHeaders(`audit-deploy-b-${randomUUID()}`),
+    );
+    expect(deployedB.status, JSON.stringify(deployedB.body)).toBe(201);
+    const tenantBStack = {
+      ...stack,
+      ada: stack.bev,
+      ids: { ...stack.ids, installationA: String(installedB.body['installationId']) },
+    };
+    const admittedB = await processingFixture(tenantBStack).admit(`audit-b-${randomUUID()}`);
+    const claimedB = await claimDispatch(stack, String(admittedB.item['dispatchId']), randomUUID());
+    expect(claimedB.status, JSON.stringify(claimedB.body)).toBe(201);
+    const crossTenant = await stack.post(
+      path,
+      body,
+      stack.workerAttempt(String(claimedB.body['token']), randomUUID()),
+    );
     expect(crossTenant.status).toBe(401);
     const unrelated = await finalizeArtifactViaApi(stack, 'unrelated-audit', randomUUID());
     const alien = await stack.post(

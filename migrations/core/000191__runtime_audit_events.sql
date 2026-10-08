@@ -31,7 +31,8 @@ DECLARE
   v_event uuid:=gen_random_uuid(); v_result jsonb; v_body jsonb; v_payload jsonb;
   v_commitment bytea; v_details jsonb; v_ref jsonb; v_links jsonb; v_streams jsonb;
   v_audit uuid; v_field text; v_value jsonb; v_text text;
-  v_generation integer; v_event_key text; v_kind text; v_phase text;
+  v_generation integer; v_event_key text; v_ledger_identity text;
+  v_kind text; v_phase text;
 BEGIN
   PERFORM core.require_scope('worker');
   IF p IS NULL OR jsonb_typeof(p)<>'object'
@@ -132,7 +133,7 @@ BEGIN
 
   v_result:=core.claim_idempotency(NULL,core.current_principal_id(),
     'runtime.audit.record',p_key,p_hash);
-  IF v_result IS NOT NULL THEN RETURN v_result; END IF;
+  IF v_result IS NOT NULL THEN RETURN v_result || jsonb_build_object('replayed',true); END IF;
   v_body:=p-'idempotencyKey'-'attemptToken';
   v_commitment:=sha256(convert_to(core.rfc8785_jsonb(v_body),'UTF8'));
   PERFORM pg_advisory_xact_lock(hashtextextended(
@@ -181,9 +182,10 @@ BEGIN
   ELSE PERFORM core.fail_closed('validation_failed','runtime audit parent shape'); END IF;
   v_streams:=v_streams||jsonb_build_array(jsonb_build_object('streamId',v_exec.execution_id,
     'streamKey','execution:'||v_exec.execution_id::text));
+  v_ledger_identity:='runtime-audit:'||v_exec.execution_id::text||':'||v_event_key;
   PERFORM core.append_event_attributed(v_exec.tenant_id,v_event,'runtime.audit',1,
-    v_payload,v_links,v_streams,'internal',1,1,1,v_ref,v_event_key,
-    'runtime-audit:'||v_exec.execution_id::text,NULL,NULL);
+    v_payload,v_links,v_streams,'internal',1,1,1,v_ref,v_ledger_identity,
+    v_ledger_identity,NULL,NULL);
   INSERT INTO core.runtime_audit_receipts VALUES(
     v_exec.tenant_id,v_exec.execution_id,v_event_key,v_event,v_commitment);
   v_result:=jsonb_build_object('eventId',v_event,'executionId',v_exec.execution_id,
