@@ -62,6 +62,7 @@ describe('bounded coordinator scheduler', () => {
       },
       actionQueue: {
         capability: 'coordinator-action-queue',
+        heartbeat: async () => undefined,
         claim: async () => undefined,
         settle: async () => undefined,
       },
@@ -163,6 +164,7 @@ describe('bounded coordinator scheduler', () => {
       commands,
       actionQueue: {
         capability: 'coordinator-action-queue',
+        heartbeat: async () => undefined,
         claim: async () => {
           if (fetched) return undefined;
           fetched = true;
@@ -227,6 +229,7 @@ describe('bounded coordinator scheduler', () => {
       maintenance,
       actionQueue: {
         capability: 'coordinator-action-queue',
+        heartbeat: async () => undefined,
         claim: async () => undefined,
         settle: async () => undefined,
       },

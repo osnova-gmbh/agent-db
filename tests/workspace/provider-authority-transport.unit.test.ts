@@ -103,6 +103,7 @@ describe('provider authority claim scheduling', () => {
       let claims = 0;
       const queue: CoordinatorActionQueuePort = {
         capability: 'coordinator-action-queue',
+        heartbeat: async () => undefined,
         claim: async (kind) => {
           expect(kind).toBe(reconcile ? 'reconcile' : 'dispatch');
           events.push('claim');

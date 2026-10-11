@@ -6,6 +6,7 @@ import type {
 import type { ProviderDispatchRequest } from './provider.js';
 import type { ProviderRegistry } from './provider-registry.js';
 import { COORDINATOR_METRICS, recordCoordinatorMetric } from './telemetry.js';
+import { withActionHeartbeat } from './action-heartbeat.js';
 
 function requestFrom(row: CoordinatorActionClaim): ProviderDispatchRequest {
   return {
@@ -40,22 +41,22 @@ export async function dispatchPendingActions(
       });
       lifecycle = 'failed';
     } else {
-      try {
-        const result = await adapter.dispatch(request);
-        lifecycle = result.status === 'timeout' ? 'unknown' : result.status;
-        if (lifecycle === 'unknown') {
+      lifecycle = await withActionHeartbeat(queue, row, async () => {
+        try {
+          const result = await adapter.dispatch(request);
+          if (result.status !== 'timeout') return result.status;
           recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
             provider: request.provider,
             reason: 'timeout',
           });
+        } catch {
+          recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
+            provider: request.provider,
+            reason: 'error',
+          });
         }
-      } catch {
-        lifecycle = 'unknown';
-        recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.unknownAction, {
-          provider: request.provider,
-          reason: 'error',
-        });
-      }
+        return 'unknown';
+      });
     }
     await queue.settle(row, 'dispatch', lifecycle);
   }
@@ -79,11 +80,13 @@ export async function reconcilePendingActions(
     if (!adapter) {
       outcome = 'unknown';
     } else {
-      try {
-        outcome = await adapter.lookupStatus(request);
-      } catch {
-        outcome = 'unknown';
-      }
+      outcome = await withActionHeartbeat(queue, row, async () => {
+        try {
+          return await adapter.lookupStatus(request);
+        } catch {
+          return 'unknown';
+        }
+      });
     }
     await queue.settle(row, 'reconcile', outcome);
     recordCoordinatorMetric(telemetry, COORDINATOR_METRICS.actionReconciliation, {
