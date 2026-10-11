@@ -5,7 +5,7 @@ import type {
   CoordinatorTimerQueuePort,
   QueueSqlExecutor,
 } from '@agentdb/application';
-import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
+import { assumeQueueRole, bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 import { assertOriginalDeadline, lockedQueueDeadline } from './queue-delivery/transaction.js';
 import { CommandError, queryOne } from './sql.js';
 
@@ -38,7 +38,7 @@ export function createCoordinatorTimerQueue(
           'agentdb.queue_transaction_nonce',
           randomUUID(),
         ]);
-        await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+        await assumeQueueRole(client, 'agentdb_queue_coordinator');
         await client.query('SELECT core.queue_require_recovery_active()');
         const db = sqlExecutor(client);
         await queue.ensureQueue(TIMER_QUEUE);
