@@ -160,6 +160,7 @@ export interface CoordinatorActionClaim {
 export interface CoordinatorActionQueuePort {
   readonly capability: 'coordinator-action-queue';
   claim(kind: 'dispatch' | 'reconcile'): Promise<CoordinatorActionClaim | undefined>;
+  heartbeat(claim: CoordinatorActionClaim): Promise<void>;
   settle(
     claim: CoordinatorActionClaim,
     kind: 'dispatch' | 'reconcile',

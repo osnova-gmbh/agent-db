@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { createCoordinatorActionQueue } from '../../packages/database/src/action-queue.ts';
+import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
-import { dispatchPendingActions } from '../../services/coordinator/src/actions.ts';
+import {
+  dispatchPendingActions,
+  reconcilePendingActions,
+} from '../../services/coordinator/src/actions.ts';
 import {
   sha256Hex,
   startActionArtifactStack,
@@ -132,4 +138,150 @@ describe('external actions and coordinator safety', () => {
       ).body['lifecycle'],
     ).toBe('succeeded');
   }, 120_000);
+
+  async function prepareHeartbeatAction(key: string) {
+    const prepared = await stack.post(
+      '/v1/actions',
+      {
+        provider: 'test',
+        credentialAccount: 'acct-1',
+        operation: 'succeed',
+        idempotencyKey: key,
+        inputSha256: sha256Hex(key),
+      },
+      stack.ada(key),
+    );
+    expect(prepared.status).toBe(201);
+    return String(prepared.body['actionId']);
+  }
+
+  it.each(['dispatch', 'reconcile'] as const)(
+    'keeps a real %s delivery valid through a provider call exceeding 60 seconds',
+    async (kind) => {
+      const actionId = await prepareHeartbeatAction(`gate-f-heartbeat-${kind}`);
+      if (!stack.actionQueue) throw new Error('action queue missing');
+      if (kind === 'reconcile') {
+        const dispatch = await stack.actionQueue.claim('dispatch');
+        if (!dispatch) throw new Error('dispatch claim missing');
+        await stack.actionQueue.settle(dispatch, 'dispatch', 'unknown');
+      }
+      let calls = 0;
+      async function slowProvider() {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 65_000));
+      }
+      const providers = createProviderRegistry({
+        test: {
+          dispatch: async () => {
+            await slowProvider();
+            return { status: 'succeeded' };
+          },
+          lookupStatus: async () => {
+            await slowProvider();
+            return 'applied';
+          },
+        },
+      });
+      const run = kind === 'dispatch' ? dispatchPendingActions : reconcilePendingActions;
+      await expect(run(stack.actionQueue, providers)).resolves.toBe(1);
+      expect(calls).toBe(1);
+      const job = await stack.queueFixtureQuery(
+        `SELECT state, heartbeat_on > started_on + interval '50 seconds' AS renewed
+         FROM pgboss.job WHERE data->>'actionId'=$1 AND data->>'kind'=$2`,
+        [actionId, kind],
+      );
+      expect(job.rows).toEqual([{ state: 'completed', renewed: true }]);
+      const got = await stack.get(`/v1/actions/${actionId}`, stack.ada(`heartbeat-${kind}-get`));
+      expect(got.body['lifecycle']).toBe('succeeded');
+    },
+    120_000,
+  );
+
+  it('rejects a heartbeat for the wrong queue, job or retry generation', async () => {
+    await prepareHeartbeatAction('gate-f-heartbeat-fence');
+    if (!stack.actionQueue) throw new Error('action queue missing');
+    const claim = await stack.actionQueue.claim('dispatch');
+    if (!claim) throw new Error('dispatch claim missing');
+    const before = await stack.queueFixtureQuery(
+      'SELECT heartbeat_on FROM pgboss.job WHERE id=$1',
+      [claim.jobId],
+    );
+    for (const mismatch of [
+      { queueName: 'agentdb.action.reconcile' },
+      { jobId: '00000000-0000-4000-8000-000000000099' },
+      { deliveryGeneration: claim.deliveryGeneration + 1 },
+    ]) {
+      await expect(stack.actionQueue.heartbeat({ ...claim, ...mismatch })).rejects.toMatchObject({
+        code: 'stale_attempt',
+      });
+    }
+    const after = await stack.queueFixtureQuery('SELECT heartbeat_on FROM pgboss.job WHERE id=$1', [
+      claim.jobId,
+    ]);
+    expect(after.rows).toEqual(before.rows);
+    await stack.actionQueue.heartbeat(claim);
+    await stack.actionQueue.settle(claim, 'dispatch', 'succeeded');
+    await expect(stack.actionQueue.heartbeat(claim)).rejects.toMatchObject({
+      code: 'stale_attempt',
+    });
+  });
+
+  it('rolls back a touch when the original deadline passes inside its transaction', async () => {
+    await prepareHeartbeatAction('gate-f-heartbeat-crossed');
+    if (!stack.actionQueue) throw new Error('action queue missing');
+    const claim = await stack.actionQueue.claim('dispatch');
+    if (!claim) throw new Error('dispatch claim missing');
+    const pool = new pg.Pool({ ...stack.apiConnection, user: 'agentdb_coordinator' });
+    const adapters = createPgBossAdapters({
+      host: String(stack.apiConnection.host),
+      port: Number(stack.apiConnection.port),
+      database: String(stack.apiConnection.database),
+      password: String(stack.apiConnection.password),
+      user: 'agentdb_queue_coordinator',
+    });
+    try {
+      const transactionalQueue = adapters.createTransactionalApiQueue();
+      const queue = createCoordinatorActionQueue(pool, {
+        ...transactionalQueue,
+        async touch(name, id, db) {
+          const touched = await transactionalQueue.touch(name, id, db);
+          await db.executeSql('SELECT pg_sleep(2)');
+          return touched;
+        },
+      });
+      const before = await stack.queueFixtureQuery(
+        `UPDATE pgboss.job SET heartbeat_seconds=1,heartbeat_on=clock_timestamp()
+         WHERE id=$1 RETURNING heartbeat_on`,
+        [claim.jobId],
+      );
+      await expect(queue.heartbeat(claim)).rejects.toMatchObject({ code: 'stale_attempt' });
+      const after = await stack.queueFixtureQuery(
+        'SELECT heartbeat_on FROM pgboss.job WHERE id=$1',
+        [claim.jobId],
+      );
+      expect(after.rows).toEqual(before.rows);
+    } finally {
+      await adapters.stop();
+      await pool.end();
+    }
+  });
+
+  it('never revives a delivery after its original heartbeat deadline', async () => {
+    await prepareHeartbeatAction('gate-f-heartbeat-expired');
+    if (!stack.actionQueue) throw new Error('action queue missing');
+    const claim = await stack.actionQueue.claim('dispatch');
+    if (!claim) throw new Error('dispatch claim missing');
+    const before = await stack.queueFixtureQuery(
+      `UPDATE pgboss.job SET heartbeat_on=clock_timestamp()-interval '61 seconds'
+       WHERE id=$1 RETURNING heartbeat_on`,
+      [claim.jobId],
+    );
+    await expect(stack.actionQueue.heartbeat(claim)).rejects.toMatchObject({
+      code: 'stale_attempt',
+    });
+    const after = await stack.queueFixtureQuery('SELECT heartbeat_on FROM pgboss.job WHERE id=$1', [
+      claim.jobId,
+    ]);
+    expect(after.rows).toEqual(before.rows);
+  });
 });

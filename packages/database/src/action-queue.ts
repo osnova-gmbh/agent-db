@@ -7,6 +7,7 @@ import type {
   QueueSqlExecutor,
 } from '@agentdb/application';
 import { assumeQueueRole, bindNewQueueDispatches } from './queue-delivery/bind-new.js';
+import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
 import { CommandError, queryOne } from './sql.js';
 
 type ActionKind = 'dispatch' | 'reconcile';
@@ -119,6 +120,28 @@ export function createCoordinatorActionQueue(
             : await queue.complete(queueName, fetched.id, db);
         if (affected !== 1) throw new CommandError('stale_attempt', 'action queue claim');
         return undefined;
+      });
+    },
+    async heartbeat(claim) {
+      await inQueueTransaction(pool, async (client) => {
+        const row = await queryOne<{ target: QueueDeadline }>(
+          client,
+          'SELECT core.queue_action_delivery_target($1::uuid) AS target',
+          [claim.attemptId],
+        );
+        const delivery = row?.target;
+        if (
+          !delivery ||
+          delivery['queueName'] !== claim.queueName ||
+          delivery['jobId'] !== claim.jobId ||
+          delivery['retryCount'] !== claim.deliveryGeneration
+        ) {
+          throw new CommandError('stale_attempt', 'action queue heartbeat');
+        }
+        const affected = await queue.touch(claim.queueName, claim.jobId, sqlExecutor(client));
+        if (affected !== 1) throw new CommandError('stale_attempt', 'action queue heartbeat');
+        // Touch must not revive a delivery that expired while this transaction ran.
+        await assertOriginalDeadline(client, delivery);
       });
     },
     async settle(claim, kind, result) {
