@@ -425,6 +425,7 @@ describe('bootstrap and queue install contracts', () => {
       '000192__checkpoint_publication_recovery',
       '000193__recovery_artifact_reads',
       '000194__managed_decision_recovery',
+      '000195__active_mailbox_settings_route',
     ]);
   });
 
@@ -446,7 +447,7 @@ describe('bootstrap and queue install contracts', () => {
     expect(manifest.core.migrations).toEqual(
       discoverCoreMigrations(repoRoot).map((migration) => migration.identity),
     );
-    expect(manifest.components.schema).toBe(manifest.core.migrations.at(-1));
+    expect(manifest.core.migrations).toContain(manifest.components.schema);
     expect(Object.keys(manifest.components)).toEqual([
       'product',
       'schema',

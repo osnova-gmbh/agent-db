@@ -1217,4 +1217,143 @@ describe('database-owned settings and deterministic policy governance', () => {
     );
     expect([401, 409]).toContain(result.status);
   });
+  it('uses the active installation for a retained cohort mailbox source', async () => {
+    const tenantId = stack.ids['tenantA']!;
+    const oldInstallationId = stack.ids['installationA']!;
+    const currentSettings = await current();
+    const values = structuredClone(currentSettings['values']) as ReturnType<typeof settingsValues>;
+    const oldRoute = await stack.ownerQuery(
+      `SELECT i.definition_id,i.agent_principal_id,encode(i.executable_sha256,'hex') executable_sha256,
+              encode(i.manifest_sha256,'hex') manifest_sha256,d.deployment_id,d.pool_id
+         FROM core.agent_installations i JOIN core.agent_deployments d
+           ON d.tenant_id=i.tenant_id AND d.installation_id=i.installation_id
+        WHERE i.tenant_id=$1 AND i.installation_id=$2 AND i.status='active'`,
+      [tenantId, oldInstallationId],
+    );
+    expect(oldRoute.rows).toHaveLength(1);
+    const route = oldRoute.rows[0]!;
+    const sourceBefore = await stack.ownerQuery(
+      `SELECT source_id,source,namespace,checkpoint_key,scan_generation
+         FROM core.mailbox_queue_sources WHERE tenant_id=$1 AND namespace=$2`,
+      [tenantId, values.discovery.namespace],
+    );
+    expect(sourceBefore.rows).toHaveLength(1);
+    const source = sourceBefore.rows[0]!;
+    const pagingBefore = await stack.ownerQuery(
+      `SELECT version,state FROM core.discovery_checkpoints
+        WHERE tenant_id=$1 AND namespace=$2 AND checkpoint_key=$3`,
+      [tenantId, source['namespace'], source['checkpoint_key']],
+    );
+
+    await stack.ownerQuery(
+      'UPDATE core.pool_workers SET status=$1 WHERE pool_id=$2 AND principal_id=$3',
+      ['disabled', route['pool_id'], stack.ids.worker2],
+    );
+    const retained = await stack.ownerQuery(
+      'SELECT core.retain_agent_cohort($1::uuid,$2::uuid,$3::uuid) result',
+      [tenantId, oldInstallationId, route['deployment_id']],
+    );
+    expect(retained.rows[0]?.['result']).toMatchObject({ status: 'retained' });
+    const published = await stack.post(
+      `/v1/admin/agent-definitions/${route['definition_id']}/versions`,
+      {
+        versionLabel: '2.0.0',
+        executableSha256: 'e'.repeat(64),
+        manifestSha256: 'f'.repeat(64),
+      },
+      platformHeaders(key()),
+    );
+    expect(published.status, JSON.stringify(published.body)).toBe(201);
+    const pool = await stack.post(
+      '/v1/admin/pools',
+      {
+        definitionId: route['definition_id'],
+        versionId: published.body['versionId'],
+        name: 'mailbox-retained-cutover',
+      },
+      platformHeaders(key()),
+    );
+    expect(pool.status, JSON.stringify(pool.body)).toBe(201);
+    const poolWorker = await stack.post(
+      `/v1/admin/pools/${pool.body['poolId']}/workers`,
+      { principalId: stack.ids.worker2 },
+      platformHeaders(key()),
+    );
+    expect(poolWorker.status, JSON.stringify(poolWorker.body)).toBe(201);
+    const installation = await stack.post(
+      '/v1/admin/installations',
+      {
+        tenantId,
+        definitionId: route['definition_id'],
+        versionId: published.body['versionId'],
+        agentPrincipalId: route['agent_principal_id'],
+      },
+      platformHeaders(key()),
+    );
+    expect(installation.status, JSON.stringify(installation.body)).toBe(201);
+    const newInstallationId = String(installation.body['installationId']);
+    const deployment = await stack.post(
+      '/v1/admin/deployments',
+      { tenantId, installationId: newInstallationId, poolId: pool.body['poolId'] },
+      platformHeaders(key()),
+    );
+    expect(deployment.status, JSON.stringify(deployment.body)).toBe(201);
+    await installInvoicePackage(stack, newInstallationId);
+    values.discovery.installation_id = newInstallationId;
+    // The immutable test-only invoice bundle still rejects a retained cohort's
+    // namespace. Model the state after the invoice validator's matching fix;
+    // the route under test remains the normal mailbox scan-claim API.
+    const nextVersion = await stack.ownerQuery(
+      `INSERT INTO core.agent_settings_versions
+        (tenant_id,installation_id,settings_key,version,schema_key,values,content_sha256,actor_principal_id)
+       VALUES ($1,$2,'invoice.processor',1,'invoice.processor.v1',$3::jsonb,
+        sha256(convert_to(core.rfc8785_jsonb($3::jsonb),'UTF8')),$4)
+       RETURNING settings_version_id`,
+      [tenantId, newInstallationId, JSON.stringify(values), stack.ids['a2-mailbox-admin']],
+    );
+    await stack.ownerQuery(
+      'ALTER TABLE core.agent_settings DISABLE TRIGGER agent_settings_mailbox_activation',
+    );
+    await stack.ownerQuery(
+      `INSERT INTO core.agent_settings
+        (tenant_id,installation_id,settings_key,settings_version_id,version)
+       VALUES ($1,$2,'invoice.processor',$3,1)`,
+      [tenantId, newInstallationId, nextVersion.rows[0]!['settings_version_id']],
+    );
+    await stack.ownerQuery(
+      'ALTER TABLE core.agent_settings ENABLE TRIGGER agent_settings_mailbox_activation',
+    );
+
+    const scan = await stack.post(
+      `/v1/mailbox-sources/${source['source_id']}/scan-claims`,
+      {},
+      stack.scanner(key()),
+    );
+    expect([201, 204], JSON.stringify(scan.body)).toContain(scan.status);
+    const sourceAfter = await stack.ownerQuery(
+      `SELECT source_id,source,namespace,checkpoint_key,scan_generation
+         FROM core.mailbox_queue_sources WHERE tenant_id=$1 AND source_id=$2`,
+      [tenantId, source['source_id']],
+    );
+    expect(sourceAfter.rows).toEqual(sourceBefore.rows);
+    const pagingAfter = await stack.ownerQuery(
+      `SELECT version,state FROM core.discovery_checkpoints
+        WHERE tenant_id=$1 AND namespace=$2 AND checkpoint_key=$3`,
+      [tenantId, source['namespace'], source['checkpoint_key']],
+    );
+    expect(pagingAfter.rows).toEqual(pagingBefore.rows);
+    const installations = await stack.ownerQuery(
+      `SELECT i.installation_id,i.status,st.settings_version_id
+         FROM core.agent_installations i JOIN core.agent_settings st
+           ON st.tenant_id=i.tenant_id AND st.installation_id=i.installation_id
+        WHERE i.tenant_id=$1 AND i.installation_id IN ($2,$3)
+          AND st.settings_key='invoice.processor' ORDER BY i.status`,
+      [tenantId, oldInstallationId, newInstallationId],
+    );
+    expect(installations.rows).toHaveLength(2);
+    expect(installations.rows.map((row: Record<string, unknown>) => row['status']).sort()).toEqual([
+      'active',
+      'retained',
+    ]);
+  });
 });

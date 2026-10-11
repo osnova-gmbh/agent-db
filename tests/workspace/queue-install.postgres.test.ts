@@ -251,6 +251,7 @@ describe('production queue install and catalog audit', () => {
         '000192__checkpoint_publication_recovery',
         '000193__recovery_artifact_reads',
         '000194__managed_decision_recovery',
+        '000195__active_mailbox_settings_route',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

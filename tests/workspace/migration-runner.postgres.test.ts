@@ -277,6 +277,7 @@ describe('core migration runner', () => {
         '000192__checkpoint_publication_recovery',
         '000193__recovery_artifact_reads',
         '000194__managed_decision_recovery',
+        '000195__active_mailbox_settings_route',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,

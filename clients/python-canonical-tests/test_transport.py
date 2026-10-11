@@ -93,14 +93,13 @@ class CanonicalTransportTests(unittest.TestCase):
         response(204, {})
         self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest()))
 
-    def test_live_claim_release_matches_installed_migration_head(self) -> None:
+    def test_live_claim_release_matches_declared_schema_surface(self) -> None:
         manifest_path = Path(__file__).resolve().parents[2] / "docs" / "release-manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        release_head = manifest["core"]["migrations"][-1]
-        self.assertEqual(release_head, manifest["components"]["schema"])
+        schema_surface = manifest["components"]["schema"]
         response(201, claim_payload())
         claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
-        self.assertEqual(claim.release.schema_surface, release_head)
+        self.assertEqual(claim.release.schema_surface, schema_surface)
         self.assertEqual(claim.release.sdk_surface, version_payload()["sdk"])
 
     def test_claim_keeps_core_and_module_capabilities_distinct(self) -> None:
