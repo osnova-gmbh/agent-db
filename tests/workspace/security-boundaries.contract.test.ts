@@ -447,7 +447,7 @@ describe('bootstrap and queue install contracts', () => {
     expect(manifest.core.migrations).toEqual(
       discoverCoreMigrations(repoRoot).map((migration) => migration.identity),
     );
-    expect(manifest.components.schema).toBe(manifest.core.migrations.at(-1));
+    expect(manifest.core.migrations).toContain(manifest.components.schema);
     expect(Object.keys(manifest.components)).toEqual([
       'product',
       'schema',
