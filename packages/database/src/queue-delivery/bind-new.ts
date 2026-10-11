@@ -5,6 +5,13 @@ import { field, integer } from './transaction.js';
 
 export type QueueRuntimeRole = 'agentdb_queue_api' | 'agentdb_queue_coordinator';
 
+/** Core-pool transactions retain their core-first search path after SET ROLE. */
+export async function assumeQueueRole(client: PoolClient, role: QueueRuntimeRole): Promise<void> {
+  await client.query(`SET LOCAL ROLE ${role}`);
+  // pg-boss emits unqualified now(). A queue role cannot execute core.now().
+  await client.query('SET LOCAL search_path = pg_catalog, pgboss');
+}
+
 interface NewDispatch extends Record<string, unknown> {
   dispatchId: string;
   queueName: string;
@@ -42,7 +49,7 @@ export async function bindNewQueueDispatches(
   queue: ApiTransactionalQueuePort,
   role: QueueRuntimeRole,
 ): Promise<number> {
-  await client.query(`SET LOCAL ROLE ${role}`);
+  await assumeQueueRole(client, role);
   const db: QueueSqlExecutor = {
     executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
   };

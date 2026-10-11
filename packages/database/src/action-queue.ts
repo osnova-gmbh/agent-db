@@ -6,7 +6,7 @@ import type {
   CoordinatorActionQueuePort,
   QueueSqlExecutor,
 } from '@agentdb/application';
-import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
+import { assumeQueueRole, bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 import { CommandError, queryOne } from './sql.js';
 
 type ActionKind = 'dispatch' | 'reconcile';
@@ -40,7 +40,7 @@ async function inQueueTransaction<T>(
       'agentdb.queue_transaction_nonce',
       randomUUID(),
     ]);
-    await client.query('SET LOCAL ROLE agentdb_queue_coordinator');
+    await assumeQueueRole(client, 'agentdb_queue_coordinator');
     await client.query('SELECT core.queue_require_recovery_active()');
     const result = await work(client);
     await client.query('COMMIT');
