@@ -21571,13 +21571,14 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "dispatchId": {
+          "poolId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
           }
-        }
+        },
+        "description": "Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured."
       },
       "CompensateActionRequest": {
         "type": "object",

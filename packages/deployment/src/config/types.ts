@@ -57,6 +57,7 @@ export interface OidcPolicyConfig {
 
 export interface WorkerAuthConfig {
   readonly credential: SecretReference;
+  readonly legacyDefaultPoolId?: string;
 }
 
 export interface ProviderCallbackAuthConfig {

@@ -110,7 +110,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'queue_admission_target(uuid)',
     'queue_require_recovery_active()',
     'queue_bind_job(uuid, uuid)',
-    'worker_queue_names()',
+    'worker_queue_names(uuid)',
     'queue_claim_delivery(uuid, uuid, integer, text, bytea)',
     'queue_replay_claim(text, bytea)',
     'queue_delivery_target(uuid, uuid, text)',

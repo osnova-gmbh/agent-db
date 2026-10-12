@@ -278,6 +278,8 @@ describe('core migration runner', () => {
         '000193__recovery_artifact_reads',
         '000194__managed_decision_recovery',
         '000195__active_mailbox_settings_route',
+        '000196__publication_artifact_reuse',
+        '000197__worker_pool_claim_scope',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -296,7 +298,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=020bdb5e722dc4483943ce99bd412206fe9428985cc8982b203820447e10fdc1',
+        'openapi=a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000194__managed_decision_recovery',

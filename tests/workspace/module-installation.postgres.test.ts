@@ -1731,7 +1731,11 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${raceCreateV2}(jsonb,jsonb) FROM PUBLIC
         return (await claimAndParse(stack, dispatchId, randomUUID())).resource;
       await stack.admitFixtureDispatch(dispatchId);
       const response = await stack.withOnlyFixtureDispatch(dispatchId, () =>
-        stack.post('/v1/worker/claims', {}, stack.worker(workerName, randomUUID())),
+        stack.post(
+          '/v1/worker/claims',
+          { poolId: pool.body['poolId'] },
+          stack.worker(workerName, randomUUID()),
+        ),
       );
       expect(response.status, JSON.stringify(response.body)).toBe(201);
       return parseClaimResource(response.body);

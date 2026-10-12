@@ -25,11 +25,11 @@ from typing_extensions import Self
 
 class ClaimWorkRequest(BaseModel):
     """
-    ClaimWorkRequest
+    Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured.
     """ # noqa: E501
-    dispatch_id: Optional[UUID] = Field(default=None, alias="dispatchId")
+    pool_id: Optional[UUID] = Field(default=None, alias="poolId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["dispatchId"]
+    __properties: ClassVar[List[str]] = ["poolId"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -92,7 +92,7 @@ class ClaimWorkRequest(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "dispatchId": obj.get("dispatchId")
+            "poolId": obj.get("poolId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

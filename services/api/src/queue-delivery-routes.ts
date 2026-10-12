@@ -65,10 +65,8 @@ export async function dispatchQueueDeliveryHttp(
     };
   }
   if (claim) {
-    if (parseClaimWorkRequest(body).dispatchId) {
-      throw new HttpCommandError('validation_failed', 'worker cannot select a dispatch');
-    }
-    const result = await port.claim(identity, idempotencyKey);
+    const { poolId } = parseClaimWorkRequest(body);
+    const result = await port.claim(identity, poolId, idempotencyKey);
     return { status: result === undefined ? 204 : 201, body: result ?? null };
   }
   if (cancellation) {

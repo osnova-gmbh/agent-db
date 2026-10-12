@@ -75,6 +75,7 @@ export async function startQueryWaitStack(options: {
   queueBacked?: boolean;
   isolatedDatabase?: string;
   historicalMigrationCeiling?: 167;
+  legacyDefaultPoolId?: () => string | undefined;
 }): Promise<{
   ids: Record<string, string>;
   apiConnection: pg.ClientConfig;
@@ -252,6 +253,7 @@ export async function startQueryWaitStack(options: {
         ? undefined
         : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
     const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
+    const ids: Record<string, string> = {};
     const server = createAdminHttpServer({
       unitOfWork: createApiRequestUnitOfWork(
         pool,
@@ -259,7 +261,11 @@ export async function startQueryWaitStack(options: {
       ),
       ...(queueBacked
         ? {
-            queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
+            queueDelivery: createApiQueueDelivery(
+              queuePool,
+              transactionalQueue,
+              options.legacyDefaultPoolId,
+            ),
             actionReview: createApiActionReview(queuePool, transactionalQueue),
             mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
           }
@@ -388,9 +394,22 @@ export async function startQueryWaitStack(options: {
       await applyStartupRecoveryMode(pool, 'freeze');
     }
     await listenApi();
-    const ids: Record<string, string> = {};
+    // Existing fixture callers model a worker pinned to the seeded pool.
+    // The explicit negative tests use httpJson directly to send an empty body.
     const post = (path: string, body: unknown, headers: Record<string, string>) =>
-      httpJson(base, 'POST', path, body, headers);
+      httpJson(
+        base,
+        'POST',
+        path,
+        path === '/v1/worker/claims' &&
+          body !== null &&
+          typeof body === 'object' &&
+          !Array.isArray(body) &&
+          Object.keys(body).length === 0
+          ? { poolId: ids.pool }
+          : body,
+        headers,
+      );
     const get = (path: string, headers: Record<string, string>) =>
       httpJson(base, 'GET', path, {}, headers);
     const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>

@@ -16,6 +16,7 @@ export async function startWorkLineageStack(options: {
   project: string;
   port: number;
   adminPort: number;
+  legacyDefaultPoolId?: () => string | undefined;
 }): Promise<WorkLineageStack> {
   const stack = await startActionArtifactStack(options);
   try {
@@ -78,14 +79,20 @@ export async function acceptRunQueryRaw(
 
 export async function claimDispatch(stack: WorkLineageStack, dispatchId: string, key: string) {
   const bound = await stack.ownerQuery(
-    `SELECT pgboss_job_id FROM core.queue_dispatches WHERE dispatch_id = $1::uuid`,
+    `SELECT d.pgboss_job_id, COALESCE(r.pool_id,w.pool_id) AS pool_id
+       FROM core.queue_dispatches d
+       JOIN core.work_items w ON w.tenant_id=d.tenant_id AND w.work_item_id=d.work_item_id
+       LEFT JOIN core.runs r ON r.tenant_id=w.tenant_id AND r.run_id=w.run_id
+      WHERE d.dispatch_id = $1::uuid`,
     [dispatchId],
   );
   if (!bound.rows[0]?.['pgboss_job_id']) {
     await stack.admitFixtureDispatch(dispatchId);
   }
+  const poolId = bound.rows[0]?.['pool_id'];
+  if (typeof poolId !== 'string') throw new Error(`missing route pool for ${dispatchId}`);
   const claim = await stack.withOnlyFixtureDispatch(dispatchId, () =>
-    stack.post('/v1/worker/claims', {}, stack.worker('worker-1', key)),
+    stack.post('/v1/worker/claims', { poolId }, stack.worker('worker-1', key)),
   );
   if (claim.status === 201 && claim.body['dispatchId'] !== dispatchId) {
     throw new Error(`claimed a different dispatch than ${dispatchId}`);

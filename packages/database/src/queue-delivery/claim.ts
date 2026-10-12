@@ -20,14 +20,21 @@ export async function claimQueueWork(
   pool: Pool,
   queue: ApiTransactionalQueuePort,
   identity: RequestIdentity,
+  poolId: string | undefined,
   idempotencyKey: string,
 ): Promise<unknown | undefined> {
-  if (identity.scope !== 'worker' || !idempotencyKey) {
+  if (identity.scope !== 'worker' || !poolId || !UUID.test(poolId) || !idempotencyKey) {
     throw new CommandError('permission_denied', 'worker claim');
   }
   return withQueueTransaction(pool, identity, async ({ client, db }) => {
-    const key = claimKey(idempotencyKey);
-    const hash = createHash('sha256').update('queue-claim-v1').digest();
+    // Membership is checked before replay and before touching a delivery.
+    const row = await queryOne<{ names: string[] }>(
+      client,
+      'SELECT core.worker_queue_names($1::uuid) AS names',
+      [poolId],
+    );
+    const key = claimKey(`${poolId}:${idempotencyKey}`);
+    const hash = createHash('sha256').update(`queue-claim-v2:${poolId}`).digest();
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
       `${identity.principalId}:${key}`,
     ]);
@@ -37,10 +44,6 @@ export async function claimQueueWork(
       [key, hash],
     );
     if (replay?.claim) return replay.claim;
-    const row = await queryOne<{ names: string[] }>(
-      client,
-      'SELECT core.worker_queue_names() AS names',
-    );
     for (const queueName of row?.names ?? []) {
       await queue.ensureQueue(queueName);
       const job = await queue.fetch(queueName, db);

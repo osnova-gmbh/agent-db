@@ -33,7 +33,7 @@ class ModelSpendWireTests(unittest.TestCase):
             "outstanding": "0.375000000000", "available": "0.500000000000",
         }
         response(201, body)
-        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(claim.model_spend.run_id, UUID(ID))
         self.assertEqual(claim.model_spend.settings_sha256, "b" * 64)
         self.assertEqual(claim.model_spend.outstanding, "0.375000000000")

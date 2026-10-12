@@ -55,6 +55,24 @@ describe('deployment configuration loader', () => {
     expect(config.recoveryMode).toBe('active');
   });
 
+  it('accepts only a valid explicit legacy worker pool UUID', () => {
+    const poolId = '9468024c-9f4b-4844-9ad1-e32dffba9fef';
+    const configured = loadDeploymentConfig({
+      env: validEnv({ AGENTDB_LEGACY_WORKER_POOL_ID: poolId }),
+      scope: 'api',
+    });
+    expect(configured.diagnostics).toEqual([]);
+    expect(configured.config.workerAuth.legacyDefaultPoolId).toBe(poolId);
+    const invalid = loadDeploymentConfig({
+      env: validEnv({ AGENTDB_LEGACY_WORKER_POOL_ID: 'not-a-pool' }),
+      scope: 'api',
+    });
+    expect(invalid.diagnostics).toContainEqual(
+      expect.objectContaining({ path: 'workerAuth.legacyDefaultPoolId', code: 'invalid-uuid' }),
+    );
+    expect(invalid.config.workerAuth.legacyDefaultPoolId).toBeUndefined();
+  });
+
   it('validates only the credentials required by the selected command', () => {
     const migratorEnv = validEnv({
       AGENTDB_PASSWORD_agentdb_api: undefined,
