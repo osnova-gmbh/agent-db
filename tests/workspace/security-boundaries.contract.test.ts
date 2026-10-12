@@ -428,6 +428,8 @@ describe('bootstrap and queue install contracts', () => {
       '000195__active_mailbox_settings_route',
       '000196__publication_artifact_reuse',
       '000197__worker_pool_claim_scope',
+      '000198__settled_action_evidence_projection',
+      '000199__settled_dispatch_queue_guard',
     ]);
   });
 

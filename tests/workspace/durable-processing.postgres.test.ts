@@ -1,6 +1,8 @@
 import './existing-postgres.setup.ts';
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
 import {
   startClaimMaterializationStack,
   type ClaimMaterializationStack,
@@ -288,4 +290,93 @@ describe('durable generic content processing', () => {
     );
     expect(queued.rows[0]?.['n']).toBe(0);
   });
+
+  it.each(['completed', 'review_required'])(
+    'accepts duplicate receipts for an imported %s source without queueing settled work',
+    async (state) => {
+      await stack.ownerQuery(
+        "UPDATE core.memberships SET role_name='tenant_admin' WHERE tenant_id=$1::uuid AND principal_id=$2::uuid",
+        [stack.ids.tenantA, stack.ids.ada],
+      );
+      const suffix = randomUUID();
+      const body = await fixture.admission('terminal-duplicate-' + suffix);
+      const evidence = await finalizeArtifactViaApi(stack, 'terminal-proof', 'terminal-' + suffix);
+      const imported = await stack.post(
+        '/v1/processing-items/import',
+        {
+          admission: body,
+          state,
+          reasonCode: 'prior_financial_protection',
+          resultArtifactId: evidence.artifactId,
+          attempts: 0,
+          legacyId: 'prior:' + suffix,
+        },
+        stack.ada('terminal-import-' + suffix),
+      );
+      expect(imported.status, JSON.stringify(imported.body)).toBe(201);
+      const duplicate = await stack.post(
+        '/v1/processing-items/admit',
+        {
+          ...body,
+          intake: { ...body.intake, externalEventId: body.intake.externalEventId + '-duplicate' },
+        },
+        stack.ada('terminal-duplicate-' + suffix),
+      );
+      expect(duplicate.status, JSON.stringify(duplicate.body)).toBe(202);
+      expect(duplicate.body['processingId']).toBe(imported.body['processingId']);
+      expect(duplicate.body['state']).toBe(state);
+      const projection = await stack.ownerQuery(
+        `SELECT d.lifecycle AS dispatch, d.pgboss_job_id, w.lifecycle AS work,
+           w.current_attempt_id, p.state, p.import_commitment,
+           (SELECT count(*)::int FROM core.processing_receipts r
+             WHERE r.tenant_id=p.tenant_id AND r.processing_id=p.processing_id) AS receipts
+         FROM core.processing_items p JOIN core.work_items w USING(tenant_id,work_item_id)
+         JOIN core.queue_dispatches d ON d.tenant_id=p.tenant_id AND d.dispatch_id=p.dispatch_id
+         WHERE p.processing_id=$1::uuid`,
+        [imported.body['processingId']],
+      );
+      expect(projection.rows[0]).toMatchObject({
+        dispatch: 'settled',
+        pgboss_job_id: null,
+        work: 'settled',
+        current_attempt_id: null,
+        state,
+        receipts: 2,
+      });
+      expect(projection.rows[0]?.['import_commitment']).not.toBeNull();
+
+      const direct = new pg.Client(stack.apiConnection);
+      await direct.connect();
+      try {
+        for (const [sql, values] of [
+          ['SELECT core.queue_admission_target($1::uuid)', [imported.body['dispatchId']]],
+          [
+            'SELECT core.queue_bind_job($1::uuid,$2::uuid)',
+            [imported.body['dispatchId'], randomUUID()],
+          ],
+        ] as const) {
+          await direct.query('BEGIN');
+          try {
+            await beginRequest(direct, {
+              scope: 'tenant',
+              tenantId: stack.ids.tenantA,
+              principalId: stack.ids.ada,
+              requestId: randomUUID(),
+              correlationId: randomUUID(),
+            });
+            await direct.query('SET LOCAL ROLE agentdb_queue_api');
+            await expect(direct.query(sql, values)).rejects.toMatchObject({
+              code: 'P0001',
+              message: 'invalid_transition',
+              detail: 'settled dispatch',
+            });
+          } finally {
+            await direct.query('ROLLBACK');
+          }
+        }
+      } finally {
+        await direct.end();
+      }
+    },
+  );
 });

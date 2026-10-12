@@ -46,7 +46,19 @@ export async function admitQueueWorkInTransaction(
   if (!result || typeof result !== 'object') {
     throw new CommandError('validation_failed', 'admission result');
   }
-  const dispatchId = field(result as Record<string, unknown>, 'dispatchId');
+  const resultRecord = result as Record<string, unknown>;
+  // Duplicate receipts may resolve to terminal imported processing whose work
+  // has already settled and never had a broker delivery. Preserve the receipt
+  // without publishing that settled dispatch as fresh runnable work.
+  if (
+    command === 'processing.admit' &&
+    (resultRecord['state'] === 'completed' ||
+      resultRecord['state'] === 'review_required' ||
+      resultRecord['state'] === 'paused')
+  ) {
+    return result;
+  }
+  const dispatchId = field(resultRecord, 'dispatchId');
   const row = await queryOne<{ target: AdmissionTarget }>(
     client,
     'SELECT core.queue_admission_target($1::uuid) AS target',
