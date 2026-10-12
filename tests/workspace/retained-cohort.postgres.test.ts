@@ -402,7 +402,11 @@ describe('retained cohort eligibility (D09 postgres)', () => {
     const v2Dispatch = String(newWork.rows[0]['dispatch_id']);
     await stack.admitFixtureDispatch(v2Dispatch);
     const v2Claim = await stack.withOnlyFixtureDispatch(v2Dispatch, () =>
-      stack.post('/v1/worker/claims', {}, stack.worker('worker-2', 'retained-v2-claim')),
+      stack.post(
+        '/v1/worker/claims',
+        { poolId: pool.body['poolId'] },
+        stack.worker('worker-2', 'retained-v2-claim'),
+      ),
     );
     expect(v2Claim.status, JSON.stringify(v2Claim.body)).toBe(201);
     expect(v2Claim.body['route']).toMatchObject({

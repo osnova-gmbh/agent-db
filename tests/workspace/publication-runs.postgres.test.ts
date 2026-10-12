@@ -483,8 +483,8 @@ describe('publication, query, run, and worker claim', () => {
     const w1 = workerHeaders('agentdb.local', 'worker-1', 'm2-claim-1');
     const w2 = workerHeaders('agentdb.local', 'worker-2', 'm2-claim-2');
     const [c1, c2] = await Promise.all([
-      post('/v1/worker/claims', {}, w1),
-      post('/v1/worker/claims', {}, w2),
+      post('/v1/worker/claims', { poolId: ids.pool }, w1),
+      post('/v1/worker/claims', { poolId: ids.pool }, w2),
     ]);
     const winner = c1.status === 201 ? c1 : c2;
     const loser = c1.status === 201 ? c2 : c1;
@@ -540,7 +540,7 @@ describe('publication, query, run, and worker claim', () => {
     ).toBe(200);
     const replacement = await post(
       '/v1/worker/claims',
-      {},
+      { poolId: ids.pool },
       { ...staleWorker, 'idempotency-key': 'm2-claim-replace' },
     );
     expect(replacement.status).toBe(201);

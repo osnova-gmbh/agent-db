@@ -1068,19 +1068,44 @@ describe('historical invoice package adoption', () => {
       historical.mailboxAdmin(randomUUID()),
     );
     expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
-    // The historical server legitimately publishes schema167 compatibility;
-    // the current release parser requires178, so retain these legacy claim IDs.
-    const historicalClaim = await claimDispatch(
-      historical,
-      String(admitted.body['dispatchId']),
-      randomUUID(),
-    );
-    expect(historicalClaim.status, JSON.stringify(historicalClaim.body)).toBe(201);
+    // Claim through the schema167 command that produced historical attempts.
+    // The current queue API requires a pool argument and worker_queue_names(uuid),
+    // neither of which exists in this deliberately unmigrated database.
+    const claimant = new pg.Client(historicalConfig);
+    await claimant.connect();
+    let historicalClaim: Record<string, unknown>;
+    try {
+      await claimant.query('BEGIN');
+      await claimant.query('SET ROLE agentdb_owner');
+      await claimant.query('SELECT core.begin_request($1,NULL,$2,$3,$4,NULL)', [
+        'worker',
+        historical.ids['worker1'],
+        randomUUID(),
+        randomUUID(),
+      ]);
+      const claim = await claimant.query<{ claim: Record<string, unknown> }>(
+        'SELECT core.cmd_claim_work($1::uuid,$2::uuid,$3,$4) AS claim',
+        [
+          randomUUID(),
+          String(admitted.body['dispatchId']),
+          randomUUID(),
+          createHash('sha256').update('historical-invoice-claim').digest(),
+        ],
+      );
+      if (!claim.rows[0]?.claim) throw new Error('Historical claim did not create an attempt');
+      historicalClaim = claim.rows[0].claim;
+      await claimant.query('COMMIT');
+    } catch (error) {
+      await claimant.query('ROLLBACK');
+      throw error;
+    } finally {
+      await claimant.end();
+    }
     const active = {
-      attemptId: String(historicalClaim.body['attemptId']),
-      generation: Number(historicalClaim.body['generation']),
-      runId: String(historicalClaim.body['runId']),
-      token: String(historicalClaim.body['token']),
+      attemptId: String(historicalClaim['attemptId']),
+      generation: Number(historicalClaim['generation']),
+      runId: String(historicalClaim['runId']),
+      token: String(historicalClaim['token']),
     };
     const evidence = await finalizeArtifactViaApi(
       historical,
