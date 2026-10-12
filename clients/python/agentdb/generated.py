@@ -480,7 +480,7 @@ class ClaimResumeState:
 
 @dataclass(frozen=True)
 class ClaimWorkRequest:
-    dispatchId: str | None = None
+    poolId: str
 
 
 @dataclass(frozen=True)

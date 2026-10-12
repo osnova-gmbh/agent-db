@@ -93,10 +93,18 @@ describe('pg-boss API delivery boundary', () => {
   let artifactsDir: string;
   const ids: Record<string, string> = {};
   const post = async (path: string, body: unknown, headers: Record<string, string>) => {
+    const requestBody =
+      path === '/v1/worker/claims' &&
+      body !== null &&
+      typeof body === 'object' &&
+      !Array.isArray(body) &&
+      Object.keys(body).length === 0
+        ? { poolId: ids.pool }
+        : body;
     const response = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
+      body: JSON.stringify(requestBody),
     });
     return {
       status: response.status,

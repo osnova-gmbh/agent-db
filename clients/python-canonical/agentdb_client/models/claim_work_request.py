@@ -18,7 +18,7 @@ import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List
 from uuid import UUID
 from typing import Optional, Set
 from typing_extensions import Self
@@ -27,9 +27,9 @@ class ClaimWorkRequest(BaseModel):
     """
     ClaimWorkRequest
     """ # noqa: E501
-    dispatch_id: Optional[UUID] = Field(default=None, alias="dispatchId")
+    pool_id: UUID = Field(alias="poolId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["dispatchId"]
+    __properties: ClassVar[List[str]] = ["poolId"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -92,7 +92,7 @@ class ClaimWorkRequest(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "dispatchId": obj.get("dispatchId")
+            "poolId": obj.get("poolId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

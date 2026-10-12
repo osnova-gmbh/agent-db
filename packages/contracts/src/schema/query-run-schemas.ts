@@ -121,7 +121,7 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     },
     ['principalId', 'permissions'],
   ),
-  ClaimWorkRequest: strictRequestOptional({ dispatchId: AGENTDB_ID }),
+  ClaimWorkRequest: strictRequest({ poolId: AGENTDB_ID }, ['poolId']),
   WorkerAttemptRequest: strictRequest({ generation: POSITIVE_INT }, ['generation']),
   ParkAttemptRequest: strictRequest({ generation: POSITIVE_INT, checkpointId: AGENTDB_ID }, [
     'generation',

@@ -389,8 +389,22 @@ export async function startQueryWaitStack(options: {
     }
     await listenApi();
     const ids: Record<string, string> = {};
+    // Existing fixture callers model a worker pinned to the seeded pool.
+    // The explicit negative tests use httpJson directly to send an empty body.
     const post = (path: string, body: unknown, headers: Record<string, string>) =>
-      httpJson(base, 'POST', path, body, headers);
+      httpJson(
+        base,
+        'POST',
+        path,
+        path === '/v1/worker/claims' &&
+          body !== null &&
+          typeof body === 'object' &&
+          !Array.isArray(body) &&
+          Object.keys(body).length === 0
+          ? { poolId: ids.pool }
+          : body,
+        headers,
+      );
     const get = (path: string, headers: Record<string, string>) =>
       httpJson(base, 'GET', path, {}, headers);
     const putContent = (path: string, body: string | Buffer, headers: Record<string, string>) =>

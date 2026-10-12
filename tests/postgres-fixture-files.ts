@@ -42,6 +42,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/processing-events.postgres.test.ts',
   'tests/workspace/projection-rebuild.postgres.test.ts',
   'tests/workspace/provider-dispatch-authority.postgres.test.ts',
+  'tests/workspace/publication-artifact-reuse.postgres.test.ts',
   'tests/workspace/publication-runs.postgres.test.ts',
   'tests/workspace/query-wait-cases.postgres.test.ts',
   'tests/workspace/query-wait-resume.postgres.test.ts',
@@ -61,6 +62,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/worker-artifacts.postgres.test.ts',
   'tests/workspace/worker-binary-artifacts.postgres.test.ts',
   'tests/workspace/worker-event-producers.postgres.test.ts',
+  'tests/workspace/worker-pool-claim.postgres.test.ts',
   'tests/workspace/ws2-intake-case-graph.postgres.test.ts',
 ];
 

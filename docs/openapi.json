@@ -21571,13 +21571,16 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "dispatchId": {
+          "poolId": {
             "type": "string",
             "format": "uuid",
             "minLength": 36,
             "maxLength": 36
           }
-        }
+        },
+        "required": [
+          "poolId"
+        ]
       },
       "CompensateActionRequest": {
         "type": "object",

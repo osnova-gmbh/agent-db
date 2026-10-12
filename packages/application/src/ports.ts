@@ -51,7 +51,11 @@ export interface ApiQueueDeliveryPort {
     input: Readonly<Record<string, unknown>>,
     idempotencyKey: string,
   ): Promise<unknown>;
-  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
+  claim(
+    identity: RequestIdentity,
+    poolId: string,
+    idempotencyKey: string,
+  ): Promise<unknown | undefined>;
   cancelRun(
     identity: RequestIdentity,
     runId: string,

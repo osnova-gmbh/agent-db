@@ -83,6 +83,7 @@ export async function seedPublication(
     },
     platformHeaders('m3-pool'),
   );
+  ids.pool = String(createdPool.body['poolId']);
   await post(
     `/v1/admin/pools/${String(createdPool.body['poolId'])}/workers`,
     { principalId: ids.worker1 },

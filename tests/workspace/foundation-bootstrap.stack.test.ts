@@ -259,6 +259,8 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000193__recovery_artifact_reads',
         '000194__managed_decision_recovery',
         '000195__active_mailbox_settings_route',
+        '000196__publication_artifact_reuse',
+        '000197__worker_pool_claim_scope',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

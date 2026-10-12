@@ -13,7 +13,7 @@ export function createApiQueueDelivery(
     capability: 'api-queue-delivery',
     admit: (identity, command, input, key) =>
       admitQueueWork(pool, queue, identity, command, input, key),
-    claim: (identity, key) => claimQueueWork(pool, queue, identity, key),
+    claim: (identity, poolId, key) => claimQueueWork(pool, queue, identity, poolId, key),
     cancelRun: (identity, runId, version, key) =>
       cancelQueueRun(pool, queue, identity, runId, version, key),
     mutate: (identity, action, attemptId, input, key) =>

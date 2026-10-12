@@ -181,6 +181,8 @@ export const RELEASE_MANIFEST = {
       '000193__recovery_artifact_reads',
       '000194__managed_decision_recovery',
       '000195__active_mailbox_settings_route',
+      '000196__publication_artifact_reuse',
+      '000197__worker_pool_claim_scope',
     ],
   },
   components: {
@@ -188,7 +190,7 @@ export const RELEASE_MANIFEST = {
     schema: '000194__managed_decision_recovery',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '020bdb5e722dc4483943ce99bd412206fe9428985cc8982b203820447e10fdc1',
+    openapi: 'ab4a4364c556ce0b9517e6931314dfdc03e0a0723ad8c4aa595ce475e686f062',
     sdk: '1/0.1.10',
   },
   api: {
@@ -247,7 +249,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'a17356f5a1179ccbe92fec8c0d4e57eda00be1561217d9c14a71e6b1c19a2d77',
-    python: '361cc4cbea6c59a4f8e67cb5ac5ebfb5eff2427a48605fdeb0bb5cb3a91cf8be',
+    typescript: 'ef3b2bbf6f2b03b2c73453c499750af629787460b1289cbab9f00945626a123f',
+    python: '5eb108a035b7c0bd3e05e09c8ae752972477a0ca6464b93cad4af4a2e0b12833',
   },
 } as const;
