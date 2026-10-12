@@ -5,7 +5,7 @@
   "importPackage": "agentdb_client",
   "packageVersion": "0.2.10",
   "apiVersion": "0.1.0",
-  "sourceCommit": "9e7f7687ac1d3ec3825938a406d76202c1862085",
+  "sourceCommit": "d603cf854da4dc9713e0a42c1895059d97e73cac",
   "openApiSha256": "a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201",
   "generator": "openapitools/openapi-generator-cli:v7.16.0",
   "templatesSha256": "fc8cac037d116d768c733d14db4fe83153f6d747470fd17a66f16aa68af0949e",
