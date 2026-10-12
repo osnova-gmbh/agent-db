@@ -70,7 +70,7 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.9")
+        self.assertEqual(agentdb_client.__version__, "0.2.10")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -78,9 +78,9 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_pool_credential_and_error_mapping(self) -> None:
         self.error(401, "authentication_required")
         with self.assertRaises(UnauthorizedException) as raised:
-            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         method, path, headers, body = Handler.requests[0]
-        self.assertEqual((method, path, json.loads(body)), ("POST", "/v1/worker/claims", {}))
+        self.assertEqual((method, path, json.loads(body)), ("POST", "/v1/worker/claims", {"poolId": ID}))
         self.assertEqual(headers["Authorization"], "Bearer worker-token")
         self.assertEqual(headers["Idempotency-Key"], "stable-request")
         self.assertEqual(raised.exception.data.code, "authentication_required")
@@ -91,14 +91,14 @@ class CanonicalTransportTests(unittest.TestCase):
         self.assertEqual(signature(PoolWorkerApi.claim_work).return_annotation,
                          Optional[ClaimResource])
         response(204, {})
-        self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest()))
+        self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID))))
 
     def test_live_claim_release_matches_declared_schema_surface(self) -> None:
         manifest_path = Path(__file__).resolve().parents[2] / "docs" / "release-manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         schema_surface = manifest["components"]["schema"]
         response(201, claim_payload())
-        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(claim.release.schema_surface, schema_surface)
         self.assertEqual(claim.release.sdk_surface, version_payload()["sdk"])
 
@@ -109,7 +109,7 @@ class CanonicalTransportTests(unittest.TestCase):
             {"name": "records.read", "scope": {"moduleKey": "invoice.core"}},
         ]
         response(201, payload)
-        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(claim.principal_id, UUID(ID))
         self.assertEqual(
             claim.to_dict()["effectiveCapabilities"], payload["effectiveCapabilities"]
@@ -143,7 +143,7 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_rejects_unexpected_success_without_retry(self) -> None:
         response(200, claim_payload())
         with self.assertRaises(ApiException) as raised:
-            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(raised.exception.status, 502)
         self.assertEqual(len(Handler.requests), 1)
 
@@ -157,7 +157,7 @@ class CanonicalTransportTests(unittest.TestCase):
 
     def test_datetime_pattern_validates_wire_text_before_parsing(self) -> None:
         response(201, claim_payload())
-        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(claim.lease_expires_at, datetime(2026, 9, 23, 12, tzinfo=UTC))
         self.assertEqual(claim.parents.to_dict()["intakeId"], UUID(ID))
         self.assertEqual(claim.to_dict()["futureAdditiveField"], "preserved")
@@ -165,7 +165,7 @@ class CanonicalTransportTests(unittest.TestCase):
         malformed["leaseExpiresAt"] = "2026-09-23T12:00:00+00:00"
         response(201, malformed)
         with self.assertRaises(ValueError):
-            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ class ProcessingContractTests(unittest.TestCase):
         body["processing"] = {"processingId": ID, "namespace": "account", "contentSha256": "a" * 64,
             "configurationSha256": "b" * 64, "sourceArtifactId": ID, "attempts": 1, "maxAttempts": 3}
         response(201, body)
-        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest())
+        claim = PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
         self.assertEqual(claim.processing.source_artifact_id, UUID(ID))
         self.assertEqual(claim.processing.configuration_sha256, "b" * 64)
 

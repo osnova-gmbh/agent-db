@@ -103,6 +103,17 @@ function buildConfig(
     'objectStore.bucket',
     issues,
   );
+  const legacyDefaultPoolId = readEnv(env, 'AGENTDB_LEGACY_WORKER_POOL_ID');
+  const validLegacyDefaultPoolId =
+    legacyDefaultPoolId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(legacyDefaultPoolId);
+  if (legacyDefaultPoolId && !validLegacyDefaultPoolId) {
+    issues.push({
+      path: 'workerAuth.legacyDefaultPoolId',
+      code: 'invalid-uuid',
+      message: 'AGENTDB_LEGACY_WORKER_POOL_ID must be a UUID',
+    });
+  }
 
   return {
     mode: mode ?? 'production',
@@ -167,6 +178,9 @@ function buildConfig(
     },
     workerAuth: {
       credential: secretReference(env, 'AGENTDB_WORKER_CREDENTIAL'),
+      ...(validLegacyDefaultPoolId
+        ? { legacyDefaultPoolId: legacyDefaultPoolId.toLowerCase() }
+        : {}),
     },
     providerCallback: {
       signingSecret: secretReference(env, 'AGENTDB_PROVIDER_CALLBACK_SECRET'),

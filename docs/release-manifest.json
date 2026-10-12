@@ -181,6 +181,8 @@
       "000193__recovery_artifact_reads",
       "000194__managed_decision_recovery",
       "000195__active_mailbox_settings_route",
+      "000196__publication_artifact_reuse",
+      "000197__worker_pool_claim_scope",
       "000198__settled_action_evidence_projection",
       "000199__settled_dispatch_queue_guard"
     ]
@@ -190,7 +192,7 @@
     "schema": "000194__managed_decision_recovery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "020bdb5e722dc4483943ce99bd412206fe9428985cc8982b203820447e10fdc1",
+    "openapi": "a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -249,7 +251,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "a17356f5a1179ccbe92fec8c0d4e57eda00be1561217d9c14a71e6b1c19a2d77",
-    "python": "361cc4cbea6c59a4f8e67cb5ac5ebfb5eff2427a48605fdeb0bb5cb3a91cf8be"
+    "typescript": "54d872dd3a49060fb0e4b0424a459352685a88431863efabe25fac423109e140",
+    "python": "3c6fdaa8562d3990accafd678f6fc83a98a52707c6588ad2ff45006703ab1a97"
   }
 }

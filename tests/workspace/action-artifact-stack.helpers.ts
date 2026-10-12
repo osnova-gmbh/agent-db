@@ -41,6 +41,7 @@ export async function startActionArtifactStack(options: {
   adminPort: number;
   isolatedDatabase?: string;
   historicalMigrationCeiling?: 167;
+  legacyDefaultPoolId?: () => string | undefined;
 }): Promise<ActionArtifactStack> {
   const store = createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-action-artifact-')));
   const provider = createFakeProviderAdapter();

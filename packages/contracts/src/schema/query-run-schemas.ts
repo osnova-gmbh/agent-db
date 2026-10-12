@@ -121,7 +121,11 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
     },
     ['principalId', 'permissions'],
   ),
-  ClaimWorkRequest: strictRequestOptional({ dispatchId: AGENTDB_ID }),
+  ClaimWorkRequest: {
+    ...strictRequestOptional({ poolId: AGENTDB_ID }),
+    description:
+      'Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured.',
+  },
   WorkerAttemptRequest: strictRequest({ generation: POSITIVE_INT }, ['generation']),
   ParkAttemptRequest: strictRequest({ generation: POSITIVE_INT, checkpointId: AGENTDB_ID }, [
     'generation',
