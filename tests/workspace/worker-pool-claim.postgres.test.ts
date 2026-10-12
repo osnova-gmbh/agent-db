@@ -39,6 +39,13 @@ describe('pool-bound worker claims', () => {
     await stack?.stop();
   }, 120_000);
 
+  it('exposes only the pool-scoped queue bridge to the queue API role', async () => {
+    const result = await stack.ownerQuery(`SELECT
+      has_function_privilege('agentdb_queue_api', 'core.worker_queue_names(uuid)', 'EXECUTE') AS scoped,
+      has_function_privilege('agentdb_queue_api', 'core.worker_queue_names()', 'EXECUTE') AS unscoped`);
+    expect(result.rows[0]).toMatchObject({ scoped: true, unscoped: false });
+  });
+
   it('rejects missing pool, a dispatch selector, and foreign membership without consuming work', async () => {
     const accepted = await acceptQueryWithFinalizedInput(
       stack,
