@@ -28,3 +28,9 @@ GRANT EXECUTE ON FUNCTION core.worker_queue_names(uuid) TO agentdb_queue_api;
 
 -- Keep the schema compatibility surface pinned until API and worker clients
 -- with the required poolId claim request are released together.
+-- The generated API contract changed for pool-scoped claims. Record its exact
+-- digest so the release gate accepts the database and API as one cohort.
+UPDATE core.component_versions
+  SET version='a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201',
+      recorded_at=clock_timestamp()
+  WHERE component='openapi';
