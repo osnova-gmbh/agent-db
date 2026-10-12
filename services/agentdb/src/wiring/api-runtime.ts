@@ -136,7 +136,11 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
           fenceQueueAttempts: true,
           queue,
         }),
-        queueDelivery: createApiQueueDelivery(pools.queue as Pool, queue),
+        queueDelivery: createApiQueueDelivery(
+          pools.queue as Pool,
+          queue,
+          () => config.workerAuth.legacyDefaultPoolId,
+        ),
         actionReview: createApiActionReview(pools.queue as Pool, queue),
         mailboxQueue: createApiMailboxQueue(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),

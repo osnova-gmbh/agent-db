@@ -49,7 +49,7 @@ describe('pool-bound worker claims', () => {
     const before = await countAttempts(stack.ownerQuery);
     const headers = stack.worker('worker-1', 'pool-bound-missing');
     const missing = await httpJson(stack.apiBaseUrl(), 'POST', '/v1/worker/claims', {}, headers);
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(403);
     const selected = await stack.post(
       '/v1/worker/claims',
       { poolId: stack.ids.pool, dispatchId: accepted.query.body['dispatchId'] },

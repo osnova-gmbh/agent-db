@@ -53,7 +53,7 @@ export interface ApiQueueDeliveryPort {
   ): Promise<unknown>;
   claim(
     identity: RequestIdentity,
-    poolId: string,
+    poolId: string | undefined,
     idempotencyKey: string,
   ): Promise<unknown | undefined>;
   cancelRun(

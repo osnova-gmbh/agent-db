@@ -190,7 +190,7 @@ export const RELEASE_MANIFEST = {
     schema: '000194__managed_decision_recovery',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ab4a4364c556ce0b9517e6931314dfdc03e0a0723ad8c4aa595ce475e686f062',
+    openapi: 'a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201',
     sdk: '1/0.1.10',
   },
   api: {
@@ -249,7 +249,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'ef3b2bbf6f2b03b2c73453c499750af629787460b1289cbab9f00945626a123f',
-    python: '5eb108a035b7c0bd3e05e09c8ae752972477a0ca6464b93cad4af4a2e0b12833',
+    typescript: '54d872dd3a49060fb0e4b0424a459352685a88431863efabe25fac423109e140',
+    python: '3c6fdaa8562d3990accafd678f6fc83a98a52707c6588ad2ff45006703ab1a97',
   },
 } as const;

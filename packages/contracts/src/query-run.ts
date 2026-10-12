@@ -31,7 +31,7 @@ export interface GrantRunAccessRequest {
 }
 
 export interface ClaimWorkRequest {
-  poolId: AgentDbId;
+  poolId?: AgentDbId;
 }
 
 export interface WorkerAttemptRequest {
@@ -145,7 +145,7 @@ export function parseClaimWorkRequest(value: unknown): ClaimWorkRequest {
   const record = asRecord(value);
   rejectCallerIdentity(record);
   assertExactKeys(record, ['poolId']);
-  return { poolId: requireUuid(record, 'poolId').toLowerCase() };
+  return 'poolId' in record ? { poolId: requireUuid(record, 'poolId').toLowerCase() } : {};
 }
 
 export function parseWorkerAttemptRequest(value: unknown): WorkerAttemptRequest {

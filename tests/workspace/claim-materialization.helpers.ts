@@ -20,6 +20,7 @@ export async function startClaimMaterializationStack(options: {
   project: string;
   port: number;
   adminPort: number;
+  legacyDefaultPoolId?: () => string | undefined;
 }): Promise<ClaimMaterializationStack> {
   return startWorkLineageStack(options);
 }

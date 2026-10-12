@@ -63,6 +63,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/worker-binary-artifacts.postgres.test.ts',
   'tests/workspace/worker-event-producers.postgres.test.ts',
   'tests/workspace/worker-pool-claim.postgres.test.ts',
+  'tests/workspace/worker-pool-legacy.postgres.test.ts',
   'tests/workspace/ws2-intake-case-graph.postgres.test.ts',
 ];
 

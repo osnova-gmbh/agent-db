@@ -18,16 +18,16 @@ import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
 from typing import Optional, Set
 from typing_extensions import Self
 
 class ClaimWorkRequest(BaseModel):
     """
-    ClaimWorkRequest
+    Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured.
     """ # noqa: E501
-    pool_id: UUID = Field(alias="poolId")
+    pool_id: Optional[UUID] = Field(default=None, alias="poolId")
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["poolId"]
 

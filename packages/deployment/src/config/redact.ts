@@ -38,6 +38,7 @@ export function redactDeploymentConfig(config: AgentDbDeploymentConfig): AgentDb
       password: redactSecret(config.queue.password),
     },
     workerAuth: {
+      ...config.workerAuth,
       credential: redactSecret(config.workerAuth.credential),
     },
     providerCallback: {

@@ -21578,9 +21578,7 @@
             "maxLength": 36
           }
         },
-        "required": [
-          "poolId"
-        ]
+        "description": "Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured."
       },
       "CompensateActionRequest": {
         "type": "object",

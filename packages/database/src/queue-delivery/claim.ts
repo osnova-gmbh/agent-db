@@ -20,10 +20,10 @@ export async function claimQueueWork(
   pool: Pool,
   queue: ApiTransactionalQueuePort,
   identity: RequestIdentity,
-  poolId: string,
+  poolId: string | undefined,
   idempotencyKey: string,
 ): Promise<unknown | undefined> {
-  if (identity.scope !== 'worker' || !UUID.test(poolId) || !idempotencyKey) {
+  if (identity.scope !== 'worker' || !poolId || !UUID.test(poolId) || !idempotencyKey) {
     throw new CommandError('permission_denied', 'worker claim');
   }
   return withQueueTransaction(pool, identity, async ({ client, db }) => {
