@@ -775,6 +775,8 @@ same tenant and action. They never combine historical attempts or fall back for
 unknown, review, retry, or failed actions. Migration 198 repairs this projection
 without changing response fields, artifact authorization, or compatibility
 surface 194; the release manifest requires the additional migration.
+Migration 199 also rejects direct queue-role admission and job binding for a
+settled dispatch, including terminal imports that have no broker job.
 
 ### 10.9 Reliability support
 

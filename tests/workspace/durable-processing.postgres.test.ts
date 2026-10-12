@@ -1,6 +1,8 @@
 import './existing-postgres.setup.ts';
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
 import {
   startClaimMaterializationStack,
   type ClaimMaterializationStack,
@@ -342,6 +344,39 @@ describe('durable generic content processing', () => {
         receipts: 2,
       });
       expect(projection.rows[0]?.['import_commitment']).not.toBeNull();
+
+      const direct = new pg.Client(stack.apiConnection);
+      await direct.connect();
+      try {
+        for (const [sql, values] of [
+          ['SELECT core.queue_admission_target($1::uuid)', [imported.body['dispatchId']]],
+          [
+            'SELECT core.queue_bind_job($1::uuid,$2::uuid)',
+            [imported.body['dispatchId'], randomUUID()],
+          ],
+        ] as const) {
+          await direct.query('BEGIN');
+          try {
+            await beginRequest(direct, {
+              scope: 'tenant',
+              tenantId: stack.ids.tenantA,
+              principalId: stack.ids.ada,
+              requestId: randomUUID(),
+              correlationId: randomUUID(),
+            });
+            await direct.query('SET LOCAL ROLE agentdb_queue_api');
+            await expect(direct.query(sql, values)).rejects.toMatchObject({
+              code: 'P0001',
+              message: 'invalid_transition',
+              detail: 'settled dispatch',
+            });
+          } finally {
+            await direct.query('ROLLBACK');
+          }
+        }
+      } finally {
+        await direct.end();
+      }
     },
   );
 });

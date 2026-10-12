@@ -102,6 +102,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000194__managed_decision_recovery',
       '000195__active_mailbox_settings_route',
       '000198__settled_action_evidence_projection',
+      '000199__settled_dispatch_queue_guard',
     ]);
     expect(
       (
