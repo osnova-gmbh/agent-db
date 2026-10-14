@@ -174,6 +174,112 @@ describe('durable generic content processing', () => {
     expect((await fixture.claim(requeue.body, 'requeued')).processing?.attempts).toBe(1);
   });
 
+  it('requeues a failed invoice from its committed model checkpoint only when explicitly requested', async () => {
+    const { item } = await fixture.admit('committed-model-' + randomUUID());
+    const active = await fixture.claim(item, 'committed-model-claim');
+    const model = await fixture.workerEvidence(active, 'committed-model-response');
+    const lineage = await stack.ownerQuery(
+      `SELECT execution.execution_id, work.root_work_item_id
+         FROM core.work_items work
+         JOIN core.executions execution
+           ON execution.tenant_id=work.tenant_id
+          AND execution.work_item_id=work.work_item_id
+        WHERE work.work_item_id=$1::uuid AND execution.attempt_id=$2::uuid`,
+      [item['workItemId'], active.attemptId],
+    );
+    const executionId = String(lineage.rows[0]?.['execution_id']);
+    const rootWorkId = String(lineage.rows[0]?.['root_work_item_id']);
+    const checkpoint = await stack.post(
+      `/v1/worker/executions/${executionId}/checkpoints`,
+      {
+        generation: active.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          resumeFormat: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'cogit.runtime.continuation.v1', value: '1' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          runtime: {
+            format: 'cogit.runtime.continuation.v1',
+            execution_id: executionId,
+            original_work_id: rootWorkId,
+            model_slots: {
+              'invoice/interpret/v1/turn/0': {
+                phase: 'completed',
+                response: {
+                  id: model['artifactId'],
+                  mime_type: model['mediaType'],
+                  size: model['byteLength'],
+                  metadata: { hash: model['sha256'] },
+                },
+              },
+            },
+          },
+        },
+      },
+      stack.workerAttempt(active.token, 'committed-model-checkpoint'),
+    );
+    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
+    const failed = await stack.post(
+      `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
+      {
+        generation: active.generation,
+        outcome: 'review_required',
+        reasonCode: 'execution_failed',
+        resultArtifactId: model['artifactId'],
+      },
+      stack.workerAttempt(active.token, 'committed-model-failed'),
+    );
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    const requeue = await stack.post(
+      `/v1/processing-items/${item['processingId']}/requeue`,
+      { expectedVersion: failed.body['version'], reasonCode: 'resume_committed_model' },
+      stack.ada('committed-model-requeue'),
+    );
+    expect(requeue.status, JSON.stringify(requeue.body)).toBe(202);
+    const resumed = await fixture.claim(requeue.body, 'committed-model-resumed');
+    expect(resumed.resume?.checkpointId).toBe(checkpoint.body['checkpointId']);
+    expect(resumed.resume?.priorExecutionId).toBe(executionId);
+    const response = await stack.get(
+      `/v1/worker/attempts/${resumed.attemptId}/artifacts/${model['artifactId']}/content`,
+      stack.workerAttempt(resumed.token, 'committed-model-read'),
+    );
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+  });
+
+  it('refuses committed-model recovery when a failed item has no checkpoint', async () => {
+    const { item } = await fixture.admit('no-model-checkpoint-' + randomUUID());
+    const active = await fixture.claim(item, 'no-model-checkpoint-claim');
+    const evidence = await fixture.workerEvidence(active, 'no-model-checkpoint-evidence');
+    const failed = await stack.post(
+      `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
+      {
+        generation: active.generation,
+        outcome: 'review_required',
+        reasonCode: 'execution_failed',
+        resultArtifactId: evidence['artifactId'],
+      },
+      stack.workerAttempt(active.token, 'no-model-checkpoint-failed'),
+    );
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    const rejected = await stack.post(
+      `/v1/processing-items/${item['processingId']}/requeue`,
+      { expectedVersion: failed.body['version'], reasonCode: 'resume_committed_model' },
+      stack.ada('no-model-checkpoint-requeue'),
+    );
+    expect(rejected.status).toBe(400);
+    const unchanged = await stack.get(
+      `/v1/processing-items/${item['processingId']}`,
+      stack.ada('no-model-checkpoint-unchanged'),
+    );
+    expect(unchanged.body).toMatchObject({
+      state: 'review_required',
+      version: failed.body['version'],
+      dispatchId: failed.body['dispatchId'],
+    });
+  });
+
   it('pauses without spending an attempt and resumes after an explicit versioned requeue', async () => {
     const admitted = await fixture.admit('pause-' + randomUUID());
     const paused = await fixture.outcome(admitted.item, 'paused', 'paused');
