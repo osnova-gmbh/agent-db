@@ -14,10 +14,11 @@ export async function verifyRetainedFunctions(
   client: pg.Client,
   schema: string,
   prior: Map<string, string>,
+  approvedReplacementOids: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const current = await retainedFunctionDefinitions(client, schema);
   for (const [oid, definition] of prior)
-    if (current.get(oid) !== definition)
+    if (!current.has(oid) || (current.get(oid) !== definition && !approvedReplacementOids.has(oid)))
       throw new ModuleContractError('retained module function changed');
 }
 export async function verifyModuleCatalog(

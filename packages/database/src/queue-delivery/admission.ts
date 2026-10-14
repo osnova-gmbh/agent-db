@@ -59,11 +59,28 @@ export async function admitQueueWorkInTransaction(
     return result;
   }
   const dispatchId = field(resultRecord, 'dispatchId');
-  const row = await queryOne<{ target: AdmissionTarget }>(
-    client,
-    'SELECT core.queue_admission_target($1::uuid) AS target',
-    [dispatchId],
-  );
+  // The database guard rejects a settled dispatch, including an idempotent
+  // replay of a query that has since completed. Isolate that rejected read so
+  // the original admission receipt can still be returned without requeuing.
+  let row: { target: AdmissionTarget } | undefined;
+  await client.query('SAVEPOINT admission_target');
+  try {
+    row = await queryOne<{ target: AdmissionTarget }>(
+      client,
+      'SELECT core.queue_admission_target($1::uuid) AS target',
+      [dispatchId],
+    );
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT admission_target');
+    if (
+      error instanceof CommandError &&
+      error.code === 'invalid_transition' &&
+      error.detail === 'settled dispatch'
+    ) return result;
+    throw error;
+  } finally {
+    await client.query('RELEASE SAVEPOINT admission_target');
+  }
   if (!row) throw new CommandError('not_found', 'admission target');
   const target = row.target;
   const queueName = field(target, 'queueName');

@@ -3,6 +3,7 @@ import type { ApiTransactionalQueuePort, QueueSqlExecutor } from '@agentdb/appli
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCommandPort } from '../../packages/database/src/commands/dispatch.js';
 import { admitQueueWorkInTransaction } from '../../packages/database/src/queue-delivery/admission.js';
+import { CommandError } from '../../packages/database/src/sql.js';
 
 vi.mock('../../packages/database/src/commands/dispatch.js', () => ({
   createCommandPort: vi.fn(),
@@ -84,4 +85,27 @@ describe('terminal processing receipt admission', () => {
     await admitQueueWorkInTransaction(queue, tx, 'queries.accept', {}, 'query');
     expect(queue.send).toHaveBeenCalledOnce();
   });
+
+  it.each(['queries.accept', 'processing.admit'] as const)(
+    'returns the original %s receipt when its dispatch has settled',
+    async (command) => {
+      const result = { dispatchId, state: 'queued' };
+      const { queue, tx, query } = fixture(result);
+      query.mockImplementation(async (sql: string) => {
+        if (sql.includes('queue_admission_target')) {
+          throw new CommandError('invalid_transition', 'settled dispatch');
+        }
+        return { rows: [] };
+      });
+      expect(await admitQueueWorkInTransaction(queue, tx, command, {}, 'replay')).toBe(result);
+      expect(query.mock.calls.map(([sql]) => sql)).toEqual([
+        'SELECT core.queue_require_recovery_active()',
+        'SAVEPOINT admission_target',
+        'SELECT core.queue_admission_target($1::uuid) AS target',
+        'ROLLBACK TO SAVEPOINT admission_target',
+        'RELEASE SAVEPOINT admission_target',
+      ]);
+      expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -35,6 +35,7 @@ import {
 export interface ApprovedModuleArtifact {
   moduleKey: string;
   artifactSha256: string;
+  maintenance?: { migrationIds: string[]; replaceFunctions: string[] };
 }
 interface InstallRequest {
   tenantId: string;
@@ -261,7 +262,10 @@ async function lockActivationRow(
     throw error;
   }
 }
-function requireApproval(bundle: ModuleBundle, approval: ApprovedModuleArtifact[]): void {
+function requireApproval(
+  bundle: ModuleBundle,
+  approval: ApprovedModuleArtifact[],
+): ApprovedModuleArtifact {
   if (
     !approval.some(
       (a) =>
@@ -269,6 +273,29 @@ function requireApproval(bundle: ModuleBundle, approval: ApprovedModuleArtifact[
     )
   )
     throw new Error('permission_denied');
+  const approved = approval.find(
+    (a) => a.moduleKey === bundle.manifest.moduleKey && a.artifactSha256 === bundle.artifactSha256,
+  )!;
+  const maintenance = approved.maintenance;
+  if (
+    maintenance !== undefined &&
+    (!maintenance ||
+      Object.keys(maintenance).some((key) => !['migrationIds', 'replaceFunctions'].includes(key)) ||
+      !Array.isArray(maintenance.migrationIds) ||
+      maintenance.migrationIds.length > 32 ||
+      maintenance.migrationIds.some(
+        (id) =>
+          typeof id !== 'string' ||
+          !bundle.manifest.migrations.some((migration) => migration.id === id),
+      ) ||
+      !Array.isArray(maintenance.replaceFunctions) ||
+      maintenance.replaceFunctions.length > 128 ||
+      maintenance.replaceFunctions.some(
+        (name) => typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,62}$/.test(name),
+      ))
+  )
+    throw new ModuleContractError('maintenance approval scope');
+  return approved;
 }
 export async function planModule(
   config: pg.ClientConfig,
@@ -301,9 +328,12 @@ export async function applyModule(
 ): Promise<ModuleInstallResult> {
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
-  requireApproval(bundle, approvals);
+  const approved = requireApproval(bundle, approvals);
   for (const migration of bundle.manifest.migrations)
-    assertTransactionalModuleSql(Buffer.from(bundle.files.get(migration.path)!).toString('utf8'));
+    assertTransactionalModuleSql(
+      Buffer.from(bundle.files.get(migration.path)!).toString('utf8'),
+      approved.maintenance?.migrationIds.includes(migration.id) ?? false,
+    );
   const refs = p.installationId
     ? dependencyExports(p.requirements, bundle.manifest, bundle.artifactSha256)
     : [];
@@ -377,6 +407,13 @@ export async function applyModule(
                 `REVOKE ALL ON SCHEMA ${`"${schema}"`} FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator`,
               );
               const retained = await retainedFunctionDefinitions(client, schema);
+              const replacementRows = await client.query(
+                'SELECT p.oid::text AS oid FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname=ANY($2::text[])',
+                [schema, approved.maintenance?.replaceFunctions ?? []],
+              );
+              const approvedReplacementOids = new Set<string>(
+                replacementRows.rows.map((row) => String(row.oid)),
+              );
               for (const migration of bundle.manifest.migrations.filter((f) =>
                 plan.pendingMigrations.some((p) => p.id === f.id),
               )) {
@@ -390,7 +427,7 @@ export async function applyModule(
                   [p.tenantId, plan.moduleKey, migration.id, migration.sha256, attemptId],
                 );
               }
-              await verifyRetainedFunctions(client, schema, retained);
+              await verifyRetainedFunctions(client, schema, retained, approvedReplacementOids);
               await verifyModuleCatalog(client, schema, bundle.manifest);
               const revision =
                 plan.status === 'installed' ? plan.baseRevision : plan.baseRevision + 1;
