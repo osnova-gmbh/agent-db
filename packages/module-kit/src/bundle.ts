@@ -79,7 +79,7 @@ export async function loadModuleBundle(directory: string, approval: string): Pro
     throw new ModuleContractError('package resources unavailable or malformed');
   }
 }
-export function assertTransactionalModuleSql(sql: string): void {
+export function assertTransactionalModuleSql(sql: string, approvedMaintenance = false): void {
   // This is a restriction on approved first-party artifacts, not a third-party SQL sandbox.
   const stripped = sql
     .replace(/(\$[a-z_0-9]*\$)[\s\S]*?\1/gi, ' ')
@@ -100,6 +100,9 @@ export function assertTransactionalModuleSql(sql: string): void {
     throw new ModuleContractError('protected core mutation requires a platform migration');
   if (sql.includes('{{') && /{{(?!tenantSchema}})/.test(sql))
     throw new ModuleContractError('unknown SQL placeholder');
-  if (/\b(?:DROP|TRUNCATE)\b|\bALTER\s+TABLE[^;]*\b(?:DROP|RENAME)\b/i.test(stripped))
+  if (
+    !approvedMaintenance &&
+    /\b(?:DROP|TRUNCATE)\b|\bALTER\s+TABLE[^;]*\b(?:DROP|RENAME)\b/i.test(stripped)
+  )
     throw new ModuleContractError('only additive module migrations are supported');
 }

@@ -59,7 +59,7 @@ try {
         !/^[a-z][a-z0-9._-]{1,95}$/.test(a.moduleKey) ||
         typeof a.artifactSha256 !== 'string' ||
         !/^[0-9a-f]{64}$/.test(a.artifactSha256) ||
-        Object.keys(a).some((k) => !['moduleKey', 'artifactSha256'].includes(k)),
+        Object.keys(a).some((k) => !['moduleKey', 'artifactSha256', 'maintenance'].includes(k)),
     )
   )
     throw new Error('validation_failed');
