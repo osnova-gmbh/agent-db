@@ -76,7 +76,8 @@ export async function admitQueueWorkInTransaction(
       error instanceof CommandError &&
       error.code === 'invalid_transition' &&
       error.detail === 'settled dispatch'
-    ) return result;
+    )
+      return result;
     throw error;
   } finally {
     await client.query('RELEASE SAVEPOINT admission_target');
