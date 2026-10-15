@@ -36,6 +36,7 @@ export interface ApprovedModuleArtifact {
   moduleKey: string;
   artifactSha256: string;
   maintenance?: { migrationIds: string[]; replaceFunctions: string[] };
+  retainPinnedWork?: boolean;
 }
 interface InstallRequest {
   tenantId: string;
@@ -236,6 +237,74 @@ async function assertReplacementDrained(
   );
   if (live.rowCount) throw new ModuleContractError('module dependency drain required');
 }
+// One audited, function-only invoice artifact may coexist with its retained 1.0.0 runs.
+// The hashes commit the exact SQL; the ordinary drain guard applies to every other artifact.
+const retainedInvoiceMigrations = new Map([
+  [
+    '000008__invoice_fx_comparison',
+    'a076fbd3e1173ccaa33e49cab054813a5764beea3a7bdf4327b813b763e5995e',
+  ],
+  [
+    '000009__invoice_fx_governance',
+    '11ee8d19bd6f0e181935424b2a626096af1cf326d1e9e167df6d92aebca38dde',
+  ],
+  [
+    '000010__invoice_dominance_exports',
+    'a9e15ce2de3a9fdd0b5c631ebf0f5379a4b1d76b1657decdcd1526aefbba065c',
+  ],
+]);
+// Exact 1.1.0 -> 1.3.0 invoice transition: reservation storage plus the
+// privately wrapped dominance check and additive module validator. No other package may retain pinned work.
+const retainedInvoice13Migrations = new Map([
+  [
+    '000011__invoice_transaction_reservations',
+    'c5cdf803cd12f168e3f641794f21e5145dc85d98934b453684492fdda837f6a1',
+  ],
+  [
+    '000012__invoice_existing_voucher_attachment',
+    '1ac08453797cd5801d8892683b7aa25b672bbeb384b3a60a5138c941c4516e55',
+  ],
+  [
+    '000013__invoice_module_settings_validator',
+    '5d6ceed15c6e77892814ba287b9a37ddeac41f2f3f9301ed9df6ac474b250e0d',
+  ],
+]);
+function permitsRetainedInvoiceUpgrade(
+  p: InstallRequest,
+  bundle: ModuleBundle,
+  plan: ModulePlan,
+  approved: ApprovedModuleArtifact,
+): boolean {
+  const exact13Maintenance =
+    approved.maintenance?.migrationIds.length === 1 &&
+    approved.maintenance.migrationIds[0] === '000012__invoice_existing_voucher_attachment' &&
+    approved.maintenance.replaceFunctions.length === 1 &&
+    approved.maintenance.replaceFunctions[0] === 'invoice_assert_material_dominance_private';
+  return (
+    approved.retainPinnedWork === true &&
+    p.installationId === undefined &&
+    bundle.manifest.moduleKey === 'cogit.invoice' &&
+    bundle.manifest.retention === 'preserve' &&
+    plan.status === 'ready' &&
+    ((approved.maintenance === undefined &&
+      bundle.manifest.version === '1.1.0' &&
+      bundle.artifactSha256 === 'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&
+      plan.baseVersion === '1.0.0' &&
+      plan.pendingMigrations.length === retainedInvoiceMigrations.size &&
+      plan.pendingMigrations.every(
+        (migration) => retainedInvoiceMigrations.get(migration.id) === migration.sha256,
+      )) ||
+      (exact13Maintenance &&
+        bundle.manifest.version === '1.3.0' &&
+        bundle.artifactSha256 === 'f55148d6872a307d0115743ab4cf674510a7861520619d168742ac1a115574e0' &&
+        plan.baseVersion === '1.1.0' &&
+        plan.pendingMigrations.length === retainedInvoice13Migrations.size &&
+        plan.pendingMigrations.every(
+          (migration) => retainedInvoice13Migrations.get(migration.id) === migration.sha256,
+        ))
+    )
+  );
+}
 async function lockActivationRow(
   client: pg.Client,
   tenantId: string,
@@ -295,6 +364,8 @@ function requireApproval(
       ))
   )
     throw new ModuleContractError('maintenance approval scope');
+  if (approved.retainPinnedWork !== undefined && approved.retainPinnedWork !== true)
+    throw new ModuleContractError('retained work approval scope');
   return approved;
 }
 export async function planModule(
@@ -305,7 +376,7 @@ export async function planModule(
 ): Promise<ModulePlan> {
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
-  requireApproval(bundle, approvals);
+  const approved = requireApproval(bundle, approvals);
   const refs = p.installationId
     ? dependencyExports(p.requirements, bundle.manifest, bundle.artifactSha256)
     : [];
@@ -314,7 +385,8 @@ export async function planModule(
     (c) =>
       transaction(c, async () => {
         const plan = await readPlan(c, p, bundle);
-        await assertReplacementDrained(c, p, bundle, refs);
+        if (!permitsRetainedInvoiceUpgrade(p, bundle, plan, approved))
+          await assertReplacementDrained(c, p, bundle, refs);
         return plan;
       }),
     options,
@@ -369,7 +441,8 @@ export async function applyModule(
             // row lock through the drain scan and durable hold commit.
             await lockActivationRow(client, p.tenantId, bundle.manifest.moduleKey, deadlineAt);
             plan = await readPlan(client, p, bundle);
-            await assertReplacementDrained(client, p, bundle, refs);
+            if (!permitsRetainedInvoiceUpgrade(p, bundle, plan, approved))
+              await assertReplacementDrained(client, p, bundle, refs);
             await client.query(
               "INSERT INTO core.module_installation_runs(tenant_id,attempt_id,module_key,target_version,artifact_sha256,base_version,base_revision,status) VALUES($1,$2,$3,$4,$5,$6,$7,'applying')",
               [

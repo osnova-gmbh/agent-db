@@ -16,6 +16,8 @@ export async function startWorkLineageStack(options: {
   project: string;
   port: number;
   adminPort: number;
+  isolatedDatabase?: string;
+  historicalMigrationCeiling?: 199;
   legacyDefaultPoolId?: () => string | undefined;
 }): Promise<WorkLineageStack> {
   const stack = await startActionArtifactStack(options);

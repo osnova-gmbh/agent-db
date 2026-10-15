@@ -20,6 +20,8 @@ export async function startClaimMaterializationStack(options: {
   project: string;
   port: number;
   adminPort: number;
+  isolatedDatabase?: string;
+  historicalMigrationCeiling?: 199;
   legacyDefaultPoolId?: () => string | undefined;
 }): Promise<ClaimMaterializationStack> {
   return startWorkLineageStack(options);

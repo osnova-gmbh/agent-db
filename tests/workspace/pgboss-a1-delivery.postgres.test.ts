@@ -1785,7 +1785,14 @@ describe('pg-boss API delivery boundary', () => {
       WHERE q.tenant_id=$1 AND q.action_id=$2 AND q.kind='dispatch'`,
       [ids.tenantA, actionId],
     );
-    await admin.query('UPDATE pgboss.job SET retry_delay=0 WHERE id=$1', [job.rows[0].id]);
+    const queued = await admin.query('SELECT retry_limit FROM pgboss.job WHERE id=$1', [
+      job.rows[0].id,
+    ]);
+    expect(queued.rows[0].retry_limit).toBe(120);
+    // A dispatch queued before the migration receives the longer budget when fetched.
+    await admin.query('UPDATE pgboss.job SET retry_limit=2,retry_delay=60 WHERE id=$1', [
+      job.rows[0].id,
+    ]);
     const actionQueue = createCoordinatorActionQueue(
       coordinatorPool,
       adapters.createTransactionalApiQueue(),
@@ -1800,9 +1807,19 @@ describe('pg-boss API delivery boundary', () => {
     });
     await supervisor.start();
     try {
-      for (let generation = 0; generation < 3; generation++) {
+      expect(await actionQueue.claim('dispatch')).toBeUndefined();
+      const upgraded = await admin.query('SELECT retry_limit FROM pgboss.job WHERE id=$1', [
+        job.rows[0].id,
+      ]);
+      expect(upgraded.rows[0].retry_limit).toBe(120);
+      // Exercise terminal review with an explicitly shortened test budget.
+      await admin.query(
+        'UPDATE pgboss.job SET retry_limit=2,retry_delay=0,start_after=clock_timestamp() WHERE id=$1',
+        [job.rows[0].id],
+      );
+      for (let generation = 1; generation < 3; generation++) {
+        await supervisor.supervise('agentdb.action.dispatch');
         expect(await actionQueue.claim('dispatch')).toBeUndefined();
-        if (generation < 2) await supervisor.supervise('agentdb.action.dispatch');
       }
     } finally {
       await supervisor.stop({ graceful: false, timeout: 1000 });
@@ -1811,6 +1828,13 @@ describe('pg-boss API delivery boundary', () => {
       (await admin.query('SELECT state,retry_count FROM pgboss.job WHERE id=$1', [job.rows[0].id]))
         .rows[0],
     ).toEqual({ state: 'completed', retry_count: 2 });
+    const deferrals = await admin.query(
+      `SELECT payload->>'reasonCode' AS reason, count(*)::int AS count
+       FROM core.events WHERE tenant_id=$1 AND type_key='action.dispatch_deferred'
+         AND payload->>'actionId'=$2 GROUP BY payload->>'reasonCode'`,
+      [ids.tenantA, actionId],
+    );
+    expect(deferrals.rows).toEqual([{ reason: 'action_not_claimable', count: 2 }]);
     const read = await fetch(`${base}/v1/actions/${actionId}`, { headers: ada('a2-review-read') });
     expect(read.status).toBe(200);
     expect(((await read.json()) as Record<string, unknown>)['lifecycle']).toBe('review_required');

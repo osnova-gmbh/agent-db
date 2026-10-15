@@ -74,7 +74,7 @@ export async function startQueryWaitStack(options: {
   telemetry?: TelemetryPort;
   queueBacked?: boolean;
   isolatedDatabase?: string;
-  historicalMigrationCeiling?: 167;
+  historicalMigrationCeiling?: 167 | 199;
   legacyDefaultPoolId?: () => string | undefined;
 }): Promise<{
   ids: Record<string, string>;
@@ -137,13 +137,19 @@ export async function startQueryWaitStack(options: {
     delete options.isolatedDatabase;
   }
   const database = pilot?.database ?? options.isolatedDatabase ?? 'agentdb';
-  if (
-    options.isolatedDatabase !== undefined &&
-    (options.project !== 'invoice-governance-tests' ||
-      options.port !== 55539 ||
-      !/^invoice_governance_[a-z0-9_]{1,80}$/.test(database))
-  )
-    throw new Error('Isolated governance fixture boundary is invalid');
+  const invoiceAcceptance =
+    options.project === 'invoice-agentdb-acceptance' &&
+    [55522, 55524].includes(options.port) &&
+    /^invoice_acceptance_[a-f0-9]{32}$/.test(database) &&
+    process.env['INVOICE_ACCEPTANCE_SCHEMA199'] === '1' &&
+    Boolean(process.env['INVOICE_ACCEPTANCE_IMAGE']) &&
+    Boolean(process.env['INVOICE_ACCEPTANCE_LIBRARY']);
+  const isolatedGovernance =
+    options.project === 'invoice-governance-tests' &&
+    options.port === 55539 &&
+    /^invoice_governance_[a-z0-9_]{1,80}$/.test(database);
+  if (options.isolatedDatabase !== undefined && !isolatedGovernance && !invoiceAcceptance)
+    throw new Error('Isolated fixture boundary is invalid');
   const canary = pilot?.rolePassword ?? `CANARY_${options.project}_do_not_print`;
   const paths = composePaths(repoRoot);
   const env = {
@@ -363,7 +369,11 @@ export async function startQueryWaitStack(options: {
           await runCoreMigrations(repoRoot, migrationConfig, { mode: 'up' });
         });
       } else {
-        if (options.isolatedDatabase === undefined || options.historicalMigrationCeiling !== 167)
+        if (
+          options.isolatedDatabase === undefined ||
+          (options.historicalMigrationCeiling !== 167 &&
+            !(options.historicalMigrationCeiling === 199 && invoiceAcceptance))
+        )
           throw new Error('Historical migration fixtures require a new isolated database');
         const lock = await acquireCoreMigrationLock(migrationConfig);
         try {
@@ -371,7 +381,7 @@ export async function startQueryWaitStack(options: {
           await ensureLedger(lock.client);
           await applyPending(
             lock.client,
-            discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= 167),
+            discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= options.historicalMigrationCeiling!),
           );
         } finally {
           await lock.release();
