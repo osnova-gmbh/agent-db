@@ -269,6 +269,14 @@ const retainedInvoice13Migrations = new Map([
     '5d6ceed15c6e77892814ba287b9a37ddeac41f2f3f9301ed9df6ac474b250e0d',
   ],
 ]);
+// Exact 1.3.0 -> 1.4.0 handoff changes only the namespace settings guard so a
+// retained installation can yield its Gmail checkpoint to one active successor.
+const retainedInvoice14Migrations = new Map([
+  [
+    '000014__invoice_retained_namespace_handoff',
+    '8cfa852d3fb9beddfb0a08fbc9a7f59e355f375319be871dfd69905a4dfbd912',
+  ],
+]);
 function permitsRetainedInvoiceUpgrade(
   p: InstallRequest,
   bundle: ModuleBundle,
@@ -280,6 +288,11 @@ function permitsRetainedInvoiceUpgrade(
     approved.maintenance.migrationIds[0] === '000012__invoice_existing_voucher_attachment' &&
     approved.maintenance.replaceFunctions.length === 1 &&
     approved.maintenance.replaceFunctions[0] === 'invoice_assert_material_dominance_private';
+  const exact14Maintenance =
+    approved.maintenance?.migrationIds.length === 1 &&
+    approved.maintenance.migrationIds[0] === '000014__invoice_retained_namespace_handoff' &&
+    approved.maintenance.replaceFunctions.length === 1 &&
+    approved.maintenance.replaceFunctions[0] === 'invoice_assert_settings_private';
   return (
     approved.retainPinnedWork === true &&
     p.installationId === undefined &&
@@ -288,7 +301,8 @@ function permitsRetainedInvoiceUpgrade(
     plan.status === 'ready' &&
     ((approved.maintenance === undefined &&
       bundle.manifest.version === '1.1.0' &&
-      bundle.artifactSha256 === 'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&
+      bundle.artifactSha256 ===
+        'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&
       plan.baseVersion === '1.0.0' &&
       plan.pendingMigrations.length === retainedInvoiceMigrations.size &&
       plan.pendingMigrations.every(
@@ -296,13 +310,22 @@ function permitsRetainedInvoiceUpgrade(
       )) ||
       (exact13Maintenance &&
         bundle.manifest.version === '1.3.0' &&
-        bundle.artifactSha256 === 'f55148d6872a307d0115743ab4cf674510a7861520619d168742ac1a115574e0' &&
+        bundle.artifactSha256 ===
+          'f55148d6872a307d0115743ab4cf674510a7861520619d168742ac1a115574e0' &&
         plan.baseVersion === '1.1.0' &&
         plan.pendingMigrations.length === retainedInvoice13Migrations.size &&
         plan.pendingMigrations.every(
           (migration) => retainedInvoice13Migrations.get(migration.id) === migration.sha256,
-        ))
-    )
+        )) ||
+      (exact14Maintenance &&
+        bundle.manifest.version === '1.4.0' &&
+        bundle.artifactSha256 ===
+          'f63265370cbc34bfc0f5aa2b773fa25cf79e82afcf3dee43dc72032b70c66d37' &&
+        plan.baseVersion === '1.3.0' &&
+        plan.pendingMigrations.length === retainedInvoice14Migrations.size &&
+        plan.pendingMigrations.every(
+          (migration) => retainedInvoice14Migrations.get(migration.id) === migration.sha256,
+        )))
   );
 }
 async function lockActivationRow(
