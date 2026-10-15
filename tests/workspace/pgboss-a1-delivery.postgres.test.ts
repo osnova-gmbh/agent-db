@@ -2468,6 +2468,130 @@ describe('pg-boss API delivery boundary', () => {
         (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [attachment.body['jobId']]))
           .rows[0].state,
       ).toBe('completed');
+      const successorSource = `gmail:${createHash('sha256').update(randomUUID()).digest('hex')}`;
+      const successorNamespace = 'gmail:invoice-predecessor-bridge';
+      const successor = await post(
+        '/v1/mailbox-sources',
+        {
+          source: successorSource,
+          namespace: successorNamespace,
+          checkpointKey: 'successor-bridge-checkpoint',
+          scannerPrincipalId: scannerId,
+        },
+        ada(`a2-successor-register-${randomUUID()}`),
+      );
+      expect(successor.status, JSON.stringify(successor.body)).toBe(201);
+      const successorSourceId = String(successor.body['sourceId']);
+      const successorScan = await post(
+        `/v1/mailbox-sources/${successorSourceId}/scan-claims`,
+        {},
+        scanner(`a2-successor-scan-${randomUUID()}`),
+      );
+      expect(successorScan.status, JSON.stringify(successorScan.body)).toBe(201);
+      const messageId = String(attachment.body['messageId']);
+      const attachmentRef = String(attachment.body['attachmentRef']);
+      const successorEvent = createHash('sha256')
+        .update(JSON.stringify([successorSource, messageId, attachmentRef]))
+        .digest('hex');
+      const successorScanCompleted = await post(
+        `/v1/mailbox-sources/${successorSourceId}/scan-completions`,
+        {
+          jobId: successorScan.body['jobId'],
+          deliveryGeneration: successorScan.body['deliveryGeneration'],
+          expectedVersion: 0,
+          state: {},
+          attachments: [{ eventId: successorEvent, messageId, attachmentRef }],
+        },
+        scanner(`a2-successor-scan-complete-${randomUUID()}`),
+      );
+      expect(successorScanCompleted.status, JSON.stringify(successorScanCompleted.body)).toBe(200);
+      const successorAttachment = await post(
+        `/v1/mailbox-sources/${successorSourceId}/attachment-claims`,
+        {},
+        scanner(`a2-successor-attachment-${randomUUID()}`),
+      );
+      expect(successorAttachment.status, JSON.stringify(successorAttachment.body)).toBe(201);
+      const successorAckPath = `/v1/mailbox-sources/${successorSourceId}/attachments/${String(successorAttachment.body['jobId'])}/complete`;
+      const successorAckBody = {
+        deliveryGeneration: successorAttachment.body['deliveryGeneration'],
+      };
+      expect(
+        (
+          await post(
+            successorAckPath,
+            successorAckBody,
+            scanner(`a2-successor-no-bridge-${randomUUID()}`),
+          )
+        ).status,
+      ).toBe(409);
+      const successorConfigSha = 'b'.repeat(64);
+      const bridgeKey =
+        'predecessor-processing:' +
+        createHash('sha256')
+          .update(JSON.stringify([successorSource, successorEvent, successorConfigSha]))
+          .digest('hex');
+      const bridgeState = {
+        source: successorSource,
+        event_id: successorEvent,
+        configuration_sha256: successorConfigSha,
+        mailbox: 'bridge-test@example.invalid',
+        pdf_sha256: pdf.sha256,
+        predecessor_source: source,
+        predecessor_event_id: attachment.body['eventId'],
+        predecessor_namespace: 'gmail:invoice',
+        predecessor_processing_id: admitted.body['processingId'],
+        provider_proof_id: randomUUID(),
+        provider_proof_sha256: 'c'.repeat(64),
+      };
+      const firstBridge = await post(
+        '/v1/discovery-checkpoints',
+        { namespace: successorNamespace, key: bridgeKey, expectedVersion: 0, state: bridgeState },
+        scanner(`a2-successor-bridge-${randomUUID()}`),
+      );
+      expect(firstBridge.status, JSON.stringify(firstBridge.body)).toBe(200);
+      const secondConfigSha = 'd'.repeat(64);
+      const secondBridgeKey =
+        'predecessor-processing:' +
+        createHash('sha256')
+          .update(JSON.stringify([successorSource, successorEvent, secondConfigSha]))
+          .digest('hex');
+      const secondBridge = await post(
+        '/v1/discovery-checkpoints',
+        {
+          namespace: successorNamespace,
+          key: secondBridgeKey,
+          expectedVersion: 0,
+          state: { ...bridgeState, configuration_sha256: secondConfigSha },
+        },
+        scanner(`a2-successor-bridge-two-${randomUUID()}`),
+      );
+      expect(secondBridge.status, JSON.stringify(secondBridge.body)).toBe(200);
+      const successorAckKey = scanner(`a2-successor-bridge-ack-${randomUUID()}`);
+      const successorAck = await post(successorAckPath, successorAckBody, successorAckKey);
+      expect(successorAck.status, JSON.stringify(successorAck.body)).toBe(200);
+      expect(successorAck.body).toMatchObject({
+        sourceId: successorSourceId,
+        eventId: successorEvent,
+        processingId: admitted.body['processingId'],
+      });
+      expect(await post(successorAckPath, successorAckBody, successorAckKey)).toEqual(successorAck);
+      expect(
+        (
+          await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [
+            successorAttachment.body['jobId'],
+          ])
+        ).rows[0].state,
+      ).toBe('completed');
+      expect(
+        Number(
+          (
+            await admin.query(
+              'SELECT count(*)::int AS n FROM core.processing_items WHERE tenant_id=$1 AND namespace=$2',
+              [ids.tenantA, successorNamespace],
+            )
+          ).rows[0].n,
+        ),
+      ).toBe(0);
       const remaining = await post(
         `/v1/mailbox-sources/${sourceId}/attachment-claims`,
         {},
