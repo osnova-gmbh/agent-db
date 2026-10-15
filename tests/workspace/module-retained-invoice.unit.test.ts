@@ -33,6 +33,7 @@ const TENANT = '11111111-1111-4111-8111-111111111111';
 const OLD_DIGEST = 'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5';
 const NEW_DIGEST = 'f55148d6872a307d0115743ab4cf674510a7861520619d168742ac1a115574e0';
 const HANDOFF_DIGEST = 'f63265370cbc34bfc0f5aa2b773fa25cf79e82afcf3dee43dc72032b70c66d37';
+const PLATFORM_DIGEST = 'e6474216bb4d4018ef753b7677a071aa09d3bbd7fe183516e1f7d2b1ebb0040d';
 const PREVIOUS = Array.from({ length: 10 }, (_, index) => ({
   id: `previous_${index + 1}`,
   sha256: 'a'.repeat(64),
@@ -83,11 +84,13 @@ const handoffMaintenance = {
 
 type Migration = { id: string; sha256: string; path: string };
 type Scenario = {
-  baseVersion: '1.0.0' | '1.1.0' | '1.3.0';
-  targetVersion: '1.1.0' | '1.3.0' | '1.4.0';
+  baseVersion: '1.0.0' | '1.1.0' | '1.3.0' | '1.4.0';
+  targetVersion: '1.1.0' | '1.3.0' | '1.4.0' | '1.4.1';
   digest: string;
   applied: Migration[];
   pending: Migration[];
+  head: number;
+  maxSchema: number;
 };
 
 function pending(rows: ReadonlyArray<readonly [string, string]>): Migration[] {
@@ -101,6 +104,8 @@ function scenario(overrides: Partial<Scenario> = {}) {
     digest: NEW_DIGEST,
     applied: PREVIOUS,
     pending: pending(NEW_PENDING),
+    head: 201,
+    maxSchema: 201,
     ...overrides,
   };
   const migrations = [...source.applied, ...source.pending];
@@ -110,7 +115,7 @@ function scenario(overrides: Partial<Scenario> = {}) {
       moduleKey: 'cogit.invoice',
       version: source.targetVersion,
       retention: 'preserve',
-      platform: { minSchema: 177, maxSchema: 201 },
+      platform: { minSchema: 177, maxSchema: source.maxSchema },
       upgradeFrom: [source.baseVersion],
       migrations,
       exports: [],
@@ -122,7 +127,7 @@ function scenario(overrides: Partial<Scenario> = {}) {
   };
   const rows = (items: Record<string, unknown>[]) => ({ rows: items, rowCount: items.length });
   const query = vi.fn(async (sql: string) => {
-    if (sql.includes('SELECT max(sequence)')) return rows([{ head: 201 }]);
+    if (sql.includes('SELECT max(sequence)')) return rows([{ head: source.head }]);
     if (sql.includes('FROM core.tenants WHERE')) return rows([{}]);
     if (sql.startsWith('SELECT * FROM core.tenant_modules'))
       return rows([{ version: source.baseVersion, artifact_sha256: 'b'.repeat(64), revision: 2 }]);
@@ -161,6 +166,44 @@ function drained(query: ReturnType<typeof scenario>['query']): boolean {
 }
 
 describe('exact invoice retained-work installation exception', () => {
+  it('permits exact package-only 1.4.1 platform bound update with no migrations', async () => {
+    const { query, request, approval } = scenario({
+      baseVersion: '1.4.0',
+      targetVersion: '1.4.1',
+      digest: PLATFORM_DIGEST,
+      applied: [...PREVIOUS, ...pending(NEW_PENDING), ...pending(HANDOFF_PENDING)],
+      pending: [],
+      head: 205,
+      maxSchema: 205,
+    });
+    await expect(planModule({}, request, [approval])).resolves.toMatchObject({
+      baseVersion: '1.4.0',
+      moduleVersion: '1.4.1',
+      pendingMigrations: [],
+      status: 'ready',
+    });
+    await expect(applyModule({}, request, [approval])).rejects.toThrow(
+      'reached installation attempt',
+    );
+    expect(drained(query)).toBe(false);
+  });
+
+  it('rejects any changed 1.4.1 artifact under retained work', async () => {
+    const { query, request, approval } = scenario({
+      baseVersion: '1.4.0',
+      targetVersion: '1.4.1',
+      digest: '0'.repeat(64),
+      applied: [...PREVIOUS, ...pending(NEW_PENDING), ...pending(HANDOFF_PENDING)],
+      pending: [],
+      head: 205,
+      maxSchema: 205,
+    });
+    await expect(planModule({}, request, [approval])).rejects.toMatchObject({
+      detail: 'module dependency drain required',
+    });
+    expect(drained(query)).toBe(true);
+  });
+
   it('permits only the exact 1.3.0 to 1.4.0 namespace handoff', async () => {
     const { query, request, approval } = scenario({
       baseVersion: '1.3.0',

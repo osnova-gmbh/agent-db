@@ -325,7 +325,13 @@ function permitsRetainedInvoiceUpgrade(
         plan.pendingMigrations.length === retainedInvoice14Migrations.size &&
         plan.pendingMigrations.every(
           (migration) => retainedInvoice14Migrations.get(migration.id) === migration.sha256,
-        )))
+        )) ||
+      (approved.maintenance === undefined &&
+        bundle.manifest.version === '1.4.1' &&
+        bundle.artifactSha256 ===
+          'e6474216bb4d4018ef753b7677a071aa09d3bbd7fe183516e1f7d2b1ebb0040d' &&
+        plan.baseVersion === '1.4.0' &&
+        plan.pendingMigrations.length === 0))
   );
 }
 async function lockActivationRow(
