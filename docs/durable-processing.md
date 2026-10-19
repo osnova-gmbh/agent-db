@@ -23,7 +23,9 @@ Every duplicate receipt links to that identity without creating another run.
 The optional `claim.processing` field identifies managed work. Claiming charges one
 attempt; claim replay does not charge again. A pause refunds that charge. Retry and
 lease expiry share the same budget and database-enforced eligibility time. Each
-retry receives a new dispatch/generation with no checkpoint resume data. Worker
+retry receives a new dispatch/generation. A fully committed model response is
+retained when its checkpoint, charged call, and exact output artifact belong to
+the same work and no action or uncertain later dispatch is present. Worker
 outcomes atomically settle the attempt and update processing/run/work state.
 Ordinary completion, failure, parking, cancellation and direct receipt triage
 cannot bypass managed processing state.
@@ -81,3 +83,40 @@ resumes automatically only after that action succeeds. These waits refund the
 processing attempt. Both terminal completion and settlement check the wait, including
 completion before the pause transaction. Automatic recovery records
 processing.action_resumed and preserves the canonical run/work identity.
+
+## Committed model retries
+
+Model call IDs belong to original work and a semantic model slot, not to a queue
+attempt. A downstream provider read failure must therefore reuse the saved model
+response. Ordinary retry and review requeue retain a verified complete model
+checkpoint. They do not reserve, settle, or charge that call again.
+
+The explicit `resume_committed_model` requeue reason accepts a review item with no
+awaited action, regardless of the downstream failure reason. It can recover a
+checkpoint whose mutable work pin was cleared by an older scheduler, including a
+later attempt that only prepared the identical request. Selection checks every
+model slot, same work/root/execution/attempt bindings, the charged call commitment,
+and the exact finalized response artifact. Changed requests, later dispatch
+intent, unrepresented calls, nonempty action/wait/other continuation state, and
+actions anywhere in the original work lineage are rejected. Missing responses
+and unfinished model calls still require their separate reconciliation path.
+
+Migration 206 changes SQL behavior without changing the schema-194 wire contract.
+It neither edits checkpoints or model spend history nor creates new tables.
+
+## Queue retry response
+
+The queue-backed `processing.outcome` retry route returns the canonical
+`ProcessingItemResource`, including the final `review_required` state when the
+pg-boss retry budget is exhausted. Migration 207 adds a narrow queue-authorized
+wrapper around the existing failure transition and returns that processing row
+in the same transaction. Generic worker failure keeps its existing response.
+The public wire schema remains 194, and the mutation receipt stores the exact
+canonical response so retrying the same request is idempotent.
+
+Before this fix the database transition could commit successfully while the
+route returned the generic `{attemptId, outcome}` worker-failure response.
+Generated clients rejected that response as a missing processing resource and
+reported reconciliation required. Deploy both migration 207 and the queue API
+adapter; applying the SQL alone does not change the HTTP route. Historical
+receipts are preserved and are not rewritten.

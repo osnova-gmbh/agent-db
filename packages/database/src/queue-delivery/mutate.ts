@@ -36,7 +36,9 @@ async function businessMutation(
     const artifact = action === 'fail' ? null : field(input, 'resultArtifactId');
     const row = await queryOne<{ result: unknown }>(
       client,
-      'SELECT core.queue_fail_attempt($1::uuid,$2,$3,$4,$5::uuid) AS result',
+      action === 'processing.outcome'
+        ? 'SELECT core.queue_fail_processing_attempt($1::uuid,$2,$3,$4,$5::uuid) AS result'
+        : 'SELECT core.queue_fail_attempt($1::uuid,$2,$3,$4,$5::uuid) AS result',
       [attemptId, generation, identity.attemptToken, reason, artifact],
     );
     return row?.result;

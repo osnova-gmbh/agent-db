@@ -1,6 +1,7 @@
 import './existing-postgres.setup.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { getContractSchema, validateGovernanceValue } from '../../packages/contracts/src/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
 import {
@@ -13,17 +14,23 @@ import {
   processingFixture,
 } from './durable-processing.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+import {
+  enableProcessingModelPolicy,
+  processingModelFixture,
+} from './durable-processing-model.helpers.ts';
 
 describe('durable generic content processing', () => {
   let stack: ClaimMaterializationStack;
   let fixture: ReturnType<typeof processingFixture>;
+  let modelPolicy: string;
   beforeAll(async () => {
     stack = await startClaimMaterializationStack({
       project: 'agentdb-durable-processing',
-      port: process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55529,
+      port: process.env['AGENTDB_TEST_EXISTING_POSTGRES'] === '1' ? 55524 : 55535,
       adminPort: 18179,
     });
     fixture = processingFixture(stack);
+    modelPolicy = await enableProcessingModelPolicy(stack);
   }, 240_000);
   afterAll(async () => {
     await stack?.stop();
@@ -44,10 +51,10 @@ describe('durable generic content processing', () => {
       ),
     );
     for (const result of results) expect(result.status, JSON.stringify(result.body)).toBe(202);
-    expect(results[0].body['processingId']).toBe(results[1].body['processingId']);
+    expect(results[0]!.body['processingId']).toBe(results[1]!.body['processingId']);
     const rows = await stack.ownerQuery(
       'SELECT count(*)::int AS n FROM core.processing_receipts WHERE processing_id=$1::uuid',
-      [results[0].body['processingId']],
+      [results[0]!.body['processingId']],
     );
     expect(rows.rows[0]['n']).toBe(2);
     expect(
@@ -65,22 +72,22 @@ describe('durable generic content processing', () => {
       stack.ada('other-namespace'),
     );
     expect(other.status, JSON.stringify(other.body)).toBe(202);
-    expect(other.body['processingId']).not.toBe(results[0].body['processingId']);
+    expect(other.body['processingId']).not.toBe(results[0]!.body['processingId']);
     expect(
       (
         await stack.get(
-          '/v1/processing-items/' + results[0].body['processingId'],
+          '/v1/processing-items/' + results[0]!.body['processingId'],
           stack.bev('cross-tenant'),
         )
       ).status,
     ).toBe(404);
-    await assertProcessingReadDenied(stack, results[0].body, body);
+    await assertProcessingReadDenied(stack, results[0]!.body, body);
     const receipt = await stack.post(
       '/v1/case-intakes/lookup',
       { source: 'test', externalEventId: body.intake.externalEventId + '1' },
       stack.ada('receipt'),
     );
-    expect(receipt.body['processingId']).toBe(results[0].body['processingId']);
+    expect(receipt.body['processingId']).toBe(results[0]!.body['processingId']);
     expect(receipt.body['artifactId']).toBe(body.intake.artifactId);
     expect(
       (
@@ -138,12 +145,32 @@ describe('durable generic content processing', () => {
         stack.workerAttempt(replay.token, 'retry-outcome-' + n),
       );
       expect(settled.status, JSON.stringify(settled.body)).toBe(200);
-      expect(settled.body['outcome']).toBe(n === 3 ? 'review_required' : 'retryable_failure');
+      const processingSchema = getContractSchema('ProcessingItemResource');
+      if (!processingSchema) throw new Error('ProcessingItemResource schema is not registered');
+      validateGovernanceValue(settled.body, processingSchema);
+      expect(settled.body).toMatchObject({
+        processingId: item['processingId'],
+        state: n === 3 ? 'review_required' : 'retry',
+        attempts: n,
+        resultArtifactId: result['artifactId'],
+      });
+      const repeated = await stack.post(
+        `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
+        {
+          generation: active.generation,
+          outcome: 'retry',
+          reasonCode: 'temporary_failure',
+          resultArtifactId: result['artifactId'],
+        },
+        stack.workerAttempt(replay.token, 'retry-outcome-' + n),
+      );
+      expect(repeated).toEqual(settled);
       const current = await stack.get(
         `/v1/processing-items/${item['processingId']}`,
         stack.ada(`retry-state-${n}`),
       );
       expect(current.status, JSON.stringify(current.body)).toBe(200);
+      expect(settled.body).toEqual(current.body);
       item = current.body;
       expect(item['state']).toBe(n === 3 ? 'review_required' : 'retry');
       expect(item['attempts']).toBe(n);
@@ -174,78 +201,152 @@ describe('durable generic content processing', () => {
     expect((await fixture.claim(requeue.body, 'requeued')).processing?.attempts).toBe(1);
   });
 
-  it('requeues a failed invoice from its committed model checkpoint only when explicitly requested', async () => {
-    const { item } = await fixture.admit('committed-model-' + randomUUID());
-    const active = await fixture.claim(item, 'committed-model-claim');
-    const model = await fixture.workerEvidence(active, 'committed-model-response');
-    const lineage = await stack.ownerQuery(
-      `SELECT execution.execution_id, work.root_work_item_id
-         FROM core.work_items work
-         JOIN core.executions execution
-           ON execution.tenant_id=work.tenant_id
-          AND execution.work_item_id=work.work_item_id
-        WHERE work.work_item_id=$1::uuid AND execution.attempt_id=$2::uuid`,
-      [item['workItemId'], active.attemptId],
+  it.each(['retry', 'review_required'])(
+    'preserves a committed model response after downstream %s without a second model charge',
+    async (outcome) => {
+      const model = await processingModelFixture(stack, modelPolicy);
+      const checkpoint = await model.checkpoint();
+      const failed = await model.outcome('provider_schema', outcome);
+      const current =
+        outcome === 'retry'
+          ? (
+              await stack.get(
+                `/v1/processing-items/${model.item['processingId']}`,
+                stack.ada(randomUUID()),
+              )
+            ).body
+          : (await model.requeue(failed, 'provider_read_verified_retry')).body;
+      if (outcome === 'retry') await fixture.makeDue(current);
+      const resumed = await fixture.claim(current, randomUUID());
+      expect(resumed.resume?.checkpointId).toBe(checkpoint['checkpointId']);
+      expect(resumed.resume?.priorExecutionId).toBe(model.executionId);
+      const response = await stack.get(
+        `/v1/worker/attempts/${resumed.attemptId}/artifacts/${model.model['artifactId']}/content`,
+        stack.workerAttempt(resumed.token, randomUUID()),
+      );
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      const charges = await stack.ownerQuery(
+        `SELECT (SELECT count(*)::int FROM core.model_call_intents WHERE run_id=$1::uuid) AS intents,
+          (SELECT count(*)::int FROM core.model_call_resolutions WHERE run_id=$1::uuid) AS resolutions`,
+        [model.item['runId']],
+      );
+      expect(charges.rows[0]).toEqual({ intents: 1, resolutions: 1 });
+    },
+  );
+
+  it('recovers a lost pin after a later attempt prepared the same already settled call', async () => {
+    const model = await processingModelFixture(stack, modelPolicy);
+    const checkpoint = await model.checkpoint();
+    const failed = await model.outcome();
+    const first = await model.requeue(failed);
+    expect(first.status, JSON.stringify(first.body)).toBe(202);
+    const active = await fixture.claim(first.body, randomUUID());
+    const evidence = await fixture.workerEvidence(active, randomUUID());
+    const execution = await stack.ownerQuery(
+      'SELECT execution_id FROM core.executions WHERE attempt_id=$1::uuid',
+      [active.attemptId],
     );
-    const executionId = String(lineage.rows[0]?.['execution_id']);
-    const rootWorkId = String(lineage.rows[0]?.['root_work_item_id']);
-    const checkpoint = await stack.post(
+    const executionId = String(execution.rows[0]?.['execution_id']);
+    const payload = structuredClone(model.payload);
+    payload.runtime.execution_id = executionId;
+    payload.runtime.model_slots[model.slotKey]!.phase = 'prepared';
+    const prepared = await stack.post(
       `/v1/worker/executions/${executionId}/checkpoints`,
-      {
-        generation: active.generation,
-        payload: {
-          format: 'agentdb.checkpoint.v2',
-          resumeFormat: 'agentdb.checkpoint.v2',
-          cursor: { kind: 'cogit.runtime.continuation.v1', value: '1' },
-          completedActions: [],
-          pendingWaits: [],
-          pendingActions: [],
-          runtime: {
-            format: 'cogit.runtime.continuation.v1',
-            execution_id: executionId,
-            original_work_id: rootWorkId,
-            model_slots: {
-              'invoice/interpret/v1/turn/0': {
-                phase: 'completed',
-                response: {
-                  id: model['artifactId'],
-                  mime_type: model['mediaType'],
-                  size: model['byteLength'],
-                  metadata: { hash: model['sha256'] },
-                },
-              },
-            },
-          },
-        },
-      },
-      stack.workerAttempt(active.token, 'committed-model-checkpoint'),
+      { generation: active.generation, payload },
+      stack.workerAttempt(active.token, randomUUID()),
     );
-    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
-    const failed = await stack.post(
+    expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
+    const retryFailure = await stack.post(
       `/v1/worker/attempts/${active.attemptId}/processing-outcome`,
       {
         generation: active.generation,
         outcome: 'review_required',
-        reasonCode: 'execution_failed',
-        resultArtifactId: model['artifactId'],
+        reasonCode: 'model_reservation_failed',
+        resultArtifactId: evidence['artifactId'],
       },
-      stack.workerAttempt(active.token, 'committed-model-failed'),
+      stack.workerAttempt(active.token, randomUUID()),
     );
-    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
-    const requeue = await stack.post(
-      `/v1/processing-items/${item['processingId']}/requeue`,
-      { expectedVersion: failed.body['version'], reasonCode: 'resume_committed_model' },
-      stack.ada('committed-model-requeue'),
+    expect(retryFailure.status, JSON.stringify(retryFailure.body)).toBe(200);
+    // Reproduce the pin loss caused by the previous scheduler; immutable evidence remains intact.
+    await stack.ownerQuery(
+      `UPDATE core.work_items SET resume_checkpoint_id=NULL,prior_execution_id=NULL
+        WHERE work_item_id=$1::uuid`,
+      [model.item['workItemId']],
     );
-    expect(requeue.status, JSON.stringify(requeue.body)).toBe(202);
-    const resumed = await fixture.claim(requeue.body, 'committed-model-resumed');
-    expect(resumed.resume?.checkpointId).toBe(checkpoint.body['checkpointId']);
-    expect(resumed.resume?.priorExecutionId).toBe(executionId);
+    const recovered = await model.requeue(retryFailure.body);
+    expect(recovered.status, JSON.stringify(recovered.body)).toBe(202);
+    const resumed = await fixture.claim(recovered.body, randomUUID());
+    expect(resumed.resume?.checkpointId).toBe(checkpoint['checkpointId']);
+    expect(resumed.resume?.priorExecutionId).toBe(model.executionId);
     const response = await stack.get(
-      `/v1/worker/attempts/${resumed.attemptId}/artifacts/${model['artifactId']}/content`,
-      stack.workerAttempt(resumed.token, 'committed-model-read'),
+      `/v1/worker/attempts/${resumed.attemptId}/artifacts/${model.model['artifactId']}/content`,
+      stack.workerAttempt(resumed.token, randomUUID()),
     );
     expect(response.status, JSON.stringify(response.body)).toBe(200);
+  });
+
+  it.each([
+    'root',
+    'execution',
+    'hash',
+    'unrelated_artifact',
+    'unfinished_slot',
+    'changed_request',
+    'malformed_slots',
+  ])('refuses committed-model recovery with %s evidence', async (fault) => {
+    const model = await processingModelFixture(stack, modelPolicy);
+    const payload = structuredClone(model.payload);
+    const slot = payload.runtime.model_slots[model.slotKey]!;
+    if (fault === 'root') payload.runtime.original_work_id = randomUUID();
+    if (fault === 'execution') payload.runtime.execution_id = randomUUID();
+    if (fault === 'hash') slot.response.metadata.hash = 'c'.repeat(64);
+    if (fault === 'unrelated_artifact') {
+      const unrelated = await finalizeArtifactViaApi(stack, '{}', randomUUID());
+      slot.response = {
+        id: unrelated.artifactId,
+        mime_type: unrelated.mediaType,
+        size: unrelated.byteLength,
+        metadata: { hash: unrelated.sha256 },
+      };
+    }
+    if (fault === 'unfinished_slot' || fault === 'changed_request') {
+      await model.checkpoint();
+      slot.phase = fault === 'unfinished_slot' ? 'dispatch_intent' : 'prepared';
+      if (fault === 'changed_request') slot.commitment.request_sha256 = 'c'.repeat(64);
+    }
+    await model.checkpoint(
+      fault === 'malformed_slots'
+        ? { ...payload, runtime: { ...payload.runtime, model_slots: [] } }
+        : payload,
+    );
+    const failed = await model.outcome();
+    const rejected = await model.requeue(failed);
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(400);
+    const unchanged = await stack.get(
+      `/v1/processing-items/${model.item['processingId']}`,
+      stack.ada(randomUUID()),
+    );
+    expect(unchanged.body).toMatchObject({ state: 'review_required', version: failed['version'] });
+  });
+
+  it('refuses model-only recovery after an action was created', async () => {
+    const model = await processingModelFixture(stack, modelPolicy);
+    await model.checkpoint();
+    const actionId = randomUUID();
+    await stack.ownerQuery(
+      `INSERT INTO core.objects(tenant_id,object_id,type_key,type_version,workspace_id)
+       SELECT tenant_id,$2::uuid,'action',1,workspace_id FROM core.runs WHERE run_id=$1::uuid`,
+      [model.item['runId'], actionId],
+    );
+    await stack.ownerQuery(
+      `INSERT INTO core.actions(tenant_id,action_id,lifecycle,execution_id,provider,credential_account,
+        operation,idempotency_key,principal_id,input_sha256)
+       VALUES($1::uuid,$2::uuid,'prepared',$3::uuid,'test','test','test',$2,$4::uuid,decode(repeat('ab',32),'hex'))`,
+      [stack.ids.tenantA, actionId, model.executionId, stack.ids.ada],
+    );
+    const failed = await model.outcome();
+    const rejected = await model.requeue(failed);
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(400);
   });
 
   it('refuses committed-model recovery when a failed item has no checkpoint', async () => {
@@ -465,13 +566,13 @@ describe('durable generic content processing', () => {
           try {
             await beginRequest(direct, {
               scope: 'tenant',
-              tenantId: stack.ids.tenantA,
-              principalId: stack.ids.ada,
+              tenantId: stack.ids.tenantA!,
+              principalId: stack.ids.ada!,
               requestId: randomUUID(),
               correlationId: randomUUID(),
             });
             await direct.query('SET LOCAL ROLE agentdb_queue_api');
-            await expect(direct.query(sql, values)).rejects.toMatchObject({
+            await expect(direct.query(sql, [...values])).rejects.toMatchObject({
               code: 'P0001',
               message: 'invalid_transition',
               detail: 'settled dispatch',
