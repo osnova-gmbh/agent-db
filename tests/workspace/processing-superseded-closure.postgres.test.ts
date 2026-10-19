@@ -1,4 +1,5 @@
 import './existing-postgres.setup.ts';
+import { inactiveAttemptClosureCases } from './superseded-inactive-attempts.case.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -18,6 +19,15 @@ describe('closing superseded processing of a retained installation', () => {
   let tenantId: string;
   let installation: string;
   let successorInstallation: string;
+  inactiveAttemptClosureCases({
+    stack: () => stack,
+    fixture: () => fixture,
+    tenant: () => tenantId,
+    installation: () => installation,
+    oldItem,
+    completedTwin,
+    setInstallationStatus,
+  });
 
   beforeAll(async () => {
     stack = await startClaimMaterializationStack({
