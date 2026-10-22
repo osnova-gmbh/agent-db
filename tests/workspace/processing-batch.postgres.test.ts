@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
 
 describe('bounded processing batch authority', () => {
   let stack: GovernanceStack;
@@ -14,6 +15,16 @@ describe('bounded processing batch authority', () => {
   afterAll(async () => {
     await stack?.stop();
   }, 120_000);
+
+  it('records the generated API cohort without changing the schema compatibility surface', async () => {
+    const versions = await stack.ownerQuery(
+      "SELECT component,version FROM core.component_versions WHERE component IN ('schema','openapi') ORDER BY component",
+    );
+    expect(versions.rows).toEqual([
+      { component: 'openapi', version: RELEASE_MANIFEST.components.openapi },
+      { component: 'schema', version: RELEASE_MANIFEST.components.schema },
+    ]);
+  });
 
   it('returns singular read-equivalent current state and run pins with unavailable IDs in input order', async () => {
     const missing = randomUUID();

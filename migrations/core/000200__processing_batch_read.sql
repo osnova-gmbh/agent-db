@@ -34,3 +34,10 @@ END $$;
 ALTER FUNCTION core.get_processing_batch(jsonb) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.get_processing_batch(jsonb) FROM PUBLIC,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator;
 GRANT EXECUTE ON FUNCTION core.get_processing_batch(jsonb) TO agentdb_api;
+
+-- Keep the established schema compatibility surface; record this API cohort's
+-- exact generated contract so packaged runtime readiness accepts the release.
+UPDATE core.component_versions
+ SET version='77d273826d810d523f8d1a19db4929ecf94d052178e4d0e2b1694c7356e0c72f',
+     recorded_at=clock_timestamp()
+ WHERE component='openapi';
