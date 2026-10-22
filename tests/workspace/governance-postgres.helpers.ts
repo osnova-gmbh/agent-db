@@ -7,6 +7,15 @@ import {
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
 import { seedWorkerSettlementArtifacts } from './artifact-finalize-required.helpers.ts';
+import {
+  acquireCoreMigrationLock,
+  applyPending,
+  discoverCoreMigrations,
+  ensureLedger,
+  loadApplied,
+  runCoreMigrations,
+  verifyAppliedPrefix,
+} from '../../packages/db-core/src/migration/index.ts';
 
 export type GovernanceStack = ActionArtifactStack;
 
@@ -17,7 +26,7 @@ export type GovernanceStack = ActionArtifactStack;
 export async function startGovernanceStack(
   label: string,
   adminPort: number,
-  historicalMigrationCeiling?: 167,
+  historicalMigrationCeiling?: 167 | 199,
 ): Promise<GovernanceStack> {
   if (
     !/^[a-z0-9_]{1,32}$/.test(label) ||
@@ -54,5 +63,40 @@ export async function startGovernanceStack(
       }).catch(() => undefined);
     }
     throw error;
+  }
+}
+
+/** Forward-only migration of this helper's owned cold fixture, never a live database. */
+export async function migrateGovernanceFixture(
+  stack: GovernanceStack,
+  historicalCeiling?: 199,
+): Promise<void> {
+  const { database, host, port } = stack.apiConnection;
+  if (
+    host !== '127.0.0.1' ||
+    port !== 55539 ||
+    typeof database !== 'string' ||
+    !/^invoice_governance_[a-z0-9_]+$/.test(database)
+  )
+    throw new Error('Historical upgrade requires an owned cold governance database');
+  const config = { ...stack.apiConnection, user: 'agentdb_migrator' };
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  if (historicalCeiling === undefined) {
+    await runCoreMigrations(root, config, { mode: 'up' });
+    return;
+  }
+  const lock = await acquireCoreMigrationLock(config);
+  try {
+    await lock.client.query('SET ROLE agentdb_owner');
+    await ensureLedger(lock.client);
+    await applyPending(
+      lock.client,
+      verifyAppliedPrefix(
+        discoverCoreMigrations(root).filter((migration) => migration.sequence <= historicalCeiling),
+        await loadApplied(lock.client),
+      ),
+    );
+  } finally {
+    await lock.release();
   }
 }
