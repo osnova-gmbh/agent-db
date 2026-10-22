@@ -301,7 +301,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201',
+        'openapi=77d273826d810d523f8d1a19db4929ecf94d052178e4d0e2b1694c7356e0c72f',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000194__managed_decision_recovery',
