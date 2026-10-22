@@ -1238,6 +1238,33 @@ class PrincipalResource:
 
 
 @dataclass(frozen=True)
+class ProcessingBatchItem:
+    processingId: str
+    status: Literal['available', 'unavailable']
+    processing: Any
+    run: Any
+
+
+@dataclass(frozen=True)
+class ProcessingBatchRequest:
+    processingIds: list[str]
+
+
+@dataclass(frozen=True)
+class ProcessingBatchResponse:
+    contractVersion: Literal[1]
+    items: list[ProcessingBatchItem]
+    generatedAt: str
+
+
+@dataclass(frozen=True)
+class ProcessingBatchRun:
+    runId: str
+    installationId: str
+    versionId: str
+
+
+@dataclass(frozen=True)
 class ProcessingClaim:
     processingId: str
     namespace: str
@@ -1896,6 +1923,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
     'PrincipalResource': PrincipalResource,
+    'ProcessingBatchItem': ProcessingBatchItem,
+    'ProcessingBatchRequest': ProcessingBatchRequest,
+    'ProcessingBatchResponse': ProcessingBatchResponse,
+    'ProcessingBatchRun': ProcessingBatchRun,
     'ProcessingClaim': ProcessingClaim,
     'ProcessingEventReceipt': ProcessingEventReceipt,
     'ProcessingItemResource': ProcessingItemResource,
@@ -2104,6 +2135,9 @@ class AgentDbClient:
                 False,
                 {},
             ) from None
+
+    def getProcessingBatch(self, body: ProcessingBatchRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> ProcessingBatchResponse:
+        return _decode(self._request('POST', self._path("/v1/tenants/{tenantId}/processing-items/queries/batch", tenantId=tenantId), body, 'client', options), 'ProcessingBatchResponse')
 
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')

@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { platformHeaders } from './publication-stack.helpers.ts';
-import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
+import {
+  startGovernanceStack,
+  migrateGovernanceFixture,
+  type GovernanceStack,
+} from './governance-postgres.helpers.ts';
 import {
   settingsValues,
   financialFacts,
@@ -104,7 +108,9 @@ function evaluation(facts = financialFacts()) {
 }
 describe('database-owned settings and deterministic policy governance', () => {
   beforeAll(async () => {
-    stack = await startGovernanceStack('settings', 18875);
+    // This suite repeatedly installs the immutable maxSchema199 invoice cohort.
+    // Its final test separately proves the retained settings after forward upgrade.
+    stack = await startGovernanceStack('settings', 18875, 199);
     await installInvoicePackage(stack);
     const r = await settingsWrite(settingsValues(stack), 0);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -1355,5 +1361,41 @@ describe('database-owned settings and deterministic policy governance', () => {
       'active',
       'retained',
     ]);
+  });
+  it('retains saved governance settings through the real forward migration to schema200', async () => {
+    const active = await stack.ownerQuery(
+      "SELECT s.installation_id FROM core.agent_settings s JOIN core.agent_installations i USING(tenant_id,installation_id) WHERE s.tenant_id=$1 AND i.status='active' AND s.settings_key='invoice.processor' ORDER BY s.installation_id LIMIT 1",
+      [stack.ids['tenantA']],
+    );
+    expect(active.rows).toHaveLength(1);
+    const read = () =>
+      stack.post(
+        '/v1/agent-settings/lookup',
+        {
+          installationId: active.rows[0]?.['installation_id'],
+          settingsKey: 'invoice.processor',
+        },
+        stack.mailboxAdmin(key()),
+      );
+    const before = await read();
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+    const saved = await stack.ownerQuery(
+      'SELECT to_jsonb(v) AS version FROM core.agent_settings_versions v ORDER BY tenant_id,settings_version_id',
+    );
+    await migrateGovernanceFixture(stack);
+    expect(
+      Number(
+        (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
+          .rows[0]?.['head'],
+      ),
+    ).toBe(200);
+    expect(await read()).toEqual(before);
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT to_jsonb(v) AS version FROM core.agent_settings_versions v ORDER BY tenant_id,settings_version_id',
+        )
+      ).rows,
+    ).toEqual(saved.rows);
   });
 });

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -21,7 +21,7 @@ import {
   tenantInstallLock,
   transactionInstallLock,
 } from '../../packages/deployment/src/modules/session.ts';
-import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import { createReplayBundles, type ReplayBundle } from './module-replay-fixture.helpers.ts';
 import { startPostgresBaseline, stopPostgresBaseline } from './postgres-baseline.bootstrap.ts';
 import {
   createPilotDatabase,
@@ -29,10 +29,10 @@ import {
   type PostgresBaseline,
 } from './postgres-baseline.helpers.ts';
 
-const bundlePath = fileURLToPath(new URL('./fixtures/invoice-package/bundle', import.meta.url));
 const cliPath = fileURLToPath(new URL('../../scripts/module-deploy.mjs', import.meta.url));
 let baseline: PostgresBaseline;
 let pilot: PilotDatabase;
+let bundles: [ReplayBundle, ReplayBundle] | undefined;
 let stack: {
   config: pg.ClientConfig;
   observer: pg.Client;
@@ -92,6 +92,7 @@ async function expectBackendGone(applicationName: string): Promise<void> {
 
 describe('bounded deployment lock acquisition with real PostgreSQL sessions', () => {
   beforeAll(async () => {
+    bundles = await createReplayBundles(`lock${randomUUID().replaceAll('-', '').slice(0, 12)}`);
     baseline = await startPostgresBaseline();
     pilot = await createPilotDatabase(baseline);
     const config: pg.ClientConfig = {
@@ -147,7 +148,13 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
       await stack?.observer.end();
       await pilot?.close();
     } finally {
-      if (baseline) await stopPostgresBaseline(baseline);
+      try {
+        if (baseline) await stopPostgresBaseline(baseline);
+      } finally {
+        await Promise.all(
+          bundles?.map((bundle) => rm(bundle.directory, { recursive: true, force: true })) ?? [],
+        );
+      }
     }
   }, 180_000);
 
@@ -288,17 +295,16 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
 
   it('bounds tenant contention before any install attempt or DDL, then applies after release', async () => {
     const binding = await initializeApplication(stack.config, stack.request);
-    const manifest = parseModuleManifest(
-      JSON.parse(await readFile(`${bundlePath}/manifest.json`, 'utf8')),
-    );
-    const digest = manifestDigest(manifest);
+    const bundle = bundles![0];
+    const { manifest, digest } = bundle;
+    const table = `abi_records_${manifest.moduleKey.slice('test.abi-'.length)}`;
     const request = {
       tenantId: binding.tenantId,
-      bundlePath,
+      bundlePath: bundle.directory,
       approvedArtifactSha256: digest,
       expectedRevision: 0,
     };
-    const approval = [{ moduleKey: 'cogit.invoice', artifactSha256: digest }];
+    const approval = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
     const applicationName = `d05-tenant-${randomUUID()}`;
     const blocker = new pg.Client(stack.config);
     await blocker.connect();
@@ -326,7 +332,7 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
       expect(module.rowCount).toBe(0);
       const schema = `tenant_t_${binding.tenantId.replaceAll('-', '')}`;
       const domain = await stack.observer.query('SELECT to_regclass($1) AS relation', [
-        `${schema}.invoice_documents`,
+        `${schema}.${table}`,
       ]);
       expect(domain.rows[0].relation).toBeNull();
       await expectBackendGone(applicationName);
@@ -338,6 +344,10 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
     }
     const result = await applyModule(stack.config, request, approval);
     expect(result.status).toBe('installed');
-    expect(result.ledger).toHaveLength(7);
+    expect(result.ledger).toHaveLength(manifest.migrations.length);
+    const installed = await stack.observer.query('SELECT to_regclass($1) AS relation', [
+      `tenant_t_${binding.tenantId.replaceAll('-', '')}.${table}`,
+    ]);
+    expect(installed.rows[0].relation).toBeTruthy();
   }, 120_000);
 });

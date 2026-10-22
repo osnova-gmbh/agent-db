@@ -74,7 +74,7 @@ export async function startQueryWaitStack(options: {
   telemetry?: TelemetryPort;
   queueBacked?: boolean;
   isolatedDatabase?: string;
-  historicalMigrationCeiling?: 167;
+  historicalMigrationCeiling?: 167 | 199;
   legacyDefaultPoolId?: () => string | undefined;
 }): Promise<{
   ids: Record<string, string>;
@@ -363,7 +363,10 @@ export async function startQueryWaitStack(options: {
           await runCoreMigrations(repoRoot, migrationConfig, { mode: 'up' });
         });
       } else {
-        if (options.isolatedDatabase === undefined || options.historicalMigrationCeiling !== 167)
+        if (
+          options.isolatedDatabase === undefined ||
+          ![167, 199].includes(options.historicalMigrationCeiling)
+        )
           throw new Error('Historical migration fixtures require a new isolated database');
         const lock = await acquireCoreMigrationLock(migrationConfig);
         try {
@@ -371,7 +374,9 @@ export async function startQueryWaitStack(options: {
           await ensureLedger(lock.client);
           await applyPending(
             lock.client,
-            discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= 167),
+            discoverCoreMigrations(repoRoot).filter(
+              (m) => m.sequence <= options.historicalMigrationCeiling!,
+            ),
           );
         } finally {
           await lock.release();

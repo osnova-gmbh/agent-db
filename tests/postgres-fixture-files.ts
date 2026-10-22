@@ -29,8 +29,6 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/event-multi-attribution.core.postgres.test.ts',
   'tests/workspace/event-timeline-projection.postgres.test.ts',
   'tests/workspace/external-actions.postgres.test.ts',
-  'tests/workspace/governance-security.postgres.test.ts',
-  'tests/workspace/governance-settings.postgres.test.ts',
   'tests/workspace/identity-events.postgres.test.ts',
   'tests/workspace/module-installation.postgres.test.ts',
   'tests/workspace/module-capability-scope.postgres.test.ts',

@@ -143,6 +143,10 @@ export type PoolResource = { poolId: string; definitionId: string; versionId: st
 export type PoolWorkerResource = { workerId: string; poolId: string; principalId: string; status: 'active' | 'inactive' };
 export type PrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; inputArtifactId?: string; inputAttachments?: ReadonlyArray<InputAttachment>; caseId?: string };
 export type PrincipalResource = { principalId: string; created: boolean };
+export type ProcessingBatchItem = { processingId: string; status: 'available' | 'unavailable'; processing: unknown; run: unknown };
+export type ProcessingBatchRequest = { processingIds: ReadonlyArray<string> };
+export type ProcessingBatchResponse = { contractVersion: 1; items: ReadonlyArray<ProcessingBatchItem>; generatedAt: string };
+export type ProcessingBatchRun = { runId: string; installationId: string; versionId: string };
 export type ProcessingClaim = { processingId: string; namespace: string; contentSha256: string; configurationSha256: string; sourceArtifactId: string; attempts: number; maxAttempts: number };
 export type ProcessingEventReceipt = { eventId: string; executionId: string; stageKey: string; stageOrder: number; status: 'started' | 'completed' | 'failed' | 'recorded'; replayed: boolean };
 export type ProcessingItemResource = { processingId: string; namespace: string; contentSha256: string; configurationSha256: string; governanceSnapshotId?: string; sourceArtifactId: string; inputArtifactId?: string; intakeId: string; runId: string; workItemId: string; dispatchId: string; state: 'queued' | 'processing' | 'retry' | 'completed' | 'review_required' | 'paused'; attempts: number; maxAttempts: number; retryDelaySeconds: number; version: number; retryAt?: string; reasonCode?: string; resultArtifactId?: string; awaitedActionId?: string };
@@ -378,6 +382,10 @@ export class AgentDbClient {
       retryable: false,
       details: {},
     });
+  }
+
+  async getProcessingBatch(input: ProcessingBatchRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<ProcessingBatchResponse> {
+    return this.request('POST', `/v1/tenants/${encodeURIComponent(path.tenantId)}/processing-items/queries/batch`, input, 'client', options);
   }
 
   async getHealth(): Promise<HealthResponse> {

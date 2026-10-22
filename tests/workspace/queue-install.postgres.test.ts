@@ -256,6 +256,7 @@ describe('production queue install and catalog audit', () => {
         '000197__worker_pool_claim_scope',
         '000198__settled_action_evidence_projection',
         '000199__settled_dispatch_queue_guard',
+        '000200__processing_batch_read',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

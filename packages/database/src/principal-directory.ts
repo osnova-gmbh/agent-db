@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import type { TelemetryPort } from '@agentdb/application';
+import { checkoutTimed } from './request-timing.js';
 import { queryRows, type SqlClient } from './sql.js';
 
 export interface DirectoryPrincipal extends Record<string, unknown> {
@@ -46,10 +48,11 @@ async function listActiveMemberships(
 /** Database-backed principal and membership directory for authentication adapters. */
 export function createPrincipalMembershipDirectory(
   pool: Pool,
+  telemetry?: TelemetryPort,
 ): PrincipalMembershipDirectoryAdapter {
   return {
     lookupIdentity(issuer, subject) {
-      return pool.connect().then(async (client) => {
+      return checkoutTimed(pool, telemetry, 'identity').then(async (client) => {
         try {
           return await lookupIdentity(client, issuer, subject);
         } finally {
@@ -58,7 +61,7 @@ export function createPrincipalMembershipDirectory(
       });
     },
     listActiveMemberships(principalId) {
-      return pool.connect().then(async (client) => {
+      return checkoutTimed(pool, telemetry, 'memberships').then(async (client) => {
         try {
           return await listActiveMemberships(client, principalId);
         } finally {

@@ -48,6 +48,12 @@ const METRIC_LABELS: Record<MetricName, ReadonlyArray<string>> = {
   'api.latency_ms': ['path', 'status'],
   'api.errors': ['path', 'status', 'code'],
   'api.authorization_denied': ['path', 'status'],
+  'database.duration_ms': ['lane', 'phase', 'outcome'],
+  'database.driver_statements': ['lane', 'phase', 'outcome'],
+  'database.pool_connections': ['lane', 'poolState'],
+  'api.phase_ms': ['phase', 'outcome'],
+  'api.event_loop_delay_ms': [],
+  'api.event_loop_utilization': [],
   'outbox.backlog': [],
   'outbox.retries': [],
   'queue.lag': ['queue'],
@@ -108,6 +114,29 @@ export function sanitizeMetricLabels(
   for (const key of allowed) {
     const raw = attributes[key];
     if (raw === undefined) {
+      continue;
+    }
+    if (key === 'lane' || key === 'phase' || key === 'outcome') {
+      const values =
+        key === 'lane'
+          ? ['identity', 'memberships', 'request']
+          : key === 'phase'
+            ? [
+                'pool',
+                'begin',
+                'context',
+                'sql',
+                'commit',
+                'rollback',
+                'authentication',
+                'serialization',
+              ]
+            : ['success', 'error'];
+      labels[key] = values.includes(String(raw)) ? String(raw) : 'other';
+      continue;
+    }
+    if (key === 'poolState') {
+      labels[key] = ['total', 'idle', 'waiting'].includes(String(raw)) ? String(raw) : 'other';
       continue;
     }
     if (key === 'path') {

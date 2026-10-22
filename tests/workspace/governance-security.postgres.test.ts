@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
+import {
+  startGovernanceStack,
+  migrateGovernanceFixture,
+  type GovernanceStack,
+} from './governance-postgres.helpers.ts';
 import {
   settingsValues,
   financialFacts,
@@ -23,8 +27,14 @@ function commitment(item: Record<string, unknown>) {
 describe('independent financial policy security regressions', () => {
   let stack: GovernanceStack;
   beforeAll(async () => {
-    stack = await startGovernanceStack('audit', 18876);
+    // Install the immutable approved artifact within its declared schema range,
+    // then run every security assertion against the current migrated platform.
+    stack = await startGovernanceStack('audit', 18876, 199);
     await installInvoicePackage(stack);
+    await migrateGovernanceFixture(stack);
+    expect(
+      (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations')).rows,
+    ).toEqual([{ head: 200 }]);
   }, 180000);
   afterAll(async () => {
     await stack?.stop();

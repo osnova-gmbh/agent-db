@@ -7,7 +7,11 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyModule, initializeApplication } from '../../packages/deployment/src/index.ts';
 import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
-import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
+import {
+  startGovernanceStack,
+  migrateGovernanceFixture,
+  type GovernanceStack,
+} from './governance-postgres.helpers.ts';
 import {
   settingsValues,
   financialFacts,
@@ -16,19 +20,20 @@ import {
 } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { claimAndParse } from './claim-materialization.helpers.ts';
-import { runCoreMigrations } from '../../packages/db-core/dist/index.js';
 import { rfc8785 } from '../../packages/contracts/src/events.ts';
 import { proveSharedInvoiceIdentity } from './invoice-sharing.helpers.ts';
 import { proveCrossTenantInvoiceFence } from './invoice-tenant-fence.helpers.ts';
+import { platformHeaders } from './publication-stack.helpers.ts';
 import {
   historicalFinancialSnapshot,
   populateHistoricalInvoiceHistory,
 } from './invoice-history.helpers.ts';
 
 // Immutable test-only release fixture. An extracted approved wheel may override it.
-const bundlePath =
-  process.env['AGENTDB_INVOICE_MODULE_DIRECTORY'] ??
-  fileURLToPath(new URL('./fixtures/invoice-package/bundle', import.meta.url));
+const historicalBundlePath = fileURLToPath(
+  new URL('./fixtures/invoice-package/bundle', import.meta.url),
+);
+const bundlePath = process.env['AGENTDB_INVOICE_MODULE_DIRECTORY'] ?? historicalBundlePath;
 const suffix = randomUUID().slice(0, 8);
 let stack: GovernanceStack;
 let config: pg.ClientConfig;
@@ -47,9 +52,9 @@ const refs = [
   contract_id: contractId,
 }));
 
-describe('approved invoice package real database proof', () => {
+describe('immutable schema199 invoice package installation and retained upgrade', () => {
   beforeAll(async () => {
-    stack = await startGovernanceStack('invoice_package', 18872);
+    stack = await startGovernanceStack('invoice_package', 18872, 199);
     const database = await stack.ownerQuery('SELECT current_database() AS name');
     config = {
       host: '127.0.0.1',
@@ -995,6 +1000,91 @@ describe('approved invoice package real database proof', () => {
       await rm(crossTenantBundle, { recursive: true, force: true });
     }
   });
+  it('retains installed invoice data after schema200 and rejects a fresh incompatible historical install', async () => {
+    const before = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+    const pins = await stack.ownerQuery(
+      'SELECT tenant_id,installation_id,module_key,version,artifact_sha256 FROM core.agent_installation_modules ORDER BY tenant_id,installation_id,module_key',
+    );
+    await migrateGovernanceFixture(stack);
+    expect(
+      Number(
+        (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
+          .rows[0]?.['head'],
+      ),
+    ).toBe(200);
+    const after = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
+    expect(after).toEqual(before);
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT tenant_id,installation_id,module_key,version,artifact_sha256 FROM core.agent_installation_modules ORDER BY tenant_id,installation_id,module_key',
+        )
+      ).rows,
+    ).toEqual(pins.rows);
+    const operator = await stack.post(
+      '/v1/admin/principals/resolve',
+      {
+        issuer: 'https://idp.example',
+        subject: `fresh-historical-${suffix}`,
+        kind: 'user',
+        displayName: 'Fresh historical compatibility probe',
+      },
+      platformHeaders(randomUUID()),
+    );
+    expect(operator.status, JSON.stringify(operator.body)).toBe(200);
+    const createdTenant = await stack.post(
+      '/v1/admin/tenants',
+      {
+        slug: `fresh-historical-${suffix}`,
+        displayName: 'Fresh historical compatibility probe',
+      },
+      platformHeaders(randomUUID()),
+    );
+    expect(createdTenant.status, JSON.stringify(createdTenant.body)).toBe(201);
+    const activatedTenant = await stack.post(
+      `/v1/admin/tenants/${String(createdTenant.body['tenantId'])}/activate`,
+      {
+        expectedVersion: createdTenant.body['version'],
+      },
+      platformHeaders(randomUUID()),
+    );
+    expect(activatedTenant.status, JSON.stringify(activatedTenant.body)).toBe(200);
+    const fresh = await initializeApplication(config, {
+      applicationKey: `test.incompatible-historical-${suffix}`,
+      mode: 'attach',
+      tenantId: String(createdTenant.body['tenantId']),
+      operatorPrincipalId: String(operator.body['principalId']),
+    });
+    // The negative check always targets the immutable historical artifact,
+    // even when an external compatible bundle is supplied for the positive proof.
+    const historicalDigest = manifestDigest(
+      parseModuleManifest(
+        JSON.parse(await readFile(`${historicalBundlePath}/manifest.json`, 'utf8')),
+      ),
+    );
+    await expect(
+      applyModule(
+        config,
+        {
+          tenantId: fresh.tenantId,
+          bundlePath: historicalBundlePath,
+          approvedArtifactSha256: historicalDigest,
+        },
+        [{ moduleKey: 'cogit.invoice', artifactSha256: historicalDigest }],
+      ),
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      detail: 'platform compatibility',
+    });
+    expect(
+      (
+        await stack.ownerQuery('SELECT module_key FROM core.tenant_modules WHERE tenant_id=$1', [
+          fresh.tenantId,
+        ])
+      ).rows,
+    ).toEqual([]);
+  });
 });
 
 describe('historical invoice package adoption', () => {
@@ -1183,9 +1273,8 @@ describe('historical invoice package adoption', () => {
       `SELECT to_jsonb(d) AS document,(SELECT jsonb_agg(to_jsonb(o) ORDER BY revision) FROM ${historicalSchema}.invoice_observations o WHERE o.invoice_id=d.invoice_id) AS observations FROM ${historicalSchema}.invoice_documents d`,
     );
     expect(before.rows).toHaveLength(1);
-    await runCoreMigrations(fileURLToPath(new URL('../..', import.meta.url)), historicalConfig, {
-      mode: 'up',
-    });
+    // Adopt the exact historical artifact within its immutable declared range.
+    await migrateGovernanceFixture(historical, 199);
     const adopted = await historical.ownerQuery(
       "SELECT version,revision,status FROM core.tenant_modules WHERE tenant_id=$1 AND module_key='cogit.invoice'",
       [tenant],
@@ -1295,5 +1384,14 @@ describe('historical invoice package adoption', () => {
       ]),
     );
     expect(retained.rows).toHaveLength(2);
+    await migrateGovernanceFixture(historical);
+    const upgraded = await historical.get(
+      `/v1/data/invoice-documents/${historicalInvoiceId}`,
+      historical.mailboxAdmin(randomUUID()),
+    );
+    expect(upgraded).toEqual(readable);
+    expect(
+      await historicalFinancialSnapshot(historical, historicalSchema, financialBefore),
+    ).toEqual(financialBefore);
   }, 120000);
 });

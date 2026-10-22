@@ -15,6 +15,7 @@ import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
 import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import { PROCESSING_SCHEMAS } from './processing-schemas.js';
+import { PROCESSING_BATCH_SCHEMAS } from './processing-batch-schemas.js';
 import { SPECIALIZATION_SCHEMAS } from './specialization-schemas.js';
 import { PROCESSING_EVENTS_SCHEMAS } from './processing-events-schemas.js';
 import { RUNTIME_AUDIT_SCHEMAS } from './runtime-audit-schemas.js';
@@ -38,6 +39,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   CASES_SCHEMAS,
   INTAKE_SCHEMAS,
   PROCESSING_SCHEMAS,
+  PROCESSING_BATCH_SCHEMAS,
   SPECIALIZATION_SCHEMAS,
   PROCESSING_EVENTS_SCHEMAS,
   RUNTIME_AUDIT_SCHEMAS,
