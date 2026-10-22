@@ -24,6 +24,7 @@
     "test:postgres": "node scripts/suite-failure-fixture.mjs postgres && pnpm build && node scripts/minio-image.mjs && vitest run --project postgres --project postgres-reuse",
     "test:postgres:reuse": "pnpm build && vitest run --config vitest.postgres-reuse.config.ts",
     "test:postgres:pilot": "pnpm build && vitest run --config vitest.fixture-pilot.config.ts",
+    "test:queue-profile": "pnpm build && vitest run --config vitest.queue-profile.config.ts",
     "type-check:postgres:pilot": "pnpm build && tsc -p tests/tsconfig.fixture-pilot.json",
     "test:object-store": "node scripts/suite-failure-fixture.mjs object-store && pnpm build && node scripts/minio-image.mjs && vitest run --project object-store",
     "test:stack": "node scripts/suite-failure-fixture.mjs stack && pnpm build && vitest run --project stack",
@@ -68,7 +69,8 @@
     "swagger-typescript-api": "13.12.6",
     "typescript": "5.8.3",
     "typescript-eslint": "8.70.0",
-    "vitest": "4.1.11"
+    "vite": "7.3.7",
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "pg": "^8.23.0"
@@ -80,7 +82,8 @@
       "fast-uri@>=3.0.0 <3.1.8": "3.1.8",
       "brace-expansion@>=1.0.0 <1.1.21": "1.1.21",
       "brace-expansion@>=5.0.0 <5.0.12": "5.0.12",
-      "dompurify@>=3.4.13 <=3.4.15": "3.4.16"
+      "dompurify@>=3.4.13 <3.4.17": "3.4.17",
+      "vite@>=7.0.0 <7.3.7": "7.3.7"
     }
   }
 }

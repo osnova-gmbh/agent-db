@@ -9,6 +9,7 @@ const COMMANDS: Readonly<Record<string, string>> = {
 };
 const QUERIES: Readonly<Record<string, string>> = {
   'processing.get': 'get_processing_item',
+  'processing.batch': 'get_processing_batch',
   'processing.lookup': 'lookup_processing_item',
   'processing.receipt': 'lookup_intake_receipt',
   'discovery.get': 'get_discovery_checkpoint',

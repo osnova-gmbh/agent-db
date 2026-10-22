@@ -2,7 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/application';
+import type { RequestIdentity, TelemetryPort } from '@agentdb/application';
+import { checkoutTimed } from './request-timing.js';
 import { beginRequest } from './commands/begin-request.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import { CommandError, postgresTransactionConflict } from './sql.js';
@@ -12,7 +13,11 @@ import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 
 export function createApiRequestUnitOfWork(
   pool: Pool,
-  options: { fenceQueueAttempts?: boolean; queue?: ApiTransactionalQueuePort } = {},
+  options: {
+    fenceQueueAttempts?: boolean;
+    queue?: ApiTransactionalQueuePort;
+    telemetry?: TelemetryPort;
+  } = {},
 ): ApiRequestUnitOfWorkPort {
   return {
     capability: 'api-request-unit-of-work',
@@ -20,7 +25,7 @@ export function createApiRequestUnitOfWork(
       identity: RequestIdentity,
       work: (scope: ApiRequestScope) => Promise<T>,
     ): Promise<T> {
-      const client: PoolClient = await pool.connect();
+      const client: PoolClient = await checkoutTimed(pool, options.telemetry, 'request');
       try {
         await client.query('BEGIN');
         if (identity.scope === 'tenant' && !identity.tenantId) {

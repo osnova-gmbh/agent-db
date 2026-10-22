@@ -372,6 +372,7 @@ export interface ArtifactDescriptor {
 export { VERSION_INT_MAX } from './event-parse-primitives.js';
 
 export * from './processing.js';
+export * from './processing-batch.js';
 export * from './specialization.js';
 export * from './processing-events.js';
 export * from './runtime-audit.js';

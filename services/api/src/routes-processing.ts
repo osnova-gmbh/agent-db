@@ -1,5 +1,6 @@
 import {
   parseImportProcessingItemRequest,
+  parseProcessingBatchRequest,
   parseAdmitProcessingIntakeRequest,
   parseSettleProcessingAttemptRequest,
   parseRequeueProcessingItemRequest,
@@ -21,6 +22,12 @@ export function dispatchProcessingHttp(
   query: Query,
 ): Result | undefined {
   if (method === 'POST') {
+    const batch = /^\/v1\/tenants\/([0-9a-f-]{36})\/processing-items\/queries\/batch$/.exec(path);
+    if (batch)
+      return query('processing.batch', {
+        tenantId: batch[1],
+        ...parseProcessingBatchRequest(body),
+      });
     if (path === '/v1/processing-items/import')
       return command('processing.import', parseImportProcessingItemRequest(body), 201);
     if (path === '/v1/processing-items/admit')

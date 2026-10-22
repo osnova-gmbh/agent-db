@@ -2,6 +2,7 @@ import { handleProviderDispatch } from './provider-dispatch.js';
 import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { createApiTiming } from './request-timing.js';
 import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
@@ -52,11 +53,6 @@ export interface AdminHttpServer {
   listen(): Promise<void>;
   close(): Promise<void>;
   readonly address: () => string | undefined;
-}
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(body));
 }
 
 function assertContentLengthWithin(request: IncomingMessage, maxBytes: number): void {
@@ -176,6 +172,12 @@ export function createAdminHttpServer(options: {
   readiness?: () => Promise<{ dispatchFrozen: boolean }>;
 }): AdminHttpServer {
   const host = options.host ?? '127.0.0.1';
+  const timing = createApiTiming(options.telemetry);
+  function sendJson(response: ServerResponse, status: number, body: unknown): void {
+    const json = timing.serialize(body);
+    response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+    response.end(json);
+  }
   const serverImpl = createServer((request, response) => {
     void handle(request, response);
   });
@@ -215,7 +217,9 @@ export function createAdminHttpServer(options: {
         method === 'POST' && isProviderCallback
           ? await readRawBody(request, MAX_PROVIDER_CALLBACK_BODY_BYTES)
           : undefined;
-      const identity = await authenticateHttpRequest(request, path, method, rawBody, options.auth);
+      const identity = await timing.measure('authentication', () =>
+        authenticateHttpRequest(request, path, method, rawBody, options.auth),
+      );
       const uploadContent =
         method === 'PUT' &&
         resolveHttpAuthClass(method, path) === 'client' &&
@@ -620,6 +624,7 @@ export function createAdminHttpServer(options: {
       });
     },
     close() {
+      timing.close();
       return new Promise<void>((resolve, reject) => {
         serverImpl.close((error) => (error ? reject(error) : resolve()));
       });

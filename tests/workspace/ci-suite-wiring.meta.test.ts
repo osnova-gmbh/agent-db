@@ -91,7 +91,11 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(183);
+    expect(sources).toHaveLength(187);
+    expect(sources).toContain('invoice-queue-page.cross-repo.test.ts');
+    expect(await readFile(join(repoRoot, 'vitest.queue-profile.config.ts'), 'utf8')).toContain(
+      'tests/workspace/invoice-queue-page.cross-repo.test.ts',
+    );
     expect(sources).toContain('settled-action-evidence.postgres.test.ts');
     expect(sources).toContain('terminal-processing-admission.unit.test.ts');
     expect(sources).toContain('module-maintenance.unit.test.ts');
@@ -110,7 +114,9 @@ describe('verification and CI wiring contract', () => {
     expect(sources).toContain('module-semantic-contract.postgres.test.ts');
     expect(
       sources.every((name) =>
-        /\.(unit|static|meta|contract|arch|postgres|object-store|stack)\.test\.ts$/.test(name),
+        /\.(unit|static|meta|contract|arch|postgres|object-store|stack|cross-repo)\.test\.ts$/.test(
+          name,
+        ),
       ),
     ).toBe(true);
     expect(sources.join('\n')).not.toMatch(/(?:^|\n)(?:m\d|gate-slice|sprint-)/i);

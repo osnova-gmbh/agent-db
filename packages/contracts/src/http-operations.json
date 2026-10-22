@@ -1,5 +1,14 @@
 [
   {
+    "method": "POST",
+    "path": "/v1/tenants/{tenantId}/processing-items/queries/batch",
+    "operationId": "getProcessingBatch",
+    "response": "ProcessingBatchResponse",
+    "status": 200,
+    "auth": "client",
+    "request": "ProcessingBatchRequest"
+  },
+  {
     "method": "GET",
     "path": "/health",
     "operationId": "getHealth",

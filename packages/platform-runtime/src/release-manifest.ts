@@ -185,6 +185,7 @@ export const RELEASE_MANIFEST = {
       '000197__worker_pool_claim_scope',
       '000198__settled_action_evidence_projection',
       '000199__settled_dispatch_queue_guard',
+      '000200__processing_batch_read',
     ],
   },
   components: {
@@ -192,7 +193,7 @@ export const RELEASE_MANIFEST = {
     schema: '000194__managed_decision_recovery',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'a060fd719295f1d3cd99e5dcb57244dd0b4ffdb0b2b403374969ef58f1adc201',
+    openapi: '77d273826d810d523f8d1a19db4929ecf94d052178e4d0e2b1694c7356e0c72f',
     sdk: '1/0.1.10',
   },
   api: {
@@ -251,7 +252,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '54d872dd3a49060fb0e4b0424a459352685a88431863efabe25fac423109e140',
-    python: '3c6fdaa8562d3990accafd678f6fc83a98a52707c6588ad2ff45006703ab1a97',
+    typescript: 'c764bc2505c980f3b411886156efdaae7679a23bd3d9cab987cc920393f4eb7f',
+    python: 'a747b2a34eda9ae871711903217d955d03a01091709844b714d9d9b0affa3ab4',
   },
 } as const;

@@ -85,7 +85,10 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
     password: env[config.api.queuePassword.envVar] ?? '',
   });
   const queue = queueAdapters.createTransactionalApiQueue();
-  const directory = createPrincipalMembershipDirectory(pools.core as Pool);
+  const directory = createPrincipalMembershipDirectory(
+    pools.core as Pool,
+    telemetryRuntime.telemetry,
+  );
   const workerPrincipalId =
     readEnv(env, 'AGENTDB_WORKER_PRINCIPAL_ID') ?? '44444444-4444-4444-4444-444444444444';
   const providerCallbackPrincipalId =
@@ -135,6 +138,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
           queue,
+          telemetry: telemetryRuntime.telemetry,
         }),
         queueDelivery: createApiQueueDelivery(
           pools.queue as Pool,
