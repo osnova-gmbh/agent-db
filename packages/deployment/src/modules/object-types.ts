@@ -9,7 +9,13 @@ import {
   type ModuleResource,
 } from '@agentdb/module-kit';
 
-const invoiceArtifact = '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648';
+// Exact reviewed release commitments; neither resource similarity nor a version
+// claim authorizes a new artifact to adopt the historical invoice object type.
+const invoiceArtifacts: Readonly<Record<string, string>> = {
+  '1.0.0': '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648',
+  '1.1.0': '83c91c381ddce172851c08d55bd125c2fd559c2141c42789289d2c1c37dbbe6b',
+  '1.1.1': '9bde6c54dfdaf50e5ffc305971bea5cd6325ed2dfe0810df3b4946b2c3d25e4a',
+};
 const invoiceResource = '827cb32d70148d72a723d21cf5cd934467543846bb91aea862df2049c26d27d0';
 const invoiceContract = 'c44e891cbf93ad70bdc8f59f2bb7090e0ded7c49ddd4e69cf051d2bdc86f8cba';
 const historicalContract = {
@@ -73,31 +79,36 @@ async function assertHistoricalInvoice(
   )
     collision();
   const seed = await client.query<{
+    version: string;
     artifact_sha256: string;
     manifest: unknown;
     registration: ModuleResource | null;
   }>(
-    "SELECT v.artifact_sha256,v.manifest,r.registration FROM core.module_versions v LEFT JOIN core.module_resources r ON r.module_key=v.module_key AND r.version=v.version AND r.resource_key='invoice-documents' WHERE v.module_key='cogit.invoice' AND v.version='1.0.0'",
+    "SELECT v.version,v.artifact_sha256,v.manifest,r.registration FROM core.module_versions v LEFT JOIN core.module_resources r ON r.module_key=v.module_key AND r.version=v.version AND r.resource_key='invoice-documents' WHERE v.module_key='cogit.invoice' AND v.version=ANY($1::text[])",
+    [Object.keys(invoiceArtifacts)],
   );
   if (!seed.rowCount) {
     if (
-      manifest.version !== '1.0.0' ||
-      bundle.artifactSha256 !== invoiceArtifact ||
+      invoiceArtifacts[manifest.version] === undefined ||
+      bundle.artifactSha256 !== invoiceArtifacts[manifest.version] ||
       resource.key !== 'invoice-documents' ||
       digest(resource) !== invoiceResource
     )
       collision();
     return;
   }
-  const approved = seed.rows[0]!;
-  if (
-    approved.artifact_sha256 !== invoiceArtifact ||
-    digest(approved.manifest) !== invoiceArtifact ||
-    !approved.registration ||
-    digest(approved.registration) !== invoiceResource ||
-    digest(objectContract('cogit.invoice', approved.registration)) !== invoiceContract
-  )
-    collision();
+  for (const approved of seed.rows) {
+    const artifact = invoiceArtifacts[approved.version];
+    if (
+      artifact === undefined ||
+      approved.artifact_sha256 !== artifact ||
+      digest(approved.manifest) !== artifact ||
+      !approved.registration ||
+      digest(approved.registration) !== invoiceResource ||
+      digest(objectContract('cogit.invoice', approved.registration)) !== invoiceContract
+    )
+      collision();
+  }
 }
 
 async function assertStoredResources(client: pg.Client, manifest: ModuleManifest): Promise<void> {
