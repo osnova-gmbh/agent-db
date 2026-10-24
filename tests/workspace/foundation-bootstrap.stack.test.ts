@@ -264,6 +264,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000198__settled_action_evidence_projection',
         '000199__settled_dispatch_queue_guard',
         '000200__processing_batch_read',
+        '000201__module_policy_pinned_version',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

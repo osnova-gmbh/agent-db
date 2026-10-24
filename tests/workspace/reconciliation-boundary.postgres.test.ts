@@ -106,6 +106,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000198__settled_action_evidence_projection',
       '000199__settled_dispatch_queue_guard',
       '000200__processing_batch_read',
+      '000201__module_policy_pinned_version',
     ]);
     expect(
       (
