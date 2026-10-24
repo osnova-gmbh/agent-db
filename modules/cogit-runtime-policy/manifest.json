@@ -3,7 +3,7 @@
   "moduleKey": "cogit.runtime-policy",
   "version": "1.0.0",
   "platform": {
-    "minSchema": 201,
+    "minSchema": 202,
     "maxSchema": 999999
   },
   "upgradeFrom": [],

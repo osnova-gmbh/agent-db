@@ -6,6 +6,10 @@ import { resolve, join } from 'node:path';
 import pg from 'pg';
 import { exportProofEvidence } from './runtime-policy-proof-evidence.mjs';
 
+// Explicitly bounded synthetic accounting cap for this isolated acceptance fixture.
+const modelCap = process.env.COGIT_POLICY_FIXTURE_MODEL_CAP ?? '20';
+if (modelCap.trim() !== modelCap || !/^(?:[1-9][0-9]?|100)$/.test(modelCap))
+  throw new Error('Fixture model cap must be an integer from 1 through 100');
 const directory = resolve(process.argv[2] ?? '');
 if (!directory.includes('cogit-runtime-policy-proof-'))
   throw new Error('Owned acceptance directory required');
@@ -101,7 +105,7 @@ try {
           settingsKey: 'model-spend',
           schemaKey: 'model.spend.v1',
           expectedVersion: 0,
-          values: { currency: 'USD', priceVersion, maxRunCost: '20' },
+          values: { currency: 'USD', priceVersion, maxRunCost: modelCap },
         },
         'a2-mailbox-admin',
       );
@@ -166,7 +170,7 @@ try {
           installationId: cohort.route.installationId,
           model: 'openai:gpt-5.6-terra',
           syntheticAccountingRates: true,
-          perRunCap: '20',
+          perRunCap: modelCap,
           settings: settings.body,
         }),
         { mode: 0o600 },

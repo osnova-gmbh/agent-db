@@ -1000,7 +1000,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
       await rm(crossTenantBundle, { recursive: true, force: true });
     }
   });
-  it('retains installed invoice data after schema201 and rejects a fresh incompatible historical install', async () => {
+  it('retains installed invoice data after schema202 and rejects a fresh incompatible historical install', async () => {
     const before = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(before.status, JSON.stringify(before.body)).toBe(200);
     const pins = await stack.ownerQuery(
@@ -1012,7 +1012,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(201);
+    ).toBe(202);
     const after = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(after).toEqual(before);
     expect(
