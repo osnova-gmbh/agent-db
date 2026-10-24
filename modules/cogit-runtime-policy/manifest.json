@@ -1,0 +1,680 @@
+{
+  "formatVersion": 1,
+  "moduleKey": "cogit.runtime-policy",
+  "version": "1.0.0",
+  "platform": {
+    "minSchema": 202,
+    "maxSchema": 999999
+  },
+  "upgradeFrom": [],
+  "retention": "preserve",
+  "migrations": [
+    {
+      "id": "000001__runtime_policy",
+      "path": "migrations/000001__runtime_policy.sql",
+      "sha256": "308a1d50a5bedb63cc3a255022a3de7c8496d73cf32e5c81b2eb4896e18867c7"
+    }
+  ],
+  "files": [],
+  "exports": [
+    {
+      "key": "checkpoint.evaluate",
+      "kind": "command",
+      "version": "1.0.0",
+      "contractId": "runtime.checkpoint.v1",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          },
+          "checkpoint": {
+            "type": "object",
+            "properties": {
+              "checkpointId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "phase": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "enum": ["pre_run", "post_run", "checkpoint", "pre_tool", "post_tool"]
+              },
+              "operation": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["run", "action", "tool"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "agentVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "descriptorSha256": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "risk": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["read", "write", "financial", "external", "destructive"]
+                  },
+                  "idempotency": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["none", "inherent", "keyed"]
+                  },
+                  "requiredCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "moduleScope": {
+                          "type": ["string", "null"],
+                          "maxLength": 256
+                        }
+                      },
+                      "required": ["name", "moduleScope"],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 128
+                  },
+                  "requiresApproval": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "agentVersion",
+                  "descriptorSha256",
+                  "risk",
+                  "idempotency",
+                  "requiredCapabilities",
+                  "requiresApproval"
+                ],
+                "additionalProperties": false
+              },
+              "manifestSha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "inputSha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "resultSha256": {
+                "type": ["string", "null"],
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "effectState": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "enum": ["not_started", "completed", "failed", "unknown"]
+              }
+            },
+            "required": [
+              "checkpointId",
+              "phase",
+              "operation",
+              "manifestSha256",
+              "inputSha256",
+              "resultSha256",
+              "effectState"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["requestId", "checkpoint"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "decisionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          },
+          "effect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": ["allow", "deny", "require_approval"]
+          },
+          "subject": {
+            "type": "object",
+            "properties": {
+              "tenantId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "principalId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "installationId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "executionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "attemptId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "tenantId",
+              "principalId",
+              "installationId",
+              "runId",
+              "executionId",
+              "attemptId",
+              "generation"
+            ],
+            "additionalProperties": false
+          },
+          "checkpointSha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "policyRefs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "policyVersionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36
+                },
+                "bindingId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36
+                },
+                "bindingVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "evaluationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36
+                },
+                "outcome": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "enum": ["allowed", "denied", "not_applicable"]
+                },
+                "reasonCode": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "policyVersionId",
+                "bindingId",
+                "bindingVersion",
+                "evaluationId",
+                "outcome",
+                "reasonCode"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 128,
+            "minItems": 1
+          },
+          "reasonCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "decisionId",
+          "effect",
+          "subject",
+          "checkpointSha256",
+          "policyRefs",
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "functionName": "runtime_policy_checkpoint",
+      "callerKinds": ["fenced_worker"],
+      "capability": "runtime.checkpoint",
+      "policyScope": "installation",
+      "requiredPolicies": ["runtime.execution.v1"]
+    },
+    {
+      "key": "policy.evaluate",
+      "kind": "evaluator",
+      "version": "1.0.0",
+      "contractId": "runtime.policy.evaluate.v1",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "allowedRisks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "maxItems": 5
+              },
+              "approvalRisks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "maxItems": 5
+              },
+              "deniedOperations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "maxItems": 128
+              }
+            },
+            "required": ["allowedRisks", "approvalRisks", "deniedOperations"],
+            "additionalProperties": false
+          },
+          "facts": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              "checkpoint": {
+                "type": "object",
+                "properties": {
+                  "checkpointId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "phase": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["pre_run", "post_run", "checkpoint", "pre_tool", "post_tool"]
+                  },
+                  "operation": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "enum": ["run", "action", "tool"]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "agentVersion": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "descriptorSha256": {
+                        "type": "string",
+                        "minLength": 64,
+                        "maxLength": 64
+                      },
+                      "risk": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "enum": ["read", "write", "financial", "external", "destructive"]
+                      },
+                      "idempotency": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "enum": ["none", "inherent", "keyed"]
+                      },
+                      "requiredCapabilities": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "moduleScope": {
+                              "type": ["string", "null"],
+                              "maxLength": 256
+                            }
+                          },
+                          "required": ["name", "moduleScope"],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 128
+                      },
+                      "requiresApproval": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name",
+                      "agentVersion",
+                      "descriptorSha256",
+                      "risk",
+                      "idempotency",
+                      "requiredCapabilities",
+                      "requiresApproval"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "manifestSha256": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "inputSha256": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "resultSha256": {
+                    "type": ["string", "null"],
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "effectState": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["not_started", "completed", "failed", "unknown"]
+                  }
+                },
+                "required": [
+                  "checkpointId",
+                  "phase",
+                  "operation",
+                  "manifestSha256",
+                  "inputSha256",
+                  "resultSha256",
+                  "effectState"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["requestId", "checkpoint"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["parameters", "facts"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": ["allow", "deny"]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["outcome", "reason"],
+        "additionalProperties": false
+      },
+      "functionName": "runtime_policy_evaluate",
+      "callerKinds": ["fenced_worker"],
+      "capability": "runtime.checkpoint",
+      "policyScope": "installation",
+      "requiredPolicies": []
+    }
+  ],
+  "resources": [],
+  "policies": [
+    {
+      "key": "runtime.execution.v1",
+      "version": "1.0.0",
+      "evaluator": "policy.evaluate",
+      "parametersSchema": {
+        "type": "object",
+        "properties": {
+          "allowedRisks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 5
+          },
+          "approvalRisks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 5
+          },
+          "deniedOperations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "maxItems": 128
+          }
+        },
+        "required": ["allowedRisks", "approvalRisks", "deniedOperations"],
+        "additionalProperties": false
+      },
+      "factsSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          },
+          "checkpoint": {
+            "type": "object",
+            "properties": {
+              "checkpointId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "phase": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "enum": ["pre_run", "post_run", "checkpoint", "pre_tool", "post_tool"]
+              },
+              "operation": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["run", "action", "tool"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "agentVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "descriptorSha256": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "risk": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["read", "write", "financial", "external", "destructive"]
+                  },
+                  "idempotency": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "enum": ["none", "inherent", "keyed"]
+                  },
+                  "requiredCapabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "moduleScope": {
+                          "type": ["string", "null"],
+                          "maxLength": 256
+                        }
+                      },
+                      "required": ["name", "moduleScope"],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 128
+                  },
+                  "requiresApproval": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "agentVersion",
+                  "descriptorSha256",
+                  "risk",
+                  "idempotency",
+                  "requiredCapabilities",
+                  "requiresApproval"
+                ],
+                "additionalProperties": false
+              },
+              "manifestSha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "inputSha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "resultSha256": {
+                "type": ["string", "null"],
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "effectState": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "enum": ["not_started", "completed", "failed", "unknown"]
+              }
+            },
+            "required": [
+              "checkpointId",
+              "phase",
+              "operation",
+              "manifestSha256",
+              "inputSha256",
+              "resultSha256",
+              "effectState"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": ["requestId", "checkpoint"],
+        "additionalProperties": false
+      },
+      "defaults": {
+        "allowedRisks": ["read", "write"],
+        "approvalRisks": ["financial", "external", "destructive"],
+        "deniedOperations": []
+      },
+      "enforcementPoints": ["checkpoint.evaluate"],
+      "mandatory": true
+    }
+  ],
+  "evidence": []
+}

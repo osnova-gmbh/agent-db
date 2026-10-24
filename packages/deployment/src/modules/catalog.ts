@@ -44,7 +44,7 @@ export async function verifyModuleCatalog(
     [schema],
   );
   if (
-    !tables.rowCount ||
+    (m.resources.length > 0 && !tables.rowCount) ||
     tables.rows.some(
       (r) =>
         !r.relrowsecurity ||

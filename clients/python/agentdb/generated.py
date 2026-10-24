@@ -1135,6 +1135,7 @@ class ModuleReadiness:
     cohortStatus: Literal['active', 'retained']
     databasePackages: list[dict[str, Any]]
     failures: list[dict[str, Any]]
+    runtimeContinuationFormats: list[Literal['cogit.runtime.continuation.v1', 'cogit.runtime.continuation.v2']] | None = None
 
 
 ModuleResult = dict[str, Any]

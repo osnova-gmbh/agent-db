@@ -26,7 +26,7 @@ export type GovernanceStack = ActionArtifactStack;
 export async function startGovernanceStack(
   label: string,
   adminPort: number,
-  historicalMigrationCeiling?: 167 | 199,
+  historicalMigrationCeiling?: 167 | 199 | 200,
 ): Promise<GovernanceStack> {
   if (
     !/^[a-z0-9_]{1,32}$/.test(label) ||
@@ -69,7 +69,7 @@ export async function startGovernanceStack(
 /** Forward-only migration of this helper's owned cold fixture, never a live database. */
 export async function migrateGovernanceFixture(
   stack: GovernanceStack,
-  historicalCeiling?: 199,
+  historicalCeiling?: 199 | 200,
 ): Promise<void> {
   const { database, host, port } = stack.apiConnection;
   if (

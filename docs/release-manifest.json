@@ -185,7 +185,9 @@
       "000197__worker_pool_claim_scope",
       "000198__settled_action_evidence_projection",
       "000199__settled_dispatch_queue_guard",
-      "000200__processing_batch_read"
+      "000200__processing_batch_read",
+      "000201__module_policy_pinned_version",
+      "000202__runtime_journal_artifact_reads"
     ]
   },
   "components": {
@@ -193,7 +195,7 @@
     "schema": "000194__managed_decision_recovery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "77d273826d810d523f8d1a19db4929ecf94d052178e4d0e2b1694c7356e0c72f",
+    "openapi": "303f1b7d262424adac43c942456e5d21fdbe395402089317aa17b6ce7bb69c39",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -252,7 +254,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "c764bc2505c980f3b411886156efdaae7679a23bd3d9cab987cc920393f4eb7f",
-    "python": "a747b2a34eda9ae871711903217d955d03a01091709844b714d9d9b0affa3ab4"
+    "typescript": "a25188b3c4c868b14bd7db48d4b51d83fe74e7dd0a7c543bbd8cec5015af34a5",
+    "python": "c9ab6fa3f8574191cc02e5fc382b2142d38fc44c691482d9d1b9001afe52fc83"
   }
 }

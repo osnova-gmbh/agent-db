@@ -74,7 +74,7 @@ export async function startQueryWaitStack(options: {
   telemetry?: TelemetryPort;
   queueBacked?: boolean;
   isolatedDatabase?: string;
-  historicalMigrationCeiling?: 167 | 199;
+  historicalMigrationCeiling?: 167 | 199 | 200;
   legacyDefaultPoolId?: () => string | undefined;
 }): Promise<{
   ids: Record<string, string>;
@@ -365,7 +365,7 @@ export async function startQueryWaitStack(options: {
       } else {
         if (
           options.isolatedDatabase === undefined ||
-          ![167, 199].includes(options.historicalMigrationCeiling)
+          ![167, 199, 200].includes(options.historicalMigrationCeiling)
         )
           throw new Error('Historical migration fixtures require a new isolated database');
         const lock = await acquireCoreMigrationLock(migrationConfig);

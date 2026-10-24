@@ -283,6 +283,8 @@ describe('core migration runner', () => {
         '000198__settled_action_evidence_projection',
         '000199__settled_dispatch_queue_guard',
         '000200__processing_batch_read',
+        '000201__module_policy_pinned_version',
+        '000202__runtime_journal_artifact_reads',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -301,7 +303,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=77d273826d810d523f8d1a19db4929ecf94d052178e4d0e2b1694c7356e0c72f',
+        'openapi=303f1b7d262424adac43c942456e5d21fdbe395402089317aa17b6ce7bb69c39',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000194__managed_decision_recovery',

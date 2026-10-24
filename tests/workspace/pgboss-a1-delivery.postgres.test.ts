@@ -749,6 +749,12 @@ describe('pg-boss API delivery boundary', () => {
     expect(admitted.status).toBe(202);
     const claim = await post('/v1/worker/claims', {}, worker(`terminal-claim-${randomUUID()}`));
     expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+    const execution = await post(
+      `/v1/worker/attempts/${String(claim.body['attemptId'])}/executions`,
+      { generation: claim.body['generation'] },
+      attemptWorkerHeaders(String(claim.body['token']), `terminal-execution-${randomUUID()}`),
+    );
+    expect(execution.status, JSON.stringify(execution.body)).toBe(201);
     const jobId = String((claim.body['delivery'] as Record<string, unknown>)['jobId']);
     const job = await admin.query('SELECT name,state FROM pgboss.job WHERE id=$1', [jobId]);
     expect(job.rows[0].state).toBe('active');
@@ -865,6 +871,13 @@ describe('pg-boss API delivery boundary', () => {
       expired_events: 1,
       signals: 1,
     });
+    expect(
+      (
+        await admin.query('SELECT lifecycle FROM core.executions WHERE execution_id=$1', [
+          execution.body['executionId'],
+        ])
+      ).rows[0].lifecycle,
+    ).toBe('interrupted');
     expect(await project()).toEqual([]);
   }, 120_000);
 

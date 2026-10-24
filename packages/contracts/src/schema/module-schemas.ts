@@ -157,6 +157,16 @@ export const MODULE_SCHEMAS: ContractSchemaRegistry = {
       deploymentId: AGENTDB_ID,
       poolId: AGENTDB_ID,
       cohortStatus: { type: 'string', enum: ['active', 'retained'] },
+      runtimeContinuationFormats: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 2,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: ['cogit.runtime.continuation.v1', 'cogit.runtime.continuation.v2'],
+        },
+      },
       databasePackages: { type: 'array', maxItems: 64, items: JSON_OBJECT },
       failures: {
         type: 'array',

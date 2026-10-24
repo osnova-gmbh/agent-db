@@ -130,10 +130,12 @@ async function schemaHead(stack: GovernanceStack): Promise<number> {
   );
 }
 
+// This exact approved artifact cohort declares maxSchema200. Retained installations
+// are separately tested on the current platform by invoice-package/governance suites.
 describe('actual current invoice and evaluation bundles at schema200', () => {
   let stack: GovernanceStack;
   beforeAll(async () => {
-    stack = await startGovernanceStack('rel_fresh', 18889);
+    stack = await startGovernanceStack('rel_fresh', 18889, 200);
     await attach(stack);
   }, 240_000);
   afterAll(async () => {
@@ -269,7 +271,7 @@ describe('actual invoice1.1.0 to1.1.1 retained installation', () => {
     expect(before.documents).toHaveLength(1);
     expect(before.bindings).toHaveLength(1);
     expect(before.bindings[0]).toMatchObject({ version: '1.1.0', artifact_sha256: previousDigest });
-    await migrateGovernanceFixture(stack);
+    await migrateGovernanceFixture(stack, 200);
     expect(await schemaHead(stack)).toBe(200);
     const upgraded = await install(stack, current, true);
     expect(upgraded.status).toBe('installed');
