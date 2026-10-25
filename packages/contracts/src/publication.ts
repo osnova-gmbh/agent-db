@@ -9,6 +9,10 @@ import {
   requireString,
 } from './parse.js';
 
+/** Existing slugs and canonical lowercase UUIDs are stable definition identities. */
+export const DEFINITION_KEY =
+  /^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
 export interface CreatePublisherRequest {
   slug: string;
   displayName: string;
@@ -61,7 +65,7 @@ export function parseCreateDefinitionRequest(value: unknown): CreateDefinitionRe
   const record = asRecord(value);
   rejectCallerIdentity(record);
   const stableKey = requireString(record, 'stableKey').toLowerCase();
-  if (!SLUG.test(stableKey)) throw new Error('validation_failed');
+  if (!DEFINITION_KEY.test(stableKey)) throw new Error('validation_failed');
   return {
     publisherId: requireString(record, 'publisherId'),
     stableKey,

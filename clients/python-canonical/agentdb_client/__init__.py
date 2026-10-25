@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.10"
+__version__ = "0.2.11"
 
 # Define package exports
 __all__ = [
@@ -77,6 +77,7 @@ __all__ = [
     "CaseGraphPageEdgesInner",
     "CaseGraphPageNodesInner",
     "CaseIntakeResource",
+    "CaseIntakeResourceArtifact",
     "CaseResource",
     "CaseStartTemplateResource",
     "CaseStartTemplateResourceTasksInner",
@@ -109,6 +110,8 @@ __all__ = [
     "ClaimWorkParentsOneOf2",
     "ClaimWorkParentsOneOf3",
     "ClaimWorkRequest",
+    "CohortTransitionRequest",
+    "CohortTransitionResource",
     "CompensateActionRequest",
     "CompleteAttemptRequest",
     "CompleteMailboxAttachmentRequest",
@@ -217,6 +220,10 @@ __all__ = [
     "PoolWorkerResource",
     "PrepareActionRequest",
     "PrincipalResource",
+    "ProcessingBatchItem",
+    "ProcessingBatchRequest",
+    "ProcessingBatchResponse",
+    "ProcessingBatchRun",
     "ProcessingClaim",
     "ProcessingEventReceipt",
     "ProcessingItemResource",
@@ -353,6 +360,7 @@ from agentdb_client.models.case_graph_page import CaseGraphPage as CaseGraphPage
 from agentdb_client.models.case_graph_page_edges_inner import CaseGraphPageEdgesInner as CaseGraphPageEdgesInner
 from agentdb_client.models.case_graph_page_nodes_inner import CaseGraphPageNodesInner as CaseGraphPageNodesInner
 from agentdb_client.models.case_intake_resource import CaseIntakeResource as CaseIntakeResource
+from agentdb_client.models.case_intake_resource_artifact import CaseIntakeResourceArtifact as CaseIntakeResourceArtifact
 from agentdb_client.models.case_resource import CaseResource as CaseResource
 from agentdb_client.models.case_start_template_resource import CaseStartTemplateResource as CaseStartTemplateResource
 from agentdb_client.models.case_start_template_resource_tasks_inner import CaseStartTemplateResourceTasksInner as CaseStartTemplateResourceTasksInner
@@ -385,6 +393,8 @@ from agentdb_client.models.claim_work_parents_one_of1 import ClaimWorkParentsOne
 from agentdb_client.models.claim_work_parents_one_of2 import ClaimWorkParentsOneOf2 as ClaimWorkParentsOneOf2
 from agentdb_client.models.claim_work_parents_one_of3 import ClaimWorkParentsOneOf3 as ClaimWorkParentsOneOf3
 from agentdb_client.models.claim_work_request import ClaimWorkRequest as ClaimWorkRequest
+from agentdb_client.models.cohort_transition_request import CohortTransitionRequest as CohortTransitionRequest
+from agentdb_client.models.cohort_transition_resource import CohortTransitionResource as CohortTransitionResource
 from agentdb_client.models.compensate_action_request import CompensateActionRequest as CompensateActionRequest
 from agentdb_client.models.complete_attempt_request import CompleteAttemptRequest as CompleteAttemptRequest
 from agentdb_client.models.complete_mailbox_attachment_request import CompleteMailboxAttachmentRequest as CompleteMailboxAttachmentRequest
@@ -493,6 +503,10 @@ from agentdb_client.models.pool_resource import PoolResource as PoolResource
 from agentdb_client.models.pool_worker_resource import PoolWorkerResource as PoolWorkerResource
 from agentdb_client.models.prepare_action_request import PrepareActionRequest as PrepareActionRequest
 from agentdb_client.models.principal_resource import PrincipalResource as PrincipalResource
+from agentdb_client.models.processing_batch_item import ProcessingBatchItem as ProcessingBatchItem
+from agentdb_client.models.processing_batch_request import ProcessingBatchRequest as ProcessingBatchRequest
+from agentdb_client.models.processing_batch_response import ProcessingBatchResponse as ProcessingBatchResponse
+from agentdb_client.models.processing_batch_run import ProcessingBatchRun as ProcessingBatchRun
 from agentdb_client.models.processing_claim import ProcessingClaim as ProcessingClaim
 from agentdb_client.models.processing_event_receipt import ProcessingEventReceipt as ProcessingEventReceipt
 from agentdb_client.models.processing_item_resource import ProcessingItemResource as ProcessingItemResource

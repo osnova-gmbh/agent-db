@@ -7,6 +7,7 @@ function patternFor(path: string): RegExp {
   const escaped = path
     .replace(/\{tenantId\}/g, UUID)
     .replace(/\{definitionId\}/g, UUID)
+    .replace(/\{installationId\}/g, UUID)
     .replace(/\{poolId\}/g, UUID)
     .replace(/\{runId\}/g, UUID)
     .replace(/\{callId\}/g, UUID)

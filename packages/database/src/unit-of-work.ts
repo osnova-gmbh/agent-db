@@ -6,7 +6,7 @@ import type { RequestIdentity, TelemetryPort } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
 import { beginRequest } from './commands/begin-request.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
-import { CommandError, postgresTransactionConflict } from './sql.js';
+import { CommandError, postgresRequestFailure } from './sql.js';
 import { queryOne } from './sql.js';
 import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
 import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
@@ -94,7 +94,7 @@ export function createApiRequestUnitOfWork(
         } catch {
           /* keep original error */
         }
-        throw postgresTransactionConflict(error) ?? error;
+        throw postgresRequestFailure(error) ?? error;
       } finally {
         client.release();
       }

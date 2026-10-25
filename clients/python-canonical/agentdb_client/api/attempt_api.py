@@ -4975,7 +4975,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> Dict[str, object]:
+    ) -> object:
         """invoke_worker_module_command
 
 
@@ -5027,7 +5027,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -5066,7 +5066,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[Dict[str, object]]:
+    ) -> ApiResponse[object]:
         """invoke_worker_module_command
 
 
@@ -5118,7 +5118,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -5209,7 +5209,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -5336,7 +5336,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> Dict[str, object]:
+    ) -> object:
         """invoke_worker_module_query
 
 
@@ -5388,7 +5388,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -5427,7 +5427,7 @@ class AttemptApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[Dict[str, object]]:
+    ) -> ApiResponse[object]:
         """invoke_worker_module_query
 
 
@@ -5479,7 +5479,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",
@@ -5570,7 +5570,7 @@ class AttemptApi:
         )
 
         _response_types_map: Dict[str, Optional[str]] = {
-            '200': "Dict[str, object]",
+            '200': "object",
             '401': "AgentDbError",
             '403': "AgentDbError",
             '404': "AgentDbError",

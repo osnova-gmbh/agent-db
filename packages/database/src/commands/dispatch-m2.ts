@@ -1,4 +1,5 @@
 import { executionArtifactCommand } from './worker-artifacts.js';
+import { transitionAgentCohort } from './cohort-lifecycle.js';
 import {
   createDefinition,
   createDeployment,
@@ -41,6 +42,16 @@ export function dispatchM2Command(
   hash: Buffer,
 ): Promise<unknown> | undefined {
   switch (name) {
+    case 'admin.cohorts.retain':
+    case 'admin.cohorts.retire':
+      return transitionAgentCohort(client, {
+        tenantId: text(input, 'tenantId'),
+        installationId: text(input, 'installationId'),
+        deploymentId: text(input, 'deploymentId'),
+        transition: name === 'admin.cohorts.retain' ? 'retain' : 'retire',
+        idempotencyKey,
+        requestHash: hash,
+      });
     case 'admin.publishers.create':
       return createPublisher(client, {
         slug: text(input, 'slug'),

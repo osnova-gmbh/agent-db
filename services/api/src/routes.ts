@@ -7,6 +7,7 @@ import {
   parseCreateDefinitionRequest,
   parseCreateDeploymentRequest,
   parseCreateInstallationRequest,
+  parseCohortTransitionRequest,
   parseCreateMembershipRequest,
   parseCreatePoolRequest,
   parseCreatePoolWorkerRequest,
@@ -109,6 +110,14 @@ export async function dispatchHttp(
   }
   if (method === 'POST' && path === '/v1/admin/installations') {
     return command('admin.installations.create', parseCreateInstallationRequest(body), 201);
+  }
+  const cohort = new RegExp(`^/v1/admin/installations/(${UUID})/(retain|retire)$`).exec(path);
+  if (method === 'POST' && cohort) {
+    return command(
+      `admin.cohorts.${cohort[2]}`,
+      { installationId: cohort[1], ...parseCohortTransitionRequest(body) },
+      200,
+    );
   }
   if (method === 'POST' && path === '/v1/admin/pools') {
     return command('admin.pools.create', parseCreatePoolRequest(body), 201);

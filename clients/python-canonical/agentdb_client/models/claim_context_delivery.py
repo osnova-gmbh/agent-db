@@ -30,7 +30,6 @@ class ClaimContextDelivery(BaseModel):
     """ # noqa: E501
     manifest: ClaimContextManifest
     snapshot: ClaimContextSnapshot
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["manifest", "snapshot"]
 
     model_config = ConfigDict(
@@ -63,10 +62,8 @@ class ClaimContextDelivery(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -80,11 +77,6 @@ class ClaimContextDelivery(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of snapshot
         if self.snapshot:
             _dict['snapshot'] = self.snapshot.to_dict()
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -103,9 +95,4 @@ class ClaimContextDelivery(BaseModel):
             "manifest": ClaimContextManifest.from_dict(obj["manifest"]) if obj.get("manifest") is not None else None,
             "snapshot": ClaimContextSnapshot.from_dict(obj["snapshot"]) if obj.get("snapshot") is not None else None
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

@@ -153,4 +153,6 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"operationId":"settleModelSpend","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle","status":200,"auth":"attempt","request":"SettleModelSpendRequest","response":"ModelSpendSettlementResource"},
   {"operationId":"markModelSpendUncertain","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain","status":200,"auth":"attempt","request":"MarkModelSpendUncertainRequest","response":"ModelSpendUncertaintyResource"},
   {"operationId":"reconcileModelSpend","method":"POST","path":"/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile","status":200,"auth":"client","request":"ReconcileModelSpendRequest","response":"ModelSpendReconciliationResource"},
+  {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retain","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retainAgentCohort"},
+  {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retire","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retireAgentCohort"},
 ];

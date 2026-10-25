@@ -37,7 +37,6 @@ class PrepareActionRequest(BaseModel):
     input_artifact_id: Optional[UUID] = Field(default=None, alias="inputArtifactId")
     input_attachments: Optional[Annotated[List[InputAttachment], Field(max_length=32)]] = Field(default=None, alias="inputAttachments")
     case_id: Optional[UUID] = Field(default=None, alias="caseId")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId"]
 
     @field_validator('input_sha256', mode='before')
@@ -78,10 +77,8 @@ class PrepareActionRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -96,11 +93,6 @@ class PrepareActionRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -125,9 +117,4 @@ class PrepareActionRequest(BaseModel):
             "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None,
             "caseId": obj.get("caseId")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

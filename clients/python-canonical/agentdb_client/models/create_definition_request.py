@@ -31,15 +31,14 @@ class CreateDefinitionRequest(BaseModel):
     publisher_id: UUID = Field(alias="publisherId")
     stable_key: Annotated[str, Field(min_length=2, strict=True, max_length=63)] = Field(alias="stableKey")
     display_name: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="displayName")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["publisherId", "stableKey", "displayName"]
 
     @field_validator('stable_key', mode='before')
     def stable_key_validate_regular_expression(cls, value):
         """Validates the regular expression"""
         candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9-]{1,62}$", candidate):
-            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9-]{1,62}$/")
+        if not isinstance(candidate, str) or not re.match(r"^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", candidate):
+            raise ValueError(r"must validate the regular expression /^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/")
         return value
 
     model_config = ConfigDict(
@@ -72,10 +71,8 @@ class CreateDefinitionRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -83,11 +80,6 @@ class CreateDefinitionRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -107,9 +99,4 @@ class CreateDefinitionRequest(BaseModel):
             "stableKey": obj.get("stableKey"),
             "displayName": obj.get("displayName")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

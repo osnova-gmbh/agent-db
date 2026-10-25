@@ -50,15 +50,76 @@ function copyOutOfContainer(containerName, containerPath, hostPath) {
   runDocker(['cp', `${containerName}:${containerPath}/.`, hostPath], { quiet: true });
 }
 
-export function annotateClosedPythonSchemas(value) {
-  if (Array.isArray(value)) return value.map(annotateClosedPythonSchemas);
+const SCHEMA_MAP_KEYS = new Set([
+  '$defs',
+  'definitions',
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  'dependencies',
+]);
+const SCHEMA_CHILD_KEYS = new Set([
+  'allOf',
+  'anyOf',
+  'oneOf',
+  'prefixItems',
+  'items',
+  'contains',
+  'additionalProperties',
+  'unevaluatedProperties',
+  'unevaluatedItems',
+  'propertyNames',
+  'not',
+  'if',
+  'then',
+  'else',
+  'contentSchema',
+]);
+
+function visitPythonSchemas(value, context) {
+  if (Array.isArray(value)) return value.map((item) => visitPythonSchemas(item, context));
   if (value === null || typeof value !== 'object') return value;
   const result = Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [key, annotateClosedPythonSchemas(child)]),
+    Object.entries(value).map(([key, child]) => {
+      let childContext;
+      if (context === 'schema-map') childContext = 'schema';
+      else if (context === 'schema') {
+        if (SCHEMA_MAP_KEYS.has(key)) childContext = 'schema-map';
+        else if (SCHEMA_CHILD_KEYS.has(key)) childContext = 'schema';
+      } else if (key === 'schemas') childContext = 'schema-map';
+      else if (key === 'schema') childContext = 'schema';
+      else if (key !== 'example' && key !== 'examples') childContext = 'document';
+      return [key, childContext ? visitPythonSchemas(child, childContext) : structuredClone(child)];
+    }),
   );
+  return context === 'schema' ? annotatePythonSchemaNode(value, result) : result;
+}
+
+export function annotateClosedPythonSchemas(value) {
+  const context = typeof value?.openapi === 'string' ? 'document' : 'schema';
+  return visitPythonSchemas(value, context);
+}
+
+function annotatePythonSchemaNode(value, result) {
   // Generator 7.16 loses closed-object metadata for some OpenAPI 3.1 schemas.
   // Preserve the existing constraint as a vendor annotation for our template.
   if (value.additionalProperties === false) result['x-agentdb-closed-object'] = true;
+  // Composed OpenAPI 3.1 responses can lose isAdditionalPropertiesTrue too.
+  // Preserve both free and schema-valued maps. JSON Schema also permits extra
+  // fields by default when an object omits additionalProperties entirely.
+  const isObject =
+    value.type === 'object' ||
+    (Array.isArray(value.type) && value.type.includes('object')) ||
+    value.properties !== undefined;
+  const hasSchema =
+    value.additionalProperties !== null && typeof value.additionalProperties === 'object';
+  if (
+    value.additionalProperties === true ||
+    hasSchema ||
+    (isObject && value.additionalProperties === undefined)
+  ) {
+    result['x-agentdb-open-object'] = true;
+  }
   if (Array.isArray(value.type) && value.type.includes('null')) {
     // Generator 7.16 drops OpenAPI 3.1 nullable type-array constraints.
     const kinds = value.type.filter((kind) => kind !== 'null');

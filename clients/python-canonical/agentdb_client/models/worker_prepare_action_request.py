@@ -42,7 +42,6 @@ class WorkerPrepareActionRequest(BaseModel):
     evidence_artifact_id: Optional[UUID] = Field(default=None, alias="evidenceArtifactId")
     evidence_sha256: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = Field(default=None, alias="evidenceSha256")
     governance_facts: Optional[Dict[str, Any]] = Field(default=None, alias="governanceFacts")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["provider", "credentialAccount", "operation", "idempotencyKey", "inputSha256", "inputArtifactId", "inputAttachments", "caseId", "generation", "governanceSnapshotId", "evidenceArtifactId", "evidenceSha256", "governanceFacts"]
 
     @field_validator('input_sha256', mode='before')
@@ -94,10 +93,8 @@ class WorkerPrepareActionRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -112,11 +109,6 @@ class WorkerPrepareActionRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -146,9 +138,4 @@ class WorkerPrepareActionRequest(BaseModel):
             "evidenceSha256": obj.get("evidenceSha256"),
             "governanceFacts": obj.get("governanceFacts")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

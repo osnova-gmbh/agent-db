@@ -50,6 +50,8 @@ export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v2'; tena
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
 export type ClaimWorkRequest = { poolId?: string };
+export type CohortTransitionRequest = { tenantId: string; deploymentId: string };
+export type CohortTransitionResource = { installationId: string; deploymentId: string; status: 'retained' | 'disabled' };
 export type CompensateActionRequest = { expectedVersion: number; inputSha256: string };
 export type CompleteAttemptRequest = { generation: number; resultSha256: string };
 export type CompleteMailboxAttachmentRequest = { deliveryGeneration: number };
@@ -1041,5 +1043,13 @@ export class AgentDbClient {
 
   async reconcileModelSpend(input: ReconcileModelSpendRequest, path: { runId: string; callId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendReconciliationResource> {
     return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/model-spend/reservations/${encodeURIComponent(path.callId)}/reconcile`, input, 'client', options);
+  }
+
+  async retainAgentCohort(input: CohortTransitionRequest, path: { installationId: string }, options?: AgentDbRequestOptions): Promise<CohortTransitionResource> {
+    return this.request('POST', `/v1/admin/installations/${encodeURIComponent(path.installationId)}/retain`, input, 'platformAdmin', options);
+  }
+
+  async retireAgentCohort(input: CohortTransitionRequest, path: { installationId: string }, options?: AgentDbRequestOptions): Promise<CohortTransitionResource> {
+    return this.request('POST', `/v1/admin/installations/${encodeURIComponent(path.installationId)}/retire`, input, 'platformAdmin', options);
   }
 }

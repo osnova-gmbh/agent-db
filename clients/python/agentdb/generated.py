@@ -484,6 +484,19 @@ class ClaimWorkRequest:
 
 
 @dataclass(frozen=True)
+class CohortTransitionRequest:
+    tenantId: str
+    deploymentId: str
+
+
+@dataclass(frozen=True)
+class CohortTransitionResource:
+    installationId: str
+    deploymentId: str
+    status: Literal['retained', 'disabled']
+
+
+@dataclass(frozen=True)
 class CompensateActionRequest:
     expectedVersion: int
     inputSha256: str
@@ -1834,6 +1847,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimResource': ClaimResource,
     'ClaimResumeState': ClaimResumeState,
     'ClaimWorkRequest': ClaimWorkRequest,
+    'CohortTransitionRequest': CohortTransitionRequest,
+    'CohortTransitionResource': CohortTransitionResource,
     'CompensateActionRequest': CompensateActionRequest,
     'CompleteAttemptRequest': CompleteAttemptRequest,
     'CompleteMailboxAttachmentRequest': CompleteMailboxAttachmentRequest,
@@ -2655,3 +2670,9 @@ class AgentDbClient:
 
     def reconcileModelSpend(self, body: ReconcileModelSpendRequest, runId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReconciliationResource:
         return _decode(self._request('POST', self._path("/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile", runId=runId, callId=callId), body, 'client', options), 'ModelSpendReconciliationResource')
+
+    def retainAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
+        return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retain", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')
+
+    def retireAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
+        return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retire", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')

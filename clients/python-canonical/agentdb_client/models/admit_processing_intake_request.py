@@ -40,7 +40,6 @@ class AdmitProcessingIntakeRequest(BaseModel):
     input_attachments: Annotated[List[InputAttachment], Field(max_length=32)] = Field(alias="inputAttachments")
     max_attempts: Optional[Annotated[int, Field(le=10, strict=True, ge=1)]] = Field(default=None, alias="maxAttempts")
     retry_delay_seconds: Optional[Annotated[int, Field(le=86400, strict=True, ge=1)]] = Field(default=None, alias="retryDelaySeconds")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["namespace", "sourceArtifactId", "contentSha256", "configurationSha256", "governanceSnapshotId", "intake", "installationId", "inputAttachments", "maxAttempts", "retryDelaySeconds"]
 
     @field_validator('content_sha256', mode='before')
@@ -89,10 +88,8 @@ class AdmitProcessingIntakeRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -110,11 +107,6 @@ class AdmitProcessingIntakeRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -141,9 +133,4 @@ class AdmitProcessingIntakeRequest(BaseModel):
             "maxAttempts": obj.get("maxAttempts"),
             "retryDelaySeconds": obj.get("retryDelaySeconds")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

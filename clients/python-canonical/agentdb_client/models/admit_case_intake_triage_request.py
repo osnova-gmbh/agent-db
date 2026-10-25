@@ -31,7 +31,6 @@ class AdmitCaseIntakeTriageRequest(BaseModel):
     """ # noqa: E501
     installation_id: Optional[UUID] = Field(default=None, alias="installationId")
     input_attachments: Optional[Annotated[List[InputAttachment], Field(max_length=32)]] = Field(default=None, alias="inputAttachments")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["installationId", "inputAttachments"]
 
     model_config = ConfigDict(
@@ -64,10 +63,8 @@ class AdmitCaseIntakeTriageRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -82,11 +79,6 @@ class AdmitCaseIntakeTriageRequest(BaseModel):
                 if _item_input_attachments:
                     _items.append(_item_input_attachments.to_dict())
             _dict['inputAttachments'] = _items
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -105,9 +97,4 @@ class AdmitCaseIntakeTriageRequest(BaseModel):
             "installationId": obj.get("installationId"),
             "inputAttachments": [InputAttachment.from_dict(_item) for _item in obj["inputAttachments"]] if obj.get("inputAttachments") is not None else None
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

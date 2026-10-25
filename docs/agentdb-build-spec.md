@@ -1215,9 +1215,18 @@ Publication and routing:
 - `POST /v1/admin/agent-definitions`
 - `POST /v1/admin/agent-definitions/{definitionId}/versions`
 - `POST /v1/admin/installations`
+- `POST /v1/admin/installations/{installationId}/retain`
+- `POST /v1/admin/installations/{installationId}/retire`
 - `POST /v1/admin/deployments`
 - `POST /v1/admin/pools`
 - `POST /v1/admin/pools/{poolId}/workers`
+
+The platform publication operator retains an exact `(tenantId, installationId,
+deploymentId)` cohort before selecting a successor. Retention preserves the old
+immutable version for already-pinned work. Retirement disables only a retained
+cohort after all its runs, work, processing and actions are terminal. Both commands
+require an idempotency key and reuse the guarded database lifecycle functions;
+neither grants workers or tenant callers publication authority.
 
 Client execution:
 

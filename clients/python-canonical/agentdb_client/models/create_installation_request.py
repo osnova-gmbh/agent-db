@@ -31,7 +31,6 @@ class CreateInstallationRequest(BaseModel):
     definition_id: UUID = Field(alias="definitionId")
     version_id: UUID = Field(alias="versionId")
     agent_principal_id: UUID = Field(alias="agentPrincipalId")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["tenantId", "definitionId", "versionId", "agentPrincipalId"]
 
     model_config = ConfigDict(
@@ -64,10 +63,8 @@ class CreateInstallationRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -75,11 +72,6 @@ class CreateInstallationRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -100,9 +92,4 @@ class CreateInstallationRequest(BaseModel):
             "versionId": obj.get("versionId"),
             "agentPrincipalId": obj.get("agentPrincipalId")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

@@ -32,7 +32,6 @@ class ClaimContextSnapshotItemVersionsInner(BaseModel):
     item_version: Annotated[int, Field(le=2147483647, strict=True, ge=1)] = Field(alias="itemVersion")
     authority_class: StrictStr = Field(alias="authorityClass")
     sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)]
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["itemId", "itemVersion", "authorityClass", "sha256"]
 
     @field_validator('authority_class')
@@ -80,10 +79,8 @@ class ClaimContextSnapshotItemVersionsInner(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -91,11 +88,6 @@ class ClaimContextSnapshotItemVersionsInner(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -116,9 +108,4 @@ class ClaimContextSnapshotItemVersionsInner(BaseModel):
             "authorityClass": obj.get("authorityClass"),
             "sha256": obj.get("sha256")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

@@ -12,6 +12,8 @@ export const ERROR_CODES = [
   'policy_denied',
   'approval_required',
   'validation_failed',
+  'database_timeout',
+  'database_response_timeout',
   'route_not_found',
   'ambiguous_route',
   'completion_requirements_unmet',

@@ -27,6 +27,8 @@ export function errorBody(
 export function statusFor(code: string, status?: number): number {
   if (status) return status;
   if (code === 'authentication_required') return 401;
+  if (code === 'database_timeout') return 503;
+  if (code === 'database_response_timeout') return 504;
   if (code === 'permission_denied' || code === 'tenant_scope_violation') return 403;
   if (code === 'not_found' || code === 'route_not_found') return 404;
   if (

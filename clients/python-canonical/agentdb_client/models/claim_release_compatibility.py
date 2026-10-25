@@ -32,7 +32,6 @@ class ClaimReleaseCompatibility(BaseModel):
     queue_surface: StrictStr = Field(alias="queueSurface")
     sdk_surface: StrictStr = Field(alias="sdkSurface")
     claim_payload_version: StrictInt = Field(alias="claimPayloadVersion")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["productVersion", "apiVersion", "schemaSurface", "queueSurface", "sdkSurface", "claimPayloadVersion"]
 
     @field_validator('product_version')
@@ -107,10 +106,8 @@ class ClaimReleaseCompatibility(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -118,11 +115,6 @@ class ClaimReleaseCompatibility(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -145,9 +137,4 @@ class ClaimReleaseCompatibility(BaseModel):
             "sdkSurface": obj.get("sdkSurface"),
             "claimPayloadVersion": obj.get("claimPayloadVersion")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj
