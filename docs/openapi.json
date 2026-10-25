@@ -25602,6 +25602,19 @@
             "type": "integer",
             "minimum": 60,
             "maximum": 604800
+          },
+          "sourceSchemaVersion": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "bookingEventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
           }
         },
         "required": [
@@ -25693,7 +25706,8 @@
                   "type": "string",
                   "enum": [
                     "failure",
-                    "recovery"
+                    "recovery",
+                    "booked"
                   ]
                 },
                 "source": {

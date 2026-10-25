@@ -1172,6 +1172,8 @@ class ObserveOperationalAttentionRequest:
     scanGeneration: int
     scanStaleSeconds: int | None = None
     processingStaleSeconds: int | None = None
+    sourceSchemaVersion: Literal[1, 2] | None = None
+    bookingEventId: str | None = None
 
 
 @dataclass(frozen=True)

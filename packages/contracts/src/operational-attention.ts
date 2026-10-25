@@ -47,7 +47,25 @@ function route(value: unknown, optional: string[]): Record<string, unknown> {
   return p;
 }
 export function parseObserveOperationalAttentionRequest(value: unknown): Record<string, unknown> {
-  const p = route(value, ['scanStaleSeconds', 'processingStaleSeconds']);
+  const p = route(value, [
+    'scanStaleSeconds',
+    'processingStaleSeconds',
+    'sourceSchemaVersion',
+    'bookingEventId',
+  ]);
+  if (
+    p['sourceSchemaVersion'] !== undefined &&
+    ![1, 2].includes(p['sourceSchemaVersion'] as number)
+  )
+    throw new Error('validation_failed');
+  if (
+    p['bookingEventId'] !== undefined &&
+    (p['sourceSchemaVersion'] !== 2 ||
+      typeof p['bookingEventId'] !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p['bookingEventId']) ||
+      p['bookingEventId'] === '00000000-0000-0000-0000-000000000000')
+  )
+    throw new Error('validation_failed');
   for (const k of ['scanStaleSeconds', 'processingStaleSeconds']) {
     const v = p[k];
     if (v !== undefined && (typeof v !== 'number' || !Number.isInteger(v) || v < 60 || v > 604800))

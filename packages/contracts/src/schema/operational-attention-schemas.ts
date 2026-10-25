@@ -16,7 +16,13 @@ export const OPERATIONAL_ATTENTION_SCHEMAS: ContractSchemaRegistry = {
     'artifact',
   ]),
   ObserveOperationalAttentionRequest: strictRequest(
-    { ...route, scanStaleSeconds: threshold, processingStaleSeconds: threshold },
+    {
+      ...route,
+      scanStaleSeconds: threshold,
+      processingStaleSeconds: threshold,
+      sourceSchemaVersion: { type: 'integer', enum: [1, 2] },
+      bookingEventId: AGENTDB_ID,
+    },
     required,
   ),
   QueryOperationalAttentionRequest: strictRequest(
@@ -52,7 +58,7 @@ export const OPERATIONAL_ATTENTION_SCHEMAS: ContractSchemaRegistry = {
             position,
             incidentAnchor: NON_EMPTY_STRING(128),
             transitionVersion: NON_EMPTY_STRING(128),
-            transitionKind: { type: 'string', enum: ['failure', 'recovery'] },
+            transitionKind: { type: 'string', enum: ['failure', 'recovery', 'booked'] },
             source: { type: 'object' },
           },
           [

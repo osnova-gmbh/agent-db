@@ -122,3 +122,48 @@ Queries may include `credentialAccount` to select the delivery worklist. This re
 Observation excludes settled healthy history while retaining current attention candidates and previously failed records whose recovery still needs recording. `observedRecords` and the20,000 bound therefore count alert/recovery candidates rather than lifetime processed mail. No successful bookkeeping conclusion is inferred from a recovery notification.
 
 Migration215 preserves the provider evidence SHA256 when allocating its JSON upload: `cmd_allocate_artifact_upload` receives `p_sha256` rather than a missing digest. The provider must still hold current dispatch authority; notification size/ownership restrictions remain in force. The HTTP regression writes evidence, repeats the same receipt without creating a new artifact, and reads the exact verified content using the dedicated notification principal.
+
+## Business context and verified booking notifications (v2)
+
+Migrations216–218 add code and API behavior; no prompt changes. Set
+`sourceSchemaVersion: 2` on observation to opt in. The first v2 observation saves
+an immutable `operational.attention.v2_started` event with the route's audit-stream
+position. Ordinary observation emits booked notifications only for later verified
+booking events. It does not replay historical successful invoices. Existing v1
+source bytes and already delivered failure/recovery events remain unchanged.
+
+New source evidence uses `teams.notification.source.v2` and adds `context`, a bounded
+snapshot. Optional sections are `processing` (ID/version/state/reason), `invoice`
+(ID/version/supplier/number/date/gross amount/currency), `source` (message/thread,
+mailbox/subject/received time and verified PDF artifact/hash), `checkpoint`
+(key/version), `booking` (action/applied evidence, voucher/transaction, amount,
+currency/verification time), and `reason` (code/finite human explanation).
+Unknown fields are omitted. Before extraction, supplier and invoice amounts are
+not guessed. No email body, bank account details, arbitrary URL, or provider error
+is copied. Invoice and booking amounts remain separate because their currencies
+may differ. All business metadata stays tied to the authenticated route and primary
+source intake. Hash commitments bind the complete immutable snapshot.
+
+A `booked` transition with reason `booked_verified` requires
+`invoice.booking_verified`, the unique immutable `invoice_matches` row, the exact
+succeeded assignment, a succeeded/applied provider attempt and its committed
+receipt. A completed processing state or recovery is insufficient. Booking
+verification inserts its proof and event in one transaction; therefore a valid
+older event cannot become eligible after the observation cursor advances. Up to
+1000 new bookings are projected per observation; subsequent observations continue
+from canonical emitted positions. Concurrent observation and replay are deduplicated
+by route and originating booking event.
+
+For an explicitly requested historical proof, v2 observation accepts one
+`bookingEventId`. This is an exact selector, not caller-supplied booking evidence.
+The same source/route/proof checks apply, and an already emitted event creates
+nothing. Missing or mismatched proof returns not_found. Ordinary polling must omit
+this selector; it cannot trigger an implicit historical flood.
+
+This API does not approve financial actions or modify invoice fields. The existing
+human decision API requires an already-created worker request and a separately
+authorized human principal; generic retry requires run.cancel and expectedVersion.
+There is no public browser review UI or arbitrary correction endpoint here. Do not
+render submit controls until a verified human identity and a worker-consumed,
+version-bound review command are connected. Notification principals retain only
+observe/read/send authority.

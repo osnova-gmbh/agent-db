@@ -13,10 +13,20 @@ const route = {
 describe('operational attention contract', () => {
   it('accepts bounded scoped observation without caller incident content', () => {
     expect(parseObserveOperationalAttentionRequest(route)).toEqual(route);
+    expect(
+      parseObserveOperationalAttentionRequest({ ...route, sourceSchemaVersion: 2 })[
+        'sourceSchemaVersion'
+      ],
+    ).toBe(2);
     for (const change of [
       { tenantId: route.sourceId },
       { reasonCode: 'forged' },
       { scanGeneration: 0 },
+      { sourceSchemaVersion: 3 },
+      { sourceSchemaVersion: '2' },
+      { sourceSchemaVersion: true },
+      { bookingEventId: route.sourceId },
+      { sourceSchemaVersion: 2, bookingEventId: 'fake' },
       { scanStaleSeconds: 0 },
       { processingStaleSeconds: 604801 },
       { namespace: 'bad namespace' },
