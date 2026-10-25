@@ -1,4 +1,4 @@
-import { processingFixture } from './durable-processing.helpers.ts';
+import { admitAttentionProcessing } from './attention-source.helpers.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
@@ -146,8 +146,7 @@ describe('canonical operational attention and narrow notification authority', ()
     expect((result['items'] as Record<string, unknown>[])[0]!['transitionKind']).toBe('recovery');
   });
   it('keeps fresh awaiting actions quiet and exposes failed actions with recovery', async () => {
-    const fixture = processingFixture(stack);
-    const admitted = await fixture.admit('attention-process-' + randomUUID());
+    const admitted = await admitAttentionProcessing(stack, route, source);
     const action = await stack.post(
       '/v1/actions',
       {

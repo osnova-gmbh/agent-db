@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { processingFixture } from './durable-processing.helpers.ts';
+import { admitAttentionProcessing } from './attention-source.helpers.ts';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 
 let stack: GovernanceStack;
@@ -48,7 +48,7 @@ describe('operational attention ignores settled history but preserves recovery',
   }, 120000);
 
   it('observes a new failure and one recovery despite over 20,000 completed records', async () => {
-    const admitted = await processingFixture(stack).admit('attention-scale-' + randomUUID());
+    const admitted = await admitAttentionProcessing(stack, route, source);
     await stack.ownerQuery(
       `WITH template AS (
       SELECT * FROM core.processing_items WHERE processing_id=$1

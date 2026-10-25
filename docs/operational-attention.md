@@ -125,7 +125,7 @@ Migration215 preserves the provider evidence SHA256 when allocating its JSON upl
 
 ## Business context and verified booking notifications (v2)
 
-Migrations216–218 add code and API behavior; no prompt changes. Set
+Migrations216–219 add code and API behavior; no prompt changes. Set
 `sourceSchemaVersion: 2` on observation to opt in. The first v2 observation saves
 an immutable `operational.attention.v2_started` event with the route's audit-stream
 position. Ordinary observation emits booked notifications only for later verified
@@ -167,3 +167,7 @@ There is no public browser review UI or arbitrary correction endpoint here. Do n
 render submit controls until a verified human identity and a worker-consumed,
 version-bound review command are connected. Notification principals retain only
 observe/read/send authority.
+
+Migration219 filters processing candidates by their primary source intake before
+expansion or the safety bound. Records outside the requested source are omitted;
+that omission never synthesizes a recovery or rewrites earlier transitions.

@@ -4,6 +4,7 @@ import { startGovernanceStack, type GovernanceStack } from './governance-postgre
 import { attentionInvoice } from './attention-business.helpers.ts';
 let stack: GovernanceStack;
 let route: Record<string, unknown>;
+let differentSource: Record<string, unknown>;
 let historicalBooking: string;
 let missingBooking: string;
 const source = 'gmail:' + 'f'.repeat(64);
@@ -83,6 +84,39 @@ describe('immutable business attention and verified future bookings', () => {
   }, 120000);
   it('retains v1 events and suppresses bookings before the canonical activation boundary', async () => {
     const old = await attentionInvoice(stack, source, String(route['sourceId']));
+    const secondSource = await stack.post(
+      '/v1/mailbox-sources',
+      {
+        source: 'gmail:' + 'a'.repeat(64),
+        namespace: route['namespace'],
+        checkpointKey: 'second-source',
+        scannerPrincipalId: stack.ids.ada,
+      },
+      stack.mailboxAdmin(randomUUID()),
+    );
+    expect(secondSource.status).toBe(201);
+    differentSource = { ...route, sourceId: secondSource.body['sourceId'] };
+    for (const capability of ['operational.attention.observe', 'operational.attention.read'])
+      await stack.ownerQuery(
+        'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,$3,$4)',
+        [stack.ids.tenantA, stack.ids.cam, capability, differentSource],
+      );
+    const isolated = await stack.post(
+      '/v1/operational-attention/observe',
+      { ...differentSource, sourceSchemaVersion: 2 },
+      stack.cam(randomUUID()),
+    );
+    expect(isolated.status, JSON.stringify(isolated.body)).toBe(200);
+    expect(isolated.body['observedRecords']).toBe(0);
+    expect(isolated.body['transitionsCreated']).toBe(0);
+    const isolatedPage = await stack.post(
+      '/v1/operational-attention/query',
+      differentSource,
+      stack.cam(randomUUID()),
+    );
+    expect(isolatedPage.status).toBe(200);
+    expect(isolatedPage.body['items']).toEqual([]);
+
     await observe(false);
     const original = await query();
     expect(original.items[0]?.['source']).toMatchObject({ schema: 'teams.notification.source.v1' });
@@ -180,22 +214,6 @@ describe('immutable business attention and verified future bookings', () => {
       stack.cam(randomUUID()),
     );
     expect(denied.status).toBe(404);
-    const secondSource = await stack.post(
-      '/v1/mailbox-sources',
-      {
-        source: 'gmail:' + 'a'.repeat(64),
-        namespace: route['namespace'],
-        checkpointKey: 'second-source',
-        scannerPrincipalId: stack.ids.ada,
-      },
-      stack.mailboxAdmin(randomUUID()),
-    );
-    expect(secondSource.status).toBe(201);
-    const differentSource = { ...route, sourceId: secondSource.body['sourceId'] };
-    await stack.ownerQuery(
-      'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,$3,$4)',
-      [stack.ids.tenantA, stack.ids.cam, 'operational.attention.observe', differentSource],
-    );
     const wrongOrigin = await stack.post(
       '/v1/operational-attention/observe',
       { ...differentSource, sourceSchemaVersion: 2, bookingEventId: historicalBooking },
