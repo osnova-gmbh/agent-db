@@ -33,7 +33,6 @@ class PutAgentSettingsRequest(BaseModel):
     schema_key: Annotated[str, Field(min_length=2, strict=True, max_length=96)] = Field(alias="schemaKey")
     expected_version: Annotated[int, Field(le=2147483647, strict=True, ge=0)] = Field(alias="expectedVersion")
     values: Dict[str, Any]
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["installationId", "settingsKey", "schemaKey", "expectedVersion", "values"]
 
     @field_validator('schema_key', mode='before')
@@ -74,10 +73,8 @@ class PutAgentSettingsRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -85,11 +82,6 @@ class PutAgentSettingsRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -111,9 +103,4 @@ class PutAgentSettingsRequest(BaseModel):
             "expectedVersion": obj.get("expectedVersion"),
             "values": obj.get("values")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

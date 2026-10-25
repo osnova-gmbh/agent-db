@@ -36,7 +36,6 @@ class ReconcileModelSpendRequest(BaseModel):
     actual_output_tokens: Annotated[int, Field(le=1000000000, strict=True, ge=0)] = Field(alias="actualOutputTokens")
     evidence_artifact_id: UUID = Field(alias="evidenceArtifactId")
     evidence_sha256: Annotated[str, Field(min_length=64, strict=True, max_length=64)] = Field(alias="evidenceSha256")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["attemptId", "generation", "expectedReasonSha256", "outcome", "actualInputTokens", "actualOutputTokens", "evidenceArtifactId", "evidenceSha256"]
 
     @field_validator('expected_reason_sha256', mode='before')
@@ -92,10 +91,8 @@ class ReconcileModelSpendRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -103,11 +100,6 @@ class ReconcileModelSpendRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -132,9 +124,4 @@ class ReconcileModelSpendRequest(BaseModel):
             "evidenceArtifactId": obj.get("evidenceArtifactId"),
             "evidenceSha256": obj.get("evidenceSha256")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

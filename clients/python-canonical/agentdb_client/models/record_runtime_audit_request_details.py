@@ -39,7 +39,6 @@ class RecordRuntimeAuditRequestDetails(BaseModel):
     output_tokens: Optional[Annotated[int, Field(le=1000000000, strict=True, ge=0)]] = Field(default=None, alias="outputTokens")
     reason_code: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="reasonCode")
     elapsed_ms: Optional[Annotated[int, Field(le=86400000, strict=True, ge=0)]] = Field(default=None, alias="elapsedMs")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["operation", "model", "provider", "tool", "decisionId", "requestSha256", "resultSha256", "inputTokens", "outputTokens", "reasonCode", "elapsedMs"]
 
     @field_validator('operation', mode='before')
@@ -149,10 +148,8 @@ class RecordRuntimeAuditRequestDetails(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -160,11 +157,6 @@ class RecordRuntimeAuditRequestDetails(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -192,9 +184,4 @@ class RecordRuntimeAuditRequestDetails(BaseModel):
             "reasonCode": obj.get("reasonCode"),
             "elapsedMs": obj.get("elapsedMs")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

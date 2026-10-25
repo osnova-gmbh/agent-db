@@ -29,6 +29,11 @@ export {
 } from './worker-artifacts.js';
 export { ERROR_CODES, isErrorCode, type AgentDbError, type ErrorCode } from './errors.js';
 export {
+  parseCohortTransitionRequest,
+  type CohortTransitionRequest,
+  type CohortTransitionResource,
+} from './cohort-lifecycle.js';
+export {
   decimalMoneyFromFloat,
   parseModelSpendCap,
   parseReserveModelSpendRequest,

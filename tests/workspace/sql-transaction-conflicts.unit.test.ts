@@ -126,6 +126,8 @@ describe('rolled-back PostgreSQL transaction conflicts', () => {
   });
 
   it.each([
+    [new CommandError('database_timeout', undefined, true), 503, true],
+    [new CommandError('database_response_timeout'), 504, false],
     [new CommandError('version_conflict', undefined, true), 409, true],
     [new CommandError('version_conflict'), 409, false],
     [new CommandError('stale_attempt'), 409, false],

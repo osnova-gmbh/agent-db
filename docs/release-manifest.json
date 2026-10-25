@@ -187,7 +187,8 @@
       "000199__settled_dispatch_queue_guard",
       "000200__processing_batch_read",
       "000201__module_policy_pinned_version",
-      "000202__runtime_journal_artifact_reads"
+      "000202__runtime_journal_artifact_reads",
+      "000203__cohort_lifecycle_api"
     ]
   },
   "components": {
@@ -195,7 +196,7 @@
     "schema": "000194__managed_decision_recovery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "303f1b7d262424adac43c942456e5d21fdbe395402089317aa17b6ce7bb69c39",
+    "openapi": "4382a64c05fdd12f0e58288234d66a349d35e49641bc64cac486200dcd0e6c21",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -254,7 +255,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "a25188b3c4c868b14bd7db48d4b51d83fe74e7dd0a7c543bbd8cec5015af34a5",
-    "python": "c9ab6fa3f8574191cc02e5fc382b2142d38fc44c691482d9d1b9001afe52fc83"
+    "typescript": "01506d746ece65fa9df79f7625617f96d39d82a2d1e906d8e00972707150490f",
+    "python": "f6d214ea20cc4588bea6c01081188827a04e3b5775a737a086938051b6a216a2"
   }
 }

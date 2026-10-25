@@ -7,6 +7,14 @@ import {
 } from './primitives.js';
 import type { ContractSchemaRegistry } from './types.js';
 import { responseObject, strictRequest } from './types.js';
+import { DEFINITION_KEY } from '../publication.js';
+
+const DEFINITION_KEY_SCHEMA = {
+  type: 'string',
+  pattern: DEFINITION_KEY.source,
+  minLength: 2,
+  maxLength: 63,
+};
 
 export const PUBLICATION_SCHEMAS: ContractSchemaRegistry = {
   CreatePublisherRequest: strictRequest(
@@ -19,7 +27,7 @@ export const PUBLICATION_SCHEMAS: ContractSchemaRegistry = {
   CreateDefinitionRequest: strictRequest(
     {
       publisherId: AGENTDB_ID,
-      stableKey: SLUG_SCHEMA,
+      stableKey: DEFINITION_KEY_SCHEMA,
       displayName: NON_EMPTY_STRING(256),
     },
     ['publisherId', 'stableKey', 'displayName'],
@@ -72,7 +80,7 @@ export const PUBLICATION_SCHEMAS: ContractSchemaRegistry = {
     {
       definitionId: AGENTDB_ID,
       publisherId: AGENTDB_ID,
-      stableKey: SLUG_SCHEMA,
+      stableKey: DEFINITION_KEY_SCHEMA,
       displayName: NON_EMPTY_STRING(256),
       status: { type: 'string', enum: ['active', 'inactive'] },
       version: VERSION_INT,

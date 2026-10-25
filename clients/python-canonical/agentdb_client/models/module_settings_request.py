@@ -31,7 +31,6 @@ class ModuleSettingsRequest(BaseModel):
     expected_revision: Annotated[int, Field(le=2147483647, strict=True, ge=0)] = Field(alias="expectedRevision")
     installation_id: Optional[UUID] = Field(default=None, alias="installationId")
     values: Dict[str, Any]
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["expectedRevision", "installationId", "values"]
 
     model_config = ConfigDict(
@@ -64,10 +63,8 @@ class ModuleSettingsRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -75,11 +72,6 @@ class ModuleSettingsRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -99,9 +91,4 @@ class ModuleSettingsRequest(BaseModel):
             "installationId": obj.get("installationId"),
             "values": obj.get("values")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

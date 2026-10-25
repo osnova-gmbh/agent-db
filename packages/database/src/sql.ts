@@ -26,11 +26,45 @@ export function postgresTransactionConflict(error: unknown): CommandError | unde
   return new CommandError('version_conflict', undefined, true);
 }
 
-export function throwIfPostgres(error: unknown): never {
-  if (error instanceof CommandError) throw error;
+/** Narrow classification shared by command, queue and COMMIT boundaries. */
+export function postgresRequestFailure(error: unknown): CommandError | undefined {
+  if (error instanceof CommandError) return error;
   const conflict = postgresTransactionConflict(error);
-  if (conflict) throw conflict;
-  const record = error as { message?: string; detail?: string };
+  if (conflict) return conflict;
+  const record = (typeof error === 'object' && error !== null ? error : {}) as {
+    message?: string;
+    detail?: string;
+    code?: string;
+    constraint?: string;
+  };
+  // Server-confirmed cancellation is safe to retry. A transport deadline is
+  // different: the server may still commit, so the caller must reconcile it.
+  if (
+    record.code === '57014' &&
+    record.message === 'canceling statement due to statement timeout'
+  ) {
+    return new CommandError('database_timeout', undefined, true);
+  }
+  if (record.message === 'Query read timeout') {
+    return new CommandError('database_response_timeout');
+  }
+  if (
+    record.code === '23505' &&
+    (record.constraint === 'agent_installations_definition_uidx' ||
+      record.constraint === 'agent_deployments_active_uidx')
+  ) {
+    return new CommandError('invalid_transition', 'active route must be retained first');
+  }
+  return undefined;
+}
+
+export function throwIfPostgres(error: unknown): never {
+  const classified = postgresRequestFailure(error);
+  if (classified) throw classified;
+  const record = (typeof error === 'object' && error !== null ? error : {}) as {
+    message?: string;
+    detail?: string;
+  };
   const code = typeof record.message === 'string' ? record.message : 'validation_failed';
   throw new CommandError(code, record.detail);
 }

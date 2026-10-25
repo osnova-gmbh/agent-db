@@ -32,7 +32,7 @@ describe('canonical Python candidate generation', () => {
   });
   it('keeps the interim distribution tree and shadow defaults separate', () => {
     expect(CANONICAL_PYTHON_PATH.replaceAll('\\', '/')).toMatch(/clients\/python-canonical$/);
-    expect(CANONICAL_PYTHON_PINS.pythonPackageVersion).toBe('0.2.10');
+    expect(CANONICAL_PYTHON_PINS.pythonPackageVersion).toBe('0.2.11');
     expect(CANONICAL_PYTHON_PINS.pythonImportPackage).toBe('agentdb_client');
     expect(SHADOW_CLIENTGEN_PINS.pythonPackageVersion).toBe('0.2.0.dev0');
   });
@@ -51,6 +51,6 @@ describe('canonical Python candidate generation', () => {
       ...source.oneOf[0],
       'x-agentdb-closed-object': true,
     });
-    expect(annotated.open).toEqual(source.open);
+    expect(annotated.open).toEqual({ ...source.open, 'x-agentdb-open-object': true });
   });
 });

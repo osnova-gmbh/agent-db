@@ -59,6 +59,10 @@ export function annotateClosedPythonSchemas(value) {
   // Generator 7.16 loses closed-object metadata for some OpenAPI 3.1 schemas.
   // Preserve the existing constraint as a vendor annotation for our template.
   if (value.additionalProperties === false) result['x-agentdb-closed-object'] = true;
+  // Composed OpenAPI 3.1 responses can lose isAdditionalPropertiesTrue too.
+  // Preserve the authored open-object contract instead of silently dropping
+  // future additive response fields during generated from_dict round-trips.
+  if (value.additionalProperties === true) result['x-agentdb-open-object'] = true;
   if (Array.isArray(value.type) && value.type.includes('null')) {
     // Generator 7.16 drops OpenAPI 3.1 nullable type-array constraints.
     const kinds = value.type.filter((kind) => kind !== 'null');

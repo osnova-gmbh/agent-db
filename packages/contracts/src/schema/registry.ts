@@ -6,6 +6,7 @@ import { CASE_TYPE_SCHEMAS } from './case-type-schemas.js';
 import { CASES_SCHEMAS } from './cases-schemas.js';
 import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
+import { COHORT_LIFECYCLE_SCHEMAS } from './cohort-lifecycle-schemas.js';
 import { CLAIM_RESOURCE_SCHEMAS } from './claim-resource-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
 import { QUEUE_SCHEMAS } from './queue-schemas.js';
@@ -33,6 +34,7 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   PROVIDER_DISPATCH_SCHEMAS,
   ADMIN_SCHEMAS,
   PUBLICATION_SCHEMAS,
+  COHORT_LIFECYCLE_SCHEMAS,
   QUERY_RUN_SCHEMAS,
   QUEUE_SCHEMAS,
   CLAIM_RESOURCE_SCHEMAS,

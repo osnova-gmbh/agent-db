@@ -31,7 +31,6 @@ class ResolvePrincipalRequest(BaseModel):
     subject: Annotated[str, Field(min_length=1, strict=True, max_length=256)]
     kind: StrictStr
     display_name: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="displayName")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["issuer", "subject", "kind", "displayName"]
 
     @field_validator('kind')
@@ -71,10 +70,8 @@ class ResolvePrincipalRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -82,11 +79,6 @@ class ResolvePrincipalRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -107,9 +99,4 @@ class ResolvePrincipalRequest(BaseModel):
             "kind": obj.get("kind"),
             "displayName": obj.get("displayName")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

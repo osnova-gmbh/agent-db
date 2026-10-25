@@ -41,8 +41,8 @@ class DefinitionResource(BaseModel):
     def stable_key_validate_regular_expression(cls, value):
         """Validates the regular expression"""
         candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9-]{1,62}$", candidate):
-            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9-]{1,62}$/")
+        if not isinstance(candidate, str) or not re.match(r"^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", candidate):
+            raise ValueError(r"must validate the regular expression /^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/")
         return value
 
     @field_validator('status')

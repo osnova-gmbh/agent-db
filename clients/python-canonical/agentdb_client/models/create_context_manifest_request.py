@@ -35,7 +35,6 @@ class CreateContextManifestRequest(BaseModel):
     budget_items: Optional[Annotated[int, Field(le=256, strict=True, ge=1)]] = Field(default=None, alias="budgetItems")
     budget_tokens: Optional[Annotated[int, Field(le=8192, strict=True, ge=1)]] = Field(default=None, alias="budgetTokens")
     item_ids: Optional[Annotated[List[UUID], Field(max_length=256)]] = Field(default=None, alias="itemIds")
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["caseId", "maxClassification", "purpose", "budgetBytes", "budgetItems", "budgetTokens", "itemIds"]
 
     @field_validator('max_classification')
@@ -75,10 +74,8 @@ class CreateContextManifestRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -86,11 +83,6 @@ class CreateContextManifestRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -114,9 +106,4 @@ class CreateContextManifestRequest(BaseModel):
             "budgetTokens": obj.get("budgetTokens"),
             "itemIds": obj.get("itemIds")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

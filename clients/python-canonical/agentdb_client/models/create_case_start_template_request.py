@@ -33,7 +33,6 @@ class CreateCaseStartTemplateRequest(BaseModel):
     template_version: Annotated[int, Field(le=2147483647, strict=True, ge=1)] = Field(alias="templateVersion")
     installation_id: Optional[UUID] = Field(default=None, alias="installationId")
     tasks: Annotated[List[CreateCaseStartTemplateRequestTasksInner], Field(min_length=1, max_length=32)]
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["templateKey", "templateVersion", "installationId", "tasks"]
 
     @field_validator('template_key', mode='before')
@@ -74,10 +73,8 @@ class CreateCaseStartTemplateRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -92,11 +89,6 @@ class CreateCaseStartTemplateRequest(BaseModel):
                 if _item_tasks:
                     _items.append(_item_tasks.to_dict())
             _dict['tasks'] = _items
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -117,9 +109,4 @@ class CreateCaseStartTemplateRequest(BaseModel):
             "installationId": obj.get("installationId"),
             "tasks": [CreateCaseStartTemplateRequestTasksInner.from_dict(_item) for _item in obj["tasks"]] if obj.get("tasks") is not None else None
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj

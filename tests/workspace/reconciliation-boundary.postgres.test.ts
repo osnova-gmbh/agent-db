@@ -108,6 +108,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000200__processing_batch_read',
       '000201__module_policy_pinned_version',
       '000202__runtime_journal_artifact_reads',
+      '000203__cohort_lifecycle_api',
     ]);
     expect(
       (

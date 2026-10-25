@@ -29,7 +29,6 @@ class TransitionCaseRequest(BaseModel):
     """ # noqa: E501
     expected_version: Annotated[int, Field(le=2147483647, strict=True, ge=1)] = Field(alias="expectedVersion")
     lifecycle: StrictStr
-    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["expectedVersion", "lifecycle"]
 
     @field_validator('lifecycle')
@@ -69,10 +68,8 @@ class TransitionCaseRequest(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
-        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
-            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -80,11 +77,6 @@ class TransitionCaseRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # puts key-value pairs in additional_properties in the top level
-        if self.additional_properties is not None:
-            for _key, _value in self.additional_properties.items():
-                _dict[_key] = _value
-
         return _dict
 
     @classmethod
@@ -103,9 +95,4 @@ class TransitionCaseRequest(BaseModel):
             "expectedVersion": obj.get("expectedVersion"),
             "lifecycle": obj.get("lifecycle")
         })
-        # store additional fields in additional_properties
-        for _key in obj.keys():
-            if _key not in cls.__properties:
-                _obj.additional_properties[_key] = obj.get(_key)
-
         return _obj
