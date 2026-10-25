@@ -87,6 +87,45 @@ Unsupported composition, regex, executable code and arbitrary JSON Schema
 keywords fail validation. TypeScript and SQL enforce the same dialect before
 input, output, settings, policy or evidence is used.
 
+### Platform migration compatibility bounds
+
+Format v1 requires both `platform.minSchema` and `platform.maxSchema`: an
+inclusive range of **physical core migration sequence heads** certified by the
+package publisher. The [manifest parser](../../packages/module-kit/src/manifest.ts)
+requires integer bounds from 168 through 999999 and rejects an inverted range;
+the [interchange schema](../contracts/database-module/v1/manifest.schema.json)
+requires the same two fields. There is no omitted or automatic upper bound.
+
+The [deployment planner](../../packages/deployment/src/modules/install.ts) reads
+`SELECT max(sequence) AS head FROM core.schema_migrations` and rejects a head
+outside that range. This corresponds to the physical migration identity in
+[build specification §9.1](../agentdb-build-spec.md#91-migrations), which describes
+schema as the "highest applied core migration and aggregate checksum".
+
+Do not substitute a client version, package/export SemVer, or an older advertised
+schema marker for this ledger value. Current additive migrations can preserve the
+advertised `000194__managed_decision_recovery` compatibility anchor; see
+[migration 202](../../migrations/core/000202__runtime_journal_artifact_reads.sql).
+That marker is not the physical head used by module installation. Comparing a
+module to 194 would incorrectly reject the legitimate `minSchema: 200` declaration
+in the [queue module fixture](../../tests/workspace/invoice-queue-bundle.helpers.ts),
+even after its required migrations are installed. Conversely, a later advertised
+marker does not prove that a particular database has applied the required DDL.
+
+A finite upper bound deliberately fails closed after its certified range. Merely
+setting 999999 is an explicit broad compatibility claim, not evidence that future
+migrations preserve the package's dependencies. Certify only inspected and tested
+heads. Publish a new immutable module version and artifact digest when widening
+the range; preserve previously approved bytes and installation history. The
+[settings tests](../../tests/workspace/governance-settings.postgres.test.ts)
+intentionally install the immutable `maxSchema: 199` cohort on its historical
+fixture, then separately verify forward-upgrade behavior.
+
+A stable module ABI/capability contract could remove recertification for unrelated
+additive migrations, but format v1 does not declare that guarantee. Such a contract
+must be specified and verified explicitly rather than changing which version
+counter the existing bounds check uses.
+
 Versioned interchange schemas live in `docs/contracts/database-module/v1`.
 `node scripts/module-contracts.mjs BUNDLE_PATH EXACT_SHA256 OUTPUT_DIRECTORY`
 verifies an offline artifact and emits its immutable catalog, OpenAPI document,
