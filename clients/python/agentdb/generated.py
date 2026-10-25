@@ -952,6 +952,11 @@ class LookupDiscoveryCheckpointRequest:
 
 
 @dataclass(frozen=True)
+class LookupNotificationArtifactRequest:
+    sha256: str
+
+
+@dataclass(frozen=True)
 class LookupProcessingItemRequest:
     namespace: str
     contentSha256: str
@@ -1151,6 +1156,38 @@ class MutateParticipantRequest:
     principalId: str
     role: Literal['owner', 'member', 'completer'] | None = None
     remove: bool | None = None
+
+
+@dataclass(frozen=True)
+class NotificationArtifactLookup:
+    artifact: Any
+
+
+@dataclass(frozen=True)
+class ObserveOperationalAttentionRequest:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+    scanStaleSeconds: int | None = None
+    processingStaleSeconds: int | None = None
+
+
+@dataclass(frozen=True)
+class OperationalAttentionObservation:
+    routeKey: str
+    through: str
+    observedRecords: int
+    transitionsCreated: int
+
+
+@dataclass(frozen=True)
+class OperationalAttentionPage:
+    routeKey: str
+    through: str
+    nextAfter: Any
+    items: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -1381,6 +1418,19 @@ class QueryAccepted:
     workItemId: str | None = None
     dispatchId: str | None = None
     links: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class QueryOperationalAttentionRequest:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+    credentialAccount: str | None = None
+    after: str | None = None
+    through: str | None = None
+    limit: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1863,6 +1913,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
     'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
+    'LookupNotificationArtifactRequest': LookupNotificationArtifactRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
     'LookupWorkerActionRequest': LookupWorkerActionRequest,
     'MailboxAttachmentClaim': MailboxAttachmentClaim,
@@ -1887,6 +1938,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ModuleReadiness': ModuleReadiness,
     'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
+    'NotificationArtifactLookup': NotificationArtifactLookup,
+    'ObserveOperationalAttentionRequest': ObserveOperationalAttentionRequest,
+    'OperationalAttentionObservation': OperationalAttentionObservation,
+    'OperationalAttentionPage': OperationalAttentionPage,
     'ParkAttemptRequest': ParkAttemptRequest,
     'ParkAttemptResource': ParkAttemptResource,
     'ParticipantResource': ParticipantResource,
@@ -1911,6 +1966,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
+    'QueryOperationalAttentionRequest': QueryOperationalAttentionRequest,
     'QueueDeliveryClaim': QueueDeliveryClaim,
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
@@ -2620,3 +2676,12 @@ class AgentDbClient:
 
     def reconcileModelSpend(self, body: ReconcileModelSpendRequest, runId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReconciliationResource:
         return _decode(self._request('POST', self._path("/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile", runId=runId, callId=callId), body, 'client', options), 'ModelSpendReconciliationResource')
+
+    def observeOperationalAttention(self, body: ObserveOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionObservation:
+        return _decode(self._request('POST', "/v1/operational-attention/observe", body, 'client', options), 'OperationalAttentionObservation')
+
+    def queryOperationalAttention(self, body: QueryOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionPage:
+        return _decode(self._request('POST', "/v1/operational-attention/query", body, 'client', options), 'OperationalAttentionPage')
+
+    def lookupNotificationArtifact(self, body: LookupNotificationArtifactRequest, options: AgentDbRequestOptions | None = None) -> NotificationArtifactLookup:
+        return _decode(self._request('POST', "/v1/notification-artifacts/lookup", body, 'client', options), 'NotificationArtifactLookup')

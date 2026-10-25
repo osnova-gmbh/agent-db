@@ -108,6 +108,7 @@ export type LookupAgentSettingsRequest = { installationId: string; settingsKey: 
 export type LookupAgentSpecializationRequest = { installationId: string };
 export type LookupCaseIntakeRequest = { source: string; externalEventId: string };
 export type LookupDiscoveryCheckpointRequest = { namespace: string; key: string };
+export type LookupNotificationArtifactRequest = { sha256: string };
 export type LookupProcessingItemRequest = { namespace: string; contentSha256: string };
 export type LookupWorkerActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string };
 export type MailboxAttachmentClaim = { tenantId: string; sourceId: string; source: string; namespace: string; kind: 'attachment'; jobId: string; deliveryGeneration: number; eventId: string; messageId: string; attachmentRef: string };
@@ -134,6 +135,10 @@ export type ModuleReadiness = { ready: boolean; installationId: string; agentVer
 export type ModuleResult = Record<string, unknown>;
 export type ModuleSettingsRequest = { expectedRevision: number; installationId?: string; values: Record<string, unknown> };
 export type MutateParticipantRequest = { principalId: string; role?: 'owner' | 'member' | 'completer'; remove?: boolean };
+export type NotificationArtifactLookup = { artifact: unknown };
+export type ObserveOperationalAttentionRequest = { namespace: string; installationId: string; sourceId: string; configurationSha256: string; scanGeneration: number; scanStaleSeconds?: number; processingStaleSeconds?: number };
+export type OperationalAttentionObservation = { routeKey: string; through: string; observedRecords: number; transitionsCreated: number };
+export type OperationalAttentionPage = { routeKey: string; through: string; nextAfter: unknown; items: ReadonlyArray<{ eventId: string; position: string; incidentAnchor: string; transitionVersion: string; transitionKind: 'failure' | 'recovery'; source: Record<string, never> }> };
 export type ParkAttemptRequest = { generation: number; checkpointId: string };
 export type ParkAttemptResource = { attemptId: string; lifecycle: 'parked'; checkpointId: string; priorExecutionId: string; waiting: boolean; successorDispatchId?: string };
 export type ParticipantResource = { participantId?: string; caseId: string; principalId: string; role?: 'owner' | 'member' | 'completer'; removed?: boolean };
@@ -159,6 +164,7 @@ export type PutAgentSpecializationRequest = { installationId: string; specializa
 export type PutDiscoveryCheckpointRequest = { namespace: string; key: string; expectedVersion: number; state: Record<string, unknown> };
 export type QuarantineCaseIntakeRequest = { expectedVersion: number; reasonCode: string };
 export type QueryAccepted = { runId: string; status: 'queued'; version: number; parentShape?: 'run' | 'run_plus_task'; workItemId?: string; dispatchId?: string; rootWorkItemId: string; links?: { self: string; events: string; result: string } };
+export type QueryOperationalAttentionRequest = { namespace: string; installationId: string; sourceId: string; configurationSha256: string; scanGeneration: number; credentialAccount?: string; after?: string; through?: string; limit?: number };
 export type QueueDeliveryClaim = { contractVersion: 'pgboss-1'; jobId: string; deliveryGeneration: number; businessKey: string; attemptId: string; token: string };
 export type QueueItemPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
 export type QueueItemResource = { workItemId: string; rootWorkItemId: string; supersedesWorkItemId?: string; parentShape: 'run' | 'task' | 'run_plus_task'; runId?: string; caseId?: string; taskId?: string; intakeId?: string; triageRunId?: string; startedWork?: { taskId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string }; lifecycle: 'ready' | 'queued' | 'claimed' | 'parked' | 'settled' | 'dead'; generation: number; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; dispatchId: string; dispatchLifecycle: 'pending' | 'published' | 'obsolete' | 'settled'; attemptId?: string; leaseExpiresAt?: string; updatedAt: string };
@@ -1033,5 +1039,17 @@ export class AgentDbClient {
 
   async reconcileModelSpend(input: ReconcileModelSpendRequest, path: { runId: string; callId: string }, options?: AgentDbRequestOptions): Promise<ModelSpendReconciliationResource> {
     return this.request('POST', `/v1/runs/${encodeURIComponent(path.runId)}/model-spend/reservations/${encodeURIComponent(path.callId)}/reconcile`, input, 'client', options);
+  }
+
+  async observeOperationalAttention(input: ObserveOperationalAttentionRequest, options?: AgentDbRequestOptions): Promise<OperationalAttentionObservation> {
+    return this.request('POST', '/v1/operational-attention/observe', input, 'client', options);
+  }
+
+  async queryOperationalAttention(input: QueryOperationalAttentionRequest, options?: AgentDbRequestOptions): Promise<OperationalAttentionPage> {
+    return this.request('POST', '/v1/operational-attention/query', input, 'client', options);
+  }
+
+  async lookupNotificationArtifact(input: LookupNotificationArtifactRequest, options?: AgentDbRequestOptions): Promise<NotificationArtifactLookup> {
+    return this.request('POST', '/v1/notification-artifacts/lookup', input, 'client', options);
   }
 }

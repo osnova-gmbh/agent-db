@@ -152,4 +152,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"operationId":"settleModelSpend","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle","status":200,"auth":"attempt","request":"SettleModelSpendRequest","response":"ModelSpendSettlementResource"},
   {"operationId":"markModelSpendUncertain","method":"POST","path":"/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain","status":200,"auth":"attempt","request":"MarkModelSpendUncertainRequest","response":"ModelSpendUncertaintyResource"},
   {"operationId":"reconcileModelSpend","method":"POST","path":"/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile","status":200,"auth":"client","request":"ReconcileModelSpendRequest","response":"ModelSpendReconciliationResource"},
+  {"method":"POST","path":"/v1/operational-attention/observe","operationId":"observeOperationalAttention","request":"ObserveOperationalAttentionRequest","response":"OperationalAttentionObservation","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/operational-attention/query","operationId":"queryOperationalAttention","request":"QueryOperationalAttentionRequest","response":"OperationalAttentionPage","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/notification-artifacts/lookup","operationId":"lookupNotificationArtifact","request":"LookupNotificationArtifactRequest","response":"NotificationArtifactLookup","status":200,"auth":"client"},
 ];

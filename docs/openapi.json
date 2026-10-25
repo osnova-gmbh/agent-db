@@ -18292,6 +18292,327 @@
           }
         }
       ]
+    },
+    "/v1/operational-attention/observe": {
+      "post": {
+        "operationId": "observeOperationalAttention",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OperationalAttentionObservation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalAttentionObservation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObserveOperationalAttentionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/operational-attention/query": {
+      "post": {
+        "operationId": "queryOperationalAttention",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OperationalAttentionPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalAttentionPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryOperationalAttentionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notification-artifacts/lookup": {
+      "post": {
+        "operationId": "lookupNotificationArtifact",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "NotificationArtifactLookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationArtifactLookup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupNotificationArtifactRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -24162,6 +24483,21 @@
           "key"
         ]
       },
+      "LookupNotificationArtifactRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "sha256"
+        ]
+      },
       "LookupProcessingItemRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -25209,6 +25545,177 @@
         },
         "required": [
           "principalId"
+        ]
+      },
+      "NotificationArtifactLookup": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "artifact": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "artifact"
+        ]
+      },
+      "ObserveOperationalAttentionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scanStaleSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800
+          },
+          "processingStaleSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
+        ]
+      },
+      "OperationalAttentionObservation": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "routeKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "observedRecords": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transitionsCreated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "routeKey",
+          "through",
+          "observedRecords",
+          "transitionsCreated"
+        ]
+      },
+      "OperationalAttentionPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "routeKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "nextAfter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "minLength": 36,
+                  "maxLength": 36
+                },
+                "position": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,17})$"
+                },
+                "incidentAnchor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "transitionVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "transitionKind": {
+                  "type": "string",
+                  "enum": [
+                    "failure",
+                    "recovery"
+                  ]
+                },
+                "source": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "eventId",
+                "position",
+                "incidentAnchor",
+                "transitionVersion",
+                "transitionKind",
+                "source"
+              ]
+            }
+          }
+        },
+        "required": [
+          "routeKey",
+          "through",
+          "nextAfter",
+          "items"
         ]
       },
       "ParkAttemptRequest": {
@@ -26330,6 +26837,63 @@
           "status",
           "version",
           "rootWorkItemId"
+        ]
+      },
+      "QueryOperationalAttentionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "credentialAccount": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "after": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
         ]
       },
       "QueueDeliveryClaim": {

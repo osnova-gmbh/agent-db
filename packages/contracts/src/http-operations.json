@@ -1319,5 +1319,32 @@
     "auth": "client",
     "request": "ReconcileModelSpendRequest",
     "response": "ModelSpendReconciliationResource"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/operational-attention/observe",
+    "operationId": "observeOperationalAttention",
+    "request": "ObserveOperationalAttentionRequest",
+    "response": "OperationalAttentionObservation",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/operational-attention/query",
+    "operationId": "queryOperationalAttention",
+    "request": "QueryOperationalAttentionRequest",
+    "response": "OperationalAttentionPage",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/notification-artifacts/lookup",
+    "operationId": "lookupNotificationArtifact",
+    "request": "LookupNotificationArtifactRequest",
+    "response": "NotificationArtifactLookup",
+    "status": 200,
+    "auth": "client"
   }
 ]

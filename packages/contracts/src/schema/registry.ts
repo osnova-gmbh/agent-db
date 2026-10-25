@@ -1,3 +1,4 @@
+import { OPERATIONAL_ATTENTION_SCHEMAS } from './operational-attention-schemas.js';
 import { PROVIDER_DISPATCH_SCHEMAS } from './provider-dispatch-schemas.js';
 import { HTTP_OPERATIONS } from '../catalog.js';
 import { ADMIN_SCHEMAS } from './admin-schemas.js';
@@ -27,6 +28,7 @@ import { HUMAN_DECISION_SCHEMAS } from './human-decision-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
+  OPERATIONAL_ATTENTION_SCHEMAS,
   MODULE_SCHEMAS,
   INFRA_SCHEMAS,
   PROVIDER_DISPATCH_SCHEMAS,

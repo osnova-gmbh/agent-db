@@ -1,5 +1,8 @@
 import {
   parseImportProcessingItemRequest,
+  parseLookupNotificationArtifactRequest,
+  parseObserveOperationalAttentionRequest,
+  parseQueryOperationalAttentionRequest,
   parseAdmitProcessingIntakeRequest,
   parseSettleProcessingAttemptRequest,
   parseRequeueProcessingItemRequest,
@@ -21,6 +24,16 @@ export function dispatchProcessingHttp(
   query: Query,
 ): Result | undefined {
   if (method === 'POST') {
+    if (path === '/v1/notification-artifacts/lookup')
+      return query('notification.artifacts.lookup', parseLookupNotificationArtifactRequest(body));
+    if (path === '/v1/operational-attention/observe')
+      return command(
+        'operational.attention.observe',
+        parseObserveOperationalAttentionRequest(body),
+        200,
+      );
+    if (path === '/v1/operational-attention/query')
+      return query('operational.attention.query', parseQueryOperationalAttentionRequest(body));
     if (path === '/v1/processing-items/import')
       return command('processing.import', parseImportProcessingItemRequest(body), 201);
     if (path === '/v1/processing-items/admit')
