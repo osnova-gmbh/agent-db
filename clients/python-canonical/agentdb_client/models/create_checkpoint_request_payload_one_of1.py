@@ -35,6 +35,7 @@ class CreateCheckpointRequestPayloadOneOf1(BaseModel):
     pending_waits: Annotated[List[Optional[CaseBoundedStateValue]], Field(max_length=4096)] = Field(alias="pendingWaits")
     pending_actions: Annotated[List[Optional[CaseBoundedStateValue]], Field(max_length=4096)] = Field(alias="pendingActions")
     resume_format: StrictStr = Field(alias="resumeFormat")
+    additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["format", "cursor", "completedActions", "pendingWaits", "pendingActions", "resumeFormat"]
 
     model_config = ConfigDict(
@@ -66,8 +67,10 @@ class CreateCheckpointRequestPayloadOneOf1(BaseModel):
         * `None` is only added to the output dict for nullable fields that
           were set at model initialization. Other fields with value `None`
           are ignored.
+        * Fields in `self.additional_properties` are added to the output dict.
         """
         excluded_fields: Set[str] = set([
+            "additional_properties",
         ])
 
         _dict = self.model_dump(
@@ -99,6 +102,11 @@ class CreateCheckpointRequestPayloadOneOf1(BaseModel):
                 if _item_pending_actions:
                     _items.append(_item_pending_actions.to_dict())
             _dict['pendingActions'] = _items
+        # puts key-value pairs in additional_properties in the top level
+        if self.additional_properties is not None:
+            for _key, _value in self.additional_properties.items():
+                _dict[_key] = _value
+
         return _dict
 
     @classmethod
@@ -119,4 +127,9 @@ class CreateCheckpointRequestPayloadOneOf1(BaseModel):
             "pendingActions": [CaseBoundedStateValue.from_dict(_item) for _item in obj["pendingActions"]] if obj.get("pendingActions") is not None else None,
             "resumeFormat": obj.get("resumeFormat")
         })
+        # store additional fields in additional_properties
+        for _key in obj.keys():
+            if _key not in cls.__properties:
+                _obj.additional_properties[_key] = obj.get(_key)
+
         return _obj

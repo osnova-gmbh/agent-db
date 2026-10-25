@@ -45,9 +45,18 @@ pool or statement timeout is increased. Public errors omit database internals.
 The standard generator creates candidate `agentdb-client==0.2.11` from the changed
 OpenAPI. Regeneration exposed OpenAPI Generator7.16 losing the open-object marker
 on composed responses: claim round-trips dropped additive fields. The generator
-now preserves authored `additionalProperties: true` with a vendor annotation,
+now preserves authored free, schema-valued and default-open object maps with a vendor annotation,
 while closed request objects retain `extra='forbid'`. The existing transport test
 requiring `futureAdditiveField` to survive remains enforced.
+
+The full installed Runtime suite subsequently caught checkpoint `runtime` state
+being dropped from a schema-valued map. The map annotation now handles permitted
+schema-valued properties too. Exact v1/v2 checkpoint and HTTP replay regressions
+preserve the whole payload and idempotency key; closed cursor injection remains
+rejected. The Runtime exact-body assertion is unchanged.
+The schema visitor distinguishes property-name maps from schemas and leaves
+default/const/enum/example data unchanged, including fields named after schema
+keywords. These traversal boundaries have their own regression cases.
 
 The candidate is unpublished. Building it does not assert production release
 gates or migrate any live installation. Rebuild the final candidate provenance
@@ -62,9 +71,9 @@ cancellation and a real node-postgres response deadline. Unit checks cover narro
 classification, no detail leakage and the public HTTP retry flag. Canonical Python
 transport tests cover serialization, response extensibility and no hidden retry.
 
-Validated locally: 46 focused unit checks, 14 publication/security contract
+Validated locally: 51 focused unit checks, 14 publication/security contract
 checks, six real PostgreSQL API cases, five existing retained-cohort safety
-cases and 22 canonical Python transport checks. Product `tsc -b`, focused test
+cases and 26 canonical Python transport checks. Product `tsc -b`, focused test
 type checking, lint, generated-contract, role, scope, dependency and export
 checks passed. The production Node dependency audit reported no known
 vulnerabilities. An independent reviewer approved the authorization, idempotency,
