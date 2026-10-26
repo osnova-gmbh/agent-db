@@ -286,6 +286,7 @@ describe('core migration runner', () => {
         '000201__module_policy_pinned_version',
         '000202__runtime_journal_artifact_reads',
         '000203__cohort_lifecycle_api',
+        '000204__event_timeline_utc_timestamp',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
