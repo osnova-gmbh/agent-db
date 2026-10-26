@@ -2,9 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platformHeaders, tenantHeaders } from './publication-stack.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
+import { expectCanonicalTimeline } from './event-timeline-assertions.helpers.ts';
 
 interface TimelineItem {
   eventId: string;
+  occurredAt: string;
   payload: Record<string, unknown>;
   objectLinks: Array<{ objectId: string; roleName: string }>;
   redaction: {
@@ -17,6 +19,7 @@ interface TimelineItem {
 }
 
 function timelineItems(body: Record<string, unknown>): TimelineItem[] {
+  expectCanonicalTimeline(body);
   return body['items'] as TimelineItem[];
 }
 
@@ -149,7 +152,8 @@ describe('authorized event timeline projection', () => {
            jsonb_build_object('streamId', '${caseId}', 'streamKey', 'case:${caseId}'),
            jsonb_build_object('streamId', '${taskId}', 'streamKey', 'task:${taskId}')
          ),
-         'confidential', 1, 1, 1, NULL, 'timeline-visible', NULL, NULL, NULL
+         'confidential', 1, 1, 1, NULL, 'timeline-visible', NULL, NULL,
+         '2026-01-02T05:04:05.123456+02:00'::timestamptz
        );
        SELECT core.append_event_attributed(
          '${stack.ids.tenantA}', '${restrictedEventId}', 'artifact.finalized', 1,
@@ -220,6 +224,7 @@ describe('authorized event timeline projection', () => {
     expect(full.status).toBe(200);
     const projected = timelineItems(full.body).find((item) => item.eventId === visibleEventId);
     expect(projected).toBeDefined();
+    expect(projected?.occurredAt).toBe('2026-01-02T03:04:05.123456Z');
     expect(timelineItems(full.body).some((item) => item.eventId === restrictedEventId)).toBe(false);
     expect(
       timelineItems(full.body).some((item) => item.eventId === unsupportedRetentionEventId),

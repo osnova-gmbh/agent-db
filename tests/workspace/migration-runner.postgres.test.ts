@@ -286,12 +286,13 @@ describe('core migration runner', () => {
         '000201__module_policy_pinned_version',
         '000202__runtime_journal_artifact_reads',
         '000203__cohort_lifecycle_api',
-        '000204__universal_policy_catalogue',
-        '000205__universal_policy_evidence_and_identity',
-        '000206__universal_policy_action_gate',
-        '000207__durable_wait_continuations',
-        '000208__automatic_wait_rechecks',
-        '000209__universal_policy_release',
+        '000204__event_timeline_utc_timestamp',
+        '000205__universal_policy_catalogue',
+        '000206__universal_policy_evidence_and_identity',
+        '000207__universal_policy_action_gate',
+        '000208__durable_wait_continuations',
+        '000209__automatic_wait_rechecks',
+        '000210__universal_policy_release',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -310,10 +311,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=e02f94a68ec98dfbac5040b8fb29c6b977fa77dcd133afdb17070a52df58b402',
+        'openapi=135ad187e9e6bcb92b4e67147655158dc1a1d9aee0ca2d5eeeb9db5151771547',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000209__universal_policy_release',
+        'schema=000210__universal_policy_release',
         'sdk=1/0.1.11',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

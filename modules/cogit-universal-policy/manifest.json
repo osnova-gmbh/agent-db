@@ -3,7 +3,7 @@
   "moduleKey": "cogit.universal-policy",
   "version": "1.0.0",
   "platform": {
-    "minSchema": 209,
+    "minSchema": 210,
     "maxSchema": 999999
   },
   "upgradeFrom": [],

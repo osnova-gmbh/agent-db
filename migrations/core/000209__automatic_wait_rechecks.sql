@@ -298,4 +298,4 @@ END $$;
 ALTER FUNCTION core.ensure_universal_policy_review(core.actions,text,bytea,uuid,timestamptz) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.ensure_universal_policy_review(core.actions,text,bytea,uuid,timestamptz) FROM PUBLIC;
 
-UPDATE core.component_versions SET version='000208__automatic_wait_rechecks',recorded_at=clock_timestamp() WHERE component='schema';
+UPDATE core.component_versions SET version='000209__automatic_wait_rechecks',recorded_at=clock_timestamp() WHERE component='schema';

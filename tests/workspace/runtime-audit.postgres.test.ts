@@ -6,6 +6,7 @@ import { processingFixture } from './durable-processing.helpers.ts';
 import { claimDispatch } from './work-lineage-settlement-kind.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
+import { expectCanonicalTimeline } from './event-timeline-assertions.helpers.ts';
 
 describe('bounded runtime audit events', () => {
   let stack: GovernanceStack;
@@ -114,7 +115,15 @@ describe('bounded runtime audit events', () => {
     await stack.restartApi();
     const timeline = await stack.get(`/v1/runs/${work.runId}/events`, stack.ada(randomUUID()));
     expect(timeline.status, JSON.stringify(timeline.body)).toBe(200);
+    expectCanonicalTimeline(timeline.body);
     expect(JSON.stringify(timeline.body)).toContain(String(first.body['eventId']));
+    const executionTimeline = await stack.get(
+      `/v1/executions/${work.executionId}/timeline`,
+      stack.ada(randomUUID()),
+    );
+    expect(executionTimeline.status, JSON.stringify(executionTimeline.body)).toBe(200);
+    expectCanonicalTimeline(executionTimeline.body);
+    expect(JSON.stringify(executionTimeline.body)).toContain(String(first.body['eventId']));
   }, 120_000);
 
   it('rejects stale fences, wrong tenant, foreign artifacts, and unbounded payloads', async () => {

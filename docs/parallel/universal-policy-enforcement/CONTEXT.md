@@ -108,13 +108,18 @@ Fetched main baselines: AgentDB `ceb46e52`, SDK `759ae49`, Runtime `ff62cbe`,
 library `612a79f`, template `df86049`. Do not edit assessment or live processor
 checkouts. The assessment handoff remains preserved in its original checkout.
 
-Task 1 owns policy files in `agentdb/`, migrations 204–206 and a new immutable
+Task 1 owns policy files in `agentdb/`, migrations 205–207 and a new immutable
 module artifact. Task 2 owns continuation files in `agentdb-continuation/`,
 branch `codex/universal-policy-continuation-20261026` from `ceb46e52`, migrations
-207–208, and integrates through coordinator-reviewed changes. Task 3 owns
+208–209, and integrates through coordinator-reviewed changes. Task 3 owns
 `sdk/`, `runtime/`, and `library/` enforcement and their focused tests. The
 coordinator owns shared registration, active-spec decision reconciliation,
 template consumption, integration, security audit and PR/merge.
+
+Integration on 27 October 2026 includes upstream AgentDB PR312 at `82f49939`.
+Its released migration 204 remains unchanged; the six unpublished feature
+migrations moved to 205–210. The universal module requires schema 210. Template
+also incorporates upstream PR25 and PR26 before selecting this framework cohort.
 
 Reconcile the active build specification by recording this narrow extension:
 explicit registered checks and existing tenant/platform authority are admitted;

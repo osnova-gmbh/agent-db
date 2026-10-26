@@ -291,4 +291,4 @@ END $$;
 ALTER FUNCTION core.append_wait_attributed_event(uuid,uuid,text,jsonb,uuid,uuid,text,text) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.append_wait_attributed_event(uuid,uuid,text,jsonb,uuid,uuid,text,text) FROM PUBLIC;
 
-UPDATE core.component_versions SET version='000207__durable_wait_continuations',recorded_at=clock_timestamp() WHERE component='schema';
+UPDATE core.component_versions SET version='000208__durable_wait_continuations',recorded_at=clock_timestamp() WHERE component='schema';

@@ -1,10 +1,10 @@
 -- Publish the coordinated schema/client surface after policy and wait changes.
-UPDATE core.component_versions SET version='000209__universal_policy_release',
+UPDATE core.component_versions SET version='000210__universal_policy_release',
   recorded_at=clock_timestamp() WHERE component='schema';
 UPDATE core.component_versions SET version='1/0.1.11',
   recorded_at=clock_timestamp() WHERE component='sdk';
 UPDATE core.component_versions
-  SET version='e02f94a68ec98dfbac5040b8fb29c6b977fa77dcd133afdb17070a52df58b402',
+  SET version='135ad187e9e6bcb92b4e67147655158dc1a1d9aee0ca2d5eeeb9db5151771547',
       recorded_at=clock_timestamp() WHERE component='openapi';
 
 CREATE OR REPLACE FUNCTION core.claim_release_compatibility() RETURNS jsonb
