@@ -16,6 +16,7 @@ import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './sp
 import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
+import { dispatchUniversalPolicyCommand } from './universal-policy.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchModelSpendCommand } from './model-spend.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
@@ -194,6 +195,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
         default: {
           const handled =
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
+            dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??

@@ -10,6 +10,15 @@ export {
 } from './binary-artifacts.js';
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
 export {
+  parseEvaluateUniversalPolicyRequest,
+  parsePublishUniversalPolicyRequest,
+  parseBindUniversalPolicyRequest,
+  parseUniversalPolicyEvidenceRequest,
+  parseUniversalPolicyDelegationRequest,
+  parseUniversalPolicyTargetRequest,
+  parseUniversalPolicyReviewRequest,
+} from './universal-policy.js';
+export {
   parseRequestHumanDecisionRequest,
   parseDecideHumanRequest,
   type RequestHumanDecisionRequest,

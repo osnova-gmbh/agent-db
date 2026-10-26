@@ -1,6 +1,87 @@
 [
   {
     "method": "POST",
+    "path": "/v1/universal-policy/reviews",
+    "operationId": "decideUniversalPolicyReview",
+    "response": "UniversalPolicyReviewResource",
+    "status": 200,
+    "auth": "client",
+    "request": "UniversalPolicyReviewRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/evaluations",
+    "operationId": "evaluateUniversalPolicy",
+    "response": "UniversalPolicyDecision",
+    "status": 200,
+    "auth": "client",
+    "request": "EvaluateUniversalPolicyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/versions",
+    "operationId": "publishUniversalPolicy",
+    "response": "UniversalPolicyVersionResource",
+    "status": 201,
+    "auth": "client",
+    "request": "PublishUniversalPolicyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/bindings",
+    "operationId": "bindUniversalPolicy",
+    "response": "UniversalPolicyBindingResource",
+    "status": 200,
+    "auth": "client",
+    "request": "BindUniversalPolicyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/evidence",
+    "operationId": "recordUniversalPolicyEvidence",
+    "response": "UniversalPolicyEvidenceResource",
+    "status": 201,
+    "auth": "client",
+    "request": "UniversalPolicyEvidenceRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/delegations",
+    "operationId": "putUniversalPolicyDelegation",
+    "response": "UniversalPolicyDelegationResource",
+    "status": 200,
+    "auth": "client",
+    "request": "UniversalPolicyDelegationRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/universal-policy/targets",
+    "operationId": "registerUniversalPolicyTarget",
+    "response": "UniversalPolicyTargetResource",
+    "status": 201,
+    "auth": "client",
+    "request": "UniversalPolicyTargetRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/universal-policy/versions",
+    "operationId": "publishPlatformUniversalPolicy",
+    "response": "UniversalPolicyVersionResource",
+    "status": 201,
+    "auth": "platformAdmin",
+    "request": "PublishUniversalPolicyRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/universal-policy/bindings",
+    "operationId": "bindPlatformUniversalPolicy",
+    "response": "UniversalPolicyBindingResource",
+    "status": 200,
+    "auth": "platformAdmin",
+    "request": "BindUniversalPolicyRequest"
+  },
+  {
+    "method": "POST",
     "path": "/v1/tenants/{tenantId}/processing-items/queries/batch",
     "operationId": "getProcessingBatch",
     "response": "ProcessingBatchResponse",

@@ -1,7 +1,7 @@
 import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
 
-export const SDK_SURFACE = '1/0.1.10' as const;
-export const SDK_PACKAGE_VERSION = '0.1.10' as const;
+export const SDK_SURFACE = '1/0.1.11' as const;
+export const SDK_PACKAGE_VERSION = '0.1.11' as const;
 
 export type AcceptCaseIntakeRequest = { inboxId?: string; source: string; externalEventId: string; artifactId: string; artifact: { sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted' }; sourceType: string; sourceMetadata?: Record<string, unknown>; fingerprint?: string };
 export type AcceptQueryRequest = { installationId?: string; caseId?: string; taskId?: string; input: { text?: string; sha256?: string }; inputAttachments?: ReadonlyArray<InputAttachment>; modelSpend?: { currency: string; maxCost: string } };
@@ -29,6 +29,7 @@ export type AssignTaskRequest = { principalId: string };
 export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'succeeded' | 'failed' | 'parked' | 'expired' | 'superseded'; alive?: boolean; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; rootWorkItemId?: string; runId?: string; resultArtifactId?: string; jobId?: string };
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type BindPolicyRequest = { installationId: string; policyVersionId: string; expectedVersion: number; required: boolean; active: boolean };
+export type BindUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; policyVersionId: string; agentId: unknown; representedUserPrincipalId: unknown; expectedVersion: number; active: boolean };
 export type CancelRunRequest = { expectedVersion: number };
 export type CaseBoundedStateValue = unknown;
 export type CaseGraphPage = { caseId: string; case: CaseResource; redactionPolicyVersion: number; nodes: ReadonlyArray<{ nodeId: string; kind: 'participant' | 'object' | 'intake' | 'task' | 'run' | 'wait' | 'action' | 'artifact'; refId: string; summary: string; lifecycle?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; version?: number }>; edges: ReadonlyArray<{ edgeId: string; fromNodeId: string; toNodeId: string; kind: string }>; after?: string; edgeAfter?: string };
@@ -45,7 +46,7 @@ export type ClaimEffectiveCapability = { name: string; scope: { moduleKey?: stri
 export type ClaimImmutableRoute = { installationId: string; definitionId: string; versionId: string; deploymentId: string; poolId: string; agentPrincipalId: string; executableSha256: string; manifestSha256: string };
 export type ClaimInputCommitment = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimModelSpend = { runId: string; installationId: string; settingsVersionId: unknown; settingsSha256: unknown; priceVersion: unknown; currency: unknown; cap: string; spent: string; outstanding: string; available: string };
-export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000194__managed_decision_recovery'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.10'; claimPayloadVersion: 2 };
+export type ClaimReleaseCompatibility = { productVersion: '0.1.0'; apiVersion: '0.1.0'; schemaSurface: '000209__universal_policy_release'; queueSurface: '12.27.0/37'; sdkSurface: '1/0.1.11'; claimPayloadVersion: 2 };
 export type ClaimResource = { contractVersion: 'agentdb.claim-resource.v2'; tenantId: string; tenantDerived: true; principalId: string; effectiveCapabilities: ReadonlyArray<ClaimEffectiveCapability>; workItemId: string; dispatchId: string; attemptId: string; generation: number; token: string; delivery?: QueueDeliveryClaim; leaseExpiresAt: string; route: ClaimImmutableRoute; parentShape: 'run' | 'task' | 'run_plus_task'; parents: ClaimWorkParents; input: ClaimInputCommitment; context: ClaimContextDelivery; resume?: ClaimResumeState; release: ClaimReleaseCompatibility; processing?: ProcessingClaim; runId?: string; modelSpend?: ClaimModelSpend };
 export type ClaimResumeState = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; checkpointId: string; checkpointFormat: 'agentdb.checkpoint.v1' | 'agentdb.checkpoint.v2'; priorExecutionId: string; delivery: { inlineUtf8: string } | { fetch: { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; classificationRegistryVersion: number; operationId: 'getClaimArtifactContent'; authorization: 'attempt'; pathTemplate: '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content' } } };
 export type ClaimWorkParents = { parentShape: 'run'; runId: string; intakeId: string } | { parentShape: 'run'; runId: string } | { parentShape: 'task'; caseId: string; taskId: string } | { parentShape: 'run_plus_task'; runId: string; caseId: string; taskId: string };
@@ -82,6 +83,7 @@ export type DefinitionResource = { definitionId: string; publisherId: string; st
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
 export type DiscoveryCheckpointResource = { namespace: string; key: string; version: number; state: Record<string, unknown> };
 export type EvaluateGovernanceRequest = { generation: number; enforcementPoint: string; inputArtifactId: string; inputSha256: string; evidenceArtifactId: string; evidenceSha256: string; facts: Record<string, unknown> };
+export type EvaluateUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; actionId: string };
 export type EventBoundedPayloadValue = unknown;
 export type EventObjectLink = { objectId: string; roleName: string };
 export type EventPage = { scopeKind: 'tenant' | 'case' | 'task' | 'run' | 'execution' | 'object'; scopeId: string; redactionPolicyVersion: number; items: ReadonlyArray<EventTimelineItem>; after?: string };
@@ -159,6 +161,7 @@ export type ProviderDispatchResource = unknown;
 export type ProviderEvidenceRequest = { generation: number; mediaType: 'application/json'; sha256: string; content: string };
 export type ProviderValidationResource = { valid: boolean; consumed: boolean; receiptId: string };
 export type PublishPolicyRequest = { installationId: string; policyKey: string; evaluatorKey: string; evaluatorVersion: number; enforcementPoint: string; parameters: Record<string, unknown> };
+export type PublishUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization'; policyKey: string; evaluatorKey: 'deny.v1' | 'required_capability.v1' | 'required_review.v1' | 'semantic.v1'; parameters: { capability?: string; reviewerPrincipalId?: string; producerPrincipalId?: string; modelId?: string; modelVersion?: string; question?: string; criteriaSha256?: string; labels?: ReadonlyArray<string>; outcomes?: ReadonlyArray<'pass' | 'deny' | 'review'>; minimumProbability?: number; maxAgeSeconds?: number; deadlineSeconds?: number } };
 export type PublisherResource = { publisherId: string; slug: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type PutAgentSettingsRequest = { installationId: string; settingsKey: string; schemaKey: string; expectedVersion: number; values: Record<string, unknown> };
 export type PutAgentSpecializationRequest = { installationId: string; specializationKey: string; moduleKey: string; expectedVersion: number; extensionFields: ReadonlyArray<SpecializationExtensionField> };
@@ -200,9 +203,20 @@ export type TenantResource = { tenantId: string; workspaceId?: string; slug?: st
 export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open' | 'waiting' };
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
 export type TriageAdmissionResource = { intakeId: string; runId: string; workItemId: string; dispatchId: string; rootWorkItemId: string; parentShape: 'run' };
+export type UniversalPolicyBindingResource = { contractVersion: 'universal-policy.v1'; bindingId: string; policyVersionId: string; version: number; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; active: boolean };
+export type UniversalPolicyDecision = { contractVersion: 'universal-policy.v1'; operationId: string; decisionId: string; outcome: 'allow' | 'deny' | 'review' | 'unavailable'; applicability: 'policies' | 'no_applicable_policy'; subject: { actionId: string; tenantId: string; actorPrincipalId: string; agentId: unknown; representedUserPrincipalId: unknown; installationId: unknown; action: 'invoice.approve'; operationKey: string; target: { kind: 'action'; id: string; version: string }; payloadSha256: string }; policySet: { revision: string; sha256: string; requirements: ReadonlyArray<{ bindingId: string; policyId: string; policyVersionId: string; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; evaluatorKey: 'deny.v1' | 'required_capability.v1' | 'required_review.v1' | 'semantic.v1'; evaluatorVersion: 1; criteriaSha256: unknown }> }; factsRevision: string; evaluations: ReadonlyArray<{ bindingId: string; policyVersionId: string; evaluationId: string; outcome: 'pass' | 'deny' | 'review' | 'unavailable'; evidenceId: unknown; observedAt: string; expiresAt: unknown }>; reviews: ReadonlyArray<{ requirementKey: string; policyVersionId: string; decisionId: unknown; status: 'pending' | 'approved' | 'rejected' | 'expired' }>; evaluatedAt: string; expiresAt: unknown };
+export type UniversalPolicyDelegationRequest = { contractVersion: 'universal-policy.v1'; executionId: string; representedUserPrincipalId: string; expiresAt: string; active: boolean; expectedVersion: number };
+export type UniversalPolicyDelegationResource = { contractVersion: 'universal-policy.v1'; executionId: string; representedUserPrincipalId: string; agentId: string; version: number; active: boolean; expiresAt: string };
+export type UniversalPolicyEvidenceRequest = { contractVersion: 'universal-policy.v1'; actionId: string; policyVersionId: string; criteriaSha256: string; modelId: string; modelVersion: string; inputSha256: string; factsRevision: string; labels: ReadonlyArray<string>; probabilities: ReadonlyArray<number>; confidence: unknown; observedAt: string; expiresAt: string };
+export type UniversalPolicyEvidenceResource = { contractVersion: 'universal-policy.v1'; evidenceId: string; actionId: string; policyVersionId: string; observedAt: string; expiresAt: string };
+export type UniversalPolicyReviewRequest = { contractVersion: 'universal-policy.v1'; actionId: string; requirementKey: string; decision: 'approve' | 'reject' };
+export type UniversalPolicyReviewResource = { contractVersion: 'universal-policy.v1'; actionId: string; requirementKey: string; decision: 'approve' | 'reject'; decidedAt: string };
+export type UniversalPolicyTargetRequest = { contractVersion: 'universal-policy.v1'; actionId: string; businessKey: string; targetVersion: string; payloadSha256: string };
+export type UniversalPolicyTargetResource = { contractVersion: 'universal-policy.v1'; actionId: string; operationKey: string; targetVersion: string; payloadSha256: string };
+export type UniversalPolicyVersionResource = { contractVersion: 'universal-policy.v1'; policyId: string; policyVersionId: string; policyKey: string; version: number; evaluatorKey: 'deny.v1' | 'required_capability.v1' | 'required_review.v1' | 'semantic.v1'; contentSha256: string };
 export type UploadResource = { uploadId: string; handle: string; generation: number; expiresAt: string };
 export type VersionResource = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'retired' };
-export type VersionResponse = { product: '0.1.0'; schema: '000194__managed_decision_recovery'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.10' };
+export type VersionResponse = { product: '0.1.0'; schema: '000209__universal_policy_release'; api: '0.1.0'; queue: '12.27.0/37'; openapi: string; sdk: '1/0.1.11' };
 export type WaitResource = { waitId: string; caseId: string; kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; lifecycle: 'pending' | 'satisfied' | 'expired' | 'cancelled'; version?: number };
 export type WorkerArtifactUploadResource = { uploadId: string; generation: number; expiresAt: string };
 export type WorkerAttemptRequest = { generation: number };
@@ -384,6 +398,42 @@ export class AgentDbClient {
       retryable: false,
       details: {},
     });
+  }
+
+  async decideUniversalPolicyReview(input: UniversalPolicyReviewRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyReviewResource> {
+    return this.request('POST', '/v1/universal-policy/reviews', input, 'client', options);
+  }
+
+  async evaluateUniversalPolicy(input: EvaluateUniversalPolicyRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyDecision> {
+    return this.request('POST', '/v1/universal-policy/evaluations', input, 'client', options);
+  }
+
+  async publishUniversalPolicy(input: PublishUniversalPolicyRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyVersionResource> {
+    return this.request('POST', '/v1/universal-policy/versions', input, 'client', options);
+  }
+
+  async bindUniversalPolicy(input: BindUniversalPolicyRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyBindingResource> {
+    return this.request('POST', '/v1/universal-policy/bindings', input, 'client', options);
+  }
+
+  async recordUniversalPolicyEvidence(input: UniversalPolicyEvidenceRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyEvidenceResource> {
+    return this.request('POST', '/v1/universal-policy/evidence', input, 'client', options);
+  }
+
+  async putUniversalPolicyDelegation(input: UniversalPolicyDelegationRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyDelegationResource> {
+    return this.request('POST', '/v1/universal-policy/delegations', input, 'client', options);
+  }
+
+  async registerUniversalPolicyTarget(input: UniversalPolicyTargetRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyTargetResource> {
+    return this.request('POST', '/v1/universal-policy/targets', input, 'client', options);
+  }
+
+  async publishPlatformUniversalPolicy(input: PublishUniversalPolicyRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyVersionResource> {
+    return this.request('POST', '/v1/admin/universal-policy/versions', input, 'platformAdmin', options);
+  }
+
+  async bindPlatformUniversalPolicy(input: BindUniversalPolicyRequest, options?: AgentDbRequestOptions): Promise<UniversalPolicyBindingResource> {
+    return this.request('POST', '/v1/admin/universal-policy/bindings', input, 'platformAdmin', options);
   }
 
   async getProcessingBatch(input: ProcessingBatchRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<ProcessingBatchResponse> {

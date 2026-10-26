@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['000194__managed_decision_recovery']):
-            raise ValueError("must be one of enum values ('000194__managed_decision_recovery')")
+        if value not in set(['000209__universal_policy_release']):
+            raise ValueError("must be one of enum values ('000209__universal_policy_release')")
         return value
 
     @field_validator('api')
@@ -75,8 +75,8 @@ class VersionResponse(BaseModel):
     @field_validator('sdk')
     def sdk_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.10']):
-            raise ValueError("must be one of enum values ('1/0.1.10')")
+        if value not in set(['1/0.1.11']):
+            raise ValueError("must be one of enum values ('1/0.1.11')")
         return value
 
     model_config = ConfigDict(
