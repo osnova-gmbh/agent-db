@@ -1,3 +1,4 @@
+import { INVOICE_REVIEW_SCHEMAS } from './invoice-review-schemas.js';
 import { OPERATIONAL_ATTENTION_SCHEMAS } from './operational-attention-schemas.js';
 import { PROVIDER_DISPATCH_SCHEMAS } from './provider-dispatch-schemas.js';
 import { HTTP_OPERATIONS } from '../catalog.js';
@@ -29,6 +30,7 @@ import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   OPERATIONAL_ATTENTION_SCHEMAS,
+  INVOICE_REVIEW_SCHEMAS,
   MODULE_SCHEMAS,
   INFRA_SCHEMAS,
   PROVIDER_DISPATCH_SCHEMAS,

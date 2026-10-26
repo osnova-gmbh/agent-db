@@ -81,6 +81,33 @@ export interface ApiActionReviewPort {
     idempotencyKey: string,
   ): Promise<unknown>;
 }
+export interface ApiInvoiceReviewQueuePort {
+  readonly capability: 'api-invoice-review-queue';
+  redrive(
+    identity: RequestIdentity,
+    invocationId: string,
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  submit(
+    identity: RequestIdentity,
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  claim(
+    identity: RequestIdentity,
+    route: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown | undefined>;
+  mutate(
+    identity: RequestIdentity,
+    invocationId: string,
+    kind: 'complete' | 'retry' | 'heartbeat',
+    input: Readonly<Record<string, unknown>>,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  health(identity: RequestIdentity, route: Readonly<Record<string, unknown>>): Promise<unknown>;
+}
 export interface ApiMailboxQueuePort {
   readonly capability: 'api-mailbox-queue';
   register(

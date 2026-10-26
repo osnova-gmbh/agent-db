@@ -1,6 +1,8 @@
 import { queryOne, type SqlClient } from '../sql.js';
 
 const COMMANDS: Readonly<Record<string, string>> = {
+  'invoice.review.prepare': 'cmd_prepare_invoice_review',
+  'invoice.review.decide': 'cmd_decide_invoice_review',
   'operational.attention.observe': 'cmd_observe_operational_attention',
   'processing.import': 'cmd_import_processing_item',
   'processing.admit': 'cmd_admit_processing_intake',
@@ -9,6 +11,7 @@ const COMMANDS: Readonly<Record<string, string>> = {
   'discovery.put': 'cmd_put_discovery_checkpoint',
 };
 const QUERIES: Readonly<Record<string, string>> = {
+  'invoice.review.query': 'query_invoice_reviews',
   'notification.artifacts.lookup': 'lookup_notification_artifact',
   'operational.attention.query': 'query_operational_attention',
   'processing.get': 'get_processing_item',

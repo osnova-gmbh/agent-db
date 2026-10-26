@@ -21,6 +21,7 @@ import {
   createApiQueueDelivery,
   createApiActionReview,
   createApiMailboxQueue,
+  createApiInvoiceReviewQueue,
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
@@ -274,6 +275,7 @@ export async function startQueryWaitStack(options: {
             ),
             actionReview: createApiActionReview(queuePool, transactionalQueue),
             mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
+            invoiceReviewQueue: createApiInvoiceReviewQueue(queuePool, transactionalQueue),
           }
         : {}),
       auth: createIntegrationTestAuthPorts(pool),
@@ -381,7 +383,9 @@ export async function startQueryWaitStack(options: {
           await ensureLedger(lock.client);
           await applyPending(
             lock.client,
-            discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= options.historicalMigrationCeiling!),
+            discoverCoreMigrations(repoRoot).filter(
+              (m) => m.sequence <= options.historicalMigrationCeiling!,
+            ),
           );
         } finally {
           await lock.release();

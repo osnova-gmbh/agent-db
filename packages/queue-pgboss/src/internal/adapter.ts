@@ -97,6 +97,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         if (
           queue !== 'agentdb.timer' &&
           !/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue) &&
+          !/^agentdb\.invoice\.review\.[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(queue) &&
           !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue) &&
           !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue) &&
           !/^agentdb\.discovery\.(scan|attachment)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/.test(queue)
@@ -106,7 +107,10 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         const existing = await apiBoss.getQueue(queue);
         const exclusive = queue.startsWith('agentdb.discovery.scan.');
         const oneActionReview = queue.startsWith('agentdb.action.review.');
+        const invoiceReview = queue.startsWith('agentdb.invoice.review.');
         if (existing) {
+          if (invoiceReview && existing.deleteAfterSeconds !== 0)
+            await apiBoss.updateQueue(queue, { deleteAfterSeconds: 0 });
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
@@ -115,6 +119,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         try {
           await apiBoss.createQueue(queue, {
             ...(exclusive ? { policy: 'exclusive' as const } : {}),
+            ...(invoiceReview ? { deleteAfterSeconds: 0 } : {}),
             ...(!oneActionReview ? { heartbeatSeconds: 60 } : {}),
             expireInSeconds: 900,
           });

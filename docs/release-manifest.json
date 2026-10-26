@@ -185,7 +185,9 @@
       "000197__worker_pool_claim_scope",
       "000198__settled_action_evidence_projection",
       "000199__settled_dispatch_queue_guard",
-      "000200__review_checkpoint_requeue"
+      "000200__review_checkpoint_requeue",
+      "000224__invoice_review_queue",
+      "000225__invoice_review_queue_contract"
     ]
   },
   "components": {
@@ -193,7 +195,7 @@
     "schema": "000194__managed_decision_recovery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "22bccfac8947c465252a2ee0ed4c1a22d9fbcf446ffe7e5048dd5844ec8f21c3",
+    "openapi": "6b44bba631efd29e8987bb91c31f3291fa9258043f77429110a912a80ef88911",
     "sdk": "1/0.1.10"
   },
   "api": {
@@ -252,7 +254,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "ccc5663a0dcc05fc2a7856beb6216db498c207e31b7e4869638280fd35f3e474",
-    "python": "b973d0c97f1399c25be702bfcc484c07c6f21d3fe25de1daf8ddbd1ac7326b35"
+    "typescript": "593ab5f8a188b1aa620255359a98236f35d8edf8f45bcbbdf3bcea7d5eabb93b",
+    "python": "3513b6f74fc04e010ecee4dfd76557d18dae19d97961333b5048629a418cc8e0"
   }
 }

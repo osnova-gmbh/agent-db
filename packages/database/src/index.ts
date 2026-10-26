@@ -79,3 +79,5 @@ export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';
 
 export { createProviderDispatchCredentialVerifier } from './provider-dispatch-credential.js';
+
+export { createApiInvoiceReviewQueue } from './invoice-review-queue.js';

@@ -104,6 +104,18 @@ export type ImportProcessingItemRequest = { admission: AdmitProcessingIntakeRequ
 export type InputAttachment = { artifactId: string; sha256: string; byteLength: number; mediaType: string };
 export type InstallationResource = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'inactive'; version: number };
 export type IntakeReceiptResource = { intakeId: string; source: string; externalEventId: string; artifactId: string; processingId?: string; artifact?: { sha256: string; byteLength: number; mediaType: string; classification: string }; sourceMetadata: Record<string, unknown> };
+export type InvoiceReviewAttestation = { schema: 'teams.review.attestation.v1'; key_id: string; payload: string; signature: string };
+export type InvoiceReviewDeliveryRequest = { jobId: string; deliveryGeneration: number };
+export type InvoiceReviewDeliveryResult = { invocationId: string; receiptId: string; requestId: string; state: 'active' | 'retry' | 'failed' | 'decided'; reviewId?: string; disposition?: 'applied' | 'rejected'; reasonCode?: string };
+export type InvoiceReviewInvocation = { invocationId: string; receiptId: string; requestId: string; attestationSha256: string; state: 'pending' | 'decided' };
+export type InvoiceReviewInvocationClaim = { invocationId: string; receiptId: string; requestId: string; attestationSha256: string; jobId: string; deliveryGeneration: number; bodyBase64: string };
+export type InvoiceReviewOutcome = { reviewId: string; requestId: string; disposition: 'applied' | 'rejected'; reasonCode: string; decision: 'approve' | 'correct' | 'resume'; decidedAt: string };
+export type InvoiceReviewPage = { reviews: ReadonlyArray<Record<string, never>> };
+export type InvoiceReviewQueueHealth = { pending: number; active: number; retry: number; failed: number; oldestPendingAt: unknown };
+export type InvoiceReviewQueueRoute = { namespace: string; installationId: string; sourceId: string; configurationSha256: string; scanGeneration: number };
+export type InvoiceReviewRedrive = { invocationId: string; receiptId: string; requestId: string; jobId: string; deliveryGeneration: number; state: 'pending'; redriveNumber: number };
+export type InvoiceReviewRedriveRequest = { jobId: string; deliveryGeneration: number; reasonCode: string };
+export type InvoiceReviewRequest = { requestId: string; offerEventId: string; nonce: string; expectedVersion: number; expiresAt: string; targetKind: 'processing' | 'intake'; allowedVerbs: ReadonlyArray<'approve' | 'correct' | 'resume'>; context: Record<string, never> };
 export type LookupAgentSettingsRequest = { installationId: string; settingsKey: string };
 export type LookupAgentSpecializationRequest = { installationId: string };
 export type LookupCaseIntakeRequest = { source: string; externalEventId: string };
@@ -147,6 +159,7 @@ export type PolicyVersionResource = { policyId: string; policyKey: string; polic
 export type PoolResource = { poolId: string; definitionId: string; versionId: string; name: string; status: 'active' | 'inactive'; version: number };
 export type PoolWorkerResource = { workerId: string; poolId: string; principalId: string; status: 'active' | 'inactive' };
 export type PrepareActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string; inputSha256: string; inputArtifactId?: string; inputAttachments?: ReadonlyArray<InputAttachment>; caseId?: string };
+export type PrepareInvoiceReviewRequest = { namespace: string; installationId: string; sourceId: string; configurationSha256: string; scanGeneration: number; eventId: string };
 export type PrincipalResource = { principalId: string; created: boolean };
 export type ProcessingClaim = { processingId: string; namespace: string; contentSha256: string; configurationSha256: string; sourceArtifactId: string; attempts: number; maxAttempts: number };
 export type ProcessingEventReceipt = { eventId: string; executionId: string; stageKey: string; stageOrder: number; status: 'started' | 'completed' | 'failed' | 'recorded'; replayed: boolean };
@@ -164,6 +177,7 @@ export type PutAgentSpecializationRequest = { installationId: string; specializa
 export type PutDiscoveryCheckpointRequest = { namespace: string; key: string; expectedVersion: number; state: Record<string, unknown> };
 export type QuarantineCaseIntakeRequest = { expectedVersion: number; reasonCode: string };
 export type QueryAccepted = { runId: string; status: 'queued'; version: number; parentShape?: 'run' | 'run_plus_task'; workItemId?: string; dispatchId?: string; rootWorkItemId: string; links?: { self: string; events: string; result: string } };
+export type QueryInvoiceReviewsRequest = unknown | unknown | unknown;
 export type QueryOperationalAttentionRequest = { namespace: string; installationId: string; sourceId: string; configurationSha256: string; scanGeneration: number; credentialAccount?: string; after?: string; through?: string; limit?: number };
 export type QueueDeliveryClaim = { contractVersion: 'pgboss-1'; jobId: string; deliveryGeneration: number; businessKey: string; attemptId: string; token: string };
 export type QueueItemPage = { items: ReadonlyArray<QueueItemResource>; after?: string };
@@ -1051,5 +1065,45 @@ export class AgentDbClient {
 
   async lookupNotificationArtifact(input: LookupNotificationArtifactRequest, options?: AgentDbRequestOptions): Promise<NotificationArtifactLookup> {
     return this.request('POST', '/v1/notification-artifacts/lookup', input, 'client', options);
+  }
+
+  async prepareInvoiceReview(input: PrepareInvoiceReviewRequest, options?: AgentDbRequestOptions): Promise<InvoiceReviewRequest> {
+    return this.request('POST', '/v1/invoice-reviews/prepare', input, 'client', options);
+  }
+
+  async queryInvoiceReviews(input: QueryInvoiceReviewsRequest, options?: AgentDbRequestOptions): Promise<InvoiceReviewPage> {
+    return this.request('POST', '/v1/invoice-reviews/query', input, 'client', options);
+  }
+
+  async decideInvoiceReview(input: InvoiceReviewAttestation, options?: AgentDbRequestOptions): Promise<InvoiceReviewOutcome> {
+    return this.request('POST', '/v1/invoice-reviews/decide', input, 'client', options);
+  }
+
+  async submitInvoiceReviewInvocation(input: InvoiceReviewAttestation, options?: AgentDbRequestOptions): Promise<InvoiceReviewInvocation> {
+    return this.request('POST', '/v1/invoice-reviews/invocations', input, 'client', options);
+  }
+
+  async claimInvoiceReviewInvocation(input: InvoiceReviewQueueRoute, options?: AgentDbRequestOptions): Promise<InvoiceReviewInvocationClaim | undefined> {
+    return this.request('POST', '/v1/invoice-reviews/claims', input, 'client', options);
+  }
+
+  async getInvoiceReviewQueueHealth(input: InvoiceReviewQueueRoute, options?: AgentDbRequestOptions): Promise<InvoiceReviewQueueHealth> {
+    return this.request('POST', '/v1/invoice-reviews/queue-health', input, 'client', options);
+  }
+
+  async completeInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/complete`, input, 'client', options);
+  }
+
+  async retryInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/retry`, input, 'client', options);
+  }
+
+  async heartbeatInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/heartbeat`, input, 'client', options);
+  }
+
+  async redriveInvoiceReviewInvocation(input: InvoiceReviewRedriveRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewRedrive> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/redrive`, input, 'client', options);
   }
 }

@@ -1,5 +1,7 @@
 import {
   parseImportProcessingItemRequest,
+  parsePrepareInvoiceReviewRequest,
+  parseQueryInvoiceReviewsRequest,
   parseLookupNotificationArtifactRequest,
   parseObserveOperationalAttentionRequest,
   parseQueryOperationalAttentionRequest,
@@ -24,6 +26,10 @@ export function dispatchProcessingHttp(
   query: Query,
 ): Result | undefined {
   if (method === 'POST') {
+    if (path === '/v1/invoice-reviews/prepare')
+      return command('invoice.review.prepare', parsePrepareInvoiceReviewRequest(body), 200);
+    if (path === '/v1/invoice-reviews/query')
+      return query('invoice.review.query', parseQueryInvoiceReviewsRequest(body));
     if (path === '/v1/notification-artifacts/lookup')
       return query('notification.artifacts.lookup', parseLookupNotificationArtifactRequest(body));
     if (path === '/v1/operational-attention/observe')
