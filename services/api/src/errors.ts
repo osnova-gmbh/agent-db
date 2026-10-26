@@ -10,6 +10,17 @@ export class HttpCommandError extends Error {
   }
 }
 
+/** pg emits this exact message; queryOne may preserve it as a CommandError code. */
+export function isDatabaseReadTimeout(error: unknown): boolean {
+  if (!(error instanceof Error) || error instanceof HttpCommandError) return false;
+  const record = error as Error & { code?: unknown; status?: unknown };
+  return (
+    error.message === 'Query read timeout' &&
+    (record.code === undefined || record.code === 'Query read timeout') &&
+    record.status === undefined
+  );
+}
+
 export function errorBody(
   code: string,
   correlationId: string,

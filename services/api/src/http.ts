@@ -30,7 +30,7 @@ import {
 import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
-import { errorBody, HttpCommandError, statusFor } from './errors.js';
+import { errorBody, HttpCommandError, isDatabaseReadTimeout, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
 import { parseModuleQuery } from './module-routes.js';
 import { handleModuleEvidence } from './module-evidence.js';
@@ -558,6 +558,7 @@ export function createAdminHttpServer(options: {
         correlationId,
       });
     } catch (error) {
+      const databaseTimeout = isDatabaseReadTimeout(error);
       const detail = (error as { detail?: string }).detail;
       const httpError = error instanceof HttpCommandError ? error : undefined;
       const storeCode =
@@ -572,13 +573,15 @@ export function createAdminHttpServer(options: {
           ? error.code
           : undefined;
       const code =
+        (databaseTimeout ? 'invalid_transition' : undefined) ??
         httpError?.code ??
         (storeCode === 'size_exceeded' ? 'validation_failed' : undefined) ??
         errorCode ??
         (error instanceof Error ? error.message : 'validation_failed');
-      const frozen = httpError?.status === 503 || detail === 'recovery freeze';
+      const unavailable =
+        databaseTimeout || httpError?.status === 503 || detail === 'recovery freeze';
       const explicitStatus = httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
-      const status = statusFor(code, frozen ? 503 : explicitStatus);
+      const status = statusFor(code, unavailable ? 503 : explicitStatus);
       const transactionConflict =
         status === 409 &&
         code === 'version_conflict' &&
@@ -598,7 +601,7 @@ export function createAdminHttpServer(options: {
         durationMs: Date.now() - started,
         correlationId,
         outcome: 'failure',
-        errorCode: code,
+        errorCode: databaseTimeout ? 'database_read_timeout' : code,
       });
       options.telemetry?.record(
         status === 401 || status === 403 ? 'api.authorization_denied' : 'api.errors',
