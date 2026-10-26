@@ -171,3 +171,22 @@ observe/read/send authority.
 Migration219 filters processing candidates by their primary source intake before
 expansion or the safety bound. Records outside the requested source are omitted;
 that omission never synthesizes a recovery or rewrites earlier transitions.
+
+## Recovering a notification that was never dispatched
+
+Migration226 changes code only; it changes no prompts or HTTP request fields.
+An existing tenant administrator may call
+`POST /v1/actions/{actionId}/request-reconciliation` with the held action's
+`expectedVersion`. For Microsoft Teams `notification.send` only, a
+`queue_defer_exhausted` hold can return the same action to `retry_authorized`
+when its previous bound dispatch job is completed and exhausted, and there are
+zero provider attempts of either kind. The command rechecks current source/send
+authority, approval-free operation, unchanged finalized input, and absence of
+runnable jobs, resource ownership or evidence. It records
+`authorized_never_dispatched_notification` and queues ordinary dispatch atomically.
+Replay returns the original receipt and creates no additional job.
+
+Any previous dispatch or status attempt, any financial provider, and other review
+origins retain the existing reconciliation path. Missing retained queue proof,
+revoked authority, busy/quarantined resources or pending work fail closed. A
+missing Teams message is never sufficient proof that a previous send did not occur.
