@@ -129,6 +129,19 @@ describe('opt-in initial database availability wait', () => {
     expect(f.ends).toHaveLength(2);
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('does not reconnect when shutdown races a resolved retry timer', async () => {
+    vi.useFakeTimers();
+    const f = fixture([coded('ECONNREFUSED')]);
+    const pending = expect(f.pools.connect()).rejects.toThrow('runtime pool connection failed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.calls).toHaveLength(1);
+    // Resolve the timer without flushing its awaiting continuation, then close.
+    vi.advanceTimersByTime(1000);
+    await f.pools.close();
+    await pending;
+    expect(f.calls).toHaveLength(1);
+    expect(f.ends).toHaveLength(2);
+  });
   it('does not alter default startup behavior or reconnect after a successful startup', async () => {
     const original = fixture([coded('ECONNREFUSED')], [], false);
     await expect(original.pools.connect()).rejects.toThrow('runtime pool connection failed');

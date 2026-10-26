@@ -191,6 +191,8 @@ export function createRuntimePools(options: {
       let retries = 0;
       for (;;) {
         try {
+          if (closePromise || startupAbort.signal.aborted)
+            throw new Error('runtime pools are closing');
           const coreClient = await core.connect();
           coreClient.release();
           if (closePromise) throw new Error('runtime pools are closing');
