@@ -92,12 +92,62 @@ function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSc
   };
 }
 
+const transientStartupCodes = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EAI_AGAIN',
+  '57P01',
+  '57P02',
+  '57P03',
+  '53300',
+  '08001',
+  '08006',
+]);
+function transientStartupFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as Error & { code?: unknown }).code;
+  if (code !== undefined && (typeof code !== 'string' || !transientStartupCodes.has(code)))
+    return false;
+  if (error instanceof AggregateError) {
+    return error.errors.length > 0 && error.errors.every(transientStartupFailure);
+  }
+  if (code !== undefined) return true;
+  // Exact timeout messages emitted by the pinned pg-pool; never inspect/log arbitrary details.
+  return (
+    error.message === 'Connection terminated due to connection timeout' ||
+    error.message === 'timeout exceeded when trying to connect'
+  );
+}
+
+function waitForStartupRetry(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('startup wait cancelled'));
+      return;
+    }
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error('startup wait cancelled'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
 export function createRuntimePools(options: {
   service: RuntimeServiceKind;
   env?: NodeJS.ProcessEnv;
   roles?: DualPoolRoles;
   PoolClass?: PoolConstructor;
   onError?: () => void;
+  retryInitialConnection?: boolean;
+  onInitialConnectionRetry?: () => void;
 }): RuntimePools {
   const env = options.env ?? process.env;
   const roles = options.roles ?? SERVICE_POOL_ROLES[options.service];
@@ -110,6 +160,8 @@ export function createRuntimePools(options: {
   const core = new PoolClass(coreConfig);
   const queue = new PoolClass(queueConfig);
   let closePromise: Promise<void> | undefined;
+  let connected = false;
+  const startupAbort = new AbortController();
 
   for (const pool of [core, queue]) {
     pool.on?.('error', () => {
@@ -118,6 +170,7 @@ export function createRuntimePools(options: {
   }
 
   const close = (): Promise<void> => {
+    startupAbort.abort();
     closePromise ??= Promise.allSettled(
       [core, queue].map((pool) => Promise.resolve().then(() => pool.end())),
     ).then((results) => {
@@ -135,21 +188,38 @@ export function createRuntimePools(options: {
       if (closePromise) {
         throw new Error('runtime pools are closing');
       }
-      try {
-        const coreClient = await core.connect();
-        coreClient.release();
-        if (closePromise) {
-          await closePromise;
+      let retries = 0;
+      for (;;) {
+        try {
+          const coreClient = await core.connect();
+          coreClient.release();
+          if (closePromise) throw new Error('runtime pools are closing');
+          const queueClient = await queue.connect();
+          queueClient.release();
+          if (closePromise) throw new Error('runtime pools are closing');
+          connected = true;
           return;
+        } catch (error) {
+          if (
+            options.retryInitialConnection &&
+            !connected &&
+            !closePromise &&
+            transientStartupFailure(error)
+          ) {
+            options.onInitialConnectionRetry?.();
+            try {
+              await waitForStartupRetry(
+                Math.min(1000 * 2 ** Math.min(retries++, 4), 10000),
+                startupAbort.signal,
+              );
+              continue;
+            } catch {
+              // Shutdown cancels the wait; do not connect or start services afterward.
+            }
+          }
+          await close().catch(() => undefined);
+          throw new Error('runtime pool connection failed');
         }
-        const queueClient = await queue.connect();
-        queueClient.release();
-        if (closePromise) {
-          await closePromise;
-        }
-      } catch {
-        await close().catch(() => undefined);
-        throw new Error('runtime pool connection failed');
       }
     },
     close,

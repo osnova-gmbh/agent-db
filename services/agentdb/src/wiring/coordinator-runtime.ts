@@ -34,7 +34,19 @@ export interface CoordinatorRuntimeHandle {
 export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): CoordinatorRuntimeHandle {
   const env = runtimeEnvFromConfig(config, process.env, 'coordinator');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
-  const pools = createRuntimePools({ service: 'coordinator', env });
+  const pools = createRuntimePools({
+    service: 'coordinator',
+    env,
+    retryInitialConnection: true,
+    onInitialConnectionRetry: () =>
+      telemetryRuntime.logging.log({
+        level: 'warn',
+        message: 'waiting for database at startup',
+        service: 'agentdb-coordinator',
+        operation: 'coordinator.start',
+        outcome: 'failure',
+      }),
+  });
   const storeConfig = {
     endpoint: config.objectStore.endpoint,
     bucket: config.objectStore.bucket,

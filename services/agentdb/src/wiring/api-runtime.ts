@@ -77,7 +77,19 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
 export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHandle {
   const env = runtimeEnvFromConfig(config, process.env, 'api');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
-  const pools = createRuntimePools({ service: 'api', env });
+  const pools = createRuntimePools({
+    service: 'api',
+    env,
+    retryInitialConnection: true,
+    onInitialConnectionRetry: () =>
+      telemetryRuntime.logging.log({
+        level: 'warn',
+        message: 'waiting for database at startup',
+        service: 'agentdb-api',
+        operation: 'api.start',
+        outcome: 'failure',
+      }),
+  });
   const queueAdapters = createPgBossAdapters({
     host: config.core.host,
     port: config.core.port,

@@ -147,3 +147,15 @@ scoped pools and operational probes, no migrations).
    API, queue, OpenAPI, and SDK.
 7. Public contracts use camelCase JSON and are generated from one source.
 8. Factory automation and sprint scheduling are not product development.
+
+## Database availability during packaged startup
+
+The packaged API and coordinator wait in the same process when their initial
+database connection fails with a recognized transient network or PostgreSQL
+availability error. Readiness remains unavailable until normal startup finishes.
+Retries back off from one second to at most ten seconds; shutdown cancels the
+wait. Invalid configuration, authentication failures and unrecognized errors
+still fail closed. This prevents a database boot race from repeatedly replacing
+a parent container network namespace already shared by dependent services.
+It does not change active delivery leases or recover a deliberately recreated
+container; deployment must still rejoin that container's dependents.
