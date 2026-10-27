@@ -138,6 +138,21 @@ export async function startQueryWaitStack(options: {
     delete options.isolatedDatabase;
   }
   const database = pilot?.database ?? options.isolatedDatabase ?? 'agentdb';
+  const ownedHistoricalInvoice =
+    !pilot &&
+    options.historicalMigrationCeiling === 200 &&
+    options.isolatedDatabase === undefined &&
+    /^invoice-module-compat-[0-9a-f]{32}$/.test(options.project) &&
+    Number.isInteger(options.port) &&
+    options.port >= 1024 &&
+    options.port <= 65535 &&
+    ![55539, 55591].includes(options.port);
+  if (
+    options.historicalMigrationCeiling !== undefined &&
+    options.isolatedDatabase === undefined &&
+    !ownedHistoricalInvoice
+  )
+    throw new Error('Historical migration fixtures require an owned database');
   if (
     options.isolatedDatabase !== undefined &&
     (options.project !== 'invoice-governance-tests' ||
@@ -365,7 +380,7 @@ export async function startQueryWaitStack(options: {
         });
       } else {
         if (
-          options.isolatedDatabase === undefined ||
+          (options.isolatedDatabase === undefined && !ownedHistoricalInvoice) ||
           ![167, 199, 200].includes(options.historicalMigrationCeiling)
         )
           throw new Error('Historical migration fixtures require a new isolated database');
