@@ -79,6 +79,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -177,6 +187,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -293,6 +313,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -391,6 +421,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -507,6 +547,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -605,6 +655,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -721,6 +781,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -819,6 +889,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -935,6 +1015,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -1033,6 +1123,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -1163,6 +1263,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -1239,6 +1349,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -1382,6 +1502,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -1507,6 +1637,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -1618,6 +1758,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -1690,6 +1840,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -1775,6 +1935,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -1882,6 +2052,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -2016,6 +2196,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2141,6 +2331,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2239,6 +2439,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -2355,6 +2565,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2462,6 +2682,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2560,6 +2790,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -2694,6 +2934,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2801,6 +3051,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -2899,6 +3159,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -3033,6 +3303,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -3140,6 +3420,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -3238,6 +3528,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -3366,6 +3666,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -3462,6 +3772,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -3608,6 +3928,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -3704,6 +4034,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -3838,6 +4178,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -3954,6 +4304,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -4097,6 +4457,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -4183,6 +4553,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -4326,6 +4706,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -4451,6 +4841,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -4594,6 +4994,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -4719,6 +5129,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -4862,6 +5282,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -4987,6 +5417,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -5130,6 +5570,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -5255,6 +5705,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -5401,6 +5861,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -5508,6 +5978,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -5604,6 +6084,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -5750,6 +6240,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -5866,6 +6366,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -6000,6 +6510,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -6116,6 +6636,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -6250,6 +6780,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -6366,6 +6906,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -6500,6 +7050,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -6616,6 +7176,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -6762,6 +7332,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -6878,6 +7458,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -7012,6 +7602,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -7118,6 +7718,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -7252,6 +7862,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -7367,6 +7987,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -7473,6 +8103,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -7598,6 +8238,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -7744,6 +8394,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -7850,6 +8510,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -7966,6 +8636,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8073,6 +8753,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -8207,6 +8897,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8312,6 +9012,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8408,6 +9118,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -8524,6 +9244,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8622,6 +9352,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -8746,6 +9486,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8853,6 +9603,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -8949,6 +9709,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -9086,6 +9856,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -9184,6 +9964,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -9318,6 +10108,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -9419,6 +10219,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -9544,6 +10354,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -9694,6 +10514,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -9822,6 +10652,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -9938,6 +10778,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -10088,6 +10938,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -10220,6 +11080,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -10370,6 +11240,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -10486,6 +11366,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -10620,6 +11510,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -10736,6 +11636,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -10870,6 +11780,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -10993,6 +11913,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -11136,6 +12066,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -11224,6 +12164,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -11331,6 +12281,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -11465,6 +12425,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -11581,6 +12551,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -11715,6 +12695,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -11831,6 +12821,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -11965,6 +12965,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -12063,6 +13073,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -12229,6 +13249,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -12314,6 +13344,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -12390,6 +13430,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -12505,6 +13555,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -12639,6 +13699,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -12788,6 +13858,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -12913,6 +13993,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -13073,6 +14163,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -13223,6 +14323,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -13354,6 +14464,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -13503,6 +14623,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -13599,6 +14729,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -13715,6 +14855,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -13822,6 +14972,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -13918,6 +15078,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -14043,6 +15213,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -14186,6 +15366,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -14284,6 +15474,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -14400,6 +15600,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -14507,6 +15717,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -14605,6 +15825,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -14754,6 +15984,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -14888,6 +16128,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -14984,6 +16234,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -15114,6 +16374,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -15220,6 +16490,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -15344,6 +16624,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -15450,6 +16740,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -15566,6 +16866,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -15673,6 +16983,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -15769,6 +17089,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -15885,6 +17215,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -15981,6 +17321,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -16097,6 +17447,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -16195,6 +17555,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -16328,6 +17698,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -16424,6 +17804,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -16567,6 +17957,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -16701,6 +18101,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -16799,6 +18209,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -16915,6 +18335,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -17011,6 +18441,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -17154,6 +18594,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -17288,6 +18738,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -17395,6 +18855,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -17471,6 +18941,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -17580,6 +19060,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -17707,6 +19197,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -17825,6 +19325,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -17994,6 +19504,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -18181,6 +19701,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -18359,6 +19889,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -18528,6 +20068,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -18652,6 +20202,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -18738,6 +20298,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -18878,6 +20448,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -19003,6 +20583,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -19162,6 +20752,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -19312,6 +20912,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -19453,6 +21063,16 @@
               }
             }
           },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
           "default": {
             "description": "AgentDb error",
             "content": {
@@ -19569,6 +21189,16 @@
             }
           },
           "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
             "description": "AgentDb error",
             "content": {
               "application/json": {
@@ -20188,6 +21818,7 @@
               "policy_denied",
               "approval_required",
               "validation_failed",
+              "internal_error",
               "database_timeout",
               "database_response_timeout",
               "route_not_found",
@@ -22475,7 +24106,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000210__universal_policy_release"
+            "const": "000211__universal_policy_release"
           },
           "queueSurface": {
             "type": "string",
@@ -31097,7 +32728,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000210__universal_policy_release"
+            "const": "000211__universal_policy_release"
           },
           "api": {
             "type": "string",

@@ -2,7 +2,7 @@
 
 `cogit.universal-policy` version `1.0.0` exposes the `universal-policy.v1`
 complete-set preflight through the normal immutable module registry. It requires
-schema 210 or later. Older Runtime policy artifacts remain byte-for-byte intact.
+schema 211 or later. Older Runtime policy artifacts remain byte-for-byte intact.
 
 The host selects every platform, organization, stable-agent and verified-user
 requirement. Module callers supply only an existing authoritative action ID;

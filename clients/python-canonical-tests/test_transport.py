@@ -70,7 +70,7 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.12")
+        self.assertEqual(agentdb_client.__version__, "0.2.13")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -92,6 +92,17 @@ class CanonicalTransportTests(unittest.TestCase):
                          Optional[ClaimResource])
         response(204, {})
         self.assertIsNone(PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID))))
+
+    def test_internal_failure_is_typed_sanitized_and_not_retried(self) -> None:
+        self.error(500, "internal_error")
+        with self.assertRaises(ApiException) as raised:
+            PoolWorkerApi(self.client).claim_work(ClaimWorkRequest(pool_id=UUID(ID)))
+        self.assertEqual(raised.exception.status, 500)
+        self.assertEqual(raised.exception.data.code, "internal_error")
+        self.assertFalse(raised.exception.data.retryable)
+        self.assertNotIn("private-response", str(raised.exception))
+        self.assertNotIn(TOKEN, str(raised.exception))
+        self.assertEqual(len(Handler.requests), 1)
 
     def test_live_claim_release_matches_declared_schema_surface(self) -> None:
         manifest_path = Path(__file__).resolve().parents[2] / "docs" / "release-manifest.json"

@@ -91,7 +91,9 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(205);
+    expect(sources).toHaveLength(207);
+    expect(sources).toContain('internal-errors.unit.test.ts');
+    expect(sources).toContain('artifact-upload-errors.unit.test.ts');
     expect(sources).toContain('universal-policy.contract.test.ts');
     expect(sources).toContain('universal-policy.postgres.test.ts');
     expect(sources).toContain('universal-policy-evidence.postgres.test.ts');

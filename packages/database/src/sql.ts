@@ -1,3 +1,5 @@
+import { isErrorCode } from '@agentdb/application';
+
 export interface SqlClient {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -48,6 +50,9 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   if (record.message === 'Query read timeout') {
     return new CommandError('database_response_timeout');
   }
+  if (record.code === 'P0001' && record.message === 'conflict') {
+    return new CommandError('version_conflict');
+  }
   if (
     record.code === '23505' &&
     (record.constraint === 'agent_installations_definition_uidx' ||
@@ -65,8 +70,11 @@ export function throwIfPostgres(error: unknown): never {
     message?: string;
     detail?: string;
   };
-  const code = typeof record.message === 'string' ? record.message : 'validation_failed';
-  throw new CommandError(code, record.detail);
+  if (typeof record.message === 'string' && isErrorCode(record.message)) {
+    throw new CommandError(record.message, record.detail);
+  }
+  // An unknown failure is not caller validation or evidence of a safe replay.
+  throw new CommandError('internal_error');
 }
 
 export async function queryOne<T extends Record<string, unknown>>(

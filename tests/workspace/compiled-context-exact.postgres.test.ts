@@ -36,7 +36,7 @@ describe('compiled context exact contract paths', () => {
       undefined,
       stackEnv,
     );
-    expect(row.rows[0]?.['version']).toBe('000210__universal_policy_release');
+    expect(row.rows[0]?.['version']).toBe('000211__universal_policy_release');
   });
 
   it('keeps legacy compile snapshots hash-only and rejects exact consumers', async () => {

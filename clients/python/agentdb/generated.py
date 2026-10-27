@@ -443,7 +443,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000210__universal_policy_release']
+    schemaSurface: Literal['000211__universal_policy_release']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.11']
     claimPayloadVersion: Literal[2]
@@ -1892,7 +1892,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000210__universal_policy_release']
+    schema: Literal['000211__universal_policy_release']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

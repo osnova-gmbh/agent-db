@@ -121,12 +121,12 @@ describe('settled action evidence projection', () => {
   }
 
   it('publishes compatibility surface 210 while requiring the settled guards', async () => {
-    expect(RELEASE_MANIFEST.components.schema).toBe('000210__universal_policy_release');
+    expect(RELEASE_MANIFEST.components.schema).toBe('000211__universal_policy_release');
     expect(RELEASE_MANIFEST.core.migrations).toContain(
       '000198__settled_action_evidence_projection',
     );
     expect(RELEASE_MANIFEST.core.migrations).toContain('000199__settled_dispatch_queue_guard');
-    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000210__universal_policy_release');
+    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000211__universal_policy_release');
     const rows = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component='schema'`,
     );

@@ -23,6 +23,7 @@ export type {
   RequestIdentity,
   RequestScope,
 } from '@agentdb/contracts';
+export { isErrorCode } from '@agentdb/contracts';
 export type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,

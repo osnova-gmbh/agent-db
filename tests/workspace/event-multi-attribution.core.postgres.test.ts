@@ -186,7 +186,7 @@ describe('event multi-attribution append core', () => {
           appendEventAttributed(client, baseAppendInput({ idempotencyKey: 'failpoint-row' })),
         { failpoint: 'after_attributed_event_insert' },
       ),
-    ).rejects.toThrow(/failpoint/);
+    ).rejects.toMatchObject({ code: 'internal_error', retryable: false });
     expect(await counts()).toEqual(before);
   }, 60_000);
 

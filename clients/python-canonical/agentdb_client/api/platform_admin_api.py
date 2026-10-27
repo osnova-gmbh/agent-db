@@ -133,6 +133,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -212,6 +213,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -291,6 +293,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -746,6 +749,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -821,6 +825,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -896,6 +901,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1047,6 +1053,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1122,6 +1129,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1197,6 +1205,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1348,6 +1357,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1423,6 +1433,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1498,6 +1509,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1649,6 +1661,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1724,6 +1737,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1799,6 +1813,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -1950,6 +1965,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2025,6 +2041,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2100,6 +2117,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2255,6 +2273,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2334,6 +2353,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2413,6 +2433,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2567,6 +2588,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2642,6 +2664,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2717,6 +2740,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2868,6 +2892,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -2943,6 +2968,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3018,6 +3044,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3173,6 +3200,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3252,6 +3280,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3331,6 +3360,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3786,6 +3816,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3861,6 +3892,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -3936,6 +3968,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4091,6 +4124,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4170,6 +4204,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4249,6 +4284,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4407,6 +4443,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4486,6 +4523,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4565,6 +4603,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4723,6 +4762,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4802,6 +4842,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -4881,6 +4922,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -5031,6 +5073,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -5102,6 +5145,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,
@@ -5173,6 +5217,7 @@ class PlatformAdminApi:
             '404': "AgentDbError",
             '409': "AgentDbError",
             '422': "AgentDbError",
+            '500': "AgentDbError",
         }
         response_data = self.api_client.call_api(
             *_param,

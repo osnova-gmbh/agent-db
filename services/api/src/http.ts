@@ -27,6 +27,7 @@ import {
   parseAllocateExecutionArtifactUploadRequest,
   parseFinalizeExecutionArtifactUploadRequest,
   MAX_WORKER_ARTIFACT_BYTES,
+  isErrorCode,
 } from '@agentdb/contracts';
 import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
@@ -78,17 +79,20 @@ async function readBoundedBody(request: IncomingMessage, maxBytes: number): Prom
   return Buffer.concat(chunks);
 }
 
+function parseJsonBody(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
+  } catch {
+    throw new HttpCommandError('validation_failed', 'invalid json');
+  }
+}
+
 async function readJsonBody(
   request: IncomingMessage,
   maxBytes = MAX_JSON_BODY_BYTES,
 ): Promise<unknown> {
   const bytes = await readBoundedBody(request, maxBytes);
-  if (bytes.length === 0) return {};
-  try {
-    return JSON.parse(bytes.toString('utf8')) as unknown;
-  } catch {
-    throw new HttpCommandError('validation_failed', 'invalid json');
-  }
+  return bytes.length === 0 ? {} : parseJsonBody(bytes);
 }
 
 async function readRawBody(
@@ -292,7 +296,7 @@ export function createAdminHttpServer(options: {
       const body =
         method === 'POST'
           ? isProviderCallback
-            ? JSON.parse(Buffer.from(rawBody!).toString('utf8'))
+            ? parseJsonBody(rawBody!)
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
       if (method === 'POST' && isFrozenDispatchPath(path)) {
@@ -562,12 +566,9 @@ export function createAdminHttpServer(options: {
         correlationId,
       });
     } catch (error) {
-      const detail = (error as { detail?: string }).detail;
+      const detail =
+        typeof error === 'object' && error !== null && 'detail' in error ? error.detail : undefined;
       const httpError = error instanceof HttpCommandError ? error : undefined;
-      const storeCode =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code: unknown }).code)
-          : undefined;
       const errorCode =
         typeof error === 'object' &&
         error !== null &&
@@ -575,13 +576,14 @@ export function createAdminHttpServer(options: {
         typeof error.code === 'string'
           ? error.code
           : undefined;
-      const code =
+      const candidateCode =
         httpError?.code ??
-        (storeCode === 'size_exceeded' ? 'validation_failed' : undefined) ??
+        (errorCode === 'size_exceeded' ? 'validation_failed' : undefined) ??
         errorCode ??
-        (error instanceof Error ? error.message : 'validation_failed');
+        (error instanceof Error ? error.message : 'internal_error');
+      const code = isErrorCode(candidateCode) ? candidateCode : 'internal_error';
       const frozen = httpError?.status === 503 || detail === 'recovery freeze';
-      const explicitStatus = httpError?.status ?? (storeCode === 'size_exceeded' ? 413 : undefined);
+      const explicitStatus = httpError?.status ?? (errorCode === 'size_exceeded' ? 413 : undefined);
       const status = statusFor(code, frozen ? 503 : explicitStatus);
       const transactionConflict =
         status === 409 &&

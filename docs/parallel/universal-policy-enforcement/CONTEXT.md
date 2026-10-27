@@ -108,17 +108,17 @@ Fetched main baselines: AgentDB `ceb46e52`, SDK `759ae49`, Runtime `ff62cbe`,
 library `612a79f`, template `df86049`. Do not edit assessment or live processor
 checkouts. The assessment handoff remains preserved in its original checkout.
 
-Task 1 owns policy files in `agentdb/`, migrations 205–207 and a new immutable
+Task 1 owns policy files in `agentdb/`, migrations 206–208 and a new immutable
 module artifact. Task 2 owns continuation files in `agentdb-continuation/`,
 branch `codex/universal-policy-continuation-20261026` from `ceb46e52`, migrations
-208–209, and integrates through coordinator-reviewed changes. Task 3 owns
+209–210, and integrates through coordinator-reviewed changes. Task 3 owns
 `sdk/`, `runtime/`, and `library/` enforcement and their focused tests. The
 coordinator owns shared registration, active-spec decision reconciliation,
 template consumption, integration, security audit and PR/merge.
 
 Integration on 27 October 2026 includes upstream AgentDB PR312 at `82f49939`.
 Its released migration 204 remains unchanged; the six unpublished feature
-migrations moved to 205–210. The universal module requires schema 210. Template
+migrations moved to 206–211. The universal module requires schema 211. Template
 also incorporates upstream PR25 and PR26 before selecting this framework cohort.
 
 Reconcile the active build specification by recording this narrow extension:
@@ -337,3 +337,5 @@ Record exact source/package/artifact versions, commands, outcomes, limitations a
 sanitized evidence. Preserve the existing restart-review failure as a regression;
 do not weaken it to obtain a pass. Report code changes, classifier-content changes
 and any explanatory prompt edits separately, quoting the changed source.
+
+Integration also retains published migration205/internal_error from upstream PR314 at39926296. The unpublished framework migrations are206–211 and canonical Python client0.2.13.

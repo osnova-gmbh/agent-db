@@ -129,7 +129,7 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
           scopeId: caseId,
           claim,
         }),
-      ).rejects.toThrow(/failpoint/);
+      ).rejects.toMatchObject({ code: 'internal_error', retryable: false });
       await client.query('ROLLBACK');
     } finally {
       client.release();

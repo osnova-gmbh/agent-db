@@ -52,18 +52,24 @@ describe('rolled-back PostgreSQL transaction conflicts', () => {
     ['P0001', 'stale_attempt'],
     ['P0001', 'version_conflict'],
     ['P0001', 'deadlock detected'],
-  ])('retains non-transient SQLSTATE %s (%s)', async (sqlstate, message) => {
-    await expect(
-      queryOne(
-        {
-          query: async () => {
-            throw postgresError(sqlstate, message);
+  ])(
+    'preserves declared errors without inferring transient SQLSTATE %s (%s)',
+    async (sqlstate, message) => {
+      await expect(
+        queryOne(
+          {
+            query: async () => {
+              throw postgresError(sqlstate, message);
+            },
           },
-        },
-        'SELECT command()',
-      ),
-    ).rejects.toMatchObject({ code: message, retryable: false });
-  });
+          'SELECT command()',
+        ),
+      ).rejects.toMatchObject({
+        code: message === 'deadlock detected' ? 'internal_error' : message,
+        retryable: false,
+      });
+    },
+  );
 
   it.each(['40P01', '40001'])(
     'rolls back raw queue executor SQLSTATE %s before returning conflict',
@@ -133,7 +139,7 @@ describe('rolled-back PostgreSQL transaction conflicts', () => {
     [new CommandError('stale_attempt'), 409, false],
     [new CommandError('permission_denied'), 403, false],
     [new CommandError('idempotency_conflict'), 409, false],
-    [Object.assign(new Error('unclassified'), { code: '40P01', retryable: true }), 400, false],
+    [Object.assign(new Error('unclassified'), { code: '40P01', retryable: true }), 500, false],
   ])(
     'HTTP preserves code/status/retryability without SQL details (%#)',
     async (error, status, retryable) => {
@@ -176,7 +182,7 @@ describe('rolled-back PostgreSQL transaction conflicts', () => {
         });
         expect(response.status).toBe(status);
         expect(await response.json()).toEqual({
-          code: error.code === '40P01' ? 'validation_failed' : error.code,
+          code: error.code === '40P01' ? 'internal_error' : error.code,
           message: 'request failed',
           correlationId: identity.correlationId,
           retryable,
