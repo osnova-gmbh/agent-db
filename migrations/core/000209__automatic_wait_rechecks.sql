@@ -182,11 +182,11 @@ BEGIN
     SELECT work.* INTO v_work FROM core.work_items work WHERE work.tenant_id=core.current_tenant_id()
       AND work.task_id=p_task AND work.lifecycle IN ('queued','claimed')
       AND EXISTS(SELECT 1 FROM core.wait_requirements r WHERE r.tenant_id=work.tenant_id AND r.successor_work_item_id=work.work_item_id) FOR SHARE NOWAIT;
-    v_result:=jsonb_build_object('workItemId',v_work.work_item_id,'parentShape',v_work.parent_shape,
+    v_result:=jsonb_strip_nulls(jsonb_build_object('workItemId',v_work.work_item_id,'parentShape',v_work.parent_shape,
       'runId',v_work.run_id,'caseId',v_work.case_id,'taskId',v_work.task_id,'rootWorkItemId',v_work.root_work_item_id,
       'supersedesWorkItemId',v_work.supersedes_work_item_id,'checkpointId',v_work.resume_checkpoint_id,
       'priorExecutionId',v_work.prior_execution_id,'dispatchId',(SELECT dispatch_id FROM core.queue_dispatches
-        WHERE tenant_id=v_work.tenant_id AND work_item_id=v_work.work_item_id ORDER BY generation LIMIT 1));
+        WHERE tenant_id=v_work.tenant_id AND work_item_id=v_work.work_item_id ORDER BY generation LIMIT 1)));
     PERFORM core.finish_idempotency(core.current_tenant_id(),core.current_principal_id(),'tasks.resume',p_key,200,v_result,'work',v_work.work_item_id);
     RETURN v_result;
   END IF;
