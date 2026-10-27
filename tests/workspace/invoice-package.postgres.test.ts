@@ -19,7 +19,7 @@ import {
   financialManifest,
 } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
-import { claimAndParse } from './claim-materialization.helpers.ts';
+import { claimHistorical199AndParse as claimAndParse } from './historical-claim.helpers.ts';
 import { rfc8785 } from '../../packages/contracts/src/events.ts';
 import { proveSharedInvoiceIdentity } from './invoice-sharing.helpers.ts';
 import { proveCrossTenantInvoiceFence } from './invoice-tenant-fence.helpers.ts';
@@ -1000,7 +1000,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
       await rm(crossTenantBundle, { recursive: true, force: true });
     }
   });
-  it('retains installed invoice data after schema204 and rejects a fresh incompatible historical install', async () => {
+  it('retains installed invoice data after schema210 and rejects a fresh incompatible historical install', async () => {
     const before = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(before.status, JSON.stringify(before.body)).toBe(200);
     const pins = await stack.ownerQuery(
@@ -1012,7 +1012,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(204);
+    ).toBe(210);
     const after = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(after).toEqual(before);
     expect(

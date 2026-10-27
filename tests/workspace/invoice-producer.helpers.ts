@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { GovernanceStack } from './governance-postgres.helpers.ts';
-import { claimAndParse } from './claim-materialization.helpers.ts';
+import { claimHistorical199AndParse as claimAndParse } from './historical-claim.helpers.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
 import { settingsValues } from './governance-settings.fixture.ts';
 
@@ -11,6 +11,7 @@ export async function claimInvoiceDispatch(
   stack: GovernanceStack,
   dispatchId: string,
 ): ReturnType<typeof claimAndParse> {
+  // This helper is exclusive to the schema-199 invoice-package fixture below.
   // Each invoice producer has its own pool. The retained claim helper isolates
   // only one queue, so also defer older fixture jobs in the other producer queues.
   const database = await stack.ownerQuery('SELECT current_database() AS name');

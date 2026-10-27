@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "82f4993993d7c7a3a188fb19bbe84f3e3eea503b",
+  "sourcePath": "packages/contracts/src/claim-resource-parse.ts",
+  "sourceSha256": "8fff330f675f40e1aee303f593ab65c493e470c1b0e0053b32cabce862c389e7",
+  "historicalDatabaseHead": 199,
+  "schemaSurface": "000194__managed_decision_recovery",
+  "sdkSurface": "1/0.1.10",
+  "unchangedSharedSources": {
+    "packages/contracts/src/claim-resource-types.ts": "cb1fa682db0126ce254ee6c881fbaea03400a94c73085bca33ab76237d72af05",
+    "packages/contracts/src/claim-resource-parse-context.ts": "473255551ca7bcd596461649adc5df2a6dd42815d1d54ea434ace2ce82c871c1",
+    "packages/contracts/src/queue-delivery-contract.ts": "e500bbc5449f3ec68a318dc20db4f673a0914b48672736d58aae994400766292",
+    "packages/contracts/src/claim-resource-parse-commitment.ts": "b9712818bef114d6528bcc3420a4faa1f3eac3d017d33e45d9e921b4d5dd592d",
+    "packages/contracts/src/event-parse-primitives.ts": "8bc33517e710125ca75ae4796547e3c816ec2f9d20facd5d7a0d901e2222a659",
+    "packages/contracts/src/signal-exact-string.ts": "5f2a7e71dc33152872d7387dbefef146cf828602ec78b1cf5082b7b752f1d4e6"
+  }
+}
