@@ -197,7 +197,7 @@ export const RELEASE_MANIFEST = {
     schema: '000194__managed_decision_recovery',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '4382a64c05fdd12f0e58288234d66a349d35e49641bc64cac486200dcd0e6c21',
+    openapi: '7c1efbd9c2f275e985ee9f4fa2643dda353ec57961c4e6e65b9cb2315ca4e929',
     sdk: '1/0.1.10',
   },
   api: {

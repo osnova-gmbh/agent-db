@@ -1,4 +1,4 @@
-import { isErrorCode } from '@agentdb/contracts';
+import { isErrorCode, type AgentDbError } from '@agentdb/contracts';
 
 export class HttpCommandError extends Error {
   readonly code: string;
@@ -10,21 +10,19 @@ export class HttpCommandError extends Error {
   }
 }
 
-export function errorBody(
-  code: string,
-  correlationId: string,
-  retryable = false,
-): Record<string, unknown> {
+export function errorBody(code: string, correlationId: string, retryable = false): AgentDbError {
+  const publicCode = isErrorCode(code) ? code : 'internal_error';
   return {
-    code: isErrorCode(code) ? code : 'validation_failed',
+    code: publicCode,
     message: 'request failed',
     correlationId,
-    retryable,
+    retryable: publicCode === 'internal_error' ? false : retryable,
     details: {},
   };
 }
 
 export function statusFor(code: string, status?: number): number {
+  if (!isErrorCode(code) || code === 'internal_error') return 500;
   if (status) return status;
   if (code === 'authentication_required') return 401;
   if (code === 'database_timeout') return 503;

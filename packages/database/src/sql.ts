@@ -1,3 +1,5 @@
+import { isErrorCode } from '@agentdb/application';
+
 export interface SqlClient {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -65,8 +67,11 @@ export function throwIfPostgres(error: unknown): never {
     message?: string;
     detail?: string;
   };
-  const code = typeof record.message === 'string' ? record.message : 'validation_failed';
-  throw new CommandError(code, record.detail);
+  if (typeof record.message === 'string' && isErrorCode(record.message)) {
+    throw new CommandError(record.message, record.detail);
+  }
+  // An unknown failure is not caller validation or evidence of a safe replay.
+  throw new CommandError('internal_error');
 }
 
 export async function queryOne<T extends Record<string, unknown>>(
