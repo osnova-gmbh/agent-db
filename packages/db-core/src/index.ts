@@ -7,6 +7,9 @@ export const DB_CORE_PACKAGE = '@agentdb/db-core' as const;
 
 export const CORE_SCHEMA = 'core' as const;
 
+/** Platform-owned policy storage, never a business application tenant. */
+export const PLATFORM_POLICY_CATALOGUE_TENANT_ID = '00000000-0000-4000-8000-000000000204' as const;
+
 export const CORE_OWNER_ROLE = 'agentdb_owner' as const;
 export const CORE_MIGRATOR_ROLE = 'agentdb_migrator' as const;
 export const EXTENSION_OWNER_ROLE = 'agentdb_extension_owner' as const;

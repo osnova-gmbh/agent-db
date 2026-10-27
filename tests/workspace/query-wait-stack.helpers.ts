@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate as nextIoTurn } from 'node:timers/promises';
 import pg from 'pg';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { fileURLToPath } from 'node:url';
@@ -752,6 +753,9 @@ export async function startQueryWaitStack(options: {
         ),
       async restartApi() {
         await server.close();
+        // Let the fixture client's idle sockets observe shutdown before rebinding.
+        // Mutating requests and their assertions remain single-attempt.
+        await nextIoTurn();
         await listenApi();
       },
       async restartCoordinator() {

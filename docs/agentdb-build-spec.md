@@ -1,7 +1,7 @@
 # AgentDb Build Specification
 
 **Status:** Active implementation specification
-**Version:** 2.5
+**Version:** 2.6
 **Execution model:** Direct development with normal CI
 **Replaces:** The Sprint 001 ticket graph as an execution plan
 
@@ -37,6 +37,44 @@ the pinned package proof and the P0 contract. Its queue ownership rules
 supersede any older instruction here to publish through a separate outbox,
 claim an eligible core dispatch without a fetched pg-boss job, expire a core
 worker lease, compute a retry time, or create a replacement job on timeout.
+
+### Universal policy enforcement extension (accepted 2026-10-26)
+
+The user authorized a configurable enforcement framework with invoice approval
+as the initial protected action. Platform and organization (existing tenant)
+policies accumulate with agent and verified-user restrictions. Platform policy
+publication requires platform authority; organization publication requires its
+own administrator. Extend the existing policy catalogue, preserving immutable
+versions and all ordinary action permissions. No live invoice policy is activated
+by this implementation.
+
+Before the existing invoice action approval transition, resolve and evaluate
+the complete current policy set within the authoritative service. Missing
+coverage or unavailable authority holds the action. An explicit trusted empty
+set is distinct from failed resolution. Exact review may be supplied by an
+authorized human or designated reviewer agent, never self-review. Relevant
+policy/fact/evidence changes invalidate affected clearances before the next
+protected transition. Bind reservation to the stable business operation and
+immutable payload; retries and unknown outcomes must not create another effect.
+
+Use registered bounded checks and authenticated semantic evidence with explicit
+temporal configuration. General expression engines and organization hierarchies
+remain deferred. No routing confidence, financial threshold, deadline or
+retention default becomes a business rule. Network/model evaluation stays
+outside SQL transactions and its inputs are revalidated before commit.
+
+Existing case/task/wait/timer state owns durable requirements and automatic
+continuation. Expiry establishes elapsed time, never approval. Continuation
+preserves exact checkpoint lineage and obtains fresh policy authority. The
+fetched pg-boss transaction materializes and binds at most one eligible successor
+before acknowledging delivery; no additional scheduler or canonical store.
+
+The versioned `universal-policy.v1` contract is separate from the legacy admitted
+`runtime.checkpoint.v1` contract. Authority-bearing decisions use strict bounded
+schemas, exact operation binding and complete per-binding coverage. Published
+legacy migrations and module artifacts remain immutable. The detailed contract
+and three owners are recorded in
+[the implementation context](parallel/universal-policy-enforcement/CONTEXT.md).
 
 ### 1.1 Cogit integration scope (accepted)
 

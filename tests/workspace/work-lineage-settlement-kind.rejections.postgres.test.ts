@@ -187,6 +187,7 @@ async function parkTaskLineage(
   prefix: string,
   caseId: string,
   taskId: string,
+  registration: 'registered' | 'legacy' = 'registered',
 ) {
   const query = await acceptCaseQuery(stack, caseId, taskId, `${prefix}-query`, `${prefix}-query`);
   expect(query.status).toBe(202);
@@ -218,16 +219,37 @@ async function parkTaskLineage(
     stack.workerAttempt(token, `${prefix}-checkpoint`),
   );
   expect(checkpoint.status).toBe(201);
-  const wait = await stack.post(
-    `/v1/cases/${caseId}/waits`,
-    {
-      kind: 'time',
-      dueAt: new Date(Date.now() + 86400000).toISOString(),
-      mandatory: true,
-      taskId,
-    },
-    stack.ada(`${prefix}-wait`),
+  // Pre-registration waits remain valid historical state after upgrading.
+  // Suppress only the new capture trigger in this owned fixture database.
+  let wait: Awaited<ReturnType<WorkLineageStack['post']>>;
+  try {
+    if (registration === 'legacy')
+      await stack.ownerQuery('ALTER TABLE core.waits DISABLE TRIGGER capture_wait_requirement');
+    wait = await stack.post(
+      `/v1/cases/${caseId}/waits`,
+      {
+        kind: 'time',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+        mandatory: true,
+        taskId,
+      },
+      stack.ada(`${prefix}-wait`),
+    );
+  } finally {
+    if (registration === 'legacy')
+      await stack.ownerQuery('ALTER TABLE core.waits ENABLE TRIGGER capture_wait_requirement');
+  }
+  expect(wait.status, JSON.stringify(wait.body)).toBe(201);
+  const binding = await stack.ownerQuery(
+    `SELECT count(*)::int AS n FROM core.wait_requirements WHERE wait_id=$1::uuid`,
+    [wait.body['waitId']],
   );
+  expect(binding.rows[0]?.['n']).toBe(registration === 'legacy' ? 0 : 1);
+  const trigger = await stack.ownerQuery(
+    `SELECT tgenabled FROM pg_trigger
+      WHERE tgrelid='core.waits'::regclass AND tgname='capture_wait_requirement'`,
+  );
+  expect(trigger.rows[0]?.['tgenabled']).toBe('O');
   const parked = await stack.post(
     `/v1/worker/attempts/${attemptId}/park`,
     { generation, checkpointId: checkpoint.body['checkpointId'] },
@@ -280,8 +302,8 @@ describe('work lineage resume ambiguous multi-lineage (WS3-T04 postgres)', () =>
       stack.ada('ws3-amb-task'),
     );
     const taskId = String(task.body['taskId']);
-    const lineA = await parkTaskLineage(stack, 'ws3-amb-a', caseId, taskId);
-    const lineB = await parkTaskLineage(stack, 'ws3-amb-b', caseId, taskId);
+    const lineA = await parkTaskLineage(stack, 'ws3-amb-a', caseId, taskId, 'legacy');
+    const lineB = await parkTaskLineage(stack, 'ws3-amb-b', caseId, taskId, 'legacy');
     expect(lineA.rootId).not.toBe(lineB.rootId);
 
     for (const line of [lineA, lineB]) {
@@ -290,12 +312,36 @@ describe('work lineage resume ambiguous multi-lineage (WS3-T04 postgres)', () =>
         {},
         stack.ada(`ws3-amb-satisfy-${line.waitId}`),
       );
-      expect(satisfied.status).toBe(200);
+      expect(satisfied.status, JSON.stringify(satisfied.body)).toBe(200);
+      const unchanged = await readWorkLineage(stack.ownerQuery, line.genesisId);
+      expect(unchanged['lifecycle']).toBe('parked');
+      const successors = await stack.ownerQuery(
+        'SELECT count(*)::int AS n FROM core.work_items WHERE supersedes_work_item_id=$1::uuid',
+        [line.genesisId],
+      );
+      expect(successors.rows[0]?.['n']).toBe(0);
     }
 
     const resumed = await stack.post(`/v1/tasks/${taskId}/resume`, {}, stack.ada('ws3-amb-resume'));
     expect(resumed.status).toBe(409);
     expect(JSON.stringify(resumed.body)).toMatch(/resumable leaf|ambiguous_route/i);
+    const modern = await stack.post(
+      `/v1/cases/${caseId}/waits`,
+      {
+        kind: 'time',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+        mandatory: true,
+        taskId,
+      },
+      stack.ada('ws3-amb-modern-wait'),
+    );
+    expect(modern.status, JSON.stringify(modern.body)).toBe(409);
+    expect(modern.body['code']).toBe('ambiguous_route');
+    const captured = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.wait_requirements WHERE predecessor_work_item_id IN ($1::uuid,$2::uuid)`,
+      [lineA.genesisId, lineB.genesisId],
+    );
+    expect(captured.rows[0]?.['n']).toBe(0);
   });
 });
 
@@ -327,7 +373,7 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
       stack.ada('ws3-cb-task'),
     );
     const taskId = String(task.body['taskId']);
-    const line = await parkTaskLineage(stack, 'ws3-cb', caseId, taskId);
+    const line = await parkTaskLineage(stack, 'ws3-cb', caseId, taskId, 'legacy');
 
     await stack.ownerQuery(
       `UPDATE core.work_items SET resume_checkpoint_id=NULL,prior_execution_id=NULL
@@ -340,7 +386,13 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
       {},
       stack.ada('ws3-cb-satisfy'),
     );
-    expect(satisfied.status).toBe(200);
+    expect(satisfied.status, JSON.stringify(satisfied.body)).toBe(200);
+    expect((await readWorkLineage(stack.ownerQuery, line.genesisId))['lifecycle']).toBe('parked');
+    const automatic = await stack.ownerQuery(
+      'SELECT count(*)::int AS n FROM core.work_items WHERE supersedes_work_item_id=$1::uuid',
+      [line.genesisId],
+    );
+    expect(automatic.rows[0]?.['n']).toBe(0);
 
     // Simulate immutable pre-187 checkpoint history with a later v1 row.
     await stack.ownerQuery(
@@ -386,6 +438,51 @@ describe('work lineage resume single lineage checkpoint binding (WS3-T04 postgre
       [resumed.body['workItemId']],
     );
     expect(resumeCp.rows[0]?.['resume_checkpoint_id']).toBe(legacyV2.rows[0]?.['checkpoint_id']);
+  });
+
+  it('rejects invalid pins on a registered wait without settling or continuing it', async () => {
+    const opened = await stack.post(
+      '/v1/cases',
+      { title: 'Registered checkpoint binding' },
+      stack.ada('ws3-modern-case'),
+    );
+    expect(opened.status).toBe(201);
+    const caseId = String(opened.body['caseId']);
+    const task = await stack.post(
+      `/v1/cases/${caseId}/tasks`,
+      { title: 'Registered checkpoint binding task' },
+      stack.ada('ws3-modern-task'),
+    );
+    expect(task.status).toBe(201);
+    const line = await parkTaskLineage(stack, 'ws3-modern', caseId, String(task.body['taskId']));
+    const requirement = await stack.ownerQuery(
+      'SELECT predecessor_work_item_id FROM core.wait_requirements WHERE wait_id=$1::uuid',
+      [line.waitId],
+    );
+    expect(requirement.rows).toEqual([{ predecessor_work_item_id: line.genesisId }]);
+    await stack.ownerQuery(
+      `UPDATE core.work_items SET resume_checkpoint_id=NULL,prior_execution_id=NULL
+        WHERE work_item_id=$1::uuid`,
+      [line.genesisId],
+    );
+    const satisfied = await stack.post(
+      `/v1/waits/${line.waitId}/satisfy`,
+      {},
+      stack.ada('ws3-modern-satisfy'),
+    );
+    expect(satisfied.status, JSON.stringify(satisfied.body)).toBe(409);
+    expect(satisfied.body['code']).toBe('completion_requirements_unmet');
+    const state = await stack.ownerQuery(
+      `SELECT wait.lifecycle,requirement.settlement,requirement.continuation,
+         (SELECT count(*)::int FROM core.work_items
+           WHERE supersedes_work_item_id=requirement.predecessor_work_item_id) AS successors
+        FROM core.waits wait JOIN core.wait_requirements requirement USING(tenant_id,wait_id)
+        WHERE wait.wait_id=$1::uuid`,
+      [line.waitId],
+    );
+    expect(state.rows).toEqual([
+      { lifecycle: 'pending', settlement: 'pending', continuation: 'pending', successors: 0 },
+    ]);
   });
 
   it('serializes run cancellation against resume without leaving a claimable successor', async () => {

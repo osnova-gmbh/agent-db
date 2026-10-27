@@ -436,6 +436,12 @@ describe('bootstrap and queue install contracts', () => {
       '000203__cohort_lifecycle_api',
       '000204__event_timeline_utc_timestamp',
       '000205__internal_error_contract',
+      '000206__universal_policy_catalogue',
+      '000207__universal_policy_evidence_and_identity',
+      '000208__universal_policy_action_gate',
+      '000209__durable_wait_continuations',
+      '000210__automatic_wait_rechecks',
+      '000211__universal_policy_release',
     ]);
   });
 

@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.12"
+__version__ = "0.2.13"
 
 # Define package exports
 __all__ = [
@@ -68,6 +68,7 @@ __all__ = [
     "AttemptResource",
     "AttentionResource",
     "BindPolicyRequest",
+    "BindUniversalPolicyRequest",
     "CancelRunRequest",
     "CaseBoundedStateValue",
     "CaseBoundedStateValueAnyOfInner",
@@ -149,6 +150,7 @@ __all__ = [
     "DeploymentResource",
     "DiscoveryCheckpointResource",
     "EvaluateGovernanceRequest",
+    "EvaluateUniversalPolicyRequest",
     "EventObjectLink",
     "EventPage",
     "EventPayloadArtifactRef",
@@ -234,6 +236,8 @@ __all__ = [
     "ProviderEvidenceRequest",
     "ProviderValidationResource",
     "PublishPolicyRequest",
+    "PublishUniversalPolicyRequest",
+    "PublishUniversalPolicyRequestParameters",
     "PublisherResource",
     "PutAgentSettingsRequest",
     "PutAgentSpecializationRequest",
@@ -288,6 +292,23 @@ __all__ = [
     "TransitionCaseRequest",
     "TransitionTaskRequest",
     "TriageAdmissionResource",
+    "UniversalPolicyBindingResource",
+    "UniversalPolicyDecision",
+    "UniversalPolicyDecisionEvaluationsInner",
+    "UniversalPolicyDecisionPolicySet",
+    "UniversalPolicyDecisionPolicySetRequirementsInner",
+    "UniversalPolicyDecisionReviewsInner",
+    "UniversalPolicyDecisionSubject",
+    "UniversalPolicyDecisionSubjectTarget",
+    "UniversalPolicyDelegationRequest",
+    "UniversalPolicyDelegationResource",
+    "UniversalPolicyEvidenceRequest",
+    "UniversalPolicyEvidenceResource",
+    "UniversalPolicyReviewRequest",
+    "UniversalPolicyReviewResource",
+    "UniversalPolicyTargetRequest",
+    "UniversalPolicyTargetResource",
+    "UniversalPolicyVersionResource",
     "UploadResource",
     "VersionResource",
     "VersionResponse",
@@ -351,6 +372,7 @@ from agentdb_client.models.assign_task_request import AssignTaskRequest as Assig
 from agentdb_client.models.attempt_resource import AttemptResource as AttemptResource
 from agentdb_client.models.attention_resource import AttentionResource as AttentionResource
 from agentdb_client.models.bind_policy_request import BindPolicyRequest as BindPolicyRequest
+from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest as BindUniversalPolicyRequest
 from agentdb_client.models.cancel_run_request import CancelRunRequest as CancelRunRequest
 from agentdb_client.models.case_bounded_state_value import CaseBoundedStateValue as CaseBoundedStateValue
 from agentdb_client.models.case_bounded_state_value_any_of_inner import CaseBoundedStateValueAnyOfInner as CaseBoundedStateValueAnyOfInner
@@ -432,6 +454,7 @@ from agentdb_client.models.definition_resource import DefinitionResource as Defi
 from agentdb_client.models.deployment_resource import DeploymentResource as DeploymentResource
 from agentdb_client.models.discovery_checkpoint_resource import DiscoveryCheckpointResource as DiscoveryCheckpointResource
 from agentdb_client.models.evaluate_governance_request import EvaluateGovernanceRequest as EvaluateGovernanceRequest
+from agentdb_client.models.evaluate_universal_policy_request import EvaluateUniversalPolicyRequest as EvaluateUniversalPolicyRequest
 from agentdb_client.models.event_object_link import EventObjectLink as EventObjectLink
 from agentdb_client.models.event_page import EventPage as EventPage
 from agentdb_client.models.event_payload_artifact_ref import EventPayloadArtifactRef as EventPayloadArtifactRef
@@ -517,6 +540,8 @@ from agentdb_client.models.provider_dispatch_resource import ProviderDispatchRes
 from agentdb_client.models.provider_evidence_request import ProviderEvidenceRequest as ProviderEvidenceRequest
 from agentdb_client.models.provider_validation_resource import ProviderValidationResource as ProviderValidationResource
 from agentdb_client.models.publish_policy_request import PublishPolicyRequest as PublishPolicyRequest
+from agentdb_client.models.publish_universal_policy_request import PublishUniversalPolicyRequest as PublishUniversalPolicyRequest
+from agentdb_client.models.publish_universal_policy_request_parameters import PublishUniversalPolicyRequestParameters as PublishUniversalPolicyRequestParameters
 from agentdb_client.models.publisher_resource import PublisherResource as PublisherResource
 from agentdb_client.models.put_agent_settings_request import PutAgentSettingsRequest as PutAgentSettingsRequest
 from agentdb_client.models.put_agent_specialization_request import PutAgentSpecializationRequest as PutAgentSpecializationRequest
@@ -571,6 +596,23 @@ from agentdb_client.models.tenant_resource import TenantResource as TenantResour
 from agentdb_client.models.transition_case_request import TransitionCaseRequest as TransitionCaseRequest
 from agentdb_client.models.transition_task_request import TransitionTaskRequest as TransitionTaskRequest
 from agentdb_client.models.triage_admission_resource import TriageAdmissionResource as TriageAdmissionResource
+from agentdb_client.models.universal_policy_binding_resource import UniversalPolicyBindingResource as UniversalPolicyBindingResource
+from agentdb_client.models.universal_policy_decision import UniversalPolicyDecision as UniversalPolicyDecision
+from agentdb_client.models.universal_policy_decision_evaluations_inner import UniversalPolicyDecisionEvaluationsInner as UniversalPolicyDecisionEvaluationsInner
+from agentdb_client.models.universal_policy_decision_policy_set import UniversalPolicyDecisionPolicySet as UniversalPolicyDecisionPolicySet
+from agentdb_client.models.universal_policy_decision_policy_set_requirements_inner import UniversalPolicyDecisionPolicySetRequirementsInner as UniversalPolicyDecisionPolicySetRequirementsInner
+from agentdb_client.models.universal_policy_decision_reviews_inner import UniversalPolicyDecisionReviewsInner as UniversalPolicyDecisionReviewsInner
+from agentdb_client.models.universal_policy_decision_subject import UniversalPolicyDecisionSubject as UniversalPolicyDecisionSubject
+from agentdb_client.models.universal_policy_decision_subject_target import UniversalPolicyDecisionSubjectTarget as UniversalPolicyDecisionSubjectTarget
+from agentdb_client.models.universal_policy_delegation_request import UniversalPolicyDelegationRequest as UniversalPolicyDelegationRequest
+from agentdb_client.models.universal_policy_delegation_resource import UniversalPolicyDelegationResource as UniversalPolicyDelegationResource
+from agentdb_client.models.universal_policy_evidence_request import UniversalPolicyEvidenceRequest as UniversalPolicyEvidenceRequest
+from agentdb_client.models.universal_policy_evidence_resource import UniversalPolicyEvidenceResource as UniversalPolicyEvidenceResource
+from agentdb_client.models.universal_policy_review_request import UniversalPolicyReviewRequest as UniversalPolicyReviewRequest
+from agentdb_client.models.universal_policy_review_resource import UniversalPolicyReviewResource as UniversalPolicyReviewResource
+from agentdb_client.models.universal_policy_target_request import UniversalPolicyTargetRequest as UniversalPolicyTargetRequest
+from agentdb_client.models.universal_policy_target_resource import UniversalPolicyTargetResource as UniversalPolicyTargetResource
+from agentdb_client.models.universal_policy_version_resource import UniversalPolicyVersionResource as UniversalPolicyVersionResource
 from agentdb_client.models.upload_resource import UploadResource as UploadResource
 from agentdb_client.models.version_resource import VersionResource as VersionResource
 from agentdb_client.models.version_response import VersionResponse as VersionResponse

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   acquireCoreMigrationLock,
   CORE_MIGRATION_LOCK_KEYS,
+  PLATFORM_POLICY_CATALOGUE_TENANT_ID,
   waitForAdvisoryLock,
 } from '../../packages/db-core/src/index.ts';
 import {
@@ -270,6 +271,9 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
   }, 30_000);
 
   it('bounds application-key contention before creating an application binding', async () => {
+    expect((await stack.observer.query('SELECT tenant_id FROM core.tenants')).rows).toEqual([
+      { tenant_id: PLATFORM_POLICY_CATALOGUE_TENANT_ID },
+    ]);
     const blocker = new pg.Client(stack.config);
     await blocker.connect();
     try {
@@ -291,6 +295,7 @@ describe('bounded deployment lock acquisition with real PostgreSQL sessions', ()
     }
     const binding = await initializeApplication(stack.config, stack.request);
     expect(binding.tenantId).toBeTruthy();
+    expect(binding.tenantId).not.toBe(PLATFORM_POLICY_CATALOGUE_TENANT_ID);
   }, 30_000);
 
   it('bounds tenant contention before any install attempt or DDL, then applies after release', async () => {

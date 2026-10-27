@@ -288,6 +288,12 @@ describe('core migration runner', () => {
         '000203__cohort_lifecycle_api',
         '000204__event_timeline_utc_timestamp',
         '000205__internal_error_contract',
+        '000206__universal_policy_catalogue',
+        '000207__universal_policy_evidence_and_identity',
+        '000208__universal_policy_action_gate',
+        '000209__durable_wait_continuations',
+        '000210__automatic_wait_rechecks',
+        '000211__universal_policy_release',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -306,11 +312,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=7c1efbd9c2f275e985ee9f4fa2643dda353ec57961c4e6e65b9cb2315ca4e929',
+        'openapi=9b22d950ec81cd7c46b5eed70c1d23ac4a405d031b8a4084fed1bc0d913b1d6b',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000194__managed_decision_recovery',
-        'sdk=1/0.1.10',
+        'schema=000211__universal_policy_release',
+        'sdk=1/0.1.11',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

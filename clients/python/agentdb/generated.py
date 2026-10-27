@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.10'
-SDK_PACKAGE_VERSION = '0.1.10'
+PYTHON_CLIENT_SURFACE = '1/0.1.11'
+SDK_PACKAGE_VERSION = '0.1.11'
 
 
 @dataclass(frozen=True)
@@ -267,6 +267,17 @@ class BindPolicyRequest:
 
 
 @dataclass(frozen=True)
+class BindUniversalPolicyRequest:
+    contractVersion: Literal['universal-policy.v1']
+    scope: Literal['platform', 'organization', 'agent', 'agent_user']
+    policyVersionId: str
+    agentId: Any
+    representedUserPrincipalId: Any
+    expectedVersion: int
+    active: bool
+
+
+@dataclass(frozen=True)
 class CancelRunRequest:
     expectedVersion: int
 
@@ -432,9 +443,9 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000194__managed_decision_recovery']
+    schemaSurface: Literal['000211__universal_policy_release']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.10']
+    sdkSurface: Literal['1/0.1.11']
     claimPayloadVersion: Literal[2]
 
 
@@ -728,6 +739,12 @@ class EvaluateGovernanceRequest:
     evidenceArtifactId: str
     evidenceSha256: str
     facts: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class EvaluateUniversalPolicyRequest:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
 
 
 EventBoundedPayloadValue = Any
@@ -1381,6 +1398,15 @@ class PublishPolicyRequest:
 
 
 @dataclass(frozen=True)
+class PublishUniversalPolicyRequest:
+    contractVersion: Literal['universal-policy.v1']
+    scope: Literal['platform', 'organization']
+    policyKey: str
+    evaluatorKey: Literal['deny.v1', 'required_capability.v1', 'required_review.v1', 'semantic.v1']
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class PutAgentSettingsRequest:
     installationId: str
     settingsKey: str
@@ -1726,6 +1752,126 @@ class TriageAdmissionResource:
 
 
 @dataclass(frozen=True)
+class UniversalPolicyBindingResource:
+    contractVersion: Literal['universal-policy.v1']
+    bindingId: str
+    policyVersionId: str
+    version: int
+    scope: Literal['platform', 'organization', 'agent', 'agent_user']
+    active: bool
+
+
+@dataclass(frozen=True)
+class UniversalPolicyDecision:
+    contractVersion: Literal['universal-policy.v1']
+    operationId: str
+    decisionId: str
+    outcome: Literal['allow', 'deny', 'review', 'unavailable']
+    applicability: Literal['policies', 'no_applicable_policy']
+    subject: dict[str, Any]
+    policySet: dict[str, Any]
+    factsRevision: str
+    evaluations: list[dict[str, Any]]
+    reviews: list[dict[str, Any]]
+    evaluatedAt: str
+    expiresAt: Any
+
+
+@dataclass(frozen=True)
+class UniversalPolicyDelegationRequest:
+    contractVersion: Literal['universal-policy.v1']
+    executionId: str
+    representedUserPrincipalId: str
+    expiresAt: str
+    active: bool
+    expectedVersion: int
+
+
+@dataclass(frozen=True)
+class UniversalPolicyDelegationResource:
+    contractVersion: Literal['universal-policy.v1']
+    executionId: str
+    representedUserPrincipalId: str
+    agentId: str
+    version: int
+    active: bool
+    expiresAt: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyEvidenceRequest:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
+    policyVersionId: str
+    criteriaSha256: str
+    modelId: str
+    modelVersion: str
+    inputSha256: str
+    factsRevision: str
+    labels: list[str]
+    probabilities: list[float]
+    confidence: Any
+    observedAt: str
+    expiresAt: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyEvidenceResource:
+    contractVersion: Literal['universal-policy.v1']
+    evidenceId: str
+    actionId: str
+    policyVersionId: str
+    observedAt: str
+    expiresAt: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyReviewRequest:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
+    requirementKey: str
+    decision: Literal['approve', 'reject']
+
+
+@dataclass(frozen=True)
+class UniversalPolicyReviewResource:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
+    requirementKey: str
+    decision: Literal['approve', 'reject']
+    decidedAt: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyTargetRequest:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
+    businessKey: str
+    targetVersion: str
+    payloadSha256: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyTargetResource:
+    contractVersion: Literal['universal-policy.v1']
+    actionId: str
+    operationKey: str
+    targetVersion: str
+    payloadSha256: str
+
+
+@dataclass(frozen=True)
+class UniversalPolicyVersionResource:
+    contractVersion: Literal['universal-policy.v1']
+    policyId: str
+    policyVersionId: str
+    policyKey: str
+    version: int
+    evaluatorKey: Literal['deny.v1', 'required_capability.v1', 'required_review.v1', 'semantic.v1']
+    contentSha256: str
+
+
+@dataclass(frozen=True)
 class UploadResource:
     uploadId: str
     handle: str
@@ -1746,11 +1892,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000194__managed_decision_recovery']
+    schema: Literal['000211__universal_policy_release']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.10']
+    sdk: Literal['1/0.1.11']
 
 
 @dataclass(frozen=True)
@@ -1828,6 +1974,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
     'BindPolicyRequest': BindPolicyRequest,
+    'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
     'CancelRunRequest': CancelRunRequest,
     'CaseGraphPage': CaseGraphPage,
     'CaseIntakeResource': CaseIntakeResource,
@@ -1879,6 +2026,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
     'EvaluateGovernanceRequest': EvaluateGovernanceRequest,
+    'EvaluateUniversalPolicyRequest': EvaluateUniversalPolicyRequest,
     'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
     'EventPayloadArtifactRef': EventPayloadArtifactRef,
@@ -1952,6 +2100,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ProviderEvidenceRequest': ProviderEvidenceRequest,
     'ProviderValidationResource': ProviderValidationResource,
     'PublishPolicyRequest': PublishPolicyRequest,
+    'PublishUniversalPolicyRequest': PublishUniversalPolicyRequest,
     'PublisherResource': PublisherResource,
     'PutAgentSettingsRequest': PutAgentSettingsRequest,
     'PutAgentSpecializationRequest': PutAgentSpecializationRequest,
@@ -1990,6 +2139,17 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'TransitionCaseRequest': TransitionCaseRequest,
     'TransitionTaskRequest': TransitionTaskRequest,
     'TriageAdmissionResource': TriageAdmissionResource,
+    'UniversalPolicyBindingResource': UniversalPolicyBindingResource,
+    'UniversalPolicyDecision': UniversalPolicyDecision,
+    'UniversalPolicyDelegationRequest': UniversalPolicyDelegationRequest,
+    'UniversalPolicyDelegationResource': UniversalPolicyDelegationResource,
+    'UniversalPolicyEvidenceRequest': UniversalPolicyEvidenceRequest,
+    'UniversalPolicyEvidenceResource': UniversalPolicyEvidenceResource,
+    'UniversalPolicyReviewRequest': UniversalPolicyReviewRequest,
+    'UniversalPolicyReviewResource': UniversalPolicyReviewResource,
+    'UniversalPolicyTargetRequest': UniversalPolicyTargetRequest,
+    'UniversalPolicyTargetResource': UniversalPolicyTargetResource,
+    'UniversalPolicyVersionResource': UniversalPolicyVersionResource,
     'UploadResource': UploadResource,
     'VersionResource': VersionResource,
     'VersionResponse': VersionResponse,
@@ -2151,6 +2311,33 @@ class AgentDbClient:
                 False,
                 {},
             ) from None
+
+    def decideUniversalPolicyReview(self, body: UniversalPolicyReviewRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyReviewResource:
+        return _decode(self._request('POST', "/v1/universal-policy/reviews", body, 'client', options), 'UniversalPolicyReviewResource')
+
+    def evaluateUniversalPolicy(self, body: EvaluateUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyDecision:
+        return _decode(self._request('POST', "/v1/universal-policy/evaluations", body, 'client', options), 'UniversalPolicyDecision')
+
+    def publishUniversalPolicy(self, body: PublishUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyVersionResource:
+        return _decode(self._request('POST', "/v1/universal-policy/versions", body, 'client', options), 'UniversalPolicyVersionResource')
+
+    def bindUniversalPolicy(self, body: BindUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyBindingResource:
+        return _decode(self._request('POST', "/v1/universal-policy/bindings", body, 'client', options), 'UniversalPolicyBindingResource')
+
+    def recordUniversalPolicyEvidence(self, body: UniversalPolicyEvidenceRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyEvidenceResource:
+        return _decode(self._request('POST', "/v1/universal-policy/evidence", body, 'client', options), 'UniversalPolicyEvidenceResource')
+
+    def putUniversalPolicyDelegation(self, body: UniversalPolicyDelegationRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyDelegationResource:
+        return _decode(self._request('POST', "/v1/universal-policy/delegations", body, 'client', options), 'UniversalPolicyDelegationResource')
+
+    def registerUniversalPolicyTarget(self, body: UniversalPolicyTargetRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyTargetResource:
+        return _decode(self._request('POST', "/v1/universal-policy/targets", body, 'client', options), 'UniversalPolicyTargetResource')
+
+    def publishPlatformUniversalPolicy(self, body: PublishUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyVersionResource:
+        return _decode(self._request('POST', "/v1/admin/universal-policy/versions", body, 'platformAdmin', options), 'UniversalPolicyVersionResource')
+
+    def bindPlatformUniversalPolicy(self, body: BindUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyBindingResource:
+        return _decode(self._request('POST', "/v1/admin/universal-policy/bindings", body, 'platformAdmin', options), 'UniversalPolicyBindingResource')
 
     def getProcessingBatch(self, body: ProcessingBatchRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> ProcessingBatchResponse:
         return _decode(self._request('POST', self._path("/v1/tenants/{tenantId}/processing-items/queries/batch", tenantId=tenantId), body, 'client', options), 'ProcessingBatchResponse')

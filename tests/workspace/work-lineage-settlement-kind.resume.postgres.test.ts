@@ -236,6 +236,16 @@ describe('work lineage resume successor (WS3-T04 postgres)', () => {
       stack.ada('ws3-r-task-claim-resume'),
     );
     expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    expect(resumed.body).toMatchObject({
+      taskId,
+      caseId,
+      workItemId: expect.any(String),
+      dispatchId: expect.any(String),
+      checkpointId: checkpoint.body['checkpointId'],
+      priorExecutionId: execution.body['executionId'],
+      rootWorkItemId: query.body['rootWorkItemId'],
+      supersedesWorkItemId: taskWorkId,
+    });
     expect(resumed.body['parentShape']).toBe('task');
     expect(resumed.body['runId']).toBeUndefined();
     const replacement = await claimDispatch(
