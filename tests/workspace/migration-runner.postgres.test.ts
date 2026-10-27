@@ -312,7 +312,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=135ad187e9e6bcb92b4e67147655158dc1a1d9aee0ca2d5eeeb9db5151771547',
+        'openapi=9b22d950ec81cd7c46b5eed70c1d23ac4a405d031b8a4084fed1bc0d913b1d6b',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000211__universal_policy_release',

@@ -120,7 +120,7 @@ describe('settled action evidence projection', () => {
     return { dispatch, reconciliation, original, applied };
   }
 
-  it('publishes compatibility surface 210 while requiring the settled guards', async () => {
+  it('publishes compatibility surface 211 while requiring the settled guards', async () => {
     expect(RELEASE_MANIFEST.components.schema).toBe('000211__universal_policy_release');
     expect(RELEASE_MANIFEST.core.migrations).toContain(
       '000198__settled_action_evidence_projection',

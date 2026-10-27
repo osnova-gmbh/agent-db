@@ -10,7 +10,7 @@ Only the two explicitly historical invoice/settings fixtures select this parser.
 Their helper requires the actual database migration head to be 199, preserves the
 server's raw release and token, and proves the current production parser rejects
 that historical envelope. No release fields are rewritten. This does not claim
-that the current SDK supports an old database. The real 199-to-210 retained-data
+that the current SDK supports an old database. The real 199-to-211 retained-data
 migration and immutable module compatibility limits remain in those tests.
 
 Production parsing and package contracts do not import this fixture.
