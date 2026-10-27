@@ -46,6 +46,21 @@ terminal action wake resumes processing.
 
 ## Compatibility and evidence
 
+The new immutable invoice module 1.1.2 and evaluation module 1.2.2 certify
+physical head 213 while retaining the exact released 1.1.1 and 1.2.1 bundles at
+their original head-200 ceiling. Their SQL, resources, exports and existing
+policy rules are unchanged. Historical invoice object adoption recognizes only
+the reviewed 1.1.2 manifest digest
+`d2631c1e7b7839dde70baf3abd7ec98f920103df271f3d28ed717b408efac65f`.
+The existing resource, contract and historical-seed checks remain mandatory;
+unknown versions and altered manifests still fail fresh adoption.
+
+An isolated compatibility test upgrades the exact released bundles from a real
+head-200 database to 213. It also checks fresh installation, replay, old-bound
+rejection, narrow evaluation-maintenance approval and an authorized read-only
+queue query. Historical test support admits only a fresh UUID project with its
+own database and free port; shared governance fixtures retain their restrictions.
+
 The physical migration head is 213. The public wire surface remains
 `000211__universal_policy_release`; OpenAPI, generated clients, SDK and the
 immutable `cogit.universal-policy` 1.0.0 artifact are unchanged. Published core

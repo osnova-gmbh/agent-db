@@ -15,6 +15,7 @@ const invoiceArtifacts: Readonly<Record<string, string>> = {
   '1.0.0': '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648',
   '1.1.0': '83c91c381ddce172851c08d55bd125c2fd559c2141c42789289d2c1c37dbbe6b',
   '1.1.1': '9bde6c54dfdaf50e5ffc305971bea5cd6325ed2dfe0810df3b4946b2c3d25e4a',
+  '1.1.2': 'd2631c1e7b7839dde70baf3abd7ec98f920103df271f3d28ed717b408efac65f',
 };
 const invoiceResource = '827cb32d70148d72a723d21cf5cd934467543846bb91aea862df2049c26d27d0';
 const invoiceContract = 'c44e891cbf93ad70bdc8f59f2bb7090e0ded7c49ddd4e69cf051d2bdc86f8cba';
