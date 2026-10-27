@@ -268,6 +268,8 @@ describe('production queue install and catalog audit', () => {
         '000209__durable_wait_continuations',
         '000210__automatic_wait_rechecks',
         '000211__universal_policy_release',
+        '000212__policy_authority_deadlines_and_retry_wakes',
+        '000213__managed_policy_review_continuation',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

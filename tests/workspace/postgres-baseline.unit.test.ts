@@ -73,8 +73,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(63);
   expect(reused.size).toBe(64);
-  expect(files).toHaveLength(111);
-  expect(cold).toHaveLength(47);
+  expect(files).toHaveLength(113);
+  expect(cold).toHaveLength(49);
   expect(cold).toContain('tests/workspace/cohort-lifecycle-api.postgres.test.ts');
   expect(cold).toContain('tests/workspace/runtime-policy.postgres.test.ts');
   expect(cold).toContain('tests/workspace/runtime-journal-artifacts.postgres.test.ts');
@@ -83,6 +83,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   expect(cold).toContain('tests/workspace/processing-batch.postgres.test.ts');
   expect(cold).toContain('tests/workspace/settled-action-evidence.postgres.test.ts');
   expect(cold).toContain('tests/workspace/queue-search-path.postgres.test.ts');
+  expect(cold).toContain('tests/workspace/universal-policy-late.postgres.test.ts');
+  expect(cold).toContain('tests/workspace/universal-policy-late-rejections.postgres.test.ts');
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   expect(
     files.filter((file) => file.includes('.upgrade.')).every((file) => cold.includes(file)),
