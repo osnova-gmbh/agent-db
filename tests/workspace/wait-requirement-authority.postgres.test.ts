@@ -187,4 +187,65 @@ describe('durable requirement authority', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.['pgboss_job_id']).toBeTruthy();
   }, 120_000);
+
+  it('continues one expired wait after real not-applied reconciliation authorizes a retry', async () => {
+    const work = await claimedWork(fixture, 'run_plus_task', 'not-applied-action');
+    await fixture.stack.ownerQuery(
+      "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability) VALUES($1,gen_random_uuid(),$2,'action.execute')",
+      [fixture.stack.ids.tenantA, fixture.stack.ids.ada],
+    );
+    const prepared = await fixture.stack.post(
+      '/v1/actions',
+      {
+        caseId: work.caseId,
+        provider: 'test',
+        credentialAccount: 'not-applied-fixture',
+        operation: 'succeed',
+        idempotencyKey: randomUUID(),
+        inputSha256: 'c'.repeat(64),
+      },
+      fixture.stack.ada(randomUUID()),
+    );
+    expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
+    const actionId = prepared.body['actionId'];
+    const queue = fixture.stack.actionQueue!;
+    // Earlier fixture cases intentionally leave obsolete delivery intents.
+    // A normal coordinator tick acknowledges one before fetching the next.
+    let dispatched: Awaited<ReturnType<typeof queue.claim>>;
+    for (let fetched = 0; fetched < 10 && !dispatched; fetched += 1) {
+      dispatched = await queue.claim('dispatch');
+    }
+    expect(dispatched?.actionId).toBe(actionId);
+    await queue.settle(dispatched!, 'dispatch', 'unknown');
+    const waitId = await work.wait();
+    await work.park();
+    await fixture.due(waitId);
+    expect(await fixture.timer.releaseDue()).toBe(1);
+    expect(await successor(fixture, work)).toHaveLength(0);
+    let reconciliation: Awaited<ReturnType<typeof queue.claim>>;
+    for (let fetched = 0; fetched < 10 && !reconciliation; fetched += 1) {
+      reconciliation = await queue.claim('reconcile');
+    }
+    expect(reconciliation?.actionId).toBe(actionId);
+    await queue.settle(reconciliation!, 'reconcile', 'not_applied');
+    expect(
+      (
+        await fixture.stack.ownerQuery('SELECT lifecycle FROM core.actions WHERE action_id=$1', [
+          actionId,
+        ])
+      ).rows[0]!['lifecycle'],
+    ).toBe('retry_authorized');
+    const rows = await successor(fixture, work);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.['pgboss_job_id']).toBeTruthy();
+    expect(await fixture.timer.releaseDue()).toBe(0);
+    const requirements = await fixture.stack.ownerQuery(
+      'SELECT settlement,continuation FROM core.wait_requirements WHERE wait_id=$1',
+      [waitId],
+    );
+    expect(requirements.rows[0]).toMatchObject({
+      settlement: 'expired',
+      continuation: 'continued',
+    });
+  }, 120_000);
 });

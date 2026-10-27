@@ -18,20 +18,53 @@ describe('unambiguous direct agent installation identity', () => {
       "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,'universal.policy.target','{}')",
       [stack.ids['tenantA'], stack.ids['approver']],
     );
-    const principal = (
-      await stack.ownerQuery(
-        'SELECT agent_principal_id FROM core.agent_installations WHERE tenant_id=$1 AND installation_id=$2',
-        [stack.ids['tenantA'], stack.ids['installationA']],
-      )
-    ).rows[0]!['agent_principal_id'];
-    await stack.ownerQuery(
-      "INSERT INTO core.memberships(tenant_id,membership_id,principal_id,role_name) SELECT $1,gen_random_uuid(),$2,'member' WHERE NOT EXISTS(SELECT 1 FROM core.memberships WHERE tenant_id=$1 AND principal_id=$2 AND revoked_at IS NULL)",
-      [stack.ids['tenantA'], principal],
-    );
   }, 300000);
   afterAll(async () => {
     await stack?.stop();
   }, 120000);
+  it.each(['expired', 'revoked'] as const)(
+    'never replaces explicit %s agent membership with installation authority',
+    async (state) => {
+      const installed = (
+        await stack.ownerQuery(
+          'SELECT agent_principal_id FROM core.agent_installations WHERE tenant_id=$1 AND installation_id=$2',
+          [stack.ids['tenantA'], stack.ids['installationA']],
+        )
+      ).rows[0]!['agent_principal_id'];
+      const membership = await stack.ownerQuery(
+        `INSERT INTO core.memberships(tenant_id,membership_id,principal_id,role_name,valid_from,valid_until,revoked_at)
+         VALUES($1,gen_random_uuid(),$2,'member',clock_timestamp()-interval '1 hour',
+          CASE WHEN $3='expired' THEN clock_timestamp()-interval '1 minute' ELSE NULL END,
+          CASE WHEN $3='revoked' THEN clock_timestamp() ELSE NULL END) RETURNING membership_id`,
+        [stack.ids['tenantA'], installed, state],
+      );
+      const actionId = randomUUID();
+      const input = 'd'.repeat(64);
+      try {
+        await stack.ownerQuery(
+          "INSERT INTO core.objects(tenant_id,object_id,type_key,type_version) VALUES($1,$2,'action',1)",
+          [stack.ids['tenantA'], actionId],
+        );
+        await stack.ownerQuery(
+          "INSERT INTO core.actions(tenant_id,action_id,lifecycle,provider,credential_account,operation,idempotency_key,principal_id,risk_class,requires_approval,input_sha256) VALUES($1,$2,'awaiting_approval','test','membership-fixture','approve_me',$3,$4,'high',true,decode($5,'hex'))",
+          [stack.ids['tenantA'], actionId, randomUUID(), installed, input],
+        );
+        await target({ actionId, inputSha256: input });
+        const denied = await stack.post(
+          '/v1/universal-policy/evaluations',
+          { contractVersion, actionId },
+          stack.approver(randomUUID()),
+        );
+        expect(denied.status, JSON.stringify(denied.body)).toBe(403);
+        expect(denied.body['code']).toBe('permission_denied');
+      } finally {
+        // This owner-only deletion removes synthetic fixture history only.
+        await stack.ownerQuery('DELETE FROM core.memberships WHERE membership_id=$1', [
+          membership.rows[0]!['membership_id'],
+        ]);
+      }
+    },
+  );
   it('accepts one exact installation and rejects a second definition introduced during resolution', async () => {
     const original = (
       await stack.ownerQuery(
@@ -56,6 +89,16 @@ describe('unambiguous direct agent installation identity', () => {
       stack.approver(randomUUID()),
     );
     expect(before.status, JSON.stringify(before.body)).toBe(200);
+    expect(before.body['expiresAt']).toBeNull();
+    expect(before.body['applicability']).toBe('no_applicable_policy');
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT count(*)::int AS memberships FROM core.memberships WHERE tenant_id=$1 AND principal_id=$2',
+          [stack.ids['tenantA'], original['agent_principal_id']],
+        )
+      ).rows[0]!['memberships'],
+    ).toBe(0);
     expect(before.body['subject']).toMatchObject({
       agentId: original['definition_id'],
       installationId: original['installation_id'],
