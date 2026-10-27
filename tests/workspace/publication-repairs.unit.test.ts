@@ -93,8 +93,8 @@ describe('cohort lifecycle result boundary', () => {
     const query = vi.fn().mockResolvedValue({ rows });
     await expect(transitionAgentCohort({ query }, input)).rejects.toBeInstanceOf(CommandError);
     await expect(transitionAgentCohort({ query }, input)).rejects.toMatchObject({
-      code: 'validation_failed',
-      detail: 'cohort transition result',
+      code: 'internal_error',
+      detail: undefined,
       retryable: false,
     });
   });
@@ -136,6 +136,7 @@ describe('narrow PostgreSQL failure classification', () => {
       true,
     ],
     [{ message: 'Query read timeout' }, 'database_response_timeout', false],
+    [{ code: 'P0001', message: 'conflict' }, 'version_conflict', false],
     [
       { code: '23505', constraint: 'agent_installations_definition_uidx' },
       'invalid_transition',
@@ -144,16 +145,16 @@ describe('narrow PostgreSQL failure classification', () => {
     [{ code: '23505', constraint: 'agent_deployments_active_uidx' }, 'invalid_transition', false],
     [
       { code: '57014', message: 'canceling statement due to user request' },
-      'canceling statement due to user request',
+      'internal_error',
       false,
     ],
     [
       { code: '23505', constraint: 'unrelated', message: 'unrelated uniqueness violation' },
-      'unrelated uniqueness violation',
+      'internal_error',
       false,
     ],
-    [null, 'validation_failed', false],
-    ['primitive', 'validation_failed', false],
+    [null, 'internal_error', false],
+    ['primitive', 'internal_error', false],
   ])('classifies case %# without blanket retry', async (error, code, retryable) => {
     const client = {
       query: async (): Promise<never> => {

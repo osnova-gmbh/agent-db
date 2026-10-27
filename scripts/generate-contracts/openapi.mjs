@@ -52,6 +52,7 @@ function buildOperation(operation) {
       404: errorResponse(),
       409: errorResponse(),
       422: errorResponse(),
+      500: errorResponse(),
       default: errorResponse(),
     },
   };

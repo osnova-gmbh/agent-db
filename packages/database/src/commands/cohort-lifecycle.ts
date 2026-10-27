@@ -44,7 +44,7 @@ export async function transitionAgentCohort(
   );
   const result = row?.result;
   if (!isTransitionResource(result)) {
-    throw new CommandError('validation_failed', 'cohort transition result');
+    throw new CommandError('internal_error');
   }
   return result;
 }

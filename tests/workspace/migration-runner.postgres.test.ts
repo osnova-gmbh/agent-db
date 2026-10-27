@@ -287,6 +287,7 @@ describe('core migration runner', () => {
         '000202__runtime_journal_artifact_reads',
         '000203__cohort_lifecycle_api',
         '000204__event_timeline_utc_timestamp',
+        '000205__internal_error_contract',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -305,7 +306,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=4382a64c05fdd12f0e58288234d66a349d35e49641bc64cac486200dcd0e6c21',
+        'openapi=7c1efbd9c2f275e985ee9f4fa2643dda353ec57961c4e6e65b9cb2315ca4e929',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000194__managed_decision_recovery',

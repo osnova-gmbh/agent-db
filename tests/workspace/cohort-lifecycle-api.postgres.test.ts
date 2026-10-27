@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { queryOne } from '../../packages/database/src/sql.ts';
+import { createAdminHttpServer } from '../../services/api/src/http.ts';
 import { prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startGovernanceStack, type GovernanceStack } from './governance-postgres.helpers.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
@@ -187,6 +188,72 @@ describe('public deployment lifecycle and publication repairs', () => {
         await deadlineClient.end();
       }
     } finally {
+      await client.end();
+    }
+  });
+
+  it('returns a sanitized nonretryable500 for a real unexpected SQL failure', async () => {
+    const client = new pg.Client({ ...stack.apiConnection, user: 'agentdb_migrator' });
+    await client.connect();
+    await expect(
+      client.query('SELECT * FROM agentdb_missing_internal_error_fixture'),
+    ).rejects.toMatchObject({ code: '42P01' });
+    const correlationId = randomUUID();
+    const unavailable = async (): Promise<never> => {
+      throw new Error('unused authentication port');
+    };
+    const server = createAdminHttpServer({
+      port: 0,
+      unitOfWork: {
+        capability: 'api-request-unit-of-work',
+        run: async () => {
+          await queryOne(client, 'SELECT * FROM agentdb_missing_internal_error_fixture');
+          return unavailable();
+        },
+      },
+      auth: {
+        requestAuthentication: {
+          capability: 'request-authentication',
+          authenticate: async () => ({
+            scope: 'tenant',
+            tenantId: stack.ids.tenantA!,
+            principalId: stack.ids.ada!,
+            requestId: randomUUID(),
+            correlationId,
+          }),
+        },
+        poolWorkerCredential: { capability: 'pool-worker-credential', verify: unavailable },
+        attemptCredential: { capability: 'attempt-credential', verify: unavailable },
+        providerCallbackVerification: {
+          capability: 'provider-callback-verification',
+          verify: unavailable,
+        },
+        providerCallbackPrincipalId: stack.ids.ada!,
+      },
+    });
+    try {
+      await server.listen();
+      const response = await fetch(`${server.address()}/v1/cases`, {
+        signal: AbortSignal.timeout(5_000),
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer fixture',
+          'x-agentdb-correlation-id': correlationId,
+          'content-type': 'application/json',
+          'idempotency-key': 'real-internal-error-fixture',
+        },
+        body: JSON.stringify({ title: 'internal-error-fixture' }),
+      });
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({
+        code: 'internal_error',
+        message: 'request failed',
+        correlationId,
+        retryable: false,
+        details: {},
+      });
+    } finally {
+      await server.close();
       await client.end();
     }
   });
