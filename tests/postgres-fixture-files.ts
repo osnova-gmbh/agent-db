@@ -35,6 +35,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/module-installation.postgres.test.ts',
   'tests/workspace/module-capability-scope.postgres.test.ts',
   'tests/workspace/module-legacy-hooks.postgres.test.ts',
+  'tests/workspace/orphaned-processing-hold.postgres.test.ts',
   'tests/workspace/park-exhaustion-queue-projection.postgres.test.ts',
   'tests/workspace/pgboss-a1-delivery.postgres.test.ts',
   'tests/workspace/pgboss-maintenance.postgres.test.ts',
