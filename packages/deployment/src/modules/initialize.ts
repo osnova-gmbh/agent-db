@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import { PLATFORM_POLICY_CATALOGUE_TENANT_ID } from '@agentdb/db-core';
 import { MODULE_KEY, ModuleContractError } from '@agentdb/module-kit';
 import {
   moduleSession,
@@ -40,6 +41,8 @@ export async function initializeApplication(
     (p['mode'] === 'create' && p['tenantId'])
   )
     throw new ModuleContractError('application binding intent');
+  if (p['mode'] === 'attach' && p['tenantId'] === PLATFORM_POLICY_CATALOGUE_TENANT_ID)
+    throw new ModuleContractError('internal catalogue tenant cannot bind an application');
   if (
     (p['slug'] !== undefined &&
       (typeof p['slug'] !== 'string' || !/^[a-z][a-z0-9-]{1,62}$/.test(p['slug']))) ||
@@ -60,6 +63,8 @@ export async function initializeApplication(
         );
         if (prior.rows[0]) {
           const row = prior.rows[0];
+          if (row.tenant_id === PLATFORM_POLICY_CATALOGUE_TENANT_ID)
+            throw new ModuleContractError('internal catalogue tenant cannot bind an application');
           if (
             row.operator_principal_id !== operator ||
             (p['mode'] === 'attach' && row.tenant_id !== p['tenantId']) ||
@@ -86,7 +91,8 @@ export async function initializeApplication(
           workspaceId = String(rows.rows[0].workspace_id);
         } else {
           const populated = await client.query(
-            "SELECT 1 FROM core.tenants WHERE lifecycle<>'deleted' LIMIT 1",
+            "SELECT 1 FROM core.tenants WHERE lifecycle<>'deleted' AND tenant_id<>$1::uuid LIMIT 1",
+            [PLATFORM_POLICY_CATALOGUE_TENANT_ID],
           );
           if (populated.rowCount) throw new Error('tenant_selection_required');
           tenantId = randomUUID();
