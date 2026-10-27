@@ -199,7 +199,9 @@ describe('global publication artifact reuse', () => {
       key = randomUUID();
     try {
       await stack.ownerQuery(oldCommand);
-      expect((await publish(id, EXEC_SHA, MANIFEST_SHA, key)).status).toBe(400);
+      const failed = await publish(id, EXEC_SHA, MANIFEST_SHA, key);
+      expect(failed.status).toBe(500);
+      expect(failed.body).toMatchObject({ code: 'internal_error', retryable: false });
     } finally {
       await stack.ownerQuery(migration);
     }

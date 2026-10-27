@@ -19,6 +19,8 @@ describe('unexpected internal fault boundary', () => {
     Object.assign(new Error(privateMessage), { code: '42P01', detail: privateMessage }),
     Object.assign(new Error(privateMessage), { code: 'ECONNRESET', detail: privateMessage }),
     { message: privateMessage, detail: privateMessage },
+    { message: 'conflict' },
+    { code: 'P0002', message: 'conflict' },
     null,
     'unexpected primitive',
   ])('sanitizes an unknown database fault without promising safe retry (%#)', async (error) => {
@@ -169,6 +171,9 @@ describe('unexpected internal fault boundary', () => {
     [new CommandError(privateMessage, privateMessage, true), 500, 'internal_error'],
     [null, 500, 'internal_error'],
     ['unexpected primitive', 500, 'internal_error'],
+    [Object.assign(new Error(privateMessage), { code: 'hash_mismatch' }), 500, 'internal_error'],
+    [Object.assign(new Error(privateMessage), { code: 'size_mismatch' }), 500, 'internal_error'],
+    [Object.assign(new Error(privateMessage), { code: 'unavailable' }), 500, 'internal_error'],
     [new Error('validation_failed'), 400, 'validation_failed'],
     [new HttpCommandError('validation_failed', privateMessage, 413), 413, 'validation_failed'],
     [new CommandError('permission_denied', privateMessage), 403, 'permission_denied'],

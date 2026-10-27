@@ -136,6 +136,7 @@ describe('narrow PostgreSQL failure classification', () => {
       true,
     ],
     [{ message: 'Query read timeout' }, 'database_response_timeout', false],
+    [{ code: 'P0001', message: 'conflict' }, 'version_conflict', false],
     [
       { code: '23505', constraint: 'agent_installations_definition_uidx' },
       'invalid_transition',

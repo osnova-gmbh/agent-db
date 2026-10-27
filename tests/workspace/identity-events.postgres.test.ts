@@ -349,7 +349,7 @@ describe('identity, objects, and events', () => {
           input: { typeKey: 'case', workspaceId: created.workspaceId, idempotencyKey: 'fail-obj' },
         }),
       ),
-    ).rejects.toThrow(/failpoint/);
+    ).rejects.toMatchObject({ code: 'internal_error', retryable: false });
     delete process.env['AGENTDB_FAILPOINT'];
 
     const afterFail = await composeQuery(

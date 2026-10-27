@@ -8,6 +8,7 @@ import {
   type RequestIdentity,
 } from '@agentdb/contracts';
 import { HttpCommandError } from './errors.js';
+import { writeArtifactUpload } from './artifact-upload.js';
 
 type Transfer = {
   executionId: string;
@@ -88,7 +89,8 @@ export async function putExecutionArtifactUploadContent(
   }
   const size = Number(record['byteLength']);
   const sha256 = String(record['sha256']);
-  const written = await input.artifacts.writeHandle(
+  const written = await writeArtifactUpload(
+    input.artifacts,
     String(record['handle']),
     boundedBody(input.request, size),
     { sha256, size },

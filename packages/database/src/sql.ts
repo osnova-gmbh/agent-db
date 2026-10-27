@@ -50,6 +50,9 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   if (record.message === 'Query read timeout') {
     return new CommandError('database_response_timeout');
   }
+  if (record.code === 'P0001' && record.message === 'conflict') {
+    return new CommandError('version_conflict');
+  }
   if (
     record.code === '23505' &&
     (record.constraint === 'agent_installations_definition_uidx' ||
