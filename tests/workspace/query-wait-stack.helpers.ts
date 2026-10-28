@@ -40,9 +40,11 @@ import {
   composePaths,
   composeQuery,
   composeReset,
+  dockerBin,
   readComposeEnv,
   composeStopService,
   composeUp,
+  runCommand,
 } from '../../scripts/compose.mjs';
 import type { TelemetryPort } from '../../packages/application/src/index.ts';
 import {
@@ -65,6 +67,16 @@ import {
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export type QueryWaitStack = Awaited<ReturnType<typeof startQueryWaitStack>>;
+
+export function isOwnedColdGovernance(project: string, port: number): boolean {
+  return (
+    /^invoice-governance-owned-[0-9a-f]{32}$/.test(project) &&
+    Number.isInteger(port) &&
+    port >= 1024 &&
+    port <= 65535 &&
+    ![55539, 55591].includes(port)
+  );
+}
 
 export async function startQueryWaitStack(options: {
   project: string;
@@ -138,6 +150,7 @@ export async function startQueryWaitStack(options: {
     delete options.isolatedDatabase;
   }
   const database = pilot?.database ?? options.isolatedDatabase ?? 'agentdb';
+  const ownedColdGovernance = !pilot && isOwnedColdGovernance(options.project, options.port);
   const ownedHistoricalInvoice =
     !pilot &&
     options.historicalMigrationCeiling === 200 &&
@@ -155,8 +168,8 @@ export async function startQueryWaitStack(options: {
     throw new Error('Historical migration fixtures require an owned database');
   if (
     options.isolatedDatabase !== undefined &&
-    (options.project !== 'invoice-governance-tests' ||
-      options.port !== 55539 ||
+    ((!ownedColdGovernance &&
+      (options.project !== 'invoice-governance-tests' || options.port !== 55539)) ||
       !/^invoice_governance_[a-z0-9_]{1,80}$/.test(database))
   )
     throw new Error('Isolated governance fixture boundary is invalid');
@@ -166,7 +179,9 @@ export async function startQueryWaitStack(options: {
     ...process.env,
     // This shared, task-owned governance container already has its dedicated
     // network. Broad-suite overrides must not recreate it between random DBs.
-    ...(options.isolatedDatabase ? { AGENTDB_TEST_COMPOSE_OVERRIDE_FILE: '' } : {}),
+    ...(options.isolatedDatabase && !ownedColdGovernance
+      ? { AGENTDB_TEST_COMPOSE_OVERRIDE_FILE: '' }
+      : {}),
     [ROLE_CANARY_ENV]: canary,
     AGENTDB_COMPOSE_PROJECT: options.project,
     POSTGRES_HOST_PORT: String(options.port),
@@ -186,6 +201,7 @@ export async function startQueryWaitStack(options: {
   const runtimeCleanup: Partial<Record<RuntimeResource, () => Promise<void>>> = {};
   let coldStarted = false;
   let isolatedDatabaseCreated = false;
+  let ownedProjectWasAbsent = false;
   const stop = async (): Promise<void> => {
     for (const resource of [
       'coordinator',
@@ -200,7 +216,9 @@ export async function startQueryWaitStack(options: {
     }
     if (pilot) await pilot.close();
     else if (coldStarted) {
-      if (options.isolatedDatabase !== undefined) {
+      if (ownedColdGovernance && ownedProjectWasAbsent) {
+        await composeReset({ paths, env });
+      } else if (options.isolatedDatabase !== undefined) {
         if (isolatedDatabaseCreated)
           await composeQuery(`DROP DATABASE "${database}" WITH (FORCE)`, { paths, env });
       } else await composeReset({ paths, env }).catch(() => undefined);
@@ -324,6 +342,21 @@ export async function startQueryWaitStack(options: {
     });
     runtimeCleanup.coordinator = () => coordinator.stop();
     if (!pilot) {
+      if (ownedColdGovernance) {
+        const priorContainers = await runCommand(
+          dockerBin(env),
+          ['ps', '-aq', '--filter', `label=com.docker.compose.project=${options.project}`],
+          { env },
+        );
+        const priorVolumes = await runCommand(
+          dockerBin(env),
+          ['volume', 'ls', '-q', '--filter', `name=^${env.AGENTDB_PG_VOLUME}$`],
+          { env },
+        );
+        if (priorContainers.stdout.trim() || priorVolumes.stdout.trim())
+          throw new Error('Owned cold governance resources must be absent before startup');
+        ownedProjectWasAbsent = true;
+      }
       coldStarted = true;
       if (options.isolatedDatabase === undefined)
         await composeReset({ paths, env }).catch(() => undefined);

@@ -14,6 +14,7 @@ import {
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { claimAndParse } from './claim-materialization.helpers.ts';
 import { installInvoicePackage } from './invoice-package-install.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 
 function commitment(item: Record<string, unknown>) {
   return {
@@ -29,12 +30,15 @@ describe('independent financial policy security regressions', () => {
   beforeAll(async () => {
     // Install the immutable approved artifact within its declared schema range,
     // then run every security assertion against the current migrated platform.
-    stack = await startGovernanceStack('audit', 18876, 199);
+    stack = await startGovernanceStack('audit', 18876, 199, {
+      project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
+      port: await freeResourcePort(),
+    });
     await installInvoicePackage(stack);
     await migrateGovernanceFixture(stack);
     expect(
       (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations')).rows,
-    ).toEqual([{ head: 214 }]);
+    ).toEqual([{ head: 215 }]);
   }, 180000);
   afterAll(async () => {
     await stack?.stop();

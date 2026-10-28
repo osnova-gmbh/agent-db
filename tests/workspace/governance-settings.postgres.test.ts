@@ -14,6 +14,7 @@ import {
 } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { claimHistorical199AndParse as claimAndParse } from './historical-claim.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 import {
   installInvoicePackage,
   installUnrelatedPolicyPackage,
@@ -110,7 +111,10 @@ describe('database-owned settings and deterministic policy governance', () => {
   beforeAll(async () => {
     // This suite repeatedly installs the immutable maxSchema199 invoice cohort.
     // Its final test separately proves the retained settings after forward upgrade.
-    stack = await startGovernanceStack('settings', 18875, 199);
+    stack = await startGovernanceStack('settings', 18875, 199, {
+      project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
+      port: await freeResourcePort(),
+    });
     await installInvoicePackage(stack);
     const r = await settingsWrite(settingsValues(stack), 0);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -1362,7 +1366,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       'retained',
     ]);
   });
-  it('retains saved governance settings through the real forward migration to physical schema214', async () => {
+  it('retains saved governance settings through the real forward migration to physical schema215', async () => {
     const active = await stack.ownerQuery(
       "SELECT s.installation_id FROM core.agent_settings s JOIN core.agent_installations i USING(tenant_id,installation_id) WHERE s.tenant_id=$1 AND i.status='active' AND s.settings_key='invoice.processor' ORDER BY s.installation_id LIMIT 1",
       [stack.ids['tenantA']],
@@ -1388,7 +1392,7 @@ describe('database-owned settings and deterministic policy governance', () => {
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(214);
+    ).toBe(215);
     expect(await read()).toEqual(before);
     expect(
       (

@@ -297,6 +297,7 @@ describe('core migration runner', () => {
         '000212__policy_authority_deadlines_and_retry_wakes',
         '000213__managed_policy_review_continuation',
         '000214__capability_administration',
+        '000215__effect_capability_issuance',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -315,7 +316,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=2ab979c289805927f5a8f319f9ea5688bdd67f5adc71d41ec7786543bf9cd738',
+        'openapi=1ce43beb0f3bc30736b5f59b955beaffbc46774d2d30d25e84d17e9bc264ade8',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000211__universal_policy_release',

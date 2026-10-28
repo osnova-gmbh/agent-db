@@ -1,11 +1,32 @@
-import type { ContractSchemaRegistry } from './types.js';
+import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const uuid = { type: 'string', format: 'uuid' };
 const timestamp = { type: 'string', format: 'date-time' };
-const scope = {
+const moduleScope: JsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: { moduleKey: { type: 'string', pattern: '^[a-z][a-z0-9._-]{1,95}$' } },
+};
+const objectScope: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['objectId'],
+  properties: {
+    objectId: uuid,
+    purpose: { type: 'string', pattern: '^[a-z][a-z0-9._:-]{0,127}$' },
+    maxClassification: {
+      type: 'string',
+      enum: ['public', 'internal', 'confidential', 'restricted'],
+    },
+    validFrom: timestamp,
+    validUntil: timestamp,
+  },
+};
+const installationScope: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['installationId'],
+  properties: { installationId: uuid },
 };
 const properties = {
   tenantId: uuid,
@@ -18,6 +39,17 @@ const properties = {
   updatedAt: timestamp,
   revokedAt: { oneOf: [timestamp, { type: 'null' }] },
 };
+const variants = [
+  { capability: properties.capability, scope: moduleScope },
+  {
+    capability: { type: 'string', enum: ['object.read', 'object.events.read'] },
+    scope: objectScope,
+  },
+  {
+    capability: { type: 'string', enum: ['agent.settings.read', 'agent.settings.write'] },
+    scope: installationScope,
+  },
+] satisfies Array<{ capability: JsonSchema; scope: JsonSchema }>;
 
 export const CAPABILITY_GRANT_SCHEMAS: ContractSchemaRegistry = {
   GrantCapabilityRequest: {
@@ -27,15 +59,17 @@ export const CAPABILITY_GRANT_SCHEMAS: ContractSchemaRegistry = {
       principalId: uuid,
       installationId: uuid,
       capability: properties.capability,
-      scope,
+      scope: { oneOf: [moduleScope, objectScope, installationScope] },
     },
     required: ['capability', 'scope'],
-    oneOf: ['principalId', 'installationId'].map((target) => ({
-      type: 'object',
-      additionalProperties: false,
-      properties: { [target]: uuid, capability: properties.capability, scope },
-      required: [target, 'capability', 'scope'],
-    })),
+    oneOf: ['principalId', 'installationId'].flatMap((target) =>
+      variants.map((variant) => ({
+        type: 'object',
+        additionalProperties: false,
+        properties: { [target]: uuid, ...variant },
+        required: [target, 'capability', 'scope'],
+      })),
+    ),
   },
   RevokeCapabilityRequest: {
     type: 'object',

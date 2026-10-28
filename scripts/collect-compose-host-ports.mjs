@@ -74,6 +74,9 @@ export async function collectIsolatedComposeHostPorts(root) {
   for (const absolute of files) {
     const file = toPosix(relative(root, absolute));
     if (file.endsWith('compose-host-ports.static.test.ts')) continue;
+    // pg-boss proofs copy compose.yaml and choose an ephemeral port in .env.
+    // Their ignored generated copies do not declare another committed port.
+    if (/^infra\/compose\/\.compose\.p0-[a-f0-9]{10}\.yaml$/.test(file)) continue;
     const text = await readFile(absolute, 'utf8');
     const ports = file.startsWith('infra/compose/')
       ? extractComposePublishPorts(text)

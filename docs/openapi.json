@@ -27277,14 +27277,65 @@
             "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
           },
           "scope": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "moduleKey": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9._-]{1,95}$"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "moduleKey": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._-]{1,95}$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "objectId"
+                ],
+                "properties": {
+                  "objectId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._:-]{0,127}$"
+                  },
+                  "maxClassification": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "internal",
+                      "confidential",
+                      "restricted"
+                    ]
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "validUntil": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "installationId"
+                ],
+                "properties": {
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
               }
-            }
+            ]
           }
         },
         "required": [
@@ -27326,6 +27377,97 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "principalId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "object.read",
+                  "object.events.read"
+                ]
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "objectId"
+                ],
+                "properties": {
+                  "objectId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._:-]{0,127}$"
+                  },
+                  "maxClassification": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "internal",
+                      "confidential",
+                      "restricted"
+                    ]
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "validUntil": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "required": [
+              "principalId",
+              "capability",
+              "scope"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "principalId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "agent.settings.read",
+                  "agent.settings.write"
+                ]
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "installationId"
+                ],
+                "properties": {
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            },
+            "required": [
+              "principalId",
+              "capability",
+              "scope"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
               "installationId": {
                 "type": "string",
                 "format": "uuid"
@@ -27342,6 +27484,97 @@
                   "moduleKey": {
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9._-]{1,95}$"
+                  }
+                }
+              }
+            },
+            "required": [
+              "installationId",
+              "capability",
+              "scope"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "installationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "object.read",
+                  "object.events.read"
+                ]
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "objectId"
+                ],
+                "properties": {
+                  "objectId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._:-]{0,127}$"
+                  },
+                  "maxClassification": {
+                    "type": "string",
+                    "enum": [
+                      "public",
+                      "internal",
+                      "confidential",
+                      "restricted"
+                    ]
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "validUntil": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            },
+            "required": [
+              "installationId",
+              "capability",
+              "scope"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "installationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "agent.settings.read",
+                  "agent.settings.write"
+                ]
+              },
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "installationId"
+                ],
+                "properties": {
+                  "installationId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }

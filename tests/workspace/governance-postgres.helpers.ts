@@ -7,6 +7,7 @@ import {
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
 import { seedWorkerSettlementArtifacts } from './artifact-finalize-required.helpers.ts';
+import { isOwnedColdGovernance } from './query-wait-stack.helpers.ts';
 import {
   acquireCoreMigrationLock,
   applyPending,
@@ -18,6 +19,11 @@ import {
 } from '../../packages/db-core/src/migration/index.ts';
 
 export type GovernanceStack = ActionArtifactStack;
+interface ColdGovernanceIsolation {
+  project: string;
+  port: number;
+}
+const ownedColdStacks = new WeakMap<GovernanceStack, ColdGovernanceIsolation>();
 
 /** Every suite owns a fresh database, optionally copied from the migrated pilot.
  * Cold siblings retain their isolated container/volume. stop drops only this DB.
@@ -27,6 +33,7 @@ export async function startGovernanceStack(
   label: string,
   adminPort: number,
   historicalMigrationCeiling?: 167 | 199 | 200,
+  coldIsolation?: ColdGovernanceIsolation,
 ): Promise<GovernanceStack> {
   if (
     !/^[a-z0-9_]{1,32}$/.test(label) ||
@@ -36,6 +43,11 @@ export async function startGovernanceStack(
   )
     throw new Error('Governance fixture label/port is invalid');
   const baseline = inject('agentdbFixtureBaseline');
+  if (
+    coldIsolation &&
+    (!isOwnedColdGovernance(coldIsolation.project, coldIsolation.port) || baseline !== undefined)
+  )
+    throw new Error('Owned cold governance isolation requires its own project and port');
   if (baseline !== undefined && historicalMigrationCeiling !== undefined)
     throw new Error('Historical governance fixtures require the cold test configuration');
   const isolatedDatabase =
@@ -45,17 +57,18 @@ export async function startGovernanceStack(
   let stack: GovernanceStack | undefined;
   try {
     stack = await startActionArtifactStack({
-      project: 'invoice-governance-tests',
-      port: 55539,
+      project: coldIsolation?.project ?? 'invoice-governance-tests',
+      port: coldIsolation?.port ?? 55539,
       adminPort,
       ...(isolatedDatabase === undefined ? {} : { isolatedDatabase }),
       ...(historicalMigrationCeiling === undefined ? {} : { historicalMigrationCeiling }),
     });
+    if (coldIsolation) ownedColdStacks.set(stack, { ...coldIsolation });
     await seedWorkerSettlementArtifacts(stack.ownerQuery, stack.ids['tenantA']!);
     return stack;
   } catch (error) {
     if (stack) await stack.stop().catch(() => undefined);
-    else if (isolatedDatabase !== undefined) {
+    else if (isolatedDatabase !== undefined && coldIsolation === undefined) {
       // Cold failures own only this freshly generated database, never the pilot.
       await composeQuery(`DROP DATABASE IF EXISTS "${isolatedDatabase}" WITH (FORCE)`, {
         paths: composePaths(fileURLToPath(new URL('../..', import.meta.url))),
@@ -72,9 +85,13 @@ export async function migrateGovernanceFixture(
   historicalCeiling?: 199 | 200,
 ): Promise<void> {
   const { database, host, port } = stack.apiConnection;
+  const isolation = ownedColdStacks.get(stack);
   if (
     host !== '127.0.0.1' ||
-    port !== 55539 ||
+    (port !== 55539 &&
+      (!isolation ||
+        port !== isolation.port ||
+        !isOwnedColdGovernance(isolation.project, isolation.port))) ||
     typeof database !== 'string' ||
     !/^invoice_governance_[a-z0-9_]+$/.test(database)
   )
