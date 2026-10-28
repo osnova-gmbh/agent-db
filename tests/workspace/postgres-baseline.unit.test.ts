@@ -4,6 +4,7 @@ import { POSTGRES_FIXTURE_PROOFS, REUSABLE_POSTGRES_FILES } from '../postgres-fi
 import { fixtureWorkers } from '../postgres-fixture-workers.ts';
 import { matchesMinioRecipe } from '../../scripts/minio-image.mjs';
 import { fixtureConnection } from './postgres-baseline.env.ts';
+import { isOwnedColdGovernance } from './query-wait-stack.helpers.ts';
 import {
   databaseBootstrapStatements,
   validateBaseline,
@@ -17,6 +18,20 @@ const baseline: PostgresBaseline = {
   adminPassword: 'a'.repeat(32),
   rolePassword: 'b'.repeat(32),
 };
+
+it('binds cold governance isolation to a generated project and non-shared port', () => {
+  const project = `invoice-governance-owned-${'a'.repeat(32)}`;
+  expect(isOwnedColdGovernance(project, 55784)).toBe(true);
+  for (const [name, port] of [
+    ['invoice-governance-tests', 55784],
+    [project, 55539],
+    [project, 55591],
+    [project, 5432.5],
+    [project, 65536],
+    ['invoice-governance-owned-live', 55784],
+  ] as const)
+    expect(isOwnedColdGovernance(name, port)).toBe(false);
+});
 
 it.each([
   { project: 'user-production' },
@@ -73,8 +88,9 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(63);
   expect(reused.size).toBe(64);
-  expect(files).toHaveLength(114);
-  expect(cold).toHaveLength(50);
+  expect(files).toHaveLength(115);
+  expect(cold).toHaveLength(51);
+  expect(cold).toContain('tests/workspace/effect-capability-grants.postgres.test.ts');
   expect(cold).toContain('tests/workspace/capability-administration.postgres.test.ts');
   expect(cold).toContain('tests/workspace/cohort-lifecycle-api.postgres.test.ts');
   expect(cold).toContain('tests/workspace/runtime-policy.postgres.test.ts');

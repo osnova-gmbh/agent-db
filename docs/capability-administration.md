@@ -1,5 +1,35 @@
 # Canonical capability administration
 
+## Effect-specific issuance completion
+
+The local completion candidate adds **code and generated API contracts** for
+existing object and installation-settings effects. It adds no skill prompts in
+AgentDb. Apply append-only migration `000215__effect_capability_issuance.sql`
+after canonical 214 through the owning migrator; published migrations remain
+immutable. Source publication and deployment are separate receipts.
+
+Issuance accepts `agent.settings.read` / `agent.settings.write` with exactly
+`{installationId}`, and `object.read` / `object.events.read` with `objectId` and
+optional `purpose`, `maxClassification`, `validFrom`, `validUntil`. Objects must
+be tenant-owned artifacts, context items or context manifests with their typed
+resource present. Case/task participation and run/execution access retain their
+separate contracts. Timestamp inputs normalize to UTC milliseconds; invalid,
+unknown or mixed shapes fail closed. Capability and shape are checked together
+in the API and database.
+
+The request's top-level `installationId` selects the grantee principal; the
+scope's `installationId` identifies the settings resource. They may differ.
+Migration 215 states: "Preserve core/module validation and the published
+invocation claim contract." Object/settings grants remain excluded from claim
+`effectiveCapabilities`. Grant, audit, outbox and idempotency changes retain the
+existing atomic transaction and versioned revocation behavior.
+
+Worker wire schema `000211__universal_policy_release`, SDK surface `1/0.1.11`
+and Python client 0.2.13 remain selected. The new physical migration and generated
+OpenAPI digest are recorded independently in `docs/release-manifest.json` and
+the migrated database. This section describes the candidate; it is not evidence
+of a real-provider deployment.
+
 This is an **AgentDb code and API contract change**. It adds no AI prompts and
 does not create a second permission store. CLI 0.1.2 calls these endpoints:
 
@@ -9,8 +39,8 @@ does not create a second permission store. CLI 0.1.2 calls these endpoints:
 | POST   | `/v1/admin/tenants/{tenantId}/capability-grants`                     | Persisted grant; `Idempotency-Key` required                 |
 | POST   | `/v1/admin/tenants/{tenantId}/capability-grants/{grantId}/revoke`    | Persisted revoked grant; key and `expectedVersion` required |
 
-Deploy migration `000214__capability_administration.sql` with the owning
-AgentDb migrator, rebuild the API and deploy its regenerated contract cohort.
+Deploy canonical migrations 214 and 215 with the owning AgentDb migrator,
+rebuild the API and deploy its regenerated contract cohort.
 The CLI fails against a server that has not installed this API; it does not
 substitute local grants. Production bearer authentication uses the existing
 AgentDb authentication composition and a current platform administrator.
@@ -18,11 +48,12 @@ AgentDb authentication composition and a current platform administrator.
 ## Stored authority and boundaries
 
 The create body contains `capability`, `scope`, and exactly one of `principalId`
-or `installationId`. New scopes are `{}` for a core capability or exactly
-`{"moduleKey":"approved.module"}`. Other effect-specific scopes are still
-created by their owning service contracts; this migration preserves them and
-supports their listing and revocation. Read response schemas retain object
-scope data rather than converting an existing scope into a core grant.
+or `installationId`. Core scope `{}` and exact module scope
+`{"moduleKey":"approved.module"}` retain their existing validation. Migration
+215 additionally issues the bounded object and settings shapes described above.
+Other historical scope objects remain listable and revocable; arbitrary JSON
+issuance is rejected. Read response schemas retain object scope data rather
+than converting an existing scope into a core grant.
 
 An installation target resolves its current active `agent_principal_id`; the
 returned `principalId` identifies the actual stored authority. If multiple

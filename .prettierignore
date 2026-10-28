@@ -8,6 +8,8 @@ coverage
 .factory-logs
 .factory-tmp
 .tmp-factory
+# Local test and operator receipts are preserved outside release source.
+/.tmp/
 docs/openapi.json
 docs/normative
 docs/sprints/*/state.json

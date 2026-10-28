@@ -278,6 +278,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000212__policy_authority_deadlines_and_retry_wakes',
         '000213__managed_policy_review_continuation',
         '000214__capability_administration',
+        '000215__effect_capability_issuance',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

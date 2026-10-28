@@ -445,6 +445,7 @@ describe('bootstrap and queue install contracts', () => {
       '000212__policy_authority_deadlines_and_retry_wakes',
       '000213__managed_policy_review_continuation',
       '000214__capability_administration',
+      '000215__effect_capability_issuance',
     ]);
   });
 

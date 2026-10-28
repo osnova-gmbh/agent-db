@@ -84,11 +84,16 @@ describe('gate manifest runner', () => {
 
 describe('gate mutations fail closed', () => {
   it('format:check fails on prettier drift', { timeout: 90_000 }, async () => {
+    const productGate = loadGateManifest().gates.find((item) => item.id === 'format:check');
+    // Exercise the product command on the mutated input, without scanning
+    // unrelated retained evidence or repeating full release verification.
+    const gate = { ...productGate, args: ['--check', 'package.json'] };
+    expect((await runGate(gate)).status).toBe('passed');
     const restore = await mutate('package.json', (text) => text.replace('  "name"', '"name"'));
     try {
-      const gate = loadGateManifest().gates.find((item) => item.id === 'format:check');
       const entry = await runGate(gate);
       expect(entry.status).toBe('failed');
+      expect(entry.evidence.stderrTail).toContain('package.json');
     } finally {
       await restore();
     }
@@ -137,16 +142,22 @@ describe('gate mutations fail closed', () => {
   });
 
   it('test fails when a workspace test assertion is inverted', { timeout: 120_000 }, async () => {
-    const restore = await mutate('tests/workspace/ci-suite-wiring.meta.test.ts', (text) =>
-      text.replace(
+    const productGate = loadGateManifest().gates.find((item) => item.id === 'test');
+    const target = 'tests/workspace/ci-suite-wiring.meta.test.ts';
+    const gate = { ...productGate, args: [...productGate.args, target] };
+    expect((await runGate(gate)).status).toBe('passed');
+    const restore = await mutate(target, (text) => {
+      const changed = text.replace(
         'expect(EXACT_ROLE_NAMES).toHaveLength(10)',
         'expect(EXACT_ROLE_NAMES).toHaveLength(0)',
-      ),
-    );
+      );
+      expect(changed).not.toBe(text);
+      return changed;
+    });
     try {
-      const gate = loadGateManifest().gates.find((item) => item.id === 'test');
       const entry = await runGate(gate);
       expect(entry.status).toBe('failed');
+      expect(entry.evidence.stderrTail).toContain('expect(EXACT_ROLE_NAMES).toHaveLength(0)');
     } finally {
       await restore();
     }
