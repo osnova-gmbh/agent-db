@@ -2,6 +2,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadGateManifest, runGate, runGateVerification } from '../../scripts/verify-gates.mjs';
 
@@ -157,7 +158,9 @@ describe('gate mutations fail closed', () => {
     try {
       const entry = await runGate(gate);
       expect(entry.status).toBe('failed');
-      expect(entry.evidence.stderrTail).toContain('expect(EXACT_ROLE_NAMES).toHaveLength(0)');
+      expect(stripVTControlCharacters(entry.evidence.stderrTail)).toContain(
+        'expect(EXACT_ROLE_NAMES).toHaveLength(0)',
+      );
     } finally {
       await restore();
     }
