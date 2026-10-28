@@ -1,4 +1,9 @@
-import { isCaseGraph, isModuleReadiness, isPaginated } from './operation-rules.mjs';
+import {
+  isCaseGraph,
+  isCapabilityGrantPage,
+  isModuleReadiness,
+  isPaginated,
+} from './operation-rules.mjs';
 import { buildTypeAliases } from './schema-to-typescript.mjs';
 
 function pathTemplate(template) {
@@ -35,7 +40,9 @@ function buildMethod(operation) {
     args.push(
       isCaseGraph(operation)
         ? 'query?: { limit?: number; after?: string; edgeLimit?: number; edgeAfter?: string; purpose?: string }'
-        : 'query?: { limit?: number; after?: string; purpose?: string }',
+        : isCapabilityGrantPage(operation)
+          ? 'query?: { limit?: number; after?: string }'
+          : 'query?: { limit?: number; after?: string; purpose?: string }',
     );
   }
   if (isModuleReadiness(operation)) {
@@ -50,7 +57,7 @@ function buildMethod(operation) {
     if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
     if (query?.after) queryParams.set('after', query.after);
 ${isCaseGraph(operation) ? "    if (query?.edgeLimit !== undefined) queryParams.set('edgeLimit', String(query.edgeLimit));\n    if (query?.edgeAfter) queryParams.set('edgeAfter', query.edgeAfter);" : ''}
-    if (query?.purpose) queryParams.set('purpose', query.purpose);
+${isCapabilityGrantPage(operation) ? '' : "    if (query?.purpose) queryParams.set('purpose', query.purpose);"}
     const suffix = queryParams.toString();
     return this.request('${operation.method}', suffix ? \`\${resolvedPath}?\${suffix}\` : resolvedPath, ${bodyArg}, '${operation.auth}'${operation.auth !== 'public' ? ', options' : ''});
   }`;

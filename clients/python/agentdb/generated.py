@@ -282,6 +282,25 @@ class CancelRunRequest:
     expectedVersion: int
 
 
+@dataclass(frozen=True)
+class CapabilityGrantPage:
+    items: list[CapabilityGrantResource]
+    nextCursor: str | None
+
+
+@dataclass(frozen=True)
+class CapabilityGrantResource:
+    tenantId: str
+    grantId: str
+    principalId: str
+    capability: str
+    scope: dict[str, Any]
+    version: int
+    createdAt: str
+    updatedAt: str
+    revokedAt: str | None
+
+
 CaseBoundedStateValue = Any
 
 @dataclass(frozen=True)
@@ -1641,6 +1660,11 @@ class ResumedTaskResource:
 
 
 @dataclass(frozen=True)
+class RevokeCapabilityRequest:
+    expectedVersion: int
+
+
+@dataclass(frozen=True)
 class RunGrantResource:
     grantId: str
     principalId: str | None = None
@@ -1943,6 +1967,8 @@ ActionGovernanceSnapshotResource = GovernanceSnapshotResource | dict[str, Any]
 
 ClaimWorkParents = dict[str, Any]
 
+GrantCapabilityRequest = dict[str, Any]
+
 RecordResolutionCandidateRequest = dict[str, Any]
 
 ResolveCaseIntakeRequest = dict[str, Any]
@@ -1976,6 +2002,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'BindPolicyRequest': BindPolicyRequest,
     'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
     'CancelRunRequest': CancelRunRequest,
+    'CapabilityGrantPage': CapabilityGrantPage,
+    'CapabilityGrantResource': CapabilityGrantResource,
     'CaseGraphPage': CaseGraphPage,
     'CaseIntakeResource': CaseIntakeResource,
     'CaseResource': CaseResource,
@@ -2126,6 +2154,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
     'ResumedTaskResource': ResumedTaskResource,
+    'RevokeCapabilityRequest': RevokeCapabilityRequest,
     'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
@@ -2341,6 +2370,22 @@ class AgentDbClient:
 
     def getProcessingBatch(self, body: ProcessingBatchRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> ProcessingBatchResponse:
         return _decode(self._request('POST', self._path("/v1/tenants/{tenantId}/processing-items/queries/batch", tenantId=tenantId), body, 'client', options), 'ProcessingBatchResponse')
+
+    def listCapabilityGrants(self, tenantId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> CapabilityGrantPage:
+        params: dict[str, str] = {}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+
+
+        return _decode(self._request('GET', self._path("/v1/admin/tenants/{tenantId}/capability-grants", tenantId=tenantId), None, 'platformAdmin', options, params=params), 'CapabilityGrantPage')
+
+    def grantCapability(self, body: GrantCapabilityRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> CapabilityGrantResource:
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/capability-grants", tenantId=tenantId), body, 'platformAdmin', options), 'CapabilityGrantResource')
+
+    def revokeCapability(self, body: RevokeCapabilityRequest, tenantId: str, grantId: str, options: AgentDbRequestOptions | None = None) -> CapabilityGrantResource:
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/capability-grants/{grantId}/revoke", tenantId=tenantId, grantId=grantId), body, 'platformAdmin', options), 'CapabilityGrantResource')
 
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')

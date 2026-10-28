@@ -1,5 +1,9 @@
 const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client']);
-const PAGINATED_RESPONSES = new Set(['CaseGraphPage', 'EventPage']);
+const PAGINATED_RESPONSES = new Set(['CaseGraphPage', 'EventPage', 'CapabilityGrantPage']);
+
+export function isCapabilityGrantPage(operation) {
+  return operation.response === 'CapabilityGrantPage';
+}
 
 export function extractPathParams(path) {
   const params = [];
@@ -95,25 +99,35 @@ export function operationParameters(operation) {
         name: 'limit',
         in: 'query',
         required: false,
-        schema: { type: 'integer', minimum: 1, maximum: 4096 },
+        schema: {
+          type: 'integer',
+          minimum: 1,
+          maximum: isCapabilityGrantPage(operation) ? 100 : 4096,
+        },
       },
       {
         name: 'after',
         in: 'query',
         required: false,
-        schema: { type: 'string', minLength: 1, maxLength: 512 },
+        schema: isCapabilityGrantPage(operation)
+          ? { type: 'string', format: 'uuid' }
+          : { type: 'string', minLength: 1, maxLength: 512 },
       },
-      {
-        name: 'purpose',
-        in: 'query',
-        required: false,
-        schema: {
-          type: 'string',
-          pattern: '^[a-z][a-z0-9._:-]{0,127}$',
-          minLength: 1,
-          maxLength: 128,
-        },
-      },
+      ...(!isCapabilityGrantPage(operation)
+        ? [
+            {
+              name: 'purpose',
+              in: 'query',
+              required: false,
+              schema: {
+                type: 'string',
+                pattern: '^[a-z][a-z0-9._:-]{0,127}$',
+                minLength: 1,
+                maxLength: 128,
+              },
+            },
+          ]
+        : []),
     );
   }
   if (isCaseGraph(operation)) {

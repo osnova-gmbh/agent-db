@@ -1,3 +1,4 @@
+import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capability-grants.js';
 import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
 import { createHash } from 'node:crypto';
@@ -100,6 +101,13 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
       const input = asRecord(command.input);
       const idempotencyKey = text(input, 'idempotencyKey');
       const hash = requestHash({ name: command.name, input });
+      const capabilityGrant = await dispatchCapabilityGrantCommand(
+        client,
+        command.name,
+        input,
+        hash,
+      );
+      if (capabilityGrant !== undefined) return capabilityGrant;
       switch (command.name) {
         case 'admin.tenants.create':
           return createTenant(client, {
@@ -221,6 +229,7 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
     capability: 'api-core-query',
     async execute(query) {
       const input = asRecord(query.input);
+      if (query.name === 'admin.capability-grants.list') return listCapabilityGrants(client, input);
       const module = dispatchModuleQuery(client, query.name, input);
       if (module !== undefined) return module;
       if (query.name === 'objects.get') {

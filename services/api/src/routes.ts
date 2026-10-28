@@ -1,3 +1,4 @@
+import { dispatchCapabilityGrantsHttp } from './routes-capability-grants.js';
 import {
   parseAcceptQueryRequest,
   parseActivateTenantRequest,
@@ -79,6 +80,16 @@ export async function dispatchHttp(
     status: 200,
     body: await scope.queries.execute({ name, input }),
   });
+
+  const capabilityGrants = await dispatchCapabilityGrantsHttp(
+    method,
+    path,
+    body,
+    scope,
+    idempotencyKey,
+    listQuery,
+  );
+  if (capabilityGrants) return capabilityGrants;
 
   if (method === 'POST' && path === '/v1/admin/tenants') {
     return command('admin.tenants.create', parseCreateTenantRequest(body), 201);

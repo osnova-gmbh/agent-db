@@ -479,6 +479,7 @@ export function createAdminHttpServer(options: {
                 (path.endsWith('/events') ||
                   path.endsWith('/timeline') ||
                   path.endsWith('/graph') ||
+                  path.endsWith('/capability-grants') ||
                   path === '/v1/queue/items' ||
                   path === '/v1/queue/dead-letter')
               ? parseListQuery(url)
