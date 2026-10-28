@@ -24,6 +24,7 @@ import { rfc8785 } from '../../packages/contracts/src/events.ts';
 import { proveSharedInvoiceIdentity } from './invoice-sharing.helpers.ts';
 import { proveCrossTenantInvoiceFence } from './invoice-tenant-fence.helpers.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 import {
   historicalFinancialSnapshot,
   populateHistoricalInvoiceHistory,
@@ -54,14 +55,13 @@ const refs = [
 
 describe('immutable schema199 invoice package installation and retained upgrade', () => {
   beforeAll(async () => {
-    stack = await startGovernanceStack('invoice_package', 18872, 199);
-    const database = await stack.ownerQuery('SELECT current_database() AS name');
+    stack = await startGovernanceStack('invoice_package', 18872, 199, {
+      project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
+      port: await freeResourcePort(),
+    });
     config = {
-      host: '127.0.0.1',
-      port: 55539,
-      database: String(database.rows[0]?.['name']),
+      ...stack.apiConnection,
       user: 'agentdb_migrator',
-      password: 'CANARY_invoice-governance-tests_do_not_print',
     };
     schemaName = `tenant_t_${stack.ids['tenantA']!.replaceAll('-', '')}`;
     const manifest = parseModuleManifest(
@@ -1000,7 +1000,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
       await rm(crossTenantBundle, { recursive: true, force: true });
     }
   });
-  it('retains installed invoice data after physical schema214 and rejects a fresh incompatible historical install', async () => {
+  it('retains installed invoice data after physical schema215 and rejects a fresh incompatible historical install', async () => {
     const before = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(before.status, JSON.stringify(before.body)).toBe(200);
     const pins = await stack.ownerQuery(
@@ -1012,7 +1012,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(214);
+    ).toBe(215);
     const after = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(after).toEqual(before);
     expect(
@@ -1094,14 +1094,13 @@ describe('historical invoice package adoption', () => {
   }, 120000);
 
   it('adopts real schema167 booked history without changing documents, proof, settings revisions or events', async () => {
-    historical = await startGovernanceStack('invoice_adoption', 18874, 167);
-    const historicalDatabase = await historical.ownerQuery('SELECT current_database() AS name');
+    historical = await startGovernanceStack('invoice_adoption', 18874, 167, {
+      project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
+      port: await freeResourcePort(),
+    });
     const historicalConfig: pg.ClientConfig = {
-      host: '127.0.0.1',
-      port: 55539,
-      database: String(historicalDatabase.rows[0]?.['name']),
+      ...historical.apiConnection,
       user: 'agentdb_migrator',
-      password: 'CANARY_invoice-governance-tests_do_not_print',
     };
     const tenant = historical.ids['tenantA']!;
     const historicalSchema = `tenant_t_${tenant.replaceAll('-', '')}`;
