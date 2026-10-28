@@ -118,3 +118,15 @@ The regenerated OpenAPI digest is
 `2ab979c289805927f5a8f319f9ea5688bdd67f5adc71d41ec7786543bf9cd738`.
 The canonical Python 0.2.13 tree and its original producer receipt are preserved;
 the additive administrative API is consumed directly by Cogit CLI.
+
+The final PostgreSQL rerun also checks the database's OpenAPI component value
+against the regenerated release manifest, preventing a predecessor receipt from
+overwriting the new API digest. All eight PostgreSQL cases passed after this
+receipt correction.
+
+Cogit CLI 0.1.2 exercised the reconciled API with a fresh attached module:
+grant `1a22fc2a-3dfd-4d01-adc6-d60c0436245c` was created once, replayed unchanged,
+revoked to version 2 and replayed unchanged. Final readback held exactly that
+single revoked historical row. The isolated host fixture stopped successfully
+and removed its own database/container resources after CLI and installed-client
+checks. No existing service was reconfigured.

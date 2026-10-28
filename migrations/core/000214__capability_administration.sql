@@ -188,5 +188,3 @@ GRANT EXECUTE ON FUNCTION core.list_capability_grants(uuid,integer,uuid) TO agen
 UPDATE core.component_versions
  SET version='2ab979c289805927f5a8f319f9ea5688bdd67f5adc71d41ec7786543bf9cd738',
  recorded_at=clock_timestamp() WHERE component='openapi';
-UPDATE core.component_versions SET version='7b5b4cc1f3df73a737ad2834547e52e024c7aa4e918f752e4b08d2bdfc19f128',recorded_at=clock_timestamp()
- WHERE component='openapi';

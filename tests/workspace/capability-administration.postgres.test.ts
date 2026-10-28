@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { httpJson, platformHeaders } from './publication-stack.helpers.ts';
 import {
@@ -42,6 +43,10 @@ describe('canonical capability administration', () => {
       'SELECT identity FROM core.schema_migrations ORDER BY sequence DESC LIMIT 1',
     );
     expect(physical.rows[0].identity).toBe('000214__capability_administration');
+    const openapi = await f.observer.query(
+      "SELECT version FROM core.component_versions WHERE component='openapi'",
+    );
+    expect(openapi.rows[0].version).toBe(RELEASE_MANIFEST.components.openapi);
   });
 
   it('persists one grant and replays without duplicate audit/outbox; rejects conflicts', async () => {
