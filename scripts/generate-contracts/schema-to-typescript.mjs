@@ -1,4 +1,4 @@
-import { isCaseGraph, isPaginated } from './operation-rules.mjs';
+import { isCaseGraph, isCapabilityGrantPage, isPaginated } from './operation-rules.mjs';
 
 const PRIMITIVE = {
   string: 'string',
@@ -76,7 +76,9 @@ export function methodSignature(operation) {
     args.push(
       isCaseGraph(operation)
         ? 'query?: { limit?: number; after?: string; edgeLimit?: number; edgeAfter?: string; purpose?: string }'
-        : 'query?: { limit?: number; after?: string; purpose?: string }',
+        : isCapabilityGrantPage(operation)
+          ? 'query?: { limit?: number; after?: string }'
+          : 'query?: { limit?: number; after?: string; purpose?: string }',
     );
   }
   if (operation.auth !== 'public' && operation.auth !== 'providerCallback') {

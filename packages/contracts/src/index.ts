@@ -1,4 +1,9 @@
 export {
+  parseGrantCapabilityRequest,
+  parseRevokeCapabilityRequest,
+  type GrantCapabilityRequest,
+} from './capability-grants.js';
+export {
   MAX_WORKER_ARTIFACT_BYTES,
   MAX_INPUT_ATTACHMENTS,
   parseInputAttachments,

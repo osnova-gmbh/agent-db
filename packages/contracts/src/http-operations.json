@@ -91,6 +91,32 @@
   },
   {
     "method": "GET",
+    "path": "/v1/admin/tenants/{tenantId}/capability-grants",
+    "operationId": "listCapabilityGrants",
+    "response": "CapabilityGrantPage",
+    "status": 200,
+    "auth": "platformAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/tenants/{tenantId}/capability-grants",
+    "operationId": "grantCapability",
+    "request": "GrantCapabilityRequest",
+    "response": "CapabilityGrantResource",
+    "status": 201,
+    "auth": "platformAdmin"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/tenants/{tenantId}/capability-grants/{grantId}/revoke",
+    "operationId": "revokeCapability",
+    "request": "RevokeCapabilityRequest",
+    "response": "CapabilityGrantResource",
+    "status": 200,
+    "auth": "platformAdmin"
+  },
+  {
+    "method": "GET",
     "path": "/health",
     "operationId": "getHealth",
     "response": "HealthResponse",

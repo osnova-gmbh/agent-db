@@ -31,6 +31,8 @@ export type AttentionResource = { attentionId: string; caseId: string; reason: s
 export type BindPolicyRequest = { installationId: string; policyVersionId: string; expectedVersion: number; required: boolean; active: boolean };
 export type BindUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; policyVersionId: string; agentId: unknown; representedUserPrincipalId: unknown; expectedVersion: number; active: boolean };
 export type CancelRunRequest = { expectedVersion: number };
+export type CapabilityGrantPage = { items: ReadonlyArray<CapabilityGrantResource>; nextCursor: string | null };
+export type CapabilityGrantResource = { tenantId: string; grantId: string; principalId: string; capability: string; scope: Record<string, unknown>; version: number; createdAt: string; updatedAt: string; revokedAt: string | null };
 export type CaseBoundedStateValue = unknown;
 export type CaseGraphPage = { caseId: string; case: CaseResource; redactionPolicyVersion: number; nodes: ReadonlyArray<{ nodeId: string; kind: 'participant' | 'object' | 'intake' | 'task' | 'run' | 'wait' | 'action' | 'artifact'; refId: string; summary: string; lifecycle?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; version?: number }>; edges: ReadonlyArray<{ edgeId: string; fromNodeId: string; toNodeId: string; kind: string }>; after?: string; edgeAfter?: string };
 export type CaseIntakeResource = { intakeId: string; inboxId?: string; source: string; externalEventId: string; artifactId: string; artifact: { sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted' }; sourceType: string; sourceMetadata: Record<string, unknown>; fingerprint?: string; lifecycle: 'accepted' | 'normalizing' | 'resolving' | 'attached' | 'created_case' | 'unresolved' | 'rejected' | 'reattached'; quarantineStatus: 'none' | 'quarantined' | 'released'; quarantinedAt?: string; quarantineReasonCode?: string; triageRunId?: string; triageWorkItemId?: string; triageDispatchId?: string; resolvedCaseId?: string; currentDecisionId?: string; version: number; receivedAt: string; updatedAt: string };
@@ -101,6 +103,7 @@ export type GovernanceCoverageRequest = { generation: number; enforcementPoint: 
 export type GovernanceCoverageResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; complete: boolean; allowed: boolean; missingBindingIds: ReadonlyArray<string>; deniedBindingIds: ReadonlyArray<string>; unknownBindingIds: ReadonlyArray<string>; policies: ReadonlyArray<{ bindingId: string; policyVersionId: string; required: boolean; outcome: string; reasonCode?: unknown; evaluationId?: unknown }> };
 export type GovernanceEvaluationResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; evaluations: ReadonlyArray<{ evaluationId: string; bindingId: string; policyVersionId: string; evaluatorKey: string; evaluatorVersion: number; outcome: 'allowed' | 'denied' | 'not_applicable'; reasonCode: string }> };
 export type GovernanceSnapshotResource = { snapshotId: string; settings: AgentSettingsResource; policies: ReadonlyArray<{ bindingId: string; bindingVersion: number; policyKey: string; policyVersionId: string; enforcementPoint: string; evaluatorKey: string; evaluatorVersion: number; parameters: Record<string, unknown>; required: boolean }>; contentSha256: string; createdAt?: string; governed?: boolean };
+export type GrantCapabilityRequest = { principalId: string; capability: string; scope: { moduleKey?: string } } | { installationId: string; capability: string; scope: { moduleKey?: string } };
 export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
 export type HealthResponse = { status: 'alive'; service: 'api' | 'coordinator' };
 export type HumanDecisionResource = { requestId: string; workItemId: string; attemptId: string; generation: number; runId?: string; caseId?: string; taskId?: string; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string; agentVersionId: string; agentManifestSha256?: string; packagePins?: ReadonlyArray<{ moduleKey: string; version: string; artifactSha256: string }>; packagePinsSha256: string; waitId: string; attentionId: string; state: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'continued'; successorWorkItemId?: string; successorDispatchId?: string; decision?: 'approve' | 'reject' };
@@ -189,6 +192,7 @@ export type ResolveCaseIntakeRequest = { expectedVersion: number; candidateId: s
 export type ResolveCaseIntakeResult = { intake: CaseIntakeResource; case?: CaseResource; decisionId: string; resolutionEventId: string; startTemplateKey?: string; startTemplateVersion?: number; startedWork: ReadonlyArray<CaseStartedWorkResource> };
 export type ResolvePrincipalRequest = { issuer: string; subject: string; kind: 'user' | 'agent' | 'service'; displayName: string };
 export type ResumedTaskResource = { taskId: string; caseId: string; runId?: string; workItemId: string; dispatchId: string; checkpointId: string; priorExecutionId: string; parentShape: 'task' | 'run_plus_task'; rootWorkItemId: string; supersedesWorkItemId: string; manifestId?: string; snapshotId?: string; contextSha256?: string };
+export type RevokeCapabilityRequest = { expectedVersion: number };
 export type RunGrantResource = { grantId: string; principalId?: string; permissions?: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'>; revoked?: boolean };
 export type RunResource = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; version: number; installationId?: string; versionId?: string };
 export type RunResult = { runId: string; lifecycle: 'accepted' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'; resultArtifactId: string; sha256: string };
@@ -438,6 +442,25 @@ export class AgentDbClient {
 
   async getProcessingBatch(input: ProcessingBatchRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<ProcessingBatchResponse> {
     return this.request('POST', `/v1/tenants/${encodeURIComponent(path.tenantId)}/processing-items/queries/batch`, input, 'client', options);
+  }
+
+  async listCapabilityGrants(path: { tenantId: string }, query?: { limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<CapabilityGrantPage> {
+    const resolvedPath = `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/capability-grants`;
+    const queryParams = new URLSearchParams();
+    if (query?.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query?.after) queryParams.set('after', query.after);
+
+
+    const suffix = queryParams.toString();
+    return this.request('GET', suffix ? `${resolvedPath}?${suffix}` : resolvedPath, undefined, 'platformAdmin', options);
+  }
+
+  async grantCapability(input: GrantCapabilityRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<CapabilityGrantResource> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/capability-grants`, input, 'platformAdmin', options);
+  }
+
+  async revokeCapability(input: RevokeCapabilityRequest, path: { tenantId: string; grantId: string }, options?: AgentDbRequestOptions): Promise<CapabilityGrantResource> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/capability-grants/${encodeURIComponent(path.grantId)}/revoke`, input, 'platformAdmin', options);
   }
 
   async getHealth(): Promise<HealthResponse> {

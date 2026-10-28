@@ -119,6 +119,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000211__universal_policy_release',
       '000212__policy_authority_deadlines_and_retry_wakes',
       '000213__managed_policy_review_continuation',
+      '000214__capability_administration',
     ]);
     expect(
       (

@@ -1,4 +1,9 @@
-import { isCaseGraph, isModuleReadiness, isPaginated } from './operation-rules.mjs';
+import {
+  isCaseGraph,
+  isCapabilityGrantPage,
+  isModuleReadiness,
+  isPaginated,
+} from './operation-rules.mjs';
 
 function pyLiteral(value) {
   if (typeof value === 'boolean') return value ? 'True' : 'False';
@@ -35,6 +40,8 @@ function schemaToPyType(schema, registry, stack = new Set()) {
       return 'float';
     case 'boolean':
       return 'bool';
+    case 'null':
+      return 'None';
     default:
       return 'Any';
   }
@@ -131,7 +138,7 @@ export function pythonMethodSignature(operation) {
     if (isCaseGraph(operation)) {
       args.push('edgeLimit: int | None = None', 'edgeAfter: str | None = None');
     }
-    args.push('purpose: str | None = None');
+    if (!isCapabilityGrantPage(operation)) args.push('purpose: str | None = None');
   }
   if (operation.auth !== 'public') args.push('options: AgentDbRequestOptions | None = None');
   return `    def ${operation.operationId}(${args.join(', ')}) -> ${operation.response}:`;
@@ -176,8 +183,7 @@ export function buildPythonMethod(operation) {
         if after is not None:
             params['after'] = after
 ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            params['edgeLimit'] = str(edgeLimit)\n        if edgeAfter is not None:\n            params['edgeAfter'] = edgeAfter" : ''}
-        if purpose is not None:
-            params['purpose'] = purpose
+${isCapabilityGrantPage(operation) ? '' : "        if purpose is not None:\n            params['purpose'] = purpose"}
         return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params=params), '${operation.response}')`
     : isModuleReadiness(operation)
       ? `        return _decode(self._request('${operation.method}', ${pathExpr}, ${bodyArg}, '${operation.auth}', ${optionsArg}, params={'installationId': installationId}), '${operation.response}')`
@@ -196,7 +202,9 @@ ${isCaseGraph(operation) ? "        if edgeLimit is not None:\n            param
     isPaginated(operation)
       ? isCaseGraph(operation)
         ? 'limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None'
-        : 'limit: int | None = None, after: str | None = None, purpose: str | None = None'
+        : isCapabilityGrantPage(operation)
+          ? 'limit: int | None = None, after: str | None = None'
+          : 'limit: int | None = None, after: str | None = None, purpose: str | None = None'
       : null,
     operation.auth !== 'public' ? 'options: AgentDbRequestOptions | None = None' : null,
   ]
