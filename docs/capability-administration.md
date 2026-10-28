@@ -71,7 +71,11 @@ the existing integration authenticator to the real seeded platform principal;
 test credentials are never presented as deployed production authentication.
 The host removes its own database/container/volume after the stop signal.
 
-This branch and API have not been published or deployed to existing services.
+The grant administration source was published through
+[AgentDb PR #316](https://github.com/osnova-gmbh/agent-db/pull/316) and merged into
+`main` as `65474199f903f29a938fa53c37cd125393177c02`. Deployment to an existing
+service remains a separate operator step: apply migration 214 and deploy the
+rebuilt API and its contract cohort.
 
 ## Publication reconciliation — 2026-10-28
 
