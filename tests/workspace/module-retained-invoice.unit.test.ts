@@ -84,8 +84,8 @@ const handoffMaintenance = {
 
 type Migration = { id: string; sha256: string; path: string };
 type Scenario = {
-  baseVersion: '1.0.0' | '1.1.0' | '1.3.0' | '1.4.0';
-  targetVersion: '1.1.0' | '1.3.0' | '1.4.0' | '1.4.1';
+  baseVersion: '1.0.0' | '1.1.0' | '1.3.0' | '1.4.0' | '1.5.4';
+  targetVersion: '1.1.0' | '1.3.0' | '1.4.0' | '1.4.1' | '1.5.5';
   digest: string;
   applied: Migration[];
   pending: Migration[];
@@ -166,6 +166,55 @@ function drained(query: ReturnType<typeof scenario>['query']): boolean {
 }
 
 describe('exact invoice retained-work installation exception', () => {
+  it('permits the exact schema-228 metadata update while preserving pinned work', async () => {
+    const { query, request, approval } = scenario({
+      baseVersion: '1.5.4',
+      targetVersion: '1.5.5',
+      digest: '89b946c81863bdf417c759a67c8cdcc2fa5e918d4bfd355433fa535943751eae',
+      pending: [],
+      head: 228,
+      maxSchema: 228,
+    });
+    await expect(planModule({}, request, [approval])).resolves.toMatchObject({
+      baseVersion: '1.5.4',
+      moduleVersion: '1.5.5',
+      pendingMigrations: [],
+      status: 'ready',
+    });
+    await expect(applyModule({}, request, [approval])).rejects.toThrow(
+      'reached installation attempt',
+    );
+    expect(drained(query)).toBe(false);
+  });
+
+  it.each(['digest', 'pending', 'maintenance', 'approval', 'binding'] as const)(
+    'keeps the drain guard for an unapproved schema-228 %s',
+    async (change) => {
+      const { query, request, approval } = scenario({
+        baseVersion: '1.5.4',
+        targetVersion: '1.5.5',
+        digest:
+          change === 'digest'
+            ? '0'.repeat(64)
+            : '89b946c81863bdf417c759a67c8cdcc2fa5e918d4bfd355433fa535943751eae',
+        pending: change === 'pending' ? pending([['000018__unreviewed', '0'.repeat(64)]]) : [],
+        head: 228,
+        maxSchema: 228,
+      });
+      const scoped = {
+        ...approval,
+        ...(change === 'approval' ? { retainPinnedWork: undefined } : {}),
+        ...(change === 'maintenance'
+          ? { maintenance: { migrationIds: [], replaceFunctions: [] } }
+          : {}),
+      };
+      const input =
+        change === 'binding' ? { ...request, installationId: TENANT, requirements: [] } : request;
+      await expect(planModule({}, input, [scoped])).rejects.toThrow();
+      if (change !== 'binding') expect(drained(query)).toBe(true);
+    },
+  );
+
   it('permits exact package-only 1.4.1 platform bound update with no migrations', async () => {
     const { query, request, approval } = scenario({
       baseVersion: '1.4.0',

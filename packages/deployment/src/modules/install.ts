@@ -300,14 +300,20 @@ function permitsRetainedInvoiceUpgrade(
     bundle.manifest.retention === 'preserve' &&
     plan.status === 'ready' &&
     ((approved.maintenance === undefined &&
-      bundle.manifest.version === '1.1.0' &&
+      bundle.manifest.version === '1.5.5' &&
       bundle.artifactSha256 ===
-        'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&
-      plan.baseVersion === '1.0.0' &&
-      plan.pendingMigrations.length === retainedInvoiceMigrations.size &&
-      plan.pendingMigrations.every(
-        (migration) => retainedInvoiceMigrations.get(migration.id) === migration.sha256,
-      )) ||
+        '89b946c81863bdf417c759a67c8cdcc2fa5e918d4bfd355433fa535943751eae' &&
+      plan.baseVersion === '1.5.4' &&
+      plan.pendingMigrations.length === 0) ||
+      (approved.maintenance === undefined &&
+        bundle.manifest.version === '1.1.0' &&
+        bundle.artifactSha256 ===
+          'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&
+        plan.baseVersion === '1.0.0' &&
+        plan.pendingMigrations.length === retainedInvoiceMigrations.size &&
+        plan.pendingMigrations.every(
+          (migration) => retainedInvoiceMigrations.get(migration.id) === migration.sha256,
+        )) ||
       (exact13Maintenance &&
         bundle.manifest.version === '1.3.0' &&
         bundle.artifactSha256 ===
