@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { queryRows, type SqlClient } from './sql.js';
+import { hasUnknownQueryOutcome } from './connection-recovery.js';
 
 export interface DirectoryPrincipal extends Record<string, unknown> {
   readonly principalId: string;
@@ -50,19 +51,27 @@ export function createPrincipalMembershipDirectory(
   return {
     lookupIdentity(issuer, subject) {
       return pool.connect().then(async (client) => {
+        let discard = false;
         try {
           return await lookupIdentity(client, issuer, subject);
+        } catch (error) {
+          discard = hasUnknownQueryOutcome(error);
+          throw error;
         } finally {
-          client.release();
+          client.release(discard);
         }
       });
     },
     listActiveMemberships(principalId) {
       return pool.connect().then(async (client) => {
+        let discard = false;
         try {
           return await listActiveMemberships(client, principalId);
+        } catch (error) {
+          discard = hasUnknownQueryOutcome(error);
+          throw error;
         } finally {
-          client.release();
+          client.release(discard);
         }
       });
     },
@@ -75,6 +84,7 @@ export async function lookupPrincipalMemberships(
   subject: string,
 ): Promise<{ identity?: DirectoryPrincipal; memberships: readonly DirectoryMembership[] }> {
   const client = await pool.connect();
+  let discard = false;
   try {
     const identity = await lookupIdentity(client, issuer, subject);
     if (!identity) {
@@ -82,7 +92,10 @@ export async function lookupPrincipalMemberships(
     }
     const memberships = await listActiveMemberships(client, identity.principalId);
     return { identity, memberships };
+  } catch (error) {
+    discard = hasUnknownQueryOutcome(error);
+    throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }

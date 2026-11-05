@@ -9,6 +9,7 @@ import { CommandError, postgresTransactionConflict } from './sql.js';
 import { queryOne } from './sql.js';
 import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
 import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
+import { rollbackForReuse } from './connection-recovery.js';
 
 export function createApiRequestUnitOfWork(
   pool: Pool,
@@ -21,6 +22,7 @@ export function createApiRequestUnitOfWork(
       work: (scope: ApiRequestScope) => Promise<T>,
     ): Promise<T> {
       const client: PoolClient = await pool.connect();
+      let discard = false;
       try {
         await client.query('BEGIN');
         if (identity.scope === 'tenant' && !identity.tenantId) {
@@ -84,14 +86,10 @@ export function createApiRequestUnitOfWork(
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        try {
-          await client.query('ROLLBACK');
-        } catch {
-          /* keep original error */
-        }
+        discard = !(await rollbackForReuse(client, error));
         throw postgresTransactionConflict(error) ?? error;
       } finally {
-        client.release();
+        client.release(discard);
       }
     },
   };

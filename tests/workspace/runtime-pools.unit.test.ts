@@ -76,9 +76,9 @@ describe('runtime dual pools', () => {
         user: 'agentdb_api',
         password: 'api-secret',
         options: '-c search_path=core,pg_catalog',
-        connectionTimeoutMillis: 5_000,
-        query_timeout: 2_000,
-        statement_timeout: 2_000,
+        connectionTimeoutMillis: 10_000,
+        query_timeout: 15_000,
+        statement_timeout: 10_000,
       },
       {
         host: '127.0.0.1',
@@ -87,9 +87,9 @@ describe('runtime dual pools', () => {
         user: 'agentdb_queue_api',
         password: 'queue-api-secret',
         options: '-c search_path=pgboss,pg_catalog',
-        connectionTimeoutMillis: 5_000,
-        query_timeout: 2_000,
-        statement_timeout: 2_000,
+        connectionTimeoutMillis: 10_000,
+        query_timeout: 15_000,
+        statement_timeout: 10_000,
       },
     ]);
     await pools.connect();

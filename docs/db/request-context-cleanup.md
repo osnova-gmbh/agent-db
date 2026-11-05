@@ -25,3 +25,17 @@ suite also passes against the migrated database.
 Apply through the standard migration runner after backing up the database. The
 change is additive and does not require API or worker image replacement. Existing
 migration checksums and published API compatibility versions remain unchanged.
+
+The backend runtime also separates its database deadlines: PostgreSQL cancels a
+statement after 10 seconds; the client allows 15 seconds to receive the result;
+connection acquisition has a 10-second bound. The former equal two-second
+deadlines could make the client abandon a result before the server answered.
+Remaining client timeouts are still uncertain, never proof that a write failed.
+
+Transaction boundaries discard a connection after `Query read timeout` or a failed
+rollback. Identity and attempt-credential reads also discard connections with
+unknown query outcomes. An acknowledged server cancellation and successful
+rollback can reuse the connection. This preserves transaction/role isolation
+without adding automatic financial retries. Real PostgreSQL tests verify an
+uncommitted mutation is absent on the replacement connection, roles reset, and
+the next transaction succeeds. These are code changes; prompts are unchanged.

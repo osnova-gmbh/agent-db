@@ -3,6 +3,7 @@ import type { QueueSqlExecutor } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from '../commands/begin-request.js';
 import { CommandError, postgresTransactionConflict, queryOne } from '../sql.js';
+import { rollbackForReuse } from '../connection-recovery.js';
 
 export interface QueueTransaction {
   readonly client: PoolClient;
@@ -15,6 +16,7 @@ export async function withQueueTransaction<T>(
   work: (tx: QueueTransaction) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     await beginRequest(client, identity);
@@ -28,16 +30,12 @@ export async function withQueueTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      /* retain the original error */
-    }
+    discard = !(await rollbackForReuse(client, error));
     // pg-boss uses the raw executor, bypassing queryOne's error translation.
     // Normalize only PostgreSQL's rolled-back transaction conflicts.
     throw postgresTransactionConflict(error) ?? error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

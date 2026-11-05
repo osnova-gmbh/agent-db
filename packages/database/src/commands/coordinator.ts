@@ -19,6 +19,7 @@ import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 import { bindNewQueueDispatches } from '../queue-delivery/bind-new.js';
+import { rollbackForReuse } from '../connection-recovery.js';
 
 const DISPATCH_PRODUCERS = new Set([
   'coordinator.timers.release',
@@ -40,6 +41,7 @@ function transactionalProducerPort(
         return createCoordinatorCommandPort(pool, { instanceId }).execute(command);
       }
       const client = await pool.connect();
+      let discard = false;
       try {
         await client.query('BEGIN');
         await client.query('SELECT set_config($1,$2,true)', [
@@ -51,10 +53,10 @@ function transactionalProducerPort(
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        await client.query('ROLLBACK').catch(() => undefined);
+        discard = !(await rollbackForReuse(client, error));
         throw error;
       } finally {
-        client.release();
+        client.release(discard);
       }
     },
   };

@@ -86,9 +86,11 @@ function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSc
     user: role,
     password: passwordFor(env, role),
     options: `-c search_path=${schema},pg_catalog`,
-    connectionTimeoutMillis: 5_000,
-    query_timeout: 2_000,
-    statement_timeout: 2_000,
+    connectionTimeoutMillis: 10_000,
+    // Let PostgreSQL cancel first and leave time to receive its definitive result.
+    // Equal client/server deadlines turn ordinary host latency into unknown outcomes.
+    query_timeout: 15_000,
+    statement_timeout: 10_000,
   };
 }
 
