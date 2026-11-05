@@ -242,9 +242,10 @@ describe('bootstrap and queue install contracts', () => {
       'idempotency_records',
     ]);
     const harden = databaseHardenStatements().join('\n');
-    expect(harden).toMatch(/REVOKE ALL ON DATABASE agentdb FROM PUBLIC/);
+    expect(harden).toContain('target name := current_database()');
+    expect(harden).toContain("format('REVOKE ALL ON DATABASE %I FROM PUBLIC', target)");
     expect(harden).toMatch(/REVOKE CREATE ON SCHEMA public FROM PUBLIC/);
-    expect(harden).not.toMatch(/GRANT \w+ ON .* TO agentdb_health/);
+    expect(harden).not.toMatch(/GRANT (?!CONNECT\b)\w+ ON .* TO .*agentdb_health/);
     const discovered = discoverCoreMigrations(repoRoot);
     expect(discovered.map((row) => row.identity)).toEqual([
       '000001__core_hardening',

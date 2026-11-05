@@ -74,9 +74,10 @@ export function databaseBootstrapStatements(database: string): string[] {
   if (!/^agentdb_pilot_[a-f0-9]{12}_[a-f0-9]{12}$/.test(database)) {
     throw new Error('Invalid owned pilot database name');
   }
-  return databaseHardenStatements()
-    .map((sql) => sql.replaceAll('DATABASE agentdb', `DATABASE "${database}"`))
-    .concat([`GRANT CREATE ON DATABASE "${database}" TO agentdb_queue_owner;`]);
+  return [
+    ...databaseHardenStatements(),
+    `GRANT CREATE ON DATABASE "${database}" TO agentdb_queue_owner;`,
+  ];
 }
 
 export async function createPilotDatabase(baseline: PostgresBaseline): Promise<PilotDatabase> {

@@ -15,16 +15,20 @@ export const CORE_RUNTIME_USAGE_ROLES = ['agentdb_api', 'agentdb_coordinator'] a
  * These statements require the cluster bootstrap principal (database owner).
  */
 export function databaseHardenStatements(): string[] {
-  const statements = [
-    'REVOKE ALL ON DATABASE agentdb FROM PUBLIC;',
-    'REVOKE CREATE ON SCHEMA public FROM PUBLIC;',
-    "ALTER DATABASE agentdb SET timezone = 'UTC';",
-    'ALTER DATABASE agentdb SET search_path = pg_catalog;',
-    `GRANT CREATE ON DATABASE agentdb TO ${quoteIdent('agentdb_owner')};`,
+  const loginRoles = rolePlan()
+    .filter((role) => role.login)
+    .map((role) => quoteIdent(role.name));
+  return [
+    `DO $hardening$
+    DECLARE target name := current_database();
+    BEGIN
+      EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', target);
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+      EXECUTE format('ALTER DATABASE %I SET timezone = %L', target, 'UTC');
+      EXECUTE format('ALTER DATABASE %I SET search_path = pg_catalog', target);
+      EXECUTE format('GRANT CREATE ON DATABASE %I TO ${quoteIdent('agentdb_owner')}', target);
+      EXECUTE format('GRANT CONNECT ON DATABASE %I TO ${loginRoles.join(', ')}', target);
+    END;
+    $hardening$;`,
   ];
-  for (const role of rolePlan()) {
-    if (!role.login) continue;
-    statements.push(`GRANT CONNECT ON DATABASE agentdb TO ${quoteIdent(role.name)};`);
-  }
-  return statements;
 }
