@@ -4,8 +4,14 @@ export const QUEUE_RUNTIME_ROLES = ['agentdb_queue_api', 'agentdb_queue_coordina
 
 export function queueInstallPreludeStatements(): string[] {
   return [
-    'GRANT CREATE ON DATABASE agentdb TO agentdb_queue_migrator;',
-    'GRANT CREATE ON DATABASE agentdb TO agentdb_queue_owner;',
+    `DO $queue$
+    BEGIN
+      EXECUTE format(
+        'GRANT CREATE ON DATABASE %I TO agentdb_queue_migrator, agentdb_queue_owner',
+        current_database()
+      );
+    END;
+    $queue$;`,
   ];
 }
 
@@ -29,7 +35,11 @@ export function queueOwnershipAndGrantStatements(): string[] {
     'ALTER DEFAULT PRIVILEGES FOR ROLE agentdb_queue_owner IN SCHEMA pgboss REVOKE ALL ON TABLES FROM PUBLIC;',
     'ALTER DEFAULT PRIVILEGES FOR ROLE agentdb_queue_owner IN SCHEMA pgboss REVOKE ALL ON SEQUENCES FROM PUBLIC;',
     'REVOKE CREATE ON SCHEMA pgboss FROM PUBLIC;',
-    'REVOKE CREATE ON DATABASE agentdb FROM agentdb_queue_migrator;',
+    `DO $queue$
+    BEGIN
+      EXECUTE format('REVOKE CREATE ON DATABASE %I FROM agentdb_queue_migrator', current_database());
+    END;
+    $queue$;`,
   ];
 }
 
