@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EXACT_ROLE_NAMES } from '../../scripts/check-role-contract.mjs';
 import { PREFLIGHT_ERROR, preflightDocker } from '../../scripts/compose.mjs';
-import { PRISTINE_STEPS } from '../../scripts/verify-pristine.mjs';
+import { loadGateManifest, PRISTINE_STEPS } from '../../scripts/verify-pristine.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -71,8 +71,63 @@ describe('verification and CI wiring contract', () => {
     expect(ci).toContain('- backup-restore');
     expect(ci).toContain('name: validate');
     expect(ci).toContain('name: Require every product CI suite');
+    expect(ci).toContain('name: dependency-audit');
+    expect(ci).toContain('- dependency-audit');
+    expect(ci).toContain('AUDIT_RESULT: ${{ needs.dependency-audit.result }}');
+    expect(ci).toContain('test "$AUDIT_RESULT" = success');
     expect(ci.match(/needs: architecture/g)).toHaveLength(4);
     expect(ci.match(/if: always\(\)/g)).toHaveLength(5);
+  });
+
+  it('keeps dependency audit fail-closed and isolated from host credentials', async () => {
+    const ci = await readFile(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    const audit = ci.split('  dependency-audit:')[1]?.split('\n  unit:')[0];
+    expect(audit).toBeDefined();
+    for (const control of [
+      'persist-credentials: false',
+      'contents: read',
+      'corepack prepare pnpm@10.28.0',
+      '--cap-drop ALL',
+      '--security-opt no-new-privileges',
+      '--read-only',
+      'NPM_CONFIG_USERCONFIG=/tmp/empty-npmrc',
+      '--exclude=.npmrc',
+      '--exclude=.pnpmfile.cjs',
+      '--frozen-lockfile --ignore-scripts',
+      '--ignore-pnpmfile',
+      'candidate-controlled pnpm.auditConfig is not allowed',
+      'candidate-controlled workspace auditConfig is not allowed',
+      'pnpm audit --audit-level=low',
+      '--ignore-registry-errors=false',
+      '--registry=https://registry.npmjs.org/',
+    ]) {
+      expect(audit).toContain(control);
+    }
+    expect(audit).not.toMatch(/secrets\.|github\.token|GH_TOKEN|GITHUB_TOKEN/);
+  });
+
+  it('retires factory entry points while retaining product verification', async () => {
+    const retired = new Set([
+      '.factory-scripts',
+      'agent.yaml',
+      'eval.yaml',
+      'factory.yaml',
+      'learned-config.yaml',
+      'orchestrator.yaml',
+      'init-slice-a.md',
+    ]);
+    expect((await readdir(repoRoot)).filter((name) => retired.has(name))).toEqual([]);
+    expect(await readdir(join(repoRoot, '.github'))).not.toContain('codex');
+    const workflows = await readdir(join(repoRoot, '.github', 'workflows'));
+    expect(workflows).not.toContain('pr-validation.yml');
+    for (const name of workflows) {
+      const content = await readFile(join(repoRoot, '.github', 'workflows', name), 'utf8');
+      expect(content).not.toMatch(/\.factory-scripts|codex-factory|sprint-001-scheduler/);
+    }
+    const manifest = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'));
+    expect(Object.keys(manifest.scripts).filter((name) => name.startsWith('archive:'))).toEqual([]);
+    expect(manifest.scripts['gate:foundation']).toBe('node scripts/validate-foundation.mjs');
+    expect(loadGateManifest().reportPath).toBe('.verification/gate-report.json');
   });
 
   it('runs the public role scanner command against the committed matrix', async () => {

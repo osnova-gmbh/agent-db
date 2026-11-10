@@ -2,6 +2,7 @@ pnpm-lock.yaml
 dist
 node_modules
 coverage
+.verification
 .factory
 .factory-spaces
 .factory-artifacts
@@ -15,12 +16,6 @@ docs/normative
 docs/sprints/*/state.json
 docs/sprints/*/sprint-manifest.json
 *.tsbuildinfo
-agent.yaml
-eval.yaml
-factory.yaml
-learned-config.yaml
-orchestrator.yaml
-init-slice-a.md
 packages/sdk/src/generated.ts
 packages/contracts/src/catalog-operations.ts
 scripts/tmp-*.mjs

@@ -8,6 +8,73 @@ on:
   pull_request:
 
 jobs:
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit the locked dependencies without host credentials
+        env:
+          VALIDATION_IMAGE: node:22.22.0-bookworm-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94
+        run: |
+          set -euo pipefail
+          corepack_cache="$RUNNER_TEMP/audit-corepack"
+          COREPACK_HOME="$corepack_cache" corepack prepare pnpm@10.28.0 --activate
+          docker pull "$VALIDATION_IMAGE"
+          store="$(mktemp -d "$RUNNER_TEMP/audit-pnpm-store.XXXXXX")"
+          chmod 0777 "$store"
+          runner_uid="$(id -u)"
+          runner_gid="$(id -g)"
+          docker run --rm \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 512 \
+            --cpus 2 \
+            --memory 4g \
+            --read-only \
+            --tmpfs "/repo:rw,nosuid,nodev,size=2g,uid=$runner_uid,gid=$runner_gid" \
+            --tmpfs "/tmp:rw,nosuid,nodev,size=512m,uid=$runner_uid,gid=$runner_gid" \
+            --user "$runner_uid:$runner_gid" \
+            --env HOME=/tmp \
+            --env COREPACK_HOME=/corepack \
+            --env NPM_CONFIG_USERCONFIG=/tmp/empty-npmrc \
+            --volume "$GITHUB_WORKSPACE:/source:ro" \
+            --volume "$corepack_cache:/corepack:ro" \
+            --volume "$store:/pnpm-store:rw" \
+            --workdir /repo \
+            "$VALIDATION_IMAGE" \
+            bash -lc '
+              set -euo pipefail
+              tar -C /source \
+                --exclude=.git --exclude=.next --exclude=.npmrc \
+                --exclude=.pnpmfile.cjs --exclude=node_modules \
+                -cf - . | tar -C /repo -xf -
+              node -e "
+                const pkg = require(\"./package.json\");
+                if (pkg.pnpm?.auditConfig) {
+                  throw new Error(\"candidate-controlled pnpm.auditConfig is not allowed\");
+                }
+              "
+              audit_config="$(corepack pnpm config get auditConfig \
+                --location project --config.ignore-pnpmfile=true)"
+              if [ "$audit_config" != "undefined" ] && [ "$audit_config" != "null" ]; then
+                echo "candidate-controlled workspace auditConfig is not allowed" >&2
+                exit 1
+              fi
+              corepack pnpm fetch --frozen-lockfile --ignore-scripts \
+                --ignore-pnpmfile --registry=https://registry.npmjs.org/ \
+                --store-dir=/pnpm-store
+              corepack pnpm audit --audit-level=low --config.ignore-pnpmfile=true \
+                --ignore-registry-errors=false --registry=https://registry.npmjs.org/
+            '
+
   unit:
     name: unit
     runs-on: ubuntu-latest
@@ -33,7 +100,6 @@ jobs:
       - run: pnpm type-check:postgres:pilot
       - run: pnpm verify:clean-build
       - run: pnpm test:unit
-      - run: node --test .factory-scripts/sprint-dag/factory-adapter.test.mjs .factory-scripts/reject-workflow-patch.test.mjs .factory-scripts/candidate-repair.test.mjs .factory-scripts/factory-contract.test.mjs
       - run: pnpm test:suite-failures
 
   contract:
@@ -160,6 +226,7 @@ jobs:
     name: validate
     if: always()
     needs:
+      - dependency-audit
       - unit
       - contract
       - architecture
@@ -171,6 +238,7 @@ jobs:
     steps:
       - name: Require every product CI suite
         env:
+          AUDIT_RESULT: ${{ needs.dependency-audit.result }}
           UNIT_RESULT: ${{ needs.unit.result }}
           CONTRACT_RESULT: ${{ needs.contract.result }}
           ARCHITECTURE_RESULT: ${{ needs.architecture.result }}
@@ -179,6 +247,7 @@ jobs:
           BACKUP_RESTORE_RESULT: ${{ needs.backup-restore.result }}
           STACK_RESULT: ${{ needs.end-to-end.result }}
         run: |
+          test "$AUDIT_RESULT" = success
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
