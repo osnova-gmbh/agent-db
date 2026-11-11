@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reportPath": ".factory-tmp/gate-report.json",
+  "reportPath": ".verification/gate-report.json",
   "gates": [
     { "id": "clean", "class": "pristine", "script": "scripts/clean.mjs" },
     { "id": "format:check", "class": "format", "bin": "prettier", "args": ["--check", "."] },

@@ -24,6 +24,18 @@ Sprint plans, Factory instructions, Slice A documents, and split Proposal 012
 files are archived provenance. They do not define current implementation work.
 See [`docs/normative-index.md`](docs/normative-index.md) for the provenance map.
 
+Product CI runs unit, contract, architecture, database, object-store, backup and
+end-to-end suites. Its `validate` check requires every suite and the dependency
+audit to succeed. The audit checks the locked dependencies at severity `low`
+and above in an isolated, pinned Node container, with installation hooks disabled
+and registry errors treated as failures. Obsolete Factory controllers, prompts,
+configuration and the duplicate PR-validation workflow have been retired from
+the active tree. Their history remains available in Git.
+
+The lint-tool dependency override pins `minimatch` to `11.0.1` for
+`@typescript-eslint/typescript-estree` to address the published glob-pattern
+amplification advisory. [Upstream advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
+
 ## First run
 
 Prerequisites: Node 22 (`>=22 <23`), pnpm 10.28.0, Docker Engine, and the
@@ -48,6 +60,8 @@ that state. Existing local changes are allowed.
 
 `pnpm verify:pristine` runs the same gates but first requires a clean worktree.
 Use it for clean release and CI validation.
+
+Verification reports are written to `.verification/gate-report.json`.
 
 Representative success line:
 
