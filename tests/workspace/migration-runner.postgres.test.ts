@@ -298,6 +298,7 @@ describe('core migration runner', () => {
         '000213__managed_policy_review_continuation',
         '000214__capability_administration',
         '000215__effect_capability_issuance',
+        '000216__review_checkpoint_requeue',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
