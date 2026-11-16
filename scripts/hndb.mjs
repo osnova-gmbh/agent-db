@@ -198,7 +198,7 @@ async function main(argv) {
     return;
   }
   if (command === 'verify') {
-    const result = await runCompose(['run', '--rm', '--no-deps', 'api', 'verify'], stable);
+    const result = await runCompose(['run', '--rm', '--no-deps', 'migrator', 'verify'], stable);
     process.stdout.write(result.stdout || 'verify ok\n');
     return;
   }
