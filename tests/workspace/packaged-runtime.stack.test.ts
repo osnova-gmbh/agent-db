@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { disposableComposeProjectName } from '@agentdb/deployment';
+import { runCommand } from '../../scripts/compose.mjs';
 import { GATES } from '../../scripts/validate-packaged-runtime.mjs';
 import {
   cleanupByLabels,
@@ -39,7 +40,7 @@ function gateEnv(base: Record<string, string>) {
 }
 
 describe('packaged runtime acceptance', () => {
-  it('passes trusted edge, runtime denial, and artifact upload gates', async () => {
+  it('verifies the standalone stack and passes packaged runtime gates', async () => {
     ensureEnv(false);
     const baseEnv = readEnvFile(envFile);
     const env = gateEnv(baseEnv);
@@ -55,6 +56,11 @@ describe('packaged runtime acceptance', () => {
           cause: error,
         });
       }
+      const verify = await runCommand(process.execPath, ['scripts/hndb.mjs', 'verify'], {
+        cwd: repoRoot,
+        env,
+      });
+      expect(verify.stdout.trim()).toBe('verify ok');
       const child = spawn(process.execPath, ['scripts/validate-packaged-runtime.mjs'], {
         cwd: repoRoot,
         env,
