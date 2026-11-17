@@ -209,35 +209,44 @@ describe('attested canonical invoice reviews', () => {
   }, 120000);
   it('protects notification upload content by uploader and tenant while allowing the owner', async () => {
     const content = '{"fixture":"notification-upload-owner"}';
+    const foreignContent = '{"fixture":"other-upload-owner"}';
     const sha256 = createHash('sha256').update(content).digest('hex');
     const byteLength = Buffer.byteLength(content);
-    const allocate = (headers: Record<string, string>) =>
+    const foreignSha256 = createHash('sha256').update(foreignContent).digest('hex');
+    const foreignByteLength = Buffer.byteLength(foreignContent);
+    const allocate = (digest: string, size: number, headers: Record<string, string>) =>
       stack.post(
         '/v1/artifact-uploads',
         {
           mediaType: 'application/json',
           classification: 'internal',
-          sha256,
-          byteLength,
+          sha256: digest,
+          byteLength: size,
         },
         headers,
       );
-    const owned = await allocate(stack.cam(randomUUID()));
-    const sameTenant = await allocate(stack.ada(randomUUID()));
+    const owned = await allocate(sha256, byteLength, stack.cam(randomUUID()));
+    const sameTenant = await allocate(foreignSha256, foreignByteLength, stack.ada(randomUUID()));
     expect(owned.status, JSON.stringify(owned.body)).toBe(201);
     expect(sameTenant.status, JSON.stringify(sameTenant.body)).toBe(201);
     const otherTenant = await seedAllocatedUpload(stack.ownerQuery, stack.ids.tenantB, {
-      sha256,
-      byteLength,
+      sha256: foreignSha256,
+      byteLength: foreignByteLength,
       mediaType: 'application/json',
     });
-    const put = (uploadId: unknown, headers: Record<string, string>) =>
-      stack.putContent('/v1/artifact-uploads/' + uploadId + '/content', content, headers);
-    expect((await put(sameTenant.body['uploadId'], stack.cam(randomUUID()))).status).toBe(404);
-    expect((await put(otherTenant.uploadId, stack.cam(randomUUID()))).status).toBe(404);
-    expect((await put(otherTenant.uploadId, stack.ada(randomUUID()))).status).toBe(404);
-    expect((await put(owned.body['uploadId'], stack.bev(randomUUID()))).status).toBe(404);
-    const written = await put(owned.body['uploadId'], stack.cam(randomUUID()));
+    const put = (uploadId: unknown, body: string, headers: Record<string, string>) =>
+      stack.putContent('/v1/artifact-uploads/' + uploadId + '/content', body, headers);
+    expect(
+      (await put(sameTenant.body['uploadId'], foreignContent, stack.cam(randomUUID()))).status,
+    ).toBe(404);
+    expect((await put(otherTenant.uploadId, foreignContent, stack.cam(randomUUID()))).status).toBe(
+      404,
+    );
+    expect((await put(otherTenant.uploadId, foreignContent, stack.ada(randomUUID()))).status).toBe(
+      404,
+    );
+    expect((await put(owned.body['uploadId'], content, stack.bev(randomUUID()))).status).toBe(404);
+    const written = await put(owned.body['uploadId'], content, stack.cam(randomUUID()));
     expect(written.status, JSON.stringify(written.body)).toBe(200);
     const finalized = await stack.post(
       '/v1/artifact-uploads/' + owned.body['uploadId'] + '/finalize',
