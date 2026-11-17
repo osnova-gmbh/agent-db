@@ -46,16 +46,16 @@ function composeArgs(extra, stable, env) {
   ];
 }
 
-function ensureEnv(stable, database) {
-  if (database && existsSync(envFile)) {
-    const configured = readEnvFile(envFile).POSTGRES_DB || 'agentdb';
+function ensureEnv(stable, database, { path = envFile, overrides = {} } = {}) {
+  if (database && existsSync(path)) {
+    const configured = readEnvFile(path).POSTGRES_DB || 'agentdb';
     if (database !== configured) {
       throw new Error(
         'The existing .env.standalone uses a different POSTGRES_DB. Use a separate checkout for a new standalone stack.',
       );
     }
   }
-  if (!existsSync(envFile)) {
+  if (!existsSync(path)) {
     const access = secret(16);
     const objectSecret = secret(24);
     const replacements = {
@@ -86,9 +86,14 @@ function ensureEnv(stable, database) {
       /^AGENTDB_COMPOSE_CREATED_AT=.*$/m,
       `AGENTDB_COMPOSE_CREATED_AT=${new Date().toISOString()}`,
     );
-    writeFileSync(envFile, text, { flag: 'wx', mode: 0o600 });
+    for (const [key, value] of Object.entries(overrides)) {
+      const setting = new RegExp(`^${key}=.*$`, 'm');
+      if (setting.test(text)) text = text.replace(setting, () => `${key}=${value}`);
+      else text += `\n${key}=${value}\n`;
+    }
+    writeFileSync(path, text, { flag: 'wx', mode: 0o600 });
   }
-  return envFile;
+  return path;
 }
 
 async function runCompose(command, stable, env = process.env) {
@@ -237,4 +242,4 @@ if (isMain) {
   });
 }
 
-export { composeDir, envFile, ensureEnv, readEnvFile, runCompose, cleanupByLabels };
+export { composeDir, standaloneFile, envFile, ensureEnv, readEnvFile, runCompose, cleanupByLabels };

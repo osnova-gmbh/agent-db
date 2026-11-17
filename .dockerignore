@@ -1,5 +1,6 @@
 .git
 .verification
+.local-e2e
 .cursor
 .factory-tmp
 .tmp-factory

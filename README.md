@@ -122,6 +122,9 @@ If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
 `pnpm clean`. Individual scripts (`compose`, `pgboss:spike`,
 `verify:clean-build`) remain available; they are not the first-run path.
 
+For a disposable local deployment that accepts real agent work, use the
+[local end-to-end workflow](docs/local-e2e.md).
+
 ## Workspace
 
 The thirteen logical AgentDb boundaries each expose `format-check`, `lint`, and
