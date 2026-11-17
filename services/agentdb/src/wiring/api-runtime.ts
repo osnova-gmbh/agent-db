@@ -123,7 +123,9 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
   const testMappings = parseTestIdentityMappings(readEnv(env, 'AGENTDB_TEST_IDENTITY_TOKENS'));
   const localInvoiceReview = localInvoiceReviewMapping(config, env);
   if (localInvoiceReview && testMappings.size === 0) {
-    throw new Error('The local invoice review credential requires the configured test identity map.');
+    throw new Error(
+      'The local invoice review credential requires the configured test identity map.',
+    );
   }
   const adminBinding = platformAdminBinding(env);
   const productionAuth = createProductionAuthAdapters({

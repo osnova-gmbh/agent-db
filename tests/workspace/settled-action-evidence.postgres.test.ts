@@ -125,7 +125,7 @@ describe('settled action evidence projection', () => {
     expect(RELEASE_MANIFEST.core.migrations).toContain(
       '000198__settled_action_evidence_projection',
     );
-    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000200__review_checkpoint_requeue');
+    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000229__local_invoice_review');
     const rows = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component='schema'`,
     );

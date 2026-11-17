@@ -48,7 +48,7 @@ export const OPERATIONAL_ATTENTION_SCHEMAS: ContractSchemaRegistry = {
     {
       routeKey: SHA256_SCHEMA,
       through: position,
-      nextAfter: { type: ['string', 'null'] },
+      nextAfter: { anyOf: [position, { type: 'null' }] },
       items: {
         type: 'array',
         maxItems: 100,

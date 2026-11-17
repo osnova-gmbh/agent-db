@@ -164,7 +164,11 @@ export const INVOICE_REVIEW_SCHEMAS: ContractSchemaRegistry = {
       expectedVersion: { type: 'integer', minimum: 1 },
       expiresAt: { type: 'string', format: 'date-time' },
       targetKind: { enum: ['processing', 'intake'] },
-      allowedVerbs: { type: 'array', items: { enum: ['approve', 'correct', 'resume'] } },
+      allowedVerbs: {
+        type: 'array',
+        maxItems: 3,
+        items: { enum: ['approve', 'correct', 'resume'] },
+      },
       context: { type: 'object' },
     },
     [
