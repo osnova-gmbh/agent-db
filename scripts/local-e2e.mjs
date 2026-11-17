@@ -153,6 +153,13 @@ async function start(name, subnet) {
   const { stdout } = await runCommand('git', ['rev-parse', 'HEAD'], { cwd: root });
   const revision = stdout.trim();
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Cannot identify AgentDb source revision.');
+  const { stdout: changes } = await runCommand(
+    'git',
+    ['status', '--porcelain=v1', '--untracked-files=normal'],
+    { cwd: root },
+  );
+  if (changes.trim())
+    throw new Error('Start from a clean AgentDb checkout to reuse revision-tagged images.');
   if (!existsSync(stateRoot)) mkdirSync(stateRoot, { mode: 0o700 });
   const directory = join(plain(stateRoot, true), name);
   // State is exclusive to this trial. Never adopt or reset a pre-existing stack.

@@ -7,7 +7,7 @@ The stack uses AgentDb's test identity adapter for its local client. For real
 model calls, launch the worker with an existing authorized provider credential
 in its environment. The setup does not provision provider access.
 
-From the AgentDb checkout:
+From a clean AgentDb checkout, so the image cache is keyed to the source used:
 
 ```text
 node scripts/local-e2e.mjs start trial
