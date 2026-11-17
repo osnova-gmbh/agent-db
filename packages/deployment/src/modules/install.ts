@@ -306,6 +306,12 @@ function permitsRetainedInvoiceUpgrade(
       plan.baseVersion === '1.5.4' &&
       plan.pendingMigrations.length === 0) ||
       (approved.maintenance === undefined &&
+        bundle.manifest.version === '1.5.6' &&
+        bundle.artifactSha256 ===
+          '54dc480ad6cb0edaa4f755c74c5cbd830719dc586823ee4740c09445868c4b94' &&
+        plan.baseVersion === '1.5.5' &&
+        plan.pendingMigrations.length === 0) ||
+      (approved.maintenance === undefined &&
         bundle.manifest.version === '1.1.0' &&
         bundle.artifactSha256 ===
           'a01916306adf1ae96a4a744a9bf41d9c649fb86fb8609121a35e2051b8430cf5' &&

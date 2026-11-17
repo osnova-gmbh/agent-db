@@ -570,6 +570,45 @@ describe('deployment auth adapters', () => {
     expect(() => assertProductionRequestAuthentication(testAuth, 'test')).not.toThrow();
   });
 
+  it('confines the dedicated local reviewer to the exact invoice review path', async () => {
+    const lookupIdentity = vi.fn(mockDirectory().lookupIdentity);
+    const localInvoiceReview = { issuer: ISSUER, subject: 'user-1', token: 'local-review' };
+    const options = {
+      directory: mockDirectory({ lookupIdentity }),
+      mappings: new Map([['ordinary', { issuer: ISSUER, subject: 'ordinary-user' }]]),
+      localInvoiceReview,
+    };
+    const auth = createTestRequestAuthenticator(options);
+    const request = {
+      authorizationHeader: 'Bearer local-review',
+      requestId: 'req',
+      correlationId: 'corr',
+    };
+    const reviewPath = `/v1/processing-items/${PRINCIPAL_ID}/invoice-review`;
+    for (const path of ['/v1/runs', '/v1/admin/principals', reviewPath + '/other']) {
+      await expect(auth.authenticate({ ...request, path })).rejects.toMatchObject({
+        code: 'authentication_required',
+      });
+    }
+    expect(lookupIdentity).not.toHaveBeenCalled();
+    await expect(auth.authenticate({ ...request, path: reviewPath })).resolves.toMatchObject({
+      principalId: PRINCIPAL_ID,
+      tenantId: TENANT_ID,
+      scope: 'tenant',
+    });
+    expect(lookupIdentity).toHaveBeenLastCalledWith(ISSUER, 'user-1');
+    await expect(
+      auth.authenticate({ ...request, authorizationHeader: 'Bearer ordinary', path: '/v1/runs' }),
+    ).resolves.toMatchObject({ principalId: PRINCIPAL_ID });
+    expect(lookupIdentity).toHaveBeenLastCalledWith(ISSUER, 'ordinary-user');
+    expect(() =>
+      createTestRequestAuthenticator({
+        ...options,
+        localInvoiceReview: { ...localInvoiceReview, token: 'ordinary' },
+      }),
+    ).toThrow('The local invoice review credential must be distinct.');
+  });
+
   it('builds production adapters with readiness metadata and https jwks policy', async () => {
     const config = assertValidDeploymentConfig(loadDeploymentConfig({ env: validEnv() }));
     const keys = createKeyMaterial();

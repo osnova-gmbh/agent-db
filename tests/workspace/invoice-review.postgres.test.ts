@@ -199,6 +199,139 @@ describe('attested canonical invoice reviews', () => {
     else process.env['AGENTDB_REVIEW_ATTESTATION_KEYS'] = priorKeys;
     await stack?.stop();
   }, 120000);
+  it.each(['correct', 'resume'])(
+    'local Cogit %s schedules the reviewed PDF exactly once',
+    async (decision) => {
+      const fixtureSource = 'gmail:' + createHash('sha256').update(randomUUID()).digest('hex');
+      const namespace = 'invoice:local-' + decision;
+      const sourceResult = await stack.post(
+        '/v1/mailbox-sources',
+        {
+          source: fixtureSource,
+          namespace,
+          checkpointKey: 'review-local-' + decision,
+          scannerPrincipalId: stack.ids.ada,
+        },
+        stack.mailboxAdmin(randomUUID()),
+      );
+      expect(sourceResult.status).toBe(201);
+      const selected = { ...route, sourceId: sourceResult.body['sourceId'], namespace };
+      for (const capability of ['invoice.review.decide', 'invoice.review.consume']) {
+        await stack.ownerQuery(
+          `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+           VALUES($1,gen_random_uuid(),$2,$3,$4)`,
+          [stack.ids.tenantA, stack.ids.cam, capability, selected],
+        );
+      }
+      const admitted = await admitAttentionProcessing(stack, selected, fixtureSource);
+      const processingId = admitted.item['processingId'];
+      await stack.ownerQuery(
+        "UPDATE core.processing_items SET state='review_required',reason_code='invoice_schema_invalid' WHERE tenant_id=$1 AND processing_id=$2",
+        [stack.ids.tenantA, processingId],
+      );
+      const invoice = {
+        supplier: 'Fixture Vendor',
+        invoiceNumber: 'INV-LOCAL',
+        invoiceDate: '2026-10-23',
+        grossAmount: '160',
+        currency: 'USD',
+      };
+      if (decision === 'resume') {
+        const tenant = stack.ids.tenantA!;
+        const schema = 'tenant_t_' + tenant.replaceAll('-', '');
+        const invoiceId = randomUUID();
+        const specializationId = randomUUID();
+        const artifactId = admitted.item['sourceArtifactId'];
+        const hash = admitted.item['contentSha256'];
+        await stack.ownerQuery(`DO $fixture$ BEGIN
+          PERFORM core.begin_request('tenant','${tenant}','${stack.ids.ada}',gen_random_uuid(),gen_random_uuid(),NULL);
+          INSERT INTO core.tenant_domain_schemas(tenant_id,schema_name) VALUES('${tenant}','${schema}') ON CONFLICT DO NOTHING;
+          PERFORM core.install_invoice_v1_domain('${tenant}','${schema}');
+          INSERT INTO core.agent_specialization_versions(tenant_id,installation_id,specialization_version_id,specialization_key,module_key,version,contract,content_sha256,actor_principal_id)
+          VALUES('${tenant}','${stack.ids.installationA}','${specializationId}','fixture.local-resume','cogit.invoice.v1',2,'{}',decode('${hash}','hex'),'${stack.ids.ada}');
+          INSERT INTO core.objects(tenant_id,object_id,type_key,type_version) VALUES('${tenant}','${invoiceId}','invoice_document',1);
+          INSERT INTO ${schema}.invoice_documents(tenant_id,invoice_id,installation_id,specialization_version_id,processing_id,source_artifact_id,content_sha256,result_artifact_id,result_sha256,supplier,invoice_number,invoice_date,gross_amount,currency,status,extensions,version)
+          VALUES('${tenant}','${invoiceId}','${stack.ids.installationA}','${specializationId}','${processingId}','${artifactId}',decode('${hash}','hex'),'${artifactId}',decode('${hash}','hex'),'Fixture Vendor','INV-LOCAL','2026-10-23',160,'USD','review_required','{}',1);
+        END $fixture$`);
+      }
+      const url = '/v1/processing-items/' + String(processingId) + '/invoice-review';
+      const denied = await stack.get(url, stack.ada(randomUUID()));
+      expect(denied.status, JSON.stringify(denied.body)).toBe(403);
+      expect((await stack.get(url, stack.cam(randomUUID()))).status).toBe(403);
+      const run = await stack.ownerQuery('SELECT version_id FROM core.runs WHERE run_id=$1', [
+        admitted.item['runId'],
+      ]);
+      await stack.ownerQuery(
+        `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+         VALUES($1,gen_random_uuid(),$2,'invoice.review.decide',$3)`,
+        [
+          stack.ids.tenantA,
+          stack.ids.cam,
+          { ...selected, localReviewAgentVersionId: run.rows[0]?.['version_id'] },
+        ],
+      );
+      const offer = await stack.get(url, stack.cam(randomUUID()));
+      expect(offer).toMatchObject({
+        status: 200,
+        body: {
+          review: {
+            expectedVersion: 1,
+            allowedDecisions: ['correct', 'resume'],
+            targetSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+          },
+        },
+      });
+      const { expectedVersion, targetSha256 } = offer.body['review'] as Record<string, unknown>;
+      const body = {
+        expectedVersion,
+        targetSha256,
+        decision,
+        ...(decision === 'correct' ? { corrections: invoice } : {}),
+      };
+      expect(
+        (await stack.post(url, { ...body, targetSha256: '0'.repeat(64) }, stack.cam(randomUUID())))
+          .status,
+      ).toBe(409);
+      const key = randomUUID();
+      const accepted = await stack.post(url, body, stack.cam(key));
+      expect(accepted, JSON.stringify(accepted.body)).toMatchObject({
+        status: 200,
+        body: { disposition: 'applied', decision },
+      });
+      expect(await stack.post(url, body, stack.cam(key))).toEqual(accepted);
+      expect((await stack.post(url, body, stack.cam(randomUUID()))).status).toBe(409);
+      const receipt = await stack.ownerQuery(
+        `SELECT l.actor_id,l.source_sha256,l.source_artifact_id,p.state,p.version,p.work_item_id
+       FROM core.local_invoice_review_receipts l JOIN core.processing_items p USING(tenant_id,processing_id)
+       WHERE l.tenant_id=$1 AND l.processing_id=$2`,
+        [stack.ids.tenantA, processingId],
+      );
+      expect(receipt.rows).toMatchObject([
+        {
+          actor_id: stack.ids.cam,
+          state: 'queued',
+          version: 2,
+          work_item_id: admitted.item['workItemId'],
+          source_sha256: admitted.item['contentSha256'],
+          source_artifact_id: admitted.item['sourceArtifactId'],
+        },
+      ]);
+      const worker = await post('/v1/invoice-reviews/query', { ...selected, processingId });
+      expect(worker['reviews']).toEqual([
+        expect.objectContaining({
+          reviewId: accepted.body['reviewId'],
+          decision,
+          invoice: expect.objectContaining({
+            ...invoice,
+            grossAmount: decision === 'resume' ? '160.0000' : '160',
+          }),
+          sourceSha256: admitted.item['contentSha256'],
+          sourceArtifactId: admitted.item['sourceArtifactId'],
+          processingId,
+        }),
+      ]);
+    },
+  );
   it('offers one immutable v3 source, preserves the prior snapshot, and renews expired controls without stranding the hold', async () => {
     await stack.ownerQuery(
       "UPDATE core.capability_grants SET revoked_at=core.now() WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.execute'",

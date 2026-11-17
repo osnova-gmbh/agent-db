@@ -51,8 +51,7 @@ function objectStoreConfig(config: AgentDbDeploymentConfig, env: NodeJS.ProcessE
   };
 }
 
-function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
-  const raw = readEnv(env, 'AGENTDB_TEST_IDENTITY_TOKENS');
+function parseTestIdentityMappings(raw: string | undefined) {
   const mappings = new Map<string, { issuer: string; subject: string }>();
   if (!raw) return mappings;
   for (const entry of raw.split(',')) {
@@ -65,6 +64,23 @@ function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
     if (token && issuer && subject) mappings.set(token, { issuer, subject });
   }
   return mappings;
+}
+
+function localInvoiceReviewMapping(config: AgentDbDeploymentConfig, env: NodeJS.ProcessEnv) {
+  const raw = readEnv(env, 'AGENTDB_LOCAL_INVOICE_REVIEW_IDENTITY_TOKEN');
+  if (!raw) return undefined;
+  const mappings = parseTestIdentityMappings(raw);
+  const [entry] = mappings;
+  if (
+    config.mode !== 'test' ||
+    !entry ||
+    mappings.size !== 1 ||
+    raw.includes(',') ||
+    !/^[A-Za-z0-9_-]{64}$/.test(entry[0])
+  ) {
+    throw new Error('Invalid dedicated local invoice review credential configuration.');
+  }
+  return { token: entry[0], ...entry[1] };
 }
 
 function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | undefined {
@@ -104,7 +120,11 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
   const providerCallbackPrincipalId =
     readEnv(env, 'AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID') ??
     '11111111-1111-1111-1111-111111111111';
-  const testMappings = parseTestIdentityMappings(env);
+  const testMappings = parseTestIdentityMappings(readEnv(env, 'AGENTDB_TEST_IDENTITY_TOKENS'));
+  const localInvoiceReview = localInvoiceReviewMapping(config, env);
+  if (localInvoiceReview && testMappings.size === 0) {
+    throw new Error('The local invoice review credential requires the configured test identity map.');
+  }
   const adminBinding = platformAdminBinding(env);
   const productionAuth = createProductionAuthAdapters({
     config,
@@ -118,6 +138,7 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
       ? createTestRequestAuthenticator({
           directory,
           mappings: testMappings,
+          ...(localInvoiceReview ? { localInvoiceReview } : {}),
           ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
         })
       : productionAuth.requestAuthentication;

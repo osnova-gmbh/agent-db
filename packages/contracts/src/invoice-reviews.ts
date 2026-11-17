@@ -44,6 +44,34 @@ export function parseQueryInvoiceReviewsRequest(value: unknown): Record<string, 
     ? { ...parsed, checkpointKey: text(p, 'checkpointKey', 256) }
     : { ...parsed, processingId: uuid(p, 'processingId') };
 }
+export function parseLocalInvoiceReviewDecision(value: unknown): Record<string, unknown> {
+  const p = asRecord(value);
+  assertExactKeys(p, ['expectedVersion', 'targetSha256', 'decision', 'corrections']);
+  const expectedVersion = p['expectedVersion'];
+  const targetSha256 = text(p, 'targetSha256', 64);
+  const decision = p['decision'];
+  if (
+    typeof expectedVersion !== 'number' ||
+    !Number.isInteger(expectedVersion) ||
+    expectedVersion < 1 ||
+    expectedVersion > 2147483647 ||
+    !/^[0-9a-f]{64}$/.test(targetSha256) ||
+    (decision !== 'correct' && decision !== 'resume')
+  ) {
+    throw new Error('validation_failed');
+  }
+  if (decision === 'correct') {
+    return {
+      expectedVersion,
+      targetSha256,
+      decision,
+      corrections: parseReviewedInvoice(p['corrections']),
+    };
+  }
+  if ('corrections' in p) throw new Error('validation_failed');
+  return { expectedVersion, targetSha256, decision };
+}
+
 export function parseReviewedInvoice(value: unknown): Record<string, string> {
   const p = asRecord(value);
   assertExactKeys(p, [

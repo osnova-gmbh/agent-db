@@ -84,8 +84,8 @@ const handoffMaintenance = {
 
 type Migration = { id: string; sha256: string; path: string };
 type Scenario = {
-  baseVersion: '1.0.0' | '1.1.0' | '1.3.0' | '1.4.0' | '1.5.4';
-  targetVersion: '1.1.0' | '1.3.0' | '1.4.0' | '1.4.1' | '1.5.5';
+  baseVersion: '1.0.0' | '1.1.0' | '1.3.0' | '1.4.0' | '1.5.4' | '1.5.5';
+  targetVersion: '1.1.0' | '1.3.0' | '1.4.0' | '1.4.1' | '1.5.5' | '1.5.6';
   digest: string;
   applied: Migration[];
   pending: Migration[];
@@ -212,6 +212,38 @@ describe('exact invoice retained-work installation exception', () => {
         change === 'binding' ? { ...request, installationId: TENANT, requirements: [] } : request;
       await expect(planModule({}, input, [scoped])).rejects.toThrow();
       if (change !== 'binding') expect(drained(query)).toBe(true);
+    },
+  );
+
+  it.each(['exact', 'different-digest', 'pending-migrations'] as const)(
+    'requires the exact schema-229 metadata update (%s)',
+    async (change) => {
+      const { query, request, approval } = scenario({
+        baseVersion: '1.5.5',
+        targetVersion: '1.5.6',
+        digest:
+          change === 'different-digest'
+            ? '0'.repeat(64)
+            : '54dc480ad6cb0edaa4f755c74c5cbd830719dc586823ee4740c09445868c4b94',
+        pending:
+          change === 'pending-migrations' ? pending([['000018__unexpected', '0'.repeat(64)]]) : [],
+        head: 229,
+        maxSchema: 229,
+      });
+      if (change === 'exact') {
+        await expect(planModule({}, request, [approval])).resolves.toMatchObject({
+          moduleVersion: '1.5.6',
+          pendingMigrations: [],
+          status: 'ready',
+        });
+        await expect(applyModule({}, request, [approval])).rejects.toThrow(
+          'reached installation attempt',
+        );
+        expect(drained(query)).toBe(false);
+      } else {
+        await expect(planModule({}, request, [approval])).rejects.toThrow();
+        expect(drained(query)).toBe(true);
+      }
     },
   );
 

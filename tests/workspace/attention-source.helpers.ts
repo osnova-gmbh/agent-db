@@ -38,6 +38,7 @@ export async function admitAttentionProcessing(
   );
   expect(claim.status, JSON.stringify(claim.body)).toBe(201);
   const body = await processingFixture(stack).admission(randomUUID());
+  body.namespace = String(route['namespace']);
   body.intake.source = source;
   body.intake.externalEventId = event;
   const admitted = await stack.post(

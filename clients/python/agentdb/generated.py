@@ -1037,6 +1037,19 @@ class InvoiceReviewRequest:
 
 
 @dataclass(frozen=True)
+class LocalInvoiceReview:
+    review: Any
+
+
+@dataclass(frozen=True)
+class LocalInvoiceReviewDecision:
+    expectedVersion: int
+    targetSha256: str
+    decision: Literal['correct', 'resume']
+    corrections: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class LookupAgentSettingsRequest:
     installationId: str
     settingsKey: str
@@ -2043,6 +2056,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'InvoiceReviewRedrive': InvoiceReviewRedrive,
     'InvoiceReviewRedriveRequest': InvoiceReviewRedriveRequest,
     'InvoiceReviewRequest': InvoiceReviewRequest,
+    'LocalInvoiceReview': LocalInvoiceReview,
+    'LocalInvoiceReviewDecision': LocalInvoiceReviewDecision,
     'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
     'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
@@ -2676,6 +2691,12 @@ class AgentDbClient:
 
     def getProcessingItem(self, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
         return _decode(self._request('GET', self._path("/v1/processing-items/{processingId}", processingId=processingId), None, 'client', options), 'ProcessingItemResource')
+
+    def getLocalInvoiceReview(self, processingId: str, options: AgentDbRequestOptions | None = None) -> LocalInvoiceReview:
+        return _decode(self._request('GET', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), None, 'client', options), 'LocalInvoiceReview')
+
+    def decideLocalInvoiceReview(self, body: LocalInvoiceReviewDecision, processingId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewOutcome:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), body, 'client', options), 'InvoiceReviewOutcome')
 
     def requeueProcessingItem(self, body: RequeueProcessingItemRequest, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
         return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/requeue", processingId=processingId), body, 'client', options), 'ProcessingItemResource')

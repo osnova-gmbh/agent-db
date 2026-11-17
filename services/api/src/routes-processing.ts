@@ -2,6 +2,7 @@ import {
   parseImportProcessingItemRequest,
   parsePrepareInvoiceReviewRequest,
   parseQueryInvoiceReviewsRequest,
+  parseLocalInvoiceReviewDecision,
   parseLookupNotificationArtifactRequest,
   parseObserveOperationalAttentionRequest,
   parseQueryOperationalAttentionRequest,
@@ -25,6 +26,21 @@ export function dispatchProcessingHttp(
   command: Command,
   query: Query,
 ): Result | undefined {
+  const review =
+    /^\/v1\/processing-items\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/invoice-review$/.exec(
+      path,
+    );
+  if (review && method === 'GET')
+    return query('invoice.review.local.get', { processingId: review[1]! });
+  if (review && method === 'POST')
+    return command(
+      'invoice.review.local',
+      {
+        processingId: review[1],
+        ...parseLocalInvoiceReviewDecision(body),
+      },
+      200,
+    );
   if (method === 'POST') {
     if (path === '/v1/invoice-reviews/prepare')
       return command('invoice.review.prepare', parsePrepareInvoiceReviewRequest(body), 200);

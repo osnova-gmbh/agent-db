@@ -17,7 +17,58 @@ const delivery = {
   jobId: AGENTDB_ID,
   deliveryGeneration: { type: 'integer', minimum: 0, maximum: 2147483647 },
 };
+const reviewVersion = {
+  expectedVersion: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  targetSha256: SHA256_SCHEMA,
+};
+const localDecision = { enum: ['correct', 'resume'] };
+const decimal = { type: 'string', pattern: '^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$' };
+const correctionFields = strictRequest(
+  {
+    supplier: { type: 'string', minLength: 1, maxLength: 256 },
+    invoiceNumber: { type: 'string', minLength: 1, maxLength: 128 },
+    invoiceDate: { type: 'string', format: 'date' },
+    dueDate: { type: 'string', format: 'date' },
+    grossAmount: decimal,
+    netAmount: decimal,
+    taxAmount: decimal,
+    currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+  },
+  ['supplier', 'invoiceNumber', 'invoiceDate', 'grossAmount', 'currency'],
+);
 export const INVOICE_REVIEW_SCHEMAS: ContractSchemaRegistry = {
+  LocalInvoiceReview: responseObject(
+    {
+      review: {
+        anyOf: [
+          { type: 'null' },
+          responseObject(
+            {
+              ...reviewVersion,
+              allowedDecisions: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 2,
+                uniqueItems: true,
+                items: localDecision,
+              },
+              invoice: correctionFields,
+            },
+            [...Object.keys(reviewVersion), 'allowedDecisions'],
+          ),
+        ],
+      },
+    },
+    ['review'],
+  ),
+  LocalInvoiceReviewDecision: strictRequest(
+    {
+      ...reviewVersion,
+      decision: localDecision,
+      corrections: correctionFields,
+    },
+    [...Object.keys(reviewVersion), 'decision'],
+  ),
   InvoiceReviewRedriveRequest: strictRequest(
     { ...delivery, reasonCode: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$' } },
     [...Object.keys(delivery), 'reasonCode'],

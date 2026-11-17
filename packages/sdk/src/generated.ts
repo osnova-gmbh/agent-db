@@ -116,6 +116,8 @@ export type InvoiceReviewQueueRoute = { namespace: string; installationId: strin
 export type InvoiceReviewRedrive = { invocationId: string; receiptId: string; requestId: string; jobId: string; deliveryGeneration: number; state: 'pending'; redriveNumber: number };
 export type InvoiceReviewRedriveRequest = { jobId: string; deliveryGeneration: number; reasonCode: string };
 export type InvoiceReviewRequest = { requestId: string; offerEventId: string; nonce: string; expectedVersion: number; expiresAt: string; targetKind: 'processing' | 'intake'; allowedVerbs: ReadonlyArray<'approve' | 'correct' | 'resume'>; context: Record<string, never> };
+export type LocalInvoiceReview = { review: unknown };
+export type LocalInvoiceReviewDecision = { expectedVersion: number; targetSha256: string; decision: 'correct' | 'resume'; corrections?: { supplier: string; invoiceNumber: string; invoiceDate: string; dueDate?: string; grossAmount: string; netAmount?: string; taxAmount?: string; currency: string } };
 export type LookupAgentSettingsRequest = { installationId: string; settingsKey: string };
 export type LookupAgentSpecializationRequest = { installationId: string };
 export type LookupCaseIntakeRequest = { source: string; externalEventId: string };
@@ -872,6 +874,14 @@ export class AgentDbClient {
 
   async getProcessingItem(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemResource> {
     return this.request('GET', `/v1/processing-items/${encodeURIComponent(path.processingId)}`, undefined, 'client', options);
+  }
+
+  async getLocalInvoiceReview(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<LocalInvoiceReview> {
+    return this.request('GET', `/v1/processing-items/${encodeURIComponent(path.processingId)}/invoice-review`, undefined, 'client', options);
+  }
+
+  async decideLocalInvoiceReview(input: LocalInvoiceReviewDecision, path: { processingId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewOutcome> {
+    return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/invoice-review`, input, 'client', options);
   }
 
   async requeueProcessingItem(input: RequeueProcessingItemRequest, path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemResource> {

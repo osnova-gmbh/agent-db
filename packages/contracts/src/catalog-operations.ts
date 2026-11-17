@@ -107,6 +107,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/processing-items/admit","operationId":"admitProcessingIntake","response":"ProcessingItemResource","status":202,"auth":"client","request":"AdmitProcessingIntakeRequest"},
   {"method":"POST","path":"/v1/processing-items/lookup","operationId":"lookupProcessingItem","response":"ProcessingItemResource","status":200,"auth":"client","request":"LookupProcessingItemRequest"},
   {"method":"GET","path":"/v1/processing-items/{processingId}","operationId":"getProcessingItem","response":"ProcessingItemResource","status":200,"auth":"client"},
+  {"method":"GET","path":"/v1/processing-items/{processingId}/invoice-review","operationId":"getLocalInvoiceReview","response":"LocalInvoiceReview","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/processing-items/{processingId}/invoice-review","operationId":"decideLocalInvoiceReview","request":"LocalInvoiceReviewDecision","response":"InvoiceReviewOutcome","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/processing-items/{processingId}/requeue","operationId":"requeueProcessingItem","response":"ProcessingItemResource","status":202,"auth":"client","request":"RequeueProcessingItemRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/processing-outcome","operationId":"settleProcessingAttempt","response":"ProcessingItemResource","status":200,"auth":"attempt","request":"SettleProcessingAttemptRequest"},
   {"method":"POST","path":"/v1/case-intakes/lookup","operationId":"lookupCaseIntake","response":"IntakeReceiptResource","status":200,"auth":"client","request":"LookupCaseIntakeRequest"},

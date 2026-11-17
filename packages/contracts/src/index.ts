@@ -387,6 +387,7 @@ export {
 export {
   parsePrepareInvoiceReviewRequest,
   parseQueryInvoiceReviewsRequest,
+  parseLocalInvoiceReviewDecision,
   parseInvoiceReviewInvoke,
   parseReviewedInvoice,
   parseInvoiceReviewQueueRoute,
