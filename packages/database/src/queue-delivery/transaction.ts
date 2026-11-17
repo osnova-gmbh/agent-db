@@ -13,6 +13,7 @@ export async function withQueueTransaction<T>(
   pool: Pool,
   identity: RequestIdentity,
   work: (tx: QueueTransaction) => Promise<T>,
+  options: { rollbackWhenEmpty?: boolean } = {},
 ): Promise<T> {
   const client = await pool.connect();
   try {
@@ -20,12 +21,13 @@ export async function withQueueTransaction<T>(
     await beginRequest(client, identity);
     // Hold a shared lock on recovery_state until commit. Freeze takes the
     // conflicting update lock, so no queue mutation can straddle the switch.
-    await client.query('SELECT core.queue_require_recovery_active()');
+    await queryOne(client, 'SELECT core.queue_require_recovery_active()');
     const db: QueueSqlExecutor = {
       executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
     };
     const result = await work({ client, db });
-    await client.query('COMMIT');
+    // Opt in only when an undefined result has no durable business mutations.
+    await client.query(options.rollbackWhenEmpty && result === undefined ? 'ROLLBACK' : 'COMMIT');
     return result;
   } catch (error) {
     try {

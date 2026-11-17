@@ -7,9 +7,8 @@ export type QueueRuntimeRole = 'agentdb_queue_api' | 'agentdb_queue_coordinator'
 
 /** Core-pool transactions retain their core-first search path after SET ROLE. */
 export async function assumeQueueRole(client: PoolClient, role: QueueRuntimeRole): Promise<void> {
-  await client.query(`SET LOCAL ROLE ${role}`);
   // pg-boss emits unqualified now(). A queue role cannot execute core.now().
-  await client.query('SET LOCAL search_path = pg_catalog, pgboss');
+  await client.query(`SET LOCAL ROLE ${role}; SET LOCAL search_path = pg_catalog, pgboss`);
 }
 
 interface NewDispatch extends Record<string, unknown> {
@@ -43,6 +42,13 @@ interface NewTimer extends Record<string, unknown> {
   startAfter: string;
 }
 
+interface TransactionTargets extends Record<string, unknown> {
+  dispatches: NewDispatch[];
+  actions: NewAction[];
+  timers: NewTimer[];
+  reviewCancellations: CancelReview[] | null;
+}
+
 /** Invoke only after a core command tagged its new dispatches in this transaction. */
 export async function bindNewQueueDispatches(
   client: PoolClient,
@@ -59,12 +65,36 @@ export async function bindNewQueueDispatches(
     await client.query('SELECT core.queue_require_recovery_active()');
     fenced = true;
   };
-  const row = await queryOne<{ targets: NewDispatch[] }>(
+  // Materialized dependencies preserve guarded discovery order in one round trip.
+  const row = await queryOne<{ targets: TransactionTargets }>(
     client,
-    'SELECT core.queue_transaction_targets() AS targets',
+    `WITH dispatch_targets AS MATERIALIZED (
+      SELECT core.queue_transaction_targets() AS targets
+    ), action_targets AS MATERIALIZED (
+      SELECT core.queue_action_transaction_targets() AS targets FROM dispatch_targets
+    ), timer_targets AS MATERIALIZED (
+      SELECT core.queue_timer_transaction_targets() AS targets FROM action_targets
+    )
+    SELECT jsonb_build_object(
+      'dispatches', dispatch_targets.targets,
+      'actions', action_targets.targets,
+      'timers', timer_targets.targets,
+      'reviewCancellations', CASE
+        WHEN $1::boolean
+          AND jsonb_array_length(dispatch_targets.targets) = 0
+          AND jsonb_array_length(action_targets.targets) = 0
+          AND jsonb_array_length(timer_targets.targets) = 0
+        THEN core.queue_action_review_cancellations()
+        ELSE NULL::jsonb
+      END
+    ) AS targets
+    FROM dispatch_targets CROSS JOIN action_targets CROSS JOIN timer_targets`,
+    [role === 'agentdb_queue_api'],
   );
+  if (!row) throw new CommandError('validation_failed', 'queue transaction targets');
+  const targets = row.targets;
   let bound = 0;
-  for (const target of row?.targets ?? []) {
+  for (const target of targets.dispatches) {
     await requireActive();
     const queueName = field(target, 'queueName');
     const dispatchId = field(target, 'dispatchId');
@@ -89,11 +119,7 @@ export async function bindNewQueueDispatches(
     ]);
     bound += 1;
   }
-  const actionRow = await queryOne<{ targets: NewAction[] }>(
-    client,
-    'SELECT core.queue_action_transaction_targets() AS targets',
-  );
-  for (const target of actionRow?.targets ?? []) {
+  for (const target of targets.actions) {
     await requireActive();
     const queueName = field(target, 'queueName');
     const tenantId = field(target, 'tenantId');
@@ -113,11 +139,7 @@ export async function bindNewQueueDispatches(
     );
     bound += 1;
   }
-  const timerRow = await queryOne<{ targets: NewTimer[] }>(
-    client,
-    'SELECT core.queue_timer_transaction_targets() AS targets',
-  );
-  for (const target of timerRow?.targets ?? []) {
+  for (const target of targets.timers) {
     await requireActive();
     const queueName = field(target, 'queueName');
     if (queueName !== 'agentdb.timer') throw new CommandError('validation_failed', 'timer queue');
@@ -140,11 +162,16 @@ export async function bindNewQueueDispatches(
     bound += 1;
   }
   if (role === 'agentdb_queue_api') {
-    const cancellations = await queryOne<{ targets: CancelReview[] }>(
-      client,
-      'SELECT core.queue_action_review_cancellations() AS targets',
-    );
-    for (const target of cancellations?.targets ?? []) {
+    let cancellations = targets.reviewCancellations;
+    if (cancellations === null) {
+      // Preserve cancellation discovery after all bindings.
+      const row = await queryOne<{ targets: CancelReview[] }>(
+        client,
+        'SELECT core.queue_action_review_cancellations() AS targets',
+      );
+      cancellations = row?.targets ?? [];
+    }
+    for (const target of cancellations) {
       await requireActive();
       const jobId = field(target, 'jobId');
       const queueName = field(target, 'queueName');

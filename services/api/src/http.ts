@@ -300,15 +300,19 @@ export function createAdminHttpServer(options: {
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
       if (method === 'POST' && isFrozenDispatchPath(path)) {
-        await options.unitOfWork.run(identity, async (scope) => {
-          const status = (await scope.queries.execute({
-            name: 'recovery.status',
-            input: {},
-          })) as { dispatchFrozen?: boolean };
-          if (status.dispatchFrozen) {
-            throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
-          }
-        });
+        const status = options.unitOfWork.readRecoveryStatus
+          ? await options.unitOfWork.readRecoveryStatus()
+          : await options.unitOfWork.run(
+              identity,
+              async (scope) =>
+                (await scope.queries.execute({
+                  name: 'recovery.status',
+                  input: {},
+                })) as { dispatchFrozen?: boolean },
+            );
+        if (status.dispatchFrozen) {
+          throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
+        }
       }
       if (
         method === 'POST' &&

@@ -5,6 +5,7 @@ import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/applica
 import type { RequestIdentity, TelemetryPort } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
 import { beginRequest } from './commands/begin-request.js';
+import { readRecoveryMode } from './commands/recovery.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import { CommandError, postgresRequestFailure } from './sql.js';
 import { queryOne } from './sql.js';
@@ -21,6 +22,10 @@ export function createApiRequestUnitOfWork(
 ): ApiRequestUnitOfWorkPort {
   return {
     capability: 'api-request-unit-of-work',
+    async readRecoveryStatus() {
+      const mode = await readRecoveryMode(pool);
+      return { mode, dispatchFrozen: mode === 'freeze' };
+    },
     async run<T>(
       identity: RequestIdentity,
       work: (scope: ApiRequestScope) => Promise<T>,

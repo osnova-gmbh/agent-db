@@ -26,40 +26,45 @@ export async function claimQueueWork(
   if (identity.scope !== 'worker' || !poolId || !UUID.test(poolId) || !idempotencyKey) {
     throw new CommandError('permission_denied', 'worker claim');
   }
-  return withQueueTransaction(pool, identity, async ({ client, db }) => {
-    // Membership is checked before replay and before touching a delivery.
-    const row = await queryOne<{ names: string[] }>(
-      client,
-      'SELECT core.worker_queue_names($1::uuid) AS names',
-      [poolId],
-    );
-    const key = claimKey(`${poolId}:${idempotencyKey}`);
-    const hash = createHash('sha256').update(`queue-claim-v2:${poolId}`).digest();
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-      `${identity.principalId}:${key}`,
-    ]);
-    const replay = await queryOne<{ claim: Record<string, unknown> | null }>(
-      client,
-      'SELECT core.queue_replay_claim($1,$2) AS claim',
-      [key, hash],
-    );
-    if (replay?.claim) return replay.claim;
-    for (const queueName of row?.names ?? []) {
-      await queue.ensureQueue(queueName);
-      const job = await queue.fetch(queueName, db);
-      if (!job) continue;
-      const dispatchId = field(job.data, 'dispatchId');
-      if (!UUID.test(dispatchId)) throw new CommandError('validation_failed', 'queue target');
-      const deadline = await lockedQueueDeadline(client, queueName, job.id, job.retryCount);
-      const claimed = await queryOne<{ claim: Record<string, unknown> }>(
+  return withQueueTransaction(
+    pool,
+    identity,
+    async ({ client, db }) => {
+      // Membership is checked before replay and before touching a delivery.
+      const row = await queryOne<{ names: string[] }>(
         client,
-        `SELECT core.queue_claim_delivery($1::uuid,$2::uuid,$3,$4,$5) AS claim`,
-        [dispatchId, job.id, job.retryCount, key, hash],
+        'SELECT core.worker_queue_names($1::uuid) AS names',
+        [poolId],
       );
-      await assertOriginalDeadline(client, deadline);
-      if (!claimed?.claim) throw new CommandError('not_found', 'queue claim');
-      return claimed.claim;
-    }
-    return undefined;
-  });
+      const key = claimKey(`${poolId}:${idempotencyKey}`);
+      const hash = createHash('sha256').update(`queue-claim-v2:${poolId}`).digest();
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `${identity.principalId}:${key}`,
+      ]);
+      const replay = await queryOne<{ claim: Record<string, unknown> | null }>(
+        client,
+        'SELECT core.queue_replay_claim($1,$2) AS claim',
+        [key, hash],
+      );
+      if (replay?.claim) return replay.claim;
+      for (const queueName of row?.names ?? []) {
+        await queue.ensureQueue(queueName);
+        const job = await queue.fetch(queueName, db);
+        if (!job) continue;
+        const dispatchId = field(job.data, 'dispatchId');
+        if (!UUID.test(dispatchId)) throw new CommandError('validation_failed', 'queue target');
+        const deadline = await lockedQueueDeadline(client, queueName, job.id, job.retryCount);
+        const claimed = await queryOne<{ claim: Record<string, unknown> }>(
+          client,
+          `SELECT core.queue_claim_delivery($1::uuid,$2::uuid,$3,$4,$5) AS claim`,
+          [dispatchId, job.id, job.retryCount, key, hash],
+        );
+        await assertOriginalDeadline(client, deadline);
+        if (!claimed?.claim) throw new CommandError('not_found', 'queue claim');
+        return claimed.claim;
+      }
+      return undefined;
+    },
+    { rollbackWhenEmpty: true },
+  );
 }

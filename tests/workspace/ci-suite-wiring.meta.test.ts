@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(214);
+    expect(sources).toHaveLength(216);
     expect(sources).toContain('named-database-install.postgres.test.ts');
     expect(sources).toContain('effect-capability-grants.unit.test.ts');
     expect(sources).toContain('effect-capability-grants.postgres.test.ts');
@@ -189,6 +189,8 @@ describe('verification and CI wiring contract', () => {
     expect(sources).toContain('worker-pool-legacy.postgres.test.ts');
     expect(sources).toContain('coordinator-action-heartbeat.unit.test.ts');
     expect(sources).toContain('queue-search-path.postgres.test.ts');
+    expect(sources).toContain('queue-bind-new.unit.test.ts');
+    expect(sources).toContain('http-recovery-preflight.unit.test.ts');
     expect(sources).toContain('managed-decision-recovery.postgres.test.ts');
     expect(sources).toContain('checkpoint-publication-recovery.postgres.test.ts');
     expect(sources).toContain('module-client-types.unit.test.ts');

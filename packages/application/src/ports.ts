@@ -238,5 +238,7 @@ export interface ApiRequestScope {
  */
 export interface ApiRequestUnitOfWorkPort {
   readonly capability: 'api-request-unit-of-work';
+  /** Reads global recovery metadata without opening a request transaction. */
+  readRecoveryStatus?(): Promise<{ mode: string; dispatchFrozen: boolean }>;
   run<T>(identity: RequestIdentity, work: (scope: ApiRequestScope) => Promise<T>): Promise<T>;
 }
