@@ -69,7 +69,7 @@ x-agentdb-coordinator-env: &agentdb-coordinator-env
 
 services:
   postgres:
-    image: agentdb-postgres:17
+    image: ${AGENTDB_POSTGRES_IMAGE:-agentdb-postgres:17}
     build:
       context: ../postgres
       dockerfile: Dockerfile
@@ -96,7 +96,7 @@ services:
     restart: 'no'
 
   minio:
-    image: agentdb-minio:7aac2a2c5b7c
+    image: ${AGENTDB_OBJECT_IMAGE:-agentdb-minio:7aac2a2c5b7c}
     build:
       context: ../minio
       dockerfile: Dockerfile
@@ -114,7 +114,7 @@ services:
     restart: 'no'
 
   migrator:
-    image: agentdb-service:local
+    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
@@ -134,7 +134,7 @@ services:
     restart: 'no'
 
   api:
-    image: agentdb-service:local
+    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
@@ -168,7 +168,7 @@ services:
     restart: 'no'
 
   coordinator:
-    image: agentdb-service:local
+    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
