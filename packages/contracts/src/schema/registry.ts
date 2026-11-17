@@ -1,6 +1,8 @@
 import { MESSAGING_SCHEMAS } from './messaging-schemas.js';
 import { REGISTRATION_READBACK_SCHEMAS } from './registration-readback-schemas.js';
 import { CAPABILITY_GRANT_SCHEMAS } from './capability-grant-schemas.js';
+import { INVOICE_REVIEW_SCHEMAS } from './invoice-review-schemas.js';
+import { OPERATIONAL_ATTENTION_SCHEMAS } from './operational-attention-schemas.js';
 import { PROVIDER_DISPATCH_SCHEMAS } from './provider-dispatch-schemas.js';
 import { HTTP_OPERATIONS } from '../catalog.js';
 import { ADMIN_SCHEMAS } from './admin-schemas.js';
@@ -36,6 +38,8 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   MESSAGING_SCHEMAS,
   REGISTRATION_READBACK_SCHEMAS,
   CAPABILITY_GRANT_SCHEMAS,
+  OPERATIONAL_ATTENTION_SCHEMAS,
+  INVOICE_REVIEW_SCHEMAS,
   MODULE_SCHEMAS,
   INFRA_SCHEMAS,
   PROVIDER_DISPATCH_SCHEMAS,

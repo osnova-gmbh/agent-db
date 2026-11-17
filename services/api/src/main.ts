@@ -3,6 +3,7 @@ import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
   ApiMailboxQueuePort,
+  ApiInvoiceReviewQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   StructuredLoggingPort,
@@ -30,6 +31,7 @@ export interface ApiFactoryOptions {
   mailboxQueue?: ApiMailboxQueuePort;
   messaging?: ApiMessagingPort;
   messageTracer?: MessageTracer;
+  invoiceReviewQueue?: ApiInvoiceReviewQueuePort;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
   auth: HttpAuthPorts;
@@ -55,6 +57,7 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
     ...(options.mailboxQueue ? { mailboxQueue: options.mailboxQueue } : {}),
     ...(options.messaging ? { messaging: options.messaging } : {}),
     ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
+    ...(options.invoiceReviewQueue ? { invoiceReviewQueue: options.invoiceReviewQueue } : {}),
     auth: options.auth,
     port: options.adminPort,
     artifacts: options.artifacts,

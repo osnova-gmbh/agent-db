@@ -3,6 +3,8 @@ import pg from 'pg';
 import { discoverCoreMigrations, type DiscoveredMigration } from './discover.js';
 import { MigrationInputError } from './errors.js';
 import { acquireCoreMigrationLock, type LockSession } from './lock.js';
+import { selectMigrationLineage } from './invoice-lineage.js';
+import { checksumMigrationSql } from './normalize.js';
 
 export const LEDGER_TABLE = 'core.schema_migrations';
 
@@ -76,7 +78,13 @@ export function verifyAppliedPrefix(
   for (let i = 0; i < applied.length; i += 1) {
     const have = applied[i];
     const want = discovered[i];
-    if (!have || !want || have.identity !== want.identity || have.digest !== want.digest) {
+    if (
+      !have ||
+      !want ||
+      have.sequence !== want.sequence ||
+      have.identity !== want.identity ||
+      have.digest !== want.digest
+    ) {
       throw new MigrationInputError(
         'CHECKSUM',
         `applied migration prefix diverged at ${have?.identity ?? 'missing'}`,
@@ -97,6 +105,15 @@ export async function applyPending(
   const applied: DiscoveredMigration[] = [];
   for (const migration of pending) {
     const sql = readFileSync(migration.path, 'utf8');
+    if (checksumMigrationSql(sql) !== migration.digest) {
+      throw new MigrationInputError(
+        'CHECKSUM',
+        `migration changed during run: ${migration.identity}`,
+        {
+          identity: migration.identity,
+        },
+      );
+    }
     await client.query('BEGIN');
     try {
       await client.query(sql);
@@ -138,7 +155,8 @@ export async function runCoreMigrations(
     }
     await ensureLedger(lock.client);
     const applied = await loadApplied(lock.client);
-    const pending = verifyAppliedPrefix(discovered, applied);
+    const lineage = selectMigrationLineage(root, discovered, applied);
+    const pending = verifyAppliedPrefix(lineage, applied);
     if (mode === 'up') {
       const newly = await applyPending(lock.client, pending);
       return { applied: newly, verified: applied, pending: pending.slice(newly.length) };

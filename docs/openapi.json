@@ -29003,6 +29003,658 @@
           "sourceMetadata"
         ]
       },
+      "InvoiceReviewAttestation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema": {
+            "const": "teams.review.attestation.v1"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$"
+          },
+          "payload": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{86}$"
+          }
+        },
+        "required": [
+          "schema",
+          "key_id",
+          "payload",
+          "signature"
+        ]
+      },
+      "InvoiceReviewDeliveryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deliveryGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "jobId",
+          "deliveryGeneration"
+        ]
+      },
+      "InvoiceReviewDeliveryResult": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "invocationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "state": {
+            "enum": [
+              "active",
+              "retry",
+              "failed",
+              "decided"
+            ]
+          },
+          "reviewId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "disposition": {
+            "enum": [
+              "applied",
+              "rejected"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "invocationId",
+          "receiptId",
+          "requestId",
+          "state"
+        ]
+      },
+      "InvoiceReviewInvocation": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "invocationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "attestationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "decided"
+            ]
+          }
+        },
+        "required": [
+          "invocationId",
+          "receiptId",
+          "requestId",
+          "attestationSha256",
+          "state"
+        ]
+      },
+      "InvoiceReviewInvocationClaim": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "invocationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "attestationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deliveryGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "bodyBase64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30000
+          }
+        },
+        "required": [
+          "invocationId",
+          "receiptId",
+          "requestId",
+          "attestationSha256",
+          "jobId",
+          "deliveryGeneration",
+          "bodyBase64"
+        ]
+      },
+      "InvoiceReviewOutcome": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "disposition": {
+            "enum": [
+              "applied",
+              "rejected"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "correct",
+              "resume"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reviewId",
+          "requestId",
+          "disposition",
+          "reasonCode",
+          "decision",
+          "decidedAt"
+        ]
+      },
+      "InvoiceReviewPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "reviews"
+        ]
+      },
+      "InvoiceReviewQueueHealth": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retry": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "oldestPendingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "pending",
+          "active",
+          "retry",
+          "failed",
+          "oldestPendingAt"
+        ]
+      },
+      "InvoiceReviewQueueRoute": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
+        ]
+      },
+      "InvoiceReviewRedrive": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "invocationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "receiptId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deliveryGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "const": "pending"
+          },
+          "redriveNumber": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "invocationId",
+          "receiptId",
+          "requestId",
+          "jobId",
+          "deliveryGeneration",
+          "state",
+          "redriveNumber"
+        ]
+      },
+      "InvoiceReviewRedriveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "deliveryGeneration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          }
+        },
+        "required": [
+          "jobId",
+          "deliveryGeneration",
+          "reasonCode"
+        ]
+      },
+      "InvoiceReviewRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "offerEventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "nonce": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "targetKind": {
+            "enum": [
+              "processing",
+              "intake"
+            ]
+          },
+          "allowedVerbs": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "enum": [
+                "approve",
+                "correct",
+                "resume"
+              ]
+            }
+          },
+          "context": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "requestId",
+          "offerEventId",
+          "nonce",
+          "expectedVersion",
+          "expiresAt",
+          "targetKind",
+          "allowedVerbs",
+          "context"
+        ]
+      },
+      "LocalInvoiceReview": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "review": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "targetSha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "allowedDecisions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "correct",
+                        "resume"
+                      ]
+                    }
+                  },
+                  "invoice": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "supplier": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "invoiceNumber": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "invoiceDate": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "dueDate": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "grossAmount": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+                      },
+                      "netAmount": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+                      },
+                      "taxAmount": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      }
+                    },
+                    "required": [
+                      "supplier",
+                      "invoiceNumber",
+                      "invoiceDate",
+                      "grossAmount",
+                      "currency"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "targetSha256",
+                  "allowedDecisions"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "review"
+        ]
+      },
+      "LocalInvoiceReviewDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "targetSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "decision": {
+            "enum": [
+              "correct",
+              "resume"
+            ]
+          },
+          "corrections": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "supplier": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "invoiceNumber": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "invoiceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "dueDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "grossAmount": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+              },
+              "netAmount": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+              },
+              "taxAmount": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,4})?$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": [
+              "supplier",
+              "invoiceNumber",
+              "invoiceDate",
+              "grossAmount",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "targetSha256",
+          "decision"
+        ]
+      },
       "LookupAgentSettingsRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -29077,6 +29729,21 @@
         "required": [
           "namespace",
           "key"
+        ]
+      },
+      "LookupNotificationArtifactRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "sha256"
         ]
       },
       "LookupProcessingItemRequest": {
@@ -30280,6 +30947,196 @@
           "principalId"
         ]
       },
+      "NotificationArtifactLookup": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "artifact": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "artifact"
+        ]
+      },
+      "ObserveOperationalAttentionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scanStaleSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800
+          },
+          "processingStaleSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800
+          },
+          "sourceSchemaVersion": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "bookingEventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
+        ]
+      },
+      "OperationalAttentionObservation": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "routeKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "observedRecords": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transitionsCreated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "routeKey",
+          "through",
+          "observedRecords",
+          "transitionsCreated"
+        ]
+      },
+      "OperationalAttentionPage": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "routeKey": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "nextAfter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,17})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "minLength": 36,
+                  "maxLength": 36
+                },
+                "position": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,17})$"
+                },
+                "incidentAnchor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "transitionVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "transitionKind": {
+                  "type": "string",
+                  "enum": [
+                    "failure",
+                    "recovery",
+                    "booked"
+                  ]
+                },
+                "source": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "eventId",
+                "position",
+                "incidentAnchor",
+                "transitionVersion",
+                "transitionKind",
+                "source"
+              ]
+            }
+          }
+        },
+        "required": [
+          "routeKey",
+          "through",
+          "nextAfter",
+          "items"
+        ]
+      },
       "ParkAttemptRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -30635,6 +31492,53 @@
           "operation",
           "idempotencyKey",
           "inputSha256"
+        ]
+      },
+      "PrepareInvoiceReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration",
+          "eventId"
         ]
       },
       "PrincipalResource": {
@@ -31648,6 +32552,134 @@
           "status",
           "version",
           "rootWorkItemId"
+        ]
+      },
+      "QueryInvoiceReviewsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "processingId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "checkpointKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "pendingIntake": {
+            "const": true
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "processingId"
+            ]
+          },
+          {
+            "required": [
+              "checkpointKey"
+            ]
+          },
+          {
+            "required": [
+              "pendingIntake"
+            ]
+          }
+        ]
+      },
+      "QueryOperationalAttentionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "configurationSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "scanGeneration": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "credentialAccount": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "after": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "through": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "namespace",
+          "installationId",
+          "sourceId",
+          "configurationSha256",
+          "scanGeneration"
         ]
       },
       "QueueDeliveryClaim": {

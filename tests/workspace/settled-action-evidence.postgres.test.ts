@@ -122,6 +122,8 @@ describe('settled action evidence projection', () => {
 
   it('publishes wire surface 211 with physical head 216 and settled guards', async () => {
     expect(RELEASE_MANIFEST.components.schema).toBe('000217__operator_bootstrap');
+  it('publishes wire surface 211 with physical head 276 and settled guards', async () => {
+    expect(RELEASE_MANIFEST.components.schema).toBe('000211__universal_policy_release');
     expect(RELEASE_MANIFEST.core.migrations).toContain(
       '000198__settled_action_evidence_projection',
     );

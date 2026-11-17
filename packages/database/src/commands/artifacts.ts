@@ -85,7 +85,7 @@ export async function getArtifactUpload(
             expires_at AS "expiresAt",
             expires_at <= core.now() AS expired
        FROM core.artifact_uploads
-      WHERE upload_id = $1::uuid`,
+      WHERE upload_id = $1::uuid AND core.notification_upload_allowed(upload_id)`,
     [uploadId],
   );
   if (!row) return {};
