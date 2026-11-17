@@ -378,3 +378,9 @@ END; $$;
 ALTER FUNCTION core.redrive_invoice_review_invocation(uuid,uuid,integer,text,text,uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.redrive_invoice_review_invocation(uuid,uuid,integer,text,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.redrive_invoice_review_invocation(uuid,uuid,integer,text,text,uuid) TO agentdb_queue_api;
+
+-- Restrict raw upload lookups before the API can write to the object store.
+-- The owner-executed predicate keeps its own tenant and uploader checks.
+CREATE POLICY artifact_uploads_notification_owner ON core.artifact_uploads
+  AS RESTRICTIVE FOR SELECT TO agentdb_api
+  USING (core.notification_upload_allowed(upload_id));

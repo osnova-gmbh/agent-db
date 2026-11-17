@@ -221,6 +221,19 @@ describe('security snapshot invariants', () => {
       assertSecurityInvariants({
         ...sample(),
         privileges: [
+          {
+            grantee: 'agentdb_queue_api',
+            schema: 'core',
+            name: 'prepare_invoice_review_invocation_before_freeze_guard(jsonb, text)',
+            privilege: 'EXECUTE',
+          },
+        ],
+      }),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        privileges: [
           { grantee: 'agentdb_api', schema: 'pgboss', name: 'job', privilege: 'SELECT' },
         ],
       }),

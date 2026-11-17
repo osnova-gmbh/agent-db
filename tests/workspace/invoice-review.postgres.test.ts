@@ -7,6 +7,7 @@ import { processingFixture } from './durable-processing.helpers.ts';
 import { admitAttentionProcessing } from './attention-source.helpers.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
+import { seedAllocatedUpload } from './artifact-finalize-required.helpers.ts';
 let stack: GovernanceStack;
 let route: Record<string, unknown>;
 let human: string;
@@ -196,12 +197,55 @@ describe('attested canonical invoice reviews', () => {
         },
       ],
     );
+    await stack.ownerQuery(
+      "UPDATE core.capability_grants SET revoked_at=core.now() WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.execute'",
+      [stack.ids.tenantA, stack.ids.cam],
+    );
   }, 240000);
   afterAll(async () => {
     if (priorKeys === undefined) delete process.env['AGENTDB_REVIEW_ATTESTATION_KEYS'];
     else process.env['AGENTDB_REVIEW_ATTESTATION_KEYS'] = priorKeys;
     await stack?.stop();
   }, 120000);
+  it('protects notification upload content by uploader and tenant while allowing the owner', async () => {
+    const content = '{"fixture":"notification-upload-owner"}';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const byteLength = Buffer.byteLength(content);
+    const allocate = (headers: Record<string, string>) =>
+      stack.post(
+        '/v1/artifact-uploads',
+        {
+          mediaType: 'application/json',
+          classification: 'internal',
+          sha256,
+          byteLength,
+        },
+        headers,
+      );
+    const owned = await allocate(stack.cam(randomUUID()));
+    const sameTenant = await allocate(stack.ada(randomUUID()));
+    expect(owned.status, JSON.stringify(owned.body)).toBe(201);
+    expect(sameTenant.status, JSON.stringify(sameTenant.body)).toBe(201);
+    const otherTenant = await seedAllocatedUpload(stack.ownerQuery, stack.ids.tenantB, {
+      sha256,
+      byteLength,
+      mediaType: 'application/json',
+    });
+    const put = (uploadId: unknown, headers: Record<string, string>) =>
+      stack.putContent('/v1/artifact-uploads/' + uploadId + '/content', content, headers);
+    expect((await put(sameTenant.body['uploadId'], stack.cam(randomUUID()))).status).toBe(404);
+    expect((await put(otherTenant.uploadId, stack.cam(randomUUID()))).status).toBe(404);
+    expect((await put(otherTenant.uploadId, stack.ada(randomUUID()))).status).toBe(404);
+    expect((await put(owned.body['uploadId'], stack.bev(randomUUID()))).status).toBe(404);
+    const written = await put(owned.body['uploadId'], stack.cam(randomUUID()));
+    expect(written.status, JSON.stringify(written.body)).toBe(200);
+    const finalized = await stack.post(
+      '/v1/artifact-uploads/' + owned.body['uploadId'] + '/finalize',
+      { sha256, byteLength },
+      stack.cam(randomUUID()),
+    );
+    expect(finalized.status, JSON.stringify(finalized.body)).toBe(200);
+  });
   it.each(['correct', 'resume'])(
     'local Cogit %s schedules the reviewed PDF exactly once',
     async (decision) => {
@@ -336,10 +380,6 @@ describe('attested canonical invoice reviews', () => {
     },
   );
   it('offers one immutable v3 source, preserves the prior snapshot, and renews expired controls without stranding the hold', async () => {
-    await stack.ownerQuery(
-      "UPDATE core.capability_grants SET revoked_at=core.now() WHERE tenant_id=$1 AND principal_id=$2 AND capability='action.execute'",
-      [stack.ids.tenantA, stack.ids.cam],
-    );
     await stack.ownerQuery(
       "INSERT INTO core.provider_operations(provider,operation,idempotent,has_status_lookup,risk_class,requires_approval) VALUES('microsoft-teams','notification.send',false,true,'low',false) ON CONFLICT DO NOTHING",
     );
