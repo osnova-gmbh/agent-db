@@ -37,8 +37,10 @@ describe('deadline classification across raw transaction boundaries', () => {
         code: 'database_response_timeout',
         retryable: false,
       });
-      expect(statements.slice(-2)).toEqual(['COMMIT', 'ROLLBACK']);
+      expect(statements.at(-1)).toBe('COMMIT');
+      expect(statements).not.toContain('ROLLBACK');
       expect(release).toHaveBeenCalledOnce();
+      expect(release).toHaveBeenCalledWith(true);
     },
   );
 

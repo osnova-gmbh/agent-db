@@ -9,6 +9,7 @@ import type {
 import { assumeQueueRole, bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
 import { CommandError, queryOne } from './sql.js';
+import { rollbackForReuse } from './connection-recovery.js';
 
 type ActionKind = 'dispatch' | 'reconcile';
 
@@ -35,6 +36,7 @@ async function inQueueTransaction<T>(
   work: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     await client.query('SELECT set_config($1,$2,true)', [
@@ -47,10 +49,10 @@ async function inQueueTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    discard = !(await rollbackForReuse(client, error));
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
