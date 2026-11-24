@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { ApiTransactionalQueuePort, QueueSqlExecutor } from '@agentdb/application';
 import { CommandError, queryOne } from '../../sql.js';
+import { rollbackForReuse } from '../../connection-recovery.js';
 
 export interface CutoverContext {
   readonly client: PoolClient;
@@ -16,6 +17,7 @@ export async function cutoverTransaction<T>(
   work: (context: CutoverContext) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     await requireCutoverOperator(client);
@@ -34,10 +36,10 @@ export async function cutoverTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    discard = !(await rollbackForReuse(client, error));
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

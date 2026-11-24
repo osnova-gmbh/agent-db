@@ -7,26 +7,17 @@ export async function applyStartupRecoveryMode(
   recoveryMode: RecoveryMode,
 ): Promise<void> {
   if (recoveryMode !== 'freeze') return;
-  const client = await pool.connect();
-  try {
-    await enterRecoveryFreeze(client);
-  } finally {
-    client.release();
-  }
+  // Pool.query owns this single statement and discards clients on driver errors.
+  await enterRecoveryFreeze(pool);
 }
 
 export async function readDispatchFrozenFromDb(pool: Pool): Promise<boolean> {
-  const client = await pool.connect();
-  try {
-    const row = await client.query<{ mode: string }>(
-      "SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'",
-    );
-    const mode = row.rows[0]?.mode;
-    if (!mode) {
-      throw new Error('recovery state unreadable');
-    }
-    return mode === 'freeze';
-  } finally {
-    client.release();
+  const row = await pool.query<{ mode: string }>(
+    "SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'",
+  );
+  const mode = row.rows[0]?.mode;
+  if (!mode) {
+    throw new Error('recovery state unreadable');
   }
+  return mode === 'freeze';
 }

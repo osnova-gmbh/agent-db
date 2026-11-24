@@ -10,6 +10,7 @@ import {
 import { migrateOneDispatch } from './dispatch.js';
 import { migrateOneTimer } from './timers.js';
 import { CommandError, queryOne } from '../../sql.js';
+import { hasUnknownQueryOutcome, rollbackForReuse } from '../../connection-recovery.js';
 
 export interface CutoverInventory {
   readonly cutoverEnabled: boolean;
@@ -28,6 +29,7 @@ export interface CutoverInventory {
 
 async function inventory(pool: Pool): Promise<CutoverInventory> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await requireCutoverOperator(client);
     const readiness = await queryOne<{ value: Record<string, unknown> }>(
@@ -73,8 +75,11 @@ async function inventory(pool: Pool): Promise<CutoverInventory> {
       processing: Object.fromEntries(processing.rows.map((row) => [row.state, row.count])),
       actions: Object.fromEntries(actions.rows.map((row) => [row.lifecycle, row.count])),
     };
+  } catch (error) {
+    discard = hasUnknownQueryOutcome(error);
+    throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
@@ -92,6 +97,7 @@ async function step(pool: Pool, queue: ApiTransactionalQueuePort): Promise<strin
 
 async function enable(pool: Pool): Promise<CutoverInventory> {
   const client = await pool.connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     await requireCutoverOperator(client);
@@ -149,10 +155,10 @@ async function enable(pool: Pool): Promise<CutoverInventory> {
     }
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    discard = !(await rollbackForReuse(client, error));
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
   return inventory(pool);
 }
