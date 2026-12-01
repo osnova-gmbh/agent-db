@@ -19,3 +19,9 @@ END; $$;
 ALTER FUNCTION core.record_message_cancellation(text,uuid,text) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.record_message_cancellation(text,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.record_message_cancellation(text,uuid,text) TO agentdb_queue_api;
+
+-- The messaging routes change the published API contract; record its digest
+-- so API readiness accepts the migrated schema.
+UPDATE core.component_versions
+ SET version='247a8cf6db2d1afb98735326275cf09c430601b1f101a780b1695347d8247036',
+ recorded_at=clock_timestamp() WHERE component='openapi';
