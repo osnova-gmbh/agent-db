@@ -278,6 +278,12 @@ class BindUniversalPolicyRequest:
 
 
 @dataclass(frozen=True)
+class CancelMessageRequest:
+    recipientId: str
+    messageId: str
+
+
+@dataclass(frozen=True)
 class CancelRunRequest:
     expectedVersion: int
 
@@ -1100,6 +1106,36 @@ class MembershipResource:
     principalId: str
     role: Literal['tenant_admin', 'member', 'viewer']
     version: int
+
+
+@dataclass(frozen=True)
+class MessageIntent:
+    recipientId: str
+    messageId: str
+    operation: str
+    input: dict[str, Any]
+    expiresAt: str
+    contextId: str | None = None
+    taskId: str | None = None
+    expectedVersion: int | None = None
+
+
+@dataclass(frozen=True)
+class MessagePage:
+    totalSize: int
+    tasks: list[MessageTask]
+    nextCursor: str | None = None
+
+
+@dataclass(frozen=True)
+class MessageTask:
+    taskId: str
+    contextId: str
+    state: Literal['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled']
+    version: int
+    nativeWorkId: str | None = None
+    result: dict[str, Any] | None = None
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2001,6 +2037,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttentionResource': AttentionResource,
     'BindPolicyRequest': BindPolicyRequest,
     'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
+    'CancelMessageRequest': CancelMessageRequest,
     'CancelRunRequest': CancelRunRequest,
     'CapabilityGrantPage': CapabilityGrantPage,
     'CapabilityGrantResource': CapabilityGrantResource,
@@ -2095,6 +2132,9 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'MailboxSourceResource': MailboxSourceResource,
     'MarkModelSpendUncertainRequest': MarkModelSpendUncertainRequest,
     'MembershipResource': MembershipResource,
+    'MessageIntent': MessageIntent,
+    'MessagePage': MessagePage,
+    'MessageTask': MessageTask,
     'ModelSpendBalanceResource': ModelSpendBalanceResource,
     'ModelSpendReconciliationResource': ModelSpendReconciliationResource,
     'ModelSpendReservationResource': ModelSpendReservationResource,
@@ -2908,3 +2948,15 @@ class AgentDbClient:
 
     def retireAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
         return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retire", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')
+
+    def acceptMessage(self, body: MessageIntent, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        return _decode(self._request('POST', "/v1/messages", body, 'client', options), 'MessageTask')
+
+    def listMessages(self, options: AgentDbRequestOptions | None = None) -> MessagePage:
+        return _decode(self._request('GET', "/v1/messages", None, 'client', options), 'MessagePage')
+
+    def getMessage(self, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        return _decode(self._request('GET', self._path("/v1/messages/{taskId}", taskId=taskId), None, 'client', options), 'MessageTask')
+
+    def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')

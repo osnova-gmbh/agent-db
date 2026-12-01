@@ -1,0 +1,640 @@
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApiMessaging } from '../../packages/database/src/messaging/index.ts';
+import { createMessageOutbox } from '../../packages/database/src/messaging/outbound.ts';
+import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
+import {
+  startGovernanceStack,
+  migrateGovernanceFixture,
+  type GovernanceStack,
+} from './governance-postgres.helpers.ts';
+import { installInvoicePackage } from './invoice-package-install.helpers.ts';
+import { settingsValues } from './governance-settings.fixture.ts';
+import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
+import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
+import type { RequestIdentity, MessageIntent } from '../../packages/contracts/src/index.ts';
+import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
+describe('durable message bindings and outbound delivery', () => {
+  let stack: GovernanceStack;
+  let pool: pg.Pool;
+  let adapters: ReturnType<typeof createPgBossAdapters>;
+  let identity: RequestIdentity;
+  let installation: string;
+  const limits = {
+    maxConcurrentAdmissions: 8,
+    admissionTimeoutMs: 10000,
+    maxPayloadBytes: 65536,
+    maxPendingPerCaller: 20,
+    maxTtlSeconds: 3600,
+    retentionSeconds: 7200,
+    maxPageSize: 20,
+  };
+  const intent = (messageId: string): MessageIntent => ({
+    recipientId: 'fixture',
+    messageId,
+    operation: 'inspect.v1',
+    input: { question: 'count' },
+    expiresAt: new Date(Date.now() + 300000).toISOString(),
+  });
+  async function prepareQuery(_identity: RequestIdentity, request: MessageIntent) {
+    const content = JSON.stringify(request);
+    const artifact = await finalizeArtifactViaApi(stack, content, randomUUID(), {
+      mediaType: 'application/json',
+    });
+    return {
+      command: 'queries.accept' as const,
+      input: { installationId: installation, input: { text: content, sha256: artifact.sha256 } },
+    };
+  }
+  const make = () =>
+    createApiMessaging(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'fixture',
+          installationId: installation,
+          operations: ['inspect.v1'],
+          prepare: prepareQuery,
+        },
+      ],
+      limits,
+    );
+  async function register(recipient: string, principal: string, command: string) {
+    const admin = new pg.Pool({ ...stack.apiConnection, user: 'agentdb_api' });
+    const administrator = await stack.ownerQuery(
+      "SELECT principal_id FROM core.principals WHERE kind='platform_admin' LIMIT 1",
+    );
+    const client = await admin.connect();
+    try {
+      await client.query('BEGIN');
+      await beginRequest(client, {
+        scope: 'platform',
+        principalId: String(administrator.rows[0]!.principal_id),
+        requestId: randomUUID(),
+        correlationId: randomUUID(),
+      });
+      await client.query(
+        'SELECT core.register_message_recipient($1::uuid,$2,$3::uuid,$4::uuid,$5,true)',
+        [identity.tenantId, recipient, installation, principal, command],
+      );
+      await client.query('COMMIT');
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      await admin.end();
+    }
+  }
+  beforeAll(async () => {
+    stack = await startGovernanceStack('msg_a2a', 18894, 199, {
+      project: 'invoice-governance-owned-' + randomUUID().replaceAll('-', ''),
+      port: await freeResourcePort(),
+    });
+    await installInvoicePackage(stack);
+    await migrateGovernanceFixture(stack);
+    installation = stack.ids.installationA!;
+    identity = {
+      scope: 'tenant',
+      tenantId: stack.ids.tenantA!,
+      principalId: stack.ids.ada!,
+      requestId: randomUUID(),
+      correlationId: randomUUID(),
+    };
+    pool = new pg.Pool({
+      ...stack.apiConnection,
+      user: 'agentdb_queue_api',
+      connectionTimeoutMillis: 10000,
+    });
+    adapters = createPgBossAdapters({
+      ...stack.apiConnection,
+      user: 'agentdb_queue_api',
+    } as Parameters<typeof createPgBossAdapters>[0]);
+    await register('fixture', identity.principalId, 'queries.accept');
+    for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])
+      await stack.ownerQuery(
+        'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,$3,\'{"recipientId":"fixture"}\'::jsonb)',
+        [identity.tenantId, identity.principalId, capability],
+      );
+  }, 240000);
+  afterAll(async () => {
+    await adapters?.stop();
+    await pool?.end();
+    await stack?.stop();
+  }, 120000);
+  it('admits concurrently once, recovers after replacement, and rejects changed intent', async () => {
+    const request = intent(randomUUID());
+    const results = await Promise.all([
+      make().accept(identity, request),
+      make().accept(identity, request),
+    ]);
+    expect(results[0].taskId).toBe(results[1].taskId);
+    const replay = await make().accept(identity, request);
+    expect(replay.taskId).toBe(results[0].taskId);
+    const rows = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query(
+        'SELECT count(*)::int AS count FROM core.message_bindings WHERE message_id=$1',
+        [request.messageId],
+      ),
+    );
+    expect(rows.rows[0]?.count).toBe(1);
+    await expect(
+      make().accept(identity, { ...request, input: { question: 'changed' } }),
+    ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+    const wrong = { ...identity, principalId: stack.ids.cam! };
+    await expect(make().get(wrong, 'fixture', replay.taskId)).rejects.toMatchObject({
+      code: 'permission_denied',
+    });
+    expect(
+      (await make().list(identity, 'fixture', 20)).tasks.some((t) => t.taskId === replay.taskId),
+    ).toBe(true);
+  });
+  it('retries uncertain outbound acceptance with the immutable identity after replacement', async () => {
+    let sends = 0;
+    const requests: string[] = [];
+    const peer = {
+      recipientId: 'fixture',
+      deliver: async (request: MessageIntent) => {
+        requests.push(request.messageId);
+        sends++;
+        if (sends === 1) throw new Error('response lost');
+        return { accepted: true as const, receipt: { taskId: 'remote-fixed' } };
+      },
+    };
+    const settings = {
+      maxConcurrentAdmissions: 8,
+      admissionTimeoutMs: 10000,
+      retryLimit: 2,
+      retryDelaySeconds: 1,
+      timeoutMs: 1000,
+      maxTtlSeconds: 3600,
+      retentionSeconds: 7200,
+      maxPayloadBytes: 65536,
+      maxPending: 20,
+    };
+    const first = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [peer],
+      settings,
+    );
+    const request = intent(randomUUID());
+    const accepted = await first.enqueue(request);
+    expect((await first.enqueue(request)).deliveryId).toBe(accepted.deliveryId);
+    await first.runOne();
+    await stack.ownerQuery(
+      "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE data->>'deliveryId'=$1",
+      [accepted.deliveryId],
+    );
+    const restarted = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [peer],
+      settings,
+    );
+    await restarted.runOne();
+    expect(requests).toEqual([request.messageId, request.messageId]);
+    expect(await restarted.inspect(accepted.deliveryId)).toMatchObject({
+      outcome: 'accepted',
+      receipt: { taskId: 'remote-fixed' },
+    });
+  });
+  it('rejects stale outbound settlement after the delivery generation changes', async () => {
+    let release!: () => void;
+    let entered!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const peer = {
+      recipientId: 'fixture',
+      deliver: async () => {
+        entered();
+        await blocked;
+        return { accepted: true as const, receipt: { taskId: 'late' } };
+      },
+    };
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [peer],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const accepted = await sender.enqueue(intent(randomUUID()));
+    const running = sender.runOne();
+    await Promise.race([
+      ready,
+      running.then(() => {
+        throw new Error('delivery ended before transport');
+      }),
+    ]);
+    const row = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query('SELECT job_id FROM core.message_outbound WHERE delivery_id=$1::uuid', [
+        accepted.deliveryId,
+      ]),
+    );
+    await stack.ownerQuery('UPDATE pgboss.job SET retry_count=retry_count+1 WHERE id=$1::uuid', [
+      row.rows[0]!.job_id,
+    ]);
+    release();
+    await expect(running).rejects.toMatchObject({ code: 'stale_attempt' });
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({
+      outcome: 'pending',
+      receipt: null,
+    });
+  });
+  it('expires an undelivered obligation without calling the peer', async () => {
+    let calls = 0;
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          deliver: async () => {
+            calls++;
+            return { accepted: true as const, receipt: { taskId: 'unexpected' } };
+          },
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const accepted = await sender.enqueue({
+      ...intent(randomUUID()),
+      expiresAt: new Date(Date.now() + 1000).toISOString(),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await sender.runOne();
+    expect(calls).toBe(0);
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
+  });
+  it('keeps acceptance and short delivery independent from an occupied native work pool', async () => {
+    const work = await make().accept(identity, intent(randomUUID()));
+    const dispatch = await stack.ownerQuery(
+      'SELECT dispatch_id FROM core.work_items w JOIN core.queue_dispatches d USING(tenant_id,work_item_id) WHERE w.run_id=$1::uuid',
+      [work.nativeWorkId],
+    );
+    const active = await stack.withOnlyFixtureDispatch(String(dispatch.rows[0]!.dispatch_id), () =>
+      stack.post('/v1/worker/claims', {}, stack.worker('worker-1', 'message-heavy-claim')),
+    );
+    expect(active.status, JSON.stringify(active.body)).toBe(201);
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          deliver: async () => ({ accepted: true as const, receipt: { taskId: 'short-delivery' } }),
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const start = performance.now();
+    const accepted = await sender.enqueue(intent(randomUUID()));
+    const acceptanceMs = performance.now() - start;
+    const pickupStart = performance.now();
+    await sender.runOne();
+    const pickupAndDeliveryMs = performance.now() - pickupStart;
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'accepted' });
+    console.info(
+      JSON.stringify({ fixture: 'message-heavy-pool', acceptanceMs, pickupAndDeliveryMs }),
+    );
+  });
+  it('admits a governed invoice for a non-operator without granting settings or native run access', async () => {
+    const saved = await stack.post(
+      '/v1/agent-settings',
+      {
+        installationId: installation,
+        settingsKey: 'invoice.processor',
+        schemaKey: 'invoice.processor.v1',
+        expectedVersion: 0,
+        values: settingsValues(stack),
+      },
+      stack.mailboxAdmin(randomUUID()),
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const snapshot = await stack.post(
+      '/v1/governance/snapshots',
+      {
+        installationId: installation,
+        settingsKey: 'invoice.processor',
+        expectedSettingsVersion: 1,
+      },
+      stack.mailboxAdmin(randomUUID()),
+    );
+    expect(snapshot.status, JSON.stringify(snapshot.body)).toBe(201);
+    const source = await finalizeArtifactViaApi(stack, 'synthetic invoice', randomUUID(), {
+      mediaType: 'application/pdf',
+    });
+    const envelope = await finalizeArtifactViaApi(
+      stack,
+      JSON.stringify({ sourceArtifactId: source.artifactId }),
+      randomUUID(),
+    );
+    const admission = {
+      namespace: 'invoice:test-account',
+      sourceArtifactId: source.artifactId,
+      contentSha256: source.sha256,
+      configurationSha256: saved.body['contentSha256'],
+      installationId: installation,
+      governanceSnapshotId: snapshot.body['snapshotId'],
+      inputAttachments: [
+        {
+          artifactId: source.artifactId,
+          sha256: source.sha256,
+          byteLength: source.byteLength,
+          mediaType: source.mediaType,
+        },
+      ],
+      intake: {
+        source: 'test',
+        externalEventId: randomUUID(),
+        artifactId: envelope.artifactId,
+        artifact: {
+          sha256: envelope.sha256,
+          byteLength: envelope.byteLength,
+          mediaType: envelope.mediaType,
+          classification: envelope.classification,
+        },
+        sourceType: 'test.document',
+      },
+    };
+    expect(
+      (await stack.post('/v1/processing-items/admit', admission, stack.cam(randomUUID()))).status,
+    ).toBe(403);
+    const peer = { ...identity, principalId: stack.ids.cam! };
+    await register('invoice', stack.ids['a2-mailbox-admin']!, 'processing.admit');
+    for (const capability of ['messages.send', 'messages.read'])
+      await stack.ownerQuery(
+        'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,$3,\'{"recipientId":"invoice"}\'::jsonb)',
+        [peer.tenantId, peer.principalId, capability],
+      );
+    const backend = createApiMessaging(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'invoice',
+          installationId: installation,
+          operations: ['invoice.submit.v1'],
+          prepare: async () => ({ command: 'processing.admit', input: admission }),
+        },
+      ],
+      limits,
+    );
+    const request: MessageIntent = {
+      recipientId: 'invoice',
+      messageId: randomUUID(),
+      operation: 'invoice.submit.v1',
+      input: { artifactId: source.artifactId },
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+    };
+    const accepted = await backend.accept(peer, request);
+    expect(accepted.state).toBe('queued');
+    expect(await backend.get(peer, 'invoice', accepted.taskId)).toMatchObject({
+      taskId: accepted.taskId,
+      state: 'queued',
+    });
+    const stored = await withQueueTransaction(pool, peer, (tx) =>
+      tx.client.query(
+        'SELECT principal_id,admission_principal_id,run_id FROM core.message_bindings WHERE message_id=$1',
+        [request.messageId],
+      ),
+    );
+    expect(stored.rows[0]).toMatchObject({
+      principal_id: peer.principalId,
+      admission_principal_id: stack.ids['a2-mailbox-admin'],
+    });
+    expect(
+      (await stack.get('/v1/runs/' + stored.rows[0]!.run_id, stack.cam(randomUUID()))).status,
+    ).toBe(404);
+    const audit = await stack.ownerQuery(
+      "SELECT payload FROM core.events WHERE type_key='message.accepted' AND payload->>'messageId'=$1",
+      [request.messageId],
+    );
+    expect(audit.rows[0]!.payload).toMatchObject({
+      callerPrincipalId: peer.principalId,
+      admissionPrincipalId: stack.ids['a2-mailbox-admin'],
+    });
+  });
+  it('keeps continuation context and version checks before native admission', async () => {
+    const queue = adapters.createTransactionalApiQueue();
+    const prepare = prepareQuery;
+    const backend = createApiMessaging(
+      pool,
+      queue,
+      [
+        {
+          id: 'fixture',
+          installationId: installation,
+          operations: ['inspect.v1'],
+          prepare,
+          continue: prepare,
+        },
+      ],
+      limits,
+    );
+    const first = await backend.accept(identity, intent(randomUUID()));
+    // Controlled native-state fixture; queue wait/park execution has its own native tests.
+    await stack.ownerQuery(
+      "UPDATE core.runs SET lifecycle='waiting',version=version+1 WHERE run_id=$1::uuid",
+      [first.nativeWorkId],
+    );
+    const waiting = await backend.get(identity, 'fixture', first.taskId);
+    const next = {
+      ...intent(randomUUID()),
+      taskId: first.taskId,
+      contextId: first.contextId,
+      expectedVersion: waiting.version,
+    };
+    await expect(backend.accept(identity, { ...next, contextId: 'wrong' })).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
+    await expect(
+      backend.accept(identity, { ...next, expectedVersion: waiting.version - 1 }),
+    ).rejects.toMatchObject({ code: 'version_conflict' });
+    const continued = await backend.accept(identity, next);
+    expect(continued.taskId).toBe(first.taskId);
+    expect(continued.contextId).toBe(first.contextId);
+    expect(continued.version).toBeGreaterThan(waiting.version);
+    expect((await backend.accept(identity, next)).nativeWorkId).toBe(continued.nativeWorkId);
+  });
+  it('rechecks peer cancellation authority inside the effect transaction and preserves actor', async () => {
+    const peer = { ...identity, principalId: stack.ids.cam! };
+    for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])
+      await stack.ownerQuery(
+        'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,$3,\'{"recipientId":"fixture"}\'::jsonb)',
+        [peer.tenantId, peer.principalId, capability],
+      );
+    let racing = false;
+    let connections = 0;
+    const proxy = new Proxy(pool, {
+      get(target, key) {
+        if (key === 'connect')
+          return async () => {
+            if (racing && ++connections === 2) {
+              racing = false;
+              await stack.ownerQuery(
+                "UPDATE core.capability_grants SET revoked_at=clock_timestamp() WHERE principal_id=$1::uuid AND capability='messages.cancel' AND scope->>'recipientId'='fixture'",
+                [peer.principalId],
+              );
+            }
+            return target.connect();
+          };
+        const value = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const backend = createApiMessaging(
+      proxy,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'fixture',
+          installationId: installation,
+          operations: ['inspect.v1'],
+          prepare: prepareQuery,
+        },
+      ],
+      limits,
+    );
+    const task = await backend.accept(peer, intent(randomUUID()));
+    racing = true;
+    await expect(backend.cancel(peer, 'fixture', task.taskId, randomUUID())).rejects.toMatchObject({
+      code: 'permission_denied',
+    });
+    expect((await backend.get(peer, 'fixture', task.taskId)).state).toBe('queued');
+    await stack.ownerQuery(
+      'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,\'messages.cancel\',\'{"recipientId":"fixture"}\'::jsonb)',
+      [peer.tenantId, peer.principalId],
+    );
+    expect((await backend.cancel(peer, 'fixture', task.taskId, randomUUID())).state).toBe(
+      'cancelled',
+    );
+    const audit = await stack.ownerQuery(
+      "SELECT payload FROM core.events WHERE type_key='message.cancel_requested' AND payload->>'taskId'=$1",
+      [task.taskId],
+    );
+    expect(audit.rows[0]!.payload).toMatchObject({
+      callerPrincipalId: peer.principalId,
+      admissionPrincipalId: identity.principalId,
+    });
+  });
+  it('recovers a missing broker job with the same immutable delivery identity', async () => {
+    const received: string[] = [];
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          deliver: async (request) => {
+            received.push(request.messageId);
+            return { accepted: true as const, receipt: { taskId: 'restored' } };
+          },
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const request = intent(randomUUID());
+    const accepted = await sender.enqueue(request);
+    await stack.queueFixtureQuery("DELETE FROM pgboss.job WHERE data->>'deliveryId'=$1", [
+      accepted.deliveryId,
+    ]);
+    expect(await sender.reconcile()).toBe(1);
+    await sender.runOne();
+    expect(received).toEqual([request.messageId]);
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'accepted' });
+  });
+  it('expires missing jobs and retains tombstones through their configured horizon', async () => {
+    let calls = 0;
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          deliver: async () => {
+            calls++;
+            return { accepted: true as const, receipt: {} };
+          },
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 1,
+        retentionSeconds: 2,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const accepted = await sender.enqueue({
+      ...intent(randomUUID()),
+      expiresAt: new Date(Date.now() + 900).toISOString(),
+    });
+    await stack.queueFixtureQuery("DELETE FROM pgboss.job WHERE data->>'deliveryId'=$1", [
+      accepted.deliveryId,
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await sender.reconcile();
+    expect(calls).toBe(0);
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await sender.reconcile();
+    await expect(sender.inspect(accepted.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});

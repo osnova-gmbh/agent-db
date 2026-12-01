@@ -448,6 +448,13 @@ describe('bootstrap and queue install contracts', () => {
       '000214__capability_administration',
       '000215__effect_capability_issuance',
       '000216__review_checkpoint_requeue',
+      '000217__message_bindings',
+      '000218__message_outbound',
+      '000219__external_message_bindings',
+      '000220__message_retention',
+      '000221__message_recipient_admission',
+      '000222__message_commands',
+      '000223__message_cancellation_audit',
     ]);
   });
 

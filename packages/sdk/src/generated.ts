@@ -30,6 +30,7 @@ export type AttemptResource = { attemptId: string; generation?: number; lifecycl
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type BindPolicyRequest = { installationId: string; policyVersionId: string; expectedVersion: number; required: boolean; active: boolean };
 export type BindUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; policyVersionId: string; agentId: unknown; representedUserPrincipalId: unknown; expectedVersion: number; active: boolean };
+export type CancelMessageRequest = { recipientId: string; messageId: string };
 export type CancelRunRequest = { expectedVersion: number };
 export type CapabilityGrantPage = { items: ReadonlyArray<CapabilityGrantResource>; nextCursor: string | null };
 export type CapabilityGrantResource = { tenantId: string; grantId: string; principalId: string; capability: string; scope: Record<string, unknown>; version: number; createdAt: string; updatedAt: string; revokedAt: string | null };
@@ -103,7 +104,7 @@ export type GovernanceCoverageRequest = { generation: number; enforcementPoint: 
 export type GovernanceCoverageResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; complete: boolean; allowed: boolean; missingBindingIds: ReadonlyArray<string>; deniedBindingIds: ReadonlyArray<string>; unknownBindingIds: ReadonlyArray<string>; policies: ReadonlyArray<{ bindingId: string; policyVersionId: string; required: boolean; outcome: string; reasonCode?: unknown; evaluationId?: unknown }> };
 export type GovernanceEvaluationResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; evaluations: ReadonlyArray<{ evaluationId: string; bindingId: string; policyVersionId: string; evaluatorKey: string; evaluatorVersion: number; outcome: 'allowed' | 'denied' | 'not_applicable'; reasonCode: string }> };
 export type GovernanceSnapshotResource = { snapshotId: string; settings: AgentSettingsResource; policies: ReadonlyArray<{ bindingId: string; bindingVersion: number; policyKey: string; policyVersionId: string; enforcementPoint: string; evaluatorKey: string; evaluatorVersion: number; parameters: Record<string, unknown>; required: boolean }>; contentSha256: string; createdAt?: string; governed?: boolean };
-export type GrantCapabilityRequest = { principalId: string; capability: string; scope: { moduleKey?: string } } | { principalId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { principalId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } } | { installationId: string; capability: string; scope: { moduleKey?: string } } | { installationId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { installationId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } };
+export type GrantCapabilityRequest = { principalId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { principalId: string; capability: string; scope: { moduleKey?: string } } | { principalId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { principalId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } } | { installationId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { installationId: string; capability: string; scope: { moduleKey?: string } } | { installationId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { installationId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } };
 export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
 export type HealthResponse = { status: 'alive'; service: 'api' | 'coordinator' };
 export type HumanDecisionResource = { requestId: string; workItemId: string; attemptId: string; generation: number; runId?: string; caseId?: string; taskId?: string; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string; agentVersionId: string; agentManifestSha256?: string; packagePins?: ReadonlyArray<{ moduleKey: string; version: string; artifactSha256: string }>; packagePinsSha256: string; waitId: string; attentionId: string; state: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'continued'; successorWorkItemId?: string; successorDispatchId?: string; decision?: 'approve' | 'reject' };
@@ -128,6 +129,9 @@ export type MailboxScanResult = { sourceId: string; checkpointVersion: number; a
 export type MailboxSourceResource = { sourceId: string; source: string; namespace: string; checkpointKey: string };
 export type MarkModelSpendUncertainRequest = { generation: number; reasonSha256: string };
 export type MembershipResource = { membershipId: string; principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; version: number };
+export type MessageIntent = { recipientId: string; messageId: string; operation: string; input: Record<string, unknown>; contextId?: string; taskId?: string; expiresAt: string; expectedVersion?: number };
+export type MessagePage = { totalSize: number; tasks: ReadonlyArray<MessageTask>; nextCursor?: string };
+export type MessageTask = { taskId: string; contextId: string; state: 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number; nativeWorkId?: string; result?: Record<string, unknown>; reason?: string };
 export type ModelSpendBalanceResource = { runId: string; currency: string; priceVersion: string; cap: string; spent: string; outstanding: string; available: string; settingsVersionId: string };
 export type ModelSpendReconciliationResource = { callId: string; outcome: 'charged' | 'not_charged'; actualCost: string; balance: ModelSpendBalanceResource };
 export type ModelSpendReservationResource = { callId: string; reservedCost: string; currency: string; priceVersion: string; balance: ModelSpendBalanceResource };
@@ -1124,5 +1128,21 @@ export class AgentDbClient {
 
   async retireAgentCohort(input: CohortTransitionRequest, path: { installationId: string }, options?: AgentDbRequestOptions): Promise<CohortTransitionResource> {
     return this.request('POST', `/v1/admin/installations/${encodeURIComponent(path.installationId)}/retire`, input, 'platformAdmin', options);
+  }
+
+  async acceptMessage(input: MessageIntent, options?: AgentDbRequestOptions): Promise<MessageTask> {
+    return this.request('POST', '/v1/messages', input, 'client', options);
+  }
+
+  async listMessages(options?: AgentDbRequestOptions): Promise<MessagePage> {
+    return this.request('GET', '/v1/messages', undefined, 'client', options);
+  }
+
+  async getMessage(path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
+    return this.request('GET', `/v1/messages/${encodeURIComponent(path.taskId)}`, undefined, 'client', options);
+  }
+
+  async cancelMessage(input: CancelMessageRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
+    return this.request('POST', `/v1/messages/${encodeURIComponent(path.taskId)}/cancel`, input, 'client', options);
   }
 }

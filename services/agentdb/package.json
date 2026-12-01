@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "type": "module",
   "bin": {
-    "agentdb": "./dist/bin.js"
+    "agentdb": "./dist/bin.js",
+    "agentdb-message-host": "./dist/message-host.js"
   },
   "files": [
     "dist"

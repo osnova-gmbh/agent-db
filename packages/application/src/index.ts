@@ -49,3 +49,10 @@ export type {
   SignedModuleMigratorPort,
   TelemetryPort,
 } from './ports.js';
+
+export type { ApiMessagingPort } from './messaging.js';
+
+export { parseMessageIntent, rfc8785 } from '@agentdb/contracts';
+export type { MessageIntent, MessageTask, MessagePage } from '@agentdb/contracts';
+
+export { parseAcceptQueryRequest, parseAdmitProcessingIntakeRequest } from '@agentdb/contracts';

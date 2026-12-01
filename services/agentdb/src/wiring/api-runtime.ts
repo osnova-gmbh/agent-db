@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import type { ApiMessagingPort, ApiTransactionalQueuePort } from '@agentdb/application';
 import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
@@ -73,7 +74,12 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
   return { issuer, subject };
 }
 
-export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHandle {
+export function buildApiRuntime(
+  config: AgentDbDeploymentConfig,
+  options: {
+    messagingFactory?: (pool: Pool, queue: ApiTransactionalQueuePort) => ApiMessagingPort;
+  } = {},
+): ApiRuntimeHandle {
   const env = runtimeEnvFromConfig(config, process.env, 'api');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
   const pools = createRuntimePools({ service: 'api', env });
@@ -135,6 +141,9 @@ export function buildApiRuntime(config: AgentDbDeploymentConfig): ApiRuntimeHand
       probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
       await probes.listen();
       apiServer = createApi({
+        ...(options.messagingFactory
+          ? { messaging: options.messagingFactory(pools.queue as Pool, queue) }
+          : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
           queue,

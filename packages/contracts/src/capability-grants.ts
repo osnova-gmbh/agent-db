@@ -1,6 +1,7 @@
 /** Canonical administration; effect scopes are not invocation authority. */
 export type CapabilityGrantScope =
   | { moduleKey?: string }
+  | { recipientId: string }
   | { installationId: string }
   | {
       objectId: string;
@@ -50,7 +51,15 @@ function parseScope(capability: string, value: unknown): CapabilityGrantScope {
     throw new Error('validation_failed');
   const s = { ...value } as Record<string, unknown>;
   let allowed = ['moduleKey'];
-  if ('objectId' in s) {
+  if ('recipientId' in s) {
+    allowed = ['recipientId'];
+    if (
+      !['messages.send', 'messages.read', 'messages.cancel'].includes(capability) ||
+      typeof s['recipientId'] !== 'string' ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/.test(s['recipientId'])
+    )
+      throw new Error('validation_failed');
+  } else if ('objectId' in s) {
     allowed = ['objectId', 'purpose', 'maxClassification', 'validFrom', 'validUntil'];
     if (
       !['object.read', 'object.events.read'].includes(capability) ||

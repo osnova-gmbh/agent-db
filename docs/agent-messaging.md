@@ -1,0 +1,50 @@
+# Addressed agent messaging
+
+This change is code, contracts, database migrations and configuration. It does not change model prompts. The gateway is a separate Core component; AgentDB owns admissions, authorization, native work and durable outbound obligations.
+
+## Authority and storage
+
+Migration 217 states: "Message identity is an index over native work, not a second task lifecycle." Native bindings retain the authenticated tenant/principal, stable recipient, message ID, canonical intent digest and native run/processing reference. Same identity and intent returns the current task; changed intent conflicts. Admission and the existing pg-boss work obligation commit together.
+
+Native recipient registrations pin installation, admission command and an existing admission principal. The platform grant administrator calls core.register_message_recipient. Registration creates no native permission. The service principal must already satisfy the existing managed processing/settings safeguards. The peer receives only recipient-scoped messages.send/read/cancel capabilities through the canonical grant API. It does not receive settings authority or direct run grants. Native results default to artifact/review references; a domain-owned pure projectResult callback may further limit the projection. Raw run results are not returned. Native projections temporarily use the pinned admission identity after checking the peer binding and current message grant; request context is restored on completion or rollback. The message.accepted audit event records both caller and admission principal.
+
+External recipients use a separate immutable binding to an outbound obligation. Domain-owned validate callbacks normalize inputs before custody; acceptOrInspect callbacks use native stable identity and return bounded safe status/results. Only these configured callbacks perform native handoff. No message can choose a URL, credential, queue, SQL command or source module.
+
+## Installation and hosting
+
+Apply migrations 217–223 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
+
+The canonical API is POST /v1/messages, GET /v1/messages, GET /v1/messages/{taskId}, and POST /v1/messages/{taskId}/cancel. Existing HTTP authentication resolves the caller. Request JSON must not contain identity claims. List responses include caller-scoped totalSize and bounded pagination. Generated TypeScript and Python clients expose the same operations.
+
+Run the installed agentdb-message-host command with an operator-installed module path. That module exports createMessageHost, which returns registrations, concurrency, pollIntervalMs and close. A registration contains an authenticated service/agent identity and its external backend. The module owns bounded connection pools, fixed peer registrations and transport credentials. The command drains active short calls on SIGINT/SIGTERM or the Windows IPC shutdown message, then closes owned pools. The source contract states: "Host cadence only: pg-boss owns jobs, attempts, delays and deadlines."
+
+All limits are explicit: pool connection timeout, concurrent admissions, admission SQL timeout, payload size, pending backlog, page size, delivery timeout, retry limit/delay, original expiry and retention. There is no unbounded admission waiter queue. Transport callbacks must use fixed approved destinations, bounded responses, no redirects and pinned public-address resolution; isolated loopback fixtures are explicitly configured by Core. Credentials remain in the configured transport.
+
+## Recovery and results
+
+Short delivery jobs use separate pg-boss queues from heavy native execution. Lost responses repeat the same immutable identity. Successful nonterminal status reads schedule another short pg-boss job without consuming a failed-delivery retry. Native results remain authoritative; external safe results are retained on the obligation independently of streams. Expiry or exhausted uncertain acceptance is reported explicitly and retains the native reference when known. Cancellation never promises to undo business effects. External cancellation and continuation are unavailable unless the native adapter supports a governed path; they are not advertised by this implementation.
+
+Reconciliation handles missing/archived jobs, failed/cancelled deliveries and original expiry. A missing job is republished only within the original horizon. Stale generations cannot settle newer jobs. Retention cleanup is bounded to 100 rows per table per call and only removes terminal records after both the accepted retry horizon and the configured retention duration following the last native state update. Active work is never purged.
+
+Native expiry bounds acceptance; once existing managed work is durably admitted its own lifecycle, approval and reconciliation rules remain authoritative. Delivery expiry is not authority to execute an action or undo one.
+
+## Verification
+
+Focused command: node node_modules/vitest/vitest.mjs run --config tests/messaging.config.ts. It uses a uniquely named disposable PostgreSQL fixture, synthetic artifacts, native managed admission, concurrent replay, changed-content rejection, stale delivery fencing, expiration, and a busy native work pool. The delivery-host unit tests check graceful drain. Core owns the cross-language gateway/domain integration harness. No live invoice booking, Teams publication or user-service restart is part of these tests.
+
+## Concrete host assembly
+
+Use the existing AgentDB deployment configuration and environment used by the normal API command. The bundled configured-message-host module starts that same authenticated API and supplies its messaging port; it does not replace authentication.
+
+1. Apply the normal migration command, including messaging migrations 217–223.
+2. In an authenticated platform-administrator database request, call core.register_message_recipient(tenant_id, recipient_id, installation_id, admission_principal_id, admission_command, true). The command accepts only queries.accept or processing.admit and verifies the existing principal/installation. Use the invoice processor's already-authorized managed admission principal for invoice work.
+3. Grant the enrolled peer messages.send and messages.read through the canonical POST /v1/admin/tenants/{tenantId}/capability-grants endpoint, with scope {"recipientId":"the-stable-recipient"}. Add messages.cancel only for a supported governed cancellation path. These grants confer no settings, financial, or direct native-run authority.
+4. Install an adapter module exporting nativeRecipients and externalRecipients. Native records implement id, installationId, operations and prepare (plus optional continue/projectResult). External records implement id, operations, validate and acceptOrInspect. The Core deployment owns concrete Storage Manager/Lab/A2A transport composition; the invoice bridge supplies pure managed-admission preparation. Adapter modules and transport secrets are operator-installed code/configuration, never request fields.
+5. Set AGENTDB_MESSAGE_HOST_CONFIG to a JSON file with adapterModule, nativeLimits, externalLimits, deliveryPrincipals, concurrency and pollIntervalMs. Each delivery principal is an existing enrolled {tenantId,principalId}; the host only polls those principals' queues. The native/external limit interfaces define every required numeric setting, including maxConcurrentAdmissions and admissionTimeoutMs. External limits additionally require retryLimit, retryDelaySeconds, timeoutMs, maxPending, maxTtlSeconds, maxPayloadBytes and retentionSeconds. Native limits use maxPendingPerCaller and maxPageSize. Pools inherit the existing bounded runtime pool configuration.
+6. Launch the installed command with the bundled module:
+
+   agentdb-message-host node_modules/@agentdb/agentdb/dist/configured-message-host.js
+
+The operator config file and adapter module must remain available when this process restarts. Already accepted identities and obligations stay in PostgreSQL. SIGINT/SIGTERM (or IPC shutdown on Windows) drains in-flight short calls before closing the API and pools. A restart recreates the same configured host and resumes pg-boss obligations; it does not recreate a task database.
+
+The configured module is services/agentdb/src/configured-message-host.ts; the ordinary API wiring accepts an optional messagingFactory so embedded deployments can use the same composition without another executable. The API/worker host never receives a model-generated source path or module name.

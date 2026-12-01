@@ -1,0 +1,320 @@
+import { parseAcceptQueryRequest, parseAdmitProcessingIntakeRequest } from '@agentdb/application';
+import { messageTransactions, boundAdmissions, type AdmissionLimits } from './limits.js';
+import {
+  requireTenant,
+  asPrincipal,
+  authorize,
+  find,
+  taskBinding,
+  project as projectNative,
+  type Binding,
+} from './native-support.js';
+import { createHash, randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import type {
+  ApiMessagingPort,
+  ApiTransactionalQueuePort,
+  RequestIdentity,
+} from '@agentdb/application';
+import { parseMessageIntent, rfc8785, type MessageIntent } from '@agentdb/application';
+import { createQueryPort } from '../commands/dispatch.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
+import { cancelQueueRun } from '../queue-delivery/cancel.js';
+
+export interface NativeMessageAdmission {
+  command: 'queries.accept' | 'processing.admit';
+  input: Readonly<Record<string, unknown>>;
+}
+export interface MessageRecipient {
+  id: string;
+  installationId: string;
+  operations: readonly string[];
+  projectResult?: (native: Readonly<Record<string, unknown>>) => unknown;
+  /** Validate provenance and prepare native input; this runs outside SQL transactions. */
+  prepare(identity: RequestIdentity, intent: MessageIntent): Promise<NativeMessageAdmission>;
+  continue?: (identity: RequestIdentity, intent: MessageIntent) => Promise<NativeMessageAdmission>;
+}
+export interface MessagingLimits extends AdmissionLimits {
+  maxPayloadBytes: number;
+  maxPendingPerCaller: number;
+  maxTtlSeconds: number;
+  retentionSeconds: number;
+  maxPageSize: number;
+}
+export function createApiMessaging(
+  pool: Pool,
+  queue: ApiTransactionalQueuePort,
+  recipients: readonly MessageRecipient[],
+  limits: MessagingLimits,
+): ApiMessagingPort {
+  for (const [name, n] of Object.entries(limits))
+    if (!Number.isSafeInteger(n) || n < 1) throw new Error('messaging limit required: ' + name);
+  if (limits.retentionSeconds < limits.maxTtlSeconds)
+    throw new Error('retention must cover retry horizon');
+  const transact = messageTransactions(pool, limits);
+  const registry = new Map(recipients.map((r) => [r.id, r]));
+  if (registry.size !== recipients.length) throw new Error('duplicate message recipient');
+  const project = async (db: SqlClient, row: Binding, identity: RequestIdentity) => {
+    const task = await projectNative(
+      db,
+      row,
+      identity,
+      registry.get(String(row['recipient_id']))?.projectResult,
+    );
+    if (
+      task.result !== undefined &&
+      Buffer.byteLength(JSON.stringify(task.result)) > limits.maxPayloadBytes
+    )
+      throw new CommandError('validation_failed', 'projected result too large');
+    return task;
+  };
+  const read = <T>(identity: RequestIdentity, work: (db: SqlClient) => Promise<T>) => {
+    requireTenant(identity);
+    return transact(identity, (tx) => work(tx.client));
+  };
+  return boundAdmissions(
+    {
+      capability: 'api-messaging',
+      async accept(identity, raw) {
+        requireTenant(identity);
+        const intent = parseMessageIntent(raw);
+        const encoded = rfc8785(intent);
+        if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
+          throw new CommandError('validation_failed', 'message too large');
+        const hash = createHash('sha256').update(encoded).digest();
+        const replay = await read(identity, async (db) => {
+          await authorize(db, intent.recipientId, 'send');
+          await authorize(db, intent.recipientId, 'read');
+          const row = await find(db, intent.recipientId, intent.messageId);
+          if (row && !row.intent_sha256.equals(hash))
+            throw new CommandError('idempotency_conflict', 'message changed');
+          return row
+            ? project(db, await taskBinding(db, intent.recipientId, row.task_id), identity)
+            : undefined;
+        });
+        if (replay) return replay;
+        const recipient = registry.get(intent.recipientId);
+        if (!recipient || !recipient.operations.includes(intent.operation))
+          throw new CommandError('route_not_found', 'message operation');
+        const ttl = Date.parse(intent.expiresAt) - Date.now();
+        if (ttl <= 0 || ttl > limits.maxTtlSeconds * 1000)
+          throw new CommandError('validation_failed', 'message expiry');
+        if (intent.taskId && !recipient.continue)
+          throw new CommandError('invalid_transition', 'continuation unavailable');
+        if (intent.taskId)
+          await read(identity, async (db) => {
+            await authorize(db, intent.recipientId, 'read');
+            const current = await project(
+              db,
+              await taskBinding(db, intent.recipientId, intent.taskId!),
+              identity,
+            );
+            if (intent.contextId !== undefined && intent.contextId !== current.contextId)
+              throw new CommandError('idempotency_conflict', 'task context');
+            if (current.state !== 'waiting' || intent.expectedVersion !== current.version)
+              throw new CommandError('version_conflict', 'continuation state');
+          });
+        const prepared = await (intent.taskId ? recipient.continue! : recipient.prepare)(
+          identity,
+          intent,
+        );
+        let nativeInput: Readonly<Record<string, unknown>>;
+        if (prepared.command === 'queries.accept') {
+          const parsed = parseAcceptQueryRequest(prepared.input);
+          nativeInput = {
+            installationId: parsed.installationId,
+            caseId: parsed.caseId,
+            taskId: parsed.taskId,
+            inputText: parsed.input.text,
+            inputSha256: parsed.input.sha256,
+            inputAttachments: parsed.inputAttachments,
+            ...(parsed.modelSpend ? { modelSpend: parsed.modelSpend } : {}),
+          };
+        } else
+          nativeInput = parseAdmitProcessingIntakeRequest(prepared.input) as unknown as Readonly<
+            Record<string, unknown>
+          >;
+        if (prepared.input['installationId'] !== recipient.installationId)
+          throw new CommandError('permission_denied', 'recipient route');
+        return transact(identity, async (tx) => {
+          const db = tx.client;
+          await authorize(db, intent.recipientId, 'send');
+          await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
+            rfc8785([identity.tenantId, identity.principalId, intent.recipientId]),
+          ]);
+          const existing = await find(db, intent.recipientId, intent.messageId);
+          if (existing) {
+            if (!existing.intent_sha256.equals(hash))
+              throw new CommandError('idempotency_conflict', 'message changed');
+            return project(
+              db,
+              await taskBinding(db, intent.recipientId, existing.task_id),
+              identity,
+            );
+          }
+          if (Date.parse(intent.expiresAt) <= Date.now())
+            throw new CommandError('validation_failed', 'message expired');
+          if (intent.taskId) {
+            const current = await project(
+              db,
+              await taskBinding(db, intent.recipientId, intent.taskId),
+              identity,
+            );
+            if (intent.contextId !== undefined && intent.contextId !== current.contextId)
+              throw new CommandError('idempotency_conflict', 'task context');
+            if (current.state !== 'waiting' || current.version !== intent.expectedVersion)
+              throw new CommandError('version_conflict', 'continuation state');
+          }
+          const pending = await queryOne<{ count: string }>(
+            db,
+            'SELECT core.message_pending_count($1)::text AS count',
+            [intent.recipientId],
+          );
+          if (Number(pending?.count ?? 0) >= limits.maxPendingPerCaller)
+            throw new CommandError('overloaded', 'message backlog');
+          const key =
+            'message-' +
+            createHash('sha256')
+              .update(
+                rfc8785([
+                  identity.tenantId,
+                  identity.principalId,
+                  intent.recipientId,
+                  intent.messageId,
+                ]),
+              )
+              .digest('hex');
+          const delegated = await queryOne<{ principal: string }>(
+            db,
+            'SELECT core.message_admission_principal($1,$2::uuid,$3) AS principal',
+            [intent.recipientId, recipient.installationId, prepared.command],
+          );
+          if (!delegated?.principal)
+            throw new CommandError('permission_denied', 'recipient admission principal');
+          const native = (await asPrincipal(db, identity, delegated.principal, () =>
+            admitQueueWorkInTransaction(queue, tx, prepared.command, nativeInput, key),
+          )) as Record<string, unknown>;
+          const runId = String(native['runId'] ?? '');
+          if (!runId) throw new CommandError('invalid_transition', 'native run missing');
+          const root = intent.taskId ?? runId;
+          const context =
+            intent.contextId ??
+            (intent.taskId
+              ? (await taskBinding(db, intent.recipientId, root)).context_id
+              : randomUUID());
+          const row = await queryOne<Binding>(
+            db,
+            'SELECT * FROM core.bind_message($1::uuid,$2::uuid,$3,$4,$5,$6::uuid,$7,$8::uuid,$9::uuid,$10::uuid,$11::timestamptz,$12::integer,$13::uuid)',
+            [
+              identity.tenantId,
+              identity.principalId,
+              intent.recipientId,
+              intent.messageId,
+              hash,
+              root,
+              context,
+              runId,
+              native['processingId'] ?? null,
+              recipient.installationId,
+              intent.expiresAt,
+              limits.retentionSeconds,
+              delegated.principal,
+            ],
+          );
+          if (!row) throw new CommandError('internal_error');
+          await queryOne(db, 'SELECT core.record_message_admission($1,$2)', [
+            intent.recipientId,
+            intent.messageId,
+          ]);
+          return project(db, row, identity);
+        });
+      },
+      get: (identity, recipientId, taskId) =>
+        read(identity, async (db) => {
+          await authorize(db, recipientId, 'read');
+          return project(db, await taskBinding(db, recipientId, taskId), identity);
+        }),
+      list: (identity, recipientId, limit, after) =>
+        read(identity, async (db) => {
+          await authorize(db, recipientId, 'read');
+          if (!Number.isSafeInteger(limit) || limit < 1 || limit > limits.maxPageSize)
+            throw new CommandError('validation_failed', 'message page');
+          const rows = await db.query<{ task_id: string }>(
+            'SELECT DISTINCT task_id FROM core.message_bindings WHERE recipient_id=$1 AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3',
+            [recipientId, after ?? null, limit + 1],
+          );
+          const tasks = [];
+          for (const r of rows.rows.slice(0, limit))
+            tasks.push(await project(db, await taskBinding(db, recipientId, r.task_id), identity));
+          const total = await queryOne<{ count: string }>(
+            db,
+            'SELECT count(DISTINCT task_id)::text AS count FROM core.message_bindings WHERE recipient_id=$1',
+            [recipientId],
+          );
+          return {
+            totalSize: Number(total?.count ?? 0),
+            tasks,
+            ...(rows.rows.length > limit ? { nextCursor: tasks[tasks.length - 1]!.taskId } : {}),
+          };
+        }),
+      async cancel(identity, recipientId, taskId, messageId) {
+        const current = await read(identity, async (db) => {
+          await authorize(db, recipientId, 'cancel');
+          await authorize(db, recipientId, 'read');
+          const row = await taskBinding(db, recipientId, taskId);
+          const native = (await asPrincipal(db, identity, row.admission_principal_id, () =>
+            createQueryPort(db).execute({ name: 'runs.get', input: { runId: row.run_id } }),
+          )) as Record<string, unknown>;
+          return {
+            row,
+            task: await project(db, row, identity),
+            nativeVersion: Number(native['version']),
+          };
+        });
+        if (['completed', 'failed', 'cancelled'].includes(current.task.state)) return current.task;
+        const effectIdentity = { ...identity, principalId: current.row.admission_principal_id };
+        await cancelQueueRun(
+          pool,
+          queue,
+          effectIdentity,
+          current.row.run_id,
+          current.nativeVersion,
+          'message-cancel-' +
+            createHash('sha256')
+              .update(
+                rfc8785([identity.tenantId, identity.principalId, recipientId, taskId, messageId]),
+              )
+              .digest('hex'),
+          {
+            timeoutMs: limits.admissionTimeoutMs,
+            authorize: (db) =>
+              asPrincipal(db, effectIdentity, identity.principalId, async () => {
+                await authorize(db, recipientId, 'cancel');
+                await authorize(db, recipientId, 'read');
+                await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
+                  rfc8785([identity.tenantId, identity.principalId, recipientId]),
+                ]);
+                const latest = await taskBinding(db, recipientId, taskId);
+                if (latest.run_id !== current.row.run_id)
+                  throw new CommandError('version_conflict', 'message advanced');
+              }),
+            record: (db) =>
+              asPrincipal(db, effectIdentity, identity.principalId, async () => {
+                await queryOne(db, 'SELECT core.record_message_cancellation($1,$2::uuid,$3)', [
+                  recipientId,
+                  taskId,
+                  messageId,
+                ]);
+              }),
+          },
+        );
+        return read(identity, async (db) => {
+          await authorize(db, recipientId, 'read');
+          return project(db, await taskBinding(db, recipientId, taskId), identity);
+        });
+      },
+    },
+    limits.maxConcurrentAdmissions,
+  );
+}

@@ -194,3 +194,8 @@ export {
   createHttpActionProviderAdapter,
   type HttpActionProviderOptions,
 } from './http-provider.js';
+
+export {
+  startMessageDeliveryHost,
+  type MessageDeliveryRegistration,
+} from './message-delivery-host.js';

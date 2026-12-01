@@ -96,6 +96,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         await ensureApiStarted();
         if (
           queue !== 'agentdb.timer' &&
+          !/^agentdb\.message\.outbound\.[0-9a-f]{64}$/.test(queue) &&
           !/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue) &&
           !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue) &&
           !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue) &&
