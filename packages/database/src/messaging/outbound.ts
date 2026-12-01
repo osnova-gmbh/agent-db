@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
 import { rfc8785, parseMessageIntent, type MessageIntent } from '@agentdb/application';
-import { CommandError, queryOne } from '../sql.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import {
   assertOriginalDeadline,
   lockedQueueDeadline,
@@ -43,6 +43,29 @@ type Delivery = Record<string, unknown> & {
   job_id: string;
   attempted: boolean;
 };
+
+/**
+ * Expiry is decided by the database clock, the same clock the SQL transition
+ * guards in migration 000222 use. A host clock that differs from the database
+ * server must not make the worker attempt a transition the database refuses.
+ */
+async function expiredAtDatabase(client: SqlClient, expiresAt: Date | string): Promise<boolean> {
+  const row = await queryOne<{ expired: boolean }>(
+    client,
+    'SELECT $1::timestamptz<=clock_timestamp() AS expired',
+    [expiresAt],
+  );
+  return row?.expired === true;
+}
+
+async function millisecondsUntil(client: SqlClient, expiresAt: string): Promise<number> {
+  const row = await queryOne<{ ms: number }>(
+    client,
+    "SELECT (extract(epoch FROM ($1::timestamptz-clock_timestamp()))*1000)::float8 AS ms",
+    [expiresAt],
+  );
+  return Number(row?.ms ?? 0);
+}
 
 export function createMessageOutbox(
   pool: Pool,
@@ -89,7 +112,7 @@ export function createMessageOutbox(
         throw new CommandError('idempotency_conflict', 'outbound message changed');
       return { deliveryId: old.delivery_id, outcome: old.outcome, receipt: old.receipt };
     }
-    const ttl = Date.parse(intent.expiresAt) - Date.now();
+    const ttl = await millisecondsUntil(tx.client, intent.expiresAt);
     if (ttl <= 0 || ttl > limits.maxTtlSeconds * 1000)
       throw new CommandError('validation_failed', 'outbound expiry');
     const count = await queryOne<{ count: string }>(
@@ -137,7 +160,7 @@ export function createMessageOutbox(
           [name],
         );
         for (const row of rows.rows) {
-          if (row.expires_at.getTime() <= Date.now() || row.broker_state !== null) {
+          if (row.broker_state !== null || (await expiredAtDatabase(tx.client, row.expires_at))) {
             await queryOne(tx.client, 'SELECT core.reconcile_message_outcome($1::uuid,$2)', [
               row.delivery_id,
               row.attempted ? 'uncertain' : 'expired',
@@ -206,7 +229,7 @@ export function createMessageOutbox(
           await queue.complete(name, job.id, tx.db);
           return undefined;
         }
-        const expired = row.expires_at.getTime() <= Date.now();
+        const expired = await expiredAtDatabase(tx.client, row.expires_at);
         if (expired) {
           await queryOne(tx.client, 'SELECT core.reconcile_message_outcome($1::uuid,$2)', [
             row.delivery_id,
@@ -250,7 +273,8 @@ export function createMessageOutbox(
           claim.job.retryCount,
         );
         const exhausted =
-          claim.job.retryCount >= limits.retryLimit || claim.row.expires_at.getTime() <= Date.now();
+          claim.job.retryCount >= limits.retryLimit ||
+          (await expiredAtDatabase(tx.client, claim.row.expires_at));
         const pending =
           peer?.waitForResult &&
           result?.accepted &&

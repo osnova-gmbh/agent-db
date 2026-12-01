@@ -38,6 +38,27 @@ describe('durable message bindings and outbound delivery', () => {
     input: { question: 'count' },
     expiresAt: new Date(Date.now() + 300000).toISOString(),
   });
+  // Expiry is decided by the database clock; derive and await it there so a
+  // host clock that differs from the database server cannot change the result.
+  async function databaseExpiry(milliseconds: number): Promise<string> {
+    const row = await pool.query<{ at: Date }>(
+      "SELECT clock_timestamp()+$1::integer*interval '1 millisecond' AS at",
+      [milliseconds],
+    );
+    return row.rows[0]!.at.toISOString();
+  }
+  async function waitForDatabaseExpiry(expiresAt: string): Promise<void> {
+    const limit = performance.now() + 10000;
+    for (;;) {
+      const row = await pool.query<{ expired: boolean }>(
+        'SELECT $1::timestamptz<=clock_timestamp() AS expired',
+        [expiresAt],
+      );
+      if (row.rows[0]!.expired) return;
+      if (performance.now() > limit) throw new Error('database clock did not reach expiry');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
   async function prepareQuery(_identity: RequestIdentity, request: MessageIntent) {
     const content = JSON.stringify(request);
     const artifact = await finalizeArtifactViaApi(stack, content, randomUUID(), {
@@ -286,11 +307,9 @@ describe('durable message bindings and outbound delivery', () => {
         maxPending: 20,
       },
     );
-    const accepted = await sender.enqueue({
-      ...intent(randomUUID()),
-      expiresAt: new Date(Date.now() + 1000).toISOString(),
-    });
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const expiresAt = await databaseExpiry(1000);
+    const accepted = await sender.enqueue({ ...intent(randomUUID()), expiresAt });
+    await waitForDatabaseExpiry(expiresAt);
     await sender.runOne();
     expect(calls).toBe(0);
     expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
@@ -622,14 +641,12 @@ describe('durable message bindings and outbound delivery', () => {
         maxPending: 20,
       },
     );
-    const accepted = await sender.enqueue({
-      ...intent(randomUUID()),
-      expiresAt: new Date(Date.now() + 900).toISOString(),
-    });
+    const expiresAt = await databaseExpiry(900);
+    const accepted = await sender.enqueue({ ...intent(randomUUID()), expiresAt });
     await stack.queueFixtureQuery("DELETE FROM pgboss.job WHERE data->>'deliveryId'=$1", [
       accepted.deliveryId,
     ]);
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await waitForDatabaseExpiry(expiresAt);
     await sender.reconcile();
     expect(calls).toBe(0);
     expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
