@@ -57,4 +57,24 @@ describe('messaging HTTP routes reject malformed input as validation failures', 
     );
     expect(p.list).toHaveBeenCalledWith(identity, 'r', 50, undefined);
   });
+
+  it.each([
+    'GET /v1/messages/------------------------------------',
+    'GET /v1/messages/ZZZZZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZZZZZZZZZ',
+    'POST /v1/messages/not-a-uuid/cancel',
+    'GET /v1/messages?recipientId=r&after=not-a-uuid',
+  ])('non-UUID task identity %s is a 400 before any port call', async (route) => {
+    const [method, path] = route.split(' ') as [string, string];
+    const p = port();
+    await expect(
+      dispatchMessagingHttp(
+        method,
+        new URL('http://x' + path),
+        identity,
+        { recipientId: 'r', messageId: 'm' },
+        p,
+      ),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    for (const fn of ['get', 'list', 'cancel'] as const) expect(p[fn]).not.toHaveBeenCalled();
+  });
 });
