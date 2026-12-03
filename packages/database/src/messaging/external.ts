@@ -15,13 +15,55 @@ export interface ExternalMessageRecipient {
   destinationId: string;
   operations: readonly string[];
   validate(input: Record<string, unknown>, operation: string): Record<string, unknown>;
-  /** Must return the same native identity for a retried message, and inspect its current state. */
+  /**
+   * Must return the same native identity for a retried message, and inspect its current state.
+   * Throw an error with `rejected: true` and a known `code` to refuse a new message finally.
+   */
   acceptOrInspect(
     identity: RequestIdentity,
     intent: MessageIntent,
     signal: AbortSignal,
     previous?: Record<string, unknown> | null,
   ): Promise<Record<string, unknown>>;
+}
+/** Error codes a recipient may report as a known, final refusal of a new message. */
+const KNOWN_REJECTIONS = new Set(['policy_denied', 'validation_failed', 'permission_denied']);
+
+/**
+ * A recipient reports a known rejection by throwing an error carrying
+ * `rejected: true` and one of KNOWN_REJECTIONS as `code`. It settles the delivery
+ * as rejected without retries. It is honoured only for a first delivery: once a
+ * peer receipt exists, the peer may already own the work, so later errors stay
+ * retryable and can only end as uncertain.
+ */
+export function externalDelivery(recipient: ExternalMessageRecipient, identity: RequestIdentity) {
+  return async (
+    intent: MessageIntent,
+    signal: AbortSignal,
+    previous?: Record<string, unknown> | null,
+  ): Promise<
+    { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
+  > => {
+    try {
+      return {
+        accepted: true,
+        receipt: await recipient.acceptOrInspect(identity, intent, signal, previous),
+      };
+    } catch (error) {
+      const record = (typeof error === 'object' && error !== null ? error : {}) as {
+        rejected?: unknown;
+        code?: unknown;
+      };
+      if (
+        !previous &&
+        record.rejected === true &&
+        typeof record.code === 'string' &&
+        KNOWN_REJECTIONS.has(record.code)
+      )
+        return { accepted: false, reason: record.code };
+      throw error;
+    }
+  };
 }
 type ExternalBinding = Record<string, unknown> & {
   task_id: string;
@@ -53,14 +95,7 @@ export function createExternalMessageBackend(
         recipientId: r.id,
         destinationId: r.destinationId,
         waitForResult: true,
-        deliver: async (
-          intent: MessageIntent,
-          signal: AbortSignal,
-          previous?: Record<string, unknown> | null,
-        ) => ({
-          accepted: true as const,
-          receipt: await r.acceptOrInspect(identity, intent, signal, previous),
-        }),
+        deliver: externalDelivery(r, identity),
       })),
       limits,
     );
