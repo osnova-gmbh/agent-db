@@ -49,6 +49,7 @@ function migratorConfig() {
   return {
     host: '127.0.0.1',
     port: Number(testPort),
+    connectionTimeoutMillis: 5_000,
     user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
