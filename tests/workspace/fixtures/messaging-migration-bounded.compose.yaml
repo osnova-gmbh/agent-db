@@ -1,0 +1,15 @@
+# Explicit opt-in override for the selected migration-runner test only.
+# No application services, image builds or downloads.
+services:
+  postgres:
+    image: sha256:f66ab5bd517e8205a41ea4f87dcba966fa90e237ed5fbade7cc2de9018254d84
+    build: !reset null
+    pull_policy: never
+    cpus: 1.0
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 128
+    shm_size: 64m
+networks:
+  agentdb_local:
+    internal: true

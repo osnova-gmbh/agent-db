@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,11 +14,15 @@ import {
   MIGRATION_EXIT,
   MigrationInputError,
   acquireCoreMigrationLock,
+  discoverCoreMigrations,
   runCoreMigrations,
 } from '../../packages/db-core/src/migration/index.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
+if (process.env['AGENTDB_MIGRATION_TEST_ENV_FILE']) {
+  paths.envFile = process.env['AGENTDB_MIGRATION_TEST_ENV_FILE'];
+}
 const CANARY = 'CANARY_s2t2_do_not_print';
 const fixtures = new Set<string>();
 const testPort = process.env['AGENTDB_MIGRATION_TEST_PORT'] ?? '55435';
@@ -97,7 +101,15 @@ describe('core migration runner', () => {
       }
       await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
 
-      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      // Exercise the real upgrade boundary, not just a fresh database at HEAD.
+      const baselineFiles: Record<string, string> = {};
+      for (const migration of discoverCoreMigrations(repoRoot)) {
+        if (migration.sequence <= 223) {
+          baselineFiles[`${migration.identity}.sql`] = await readFile(migration.path, 'utf8');
+        }
+      }
+      const baselineRoot = await fixtureRoot(baselineFiles);
+      const first = await runCoreMigrations(baselineRoot, migratorConfig(), { mode: 'up' });
       expect(first.applied.map((row) => row.identity)).toEqual([
         '000001__core_hardening',
         '000002__core_bootstrap_tables',
@@ -307,6 +319,22 @@ describe('core migration runner', () => {
         '000222__message_commands',
         '000223__message_cancellation_audit',
       ]);
+      const prefixSql = `SELECT identity, sequence, digest, applied_at
+        FROM core.schema_migrations WHERE sequence <= 223 ORDER BY sequence;`;
+      const prefixBefore = await composeQuery(prefixSql, { paths, env });
+      const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(upgrade.applied.map((row) => row.identity)).toEqual([
+        '000224__messaging_client_release',
+        '000225__messaging_query_contract',
+      ]);
+      expect(upgrade.pending).toEqual([]);
+      const prefixAfter = await composeQuery(prefixSql, { paths, env });
+      expect(prefixAfter.stdout).toBe(prefixBefore.stdout);
+      const claimCompatibility = await composeQuery(
+        `SELECT core.claim_release_compatibility()->>'sdkSurface' AS sdk_surface;`,
+        { paths, env },
+      );
+      expect(claimCompatibility.stdout).toMatch(/1\/0\.1\.12/);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
         { paths, env },
