@@ -1,8 +1,10 @@
 # Offline preparation for internal-network migration validation
 
-Preparation is authorized; container execution is not. No Docker or host-setting
-change is performed by the preparation command. Test code and configuration only;
-no production code or prompts change.
+The prepared internal-network run passed on 3 December 2026; see the result below.
+The preparation command itself makes no Docker or host-setting changes. Test code
+and configuration only; no production code or prompts change. Bounded T02-owned
+sandbox tests are now authorized by the user's standing rules; preserve the
+specific resource, time, isolation and cleanup limits for each run.
 
 ## Prepare and inspect
 
@@ -31,7 +33,7 @@ The focused unit file `tests/workspace/messaging-migration-validation.unit.test.
 checks the real bundle, rejects modified baseline SQL, rejects execution without
 its explicit guard, and verifies the isolated resource configuration.
 
-## Concrete execution plan requiring fresh approval
+## Bounded execution plan
 
 Exactly two containers, both from locally cached immutable images:
 
@@ -100,4 +102,22 @@ This is a focused runner integration check, not the entire PostgreSQL test suite
 The existing broader migration test remains available. No queue service, live
 messaging, model behavior, real mailbox or financial provider runs here.
 Preparation and host-side bundle checks do not prove Linux container execution
-or database migration success; those remain pending until an approved run passes.
+or database migration success; the actual run result must be recorded separately.
+
+## Verified execution on 3 December 2026
+
+Source revision `19e555e72563039b3c0bea67031e431749efbf1d`, snapshot
+`.verification/t02-internal-migrations-9jkK0x`: the validator exited zero and
+reported `result: passed`. The real runner applied exactly migrations 224 and
+225 after bootstrapping through 223. Earlier ledger entries were unchanged,
+replay applied nothing, readiness matched all six manifest components, claim
+compatibility matched, and ledger/permission guards passed.
+
+The supervisor inspected both containers' `board.thread=T02` labels and actual
+0.5-CPU caps with 640/384 MiB memory limits. The private internal /28 and unused
+resource names were checked before creation; no host ports or downloads were used.
+Both containers, the named volume and network were verified absent after cleanup.
+Total execution and cleanup took 17.31 seconds, with no timeout or retry.
+
+This establishes isolated PostgreSQL migration execution. It does not establish
+live gateway/native-agent exchange, real model behavior or provider execution.
