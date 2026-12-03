@@ -48,7 +48,17 @@ export function createApiMessaging(
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
 ): ApiMessagingPort {
-  for (const [name, n] of Object.entries(limits))
+  // Enumerate the contract, not the supplied properties: omitted bounds must fail closed.
+  const required: Record<keyof MessagingLimits, number> = {
+    maxConcurrentAdmissions: limits.maxConcurrentAdmissions,
+    admissionTimeoutMs: limits.admissionTimeoutMs,
+    maxPayloadBytes: limits.maxPayloadBytes,
+    maxPendingPerCaller: limits.maxPendingPerCaller,
+    maxTtlSeconds: limits.maxTtlSeconds,
+    retentionSeconds: limits.retentionSeconds,
+    maxPageSize: limits.maxPageSize,
+  };
+  for (const [name, n] of Object.entries(required))
     if (!Number.isSafeInteger(n) || n < 1) throw new Error('messaging limit required: ' + name);
   if (limits.retentionSeconds < limits.maxTtlSeconds)
     throw new Error('retention must cover retry horizon');

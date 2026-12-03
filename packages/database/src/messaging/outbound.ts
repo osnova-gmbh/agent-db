@@ -77,7 +77,19 @@ export function createMessageOutbox(
   if (identity.scope !== 'tenant' || !identity.tenantId)
     throw new Error('outbound tenant identity required');
   if (limits.timeoutMs > 60000) throw new Error('outbound timeout must not exceed 60000ms');
-  for (const [key, n] of Object.entries(limits))
+  // Enumerate the contract, not the supplied properties: omitted bounds must fail closed.
+  const required: Record<keyof OutboundLimits, number> = {
+    maxConcurrentAdmissions: limits.maxConcurrentAdmissions,
+    admissionTimeoutMs: limits.admissionTimeoutMs,
+    retryLimit: limits.retryLimit,
+    retryDelaySeconds: limits.retryDelaySeconds,
+    timeoutMs: limits.timeoutMs,
+    maxTtlSeconds: limits.maxTtlSeconds,
+    retentionSeconds: limits.retentionSeconds,
+    maxPayloadBytes: limits.maxPayloadBytes,
+    maxPending: limits.maxPending,
+  };
+  for (const [key, n] of Object.entries(required))
     if (!Number.isSafeInteger(n) || n < 1) throw new Error('outbound limit required: ' + key);
   if (limits.retentionSeconds < limits.maxTtlSeconds)
     throw new Error('retention must cover retry horizon');
