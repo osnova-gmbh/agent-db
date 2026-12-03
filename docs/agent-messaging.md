@@ -74,3 +74,21 @@ Use the existing AgentDB deployment configuration and environment used by the no
 The operator config file and adapter module must remain available when this process restarts. Already accepted identities and obligations stay in PostgreSQL. SIGINT/SIGTERM (or IPC shutdown on Windows) drains in-flight short calls before closing the API and pools. A restart recreates the same configured host and resumes pg-boss obligations; it does not recreate a task database.
 
 The configured module is services/agentdb/src/configured-message-host.ts; the ordinary API wiring accepts an optional messagingFactory so embedded deployments can use the same composition without another executable. The API/worker host never receives a model-generated source path or module name.
+
+## Accepted destination binding
+
+Every `MessagePeer` and `ExternalMessageRecipient` must supply `destinationId`,
+a lowercase SHA-256 fingerprint of its enrolled destination configuration.
+Migration 226 persists that value on the obligation and rejects later changes:
+“outbound destination immutable”. Core's adapters derive it from resolved
+endpoint/program/caller credential references and local host configuration.
+Credential values are not part of the fingerprint, so rotating a value at the
+same enrolled reference does not silently select a different destination.
+
+Replay checks both intent and destination. Before every send or status poll,
+the worker compares the stored fingerprint with the installed adapter. A missing
+or changed destination rolls back the claim before network I/O; restoring the
+original enrollment permits recovery. Legacy NULL bindings are never backfilled
+from current configuration and cannot be sent. The old enqueue SQL signature
+fails closed. Inspect any such obligations before a separately authorized rollout;
+this change neither migrates their destination nor discards their identity.

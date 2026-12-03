@@ -84,3 +84,24 @@ it('rejects outbound timeouts beyond the delivery ceiling', () => {
     createMessageOutbox(pool, queue, identity, [], { ...outbound, timeoutMs: 60001 }),
   ).toThrow('outbound timeout must not exceed 60000ms');
 });
+
+it.each([undefined, null, '', 'not-a-digest', 'a'.repeat(63), 'a'.repeat(65)])(
+  'rejects missing or invalid destination fingerprint: %s',
+  (destinationId) => {
+    expect(() =>
+      createMessageOutbox(
+        pool,
+        queue,
+        identity,
+        [
+          {
+            recipientId: 'peer',
+            destinationId: destinationId as string,
+            deliver: async () => ({ accepted: true, receipt: {} }),
+          },
+        ],
+        outbound,
+      ),
+    ).toThrow('outbound destination fingerprint required');
+  },
+);

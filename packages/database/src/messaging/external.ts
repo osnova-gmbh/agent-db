@@ -12,6 +12,7 @@ import { createMessageOutbox, type OutboundLimits } from './outbound.js';
 
 export interface ExternalMessageRecipient {
   id: string;
+  destinationId: string;
   operations: readonly string[];
   validate(input: Record<string, unknown>, operation: string): Record<string, unknown>;
   /** Must return the same native identity for a retried message, and inspect its current state. */
@@ -39,6 +40,8 @@ export function createExternalMessageBackend(
   const transact = messageTransactions(pool, limits);
   const registry = new Map(recipients.map((r) => [r.id, r]));
   if (registry.size !== recipients.length) throw new Error('duplicate external recipient');
+  if (recipients.some((r) => !/^[a-f0-9]{64}$/.test(r.destinationId ?? '')))
+    throw new Error('external destination fingerprint required');
   if (recipients.some((r) => typeof r.validate !== 'function'))
     throw new Error('external domain validator required');
   const outbox = (identity: RequestIdentity) =>
@@ -48,6 +51,7 @@ export function createExternalMessageBackend(
       identity,
       recipients.map((r) => ({
         recipientId: r.id,
+        destinationId: r.destinationId,
         waitForResult: true,
         deliver: async (
           intent: MessageIntent,

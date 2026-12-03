@@ -12,6 +12,8 @@ import {
 
 export interface MessagePeer {
   recipientId: string;
+  /** SHA-256 of the enrolled destination configuration, never a secret value. */
+  destinationId: string;
   waitForResult?: boolean;
   /** Fixed, authenticated destination. Must reject redirects and private-address fetches. */
   deliver(
@@ -33,6 +35,7 @@ export interface OutboundLimits extends AdmissionLimits {
 }
 type Delivery = Record<string, unknown> & {
   delivery_id: string;
+  destination_id: string | null;
   recipient_id: string;
   message_id: string;
   intent: MessageIntent;
@@ -61,7 +64,7 @@ async function expiredAtDatabase(client: SqlClient, expiresAt: Date | string): P
 async function millisecondsUntil(client: SqlClient, expiresAt: string): Promise<number> {
   const row = await queryOne<{ ms: number }>(
     client,
-    "SELECT (extract(epoch FROM ($1::timestamptz-clock_timestamp()))*1000)::float8 AS ms",
+    'SELECT (extract(epoch FROM ($1::timestamptz-clock_timestamp()))*1000)::float8 AS ms',
     [expiresAt],
   );
   return Number(row?.ms ?? 0);
@@ -96,6 +99,9 @@ export function createMessageOutbox(
   const transact = messageTransactions(pool, limits);
   const registry = new Map(peers.map((p) => [p.recipientId, p]));
   if (registry.size !== peers.length) throw new Error('duplicate outbound recipient');
+  for (const peer of peers)
+    if (!/^[a-f0-9]{64}$/.test(peer.destinationId ?? ''))
+      throw new Error('outbound destination fingerprint required');
   const name =
     'agentdb.message.outbound.' +
     createHash('sha256')
@@ -104,8 +110,8 @@ export function createMessageOutbox(
 
   async function enqueueInTransaction(tx: QueueTransaction, raw: MessageIntent) {
     const intent = parseMessageIntent(raw);
-    if (!registry.has(intent.recipientId))
-      throw new CommandError('permission_denied', 'outbound recipient');
+    const peer = registry.get(intent.recipientId);
+    if (!peer) throw new CommandError('permission_denied', 'outbound recipient');
     const encoded = rfc8785(intent);
     if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
       throw new CommandError('validation_failed', 'outbound payload');
@@ -120,6 +126,8 @@ export function createMessageOutbox(
       [intent.recipientId, intent.messageId],
     );
     if (old) {
+      if (old.destination_id !== peer.destinationId)
+        throw new CommandError('idempotency_conflict', 'outbound destination changed');
       if (!old.intent_sha256.equals(hash))
         throw new CommandError('idempotency_conflict', 'outbound message changed');
       return { deliveryId: old.delivery_id, outcome: old.outcome, receipt: old.receipt };
@@ -143,7 +151,7 @@ export function createMessageOutbox(
     );
     await queryOne(
       tx.client,
-      'SELECT core.enqueue_message_delivery($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9::uuid,$10::timestamptz,$11::integer)',
+      'SELECT core.enqueue_message_delivery($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9::uuid,$10::timestamptz,$11::integer,$12::text)',
       [
         identity.tenantId,
         identity.principalId,
@@ -156,6 +164,7 @@ export function createMessageOutbox(
         job,
         intent.expiresAt,
         limits.retentionSeconds,
+        peer.destinationId,
       ],
     );
     return { deliveryId, outcome: 'pending', receipt: null };
@@ -250,6 +259,10 @@ export function createMessageOutbox(
           await queue.complete(name, job.id, tx.db);
           return undefined;
         }
+        // Roll back the claim before any I/O when enrollment changed after acceptance.
+        const peer = registry.get(row.recipient_id);
+        if (!peer || row.destination_id !== peer.destinationId)
+          throw new CommandError('permission_denied', 'outbound destination changed or unpinned');
         await queryOne(tx.client, 'SELECT core.mark_message_attempted($1::uuid)', [
           row.delivery_id,
         ]);

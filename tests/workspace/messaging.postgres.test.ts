@@ -59,6 +59,23 @@ describe('durable message bindings and outbound delivery', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
+  async function scopedOwner(sql: string, values: unknown[]) {
+    const client = new pg.Client({ ...stack.apiConnection, user: 'agentdb_migrator' });
+    await client.connect();
+    try {
+      await client.query('SET ROLE agentdb_owner');
+      await client.query('BEGIN');
+      await beginRequest(client, identity);
+      const result = await client.query(sql, values);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      await client.end();
+    }
+  }
   async function prepareQuery(_identity: RequestIdentity, request: MessageIntent) {
     const content = JSON.stringify(request);
     const artifact = await finalizeArtifactViaApi(stack, content, randomUUID(), {
@@ -176,6 +193,7 @@ describe('durable message bindings and outbound delivery', () => {
     const requests: string[] = [];
     const peer = {
       recipientId: 'fixture',
+      destinationId: 'a'.repeat(64),
       deliver: async (request: MessageIntent) => {
         requests.push(request.messageId);
         sends++;
@@ -209,6 +227,30 @@ describe('durable message bindings and outbound delivery', () => {
       "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE data->>'deliveryId'=$1",
       [accepted.deliveryId],
     );
+    let redirected = 0;
+    const changed = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          ...peer,
+          destinationId: 'b'.repeat(64),
+          deliver: async () => {
+            redirected++;
+            return { accepted: true as const, receipt: { taskId: 'wrong' } };
+          },
+        },
+      ],
+      settings,
+    );
+    await expect(changed.enqueue(request)).rejects.toMatchObject({ code: 'idempotency_conflict' });
+    await expect(changed.runOne()).rejects.toMatchObject({ code: 'permission_denied' });
+    expect(redirected).toBe(0);
+    expect(await changed.inspect(accepted.deliveryId)).toMatchObject({
+      outcome: 'pending',
+      receipt: null,
+    });
     const restarted = createMessageOutbox(
       pool,
       adapters.createTransactionalApiQueue(),
@@ -223,6 +265,93 @@ describe('durable message bindings and outbound delivery', () => {
       receipt: { taskId: 'remote-fixed' },
     });
   });
+  it('pins initial sends and receipt polling, rejects legacy rows, and resumes only the original destination', async () => {
+    const settings = {
+      maxConcurrentAdmissions: 8,
+      admissionTimeoutMs: 10000,
+      retryLimit: 2,
+      retryDelaySeconds: 1,
+      timeoutMs: 1000,
+      maxTtlSeconds: 3600,
+      retentionSeconds: 7200,
+      maxPayloadBytes: 65536,
+      maxPending: 20,
+    };
+    const calls: unknown[] = [];
+    const peer = {
+      recipientId: 'fixture',
+      destinationId: 'a'.repeat(64),
+      waitForResult: true,
+      deliver: async (
+        _request: MessageIntent,
+        _signal: AbortSignal,
+        previous?: Record<string, unknown> | null,
+      ) => {
+        calls.push(previous);
+        return {
+          accepted: true as const,
+          receipt: { taskId: 'same-task', state: previous ? 'completed' : 'running' },
+        };
+      },
+    };
+    const makeSender = (destinationId: string) =>
+      createMessageOutbox(
+        pool,
+        adapters.createTransactionalApiQueue(),
+        identity,
+        [{ ...peer, destinationId }],
+        settings,
+      );
+    const sender = makeSender(peer.destinationId);
+    const request = intent(randomUUID());
+    const accepted = await sender.enqueue(request);
+    await expect(makeSender('b'.repeat(64)).runOne()).rejects.toMatchObject({
+      code: 'permission_denied',
+    });
+    expect(calls).toHaveLength(0);
+    await expect(
+      scopedOwner('UPDATE core.message_outbound SET destination_id=$1 WHERE delivery_id=$2', [
+        'b'.repeat(64),
+        accepted.deliveryId,
+      ]),
+    ).rejects.toThrow();
+    await sender.runOne();
+    expect(calls).toEqual([null]);
+    await stack.ownerQuery(
+      "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE data->>'deliveryId'=$1",
+      [accepted.deliveryId],
+    );
+    await expect(makeSender('b'.repeat(64)).runOne()).rejects.toMatchObject({
+      code: 'permission_denied',
+    });
+    expect(calls).toHaveLength(1);
+    await makeSender(peer.destinationId).runOne();
+    expect(calls[1]).toMatchObject({ taskId: 'same-task', state: 'running' });
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({
+      outcome: 'accepted',
+      receipt: { state: 'completed' },
+    });
+    // Fixture-only owner inserts a pre-migration row; new enqueue API never permits NULL.
+    const legacy = await sender.enqueue(intent(randomUUID()));
+    await stack.ownerQuery('ALTER TABLE core.message_outbound DISABLE TRIGGER message_destination');
+    try {
+      await scopedOwner(
+        'UPDATE core.message_outbound SET destination_id=NULL WHERE delivery_id=$1',
+        [legacy.deliveryId],
+      );
+    } finally {
+      await stack.ownerQuery(
+        'ALTER TABLE core.message_outbound ENABLE TRIGGER message_destination',
+      );
+    }
+    await expect(sender.runOne()).rejects.toMatchObject({ code: 'permission_denied' });
+    expect(calls).toHaveLength(2);
+    // Retire only this synthetic legacy obligation so it cannot consume later fixtures.
+    await stack.ownerQuery("UPDATE pgboss.job SET state='cancelled' WHERE data->>'deliveryId'=$1", [
+      legacy.deliveryId,
+    ]);
+    await sender.reconcile();
+  });
   it('rejects stale outbound settlement after the delivery generation changes', async () => {
     let release!: () => void;
     let entered!: () => void;
@@ -234,6 +363,7 @@ describe('durable message bindings and outbound delivery', () => {
     });
     const peer = {
       recipientId: 'fixture',
+      destinationId: 'a'.repeat(64),
       deliver: async () => {
         entered();
         await blocked;
@@ -289,6 +419,7 @@ describe('durable message bindings and outbound delivery', () => {
       [
         {
           recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
           deliver: async () => {
             calls++;
             return { accepted: true as const, receipt: { taskId: 'unexpected' } };
@@ -331,6 +462,7 @@ describe('durable message bindings and outbound delivery', () => {
       [
         {
           recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
           deliver: async () => ({ accepted: true as const, receipt: { taskId: 'short-delivery' } }),
         },
       ],
@@ -586,6 +718,7 @@ describe('durable message bindings and outbound delivery', () => {
       [
         {
           recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
           deliver: async (request) => {
             received.push(request.messageId);
             return { accepted: true as const, receipt: { taskId: 'restored' } };
@@ -623,6 +756,7 @@ describe('durable message bindings and outbound delivery', () => {
       [
         {
           recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
           deliver: async () => {
             calls++;
             return { accepted: true as const, receipt: {} };
