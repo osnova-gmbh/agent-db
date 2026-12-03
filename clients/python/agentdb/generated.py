@@ -2952,11 +2952,17 @@ class AgentDbClient:
     def acceptMessage(self, body: MessageIntent, options: AgentDbRequestOptions | None = None) -> MessageTask:
         return _decode(self._request('POST', "/v1/messages", body, 'client', options), 'MessageTask')
 
-    def listMessages(self, options: AgentDbRequestOptions | None = None) -> MessagePage:
-        return _decode(self._request('GET', "/v1/messages", None, 'client', options), 'MessagePage')
+    def listMessages(self, recipientId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> MessagePage:
+        params: dict[str, str] = {'recipientId': recipientId}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        return _decode(self._request('GET', "/v1/messages", None, 'client', options, params=params), 'MessagePage')
 
-    def getMessage(self, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
-        return _decode(self._request('GET', self._path("/v1/messages/{taskId}", taskId=taskId), None, 'client', options), 'MessageTask')
+    def getMessage(self, taskId: str, recipientId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        params: dict[str, str] = {'recipientId': recipientId}
+        return _decode(self._request('GET', self._path("/v1/messages/{taskId}", taskId=taskId), None, 'client', options, params=params), 'MessageTask')
 
     def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')

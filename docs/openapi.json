@@ -21877,7 +21877,38 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "recipientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ]
       }
     },
     "/v1/messages/{taskId}": {
@@ -21980,6 +22011,17 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "recipientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
             }
           }
         ]

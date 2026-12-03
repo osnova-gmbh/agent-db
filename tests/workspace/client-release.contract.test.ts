@@ -49,10 +49,16 @@ describe('client release coordination', () => {
   it('registers a forward migration matching readiness and claim compatibility', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
     const identity = '000224__messaging_client_release';
-    expect(manifest.core.migrations.at(-1)).toBe(identity);
+    expect(manifest.core.migrations).toContain(identity);
     const migration = readFileSync(join(repoRoot, `migrations/core/${identity}.sql`), 'utf8');
     expect(migration).toContain(`version='${manifest.components.sdk}'`);
-    expect(migration).toContain(`version='${manifest.components.openapi}'`);
     expect(migration).toContain(`'sdkSurface','${SDK_SURFACE}'`);
+    const queryRelease = '000225__messaging_query_contract';
+    expect(manifest.core.migrations.at(-1)).toBe(queryRelease);
+    const queryMigration = readFileSync(
+      join(repoRoot, `migrations/core/${queryRelease}.sql`),
+      'utf8',
+    );
+    expect(queryMigration).toContain(`version='${manifest.components.openapi}'`);
   });
 });

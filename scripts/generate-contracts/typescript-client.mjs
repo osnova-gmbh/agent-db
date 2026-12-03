@@ -2,6 +2,7 @@ import {
   isCaseGraph,
   isCapabilityGrantPage,
   isModuleReadiness,
+  isMessageRead,
   isPaginated,
 } from './operation-rules.mjs';
 import { buildTypeAliases } from './schema-to-typescript.mjs';
@@ -11,6 +12,16 @@ function pathTemplate(template) {
 }
 
 function buildMethod(operation) {
+  if (isMessageRead(operation)) {
+    const list = operation.operationId === 'listMessages';
+    const args = list ? '' : 'path: { taskId: string }, ';
+    const pagination = list ? '; limit?: number; after?: string' : '';
+    return `  async ${operation.operationId}(${args}query: { recipientId: string${pagination} }, options?: AgentDbRequestOptions): Promise<${operation.response}> {
+    const queryParams = new URLSearchParams({ recipientId: query.recipientId });
+${list ? "    if (query.limit !== undefined) queryParams.set('limit', String(query.limit));\n    if (query.after !== undefined) queryParams.set('after', query.after);" : ''}
+    return this.request('GET', \`${pathTemplate(operation.path)}?\${queryParams}\`, undefined, '${operation.auth}', options);
+  }`;
+  }
   if (operation.responseContentType === 'application/octet-stream') {
     const params = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
     return `  async ${operation.operationId}(path: { ${params.map((p) => p + ': string').join('; ')} }, options?: AgentDbRequestOptions): Promise<Uint8Array> {

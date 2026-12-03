@@ -2,6 +2,7 @@ import {
   isCaseGraph,
   isCapabilityGrantPage,
   isModuleReadiness,
+  isMessageRead,
   isPaginated,
 } from './operation-rules.mjs';
 
@@ -149,6 +150,17 @@ function pythonPathFormat(path) {
 }
 
 export function buildPythonMethod(operation) {
+  if (isMessageRead(operation)) {
+    const list = operation.operationId === 'listMessages';
+    const path = list
+      ? JSON.stringify(operation.path)
+      : `self._path(${JSON.stringify(operation.path)}, taskId=taskId)`;
+    const args = list ? '' : 'taskId: str, ';
+    const pagination = list ? ', limit: int | None = None, after: str | None = None' : '';
+    return `    def ${operation.operationId}(self, ${args}recipientId: str${pagination}, options: AgentDbRequestOptions | None = None) -> ${operation.response}:
+        params: dict[str, str] = {'recipientId': recipientId}
+${list ? "        if limit is not None:\n            params['limit'] = str(limit)\n        if after is not None:\n            params['after'] = after\n" : ''}        return _decode(self._request('GET', ${path}, None, '${operation.auth}', options, params=params), '${operation.response}')`;
+  }
   if (operation.responseContentType === 'application/octet-stream') {
     const params = [...operation.path.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]);
     return `    def ${operation.operationId}(self, ${params.map((p) => p + ': str').join(', ')}, options: AgentDbRequestOptions | None = None) -> bytes:

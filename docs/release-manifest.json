@@ -209,7 +209,8 @@
       "000221__message_recipient_admission",
       "000222__message_commands",
       "000223__message_cancellation_audit",
-      "000224__messaging_client_release"
+      "000224__messaging_client_release",
+      "000225__messaging_query_contract"
     ]
   },
   "components": {
@@ -217,7 +218,7 @@
     "schema": "000211__universal_policy_release",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "ad73a05d678467514069d189209dc0af881b7a73085ebf808fbee676143e5d2f",
+    "openapi": "b28d4ea3aa9b1be349ee2b2ecf908d52f11c8f1d26b1c2bfe22f8f56c247ccff",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -276,7 +277,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "0aef7c4566a6cfc9618e1ce502b4c16aa16e78bb7f40dee38c7e9d31fb6f44f4",
-    "python": "660b6e5dd4a85509ca4b3095932d09bdaf36a0ba3e6ef7f50877c9e45ef4418c"
+    "typescript": "7f994c75cfa8efe034aa1bb6ff3f430749c31411143e10c539ae633bf311c9a1",
+    "python": "0f65e056136d73afe28058207bf93bb66390732d4c88c76b5cc4cd62c1e6cfa1"
   }
 }

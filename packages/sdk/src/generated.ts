@@ -1134,12 +1134,17 @@ export class AgentDbClient {
     return this.request('POST', '/v1/messages', input, 'client', options);
   }
 
-  async listMessages(options?: AgentDbRequestOptions): Promise<MessagePage> {
-    return this.request('GET', '/v1/messages', undefined, 'client', options);
+  async listMessages(query: { recipientId: string; limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<MessagePage> {
+    const queryParams = new URLSearchParams({ recipientId: query.recipientId });
+    if (query.limit !== undefined) queryParams.set('limit', String(query.limit));
+    if (query.after !== undefined) queryParams.set('after', query.after);
+    return this.request('GET', `/v1/messages?${queryParams}`, undefined, 'client', options);
   }
 
-  async getMessage(path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
-    return this.request('GET', `/v1/messages/${encodeURIComponent(path.taskId)}`, undefined, 'client', options);
+  async getMessage(path: { taskId: string }, query: { recipientId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
+    const queryParams = new URLSearchParams({ recipientId: query.recipientId });
+
+    return this.request('GET', `/v1/messages/${encodeURIComponent(path.taskId)}?${queryParams}`, undefined, 'client', options);
   }
 
   async cancelMessage(input: CancelMessageRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {

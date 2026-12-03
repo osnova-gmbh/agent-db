@@ -22,11 +22,17 @@ remain unchanged. The schema surface and claim payload version remain 211 and 2.
 `node scripts/check-generated-contracts.mjs` also checks installable package
 metadata, so stale package versions fail validation even if generated code matches.
 
-The separate canonical Python candidate (`clients/python-canonical`, import
-`agentdb_client`, version `0.2.13`) remains a snapshot of the earlier contract.
-It has no messaging operations and constrains SDK responses to `1/0.1.11`;
-it must be regenerated and compatibility-tested before use with this release.
-The older capability-administration document describes that earlier cohort.
+Also apply migration 225 for the corrected read-query contract. Message reads
+require a `recipientId` query parameter; lists accept `limit` (1-100) and `after`
+(the previous task UUID). Source operation rules and both interim clients include
+these parameters. Migration 225 records the new digest without rewriting 224.
+
+Canonical Python `0.2.14` generation is in progress. One approved offline run
+updated the old `0.2.13` snapshot and passed submit/cancel/version/claim checks,
+but exposed missing read-query parameters in the source contract. Those source
+parameters are now fixed; canonical output still needs regeneration and the two
+read-query checks must pass before use. The older capability-administration
+document describes the earlier client cohort.
 
 The canonical API is POST /v1/messages, GET /v1/messages, GET /v1/messages/{taskId}, and POST /v1/messages/{taskId}/cancel. Existing HTTP authentication resolves the caller. Request JSON must not contain identity claims. List responses include caller-scoped totalSize and bounded pagination. Generated TypeScript and Python clients expose the same operations.
 
