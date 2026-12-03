@@ -14,22 +14,28 @@ export async function dispatchMessagingHttp(
   if (!port) throw new HttpCommandError('capability_not_installed', 'messaging unavailable', 503);
   if (method === 'POST' && !match)
     return { status: 202, body: await port.accept(identity, parseMessageIntent(body)) };
-  const raw = body as Record<string, unknown>;
+  const raw = (
+    body !== null && typeof body === 'object' && !Array.isArray(body) ? body : {}
+  ) as Record<string, unknown>;
   const recipient = method === 'POST' ? raw['recipientId'] : url.searchParams.get('recipientId');
   if (typeof recipient !== 'string' || !recipient.length || recipient.length > 256)
     throw new HttpCommandError('validation_failed', 'recipientId');
   if (method === 'GET' && match && !match[2])
     return { status: 200, body: await port.get(identity, recipient, match[1]!) };
-  if (method === 'GET' && !match)
+  if (method === 'GET' && !match) {
+    const limit = url.searchParams.get('limit') ?? '20';
+    if (!/^[1-9][0-9]{0,2}$/.test(limit))
+      throw new HttpCommandError('validation_failed', 'page size');
     return {
       status: 200,
       body: await port.list(
         identity,
         recipient,
-        Number(url.searchParams.get('limit') ?? 20),
+        Number(limit),
         url.searchParams.get('after') ?? undefined,
       ),
     };
+  }
   if (method === 'POST' && match?.[2]) {
     if (
       !raw ||
