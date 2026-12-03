@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
 import {
   composeConfig,
   prepareSnapshot,
@@ -29,7 +30,10 @@ describe('isolated messaging migration preparation', () => {
     expect(Object.keys(proof.sourceInputHashes)).toContain(
       'packages/db-core/src/migration/runner.ts',
     );
-    expect(proof.migrations.at(-1).identity).toBe('000225__messaging_query_contract');
+    expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
+      RELEASE_MANIFEST.core.migrations,
+    );
+    expect(proof.migrations.at(-1).identity).toBe('000226__message_destination_pin');
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 
