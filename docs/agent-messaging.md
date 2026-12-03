@@ -34,8 +34,10 @@ compatibility. Candidate provenance and package hashes match the current contrac
 existing client and platform-admin methods remain present. This is an unpublished
 candidate validated from the source tree, not an installed-package or live AgentDB
 execution result. Migrations 224 and 225 passed isolated PostgreSQL upgrade,
-readiness, replay and permission-guard validation on 3 December 2026; the combined
-live messaging exchange on these revisions remains separate pending work.
+readiness, replay and permission-guard validation on 3 December 2026. Core's four
+combined synthetic messaging checks also passed against this revision, including
+native handoff, external recovery, gateway replacement and Invoice A2A/MCP parity.
+These are synthetic integration results, not real provider or deployment evidence.
 The older capability-administration document describes the earlier client cohort.
 
 The canonical API is POST /v1/messages, GET /v1/messages, GET /v1/messages/{taskId}, and POST /v1/messages/{taskId}/cancel. Existing HTTP authentication resolves the caller. Request JSON must not contain identity claims. List responses include caller-scoped totalSize and bounded pagination. Generated TypeScript and Python clients expose the same operations.
