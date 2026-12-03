@@ -13,3 +13,7 @@ services:
 networks:
   agentdb_local:
     internal: true
+    # Avoid exhausted Docker default pools; recheck conflicts before each run.
+    ipam:
+      config:
+        - subnet: 10.253.240.0/28
