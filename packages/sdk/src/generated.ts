@@ -183,6 +183,16 @@ export type RecordRuntimeAuditRequest = { generation: number; eventKey: string; 
 export type RecoveryResource = { mode: 'active' | 'freeze' };
 export type RedriveWorkResult = { workItemId: string; dispatchId: string; rootWorkItemId: string; supersedesWorkItemId: string; generation: number; lifecycle: 'queued'; taskReopened?: boolean };
 export type RegisterMailboxSourceRequest = { source: string; namespace: string; checkpointKey: string; scannerPrincipalId: string };
+export type RegistrationAuthority = { tenantId: string; principalId: string; membershipId: string; tenantLifecycle: 'active'; principalKind: 'agent'; principalStatus: 'active' };
+export type RegistrationDefinition = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'retired'; version: number };
+export type RegistrationDeployment = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'disabled'; version: number; tenantId: string };
+export type RegistrationInstallation = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'disabled'; version: number; tenantId: string; agentPrincipalId: string };
+export type RegistrationPool = { poolId: string; definitionId: string; versionId: string; name: string; status: 'active' | 'disabled'; version: number };
+export type RegistrationPublisher = { publisherId: string; slug: string; displayName: string; status: 'active' | 'retired'; version: number };
+export type RegistrationReadback = { authority: RegistrationAuthority; resources: { publisher?: RegistrationPublisher; definition?: RegistrationDefinition; version?: RegistrationVersion; installation?: RegistrationInstallation; pool?: RegistrationPool; worker?: RegistrationWorker; deployment?: RegistrationDeployment } };
+export type RegistrationReadbackRequest = { tenantId: string; principalId: string; resources: { publisher?: string; definition?: string; version?: string; installation?: string; pool?: string; worker?: string; deployment?: string } };
+export type RegistrationVersion = { versionId: string; definitionId: string; versionLabel: string; executableSha256: string; manifestSha256: string; status: 'published' | 'deprecated' | 'retired' };
+export type RegistrationWorker = { workerId: string; poolId: string; principalId: string; status: 'active' | 'disabled' };
 export type RejectCaseIntakeRequest = { expectedVersion: number; reasonCode?: string };
 export type RequestAttentionRequest = { reason: string };
 export type RequestHumanDecisionRequest = { generation: number; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string };
@@ -1125,5 +1135,9 @@ export class AgentDbClient {
 
   async retireAgentCohort(input: CohortTransitionRequest, path: { installationId: string }, options?: AgentDbRequestOptions): Promise<CohortTransitionResource> {
     return this.request('POST', `/v1/admin/installations/${encodeURIComponent(path.installationId)}/retire`, input, 'platformAdmin', options);
+  }
+
+  async readRegistration(input: RegistrationReadbackRequest, options?: AgentDbRequestOptions): Promise<RegistrationReadback> {
+    return this.request('POST', '/v1/admin/registration/readback', input, 'platformAdmin', options);
   }
 }

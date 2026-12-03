@@ -167,4 +167,5 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"operationId":"reconcileModelSpend","method":"POST","path":"/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile","status":200,"auth":"client","request":"ReconcileModelSpendRequest","response":"ModelSpendReconciliationResource"},
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retain","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retainAgentCohort"},
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retire","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retireAgentCohort"},
+  {"method":"POST","path":"/v1/admin/registration/readback","operationId":"readRegistration","request":"RegistrationReadbackRequest","response":"RegistrationReadback","status":200,"auth":"platformAdmin"},
 ];

@@ -25,5 +25,5 @@ GRANT EXECUTE ON FUNCTION core.queue_fail_attempt(uuid,integer,text,text,uuid,bo
 
 -- Retain worker wire schema 217; publish the additive failure-request contract.
 UPDATE core.component_versions
- SET version='04881ef8f8b3e53b85eab0e7d13c2e231833ae562bf3c7a9c8b8799bb5b947d8',
+ SET version='fa372bbf1a0c00170ebbafe041f5c1c4779d6dd404a7ca4ab98d407ef2724b68',
  recorded_at=clock_timestamp() WHERE component='openapi';

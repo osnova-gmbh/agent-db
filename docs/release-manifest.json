@@ -211,7 +211,7 @@
     "schema": "000217__operator_bootstrap",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "04881ef8f8b3e53b85eab0e7d13c2e231833ae562bf3c7a9c8b8799bb5b947d8",
+    "openapi": "fa372bbf1a0c00170ebbafe041f5c1c4779d6dd404a7ca4ab98d407ef2724b68",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -270,7 +270,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "6555059b7cccc4349607eae6b6db7f79ebdf97de5d07944c8d911957367b5b0e",
-    "python": "a7aa8d4a2bc2e2eccde38788fe291ced54534c419db1bcc61aededbeb933c7cb"
+    "typescript": "da250d0194f47c8344fcbdadf4c3b99eef5b255b31836462ebbc70832a255eb7",
+    "python": "29ae5bc076f4b727562a1dbc2d755be79b3cc17487dcfaeda48311aa567d42a4"
   }
 }
