@@ -40,8 +40,8 @@ class AgentDbError(BaseModel):
     @field_validator('code')
     def code_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['authentication_required', 'permission_denied', 'tenant_scope_violation', 'not_found', 'version_conflict', 'idempotency_conflict', 'stale_attempt', 'invalid_transition', 'policy_denied', 'approval_required', 'validation_failed', 'internal_error', 'database_timeout', 'database_response_timeout', 'route_not_found', 'ambiguous_route', 'completion_requirements_unmet', 'action_reconciliation_required', 'capability_not_installed']):
-            raise ValueError("must be one of enum values ('authentication_required', 'permission_denied', 'tenant_scope_violation', 'not_found', 'version_conflict', 'idempotency_conflict', 'stale_attempt', 'invalid_transition', 'policy_denied', 'approval_required', 'validation_failed', 'internal_error', 'database_timeout', 'database_response_timeout', 'route_not_found', 'ambiguous_route', 'completion_requirements_unmet', 'action_reconciliation_required', 'capability_not_installed')")
+        if value not in set(['authentication_required', 'overloaded', 'permission_denied', 'tenant_scope_violation', 'not_found', 'version_conflict', 'idempotency_conflict', 'stale_attempt', 'invalid_transition', 'policy_denied', 'approval_required', 'validation_failed', 'internal_error', 'database_timeout', 'database_response_timeout', 'route_not_found', 'ambiguous_route', 'completion_requirements_unmet', 'action_reconciliation_required', 'capability_not_installed']):
+            raise ValueError("must be one of enum values ('authentication_required', 'overloaded', 'permission_denied', 'tenant_scope_violation', 'not_found', 'version_conflict', 'idempotency_conflict', 'stale_attempt', 'invalid_transition', 'policy_denied', 'approval_required', 'validation_failed', 'internal_error', 'database_timeout', 'database_response_timeout', 'route_not_found', 'ambiguous_route', 'completion_requirements_unmet', 'action_reconciliation_required', 'capability_not_installed')")
         return value
 
     model_config = ConfigDict(

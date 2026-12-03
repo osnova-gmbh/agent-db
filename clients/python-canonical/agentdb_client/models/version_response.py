@@ -75,8 +75,8 @@ class VersionResponse(BaseModel):
     @field_validator('sdk')
     def sdk_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['1/0.1.11']):
-            raise ValueError("must be one of enum values ('1/0.1.11')")
+        if value not in set(['1/0.1.12']):
+            raise ValueError("must be one of enum values ('1/0.1.12')")
         return value
 
     model_config = ConfigDict(

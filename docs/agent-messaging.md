@@ -27,12 +27,14 @@ require a `recipientId` query parameter; lists accept `limit` (1-100) and `after
 (the previous task UUID). Source operation rules and both interim clients include
 these parameters. Migration 225 records the new digest without rewriting 224.
 
-Canonical Python `0.2.14` generation is in progress. One approved offline run
-updated the old `0.2.13` snapshot and passed submit/cancel/version/claim checks,
-but exposed missing read-query parameters in the source contract. Those source
-parameters are now fixed; canonical output still needs regeneration and the two
-read-query checks must pass before use. The older capability-administration
-document describes the earlier client cohort.
+Canonical Python `0.2.14` was regenerated from source commit `6526edba` after
+correcting read-query parameters. Seven short loopback compatibility checks pass:
+submit, get, list pagination, cancel, caller-authority rejection, version and claim
+compatibility. Candidate provenance and package hashes match the current contract;
+existing client and platform-admin methods remain present. This is an unpublished
+candidate validated from the source tree, not an installed-package or live AgentDB
+execution result. Migrations 224 and 225 still require database execution validation.
+The older capability-administration document describes the earlier client cohort.
 
 The canonical API is POST /v1/messages, GET /v1/messages, GET /v1/messages/{taskId}, and POST /v1/messages/{taskId}/cancel. Existing HTTP authentication resolves the caller. Request JSON must not contain identity claims. List responses include caller-scoped totalSize and bounded pagination. Generated TypeScript and Python clients expose the same operations.
 

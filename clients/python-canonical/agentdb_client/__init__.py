@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.13"
+__version__ = "0.2.14"
 
 # Define package exports
 __all__ = [
@@ -69,7 +69,11 @@ __all__ = [
     "AttentionResource",
     "BindPolicyRequest",
     "BindUniversalPolicyRequest",
+    "CancelMessageRequest",
     "CancelRunRequest",
+    "CapabilityGrantPage",
+    "CapabilityGrantResource",
+    "CapabilityGrantResourceRevokedAt",
     "CaseBoundedStateValue",
     "CaseBoundedStateValueAnyOfInner",
     "CaseBoundedStateValueAnyOfInnerAnyOfInner",
@@ -170,6 +174,19 @@ __all__ = [
     "GovernanceEvaluationResourceEvaluationsInner",
     "GovernanceSnapshotResource",
     "GovernanceSnapshotResourcePoliciesInner",
+    "GrantCapabilityRequest",
+    "GrantCapabilityRequestOneOf",
+    "GrantCapabilityRequestOneOf1",
+    "GrantCapabilityRequestOneOf1Scope",
+    "GrantCapabilityRequestOneOf2",
+    "GrantCapabilityRequestOneOf2Scope",
+    "GrantCapabilityRequestOneOf3",
+    "GrantCapabilityRequestOneOf3Scope",
+    "GrantCapabilityRequestOneOf4",
+    "GrantCapabilityRequestOneOf5",
+    "GrantCapabilityRequestOneOf6",
+    "GrantCapabilityRequestOneOf7",
+    "GrantCapabilityRequestOneOfScope",
     "GrantRunAccessRequest",
     "HealthResponse",
     "HumanDecisionResource",
@@ -195,6 +212,9 @@ __all__ = [
     "MailboxSourceResource",
     "MarkModelSpendUncertainRequest",
     "MembershipResource",
+    "MessageIntent",
+    "MessagePage",
+    "MessageTask",
     "ModelSpendBalanceResource",
     "ModelSpendReconciliationResource",
     "ModelSpendReservationResource",
@@ -276,6 +296,7 @@ __all__ = [
     "ResolveCaseIntakeResult",
     "ResolvePrincipalRequest",
     "ResumedTaskResource",
+    "RevokeCapabilityRequest",
     "RunGrantResource",
     "RunResource",
     "RunResult",
@@ -373,7 +394,11 @@ from agentdb_client.models.attempt_resource import AttemptResource as AttemptRes
 from agentdb_client.models.attention_resource import AttentionResource as AttentionResource
 from agentdb_client.models.bind_policy_request import BindPolicyRequest as BindPolicyRequest
 from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest as BindUniversalPolicyRequest
+from agentdb_client.models.cancel_message_request import CancelMessageRequest as CancelMessageRequest
 from agentdb_client.models.cancel_run_request import CancelRunRequest as CancelRunRequest
+from agentdb_client.models.capability_grant_page import CapabilityGrantPage as CapabilityGrantPage
+from agentdb_client.models.capability_grant_resource import CapabilityGrantResource as CapabilityGrantResource
+from agentdb_client.models.capability_grant_resource_revoked_at import CapabilityGrantResourceRevokedAt as CapabilityGrantResourceRevokedAt
 from agentdb_client.models.case_bounded_state_value import CaseBoundedStateValue as CaseBoundedStateValue
 from agentdb_client.models.case_bounded_state_value_any_of_inner import CaseBoundedStateValueAnyOfInner as CaseBoundedStateValueAnyOfInner
 from agentdb_client.models.case_bounded_state_value_any_of_inner_any_of_inner import CaseBoundedStateValueAnyOfInnerAnyOfInner as CaseBoundedStateValueAnyOfInnerAnyOfInner
@@ -474,6 +499,19 @@ from agentdb_client.models.governance_evaluation_resource import GovernanceEvalu
 from agentdb_client.models.governance_evaluation_resource_evaluations_inner import GovernanceEvaluationResourceEvaluationsInner as GovernanceEvaluationResourceEvaluationsInner
 from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource as GovernanceSnapshotResource
 from agentdb_client.models.governance_snapshot_resource_policies_inner import GovernanceSnapshotResourcePoliciesInner as GovernanceSnapshotResourcePoliciesInner
+from agentdb_client.models.grant_capability_request import GrantCapabilityRequest as GrantCapabilityRequest
+from agentdb_client.models.grant_capability_request_one_of import GrantCapabilityRequestOneOf as GrantCapabilityRequestOneOf
+from agentdb_client.models.grant_capability_request_one_of1 import GrantCapabilityRequestOneOf1 as GrantCapabilityRequestOneOf1
+from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCapabilityRequestOneOf1Scope as GrantCapabilityRequestOneOf1Scope
+from agentdb_client.models.grant_capability_request_one_of2 import GrantCapabilityRequestOneOf2 as GrantCapabilityRequestOneOf2
+from agentdb_client.models.grant_capability_request_one_of2_scope import GrantCapabilityRequestOneOf2Scope as GrantCapabilityRequestOneOf2Scope
+from agentdb_client.models.grant_capability_request_one_of3 import GrantCapabilityRequestOneOf3 as GrantCapabilityRequestOneOf3
+from agentdb_client.models.grant_capability_request_one_of3_scope import GrantCapabilityRequestOneOf3Scope as GrantCapabilityRequestOneOf3Scope
+from agentdb_client.models.grant_capability_request_one_of4 import GrantCapabilityRequestOneOf4 as GrantCapabilityRequestOneOf4
+from agentdb_client.models.grant_capability_request_one_of5 import GrantCapabilityRequestOneOf5 as GrantCapabilityRequestOneOf5
+from agentdb_client.models.grant_capability_request_one_of6 import GrantCapabilityRequestOneOf6 as GrantCapabilityRequestOneOf6
+from agentdb_client.models.grant_capability_request_one_of7 import GrantCapabilityRequestOneOf7 as GrantCapabilityRequestOneOf7
+from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope as GrantCapabilityRequestOneOfScope
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
 from agentdb_client.models.human_decision_resource import HumanDecisionResource as HumanDecisionResource
@@ -499,6 +537,9 @@ from agentdb_client.models.mailbox_scan_result import MailboxScanResult as Mailb
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
 from agentdb_client.models.mark_model_spend_uncertain_request import MarkModelSpendUncertainRequest as MarkModelSpendUncertainRequest
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
+from agentdb_client.models.message_intent import MessageIntent as MessageIntent
+from agentdb_client.models.message_page import MessagePage as MessagePage
+from agentdb_client.models.message_task import MessageTask as MessageTask
 from agentdb_client.models.model_spend_balance_resource import ModelSpendBalanceResource as ModelSpendBalanceResource
 from agentdb_client.models.model_spend_reconciliation_resource import ModelSpendReconciliationResource as ModelSpendReconciliationResource
 from agentdb_client.models.model_spend_reservation_resource import ModelSpendReservationResource as ModelSpendReservationResource
@@ -580,6 +621,7 @@ from agentdb_client.models.resolve_case_intake_request_one_of3 import ResolveCas
 from agentdb_client.models.resolve_case_intake_result import ResolveCaseIntakeResult as ResolveCaseIntakeResult
 from agentdb_client.models.resolve_principal_request import ResolvePrincipalRequest as ResolvePrincipalRequest
 from agentdb_client.models.resumed_task_resource import ResumedTaskResource as ResumedTaskResource
+from agentdb_client.models.revoke_capability_request import RevokeCapabilityRequest as RevokeCapabilityRequest
 from agentdb_client.models.run_grant_resource import RunGrantResource as RunGrantResource
 from agentdb_client.models.run_resource import RunResource as RunResource
 from agentdb_client.models.run_result import RunResult as RunResult
