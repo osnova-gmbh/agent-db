@@ -20,6 +20,8 @@ export interface MessagePeer {
     intent: MessageIntent,
     signal: AbortSignal,
     previousReceipt?: Record<string, unknown> | null,
+    /** priorAttempt: an earlier attempt of this delivery was already made (it may have committed). */
+    context?: { priorAttempt: boolean },
   ): Promise<
     { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
   >;
@@ -267,7 +269,8 @@ export function createMessageOutbox(
           row.delivery_id,
         ]);
         await assertOriginalDeadline(tx.client, deadline);
-        return { job, row };
+        // row.attempted was read before this claim marked the attempt.
+        return { job, row, priorAttempt: row.attempted };
       });
       if (!claim) return false;
       const peer = registry.get(claim.row.recipient_id);
@@ -276,7 +279,9 @@ export function createMessageOutbox(
         try {
           const signal = AbortSignal.timeout(limits.timeoutMs);
           result = await Promise.race([
-            peer.deliver(claim.row.intent, signal, claim.row.receipt),
+            peer.deliver(claim.row.intent, signal, claim.row.receipt, {
+              priorAttempt: claim.priorAttempt,
+            }),
             new Promise<never>((_resolve, reject) =>
               signal.addEventListener('abort', () => reject(new Error('delivery deadline')), {
                 once: true,

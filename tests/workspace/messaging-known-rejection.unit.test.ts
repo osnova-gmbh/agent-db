@@ -56,6 +56,16 @@ describe('external known rejections', () => {
     ).rejects.toBe(error);
   });
 
+  it('never treats a refusal as final after an earlier, possibly committed attempt', async () => {
+    const error = rejection('policy_denied');
+    await expect(
+      externalDelivery(recipient(error), identity)(intent, signal, null, { priorAttempt: true }),
+    ).rejects.toBe(error);
+    await expect(
+      externalDelivery(recipient(error), identity)(intent, signal, null, { priorAttempt: false }),
+    ).resolves.toEqual({ accepted: false, reason: 'policy_denied' });
+  });
+
   it('passes accepted receipts through', async () => {
     const ok: ExternalMessageRecipient = {
       ...recipient(null),

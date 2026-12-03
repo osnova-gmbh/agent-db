@@ -32,15 +32,17 @@ const KNOWN_REJECTIONS = new Set(['policy_denied', 'validation_failed', 'permiss
 /**
  * A recipient reports a known rejection by throwing an error carrying
  * `rejected: true` and one of KNOWN_REJECTIONS as `code`. It settles the delivery
- * as rejected without retries. It is honoured only for a first delivery: once a
- * peer receipt exists, the peer may already own the work, so later errors stay
- * retryable and can only end as uncertain.
+ * as rejected without retries. It is honoured only for a truly first attempt: once
+ * a peer receipt exists or an earlier attempt was made (it may have committed at
+ * the peer, for example after a timeout), errors stay retryable and can only end
+ * as uncertain.
  */
 export function externalDelivery(recipient: ExternalMessageRecipient, identity: RequestIdentity) {
   return async (
     intent: MessageIntent,
     signal: AbortSignal,
     previous?: Record<string, unknown> | null,
+    context?: { priorAttempt: boolean },
   ): Promise<
     { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
   > => {
@@ -56,6 +58,7 @@ export function externalDelivery(recipient: ExternalMessageRecipient, identity: 
       };
       if (
         !previous &&
+        context?.priorAttempt !== true &&
         record.rejected === true &&
         typeof record.code === 'string' &&
         KNOWN_REJECTIONS.has(record.code)
