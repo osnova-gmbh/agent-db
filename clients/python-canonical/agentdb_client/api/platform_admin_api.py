@@ -17,10 +17,13 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
 from pydantic import Field
+from typing import Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.activate_tenant_request import ActivateTenantRequest
 from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest
+from agentdb_client.models.capability_grant_page import CapabilityGrantPage
+from agentdb_client.models.capability_grant_resource import CapabilityGrantResource
 from agentdb_client.models.cohort_transition_request import CohortTransitionRequest
 from agentdb_client.models.cohort_transition_resource import CohortTransitionResource
 from agentdb_client.models.create_definition_request import CreateDefinitionRequest
@@ -34,6 +37,7 @@ from agentdb_client.models.create_tenant_request import CreateTenantRequest
 from agentdb_client.models.create_version_request import CreateVersionRequest
 from agentdb_client.models.definition_resource import DefinitionResource
 from agentdb_client.models.deployment_resource import DeploymentResource
+from agentdb_client.models.grant_capability_request import GrantCapabilityRequest
 from agentdb_client.models.installation_resource import InstallationResource
 from agentdb_client.models.membership_resource import MembershipResource
 from agentdb_client.models.pool_resource import PoolResource
@@ -43,6 +47,7 @@ from agentdb_client.models.publish_universal_policy_request import PublishUniver
 from agentdb_client.models.publisher_resource import PublisherResource
 from agentdb_client.models.recovery_resource import RecoveryResource
 from agentdb_client.models.resolve_principal_request import ResolvePrincipalRequest
+from agentdb_client.models.revoke_capability_request import RevokeCapabilityRequest
 from agentdb_client.models.tenant_resource import TenantResource
 from agentdb_client.models.universal_policy_binding_resource import UniversalPolicyBindingResource
 from agentdb_client.models.universal_policy_version_resource import UniversalPolicyVersionResource
@@ -3456,6 +3461,638 @@ class PlatformAdminApi:
 
 
     @validate_call
+    def grant_capability(
+        self,
+        tenant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        grant_capability_request: GrantCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> CapabilityGrantResource:
+        """grant_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param grant_capability_request: (required)
+        :type grant_capability_request: GrantCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._grant_capability_serialize(
+            tenant_id=tenant_id,
+            idempotency_key=idempotency_key,
+            grant_capability_request=grant_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def grant_capability_with_http_info(
+        self,
+        tenant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        grant_capability_request: GrantCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[CapabilityGrantResource]:
+        """grant_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param grant_capability_request: (required)
+        :type grant_capability_request: GrantCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._grant_capability_serialize(
+            tenant_id=tenant_id,
+            idempotency_key=idempotency_key,
+            grant_capability_request=grant_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def grant_capability_without_preload_content(
+        self,
+        tenant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        grant_capability_request: GrantCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """grant_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param grant_capability_request: (required)
+        :type grant_capability_request: GrantCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._grant_capability_serialize(
+            tenant_id=tenant_id,
+            idempotency_key=idempotency_key,
+            grant_capability_request=grant_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _grant_capability_serialize(
+        self,
+        tenant_id,
+        idempotency_key,
+        grant_capability_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if tenant_id is not None:
+            _path_params['tenantId'] = tenant_id
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if grant_capability_request is not None:
+            _body_params = grant_capability_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/admin/tenants/{tenantId}/capability-grants',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def list_capability_grants(
+        self,
+        tenant_id: UUID,
+        limit: Optional[Annotated[int, Field(le=100, strict=True, ge=1)]] = None,
+        after: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> CapabilityGrantPage:
+        """list_capability_grants
+
+        Keyset-paginated list using limit and opaque after cursor.
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param limit:
+        :type limit: int
+        :param after:
+        :type after: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_capability_grants_serialize(
+            tenant_id=tenant_id,
+            limit=limit,
+            after=after,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantPage",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def list_capability_grants_with_http_info(
+        self,
+        tenant_id: UUID,
+        limit: Optional[Annotated[int, Field(le=100, strict=True, ge=1)]] = None,
+        after: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[CapabilityGrantPage]:
+        """list_capability_grants
+
+        Keyset-paginated list using limit and opaque after cursor.
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param limit:
+        :type limit: int
+        :param after:
+        :type after: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_capability_grants_serialize(
+            tenant_id=tenant_id,
+            limit=limit,
+            after=after,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantPage",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def list_capability_grants_without_preload_content(
+        self,
+        tenant_id: UUID,
+        limit: Optional[Annotated[int, Field(le=100, strict=True, ge=1)]] = None,
+        after: Optional[UUID] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """list_capability_grants
+
+        Keyset-paginated list using limit and opaque after cursor.
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param limit:
+        :type limit: int
+        :param after:
+        :type after: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._list_capability_grants_serialize(
+            tenant_id=tenant_id,
+            limit=limit,
+            after=after,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantPage",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _list_capability_grants_serialize(
+        self,
+        tenant_id,
+        limit,
+        after,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if tenant_id is not None:
+            _path_params['tenantId'] = tenant_id
+        # process the query parameters
+        if limit is not None:
+
+            _query_params.append(('limit', limit))
+
+        if after is not None:
+
+            _query_params.append(('after', after))
+
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/v1/admin/tenants/{tenantId}/capability-grants',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def publish_platform_universal_policy(
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
@@ -4686,6 +5323,340 @@ class PlatformAdminApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/v1/admin/installations/{installationId}/retire',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def revoke_capability(
+        self,
+        tenant_id: UUID,
+        grant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        revoke_capability_request: RevokeCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> CapabilityGrantResource:
+        """revoke_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param grant_id: (required)
+        :type grant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param revoke_capability_request: (required)
+        :type revoke_capability_request: RevokeCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revoke_capability_serialize(
+            tenant_id=tenant_id,
+            grant_id=grant_id,
+            idempotency_key=idempotency_key,
+            revoke_capability_request=revoke_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def revoke_capability_with_http_info(
+        self,
+        tenant_id: UUID,
+        grant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        revoke_capability_request: RevokeCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[CapabilityGrantResource]:
+        """revoke_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param grant_id: (required)
+        :type grant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param revoke_capability_request: (required)
+        :type revoke_capability_request: RevokeCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revoke_capability_serialize(
+            tenant_id=tenant_id,
+            grant_id=grant_id,
+            idempotency_key=idempotency_key,
+            revoke_capability_request=revoke_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def revoke_capability_without_preload_content(
+        self,
+        tenant_id: UUID,
+        grant_id: UUID,
+        idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
+        revoke_capability_request: RevokeCapabilityRequest,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """revoke_capability
+
+
+        :param tenant_id: (required)
+        :type tenant_id: str
+        :param grant_id: (required)
+        :type grant_id: str
+        :param idempotency_key: (required)
+        :type idempotency_key: str
+        :param revoke_capability_request: (required)
+        :type revoke_capability_request: RevokeCapabilityRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revoke_capability_serialize(
+            tenant_id=tenant_id,
+            grant_id=grant_id,
+            idempotency_key=idempotency_key,
+            revoke_capability_request=revoke_capability_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "CapabilityGrantResource",
+            '401': "AgentDbError",
+            '403': "AgentDbError",
+            '404': "AgentDbError",
+            '409': "AgentDbError",
+            '422': "AgentDbError",
+            '500': "AgentDbError",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _revoke_capability_serialize(
+        self,
+        tenant_id,
+        grant_id,
+        idempotency_key,
+        revoke_capability_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if tenant_id is not None:
+            _path_params['tenantId'] = tenant_id
+        if grant_id is not None:
+            _path_params['grantId'] = grant_id
+        # process the query parameters
+        # process the header parameters
+        if idempotency_key is not None:
+            _header_params['Idempotency-Key'] = idempotency_key
+        # process the form parameters
+        # process the body parameter
+        if revoke_capability_request is not None:
+            _body_params = revoke_capability_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'oidcBearer'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/v1/admin/tenants/{tenantId}/capability-grants/{grantId}/revoke',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,

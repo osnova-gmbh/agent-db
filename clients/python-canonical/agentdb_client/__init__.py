@@ -70,6 +70,9 @@ __all__ = [
     "BindPolicyRequest",
     "BindUniversalPolicyRequest",
     "CancelRunRequest",
+    "CapabilityGrantPage",
+    "CapabilityGrantResource",
+    "CapabilityGrantResourceRevokedAt",
     "CaseBoundedStateValue",
     "CaseBoundedStateValueAnyOfInner",
     "CaseBoundedStateValueAnyOfInnerAnyOfInner",
@@ -160,6 +163,7 @@ __all__ = [
     "EvidenceResource",
     "ExecutionResource",
     "ExpectedVersionRequest",
+    "FailAttemptRequest",
     "FinalizeArtifactUploadRequest",
     "FinalizeExecutionArtifactUploadRequest",
     "FinishExecutionRequest",
@@ -170,6 +174,16 @@ __all__ = [
     "GovernanceEvaluationResourceEvaluationsInner",
     "GovernanceSnapshotResource",
     "GovernanceSnapshotResourcePoliciesInner",
+    "GrantCapabilityRequest",
+    "GrantCapabilityRequestOneOf",
+    "GrantCapabilityRequestOneOf1",
+    "GrantCapabilityRequestOneOf1Scope",
+    "GrantCapabilityRequestOneOf2",
+    "GrantCapabilityRequestOneOf2Scope",
+    "GrantCapabilityRequestOneOf3",
+    "GrantCapabilityRequestOneOf4",
+    "GrantCapabilityRequestOneOf5",
+    "GrantCapabilityRequestOneOfScope",
     "GrantRunAccessRequest",
     "HealthResponse",
     "HumanDecisionResource",
@@ -276,6 +290,7 @@ __all__ = [
     "ResolveCaseIntakeResult",
     "ResolvePrincipalRequest",
     "ResumedTaskResource",
+    "RevokeCapabilityRequest",
     "RunGrantResource",
     "RunResource",
     "RunResult",
@@ -374,6 +389,9 @@ from agentdb_client.models.attention_resource import AttentionResource as Attent
 from agentdb_client.models.bind_policy_request import BindPolicyRequest as BindPolicyRequest
 from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest as BindUniversalPolicyRequest
 from agentdb_client.models.cancel_run_request import CancelRunRequest as CancelRunRequest
+from agentdb_client.models.capability_grant_page import CapabilityGrantPage as CapabilityGrantPage
+from agentdb_client.models.capability_grant_resource import CapabilityGrantResource as CapabilityGrantResource
+from agentdb_client.models.capability_grant_resource_revoked_at import CapabilityGrantResourceRevokedAt as CapabilityGrantResourceRevokedAt
 from agentdb_client.models.case_bounded_state_value import CaseBoundedStateValue as CaseBoundedStateValue
 from agentdb_client.models.case_bounded_state_value_any_of_inner import CaseBoundedStateValueAnyOfInner as CaseBoundedStateValueAnyOfInner
 from agentdb_client.models.case_bounded_state_value_any_of_inner_any_of_inner import CaseBoundedStateValueAnyOfInnerAnyOfInner as CaseBoundedStateValueAnyOfInnerAnyOfInner
@@ -464,6 +482,7 @@ from agentdb_client.models.evidence_request import EvidenceRequest as EvidenceRe
 from agentdb_client.models.evidence_resource import EvidenceResource as EvidenceResource
 from agentdb_client.models.execution_resource import ExecutionResource as ExecutionResource
 from agentdb_client.models.expected_version_request import ExpectedVersionRequest as ExpectedVersionRequest
+from agentdb_client.models.fail_attempt_request import FailAttemptRequest as FailAttemptRequest
 from agentdb_client.models.finalize_artifact_upload_request import FinalizeArtifactUploadRequest as FinalizeArtifactUploadRequest
 from agentdb_client.models.finalize_execution_artifact_upload_request import FinalizeExecutionArtifactUploadRequest as FinalizeExecutionArtifactUploadRequest
 from agentdb_client.models.finish_execution_request import FinishExecutionRequest as FinishExecutionRequest
@@ -474,6 +493,16 @@ from agentdb_client.models.governance_evaluation_resource import GovernanceEvalu
 from agentdb_client.models.governance_evaluation_resource_evaluations_inner import GovernanceEvaluationResourceEvaluationsInner as GovernanceEvaluationResourceEvaluationsInner
 from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource as GovernanceSnapshotResource
 from agentdb_client.models.governance_snapshot_resource_policies_inner import GovernanceSnapshotResourcePoliciesInner as GovernanceSnapshotResourcePoliciesInner
+from agentdb_client.models.grant_capability_request import GrantCapabilityRequest as GrantCapabilityRequest
+from agentdb_client.models.grant_capability_request_one_of import GrantCapabilityRequestOneOf as GrantCapabilityRequestOneOf
+from agentdb_client.models.grant_capability_request_one_of1 import GrantCapabilityRequestOneOf1 as GrantCapabilityRequestOneOf1
+from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCapabilityRequestOneOf1Scope as GrantCapabilityRequestOneOf1Scope
+from agentdb_client.models.grant_capability_request_one_of2 import GrantCapabilityRequestOneOf2 as GrantCapabilityRequestOneOf2
+from agentdb_client.models.grant_capability_request_one_of2_scope import GrantCapabilityRequestOneOf2Scope as GrantCapabilityRequestOneOf2Scope
+from agentdb_client.models.grant_capability_request_one_of3 import GrantCapabilityRequestOneOf3 as GrantCapabilityRequestOneOf3
+from agentdb_client.models.grant_capability_request_one_of4 import GrantCapabilityRequestOneOf4 as GrantCapabilityRequestOneOf4
+from agentdb_client.models.grant_capability_request_one_of5 import GrantCapabilityRequestOneOf5 as GrantCapabilityRequestOneOf5
+from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope as GrantCapabilityRequestOneOfScope
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
 from agentdb_client.models.human_decision_resource import HumanDecisionResource as HumanDecisionResource
@@ -580,6 +609,7 @@ from agentdb_client.models.resolve_case_intake_request_one_of3 import ResolveCas
 from agentdb_client.models.resolve_case_intake_result import ResolveCaseIntakeResult as ResolveCaseIntakeResult
 from agentdb_client.models.resolve_principal_request import ResolvePrincipalRequest as ResolvePrincipalRequest
 from agentdb_client.models.resumed_task_resource import ResumedTaskResource as ResumedTaskResource
+from agentdb_client.models.revoke_capability_request import RevokeCapabilityRequest as RevokeCapabilityRequest
 from agentdb_client.models.run_grant_resource import RunGrantResource as RunGrantResource
 from agentdb_client.models.run_resource import RunResource as RunResource
 from agentdb_client.models.run_result import RunResult as RunResult

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateContractArtifacts } from './generate-contracts.mjs';
+import { assertManifestMigrations } from './generate-contracts/manifest.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -43,6 +44,7 @@ export async function checkGeneratedContracts(root = repoRoot) {
     const sdkDigest = sha256(committedSdk);
     const pythonDigest = sha256(committedPython);
     const manifest = JSON.parse(readFileSync(join(root, 'docs/release-manifest.json'), 'utf8'));
+    assertManifestMigrations(root, manifest);
     if (manifest.components.openapi !== openapiDigest) {
       throw new Error('release-manifest openapi digest does not match generated OpenAPI');
     }

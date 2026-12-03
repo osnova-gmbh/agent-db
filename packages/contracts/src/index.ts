@@ -256,6 +256,7 @@ export {
   parseGrantRunAccessRequest,
   parseParkAttemptRequest,
   parseWorkerAttemptRequest,
+  parseFailAttemptRequest,
   type AcceptQueryRequest,
   type CancelRunRequest,
   type ClaimWorkRequest,
@@ -265,6 +266,7 @@ export {
   type GrantRunAccessRequest,
   type ParkAttemptRequest,
   type WorkerAttemptRequest,
+  type FailAttemptRequest,
 } from './query-run.js';
 export {
   CLAIM_RESOURCE_CONTRACT_VERSION,

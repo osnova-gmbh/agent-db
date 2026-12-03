@@ -21,6 +21,7 @@ import {
   parseParkAttemptRequest,
   parseResolvePrincipalRequest,
   parseWorkerAttemptRequest,
+  parseFailAttemptRequest,
   type RequestIdentity,
 } from '@agentdb/contracts';
 import type { ApiRequestScope } from '@agentdb/application';
@@ -261,7 +262,8 @@ export async function dispatchHttp(
         200,
       );
     }
-    const parsed = parseWorkerAttemptRequest(body);
+    const parsed =
+      action === 'fail' ? parseFailAttemptRequest(body) : parseWorkerAttemptRequest(body);
     const name = action === 'heartbeat' ? 'worker.heartbeat' : 'worker.fail';
     return command(name, { attemptId: attempt[1], ...parsed }, 200);
   }

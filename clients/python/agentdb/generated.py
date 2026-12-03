@@ -846,6 +846,12 @@ class ExpectedVersionRequest:
 
 
 @dataclass(frozen=True)
+class FailAttemptRequest:
+    generation: int
+    retryable: bool | None = None
+
+
+@dataclass(frozen=True)
 class FinalizeArtifactUploadRequest:
     sha256: str
     byteLength: int
@@ -2064,6 +2070,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'EvidenceResource': EvidenceResource,
     'ExecutionResource': ExecutionResource,
     'ExpectedVersionRequest': ExpectedVersionRequest,
+    'FailAttemptRequest': FailAttemptRequest,
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
@@ -2494,7 +2501,7 @@ class AgentDbClient:
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
-    def failAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
+    def failAttempt(self, body: FailAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/fail", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def startExecution(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:

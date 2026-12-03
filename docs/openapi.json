@@ -5458,7 +5458,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkerAttemptRequest"
+                "$ref": "#/components/schemas/FailAttemptRequest"
               }
             }
           }
@@ -26849,6 +26849,23 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "FailAttemptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "False caps queue retries at two (three deliveries), preserving lower limits. Omitted or true preserves the queue policy."
+          }
+        },
+        "required": [
+          "generation"
         ]
       },
       "FinalizeArtifactUploadRequest": {

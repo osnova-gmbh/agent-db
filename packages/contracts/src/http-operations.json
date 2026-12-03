@@ -384,7 +384,7 @@
     "response": "AttemptResource",
     "status": 200,
     "auth": "attempt",
-    "request": "WorkerAttemptRequest"
+    "request": "FailAttemptRequest"
   },
   {
     "method": "POST",

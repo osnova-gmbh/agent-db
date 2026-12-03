@@ -248,6 +248,40 @@ describe('pg-boss API delivery boundary', () => {
     await proveReconciliationBoundary(admin, connection, ids);
   });
 
+  it('restricts the retry-hint function to the fenced queue API role', async () => {
+    const signature = 'core.queue_fail_attempt(uuid,integer,text,text,uuid,boolean)';
+    const metadata = await admin.query(
+      `SELECT p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner
+       FROM pg_proc p WHERE p.oid=$1::regprocedure`,
+      [signature],
+    );
+    expect(metadata.rows).toEqual([
+      {
+        prosecdef: true,
+        proconfig: ['search_path=pg_catalog'],
+        owner: 'agentdb_owner',
+      },
+    ]);
+    const granted = await admin.query(
+      `SELECT r.rolname FROM pg_roles r
+       WHERE r.rolname LIKE 'agentdb_%' AND NOT r.rolsuper
+       AND has_function_privilege(r.oid,$1::regprocedure,'EXECUTE') ORDER BY r.rolname`,
+      [signature],
+    );
+    expect(granted.rows.map((row) => row.rolname)).toEqual([
+      'agentdb_migrator',
+      'agentdb_owner',
+      'agentdb_queue_api',
+    ]);
+    const publicGrant = await admin.query(
+      `SELECT count(*)::integer AS n FROM pg_proc p,
+       LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+       WHERE p.oid=$1::regprocedure AND a.grantee=0`,
+      [signature],
+    );
+    expect(publicGrant.rows[0].n).toBe(0);
+  });
+
   it('treats a not-yet-created action queue as an empty poll', async () => {
     const actionQueue = createCoordinatorActionQueue(
       coordinatorPool,
@@ -486,53 +520,70 @@ describe('pg-boss API delivery boundary', () => {
     expect(attempt.rows[0].lifecycle).toBe('failed');
   }, 120_000);
 
-  it('retries a failed decision attempt twice, then ends it dead and never requeues', async () => {
-    // Decision work has no processing item, so admission fixes the budget at
-    // three deliveries: COALESCE(max_attempts,3) and retryLimit=max-base-1.
-    await admin.query("UPDATE core.pool_workers SET status='active'");
-    const admitted = await post(
-      '/v1/queries',
-      { installationId: ids.installationA, input: { sha256: SHA } },
-      ada(`fail-budget-admit-${randomUUID()}`),
-    );
-    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
-    const dispatchId = String(admitted.body['dispatchId']);
-    const bound = await admin.query(
-      `SELECT d.work_item_id,d.pgboss_job_id,j.retry_limit FROM core.queue_dispatches d
+  it.each([
+    { retryable: undefined, limit: 2, deliveries: 3 },
+    { retryable: false, limit: 9, deliveries: 3 },
+    { retryable: false, limit: 1, deliveries: 2 },
+    { retryable: true, limit: 3, deliveries: 4 },
+  ])(
+    'failure retry hint $retryable with limit $limit ends dead and never requeues',
+    async ({ retryable, limit, deliveries }) => {
+      // Decision work has no processing item, so admission fixes the budget at
+      // three deliveries: COALESCE(max_attempts,3) and retryLimit=max-base-1.
+      await admin.query("UPDATE core.pool_workers SET status='active'");
+      const admitted = await post(
+        '/v1/queries',
+        { installationId: ids.installationA, input: { sha256: SHA } },
+        ada(`fail-budget-admit-${randomUUID()}`),
+      );
+      expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
+      const dispatchId = String(admitted.body['dispatchId']);
+      const bound = await admin.query(
+        `SELECT d.work_item_id,d.pgboss_job_id,j.retry_limit FROM core.queue_dispatches d
          JOIN pgboss.job j ON j.id=d.pgboss_job_id AND j.name=d.queue_name
         WHERE d.dispatch_id=$1::uuid`,
-      [dispatchId],
-    );
-    expect(bound.rows[0].retry_limit).toBe(2);
-    const jobId = String(bound.rows[0].pgboss_job_id);
-    const outcomes: unknown[] = [];
-    for (let n = 0; n < 3; n++) {
-      // Skip the 60 s retry delay; the job, its retry count and its limit stay as pg-boss set them.
-      await queuePool.query(
-        `UPDATE pgboss.job SET start_after=clock_timestamp()
+        [dispatchId],
+      );
+      expect(bound.rows[0].retry_limit).toBe(2);
+      const jobId = String(bound.rows[0].pgboss_job_id);
+      await admin.query('UPDATE pgboss.job SET retry_limit=$2 WHERE id=$1', [jobId, limit]);
+      const outcomes: unknown[] = [];
+      for (let n = 0; n < deliveries; n++) {
+        // Skip the 60 s retry delay; the job, its retry count and its limit stay as pg-boss set them.
+        await queuePool.query(
+          `UPDATE pgboss.job SET start_after=clock_timestamp()
           WHERE id=$1::uuid AND state='retry'`,
-        [jobId],
-      );
-      const claim = await claimBoundDispatch(dispatchId, `fail-budget-claim-${n}-${randomUUID()}`);
-      expect(claim.status, JSON.stringify(claim.body)).toBe(201);
-      expect((claim.body['delivery'] as Record<string, unknown>)['jobId']).toBe(jobId);
-      expect((claim.body['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(n);
-      const failed = await post(
-        `/v1/worker/attempts/${String(claim.body['attemptId'])}/fail`,
-        { generation: claim.body['generation'] },
-        attemptWorkerHeaders(String(claim.body['token']), `fail-budget-${n}`),
-      );
-      expect(failed.status, JSON.stringify(failed.body)).toBe(200);
-      outcomes.push(failed.body['outcome']);
-      const work = await admin.query(
-        'SELECT lifecycle FROM core.work_items WHERE work_item_id=$1',
-        [bound.rows[0].work_item_id],
-      );
-      expect(work.rows[0].lifecycle).toBe(n < 2 ? 'queued' : 'dead');
-    }
-    expect(outcomes).toEqual(['retryable_failure', 'retryable_failure', 'review_required']);
-    const terminal = await admin.query(
-      `SELECT w.lifecycle AS work,r.lifecycle AS run,d.lifecycle AS dispatch,j.state AS job,
+          [jobId],
+        );
+        const claim = await claimBoundDispatch(
+          dispatchId,
+          `fail-budget-claim-${n}-${randomUUID()}`,
+        );
+        expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+        expect((claim.body['delivery'] as Record<string, unknown>)['jobId']).toBe(jobId);
+        expect((claim.body['delivery'] as Record<string, unknown>)['deliveryGeneration']).toBe(n);
+        const failed = await post(
+          `/v1/worker/attempts/${String(claim.body['attemptId'])}/fail`,
+          {
+            generation: claim.body['generation'],
+            ...(retryable === undefined ? {} : { retryable }),
+          },
+          attemptWorkerHeaders(String(claim.body['token']), `fail-budget-${n}-${randomUUID()}`),
+        );
+        expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+        outcomes.push(failed.body['outcome']);
+        const work = await admin.query(
+          'SELECT lifecycle FROM core.work_items WHERE work_item_id=$1',
+          [bound.rows[0].work_item_id],
+        );
+        expect(work.rows[0].lifecycle).toBe(n < deliveries - 1 ? 'queued' : 'dead');
+      }
+      expect(outcomes).toEqual([
+        ...Array.from({ length: deliveries - 1 }, () => 'retryable_failure'),
+        'review_required',
+      ]);
+      const terminal = await admin.query(
+        `SELECT w.lifecycle AS work,r.lifecycle AS run,d.lifecycle AS dispatch,j.state AS job,
          j.retry_count,
          (SELECT count(*)::int FROM core.work_attempts a WHERE a.tenant_id=w.tenant_id
            AND a.work_item_id=w.work_item_id) AS attempts,
@@ -545,22 +596,24 @@ describe('pg-boss API delivery boundary', () => {
        JOIN core.runs r ON r.tenant_id=w.tenant_id AND r.run_id=w.run_id
        JOIN pgboss.job j ON j.id=d.pgboss_job_id AND j.name=d.queue_name
       WHERE d.dispatch_id=$1::uuid`,
-      [dispatchId],
-    );
-    expect(terminal.rows[0]).toMatchObject({
-      work: 'dead',
-      run: 'failed',
-      dispatch: 'settled',
-      job: 'failed',
-      retry_count: 2,
-      attempts: 3,
-      dispatches: 1,
-      dead_events: 1,
-    });
-    // A terminal pg-boss job is never fetched again: the pool has nothing for this dispatch.
-    const after = await claimBoundDispatch(dispatchId, `fail-budget-after-${randomUUID()}`);
-    expect(after.status).toBe(204);
-  }, 120_000);
+        [dispatchId],
+      );
+      expect(terminal.rows[0]).toMatchObject({
+        work: 'dead',
+        run: 'failed',
+        dispatch: 'settled',
+        job: 'failed',
+        retry_count: deliveries - 1,
+        attempts: deliveries,
+        dispatches: 1,
+        dead_events: 1,
+      });
+      // A terminal pg-boss job is never fetched again: the pool has nothing for this dispatch.
+      const after = await claimBoundDispatch(dispatchId, `fail-budget-after-${randomUUID()}`);
+      expect(after.status).toBe(204);
+    },
+    120_000,
+  );
 
   it('serializes a shared mutation key across two active attempts', async () => {
     for (const key of ['a', 'b']) {
@@ -730,78 +783,113 @@ describe('pg-boss API delivery boundary', () => {
     expect(stale.status).toBe(409);
   }, 120_000);
 
-  it('uses pg-boss retry budget for processing failures without evidence', async () => {
-    const source = await finalizeArtifactViaApi(
-      { post, putContent, ada },
-      'A1 processing source',
-      'a1-source',
-    );
-    const envelope = await finalizeArtifactViaApi(
-      { post, putContent, ada },
-      JSON.stringify({ sourceArtifactId: source.artifactId }),
-      'a1-envelope',
-    );
-    const admitted = await post(
-      '/v1/processing-items/admit',
-      {
-        namespace: 'a1:retry',
-        sourceArtifactId: source.artifactId,
-        contentSha256: source.sha256,
-        configurationSha256: 'a'.repeat(64),
-        installationId: ids.installationA,
-        maxAttempts: 2,
-        retryDelaySeconds: 1,
-        inputAttachments: [
-          {
-            artifactId: source.artifactId,
-            sha256: source.sha256,
-            byteLength: source.byteLength,
-            mediaType: source.mediaType,
-          },
-        ],
-        intake: {
-          source: 'test',
-          externalEventId: 'a1-processing-retry',
-          artifactId: envelope.artifactId,
-          sourceType: 'test.document',
-          artifact: {
-            sha256: envelope.sha256,
-            byteLength: envelope.byteLength,
-            mediaType: envelope.mediaType,
-            classification: envelope.classification,
+  it.each([
+    { retryable: undefined, maxAttempts: 2, deliveries: 2 },
+    { retryable: false, maxAttempts: 10, deliveries: 3 },
+    { retryable: false, maxAttempts: 1, deliveries: 1 },
+    { retryable: true, maxAttempts: 4, deliveries: 4 },
+  ])(
+    'processing failure before execution: hint $retryable budget $maxAttempts',
+    async ({ retryable, maxAttempts, deliveries }) => {
+      const suffix = randomUUID();
+      const source = await finalizeArtifactViaApi(
+        { post, putContent, ada },
+        `A1 processing source ${suffix}`,
+        `a1-source-${suffix}`,
+      );
+      const envelope = await finalizeArtifactViaApi(
+        { post, putContent, ada },
+        JSON.stringify({ sourceArtifactId: source.artifactId }),
+        `a1-envelope-${suffix}`,
+      );
+      const admitted = await post(
+        '/v1/processing-items/admit',
+        {
+          namespace: 'a1:retry',
+          sourceArtifactId: source.artifactId,
+          contentSha256: source.sha256,
+          configurationSha256: 'a'.repeat(64),
+          installationId: ids.installationA,
+          maxAttempts,
+          retryDelaySeconds: 1,
+          inputAttachments: [
+            {
+              artifactId: source.artifactId,
+              sha256: source.sha256,
+              byteLength: source.byteLength,
+              mediaType: source.mediaType,
+            },
+          ],
+          intake: {
+            source: 'test',
+            externalEventId: `a1-processing-retry-${suffix}`,
+            artifactId: envelope.artifactId,
+            sourceType: 'test.document',
+            artifact: {
+              sha256: envelope.sha256,
+              byteLength: envelope.byteLength,
+              mediaType: envelope.mediaType,
+              classification: envelope.classification,
+            },
           },
         },
-      },
-      ada('processing-admit'),
-    );
-    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
-    let finalJobId = '';
-    for (let n = 0; n < 2; n++) {
-      if (n > 0) await new Promise((resolve) => setTimeout(resolve, 1200));
-      const claim = await post('/v1/worker/claims', {}, worker(`processing-claim-${n}`));
-      expect(claim.status, JSON.stringify(claim.body)).toBe(201);
-      const delivery = claim.body['delivery'] as Record<string, unknown>;
-      expect(delivery['deliveryGeneration']).toBe(n);
-      finalJobId = String(delivery['jobId']);
-      const failed = await post(
-        `/v1/worker/attempts/${String(claim.body['attemptId'])}/fail`,
-        { generation: claim.body['generation'] },
-        attemptWorkerHeaders(String(claim.body['token']), `processing-fail-${n}`),
+        ada(`processing-admit-${suffix}`),
       );
-      expect(failed.status, JSON.stringify(failed.body)).toBe(200);
-    }
-    expect(
-      (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [finalJobId])).rows[0].state,
-    ).toBe('failed');
-    expect(
-      (
-        await admin.query('SELECT state FROM core.processing_items WHERE processing_id=$1', [
-          admitted.body['processingId'],
-        ])
-      ).rows[0].state,
-    ).toBe('review_required');
-    const terminal = await admin.query(
-      `SELECT w.work_item_id,
+      expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
+      let finalJobId = '';
+      for (let n = 0; n < deliveries; n++) {
+        if (n > 0) await new Promise((resolve) => setTimeout(resolve, 1200));
+        const claim = await claimBoundDispatch(
+          String(admitted.body['dispatchId']),
+          `processing-claim-${suffix}-${n}`,
+        );
+        expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+        const delivery = claim.body['delivery'] as Record<string, unknown>;
+        expect(delivery['deliveryGeneration']).toBe(n);
+        finalJobId = String(delivery['jobId']);
+        const path = `/v1/worker/attempts/${String(claim.body['attemptId'])}/fail`;
+        const body = {
+          generation: claim.body['generation'],
+          ...(retryable === undefined ? {} : { retryable }),
+        };
+        const headers = attemptWorkerHeaders(
+          String(claim.body['token']),
+          `processing-fail-${suffix}-${n}`,
+        );
+        if (n === 0) {
+          const stale = await post(
+            path,
+            { ...body, generation: Number(body.generation) + 1 },
+            attemptWorkerHeaders(String(claim.body['token']), `processing-stale-${suffix}`),
+          );
+          expect(stale.status).toBe(409);
+          expect(
+            (await admin.query('SELECT retry_limit FROM pgboss.job WHERE id=$1', [finalJobId]))
+              .rows[0].retry_limit,
+          ).toBe(maxAttempts - 1);
+        }
+        const failed = await post(path, body, headers);
+        expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+        expect(await post(path, body, headers)).toEqual(failed);
+        const conflict = await post(path, { ...body, retryable: retryable !== true }, headers);
+        expect(conflict.status).toBe(409);
+        expect(conflict.body['code']).toBe('idempotency_conflict');
+        expect(failed.body['outcome']).toBe(
+          n < deliveries - 1 ? 'retryable_failure' : 'review_required',
+        );
+      }
+      expect(
+        (await admin.query('SELECT state FROM pgboss.job WHERE id=$1', [finalJobId])).rows[0].state,
+      ).toBe('failed');
+      expect(
+        (
+          await admin.query('SELECT state FROM core.processing_items WHERE processing_id=$1', [
+            admitted.body['processingId'],
+          ])
+        ).rows[0].state,
+      ).toBe('review_required');
+      const terminal = await admin.query(
+        `SELECT w.work_item_id,
         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
           AND e.type_key='work.dead' AND e.payload->>'workItemId'=w.work_item_id::text) AS dead_events,
         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=w.tenant_id
@@ -811,10 +899,25 @@ describe('pg-boss API delivery boundary', () => {
           AND s.source_identity='work:exhausted:'||w.root_work_item_id::text||':policy:1') AS signals
        FROM core.processing_items p JOIN core.work_items w USING(tenant_id,work_item_id)
        WHERE p.processing_id=$1`,
-      [admitted.body['processingId']],
-    );
-    expect(terminal.rows[0]).toMatchObject({ dead_events: 1, run_failed_events: 1, signals: 1 });
-  }, 120_000);
+        [admitted.body['processingId']],
+      );
+      expect(terminal.rows[0]).toMatchObject({ dead_events: 1, run_failed_events: 1, signals: 1 });
+      const counts = await admin.query(
+        `SELECT
+      (SELECT count(*)::int FROM core.work_attempts WHERE work_item_id=$1) AS attempts,
+      (SELECT count(*)::int FROM core.executions e JOIN core.work_attempts a USING (tenant_id,attempt_id)
+       WHERE a.work_item_id=$1) AS executions`,
+        [terminal.rows[0].work_item_id],
+      );
+      expect(counts.rows[0]).toEqual({ attempts: deliveries, executions: 0 });
+      const after = await claimBoundDispatch(
+        String(admitted.body['dispatchId']),
+        `processing-after-${suffix}`,
+      );
+      expect(after.status).toBe(204);
+    },
+    120_000,
+  );
 
   it('projects a terminal pg-boss timeout only from a fetched maintenance job, exactly once', async () => {
     const admitted = await post(

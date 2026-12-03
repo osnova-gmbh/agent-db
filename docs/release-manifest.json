@@ -200,7 +200,8 @@
       "000212__policy_authority_deadlines_and_retry_wakes",
       "000213__managed_policy_review_continuation",
       "000214__capability_administration",
-      "000215__effect_capability_issuance"
+      "000215__effect_capability_issuance",
+      "000216__worker_failure_retry_hint"
     ]
   },
   "components": {
@@ -208,7 +209,7 @@
     "schema": "000211__universal_policy_release",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "1ce43beb0f3bc30736b5f59b955beaffbc46774d2d30d25e84d17e9bc264ade8",
+    "openapi": "fbfe97486484ad5b5da64485cb6dc75d7b74736765c1bc68311df4a47d97af9c",
     "sdk": "1/0.1.11"
   },
   "api": {
@@ -267,7 +268,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "e3f833b906f018551163c262b3d12856fb1c70684cc145320476b6d9c0a8182b",
-    "python": "51e731181d4f7a3e508532eaa1df85a4f4a06fd58b94c00de0e79e134daa01ba"
+    "typescript": "99ac1fab15725e9280834946bd3ba82ec0c493863c4cff04dbe81a1ccb644b33",
+    "python": "c4ccc6913d9e10ce6dae71708e220d00b43c316f87f924768a697f703d173f2c"
   }
 }

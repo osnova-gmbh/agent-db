@@ -96,6 +96,7 @@ export type EvidenceRequest = { generation: number; sha256: string };
 export type EvidenceResource = { executionId: string; artifactId: string; sha256: string };
 export type ExecutionResource = { executionId: string; attemptId: string; lifecycle: 'running' | 'succeeded' | 'failed' | 'interrupted'; checkpointId?: string; priorExecutionId?: string };
 export type ExpectedVersionRequest = { expectedVersion: number };
+export type FailAttemptRequest = { generation: number; retryable?: boolean };
 export type FinalizeArtifactUploadRequest = { sha256: string; byteLength: number };
 export type FinalizeExecutionArtifactUploadRequest = { generation: number; sha256: string; byteLength: number };
 export type FinishExecutionRequest = { generation: number; lifecycle: 'succeeded' | 'failed' | 'interrupted' };
@@ -597,7 +598,7 @@ export class AgentDbClient {
     return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/complete`, input, 'attempt', options);
   }
 
-  async failAttempt(input: WorkerAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
+  async failAttempt(input: FailAttemptRequest, path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptResource> {
     return this.request('POST', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/fail`, input, 'attempt', options);
   }
 
