@@ -11,6 +11,20 @@ function sha256(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+export function checkClientPackageVersions(root, sdkSurface) {
+  const expected = sdkSurface.split('/')[1];
+  const typescript = JSON.parse(readFileSync(join(root, 'packages/sdk/package.json'), 'utf8'));
+  const python = readFileSync(join(root, 'clients/python/pyproject.toml'), 'utf8');
+  const project = python.match(/^\[project\]\s*\r?\n([\s\S]*?)(?=^\[|(?![\s\S]))/m)?.[1];
+  const pythonVersion = project?.match(/^version\s*=\s*"([^"]+)"\s*$/m)?.[1];
+  if (!expected || typescript.version !== expected) {
+    throw new Error('TypeScript SDK package version does not match SDK surface');
+  }
+  if (pythonVersion !== expected) {
+    throw new Error('Python client package version does not match SDK surface');
+  }
+}
+
 export async function checkGeneratedContracts(root = repoRoot) {
   const committedOpenapi = readFileSync(join(root, 'docs/openapi.json'), 'utf8');
   const committedSdk = readFileSync(join(root, 'packages/sdk/src/generated.ts'), 'utf8');
@@ -22,6 +36,7 @@ export async function checkGeneratedContracts(root = repoRoot) {
   const scratch = mkdtempSync(join(tmpdir(), 'agentdb-contracts-'));
   try {
     const generated = await generateContractArtifacts(root, scratch);
+    checkClientPackageVersions(root, generated.catalog.sdk);
     if (generated.encoded !== committedOpenapi) {
       throw new Error('generated OpenAPI drifted from docs/openapi.json');
     }

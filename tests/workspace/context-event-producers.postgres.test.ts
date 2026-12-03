@@ -494,7 +494,7 @@ describe('context attributed event producers (WS1-T05 postgres)', () => {
       apiVersion: '0.1.0',
       schemaSurface: '000211__universal_policy_release',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.11',
+      sdkSurface: '1/0.1.12',
       claimPayloadVersion: 2,
     });
     const priv = await stack.ownerQuery(

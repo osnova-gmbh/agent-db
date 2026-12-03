@@ -209,6 +209,7 @@ export const RELEASE_MANIFEST = {
       '000221__message_recipient_admission',
       '000222__message_commands',
       '000223__message_cancellation_audit',
+      '000224__messaging_client_release',
     ],
   },
   components: {
@@ -216,8 +217,8 @@ export const RELEASE_MANIFEST = {
     schema: '000211__universal_policy_release',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '247a8cf6db2d1afb98735326275cf09c430601b1f101a780b1695347d8247036',
-    sdk: '1/0.1.11',
+    openapi: 'ad73a05d678467514069d189209dc0af881b7a73085ebf808fbee676143e5d2f',
+    sdk: '1/0.1.12',
   },
   api: {
     package: '@agentdb/api',
@@ -275,7 +276,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '5197d1646568f147a31fb43c2469ce6416cb6ae55c2909debb7c738976ef7b97',
-    python: '4ad7f85e24b736ca255424f4f5e35fbcaa29f4572373855bd07caf80ff1b74ff',
+    typescript: '0aef7c4566a6cfc9618e1ce502b4c16aa16e78bb7f40dee38c7e9d31fb6f44f4',
+    python: '660b6e5dd4a85509ca4b3095932d09bdaf36a0ba3e6ef7f50877c9e45ef4418c',
   },
 } as const;

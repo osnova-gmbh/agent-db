@@ -324,11 +324,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=247a8cf6db2d1afb98735326275cf09c430601b1f101a780b1695347d8247036',
+        'openapi=ad73a05d678467514069d189209dc0af881b7a73085ebf808fbee676143e5d2f',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000211__universal_policy_release',
-        'sdk=1/0.1.11',
+        'sdk=1/0.1.12',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

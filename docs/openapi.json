@@ -25096,7 +25096,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.11"
+            "const": "1/0.1.12"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -34296,7 +34296,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.11"
+            "const": "1/0.1.12"
           }
         },
         "required": [

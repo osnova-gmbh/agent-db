@@ -12,7 +12,21 @@ External recipients use a separate immutable binding to an outbound obligation. 
 
 ## Installation and hosting
 
-Apply migrations 217–223 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
+Apply migrations 217–224 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
+
+The messaging TypeScript SDK and generated Python client (`clients/python`, import
+`agentdb`) are version `0.1.12`, advertising SDK surface `1/0.1.12`. Migration
+224 updates the database SDK version, OpenAPI digest and claim compatibility
+payload together. Apply it before starting this API release; prior migrations
+remain unchanged. The schema surface and claim payload version remain 211 and 2.
+`node scripts/check-generated-contracts.mjs` also checks installable package
+metadata, so stale package versions fail validation even if generated code matches.
+
+The separate canonical Python candidate (`clients/python-canonical`, import
+`agentdb_client`, version `0.2.13`) remains a snapshot of the earlier contract.
+It has no messaging operations and constrains SDK responses to `1/0.1.11`;
+it must be regenerated and compatibility-tested before use with this release.
+The older capability-administration document describes that earlier cohort.
 
 The canonical API is POST /v1/messages, GET /v1/messages, GET /v1/messages/{taskId}, and POST /v1/messages/{taskId}/cancel. Existing HTTP authentication resolves the caller. Request JSON must not contain identity claims. List responses include caller-scoped totalSize and bounded pagination. Generated TypeScript and Python clients expose the same operations.
 
