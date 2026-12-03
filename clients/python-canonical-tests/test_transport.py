@@ -71,10 +71,20 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.14")
+        self.assertEqual(agentdb_client.__version__, "0.2.15")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
+        self.assertEqual(version.to_dict()["schema"], "000217__operator_bootstrap")
+        self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
+
+    def test_rejects_the_previous_release_contract(self) -> None:
+        old_release = version_payload()
+        old_release["schema"] = "000211__universal_policy_release"
+        old_release["sdk"] = "1/0.1.11"
+        response(200, old_release)
+        with self.assertRaises(ValueError):
+            PublicApi(self.client).get_version()
 
     def test_pool_credential_and_error_mapping(self) -> None:
         self.error(401, "authentication_required")

@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.14"
+__version__ = "0.2.15"
 
 # Define package exports
 __all__ = [
@@ -276,6 +276,18 @@ __all__ = [
     "RecoveryResource",
     "RedriveWorkResult",
     "RegisterMailboxSourceRequest",
+    "RegistrationAuthority",
+    "RegistrationDefinition",
+    "RegistrationDeployment",
+    "RegistrationInstallation",
+    "RegistrationPool",
+    "RegistrationPublisher",
+    "RegistrationReadback",
+    "RegistrationReadbackRequest",
+    "RegistrationReadbackRequestResources",
+    "RegistrationReadbackResources",
+    "RegistrationVersion",
+    "RegistrationWorker",
     "RejectCaseIntakeRequest",
     "RequestAttentionRequest",
     "RequestHumanDecisionRequest",
@@ -595,6 +607,18 @@ from agentdb_client.models.record_runtime_audit_request_payload_artifact import 
 from agentdb_client.models.recovery_resource import RecoveryResource as RecoveryResource
 from agentdb_client.models.redrive_work_result import RedriveWorkResult as RedriveWorkResult
 from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest as RegisterMailboxSourceRequest
+from agentdb_client.models.registration_authority import RegistrationAuthority as RegistrationAuthority
+from agentdb_client.models.registration_definition import RegistrationDefinition as RegistrationDefinition
+from agentdb_client.models.registration_deployment import RegistrationDeployment as RegistrationDeployment
+from agentdb_client.models.registration_installation import RegistrationInstallation as RegistrationInstallation
+from agentdb_client.models.registration_pool import RegistrationPool as RegistrationPool
+from agentdb_client.models.registration_publisher import RegistrationPublisher as RegistrationPublisher
+from agentdb_client.models.registration_readback import RegistrationReadback as RegistrationReadback
+from agentdb_client.models.registration_readback_request import RegistrationReadbackRequest as RegistrationReadbackRequest
+from agentdb_client.models.registration_readback_request_resources import RegistrationReadbackRequestResources as RegistrationReadbackRequestResources
+from agentdb_client.models.registration_readback_resources import RegistrationReadbackResources as RegistrationReadbackResources
+from agentdb_client.models.registration_version import RegistrationVersion as RegistrationVersion
+from agentdb_client.models.registration_worker import RegistrationWorker as RegistrationWorker
 from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeRequest as RejectCaseIntakeRequest
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
 from agentdb_client.models.request_human_decision_request import RequestHumanDecisionRequest as RequestHumanDecisionRequest
