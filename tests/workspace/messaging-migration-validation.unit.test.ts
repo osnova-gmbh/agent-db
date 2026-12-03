@@ -67,9 +67,12 @@ describe('isolated messaging migration preparation', () => {
       expect(service.pull_policy).toBe('never');
       expect(service.memswap_limit).toBe(service.mem_limit);
       expect(service.labels['com.cogit.thread']).toBe('T02');
+      expect(service.labels['board.thread']).toBe('T02');
       expect(service.networks).toEqual(['isolated']);
     }
     expect(config.networks.isolated.internal).toBe(true);
+    expect(config.networks.isolated.labels['board.thread']).toBe('T02');
+    expect(config.volumes.data.labels['board.thread']).toBe('T02');
     expect(config.networks.isolated.ipam.config[0].subnet).toBe('10.253.240.0/28');
     expect(config.services.validator.volumes[0].read_only).toBe(true);
     expect(config.services.validator.read_only).toBe(true);

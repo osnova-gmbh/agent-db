@@ -21,6 +21,7 @@ const nodeImage = 'sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e
 
 export function composeConfig(snapshot) {
   const labels = {
+    'board.thread': 'T02',
     'com.cogit.thread': 'T02',
     'com.cogit.purpose': 'messaging-migration-validation',
   };

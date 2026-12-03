@@ -50,7 +50,7 @@ network, bypassing host port publication entirely.
 - Project: `agentdb-t02-internal-migrations`.
 - Network: `agentdb_t02_internal_migrations_net`, internal `10.253.240.0/28`.
 - Volume: `agentdb_t02_internal_migrations_pg`.
-- Both services and named resources carry `com.cogit.thread=T02` and
+- Both services and named resources carry `board.thread=T02`, `com.cogit.thread=T02` and
   `com.cogit.purpose=messaging-migration-validation`, plus Compose ownership labels.
 
 Immediately before an approved run, require these names to be unused and the
