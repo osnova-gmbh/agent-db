@@ -164,7 +164,10 @@ export function createExternalMessageBackend(
           );
           return { rows: page.rows, totalSize: Number(total?.count ?? 0) };
         });
-        const tasks = await Promise.all(rows.rows.slice(0, limit).map((r) => project(identity, r)));
+        // Project sequentially: each projection opens a pooled transaction, so a
+        // parallel fan-out would let one page of 100 hold the whole shared pool.
+        const tasks: MessageTask[] = [];
+        for (const r of rows.rows.slice(0, limit)) tasks.push(await project(identity, r));
         return {
           totalSize: rows.totalSize,
           tasks,
