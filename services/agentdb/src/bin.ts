@@ -25,8 +25,8 @@ async function main(): Promise<void> {
   if (command === 'migrate') {
     const migrator = composeMigrator({ config });
     if (migrator.state !== 'configured') throw new Error('migrate composition unavailable');
-    await migrator.run();
-    process.stdout.write('migrate ok\n');
+    const check = await migrator.run();
+    process.stdout.write(check ? `${JSON.stringify(check)}\n` : 'migrate ok\n');
     return;
   }
   if (command === 'verify') {

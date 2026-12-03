@@ -45,10 +45,10 @@ it.each([
 
 it('limits bootstrap statements to a validated generated database', () => {
   const database = 'agentdb_pilot_aabbccddeeff_001122334455';
-  const statements = databaseBootstrapStatements(database);
-  expect(statements).toContain(`REVOKE ALL ON DATABASE "${database}" FROM PUBLIC;`);
-  expect(statements).toContain(`ALTER DATABASE "${database}" SET search_path = pg_catalog;`);
-  expect(statements.some((statement) => statement.includes('DATABASE agentdb '))).toBe(false);
+  const sql = databaseBootstrapStatements(database).join('\n');
+  expect(sql).toContain('target name := current_database()');
+  expect(sql).toContain(`GRANT CREATE ON DATABASE "${database}" TO agentdb_queue_owner;`);
+  expect(sql).not.toContain('DATABASE agentdb ');
   expect(() => databaseBootstrapStatements('agentdb"; DROP DATABASE live;--')).toThrow(
     'Invalid owned',
   );
@@ -88,8 +88,10 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(63);
   expect(reused.size).toBe(64);
-  expect(files).toHaveLength(115);
-  expect(cold).toHaveLength(51);
+  expect(files).toHaveLength(117);
+  expect(cold).toHaveLength(53);
+  expect(cold).toContain('tests/workspace/connection-recovery.postgres.test.ts');
+  expect(cold).toContain('tests/workspace/named-database-install.postgres.test.ts');
   expect(cold).toContain('tests/workspace/effect-capability-grants.postgres.test.ts');
   expect(cold).toContain('tests/workspace/capability-administration.postgres.test.ts');
   expect(cold).toContain('tests/workspace/cohort-lifecycle-api.postgres.test.ts');

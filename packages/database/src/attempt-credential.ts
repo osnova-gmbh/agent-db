@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { AttemptCredentialPort, VerifiedAttemptCredentialContext } from '@agentdb/application';
 import { CommandError, queryOne } from './sql.js';
+import { hasUnknownQueryOutcome } from './connection-recovery.js';
 
 interface AttemptCredentialRow extends Record<string, unknown> {
   readonly attemptId: string;
@@ -23,6 +24,7 @@ export function createAttemptCredentialVerifier(pool: Pool): AttemptCredentialPo
         requireAttemptCredential('authentication_required', 'attempt route required');
       }
       const client = await pool.connect();
+      let discard = false;
       try {
         const row = await queryOne<AttemptCredentialRow>(
           client,
@@ -45,8 +47,11 @@ export function createAttemptCredentialVerifier(pool: Pool): AttemptCredentialPo
           requestId: input.requestId,
           correlationId: input.correlationId,
         };
+      } catch (error) {
+        discard = hasUnknownQueryOutcome(error);
+        throw error;
       } finally {
-        client.release();
+        client.release(discard);
       }
     },
   };

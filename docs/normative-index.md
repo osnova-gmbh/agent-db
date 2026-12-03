@@ -13,6 +13,10 @@ The older Proposal 012 files, sprint plans, Factory instructions, and Slice A
 documents are archived implementation and provenance inputs. Their historical
 section maps remain useful, but they do not define current work.
 
+The retired root `init-slice-a.md` instructions are preserved at
+[source revision 1691d14a](https://github.com/osnova-gmbh/agent-db/blob/1691d14a5c1c8794ee454127956d93f5060a3a76/init-slice-a.md).
+The historical citations below refer to that revision.
+
 Current role and compatibility decisions come from the active build
 specification, migrations, and release manifest. Historical role artifacts may
 explain provenance but cannot override them.
@@ -27,7 +31,7 @@ explain provenance but cannot override them.
 | `docs/normative/012-agent-db.md`             | Superseded Proposal 012 root                                                    | Historical input                        |
 | `docs/normative/012-agent-db/01-07*.md`      | Superseded split specification                                                  | Historical implementation input         |
 | `docs/normative/agent-db-factory-slice-a.md` | Factory handoff                                                                 | Historical Slice A execution provenance |
-| `init-slice-a.md`                            | Repository root                                                                 | Historical execution subset             |
+| `init-slice-a.md`                            | Git history at `1691d14a`                                                       | Historical execution subset             |
 
 ## Slice A capabilities → sections
 

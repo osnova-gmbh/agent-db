@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dockerBin, preflightDocker, runCommand } from './compose.mjs';
@@ -46,12 +46,20 @@ function composeArgs(extra, stable, env) {
   ];
 }
 
-function ensureEnv(stable) {
-  if (!existsSync(envFile)) {
-    copyFileSync(envExample, envFile);
+function ensureEnv(stable, database, { path = envFile, overrides = {} } = {}) {
+  if (database && existsSync(path)) {
+    const configured = readEnvFile(path).POSTGRES_DB || 'agentdb';
+    if (database !== configured) {
+      throw new Error(
+        'The existing .env.standalone uses a different POSTGRES_DB. Use a separate checkout for a new standalone stack.',
+      );
+    }
+  }
+  if (!existsSync(path)) {
     const access = secret(16);
     const objectSecret = secret(24);
     const replacements = {
+      ...(database ? { POSTGRES_DB: database } : {}),
       POSTGRES_PASSWORD: secret(16),
       AGENTDB_OBJECT_STORE_ACCESS_KEY: access,
       AGENTDB_OBJECT_STORE_SECRET_KEY: objectSecret,
@@ -67,7 +75,7 @@ function ensureEnv(stable) {
       AGENTDB_PASSWORD_agentdb_queue_coordinator: secret(16),
       AGENTDB_ROLE_CANARY: secret(16),
     };
-    let text = readFileSync(envFile, 'utf8');
+    let text = readFileSync(envExample, 'utf8');
     for (const [key, value] of Object.entries(replacements)) {
       text = text.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${value}`);
     }
@@ -78,9 +86,14 @@ function ensureEnv(stable) {
       /^AGENTDB_COMPOSE_CREATED_AT=.*$/m,
       `AGENTDB_COMPOSE_CREATED_AT=${new Date().toISOString()}`,
     );
-    writeFileSync(envFile, text);
+    for (const [key, value] of Object.entries(overrides)) {
+      const setting = new RegExp(`^${key}=.*$`, 'm');
+      if (setting.test(text)) text = text.replace(setting, () => `${key}=${value}`);
+      else text += `\n${key}=${value}\n`;
+    }
+    writeFileSync(path, text, { flag: 'wx', mode: 0o600 });
   }
-  return envFile;
+  return path;
 }
 
 async function runCompose(command, stable, env = process.env) {
@@ -110,16 +123,68 @@ async function cleanupByLabels(env, owner) {
   }
 }
 
+function databaseArg(argv, command) {
+  const position = argv.indexOf('--database');
+  if (position === -1) return undefined;
+  if (command !== 'init' && command !== 'database-check') {
+    throw new Error('--database is supported by init and database-check');
+  }
+  const name = argv[position + 1];
+  if (
+    !name ||
+    !/^[a-z][a-z0-9_-]{0,62}$/.test(name) ||
+    ['postgres', 'template0', 'template1'].includes(name)
+  ) {
+    throw new Error(
+      '--database must be 1–63 lowercase letters, digits, underscores or hyphens, start with a letter, and use a non-system name',
+    );
+  }
+  return name;
+}
+
 async function main(argv) {
   const command = argv[0];
   const stable = argv.includes('--stable');
+  const database = databaseArg(argv, command);
   if (command === 'init') {
-    ensureEnv(stable);
+    ensureEnv(stable, database);
     process.stdout.write(`wrote ${envFile}\n`);
     return;
   }
+  if (command === 'database-check') {
+    if (!existsSync(envFile)) throw new Error('Run hndb init before database-check');
+    const env = { ...process.env, ...(database ? { POSTGRES_DB: database } : {}) };
+    const result = await runCompose(
+      [
+        'run',
+        '--build',
+        '--quiet-build',
+        '--rm',
+        '--no-deps',
+        '-T',
+        '-e',
+        'AGENTDB_DATABASE_SETUP=check',
+        'migrator',
+      ],
+      stable,
+      env,
+    );
+    process.stdout.write(result.stdout);
+    return;
+  }
   if (command === 'start') {
-    await runCompose(['up', '-d', '--build', '--wait'], stable);
+    const env = {
+      ...process.env,
+      ...(argv.includes('--allow-similar') ? { AGENTDB_ALLOW_SIMILAR_DATABASE_NAMES: 'true' } : {}),
+    };
+    try {
+      await runCompose(['up', '-d', '--build', '--wait'], stable, env);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `${message}\nIf the migrator failed, run hndb database-check to see database name matches.`,
+      );
+    }
     process.stdout.write('standalone stack ready\n');
     return;
   }
@@ -138,7 +203,7 @@ async function main(argv) {
     return;
   }
   if (command === 'verify') {
-    const result = await runCompose(['run', '--rm', '--no-deps', 'api', 'verify'], stable);
+    const result = await runCompose(['run', '--rm', '--no-deps', 'migrator', 'verify'], stable);
     process.stdout.write(result.stdout || 'verify ok\n');
     return;
   }
@@ -163,7 +228,7 @@ async function main(argv) {
     return;
   }
   throw new Error(
-    'usage: node scripts/hndb.mjs <init|start|status|logs|verify|stop|reset|cleanup> [--stable] [--confirm]',
+    'usage: node scripts/hndb.mjs <init|database-check|start|status|logs|verify|stop|reset|cleanup> [--stable] [--database NAME] [--allow-similar] [--confirm]',
   );
 }
 
@@ -177,4 +242,4 @@ if (isMain) {
   });
 }
 
-export { composeDir, envFile, ensureEnv, readEnvFile, runCompose, cleanupByLabels };
+export { composeDir, standaloneFile, envFile, ensureEnv, readEnvFile, runCompose, cleanupByLabels };

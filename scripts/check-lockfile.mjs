@@ -89,7 +89,15 @@ function shouldCopy(source) {
   return !rel
     .split('/')
     .some((part) =>
-      ['.git', 'node_modules', 'dist', '.factory', '.factory-tmp', '.tmp-factory'].includes(part),
+      [
+        '.git',
+        'node_modules',
+        'dist',
+        '.verification',
+        '.factory',
+        '.factory-tmp',
+        '.tmp-factory',
+      ].includes(part),
     );
 }
 

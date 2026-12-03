@@ -201,16 +201,18 @@
       "000213__managed_policy_review_continuation",
       "000214__capability_administration",
       "000215__effect_capability_issuance",
-      "000216__worker_failure_retry_hint"
+      "000216__review_checkpoint_requeue",
+      "000217__operator_bootstrap",
+      "000218__worker_failure_retry_hint"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "000211__universal_policy_release",
+    "schema": "000217__operator_bootstrap",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "fbfe97486484ad5b5da64485cb6dc75d7b74736765c1bc68311df4a47d97af9c",
-    "sdk": "1/0.1.11"
+    "openapi": "04881ef8f8b3e53b85eab0e7d13c2e231833ae562bf3c7a9c8b8799bb5b947d8",
+    "sdk": "1/0.1.12"
   },
   "api": {
     "package": "@agentdb/api",
@@ -268,7 +270,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "99ac1fab15725e9280834946bd3ba82ec0c493863c4cff04dbe81a1ccb644b33",
-    "python": "c4ccc6913d9e10ce6dae71708e220d00b43c316f87f924768a697f703d173f2c"
+    "typescript": "6555059b7cccc4349607eae6b6db7f79ebdf97de5d07944c8d911957367b5b0e",
+    "python": "a7aa8d4a2bc2e2eccde38788fe291ced54534c419db1bcc61aededbeb933c7cb"
   }
 }

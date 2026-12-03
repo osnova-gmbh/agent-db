@@ -1,4 +1,6 @@
 .env
+/.verification/
+/.local-e2e/
 /infra/compose/.env.p0-*
 /infra/compose/.compose.p0-*.yaml
 .factory.db

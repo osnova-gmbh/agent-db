@@ -398,3 +398,8 @@ export * from './specialization.js';
 export * from './processing-events.js';
 export * from './runtime-audit.js';
 export * from './governance.js';
+
+export {
+  parseRegistrationReadbackRequest,
+  type RegistrationReadbackRequest,
+} from './registration-readback.js';

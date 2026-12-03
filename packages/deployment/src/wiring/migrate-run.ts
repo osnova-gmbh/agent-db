@@ -14,6 +14,12 @@ import {
 import { ensureS3Bucket } from '@agentdb/artifact-store';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
+import {
+  checkDatabaseName,
+  type DatabaseNameCheck,
+  withAdminClient,
+  withStandaloneDatabase,
+} from './database-setup.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
 
 function repoRoot(): string {
@@ -21,16 +27,14 @@ function repoRoot(): string {
 }
 
 async function execSql(config: pg.ClientConfig, sql: string): Promise<void> {
-  const client = new pg.Client(config);
-  await client.connect();
-  try {
+  await withAdminClient(config, async (client) => {
     await client.query(sql);
-  } finally {
-    await client.end();
-  }
+  });
 }
 
-export async function runDeploymentMigrate(config: AgentDbDeploymentConfig): Promise<void> {
+export async function runDeploymentMigrate(
+  config: AgentDbDeploymentConfig,
+): Promise<DatabaseNameCheck | void> {
   const env = runtimeEnvFromConfig(config);
   const adminPassword =
     readEnv(env, 'POSTGRES_PASSWORD') ?? readEnv(env, 'AGENTDB_POSTGRES_SUPERUSER_PASSWORD');
@@ -44,7 +48,31 @@ export async function runDeploymentMigrate(config: AgentDbDeploymentConfig): Pro
     user: readEnv(env, 'POSTGRES_USER') ?? 'postgres',
     password: adminPassword,
   };
-  for (const sql of provisionRoleStatements(env)) {
+  const setup = readEnv(env, 'AGENTDB_DATABASE_SETUP');
+  if (setup === 'check') return checkDatabaseName(adminConfig, config.core.database);
+  if (setup !== undefined && setup !== 'manage') {
+    throw new Error('AGENTDB_DATABASE_SETUP must be check or manage');
+  }
+  const roleStatements = provisionRoleStatements(env);
+  const migrate = () => migrateDatabase(config, env, adminConfig, roleStatements);
+  if (setup === 'manage') {
+    return withStandaloneDatabase(
+      adminConfig,
+      config.core.database,
+      env['AGENTDB_ALLOW_SIMILAR_DATABASE_NAMES'] === 'true',
+      migrate,
+    );
+  }
+  return migrate();
+}
+
+async function migrateDatabase(
+  config: AgentDbDeploymentConfig,
+  env: NodeJS.ProcessEnv,
+  adminConfig: pg.ClientConfig,
+  roleStatements: string[],
+): Promise<void> {
+  for (const sql of roleStatements) {
     await execSql(adminConfig, sql);
   }
   for (const sql of databaseHardenStatements()) {

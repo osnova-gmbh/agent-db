@@ -8,6 +8,7 @@ import type {
 import { assumeQueueRole, bindNewQueueDispatches } from './queue-delivery/bind-new.js';
 import { assertOriginalDeadline, lockedQueueDeadline } from './queue-delivery/transaction.js';
 import { CommandError, queryOne } from './sql.js';
+import { rollbackForReuse } from './connection-recovery.js';
 
 const TIMER_QUEUE = 'agentdb.timer';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +33,7 @@ export function createCoordinatorTimerQueue(
     capability: 'coordinator-timer-queue',
     async releaseDue() {
       const client = await pool.connect();
+      let discard = false;
       try {
         await client.query('BEGIN');
         await client.query('SELECT set_config($1,$2,true)', [
@@ -69,10 +71,10 @@ export function createCoordinatorTimerQueue(
         await client.query('COMMIT');
         return row.result.fired ? 1 : 0;
       } catch (error) {
-        await client.query('ROLLBACK').catch(() => undefined);
+        discard = !(await rollbackForReuse(client, error));
         throw error;
       } finally {
-        client.release();
+        client.release(discard);
       }
     },
   };

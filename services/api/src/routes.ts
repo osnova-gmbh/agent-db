@@ -1,3 +1,4 @@
+import { parseRegistrationReadbackRequest } from '@agentdb/contracts';
 import { dispatchCapabilityGrantsHttp } from './routes-capability-grants.js';
 import {
   parseAcceptQueryRequest,
@@ -81,6 +82,10 @@ export async function dispatchHttp(
     status: 200,
     body: await scope.queries.execute({ name, input }),
   });
+
+  if (method === 'POST' && path === '/v1/admin/registration/readback') {
+    return query('admin.registration.readback', { ...parseRegistrationReadbackRequest(body) });
+  }
 
   const capabilityGrants = await dispatchCapabilityGrantsHttp(
     method,

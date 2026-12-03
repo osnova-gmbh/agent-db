@@ -5,6 +5,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
+      '.verification/**',
       '.factory/**',
       '.factory-spaces/**',
       '.factory-artifacts/**',
