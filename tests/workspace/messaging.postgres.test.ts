@@ -788,4 +788,52 @@ describe('durable message bindings and outbound delivery', () => {
     await sender.reconcile();
     await expect(sender.inspect(accepted.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
   });
+  it('hides tasks from a granted second principal and from a second tenant', async () => {
+    const grant = async (tenantId: string, principalId: string) => {
+      for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])
+        await stack.ownerQuery(
+          `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+           SELECT $1::uuid,gen_random_uuid(),$2::uuid,$3,'{"recipientId":"fixture"}'::jsonb
+           WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants WHERE tenant_id=$1::uuid
+             AND principal_id=$2::uuid AND capability=$3 AND scope->>'recipientId'='fixture'
+             AND revoked_at IS NULL)`,
+          [tenantId, principalId, capability],
+        );
+    };
+    const sameTenant = { ...identity, principalId: stack.ids.cam! };
+    const otherTenant = {
+      ...identity,
+      tenantId: stack.ids['tenantB']!,
+      principalId: stack.ids['bev']!,
+    };
+    await grant(sameTenant.tenantId, sameTenant.principalId);
+    await grant(otherTenant.tenantId, otherTenant.principalId);
+    const owned = await make().accept(identity, intent(randomUUID()));
+    // The granted peer passes the capability check, so only row scoping can hide the task.
+    await expect(make().get(sameTenant, 'fixture', owned.taskId)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(
+      make().cancel(sameTenant, 'fixture', owned.taskId, randomUUID()),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect((await make().list(sameTenant, 'fixture', 20)).tasks.map((t) => t.taskId)).not.toContain(
+      owned.taskId,
+    );
+    for (const attempt of [
+      () => make().get(otherTenant, 'fixture', owned.taskId),
+      () => make().cancel(otherTenant, 'fixture', owned.taskId, randomUUID()),
+    ])
+      await expect(attempt()).rejects.toMatchObject({
+        code: expect.stringMatching(/^(not_found|permission_denied)$/),
+      });
+    const foreign = await make()
+      .list(otherTenant, 'fixture', 20)
+      .catch((error: { code?: string }) => {
+        expect(error.code).toMatch(/^(not_found|permission_denied)$/);
+        return { tasks: [] };
+      });
+    expect(foreign.tasks.map((t) => t.taskId)).not.toContain(owned.taskId);
+    // The owner still sees its own task.
+    expect((await make().get(identity, 'fixture', owned.taskId)).taskId).toBe(owned.taskId);
+  });
 });
