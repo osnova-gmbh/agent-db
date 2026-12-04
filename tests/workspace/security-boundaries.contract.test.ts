@@ -455,6 +455,9 @@ describe('bootstrap and queue install contracts', () => {
       '000221__message_recipient_admission',
       '000222__message_commands',
       '000223__message_cancellation_audit',
+      '000224__messaging_client_release',
+      '000225__messaging_query_contract',
+      '000226__message_destination_pin',
     ]);
   });
 

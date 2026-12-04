@@ -54,7 +54,9 @@ describe('client release coordination', () => {
     expect(migration).toContain(`version='${manifest.components.sdk}'`);
     expect(migration).toContain(`'sdkSurface','${SDK_SURFACE}'`);
     const queryRelease = '000225__messaging_query_contract';
-    expect(manifest.core.migrations.at(-1)).toBe(queryRelease);
+    // The query contract follows the client release; later migrations may follow it.
+    const order: string[] = manifest.core.migrations;
+    expect(order.indexOf(queryRelease)).toBe(order.indexOf(identity) + 1);
     const queryMigration = readFileSync(
       join(repoRoot, `migrations/core/${queryRelease}.sql`),
       'utf8',
