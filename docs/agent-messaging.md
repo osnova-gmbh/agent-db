@@ -4,7 +4,7 @@ This change is code, contracts, database migrations and configuration. It does n
 
 ## Authority and storage
 
-Migration 217 states: "Message identity is an index over native work, not a second task lifecycle." Native bindings retain the authenticated tenant/principal, stable recipient, message ID, canonical intent digest and native run/processing reference. Same identity and intent returns the current task; changed intent conflicts. Admission and the existing pg-boss work obligation commit together.
+Migration 219 states: "Message identity is an index over native work, not a second task lifecycle." Native bindings retain the authenticated tenant/principal, stable recipient, message ID, canonical intent digest and native run/processing reference. Same identity and intent returns the current task; changed intent conflicts. Admission and the existing pg-boss work obligation commit together.
 
 Native recipient registrations pin installation, admission command and an existing admission principal. The platform grant administrator calls core.register_message_recipient. Registration creates no native permission. The service principal must already satisfy the existing managed processing/settings safeguards. The peer receives only recipient-scoped messages.send/read/cancel capabilities through the canonical grant API. It does not receive settings authority or direct run grants. Native results default to artifact/review references; a domain-owned pure projectResult callback may further limit the projection. Raw run results are not returned. Native projections temporarily use the pinned admission identity after checking the peer binding and current message grant; request context is restored on completion or rollback. The message.accepted audit event records both caller and admission principal.
 
@@ -12,20 +12,20 @@ External recipients use a separate immutable binding to an outbound obligation. 
 
 ## Installation and hosting
 
-Apply migrations 217–224 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
+Apply migrations 219–226 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
 
 The messaging TypeScript SDK and generated Python client (`clients/python`, import
 `agentdb`) are version `0.1.12`, advertising SDK surface `1/0.1.12`. Migration
-224 updates the database SDK version, OpenAPI digest and claim compatibility
+226 updates the database SDK version, OpenAPI digest and claim compatibility
 payload together. Apply it before starting this API release; prior migrations
 remain unchanged. The schema surface and claim payload version remain 211 and 2.
 `node scripts/check-generated-contracts.mjs` also checks installable package
 metadata, so stale package versions fail validation even if generated code matches.
 
-Also apply migration 225 for the corrected read-query contract. Message reads
+Also apply migration 227 for the corrected read-query contract. Message reads
 require a `recipientId` query parameter; lists accept `limit` (1-100) and `after`
 (the previous task UUID). Source operation rules and both interim clients include
-these parameters. Migration 225 records the new digest without rewriting 224.
+these parameters. Migration 227 records the new digest without rewriting 226.
 
 Canonical Python `0.2.14` was regenerated from source commit `6526edba` after
 correcting read-query parameters. Seven short loopback compatibility checks pass:
@@ -33,7 +33,7 @@ submit, get, list pagination, cancel, caller-authority rejection, version and cl
 compatibility. Candidate provenance and package hashes match the current contract;
 existing client and platform-admin methods remain present. This is an unpublished
 candidate validated from the source tree, not an installed-package or live AgentDB
-execution result. Migrations 224 and 225 passed isolated PostgreSQL upgrade,
+execution result. Migrations 226 and 227 (then numbered 224 and 225) passed isolated PostgreSQL upgrade,
 readiness, replay and permission-guard validation on 3 December 2026. Core's four
 combined synthetic messaging checks also passed against this revision, including
 native handoff, external recovery, gateway replacement and Invoice A2A/MCP parity.
@@ -62,7 +62,7 @@ Focused command: node node_modules/vitest/vitest.mjs run --config tests/messagin
 
 Use the existing AgentDB deployment configuration and environment used by the normal API command. The bundled configured-message-host module starts that same authenticated API and supplies its messaging port; it does not replace authentication.
 
-1. Apply the normal migration command, including messaging migrations 217–223.
+1. Apply the normal migration command, including messaging migrations 219–225.
 2. In an authenticated platform-administrator database request, call core.register_message_recipient(tenant_id, recipient_id, installation_id, admission_principal_id, admission_command, true). The command accepts only queries.accept or processing.admit and verifies the existing principal/installation. Use the invoice processor's already-authorized managed admission principal for invoice work.
 3. Grant the enrolled peer messages.send and messages.read through the canonical POST /v1/admin/tenants/{tenantId}/capability-grants endpoint, with scope {"recipientId":"the-stable-recipient"}. Add messages.cancel only for a supported governed cancellation path. These grants confer no settings, financial, or direct native-run authority.
 4. Install an adapter module exporting nativeRecipients and externalRecipients. Native records implement id, installationId, operations and prepare (plus optional continue/projectResult). External records implement id, operations, validate and acceptOrInspect. The Core deployment owns concrete Storage Manager/Lab/A2A transport composition; the invoice bridge supplies pure managed-admission preparation. Adapter modules and transport secrets are operator-installed code/configuration, never request fields.
@@ -79,7 +79,7 @@ The configured module is services/agentdb/src/configured-message-host.ts; the or
 
 Every `MessagePeer` and `ExternalMessageRecipient` must supply `destinationId`,
 a lowercase SHA-256 fingerprint of its enrolled destination configuration.
-Migration 226 persists that value on the obligation and rejects later changes:
+Migration 228 persists that value on the obligation and rejects later changes:
 �outbound destination immutable�. Core's adapters derive it from resolved
 endpoint/program/caller credential references and local host configuration.
 Credential values are not part of the fingerprint, so rotating a value at the
@@ -92,3 +92,5 @@ original enrollment permits recovery. Legacy NULL bindings are never backfilled
 from current configuration and cannot be sent. The old enqueue SQL signature
 fails closed. Inspect any such obligations before a separately authorized rollout;
 this change neither migrates their destination nor discards their identity.
+
+Messaging migrations are numbered 219-228. They were 217-226 before main added 000217__operator_bootstrap and 000218__worker_failure_retry_hint; the schema head is 228.
