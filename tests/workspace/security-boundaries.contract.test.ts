@@ -160,6 +160,36 @@ describe('security snapshot invariants', () => {
     ).toThrow(/transitive membership/);
   });
 
+  it('admits only the messaging delivery host bridge to agentdb_queue_api', () => {
+    const priv = (grantee: string, name: string, privilege: string) => ({
+      ...sample(),
+      privileges: [{ grantee, schema: 'core', name, privilege }],
+    });
+    const bind = 'bind_external_message(uuid, uuid, text, text, uuid, text, uuid)';
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', bind, 'EXECUTE')),
+    ).not.toThrow();
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', 'message_outbound', 'SELECT')),
+    ).not.toThrow();
+    // Another queue role, a write privilege or a different signature stays a leak.
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_coordinator', bind, 'EXECUTE')),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', 'message_outbound', 'INSERT')),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants(
+        priv(
+          'agentdb_queue_api',
+          'bind_external_message(uuid, uuid, text, text, uuid, text)',
+          'EXECUTE',
+        ),
+      ),
+    ).toThrow(/queue role .* on core/);
+  });
+
   it('rejects cross-schema privilege leaks and default-grant widening', () => {
     expect(() =>
       assertSecurityInvariants({
