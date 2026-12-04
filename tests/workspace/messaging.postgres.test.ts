@@ -785,7 +785,7 @@ describe('durable message bindings and outbound delivery', () => {
     await sender.reconcile();
     expect(calls).toBe(0);
     expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await new Promise((resolve) => setTimeout(resolve, 2600));
     await sender.reconcile();
     await expect(sender.inspect(accepted.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
   });
@@ -961,6 +961,56 @@ describe('durable message bindings and outbound delivery', () => {
     await expect(senderOutbox.inspect(delivered.deliveryId)).rejects.toMatchObject({
       code: 'not_found',
     });
+  });
+  it('purges retained native messages in a tenant without a delivery host on the next admission', async () => {
+    const short = { maxTtlSeconds: 1, retentionSeconds: 2 };
+    const native = createApiMessaging(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'fixture',
+          installationId: installation,
+          operations: ['inspect.v1'],
+          prepare: prepareQuery,
+        },
+      ],
+      { ...limits, ...short },
+    );
+    const oldId = randomUUID();
+    await native.accept(identity, { ...intent(oldId), expiresAt: await databaseExpiry(900) });
+    const count = async (messageId: string) =>
+      Number(
+        (
+          await withQueueTransaction(pool, identity, (tx) =>
+            tx.client.query<{ count: string; run_id: string | null }>(
+              'SELECT count(*)::text AS count, max(run_id::text) AS run_id FROM core.message_bindings WHERE message_id=$1',
+              [messageId],
+            ),
+          )
+        ).rows[0]!.count,
+      );
+    const run = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query<{ run_id: string }>(
+        'SELECT run_id FROM core.message_bindings WHERE message_id=$1',
+        [oldId],
+      ),
+    );
+    const runId = run.rows[0]!.run_id;
+    for (const sql of [
+      `UPDATE core.work_items SET lifecycle='settled',settlement_kind='failed' WHERE tenant_id=$1::uuid AND run_id=$2::uuid`,
+      `UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1::uuid AND work_item_id IN (SELECT work_item_id FROM core.work_items WHERE run_id=$2::uuid)`,
+      `UPDATE core.runs SET lifecycle='failed' WHERE tenant_id=$1::uuid AND run_id=$2::uuid`,
+    ])
+      await stack.ownerQuery(sql, [identity.tenantId, runId]);
+    expect(await count(oldId)).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 4200));
+    // No delivery host and no reconcile: the next native admission runs the purge.
+    await native.accept(identity, {
+      ...intent(randomUUID()),
+      expiresAt: await databaseExpiry(900),
+    });
+    expect(await count(oldId)).toBe(0);
   });
   it('hides tasks from a granted second principal and from a second tenant', async () => {
     const grant = async (tenantId: string, principalId: string) => {

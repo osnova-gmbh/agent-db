@@ -83,7 +83,7 @@ export function createApiMessaging(
     requireTenant(identity);
     return transact(identity, (tx) => work(tx.client));
   };
-  return boundAdmissions(
+  const api = boundAdmissions(
     {
       capability: 'api-messaging',
       async accept(identity, raw) {
@@ -327,4 +327,16 @@ export function createApiMessaging(
     },
     limits.maxConcurrentAdmissions,
   );
+  // Tenants without a configured delivery principal have no delivery host to run the
+  // scheduled purge. Each committed native admission therefore also runs the same
+  // tenant-wide, purge-only retention path (best effort, after commit).
+  const accept = api.accept.bind(api);
+  api.accept = async (identity, raw) => {
+    const result = await accept(identity, raw);
+    await transact(identity, (tx) =>
+      queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)'),
+    ).catch(() => undefined);
+    return result;
+  };
+  return api;
 }
