@@ -135,13 +135,27 @@ describe('canonical effect-specific grant administration', () => {
       expect((await timeline()).status).toBe(404);
       await revoke(grant.body);
     }
-    const deadline = Date.now() + 3000;
-    const live = await post(
-      body('object.read', { objectId: object, validUntil: new Date(deadline).toISOString() }),
+    // Docker's database clock can differ from the host clock. Observe the same
+    // clock that enforces authority, without changing either system's time.
+    const clock = await f.observer.query<{ deadline: Date }>(
+      "SELECT clock_timestamp() + interval '3 seconds' AS deadline",
     );
+    const deadline = clock.rows[0]!.deadline.toISOString();
+    const live = await post(body('object.read', { objectId: object, validUntil: deadline }));
     expect(live.status).toBe(201);
     expect((await timeline()).status).toBe(200);
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()) + 100));
+    await expect
+      .poll(
+        async () => {
+          const expired = await f.observer.query<{ expired: boolean }>(
+            'SELECT clock_timestamp() >= $1::timestamptz AS expired',
+            [deadline],
+          );
+          return expired.rows[0]!.expired;
+        },
+        { timeout: 10000 },
+      )
+      .toBe(true);
     expect((await timeline()).status).toBe(404);
     await revoke(live.body);
   });

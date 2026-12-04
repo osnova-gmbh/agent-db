@@ -299,6 +299,8 @@ describe('core migration runner', () => {
         '000214__capability_administration',
         '000215__effect_capability_issuance',
         '000216__review_checkpoint_requeue',
+        '000217__operator_bootstrap',
+        '000218__worker_failure_retry_hint',
       ]);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
@@ -317,11 +319,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=1ce43beb0f3bc30736b5f59b955beaffbc46774d2d30d25e84d17e9bc264ade8',
+        'openapi=fa372bbf1a0c00170ebbafe041f5c1c4779d6dd404a7ca4ab98d407ef2724b68',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000211__universal_policy_release',
-        'sdk=1/0.1.11',
+        'schema=000217__operator_bootstrap',
+        'sdk=1/0.1.12',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

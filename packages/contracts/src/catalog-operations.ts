@@ -44,7 +44,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/heartbeat","operationId":"heartbeatAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/park","operationId":"parkAttempt","response":"ParkAttemptResource","status":200,"auth":"attempt","request":"ParkAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/complete","operationId":"completeAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"CompleteAttemptRequest"},
-  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/fail","operationId":"failAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"WorkerAttemptRequest"},
+  {"method":"POST","path":"/v1/worker/attempts/{attemptId}/fail","operationId":"failAttempt","response":"AttemptResource","status":200,"auth":"attempt","request":"FailAttemptRequest"},
   {"method":"POST","path":"/v1/worker/attempts/{attemptId}/executions","operationId":"startExecution","response":"ExecutionResource","status":201,"auth":"attempt","request":"WorkerAttemptRequest"},
   {"method":"POST","path":"/v1/worker/executions/{executionId}/checkpoints","operationId":"createCheckpoint","response":"CheckpointResource","status":201,"auth":"attempt","request":"CreateCheckpointRequest"},
   {"method":"POST","path":"/v1/worker/executions/{executionId}/evidence","operationId":"recordEvidence","response":"EvidenceResource","status":200,"auth":"attempt","request":"EvidenceRequest"},
@@ -167,4 +167,5 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"operationId":"reconcileModelSpend","method":"POST","path":"/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile","status":200,"auth":"client","request":"ReconcileModelSpendRequest","response":"ModelSpendReconciliationResource"},
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retain","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retainAgentCohort"},
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retire","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retireAgentCohort"},
+  {"method":"POST","path":"/v1/admin/registration/readback","operationId":"readRegistration","request":"RegistrationReadbackRequest","response":"RegistrationReadback","status":200,"auth":"platformAdmin"},
 ];

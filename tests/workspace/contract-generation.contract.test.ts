@@ -17,6 +17,8 @@ import {
   SDK_SURFACE as GENERATED_SDK_SURFACE,
 } from '../../packages/sdk/src/index.ts';
 import { checkGeneratedContracts } from '../../scripts/check-generated-contracts.mjs';
+import { assertManifestMigrations } from '../../scripts/generate-contracts/manifest.mjs';
+import { discoverCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -35,6 +37,21 @@ function runPythonProbe(name: string, script: string): string {
 }
 
 describe('contract generation', () => {
+  it('matches the migration runner and rejects stale or reordered release metadata', () => {
+    const manifest = JSON.parse(readFileSync(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
+    expect(manifest.core.migrations).toEqual(
+      discoverCoreMigrations(repoRoot).map((m) => m.identity),
+    );
+    expect(RELEASE_MANIFEST.core.migrations).toEqual(manifest.core.migrations);
+    for (const migrations of [
+      manifest.core.migrations.slice(0, -1),
+      [...manifest.core.migrations].reverse(),
+    ]) {
+      expect(() => assertManifestMigrations(repoRoot, { core: { migrations } })).toThrow(
+        'release-manifest migrations do not match migrations/core',
+      );
+    }
+  });
   it('checks Python transport errors, redirects, timeouts, and resolved annotations', () => {
     execFileSync('python', ['-m', 'unittest', 'discover', '-s', 'clients/python/tests'], {
       cwd: repoRoot,

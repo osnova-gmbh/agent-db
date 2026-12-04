@@ -1,3 +1,4 @@
+import { parseRegistrationReadbackRequest } from '@agentdb/contracts';
 import { dispatchCapabilityGrantsHttp } from './routes-capability-grants.js';
 import {
   parseAcceptQueryRequest,
@@ -21,6 +22,7 @@ import {
   parseParkAttemptRequest,
   parseResolvePrincipalRequest,
   parseWorkerAttemptRequest,
+  parseFailAttemptRequest,
   type RequestIdentity,
 } from '@agentdb/contracts';
 import type { ApiRequestScope } from '@agentdb/application';
@@ -80,6 +82,10 @@ export async function dispatchHttp(
     status: 200,
     body: await scope.queries.execute({ name, input }),
   });
+
+  if (method === 'POST' && path === '/v1/admin/registration/readback') {
+    return query('admin.registration.readback', { ...parseRegistrationReadbackRequest(body) });
+  }
 
   const capabilityGrants = await dispatchCapabilityGrantsHttp(
     method,
@@ -261,7 +267,8 @@ export async function dispatchHttp(
         200,
       );
     }
-    const parsed = parseWorkerAttemptRequest(body);
+    const parsed =
+      action === 'fail' ? parseFailAttemptRequest(body) : parseWorkerAttemptRequest(body);
     const name = action === 'heartbeat' ? 'worker.heartbeat' : 'worker.fail';
     return command(name, { attemptId: attempt[1], ...parsed }, 200);
   }

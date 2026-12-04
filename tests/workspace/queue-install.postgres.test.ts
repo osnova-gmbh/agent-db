@@ -273,6 +273,8 @@ describe('production queue install and catalog audit', () => {
         '000214__capability_administration',
         '000215__effect_capability_issuance',
         '000216__review_checkpoint_requeue',
+        '000217__operator_bootstrap',
+        '000218__worker_failure_retry_hint',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

@@ -31,6 +31,7 @@ function assertShadowInputOpenApi(inputOpenApi) {
 function runDocker(args, options = {}) {
   const result = spawnSync('docker', args, {
     encoding: 'utf8',
+    timeout: 300000,
     stdio: options.quiet ? 'pipe' : 'inherit',
   });
   if (result.status !== 0) {
@@ -191,7 +192,9 @@ export async function generatePythonShadowClient(options = {}) {
       });
 
       await withDockerContainer(containerName, async () => {
-        runDocker(plan.createArgs, { quiet: options.quiet });
+        const createArgs = [...plan.createArgs];
+        createArgs.splice(1, 0, ...(options.dockerCreateOptions ?? []));
+        runDocker(createArgs, { quiet: options.quiet });
         for (const copy of plan.copyIn) {
           copyIntoContainer(containerName, join(stagingDir, copy.host), copy.container);
         }

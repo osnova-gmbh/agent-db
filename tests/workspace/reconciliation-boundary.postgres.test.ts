@@ -122,6 +122,8 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000214__capability_administration',
       '000215__effect_capability_issuance',
       '000216__review_checkpoint_requeue',
+      '000217__operator_bootstrap',
+      '000218__worker_failure_retry_hint',
     ]);
     expect(
       (

@@ -5458,7 +5458,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkerAttemptRequest"
+                "$ref": "#/components/schemas/FailAttemptRequest"
               }
             }
           }
@@ -21669,6 +21669,123 @@
           }
         }
       ]
+    },
+    "/v1/admin/registration/readback": {
+      "post": {
+        "operationId": "readRegistration",
+        "tags": [
+          "platformAdmin"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "RegistrationReadback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationReadback"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationReadbackRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -24605,7 +24722,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000211__universal_policy_release"
+            "const": "000217__operator_bootstrap"
           },
           "queueSurface": {
             "type": "string",
@@ -24613,7 +24730,7 @@
           },
           "sdkSurface": {
             "type": "string",
-            "const": "1/0.1.11"
+            "const": "1/0.1.12"
           },
           "claimPayloadVersion": {
             "type": "integer",
@@ -26849,6 +26966,23 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "FailAttemptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "False caps queue retries at two (three deliveries), preserving lower limits. Omitted or true preserves the queue policy."
+          }
+        },
+        "required": [
+          "generation"
         ]
       },
       "FinalizeArtifactUploadRequest": {
@@ -31413,6 +31547,474 @@
           "scannerPrincipalId"
         ]
       },
+      "RegistrationAuthority": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "principalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantLifecycle": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          },
+          "principalKind": {
+            "type": "string",
+            "enum": [
+              "agent"
+            ]
+          },
+          "principalStatus": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          }
+        },
+        "required": [
+          "tenantId",
+          "principalId",
+          "membershipId",
+          "tenantLifecycle",
+          "principalKind",
+          "principalStatus"
+        ]
+      },
+      "RegistrationDefinition": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "publisherId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "stableKey": {
+            "type": "string",
+            "pattern": "^(?:[a-z][a-z0-9-]{1,62}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+            "minLength": 2,
+            "maxLength": 63
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "definitionId",
+          "publisherId",
+          "stableKey",
+          "displayName",
+          "status",
+          "version"
+        ]
+      },
+      "RegistrationDeployment": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "poolId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "deploymentId",
+          "installationId",
+          "poolId",
+          "status",
+          "version",
+          "tenantId"
+        ]
+      },
+      "RegistrationInstallation": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agentPrincipalId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "installationId",
+          "definitionId",
+          "versionId",
+          "status",
+          "version",
+          "tenantId",
+          "agentPrincipalId"
+        ]
+      },
+      "RegistrationPool": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "poolId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "minLength": 2,
+            "maxLength": 63
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "poolId",
+          "definitionId",
+          "versionId",
+          "name",
+          "status",
+          "version"
+        ]
+      },
+      "RegistrationPublisher": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "publisherId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "minLength": 2,
+            "maxLength": 63
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "publisherId",
+          "slug",
+          "displayName",
+          "status",
+          "version"
+        ]
+      },
+      "RegistrationReadback": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "authority": {
+            "$ref": "#/components/schemas/RegistrationAuthority"
+          },
+          "resources": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "publisher": {
+                "$ref": "#/components/schemas/RegistrationPublisher"
+              },
+              "definition": {
+                "$ref": "#/components/schemas/RegistrationDefinition"
+              },
+              "version": {
+                "$ref": "#/components/schemas/RegistrationVersion"
+              },
+              "installation": {
+                "$ref": "#/components/schemas/RegistrationInstallation"
+              },
+              "pool": {
+                "$ref": "#/components/schemas/RegistrationPool"
+              },
+              "worker": {
+                "$ref": "#/components/schemas/RegistrationWorker"
+              },
+              "deployment": {
+                "$ref": "#/components/schemas/RegistrationDeployment"
+              }
+            }
+          }
+        },
+        "required": [
+          "authority",
+          "resources"
+        ]
+      },
+      "RegistrationReadbackRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "principalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resources": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "publisher": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "definition": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "installation": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "pool": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "worker": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "deployment": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "tenantId",
+          "principalId",
+          "resources"
+        ]
+      },
+      "RegistrationVersion": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "definitionId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "versionLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "executableSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "deprecated",
+              "retired"
+            ]
+          }
+        },
+        "required": [
+          "versionId",
+          "definitionId",
+          "versionLabel",
+          "executableSha256",
+          "manifestSha256",
+          "status"
+        ]
+      },
+      "RegistrationWorker": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "poolId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "principalId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        },
+        "required": [
+          "workerId",
+          "poolId",
+          "principalId",
+          "status"
+        ]
+      },
       "RejectCaseIntakeRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -33568,7 +34170,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000211__universal_policy_release"
+            "const": "000217__operator_bootstrap"
           },
           "api": {
             "type": "string",
@@ -33586,7 +34188,7 @@
           },
           "sdk": {
             "type": "string",
-            "const": "1/0.1.11"
+            "const": "1/0.1.12"
           }
         },
         "required": [

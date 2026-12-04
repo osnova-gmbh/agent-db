@@ -127,6 +127,17 @@ export const QUERY_RUN_SCHEMAS: ContractSchemaRegistry = {
       'Current workers send poolId. An empty request is supported only for a legacy worker when the API has an explicit legacy default pool configured.',
   },
   WorkerAttemptRequest: strictRequest({ generation: POSITIVE_INT }, ['generation']),
+  FailAttemptRequest: strictRequest(
+    {
+      generation: POSITIVE_INT,
+      retryable: {
+        type: 'boolean',
+        description:
+          'False caps queue retries at two (three deliveries), preserving lower limits. Omitted or true preserves the queue policy.',
+      },
+    },
+    ['generation'],
+  ),
   ParkAttemptRequest: strictRequest({ generation: POSITIVE_INT, checkpointId: AGENTDB_ID }, [
     'generation',
     'checkpointId',

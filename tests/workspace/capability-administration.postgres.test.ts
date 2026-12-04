@@ -34,15 +34,15 @@ describe('canonical capability administration', () => {
     expect(compatibility.rows[0].value).toEqual({
       productVersion: '0.1.0',
       apiVersion: '0.1.0',
-      schemaSurface: '000211__universal_policy_release',
+      schemaSurface: '000217__operator_bootstrap',
       queueSurface: '12.27.0/37',
-      sdkSurface: '1/0.1.11',
+      sdkSurface: '1/0.1.12',
       claimPayloadVersion: 2,
     });
     const physical = await f.observer.query(
       'SELECT identity FROM core.schema_migrations ORDER BY sequence DESC LIMIT 1',
     );
-    expect(physical.rows[0].identity).toBe('000216__review_checkpoint_requeue');
+    expect(physical.rows[0].identity).toBe('000218__worker_failure_retry_hint');
     const openapi = await f.observer.query(
       "SELECT version FROM core.component_versions WHERE component='openapi'",
     );

@@ -384,7 +384,7 @@
     "response": "AttemptResource",
     "status": 200,
     "auth": "attempt",
-    "request": "WorkerAttemptRequest"
+    "request": "FailAttemptRequest"
   },
   {
     "method": "POST",
@@ -1453,5 +1453,14 @@
     "status": 200,
     "response": "CohortTransitionResource",
     "operationId": "retireAgentCohort"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/admin/registration/readback",
+    "operationId": "readRegistration",
+    "request": "RegistrationReadbackRequest",
+    "response": "RegistrationReadback",
+    "status": 200,
+    "auth": "platformAdmin"
   }
 ]

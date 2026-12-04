@@ -38,6 +38,10 @@ export interface WorkerAttemptRequest {
   generation: number;
 }
 
+export interface FailAttemptRequest extends WorkerAttemptRequest {
+  retryable?: boolean;
+}
+
 export interface ParkAttemptRequest {
   generation: number;
   checkpointId: AgentDbId;
@@ -150,6 +154,17 @@ export function parseClaimWorkRequest(value: unknown): ClaimWorkRequest {
 
 export function parseWorkerAttemptRequest(value: unknown): WorkerAttemptRequest {
   return { generation: requireInteger(asRecord(value), 'generation') };
+}
+
+export function parseFailAttemptRequest(value: unknown): FailAttemptRequest {
+  const record = asRecord(value);
+  rejectCallerIdentity(record);
+  assertExactKeys(record, ['generation', 'retryable']);
+  const generation = requireInteger(record, 'generation');
+  if (generation < 1) throw new Error('validation_failed');
+  if (!('retryable' in record)) return { generation };
+  if (typeof record['retryable'] !== 'boolean') throw new Error('validation_failed');
+  return { generation, retryable: record['retryable'] };
 }
 
 export function parseParkAttemptRequest(value: unknown): ParkAttemptRequest {

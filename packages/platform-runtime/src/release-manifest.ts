@@ -202,15 +202,17 @@ export const RELEASE_MANIFEST = {
       '000214__capability_administration',
       '000215__effect_capability_issuance',
       '000216__review_checkpoint_requeue',
+      '000217__operator_bootstrap',
+      '000218__worker_failure_retry_hint',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '000211__universal_policy_release',
+    schema: '000217__operator_bootstrap',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '1ce43beb0f3bc30736b5f59b955beaffbc46774d2d30d25e84d17e9bc264ade8',
-    sdk: '1/0.1.11',
+    openapi: 'fa372bbf1a0c00170ebbafe041f5c1c4779d6dd404a7ca4ab98d407ef2724b68',
+    sdk: '1/0.1.12',
   },
   api: {
     package: '@agentdb/api',
@@ -268,7 +270,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'e3f833b906f018551163c262b3d12856fb1c70684cc145320476b6d9c0a8182b',
-    python: '51e731181d4f7a3e508532eaa1df85a4f4a06fd58b94c00de0e79e134daa01ba',
+    typescript: 'da250d0194f47c8344fcbdadf4c3b99eef5b255b31836462ebbc70832a255eb7',
+    python: '29ae5bc076f4b727562a1dbc2d755be79b3cc17487dcfaeda48311aa567d42a4',
   },
 } as const;
