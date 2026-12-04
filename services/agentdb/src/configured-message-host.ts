@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createApiMessaging,
   createExternalMessageBackend,
+  createReceiptSigner,
   CommandError,
   type MessageRecipient,
   type ExternalMessageRecipient,
@@ -23,6 +24,8 @@ interface HostSettings {
   deliveryPrincipals: Array<{ tenantId: string; principalId: string }>;
   concurrency: number;
   pollIntervalMs: number;
+  /** Optional Ed25519 delivery-receipt signing; the PKCS#8 PEM key file is operator-supplied. */
+  receiptSigning?: { kid: string; privateKeyFile: string };
 }
 interface InstalledAdapters {
   nativeRecipients?: readonly MessageRecipient[];
@@ -42,6 +45,18 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     settings.deliveryPrincipals.length > 10000
   )
     throw new Error('explicit message host configuration required');
+  const signing = settings.receiptSigning;
+  if (
+    signing !== undefined &&
+    (typeof signing.kid !== 'string' || typeof signing.privateKeyFile !== 'string')
+  )
+    throw new Error('receipt signing requires kid and privateKeyFile');
+  const receiptSigner = signing
+    ? createReceiptSigner({
+        kid: signing.kid,
+        privateKey: await readFile(resolve(signing.privateKeyFile), 'utf8'),
+      })
+    : undefined;
   const config = assertValidDeploymentConfig(loadDeploymentConfig({ scope: 'api' }));
   const loaded = (await import(
     pathToFileURL(resolve(settings.adapterModule)).href
@@ -69,6 +84,7 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
           queue,
           adapters.externalRecipients,
           settings.externalLimits,
+          receiptSigner ? { receiptSigner } : {},
         );
         const port = (recipient: string): ApiMessagingPort =>
           nativeIds.has(recipient) ? native : external!;

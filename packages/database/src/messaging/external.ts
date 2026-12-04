@@ -9,6 +9,7 @@ import type {
 import { parseMessageIntent, type MessageIntent, type MessageTask } from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
 import { createMessageOutbox, type OutboundLimits } from './outbound.js';
+import { deliveryReceipt, type ReceiptSigner, type SignedReceipt } from './receipts.js';
 
 export interface ExternalMessageRecipient {
   id: string;
@@ -24,6 +25,8 @@ export interface ExternalMessageRecipient {
     intent: MessageIntent,
     signal: AbortSignal,
     previous?: Record<string, unknown> | null,
+    /** receipt: AgentDB's Ed25519-signed delivery receipt, when a signer is configured. */
+    delivery?: { receipt?: SignedReceipt },
   ): Promise<Record<string, unknown>>;
 }
 /** Error codes a recipient may report as a known, final refusal of a new message. */
@@ -37,7 +40,11 @@ const KNOWN_REJECTIONS = new Set(['policy_denied', 'validation_failed', 'permiss
  * the peer, for example after a timeout), errors stay retryable and can only end
  * as uncertain.
  */
-export function externalDelivery(recipient: ExternalMessageRecipient, identity: RequestIdentity) {
+export function externalDelivery(
+  recipient: ExternalMessageRecipient,
+  identity: RequestIdentity,
+  signer?: ReceiptSigner,
+) {
   return async (
     intent: MessageIntent,
     signal: AbortSignal,
@@ -49,7 +56,13 @@ export function externalDelivery(recipient: ExternalMessageRecipient, identity: 
     try {
       return {
         accepted: true,
-        receipt: await recipient.acceptOrInspect(identity, intent, signal, previous),
+        receipt: await recipient.acceptOrInspect(
+          identity,
+          intent,
+          signal,
+          previous,
+          signer ? { receipt: deliveryReceipt(signer, intent) } : {},
+        ),
       };
     } catch (error) {
       const record = (typeof error === 'object' && error !== null ? error : {}) as {
@@ -78,6 +91,7 @@ export function createExternalMessageBackend(
   queue: ApiTransactionalQueuePort,
   recipients: readonly ExternalMessageRecipient[],
   limits: OutboundLimits,
+  options: { receiptSigner?: ReceiptSigner } = {},
 ): ApiMessagingPort & {
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
@@ -98,7 +112,7 @@ export function createExternalMessageBackend(
         recipientId: r.id,
         destinationId: r.destinationId,
         waitForResult: true,
-        deliver: externalDelivery(r, identity),
+        deliver: externalDelivery(r, identity, options.receiptSigner),
       })),
       limits,
     );

@@ -96,3 +96,11 @@ export {
   createExternalMessageBackend,
   type ExternalMessageRecipient,
 } from './messaging/external.js';
+export {
+  createReceiptSigner,
+  verifyReceipt,
+  deliveryReceipt,
+  RECEIPT_ALGORITHM,
+  type ReceiptSigner,
+  type SignedReceipt,
+} from './messaging/receipts.js';

@@ -1,0 +1,95 @@
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  sign,
+  verify,
+  type KeyObject,
+} from 'node:crypto';
+import { rfc8785, type MessageIntent } from '@agentdb/application';
+
+/**
+ * Ed25519 receipts over RFC 8785 canonical JSON. The signed payload is the
+ * receipt without its `signature` field; `kid` names the signing key so
+ * recipients can verify against an allowlist and rotate keys.
+ */
+export const RECEIPT_ALGORITHM = 'Ed25519';
+const KID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const RESERVED = new Set(['kid', 'alg', 'signature']);
+
+export type SignedReceipt = Record<string, unknown> & {
+  kid: string;
+  alg: typeof RECEIPT_ALGORITHM;
+  signature: string;
+};
+export interface ReceiptSigner {
+  readonly kid: string;
+  sign(fields: Record<string, unknown>): SignedReceipt;
+}
+
+function ed25519(key: KeyObject, type: 'private' | 'public'): KeyObject {
+  if (key.type !== type || key.asymmetricKeyType !== 'ed25519')
+    throw new Error(`Ed25519 ${type} key required`);
+  return key;
+}
+
+/** privateKey: PKCS#8 PEM text or a KeyObject, supplied by operator configuration. */
+export function createReceiptSigner(options: {
+  kid: string;
+  privateKey: string | KeyObject;
+}): ReceiptSigner {
+  if (!KID.test(options.kid)) throw new Error('receipt key id must be a bounded identifier');
+  const key = ed25519(
+    typeof options.privateKey === 'string'
+      ? createPrivateKey(options.privateKey)
+      : options.privateKey,
+    'private',
+  );
+  return {
+    kid: options.kid,
+    sign(fields) {
+      if (Object.keys(fields).some((name) => RESERVED.has(name)))
+        throw new Error('receipt fields must not set kid, alg or signature');
+      const payload = { ...fields, kid: options.kid, alg: RECEIPT_ALGORITHM };
+      const signature = sign(null, Buffer.from(rfc8785(payload), 'utf8'), key).toString(
+        'base64url',
+      );
+      return { ...payload, signature } as SignedReceipt;
+    },
+  };
+}
+
+/** Verify against an allowlist of public keys by kid; throws on unsigned, unknown or tampered. */
+export function verifyReceipt(
+  receipt: Record<string, unknown>,
+  keys: ReadonlyMap<string, string | KeyObject>,
+): SignedReceipt {
+  const { signature, ...payload } = receipt;
+  if (
+    typeof signature !== 'string' ||
+    payload['alg'] !== RECEIPT_ALGORITHM ||
+    typeof payload['kid'] !== 'string'
+  )
+    throw new Error('receipt_unsigned');
+  const material = keys.get(payload['kid']);
+  if (!material) throw new Error('receipt_unknown_key');
+  const key = ed25519(
+    typeof material === 'string' ? createPublicKey(material) : material,
+    'public',
+  );
+  const raw = Buffer.from(signature, 'base64url');
+  if (raw.length !== 64 || !verify(null, Buffer.from(rfc8785(payload), 'utf8'), key, raw))
+    throw new Error('receipt_signature_invalid');
+  return receipt as SignedReceipt;
+}
+
+/** The delivery receipt AgentDB issues for one message it hands to a recipient. */
+export function deliveryReceipt(signer: ReceiptSigner, intent: MessageIntent): SignedReceipt {
+  return signer.sign({
+    version: 1,
+    message_id: intent.messageId,
+    to_organization: intent.recipientId,
+    sha256: createHash('sha256').update(rfc8785(intent), 'utf8').digest('hex'),
+    issued_at: new Date().toISOString(),
+  });
+}
