@@ -60,6 +60,11 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   ) {
     return new CommandError('invalid_transition', 'active route must be retained first');
   }
+  // A new tenant request (new idempotency key) reusing a live slug is a caller
+  // conflict, not a server failure. Retries with the original key replay first.
+  if (record.code === '23505' && record.constraint === 'tenants_slug_live_uidx') {
+    return new CommandError('version_conflict', 'tenant slug already exists');
+  }
   return undefined;
 }
 
