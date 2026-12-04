@@ -205,7 +205,8 @@ export function createMessageOutbox(
             ]);
           }
         }
-        await queryOne(tx.client, 'SELECT core.purge_message_retention(100)');
+        // Tenant-wide: also purges messages sent by principals that are not delivery principals.
+        await queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)');
         return rows.rows.length;
       });
     },

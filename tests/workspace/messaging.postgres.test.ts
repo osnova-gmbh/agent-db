@@ -858,6 +858,110 @@ describe('durable message bindings and outbound delivery', () => {
       receipt: { state: 'completed' },
     });
   });
+  it('purges native and external messages from non-delivery senders on the scheduled reconcile', async () => {
+    const sender = { ...identity, principalId: stack.ids.cam!, requestId: randomUUID() };
+    for (const capability of ['messages.send', 'messages.read'])
+      await stack.ownerQuery(
+        `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+         SELECT $1::uuid,gen_random_uuid(),$2::uuid,$3,'{"recipientId":"fixture"}'::jsonb
+         WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants WHERE tenant_id=$1::uuid
+           AND principal_id=$2::uuid AND capability=$3 AND scope->>'recipientId'='fixture'
+           AND revoked_at IS NULL)`,
+        [sender.tenantId, sender.principalId, capability],
+      );
+    const short = { maxTtlSeconds: 1, retentionSeconds: 2 };
+    // Native message from a sender that is not a delivery principal; settle its run.
+    const native = createApiMessaging(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'fixture',
+          installationId: installation,
+          operations: ['inspect.v1'],
+          prepare: prepareQuery,
+        },
+      ],
+      { ...limits, ...short },
+    );
+    const messageId = randomUUID();
+    await native.accept(sender, { ...intent(messageId), expiresAt: await databaseExpiry(900) });
+    const binding = await withQueueTransaction(pool, sender, (tx) =>
+      tx.client.query<{ run_id: string }>(
+        'SELECT run_id FROM core.message_bindings WHERE message_id=$1',
+        [messageId],
+      ),
+    );
+    const runId = binding.rows[0]!.run_id;
+    // Controlled fixture settlement, as in the cohort lifecycle suite.
+    await stack.ownerQuery(
+      `UPDATE core.work_items SET lifecycle='settled',settlement_kind='failed' WHERE tenant_id=$1::uuid AND run_id=$2::uuid`,
+      [sender.tenantId, runId],
+    );
+    await stack.ownerQuery(
+      `UPDATE core.queue_dispatches SET lifecycle='settled' WHERE tenant_id=$1::uuid AND work_item_id IN (SELECT work_item_id FROM core.work_items WHERE run_id=$2::uuid)`,
+      [sender.tenantId, runId],
+    );
+    await stack.ownerQuery(
+      `UPDATE core.runs SET lifecycle='failed' WHERE tenant_id=$1::uuid AND run_id=$2::uuid`,
+      [sender.tenantId, runId],
+    );
+    // External message from the same non-delivery sender, delivered and finished.
+    const outboxFor = (who: RequestIdentity) =>
+      createMessageOutbox(
+        pool,
+        adapters.createTransactionalApiQueue(),
+        who,
+        [
+          {
+            recipientId: 'fixture',
+            destinationId: 'a'.repeat(64),
+            deliver: async () => ({ accepted: true as const, receipt: { state: 'completed' } }),
+          },
+        ],
+        {
+          maxConcurrentAdmissions: 8,
+          admissionTimeoutMs: 10000,
+          retryLimit: 2,
+          retryDelaySeconds: 1,
+          timeoutMs: 1000,
+          maxPayloadBytes: 65536,
+          maxPending: 20,
+          ...short,
+        },
+      );
+    const senderOutbox = outboxFor(sender);
+    const delivered = await senderOutbox.enqueue({
+      ...intent(randomUUID()),
+      expiresAt: await databaseExpiry(900),
+    });
+    for (
+      let i = 0;
+      i < 20 && (await senderOutbox.inspect(delivered.deliveryId)).outcome === 'pending';
+      i++
+    )
+      await senderOutbox.runOne();
+    expect((await senderOutbox.inspect(delivered.deliveryId)).outcome).toBe('accepted');
+    const remaining = async () =>
+      Number(
+        (
+          await withQueueTransaction(pool, sender, (tx) =>
+            tx.client.query<{ count: string }>(
+              'SELECT count(*)::text AS count FROM core.message_bindings WHERE message_id=$1',
+              [messageId],
+            ),
+          )
+        ).rows[0]!.count,
+      );
+    expect(await remaining()).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 4200));
+    // Only the delivery principal runs the scheduled reconcile.
+    await outboxFor(identity).reconcile();
+    expect(await remaining()).toBe(0);
+    await expect(senderOutbox.inspect(delivered.deliveryId)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
   it('hides tasks from a granted second principal and from a second tenant', async () => {
     const grant = async (tenantId: string, principalId: string) => {
       for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])
