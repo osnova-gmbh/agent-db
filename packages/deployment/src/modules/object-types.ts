@@ -12,8 +12,9 @@ import {
 // Exact reviewed release commitments; neither resource similarity nor a version
 // claim authorizes a new artifact to adopt the historical invoice object type.
 const invoiceArtifacts: Readonly<Record<string, string>> = {
-  // Production Invoice schema-226 certification; resource/contract hashes remain exact.
+  // Production Invoice schema certifications (226, 228); resource/contract hashes remain exact.
   '1.6.3': 'cdaff53f86025b74b025c9b1cbecbdcdade5b9aedbde3eb9d3b47ea7f2e5de23',
+  '1.6.4': '10683db8c4b009d5b0b2a37ae8239a7b428aacc67f5a0f50bac36e93f37d7ca8',
   '1.0.0': '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648',
   '1.1.0': '83c91c381ddce172851c08d55bd125c2fd559c2141c42789289d2c1c37dbbe6b',
   '1.1.1': '9bde6c54dfdaf50e5ffc305971bea5cd6325ed2dfe0810df3b4946b2c3d25e4a',
