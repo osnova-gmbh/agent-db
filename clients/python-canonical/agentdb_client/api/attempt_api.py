@@ -33,6 +33,7 @@ from agentdb_client.models.evaluate_governance_request import EvaluateGovernance
 from agentdb_client.models.evidence_request import EvidenceRequest
 from agentdb_client.models.evidence_resource import EvidenceResource
 from agentdb_client.models.execution_resource import ExecutionResource
+from agentdb_client.models.fail_attempt_request import FailAttemptRequest
 from agentdb_client.models.finalize_execution_artifact_upload_request import FinalizeExecutionArtifactUploadRequest
 from agentdb_client.models.finish_execution_request import FinishExecutionRequest
 from agentdb_client.models.governance_coverage_request import GovernanceCoverageRequest
@@ -1422,7 +1423,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        fail_attempt_request: FailAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -1444,8 +1445,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param fail_attempt_request: (required)
+        :type fail_attempt_request: FailAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1473,7 +1474,7 @@ class AttemptApi:
         _param = self._fail_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            fail_attempt_request=fail_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1506,7 +1507,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        fail_attempt_request: FailAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -1528,8 +1529,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param fail_attempt_request: (required)
+        :type fail_attempt_request: FailAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1557,7 +1558,7 @@ class AttemptApi:
         _param = self._fail_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            fail_attempt_request=fail_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1590,7 +1591,7 @@ class AttemptApi:
         self,
         attempt_id: UUID,
         x_agent_db_attempt_token: Annotated[str, Field(min_length=64, strict=True, max_length=64)],
-        worker_attempt_request: WorkerAttemptRequest,
+        fail_attempt_request: FailAttemptRequest,
         x_agent_db_worker_request_id: Optional[UUID] = None,
         _request_timeout: Union[
             None,
@@ -1612,8 +1613,8 @@ class AttemptApi:
         :type attempt_id: str
         :param x_agent_db_attempt_token: (required)
         :type x_agent_db_attempt_token: str
-        :param worker_attempt_request: (required)
-        :type worker_attempt_request: WorkerAttemptRequest
+        :param fail_attempt_request: (required)
+        :type fail_attempt_request: FailAttemptRequest
         :param x_agent_db_worker_request_id:
         :type x_agent_db_worker_request_id: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1641,7 +1642,7 @@ class AttemptApi:
         _param = self._fail_attempt_serialize(
             attempt_id=attempt_id,
             x_agent_db_attempt_token=x_agent_db_attempt_token,
-            worker_attempt_request=worker_attempt_request,
+            fail_attempt_request=fail_attempt_request,
             x_agent_db_worker_request_id=x_agent_db_worker_request_id,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1669,7 +1670,7 @@ class AttemptApi:
         self,
         attempt_id,
         x_agent_db_attempt_token,
-        worker_attempt_request,
+        fail_attempt_request,
         x_agent_db_worker_request_id,
         _request_auth,
         _content_type,
@@ -1702,8 +1703,8 @@ class AttemptApi:
             _header_params['X-AgentDb-Worker-Request-Id'] = x_agent_db_worker_request_id
         # process the form parameters
         # process the body parameter
-        if worker_attempt_request is not None:
-            _body_params = worker_attempt_request
+        if fail_attempt_request is not None:
+            _body_params = fail_attempt_request
 
 
         # set the HTTP header `Accept`

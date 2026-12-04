@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.14"
+__version__ = "0.2.16"
 
 # Define package exports
 __all__ = [
@@ -164,6 +164,7 @@ __all__ = [
     "EvidenceResource",
     "ExecutionResource",
     "ExpectedVersionRequest",
+    "FailAttemptRequest",
     "FinalizeArtifactUploadRequest",
     "FinalizeExecutionArtifactUploadRequest",
     "FinishExecutionRequest",
@@ -282,6 +283,18 @@ __all__ = [
     "RecoveryResource",
     "RedriveWorkResult",
     "RegisterMailboxSourceRequest",
+    "RegistrationAuthority",
+    "RegistrationDefinition",
+    "RegistrationDeployment",
+    "RegistrationInstallation",
+    "RegistrationPool",
+    "RegistrationPublisher",
+    "RegistrationReadback",
+    "RegistrationReadbackRequest",
+    "RegistrationReadbackRequestResources",
+    "RegistrationReadbackResources",
+    "RegistrationVersion",
+    "RegistrationWorker",
     "RejectCaseIntakeRequest",
     "RequestAttentionRequest",
     "RequestHumanDecisionRequest",
@@ -489,6 +502,7 @@ from agentdb_client.models.evidence_request import EvidenceRequest as EvidenceRe
 from agentdb_client.models.evidence_resource import EvidenceResource as EvidenceResource
 from agentdb_client.models.execution_resource import ExecutionResource as ExecutionResource
 from agentdb_client.models.expected_version_request import ExpectedVersionRequest as ExpectedVersionRequest
+from agentdb_client.models.fail_attempt_request import FailAttemptRequest as FailAttemptRequest
 from agentdb_client.models.finalize_artifact_upload_request import FinalizeArtifactUploadRequest as FinalizeArtifactUploadRequest
 from agentdb_client.models.finalize_execution_artifact_upload_request import FinalizeExecutionArtifactUploadRequest as FinalizeExecutionArtifactUploadRequest
 from agentdb_client.models.finish_execution_request import FinishExecutionRequest as FinishExecutionRequest
@@ -607,6 +621,18 @@ from agentdb_client.models.record_runtime_audit_request_payload_artifact import 
 from agentdb_client.models.recovery_resource import RecoveryResource as RecoveryResource
 from agentdb_client.models.redrive_work_result import RedriveWorkResult as RedriveWorkResult
 from agentdb_client.models.register_mailbox_source_request import RegisterMailboxSourceRequest as RegisterMailboxSourceRequest
+from agentdb_client.models.registration_authority import RegistrationAuthority as RegistrationAuthority
+from agentdb_client.models.registration_definition import RegistrationDefinition as RegistrationDefinition
+from agentdb_client.models.registration_deployment import RegistrationDeployment as RegistrationDeployment
+from agentdb_client.models.registration_installation import RegistrationInstallation as RegistrationInstallation
+from agentdb_client.models.registration_pool import RegistrationPool as RegistrationPool
+from agentdb_client.models.registration_publisher import RegistrationPublisher as RegistrationPublisher
+from agentdb_client.models.registration_readback import RegistrationReadback as RegistrationReadback
+from agentdb_client.models.registration_readback_request import RegistrationReadbackRequest as RegistrationReadbackRequest
+from agentdb_client.models.registration_readback_request_resources import RegistrationReadbackRequestResources as RegistrationReadbackRequestResources
+from agentdb_client.models.registration_readback_resources import RegistrationReadbackResources as RegistrationReadbackResources
+from agentdb_client.models.registration_version import RegistrationVersion as RegistrationVersion
+from agentdb_client.models.registration_worker import RegistrationWorker as RegistrationWorker
 from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeRequest as RejectCaseIntakeRequest
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
 from agentdb_client.models.request_human_decision_request import RequestHumanDecisionRequest as RequestHumanDecisionRequest

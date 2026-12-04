@@ -48,12 +48,12 @@ describe('client release coordination', () => {
 
   it('registers a forward migration matching readiness and claim compatibility', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
-    const identity = '000224__messaging_client_release';
+    const identity = '000226__messaging_client_release';
     expect(manifest.core.migrations).toContain(identity);
     const migration = readFileSync(join(repoRoot, `migrations/core/${identity}.sql`), 'utf8');
     expect(migration).toContain(`version='${manifest.components.sdk}'`);
     expect(migration).toContain(`'sdkSurface','${SDK_SURFACE}'`);
-    const queryRelease = '000225__messaging_query_contract';
+    const queryRelease = '000227__messaging_query_contract';
     // The query contract follows the client release; later migrations may follow it.
     const order: string[] = manifest.core.migrations;
     expect(order.indexOf(queryRelease)).toBe(order.indexOf(identity) + 1);

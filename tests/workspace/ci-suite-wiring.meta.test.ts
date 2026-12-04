@@ -147,6 +147,8 @@ describe('verification and CI wiring contract', () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
     expect(sources).toHaveLength(218);
+    expect(sources).toContain('failure-retry-hint.unit.test.ts');
+    expect(sources).toContain('registration-readback.unit.test.ts');
     expect(sources).toContain('named-database-install.postgres.test.ts');
     expect(sources).toContain('effect-capability-grants.unit.test.ts');
     expect(sources).toContain('effect-capability-grants.postgres.test.ts');

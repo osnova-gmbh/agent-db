@@ -1,3 +1,4 @@
+import { readRegistration } from './registration-readback.js';
 import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capability-grants.js';
 import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
@@ -229,6 +230,7 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
     capability: 'api-core-query',
     async execute(query) {
       const input = asRecord(query.input);
+      if (query.name === 'admin.registration.readback') return readRegistration(client, input);
       if (query.name === 'admin.capability-grants.list') return listCapabilityGrants(client, input);
       const module = dispatchModuleQuery(client, query.name, input);
       if (module !== undefined) return module;

@@ -105,7 +105,7 @@ describe('core migration runner', () => {
       // Exercise the real upgrade boundary, not just a fresh database at HEAD.
       const baselineFiles: Record<string, string> = {};
       for (const migration of discoverCoreMigrations(repoRoot)) {
-        if (migration.sequence <= 223) {
+        if (migration.sequence <= 225) {
           baselineFiles[`${migration.identity}.sql`] = await readFile(migration.path, 'utf8');
         }
       }
@@ -312,22 +312,24 @@ describe('core migration runner', () => {
         '000214__capability_administration',
         '000215__effect_capability_issuance',
         '000216__review_checkpoint_requeue',
-        '000217__message_bindings',
-        '000218__message_outbound',
-        '000219__external_message_bindings',
-        '000220__message_retention',
-        '000221__message_recipient_admission',
-        '000222__message_commands',
-        '000223__message_cancellation_audit',
+        '000217__operator_bootstrap',
+        '000218__worker_failure_retry_hint',
+        '000219__message_bindings',
+        '000220__message_outbound',
+        '000221__external_message_bindings',
+        '000222__message_retention',
+        '000223__message_recipient_admission',
+        '000224__message_commands',
+        '000225__message_cancellation_audit',
       ]);
       const prefixSql = `SELECT identity, sequence, digest, applied_at
-        FROM core.schema_migrations WHERE sequence <= 223 ORDER BY sequence;`;
+        FROM core.schema_migrations WHERE sequence <= 225 ORDER BY sequence;`;
       const prefixBefore = await composeQuery(prefixSql, { paths, env });
       const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(upgrade.applied.map((row) => row.identity)).toEqual([
-        '000224__messaging_client_release',
-        '000225__messaging_query_contract',
-        '000226__message_destination_pin',
+        '000226__messaging_client_release',
+        '000227__messaging_query_contract',
+        '000228__message_destination_pin',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
@@ -354,10 +356,10 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=b28d4ea3aa9b1be349ee2b2ecf908d52f11c8f1d26b1c2bfe22f8f56c247ccff',
+        'openapi=1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000211__universal_policy_release',
+        'schema=000217__operator_bootstrap',
         'sdk=1/0.1.12',
       ]) {
         expect(seededComponents.stdout).toContain(expected);

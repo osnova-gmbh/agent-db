@@ -115,6 +115,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'queue_replay_claim(text, bytea)',
     'queue_delivery_target(uuid, uuid, text)',
     'queue_fail_attempt(uuid, integer, text, text, uuid)',
+    'queue_fail_attempt(uuid, integer, text, text, uuid, boolean)',
     'queue_park_attempt(uuid, integer, text, uuid)',
     'queue_mutation_replay(uuid, uuid, text, text, text, bytea)',
     'queue_reserve_mutation(uuid, uuid, text, text, text, bytea)',

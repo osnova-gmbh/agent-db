@@ -256,6 +256,7 @@ export {
   parseGrantRunAccessRequest,
   parseParkAttemptRequest,
   parseWorkerAttemptRequest,
+  parseFailAttemptRequest,
   type AcceptQueryRequest,
   type CancelRunRequest,
   type ClaimWorkRequest,
@@ -265,6 +266,7 @@ export {
   type GrantRunAccessRequest,
   type ParkAttemptRequest,
   type WorkerAttemptRequest,
+  type FailAttemptRequest,
 } from './query-run.js';
 export {
   CLAIM_RESOURCE_CONTRACT_VERSION,
@@ -398,3 +400,7 @@ export * from './runtime-audit.js';
 export * from './governance.js';
 
 export { parseMessageIntent, type MessageIntent, type MessageTask, type MessagePage } from './messaging.js';
+export {
+  parseRegistrationReadbackRequest,
+  type RegistrationReadbackRequest,
+} from './registration-readback.js';

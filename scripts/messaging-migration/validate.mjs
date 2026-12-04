@@ -22,7 +22,7 @@ function verifyInputs() {
   assert.equal(hash(join(root, 'release-manifest.json')), proof.manifestSha256);
   for (const [directory, expected] of [
     ['current', proof.migrations],
-    ['baseline', proof.migrations.filter((item) => item.sequence <= 223)],
+    ['baseline', proof.migrations.filter((item) => item.sequence <= 225)],
   ]) {
     const actual = discoverCoreMigrations(join(root, directory));
     assert.deepEqual(
@@ -72,22 +72,22 @@ async function execute(manifest) {
       await admin.query(sql);
     await admin.query('GRANT CREATE ON DATABASE agentdb TO agentdb_owner');
     const migrator = { ...base, user: 'agentdb_migrator', password: rolePassword };
-    phase = 'baseline through 223';
+    phase = 'baseline through 225';
     const baseline = await runCoreMigrations(join(root, 'baseline'), migrator, { mode: 'up' });
-    assert.equal(baseline.applied.at(-1)?.identity, '000223__message_cancellation_audit');
+    assert.equal(baseline.applied.at(-1)?.identity, '000225__message_cancellation_audit');
     const ledgerSql =
       'SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence';
     const prefix = (await admin.query(ledgerSql)).rows;
-    phase = 'upgrade 224 and 225';
+    phase = 'upgrade 226 and 227';
     const upgrade = await runCoreMigrations(join(root, 'current'), migrator, { mode: 'up' });
     assert.deepEqual(
       upgrade.applied.map((item) => item.identity),
-      ['000224__messaging_client_release', '000225__messaging_query_contract'],
+      ['000226__messaging_client_release', '000227__messaging_query_contract'],
     );
     assert.deepEqual(upgrade.pending, []);
     const after = (await admin.query(ledgerSql)).rows;
     assert.deepEqual(
-      after.filter((item) => item.sequence <= 223),
+      after.filter((item) => item.sequence <= 225),
       prefix,
     );
     assert.deepEqual(

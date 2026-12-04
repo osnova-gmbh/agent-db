@@ -1,4 +1,5 @@
 import { MESSAGING_SCHEMAS } from './messaging-schemas.js';
+import { REGISTRATION_READBACK_SCHEMAS } from './registration-readback-schemas.js';
 import { CAPABILITY_GRANT_SCHEMAS } from './capability-grant-schemas.js';
 import { PROVIDER_DISPATCH_SCHEMAS } from './provider-dispatch-schemas.js';
 import { HTTP_OPERATIONS } from '../catalog.js';
@@ -33,6 +34,7 @@ import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   MESSAGING_SCHEMAS,
+  REGISTRATION_READBACK_SCHEMAS,
   CAPABILITY_GRANT_SCHEMAS,
   MODULE_SCHEMAS,
   INFRA_SCHEMAS,

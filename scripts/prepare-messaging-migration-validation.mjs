@@ -106,7 +106,7 @@ export async function prepareSnapshot() {
       .replace(/\r\n?/g, '\n');
     const sequence = Number(file.slice(0, 6));
     migrations.push({ identity: file.slice(0, -4), sequence, digest: hash(normalized) });
-    for (const directory of sequence <= 223 ? ['baseline', 'current'] : ['current']) {
+    for (const directory of sequence <= 225 ? ['baseline', 'current'] : ['current']) {
       const destination = join(output, directory, 'migrations/core');
       mkdirSync(destination, { recursive: true });
       copyFileSync(join(root, 'migrations/core', file), join(destination, file));
