@@ -33,7 +33,7 @@ describe('isolated messaging migration preparation', () => {
     expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
       RELEASE_MANIFEST.core.migrations,
     );
-    expect(proof.migrations.at(-1).identity).toBe('000227__message_retention_tenant');
+    expect(proof.migrations.at(-1).identity).toBe('000226__message_destination_pin');
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 
