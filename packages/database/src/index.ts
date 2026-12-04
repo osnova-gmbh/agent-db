@@ -97,6 +97,12 @@ export {
   type ExternalMessageRecipient,
 } from './messaging/external.js';
 export {
+  DEFAULT_MESSAGE_RETENTION_DAYS,
+  MAX_MESSAGE_RETENTION_DAYS,
+  applyMessageRetention,
+  messageRetentionSeconds,
+} from './messaging/retention.js';
+export {
   createReceiptSigner,
   verifyReceipt,
   deliveryReceipt,

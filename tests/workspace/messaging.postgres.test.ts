@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiMessaging } from '../../packages/database/src/messaging/index.ts';
+import { messageRetentionSeconds } from '../../packages/database/src/messaging/retention.ts';
 import { createMessageOutbox } from '../../packages/database/src/messaging/outbound.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import {
@@ -787,6 +788,75 @@ describe('durable message bindings and outbound delivery', () => {
     await new Promise((resolve) => setTimeout(resolve, 2100));
     await sender.reconcile();
     await expect(sender.inspect(accepted.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
+  });
+  it('keeps delivered messages and receipts for the retention window, then purges them', async () => {
+    const outbox = (retentionSeconds: number, maxTtlSeconds: number) =>
+      createMessageOutbox(
+        pool,
+        adapters.createTransactionalApiQueue(),
+        identity,
+        [
+          {
+            recipientId: 'fixture',
+            destinationId: 'a'.repeat(64),
+            deliver: async () => ({
+              accepted: true as const,
+              receipt: { state: 'completed', nativeWorkId: 'w-' + randomUUID() },
+            }),
+          },
+        ],
+        {
+          maxConcurrentAdmissions: 8,
+          admissionTimeoutMs: 10000,
+          retryLimit: 2,
+          retryDelaySeconds: 1,
+          timeoutMs: 1000,
+          maxTtlSeconds,
+          retentionSeconds,
+          maxPayloadBytes: 65536,
+          maxPending: 20,
+        },
+      );
+    const deliver = async (sender: ReturnType<typeof outbox>) => {
+      const accepted = await sender.enqueue({
+        ...intent(randomUUID()),
+        expiresAt: await databaseExpiry(900),
+      });
+      for (
+        let i = 0;
+        i < 20 && (await sender.inspect(accepted.deliveryId)).outcome === 'pending';
+        i++
+      )
+        await sender.runOne();
+      expect(await sender.inspect(accepted.deliveryId)).toMatchObject({
+        outcome: 'accepted',
+        receipt: { state: 'completed' },
+      });
+      return accepted.deliveryId;
+    };
+    // Default policy: delivered messages and receipts are retained for exactly 90 days.
+    const kept = outbox(messageRetentionSeconds(), 1);
+    const keptId = await deliver(kept);
+    const window = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query<{ seconds: string }>(
+        'SELECT extract(epoch FROM retain_until-created_at)::bigint::text AS seconds FROM core.message_outbound WHERE delivery_id=$1::uuid',
+        [keptId],
+      ),
+    );
+    expect(Number(window.rows[0]!.seconds)).toBe(90 * 86_400);
+    // A short configured retention: retained before expiry, purged by the scheduled reconcile after.
+    const short = outbox(2, 1);
+    const shortId = await deliver(short);
+    await short.reconcile();
+    expect(await short.inspect(shortId)).toMatchObject({ outcome: 'accepted' });
+    await new Promise((resolve) => setTimeout(resolve, 4200));
+    await short.reconcile();
+    await expect(short.inspect(shortId)).rejects.toMatchObject({ code: 'not_found' });
+    await kept.reconcile();
+    expect(await kept.inspect(keptId)).toMatchObject({
+      outcome: 'accepted',
+      receipt: { state: 'completed' },
+    });
   });
   it('hides tasks from a granted second principal and from a second tenant', async () => {
     const grant = async (tenantId: string, principalId: string) => {

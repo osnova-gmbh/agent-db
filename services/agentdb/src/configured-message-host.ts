@@ -6,6 +6,7 @@ import {
   createApiMessaging,
   createExternalMessageBackend,
   createReceiptSigner,
+  applyMessageRetention,
   CommandError,
   type MessageRecipient,
   type ExternalMessageRecipient,
@@ -19,11 +20,14 @@ import type { InstalledMessageHost } from './message-host.js';
 
 interface HostSettings {
   adapterModule: string;
-  nativeLimits: MessagingLimits;
-  externalLimits: OutboundLimits;
+  // retentionSeconds may be omitted; retentionDays (default 90) supplies it.
+  nativeLimits: Omit<MessagingLimits, 'retentionSeconds'> & { retentionSeconds?: number };
+  externalLimits: Omit<OutboundLimits, 'retentionSeconds'> & { retentionSeconds?: number };
   deliveryPrincipals: Array<{ tenantId: string; principalId: string }>;
   concurrency: number;
   pollIntervalMs: number;
+  /** Days to keep delivered messages and receipts before the scheduled purge (default 90). */
+  retentionDays?: number;
   /** Optional Ed25519 delivery-receipt signing; the PKCS#8 PEM key file is operator-supplied. */
   receiptSigning?: { kid: string; privateKeyFile: string };
 }
@@ -45,6 +49,11 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     settings.deliveryPrincipals.length > 10000
   )
     throw new Error('explicit message host configuration required');
+  const retention = applyMessageRetention(
+    settings.retentionDays,
+    settings.nativeLimits,
+    settings.externalLimits,
+  );
   const signing = settings.receiptSigning;
   if (
     signing !== undefined &&
@@ -77,13 +86,13 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
           pool,
           queue,
           adapters.nativeRecipients ?? [],
-          settings.nativeLimits,
+          retention.native,
         );
         external = createExternalMessageBackend(
           pool,
           queue,
           adapters.externalRecipients,
-          settings.externalLimits,
+          retention.external,
           receiptSigner ? { receiptSigner } : {},
         );
         const port = (recipient: string): ApiMessagingPort =>
