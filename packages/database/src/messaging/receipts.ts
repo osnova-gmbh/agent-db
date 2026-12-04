@@ -83,13 +83,40 @@ export function verifyReceipt(
   return receipt as SignedReceipt;
 }
 
+/** Receipt purposes; a verifier must require the purpose it is about to act on. */
+export const RECEIPT_PURPOSES = {
+  messageDelivery: 'message.delivery',
+  organizationIntake: 'organization.intake',
+  policyPermit: 'policy.permit',
+} as const;
+
+/**
+ * The exact message a recipient receives. A delivery receipt's sha256 covers its
+ * RFC 8785 form, so the recipient recomputes and compares it before admission.
+ */
+export function deliverySubject(intent: MessageIntent): Record<string, unknown> {
+  return {
+    recipientId: intent.recipientId,
+    messageId: intent.messageId,
+    operation: intent.operation,
+    input: intent.input,
+    expiresAt: intent.expiresAt,
+    ...(intent.contextId ? { contextId: intent.contextId } : {}),
+  };
+}
+
+export function canonicalSha256(value: unknown): string {
+  return createHash('sha256').update(rfc8785(value), 'utf8').digest('hex');
+}
+
 /** The delivery receipt AgentDB issues for one message it hands to a recipient. */
 export function deliveryReceipt(signer: ReceiptSigner, intent: MessageIntent): SignedReceipt {
   return signer.sign({
     version: 1,
+    purpose: RECEIPT_PURPOSES.messageDelivery,
     message_id: intent.messageId,
     to_organization: intent.recipientId,
-    sha256: createHash('sha256').update(rfc8785(intent), 'utf8').digest('hex'),
+    sha256: canonicalSha256(deliverySubject(intent)),
     issued_at: new Date().toISOString(),
   });
 }

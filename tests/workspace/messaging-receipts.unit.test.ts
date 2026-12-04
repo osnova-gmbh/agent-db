@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { RequestIdentity } from '@agentdb/application';
 import {
   createReceiptSigner,
+  canonicalSha256,
   deliveryReceipt,
+  deliverySubject,
   verifyReceipt,
 } from '../../packages/database/src/messaging/receipts.ts';
 import { externalDelivery } from '../../packages/database/src/messaging/external.ts';
@@ -31,6 +33,17 @@ describe('Ed25519 delivery receipts', () => {
     });
     expect(receipt['sha256']).toMatch(/^[0-9a-f]{64}$/);
     expect(verifyReceipt(receipt, allow([['k1', publicKey]]))).toBe(receipt);
+  });
+
+  it('names its purpose and binds sha256 to the exact delivered subject', () => {
+    const { privateKey } = pair();
+    const receipt = deliveryReceipt(createReceiptSigner({ kid: 'k1', privateKey }), intent);
+    expect(receipt['purpose']).toBe('message.delivery');
+    expect(receipt['sha256']).toBe(canonicalSha256(deliverySubject(intent)));
+    expect(deliverySubject({ ...intent, contextId: 'ctx' })).toMatchObject({ contextId: 'ctx' });
+    expect(receipt['sha256']).not.toBe(
+      canonicalSha256(deliverySubject({ ...intent, input: { a: 2 } })),
+    );
   });
 
   it('rejects tampered, unsigned, unknown-kid and wrong-key receipts', () => {
