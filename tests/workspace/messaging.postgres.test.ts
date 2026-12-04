@@ -869,7 +869,8 @@ describe('durable message bindings and outbound delivery', () => {
            AND revoked_at IS NULL)`,
         [sender.tenantId, sender.principalId, capability],
       );
-    const short = { maxTtlSeconds: 1, retentionSeconds: 2 };
+    // Wide enough for host/database clock skew in the expiry check.
+    const short = { maxTtlSeconds: 3, retentionSeconds: 3 };
     // Native message from a sender that is not a delivery principal; settle its run.
     const native = createApiMessaging(
       pool,
@@ -885,7 +886,7 @@ describe('durable message bindings and outbound delivery', () => {
       { ...limits, ...short },
     );
     const messageId = randomUUID();
-    await native.accept(sender, { ...intent(messageId), expiresAt: await databaseExpiry(900) });
+    await native.accept(sender, { ...intent(messageId), expiresAt: await databaseExpiry(2000) });
     const binding = await withQueueTransaction(pool, sender, (tx) =>
       tx.client.query<{ run_id: string }>(
         'SELECT run_id FROM core.message_bindings WHERE message_id=$1',
@@ -933,7 +934,7 @@ describe('durable message bindings and outbound delivery', () => {
     const senderOutbox = outboxFor(sender);
     const delivered = await senderOutbox.enqueue({
       ...intent(randomUUID()),
-      expiresAt: await databaseExpiry(900),
+      expiresAt: await databaseExpiry(2000),
     });
     for (
       let i = 0;
@@ -954,7 +955,7 @@ describe('durable message bindings and outbound delivery', () => {
         ).rows[0]!.count,
       );
     expect(await remaining()).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 4200));
+    await new Promise((resolve) => setTimeout(resolve, 6500));
     // Only the delivery principal runs the scheduled reconcile.
     await outboxFor(identity).reconcile();
     expect(await remaining()).toBe(0);
@@ -963,7 +964,8 @@ describe('durable message bindings and outbound delivery', () => {
     });
   });
   it('purges retained native messages in a tenant without a delivery host on the next admission', async () => {
-    const short = { maxTtlSeconds: 1, retentionSeconds: 2 };
+    // Wide enough for host/database clock skew in the expiry check.
+    const short = { maxTtlSeconds: 3, retentionSeconds: 3 };
     const native = createApiMessaging(
       pool,
       adapters.createTransactionalApiQueue(),
@@ -978,7 +980,7 @@ describe('durable message bindings and outbound delivery', () => {
       { ...limits, ...short },
     );
     const oldId = randomUUID();
-    await native.accept(identity, { ...intent(oldId), expiresAt: await databaseExpiry(900) });
+    await native.accept(identity, { ...intent(oldId), expiresAt: await databaseExpiry(2000) });
     const count = async (messageId: string) =>
       Number(
         (
@@ -1004,11 +1006,11 @@ describe('durable message bindings and outbound delivery', () => {
     ])
       await stack.ownerQuery(sql, [identity.tenantId, runId]);
     expect(await count(oldId)).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 4200));
+    await new Promise((resolve) => setTimeout(resolve, 6500));
     // No delivery host and no reconcile: the next native admission runs the purge.
     await native.accept(identity, {
       ...intent(randomUUID()),
-      expiresAt: await databaseExpiry(900),
+      expiresAt: await databaseExpiry(2000),
     });
     expect(await count(oldId)).toBe(0);
   });
