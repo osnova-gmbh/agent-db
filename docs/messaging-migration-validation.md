@@ -37,10 +37,10 @@ its explicit guard, and verifies the isolated resource configuration.
 
 Exactly two containers, both from locally cached immutable images:
 
-| Service | Image ID | CPU | RAM and memory-plus-swap |
-| --- | --- | --- | --- |
-| postgres | `sha256:f66ab5bd517e8205a41ea4f87dcba966fa90e237ed5fbade7cc2de9018254d84` | 0.5 | 640 MiB |
-| validator | `sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d` | 0.5 | 384 MiB |
+| Service   | Image ID                                                                  | CPU | RAM and memory-plus-swap |
+| --------- | ------------------------------------------------------------------------- | --- | ------------------------ |
+| postgres  | `sha256:f66ab5bd517e8205a41ea4f87dcba966fa90e237ed5fbade7cc2de9018254d84` | 0.5 | 640 MiB                  |
+| validator | `sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d` | 0.5 | 384 MiB                  |
 
 Combined limit: 1 CPU/1 GiB, no extra swap. Both have 128-PID limits and restart
 disabled. The validator uses a read-only filesystem, unprivileged user, dropped

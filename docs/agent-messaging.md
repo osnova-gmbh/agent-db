@@ -80,7 +80,7 @@ The configured module is services/agentdb/src/configured-message-host.ts; the or
 Every `MessagePeer` and `ExternalMessageRecipient` must supply `destinationId`,
 a lowercase SHA-256 fingerprint of its enrolled destination configuration.
 Migration 228 persists that value on the obligation and rejects later changes:
-“outbound destination immutable”. Core's adapters derive it from resolved
+ï¿½outbound destination immutableï¿½. Core's adapters derive it from resolved
 endpoint/program/caller credential references and local host configuration.
 Credential values are not part of the fingerprint, so rotating a value at the
 same enrolled reference does not silently select a different destination.
@@ -93,4 +93,4 @@ from current configuration and cannot be sent. The old enqueue SQL signature
 fails closed. Inspect any such obligations before a separately authorized rollout;
 this change neither migrates their destination nor discards their identity.
 
-Messaging migrations are numbered 219-228. They were 217-226 before main added 000217__operator_bootstrap and 000218__worker_failure_retry_hint; the schema head is 228.
+Messaging migrations are numbered 219-228. They were 217-226 before main added 000217**operator_bootstrap and 000218**worker_failure_retry_hint; the schema head is 228.
