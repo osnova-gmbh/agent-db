@@ -17,8 +17,9 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
+from typing_extensions import Annotated
 from uuid import UUID
 from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCapabilityRequestOneOf1Scope
 from typing import Optional, Set
@@ -29,15 +30,16 @@ class GrantCapabilityRequestOneOf1(BaseModel):
     GrantCapabilityRequestOneOf1
     """ # noqa: E501
     principal_id: UUID = Field(alias="principalId")
-    capability: StrictStr
+    capability: Annotated[str, Field(strict=True, max_length=128)]
     scope: GrantCapabilityRequestOneOf1Scope
     __properties: ClassVar[List[str]] = ["principalId", "capability", "scope"]
 
-    @field_validator('capability')
-    def capability_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['object.read', 'object.events.read']):
-            raise ValueError("must be one of enum values ('object.read', 'object.events.read')")
+    @field_validator('capability', mode='before')
+    def capability_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/")
         return value
 
     model_config = ConfigDict(

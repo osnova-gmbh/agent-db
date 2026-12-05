@@ -129,7 +129,8 @@ describe('contract schema registry', () => {
         (name.endsWith('Input') && name !== 'ModuleInput') ||
         name === 'InputAttachment' ||
         name === 'AgentSpecializationContract' ||
-        name === 'MailboxAttachmentTarget'
+        name === 'MailboxAttachmentTarget' ||
+        name === 'MessageIntent'
       ) {
         expectStrictRequest(schema);
       } else if (

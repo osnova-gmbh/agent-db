@@ -1,3 +1,5 @@
+import { dispatchMessagingHttp } from './messaging-routes.js';
+import type { ApiMessagingPort } from '@agentdb/application';
 import { handleProviderDispatch } from './provider-dispatch.js';
 import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -167,6 +169,7 @@ export function createAdminHttpServer(options: {
   queueDelivery?: ApiQueueDeliveryPort;
   actionReview?: ApiActionReviewPort;
   mailboxQueue?: ApiMailboxQueuePort;
+  messaging?: ApiMessagingPort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -336,6 +339,11 @@ export function createAdminHttpServer(options: {
             return;
           }
         }
+      }
+      const message = await dispatchMessagingHttp(method, url, identity, body, options.messaging);
+      if (message) {
+        sendJson(response, message.status, message.body);
+        return;
       }
       const queued = await dispatchQueueDeliveryHttp(
         method,

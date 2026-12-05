@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.15"
+__version__ = "0.2.16"
 
 # Define package exports
 __all__ = [
@@ -69,6 +69,7 @@ __all__ = [
     "AttentionResource",
     "BindPolicyRequest",
     "BindUniversalPolicyRequest",
+    "CancelMessageRequest",
     "CancelRunRequest",
     "CapabilityGrantPage",
     "CapabilityGrantResource",
@@ -181,8 +182,11 @@ __all__ = [
     "GrantCapabilityRequestOneOf2",
     "GrantCapabilityRequestOneOf2Scope",
     "GrantCapabilityRequestOneOf3",
+    "GrantCapabilityRequestOneOf3Scope",
     "GrantCapabilityRequestOneOf4",
     "GrantCapabilityRequestOneOf5",
+    "GrantCapabilityRequestOneOf6",
+    "GrantCapabilityRequestOneOf7",
     "GrantCapabilityRequestOneOfScope",
     "GrantRunAccessRequest",
     "HealthResponse",
@@ -209,6 +213,9 @@ __all__ = [
     "MailboxSourceResource",
     "MarkModelSpendUncertainRequest",
     "MembershipResource",
+    "MessageIntent",
+    "MessagePage",
+    "MessageTask",
     "ModelSpendBalanceResource",
     "ModelSpendReconciliationResource",
     "ModelSpendReservationResource",
@@ -400,6 +407,7 @@ from agentdb_client.models.attempt_resource import AttemptResource as AttemptRes
 from agentdb_client.models.attention_resource import AttentionResource as AttentionResource
 from agentdb_client.models.bind_policy_request import BindPolicyRequest as BindPolicyRequest
 from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest as BindUniversalPolicyRequest
+from agentdb_client.models.cancel_message_request import CancelMessageRequest as CancelMessageRequest
 from agentdb_client.models.cancel_run_request import CancelRunRequest as CancelRunRequest
 from agentdb_client.models.capability_grant_page import CapabilityGrantPage as CapabilityGrantPage
 from agentdb_client.models.capability_grant_resource import CapabilityGrantResource as CapabilityGrantResource
@@ -512,8 +520,11 @@ from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCa
 from agentdb_client.models.grant_capability_request_one_of2 import GrantCapabilityRequestOneOf2 as GrantCapabilityRequestOneOf2
 from agentdb_client.models.grant_capability_request_one_of2_scope import GrantCapabilityRequestOneOf2Scope as GrantCapabilityRequestOneOf2Scope
 from agentdb_client.models.grant_capability_request_one_of3 import GrantCapabilityRequestOneOf3 as GrantCapabilityRequestOneOf3
+from agentdb_client.models.grant_capability_request_one_of3_scope import GrantCapabilityRequestOneOf3Scope as GrantCapabilityRequestOneOf3Scope
 from agentdb_client.models.grant_capability_request_one_of4 import GrantCapabilityRequestOneOf4 as GrantCapabilityRequestOneOf4
 from agentdb_client.models.grant_capability_request_one_of5 import GrantCapabilityRequestOneOf5 as GrantCapabilityRequestOneOf5
+from agentdb_client.models.grant_capability_request_one_of6 import GrantCapabilityRequestOneOf6 as GrantCapabilityRequestOneOf6
+from agentdb_client.models.grant_capability_request_one_of7 import GrantCapabilityRequestOneOf7 as GrantCapabilityRequestOneOf7
 from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope as GrantCapabilityRequestOneOfScope
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
@@ -540,6 +551,9 @@ from agentdb_client.models.mailbox_scan_result import MailboxScanResult as Mailb
 from agentdb_client.models.mailbox_source_resource import MailboxSourceResource as MailboxSourceResource
 from agentdb_client.models.mark_model_spend_uncertain_request import MarkModelSpendUncertainRequest as MarkModelSpendUncertainRequest
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
+from agentdb_client.models.message_intent import MessageIntent as MessageIntent
+from agentdb_client.models.message_page import MessagePage as MessagePage
+from agentdb_client.models.message_task import MessageTask as MessageTask
 from agentdb_client.models.model_spend_balance_resource import ModelSpendBalanceResource as ModelSpendBalanceResource
 from agentdb_client.models.model_spend_reconciliation_resource import ModelSpendReconciliationResource as ModelSpendReconciliationResource
 from agentdb_client.models.model_spend_reservation_resource import ModelSpendReservationResource as ModelSpendReservationResource

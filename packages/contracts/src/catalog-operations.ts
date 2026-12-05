@@ -168,4 +168,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retain","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retainAgentCohort"},
   {"method":"POST","auth":"platformAdmin","path":"/v1/admin/installations/{installationId}/retire","request":"CohortTransitionRequest","status":200,"response":"CohortTransitionResource","operationId":"retireAgentCohort"},
   {"method":"POST","path":"/v1/admin/registration/readback","operationId":"readRegistration","request":"RegistrationReadbackRequest","response":"RegistrationReadback","status":200,"auth":"platformAdmin"},
+  {"method":"POST","path":"/v1/messages","operationId":"acceptMessage","request":"MessageIntent","response":"MessageTask","status":202,"auth":"client"},
+  {"method":"GET","path":"/v1/messages","operationId":"listMessages","response":"MessagePage","status":200,"auth":"client"},
+  {"method":"GET","path":"/v1/messages/{taskId}","operationId":"getMessage","response":"MessageTask","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/messages/{taskId}/cancel","operationId":"cancelMessage","request":"CancelMessageRequest","response":"MessageTask","status":200,"auth":"client"},
 ];

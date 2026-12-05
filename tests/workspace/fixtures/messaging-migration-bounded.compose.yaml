@@ -1,0 +1,19 @@
+# Explicit opt-in override for the selected migration-runner test only.
+# No application services, image builds or downloads.
+services:
+  postgres:
+    image: postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449
+    build: !reset null
+    pull_policy: never
+    cpus: 1.0
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 128
+    shm_size: 64m
+networks:
+  agentdb_local:
+    internal: true
+    # Avoid exhausted Docker default pools; recheck conflicts before each run.
+    ipam:
+      config:
+        - subnet: 10.253.240.0/28

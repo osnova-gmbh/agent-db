@@ -20,7 +20,7 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List
 from uuid import UUID
-from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCapabilityRequestOneOf1Scope
+from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -30,14 +30,14 @@ class GrantCapabilityRequestOneOf4(BaseModel):
     """ # noqa: E501
     installation_id: UUID = Field(alias="installationId")
     capability: StrictStr
-    scope: GrantCapabilityRequestOneOf1Scope
+    scope: GrantCapabilityRequestOneOfScope
     __properties: ClassVar[List[str]] = ["installationId", "capability", "scope"]
 
     @field_validator('capability')
     def capability_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['object.read', 'object.events.read']):
-            raise ValueError("must be one of enum values ('object.read', 'object.events.read')")
+        if value not in set(['messages.send', 'messages.read', 'messages.cancel']):
+            raise ValueError("must be one of enum values ('messages.send', 'messages.read', 'messages.cancel')")
         return value
 
     model_config = ConfigDict(
@@ -99,6 +99,6 @@ class GrantCapabilityRequestOneOf4(BaseModel):
         _obj = cls.model_validate({
             "installationId": obj.get("installationId"),
             "capability": obj.get("capability"),
-            "scope": GrantCapabilityRequestOneOf1Scope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
+            "scope": GrantCapabilityRequestOneOfScope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
         })
         return _obj

@@ -146,7 +146,22 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(218);
+    expect(sources).toHaveLength(230);
+    for (const messaging of [
+      'client-release.contract.test.ts',
+      'message-host.unit.test.ts',
+      'messaging-client-query.contract.test.ts',
+      'messaging-known-rejection.unit.test.ts',
+      'messaging-limits.unit.test.ts',
+      'messaging-list-fanout.unit.test.ts',
+      'messaging-migration-validation.unit.test.ts',
+      'messaging-receipts.unit.test.ts',
+      'messaging-retention.unit.test.ts',
+      'messaging-routes.unit.test.ts',
+      'messaging-sql-errors.unit.test.ts',
+      'messaging.postgres.test.ts',
+    ])
+      expect(sources).toContain(messaging);
     expect(sources).toContain('failure-retry-hint.unit.test.ts');
     expect(sources).toContain('registration-readback.unit.test.ts');
     expect(sources).toContain('named-database-install.postgres.test.ts');

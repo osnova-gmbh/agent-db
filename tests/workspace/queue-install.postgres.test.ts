@@ -275,6 +275,16 @@ describe('production queue install and catalog audit', () => {
         '000216__review_checkpoint_requeue',
         '000217__operator_bootstrap',
         '000218__worker_failure_retry_hint',
+        '000219__message_bindings',
+        '000220__message_outbound',
+        '000221__external_message_bindings',
+        '000222__message_retention',
+        '000223__message_recipient_admission',
+        '000224__message_commands',
+        '000225__message_cancellation_audit',
+        '000226__messaging_client_release',
+        '000227__messaging_query_contract',
+        '000228__message_destination_pin',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

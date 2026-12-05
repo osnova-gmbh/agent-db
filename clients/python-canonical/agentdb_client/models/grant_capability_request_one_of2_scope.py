@@ -17,8 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field
-from typing import Any, ClassVar, Dict, List
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from typing import Any, ClassVar, Dict, List, Optional
+from typing_extensions import Annotated
 from uuid import UUID
 from typing import Optional, Set
 from typing_extensions import Self
@@ -27,8 +29,33 @@ class GrantCapabilityRequestOneOf2Scope(BaseModel):
     """
     GrantCapabilityRequestOneOf2Scope
     """ # noqa: E501
-    installation_id: UUID = Field(alias="installationId")
-    __properties: ClassVar[List[str]] = ["installationId"]
+    object_id: UUID = Field(alias="objectId")
+    purpose: Optional[Annotated[str, Field(strict=True)]] = None
+    max_classification: Optional[StrictStr] = Field(default=None, alias="maxClassification")
+    valid_from: Optional[datetime] = Field(default=None, alias="validFrom")
+    valid_until: Optional[datetime] = Field(default=None, alias="validUntil")
+    __properties: ClassVar[List[str]] = ["objectId", "purpose", "maxClassification", "validFrom", "validUntil"]
+
+    @field_validator('purpose', mode='before')
+    def purpose_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        if value is None:
+            return value
+
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._:-]{0,127}$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._:-]{0,127}$/")
+        return value
+
+    @field_validator('max_classification')
+    def max_classification_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['public', 'internal', 'confidential', 'restricted']):
+            raise ValueError("must be one of enum values ('public', 'internal', 'confidential', 'restricted')")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -84,6 +111,10 @@ class GrantCapabilityRequestOneOf2Scope(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "installationId": obj.get("installationId")
+            "objectId": obj.get("objectId"),
+            "purpose": obj.get("purpose"),
+            "maxClassification": obj.get("maxClassification"),
+            "validFrom": obj.get("validFrom"),
+            "validUntil": obj.get("validUntil")
         })
         return _obj

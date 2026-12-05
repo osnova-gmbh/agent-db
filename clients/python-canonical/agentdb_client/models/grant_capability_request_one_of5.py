@@ -17,10 +17,11 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List
+from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.grant_capability_request_one_of2_scope import GrantCapabilityRequestOneOf2Scope
+from agentdb_client.models.grant_capability_request_one_of1_scope import GrantCapabilityRequestOneOf1Scope
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -29,15 +30,16 @@ class GrantCapabilityRequestOneOf5(BaseModel):
     GrantCapabilityRequestOneOf5
     """ # noqa: E501
     installation_id: UUID = Field(alias="installationId")
-    capability: StrictStr
-    scope: GrantCapabilityRequestOneOf2Scope
+    capability: Annotated[str, Field(strict=True, max_length=128)]
+    scope: GrantCapabilityRequestOneOf1Scope
     __properties: ClassVar[List[str]] = ["installationId", "capability", "scope"]
 
-    @field_validator('capability')
-    def capability_validate_enum(cls, value):
-        """Validates the enum"""
-        if value not in set(['agent.settings.read', 'agent.settings.write']):
-            raise ValueError("must be one of enum values ('agent.settings.read', 'agent.settings.write')")
+    @field_validator('capability', mode='before')
+    def capability_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", candidate):
+            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/")
         return value
 
     model_config = ConfigDict(
@@ -99,6 +101,6 @@ class GrantCapabilityRequestOneOf5(BaseModel):
         _obj = cls.model_validate({
             "installationId": obj.get("installationId"),
             "capability": obj.get("capability"),
-            "scope": GrantCapabilityRequestOneOf2Scope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
+            "scope": GrantCapabilityRequestOneOf1Scope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
         })
         return _obj

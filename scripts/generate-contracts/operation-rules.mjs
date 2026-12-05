@@ -29,6 +29,12 @@ export function isModuleReadiness(operation) {
   return operation.operationId === 'getWorkerModuleReadiness';
 }
 
+export function isMessageRead(operation) {
+  return (
+    operation.method === 'GET' && ['getMessage', 'listMessages'].includes(operation.operationId)
+  );
+}
+
 export function securityForAuth(auth) {
   switch (auth) {
     case 'public':
@@ -153,6 +159,34 @@ export function operationParameters(operation) {
       required: true,
       schema: { $ref: '#/components/schemas/AgentDbId' },
     });
+  }
+  if (isMessageRead(operation)) {
+    parameters.push({
+      name: 'recipientId',
+      in: 'query',
+      required: true,
+      schema: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 256,
+        pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]*$',
+      },
+    });
+    if (operation.operationId === 'listMessages')
+      parameters.push(
+        {
+          name: 'limit',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', minimum: 1, maximum: 100 },
+        },
+        {
+          name: 'after',
+          in: 'query',
+          required: false,
+          schema: { $ref: '#/components/schemas/AgentDbId' },
+        },
+      );
   }
   return parameters;
 }

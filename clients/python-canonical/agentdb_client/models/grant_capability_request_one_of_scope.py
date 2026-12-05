@@ -17,8 +17,8 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Any, ClassVar, Dict, List, Optional
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, ClassVar, Dict, List
 from typing_extensions import Annotated
 from typing import Optional, Set
 from typing_extensions import Self
@@ -27,19 +27,8 @@ class GrantCapabilityRequestOneOfScope(BaseModel):
     """
     GrantCapabilityRequestOneOfScope
     """ # noqa: E501
-    module_key: Optional[Annotated[str, Field(strict=True)]] = Field(default=None, alias="moduleKey")
-    __properties: ClassVar[List[str]] = ["moduleKey"]
-
-    @field_validator('module_key', mode='before')
-    def module_key_validate_regular_expression(cls, value):
-        """Validates the regular expression"""
-        if value is None:
-            return value
-
-        candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9._-]{1,95}$", candidate):
-            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9._-]{1,95}$/")
-        return value
+    recipient_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="recipientId")
+    __properties: ClassVar[List[str]] = ["recipientId"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -95,6 +84,6 @@ class GrantCapabilityRequestOneOfScope(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "moduleKey": obj.get("moduleKey")
+            "recipientId": obj.get("recipientId")
         })
         return _obj

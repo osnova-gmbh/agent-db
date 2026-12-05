@@ -39,7 +39,17 @@ const properties = {
   updatedAt: timestamp,
   revokedAt: { oneOf: [timestamp, { type: 'null' }] },
 };
+const recipientScope: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recipientId'],
+  properties: { recipientId: { type: 'string', minLength: 1, maxLength: 256 } },
+};
 const variants = [
+  {
+    capability: { type: 'string', enum: ['messages.send', 'messages.read', 'messages.cancel'] },
+    scope: recipientScope,
+  },
   { capability: properties.capability, scope: moduleScope },
   {
     capability: { type: 'string', enum: ['object.read', 'object.events.read'] },
@@ -59,7 +69,7 @@ export const CAPABILITY_GRANT_SCHEMAS: ContractSchemaRegistry = {
       principalId: uuid,
       installationId: uuid,
       capability: properties.capability,
-      scope: { oneOf: [moduleScope, objectScope, installationScope] },
+      scope: { oneOf: [moduleScope, objectScope, installationScope, recipientScope] },
     },
     required: ['capability', 'scope'],
     oneOf: ['principalId', 'installationId'].flatMap((target) =>

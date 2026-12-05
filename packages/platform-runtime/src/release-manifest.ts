@@ -204,6 +204,16 @@ export const RELEASE_MANIFEST = {
       '000216__review_checkpoint_requeue',
       '000217__operator_bootstrap',
       '000218__worker_failure_retry_hint',
+      '000219__message_bindings',
+      '000220__message_outbound',
+      '000221__external_message_bindings',
+      '000222__message_retention',
+      '000223__message_recipient_admission',
+      '000224__message_commands',
+      '000225__message_cancellation_audit',
+      '000226__messaging_client_release',
+      '000227__messaging_query_contract',
+      '000228__message_destination_pin',
     ],
   },
   components: {
@@ -211,7 +221,7 @@ export const RELEASE_MANIFEST = {
     schema: '000217__operator_bootstrap',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'fa372bbf1a0c00170ebbafe041f5c1c4779d6dd404a7ca4ab98d407ef2724b68',
+    openapi: '1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a',
     sdk: '1/0.1.12',
   },
   api: {
@@ -270,7 +280,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'da250d0194f47c8344fcbdadf4c3b99eef5b255b31836462ebbc70832a255eb7',
-    python: '29ae5bc076f4b727562a1dbc2d755be79b3cc17487dcfaeda48311aa567d42a4',
+    typescript: 'b151ef984c66af0991d173afad136a48b23b65ba22baf64363c0056ecd7d402a',
+    python: '38577ed4469e9d0ecaf598b4b9cc46c7cfaef33a41e9e609f70055c5f03c563b',
   },
 } as const;

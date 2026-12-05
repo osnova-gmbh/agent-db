@@ -17,11 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List
-from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope
+from agentdb_client.models.grant_capability_request_one_of3_scope import GrantCapabilityRequestOneOf3Scope
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -29,17 +28,16 @@ class GrantCapabilityRequestOneOf3(BaseModel):
     """
     GrantCapabilityRequestOneOf3
     """ # noqa: E501
-    installation_id: UUID = Field(alias="installationId")
-    capability: Annotated[str, Field(strict=True, max_length=128)]
-    scope: GrantCapabilityRequestOneOfScope
-    __properties: ClassVar[List[str]] = ["installationId", "capability", "scope"]
+    principal_id: UUID = Field(alias="principalId")
+    capability: StrictStr
+    scope: GrantCapabilityRequestOneOf3Scope
+    __properties: ClassVar[List[str]] = ["principalId", "capability", "scope"]
 
-    @field_validator('capability', mode='before')
-    def capability_validate_regular_expression(cls, value):
-        """Validates the regular expression"""
-        candidate = value
-        if not isinstance(candidate, str) or not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", candidate):
-            raise ValueError(r"must validate the regular expression /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/")
+    @field_validator('capability')
+    def capability_validate_enum(cls, value):
+        """Validates the enum"""
+        if value not in set(['agent.settings.read', 'agent.settings.write']):
+            raise ValueError("must be one of enum values ('agent.settings.read', 'agent.settings.write')")
         return value
 
     model_config = ConfigDict(
@@ -99,8 +97,8 @@ class GrantCapabilityRequestOneOf3(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "installationId": obj.get("installationId"),
+            "principalId": obj.get("principalId"),
             "capability": obj.get("capability"),
-            "scope": GrantCapabilityRequestOneOfScope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
+            "scope": GrantCapabilityRequestOneOf3Scope.from_dict(obj["scope"]) if obj.get("scope") is not None else None
         })
         return _obj

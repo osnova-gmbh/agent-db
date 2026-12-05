@@ -14,11 +14,19 @@ export async function withQueueTransaction<T>(
   pool: Pool,
   identity: RequestIdentity,
   work: (tx: QueueTransaction) => Promise<T>,
+  options?: { timeoutMs: number },
 ): Promise<T> {
   const client = await pool.connect();
   let discard = false;
   try {
     await client.query('BEGIN');
+    if (options) {
+      if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1)
+        throw new CommandError('validation_failed', 'transaction deadline');
+      await client.query("SELECT set_config('statement_timeout',$1,true)", [
+        String(options.timeoutMs),
+      ]);
+    }
     await beginRequest(client, identity);
     // Hold a shared lock on recovery_state until commit. Freeze takes the
     // conflicting update lock, so no queue mutation can straddle the switch.

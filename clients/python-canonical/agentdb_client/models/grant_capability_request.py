@@ -23,11 +23,13 @@ from agentdb_client.models.grant_capability_request_one_of2 import GrantCapabili
 from agentdb_client.models.grant_capability_request_one_of3 import GrantCapabilityRequestOneOf3
 from agentdb_client.models.grant_capability_request_one_of4 import GrantCapabilityRequestOneOf4
 from agentdb_client.models.grant_capability_request_one_of5 import GrantCapabilityRequestOneOf5
+from agentdb_client.models.grant_capability_request_one_of6 import GrantCapabilityRequestOneOf6
+from agentdb_client.models.grant_capability_request_one_of7 import GrantCapabilityRequestOneOf7
 from pydantic import StrictStr, Field
 from typing import Union, List, Set, Optional, Dict
 from typing_extensions import Literal, Self
 
-GRANTCAPABILITYREQUEST_ONE_OF_SCHEMAS = ["GrantCapabilityRequestOneOf", "GrantCapabilityRequestOneOf1", "GrantCapabilityRequestOneOf2", "GrantCapabilityRequestOneOf3", "GrantCapabilityRequestOneOf4", "GrantCapabilityRequestOneOf5"]
+GRANTCAPABILITYREQUEST_ONE_OF_SCHEMAS = ["GrantCapabilityRequestOneOf", "GrantCapabilityRequestOneOf1", "GrantCapabilityRequestOneOf2", "GrantCapabilityRequestOneOf3", "GrantCapabilityRequestOneOf4", "GrantCapabilityRequestOneOf5", "GrantCapabilityRequestOneOf6", "GrantCapabilityRequestOneOf7"]
 
 class GrantCapabilityRequest(BaseModel):
     """
@@ -45,8 +47,12 @@ class GrantCapabilityRequest(BaseModel):
     oneof_schema_5_validator: Optional[GrantCapabilityRequestOneOf4] = None
     # data type: GrantCapabilityRequestOneOf5
     oneof_schema_6_validator: Optional[GrantCapabilityRequestOneOf5] = None
-    actual_instance: Optional[Union[GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5]] = None
-    one_of_schemas: Set[str] = { "GrantCapabilityRequestOneOf", "GrantCapabilityRequestOneOf1", "GrantCapabilityRequestOneOf2", "GrantCapabilityRequestOneOf3", "GrantCapabilityRequestOneOf4", "GrantCapabilityRequestOneOf5" }
+    # data type: GrantCapabilityRequestOneOf6
+    oneof_schema_7_validator: Optional[GrantCapabilityRequestOneOf6] = None
+    # data type: GrantCapabilityRequestOneOf7
+    oneof_schema_8_validator: Optional[GrantCapabilityRequestOneOf7] = None
+    actual_instance: Optional[Union[GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7]] = None
+    one_of_schemas: Set[str] = { "GrantCapabilityRequestOneOf", "GrantCapabilityRequestOneOf1", "GrantCapabilityRequestOneOf2", "GrantCapabilityRequestOneOf3", "GrantCapabilityRequestOneOf4", "GrantCapabilityRequestOneOf5", "GrantCapabilityRequestOneOf6", "GrantCapabilityRequestOneOf7" }
 
     model_config = ConfigDict(
         validate_assignment=True,
@@ -99,12 +105,22 @@ class GrantCapabilityRequest(BaseModel):
             error_messages.append(f"Error! Input type `{type(v)}` is not `GrantCapabilityRequestOneOf5`")
         else:
             match += 1
+        # validate data type: GrantCapabilityRequestOneOf6
+        if not isinstance(v, GrantCapabilityRequestOneOf6):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `GrantCapabilityRequestOneOf6`")
+        else:
+            match += 1
+        # validate data type: GrantCapabilityRequestOneOf7
+        if not isinstance(v, GrantCapabilityRequestOneOf7):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `GrantCapabilityRequestOneOf7`")
+        else:
+            match += 1
         if match > 1:
             # more than 1 match
-            raise ValueError("Multiple matches found when setting `actual_instance` in GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when setting `actual_instance` in GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7. Details: " + ", ".join(error_messages))
         elif match == 0:
             # no match
-            raise ValueError("No match found when setting `actual_instance` in GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when setting `actual_instance` in GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7. Details: " + ", ".join(error_messages))
         else:
             return v
 
@@ -155,13 +171,25 @@ class GrantCapabilityRequest(BaseModel):
             match += 1
         except (ValidationError, ValueError) as e:
             error_messages.append(str(e))
+        # deserialize data into GrantCapabilityRequestOneOf6
+        try:
+            instance.actual_instance = GrantCapabilityRequestOneOf6.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
+        # deserialize data into GrantCapabilityRequestOneOf7
+        try:
+            instance.actual_instance = GrantCapabilityRequestOneOf7.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
 
         if match > 1:
             # more than 1 match
-            raise ValueError("Multiple matches found when deserializing the JSON string into GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when deserializing the JSON string into GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7. Details: " + ", ".join(error_messages))
         elif match == 0:
             # no match
-            raise ValueError("No match found when deserializing the JSON string into GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when deserializing the JSON string into GrantCapabilityRequest with oneOf schemas: GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7. Details: " + ", ".join(error_messages))
         else:
             return instance
 
@@ -175,7 +203,7 @@ class GrantCapabilityRequest(BaseModel):
         else:
             return json.dumps(self.actual_instance)
 
-    def to_dict(self) -> Optional[Union[Dict[str, Any], GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5]]:
+    def to_dict(self) -> Optional[Union[Dict[str, Any], GrantCapabilityRequestOneOf, GrantCapabilityRequestOneOf1, GrantCapabilityRequestOneOf2, GrantCapabilityRequestOneOf3, GrantCapabilityRequestOneOf4, GrantCapabilityRequestOneOf5, GrantCapabilityRequestOneOf6, GrantCapabilityRequestOneOf7]]:
         """Returns the dict representation of the actual instance"""
         if self.actual_instance is None:
             return None

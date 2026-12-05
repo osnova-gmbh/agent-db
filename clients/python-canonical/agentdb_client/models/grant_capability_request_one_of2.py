@@ -36,8 +36,8 @@ class GrantCapabilityRequestOneOf2(BaseModel):
     @field_validator('capability')
     def capability_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['agent.settings.read', 'agent.settings.write']):
-            raise ValueError("must be one of enum values ('agent.settings.read', 'agent.settings.write')")
+        if value not in set(['object.read', 'object.events.read']):
+            raise ValueError("must be one of enum values ('object.read', 'object.events.read')")
         return value
 
     model_config = ConfigDict(

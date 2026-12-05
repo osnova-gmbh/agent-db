@@ -38,7 +38,7 @@ describe('independent financial policy security regressions', () => {
     await migrateGovernanceFixture(stack);
     expect(
       (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations')).rows,
-    ).toEqual([{ head: 218 }]);
+    ).toEqual([{ head: 228 }]);
   }, 180000);
   afterAll(async () => {
     await stack?.stop();

@@ -400,6 +400,12 @@ export * from './runtime-audit.js';
 export * from './governance.js';
 
 export {
+  parseMessageIntent,
+  type MessageIntent,
+  type MessageTask,
+  type MessagePage,
+} from './messaging.js';
+export {
   parseRegistrationReadbackRequest,
   type RegistrationReadbackRequest,
 } from './registration-readback.js';
