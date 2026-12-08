@@ -29,8 +29,18 @@ export interface JwkRsaPublicKey {
   readonly e: string;
 }
 
+/** Post-quantum JWK (draft-ietf-cose-dilithium): an ML-DSA-65 public key. */
+export interface JwkMlDsaPublicKey {
+  readonly kid: string;
+  readonly kty: 'AKP';
+  readonly alg: 'ML-DSA-65';
+  readonly pub: string;
+}
+
+export type JwkPublicKey = JwkRsaPublicKey | JwkMlDsaPublicKey;
+
 export interface JwksDocument {
-  readonly keys: readonly JwkRsaPublicKey[];
+  readonly keys: readonly JwkPublicKey[];
 }
 
 export interface JwksFetcher {

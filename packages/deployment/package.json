@@ -52,6 +52,7 @@
     "@agentdb/module-kit": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*",
     "@agentdb/queue-boundary": "workspace:*",
+    "@noble/post-quantum": "0.8.0",
     "pg": "^8.23.0"
   },
   "devDependencies": {

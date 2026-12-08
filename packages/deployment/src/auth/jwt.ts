@@ -1,5 +1,6 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
-import type { JwkRsaPublicKey } from './types.js';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import type { JwkPublicKey } from './types.js';
 import { base64UrlDecode } from './crypto-utils.js';
 import { authenticationRequired } from './errors.js';
 
@@ -137,16 +138,40 @@ function normalizeAudience(aud: string | readonly string[] | undefined): readonl
   return [...aud];
 }
 
+const ML_DSA_65_PUBLIC_KEY_BYTES = 1952;
+const ML_DSA_65_SIGNATURE_BYTES = 3309;
+
 export function verifyJwtSignature(
   algorithm: string,
   signingInput: string,
   signature: Buffer,
-  jwk: JwkRsaPublicKey,
+  jwk: JwkPublicKey,
 ): void {
+  if (algorithm === 'ML-DSA-65') {
+    // Post-quantum path (FIPS 204, ML-DSA-65, empty context). Node 22's crypto cannot
+    // verify ML-DSA, so this uses @noble/post-quantum.
+    if (jwk.kty !== 'AKP' || jwk.alg !== 'ML-DSA-65') {
+      throw authenticationRequired('jwt signing key algorithm mismatch');
+    }
+    const publicKey = base64UrlDecode(jwk.pub);
+    if (publicKey.length !== ML_DSA_65_PUBLIC_KEY_BYTES || signature.length !== ML_DSA_65_SIGNATURE_BYTES) {
+      throw authenticationRequired('jwt signature invalid');
+    }
+    let valid = false;
+    try {
+      valid = ml_dsa65.verify(signature, Buffer.from(signingInput, 'utf8'), publicKey);
+    } catch {
+      valid = false;
+    }
+    if (!valid) {
+      throw authenticationRequired('jwt signature invalid');
+    }
+    return;
+  }
   if (algorithm !== 'RS256') {
     throw authenticationRequired('jwt algorithm not supported');
   }
-  if (jwk.alg !== undefined && jwk.alg !== algorithm) {
+  if (jwk.kty !== 'RSA' || (jwk.alg !== undefined && jwk.alg !== algorithm)) {
     throw authenticationRequired('jwt signing key algorithm mismatch');
   }
   const key = createPublicKey({

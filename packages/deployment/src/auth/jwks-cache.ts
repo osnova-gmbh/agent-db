@@ -1,9 +1,9 @@
-import type { JwkRsaPublicKey, JwksDocument, JwksFetcher } from './types.js';
+import type { JwkPublicKey, JwksDocument, JwksFetcher } from './types.js';
 import { authenticationRequired } from './errors.js';
 
 interface CacheEntry {
   readonly fetchedAt: number;
-  readonly keys: ReadonlyMap<string, JwkRsaPublicKey>;
+  readonly keys: ReadonlyMap<string, JwkPublicKey>;
 }
 
 export interface JwksCacheOptions {
@@ -41,7 +41,7 @@ export class JwksCache {
     return this.entries.size;
   }
 
-  async getKey(jwksUri: string, kid: string, forceRefresh = false): Promise<JwkRsaPublicKey> {
+  async getKey(jwksUri: string, kid: string, forceRefresh = false): Promise<JwkPublicKey> {
     this.assertJwksPolicy(jwksUri);
     if (!forceRefresh) {
       const cached = this.readFreshEntry(jwksUri);
@@ -59,7 +59,7 @@ export class JwksCache {
     return resolved;
   }
 
-  async refreshOnUnknownKid(jwksUri: string, kid: string): Promise<JwkRsaPublicKey> {
+  async refreshOnUnknownKid(jwksUri: string, kid: string): Promise<JwkPublicKey> {
     return this.getKey(jwksUri, kid);
   }
 
@@ -118,9 +118,9 @@ export class JwksCache {
     } catch {
       throw authenticationRequired('jwks fetch failed');
     }
-    const keys = new Map<string, JwkRsaPublicKey>();
+    const keys = new Map<string, JwkPublicKey>();
     for (const key of document.keys) {
-      if (key.kty === 'RSA' && key.kid) {
+      if ((key.kty === 'RSA' || (key.kty === 'AKP' && key.alg === 'ML-DSA-65')) && key.kid) {
         keys.set(key.kid, key);
       }
     }
