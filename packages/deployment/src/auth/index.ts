@@ -32,6 +32,8 @@ export {
 export type {
   ActiveMembership,
   AuthAdapterSecrets,
+  JwkMlDsaPublicKey,
+  JwkPublicKey,
   JwkRsaPublicKey,
   JwksDocument,
   JwksFetcher,
