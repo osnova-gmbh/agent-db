@@ -31,6 +31,20 @@ export interface ApiTransactionalQueuePort {
     db: QueueSqlExecutor,
   ): Promise<string>;
   fetch(queue: string, db: QueueSqlExecutor): Promise<FetchedQueueJob | undefined>;
+  /**
+   * Insert jobs with caller-chosen ids in one statement, inside the caller's transaction.
+   * Queue defaults (expiry, heartbeat) apply as for send. Throws unless every job was inserted.
+   */
+  sendMany(
+    queue: string,
+    jobs: ReadonlyArray<{ readonly id: string; readonly data: Readonly<Record<string, unknown>> }>,
+    policy: { retryLimit: number; retryDelay: number; startAfter?: string },
+    db: QueueSqlExecutor,
+  ): Promise<void>;
+  /** Fetch up to `limit` jobs (1-1000) with their retry count in one statement. */
+  fetchMany(queue: string, limit: number, db: QueueSqlExecutor): Promise<FetchedQueueJob[]>;
+  /** Complete active jobs in one statement; returns how many were completed. */
+  completeMany(queue: string, jobIds: readonly string[], db: QueueSqlExecutor): Promise<number>;
   touch(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
   complete(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;
   fail(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;

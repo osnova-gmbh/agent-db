@@ -45,6 +45,8 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       /* queue may already exist */
     }
   };
+  // Queues known to exist, per process: ensureQueue reads the queue row only once per name.
+  const knownQueues = new Set<string>();
   const ensureApiStarted = async () => {
     if (apiStarted) return;
     await apiBoss.start();
@@ -104,6 +106,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         ) {
           throw new Error('invalid queue');
         }
+        if (knownQueues.has(queue)) return;
         const existing = await apiBoss.getQueue(queue);
         const exclusive = queue.startsWith('agentdb.discovery.scan.');
         const oneActionReview = queue.startsWith('agentdb.action.review.');
@@ -111,6 +114,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
+          knownQueues.add(queue);
           return;
         }
         try {
@@ -122,6 +126,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         } catch (error) {
           if (!(await apiBoss.getQueue(queue))) throw error;
         }
+        knownQueues.add(queue);
       },
       async send(queue, data, policy, db) {
         await ensureApiStarted();
@@ -145,6 +150,40 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           db: asDb(db),
         });
         return job ? { id: job.id, retryCount: job.retryCount, data: job.data } : undefined;
+      },
+      async sendMany(queue, jobs, policy, db) {
+        await ensureApiStarted();
+        if (jobs.length < 1 || jobs.length > 1000) throw new Error('queue batch size');
+        const ids = await apiBoss.insert(
+          queue,
+          jobs.map((job) => ({
+            id: job.id,
+            data: { ...job.data },
+            retryLimit: policy.retryLimit,
+            retryDelay: policy.retryDelay,
+            ...(policy.startAfter ? { startAfter: new Date(policy.startAfter).toISOString() } : {}),
+          })),
+          { db: asDb(db), returnId: true },
+        );
+        // insert skips conflicting ids; a batch is all or nothing.
+        if (ids?.length !== jobs.length) throw new Error('queue insert did not create every job');
+      },
+      async fetchMany(queue, limit, db) {
+        await ensureApiStarted();
+        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000)
+          throw new Error('queue batch size');
+        const jobs = await apiBoss.fetch<Record<string, unknown>>(queue, {
+          batchSize: limit,
+          includeMetadata: true,
+          db: asDb(db),
+        });
+        return jobs.map((job) => ({ id: job.id, retryCount: job.retryCount, data: job.data }));
+      },
+      async completeMany(queue, jobIds, db) {
+        await ensureApiStarted();
+        if (jobIds.length === 0) return 0;
+        if (jobIds.length > 1000) throw new Error('queue batch size');
+        return affected(await apiBoss.complete(queue, [...jobIds], null, { db: asDb(db) }));
       },
       async touch(queue, jobId, db) {
         await ensureApiStarted();

@@ -289,6 +289,7 @@ describe('production queue install and catalog audit', () => {
         '000230__module_platform_contract',
         '000240__message_spend_budgets',
         '000250__message_rls_per_statement',
+        '000260__message_batch_commands',
         '000270__dead_action_attempt_release',
       ]);
       const second = await runCoreMigrations(
