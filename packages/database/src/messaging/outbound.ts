@@ -9,12 +9,20 @@ import {
   type MessageIntent,
   type MessageTracer,
 } from '@agentdb/application';
-import { deliveryFailureCode, notifyAttempt, type DeliveryObserver } from './delivery-observer.js';
-import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import {
+  deliveryFailureCode,
+  notifyAttempt,
+  type DeliveryAttempt,
+  type DeliveryObserver,
+} from './delivery-observer.js';
+
+type DeliveryAttemptResult = DeliveryAttempt['result'];
+import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
 import { RETENTION_PURGE_BATCH } from './retention.js';
 import {
   assertOriginalDeadline,
   lockedQueueDeadline,
+  withBatchTransaction,
   type QueueTransaction,
 } from '../queue-delivery/transaction.js';
 
@@ -60,6 +68,70 @@ type Delivery = Record<string, unknown> & {
   attempted: boolean;
   traceparent?: string | null;
 };
+/** One message of an admission batch, already validated for its recipient. */
+export interface BatchAdmissionEntry {
+  intent: MessageIntent;
+  traceparent?: string;
+}
+/** One row of core.admit_message_batch (migration 260). */
+export interface BatchAdmissionRow {
+  status: 'accepted' | 'replay' | 'conflict' | 'invalid' | 'overloaded';
+  reason: string | null;
+  delivery_id: string;
+  job_id: string;
+  task_id: string;
+  context_id: string;
+  outcome: string;
+  receipt: Record<string, unknown> | null;
+  traceparent: string | null;
+}
+export type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
+/** A claimed attempt: the obligation is marked attempted and its pg-boss job is active. */
+export interface BatchClaim {
+  jobId: string;
+  retryCount: number;
+  deliveryId: string;
+  recipientId: string;
+  messageId: string;
+  intent: MessageIntent;
+  receipt: Record<string, unknown> | null;
+  traceparent: string | null;
+  priorAttempt: boolean;
+}
+type DeliverResult = Awaited<ReturnType<MessagePeer['deliver']>>;
+/** The outcome of one attempt, ready for settlement. */
+export interface BatchAttempt {
+  claim: BatchClaim;
+  result: DeliverResult | undefined;
+  failure: unknown;
+  durationMs: number;
+  span: ReturnType<MessageTracer['start']>;
+}
+type ClaimRow = {
+  job_id: string;
+  status: string;
+  delivery_id: string | null;
+  recipient_id: string | null;
+  message_id: string | null;
+  intent: MessageIntent | null;
+  receipt: Record<string, unknown> | null;
+  traceparent: string | null;
+  prior_attempt: boolean | null;
+};
+/** Errors one message can cause on its own; a batch failing with one is retried per message. */
+export function entryScopedFailure(error: unknown): boolean {
+  return (
+    error instanceof CommandError &&
+    [
+      'permission_denied',
+      'validation_failed',
+      'idempotency_conflict',
+      'not_found',
+      'route_not_found',
+      'version_conflict',
+    ].includes(error.code)
+  );
+}
 /**
  * The caller's own rows, stated explicitly as $1 (tenant) and $2 (principal). Row-level
  * security already limits every query to them (message_outbound_scope) and still applies,
@@ -236,9 +308,337 @@ export function createMessageOutbox(
     return { deliveryId, outcome: 'pending', receipt: null, replay: false };
   }
 
+  const destinations = Object.fromEntries(peers.map((p) => [p.recipientId, p.destinationId]));
+  const batchPolicy = { retryLimit: limits.retryLimit, retryDelay: limits.retryDelaySeconds };
+
+  /**
+   * Admit a batch inside the caller's transaction: one core.admit_message_batch call and one
+   * pg-boss insert of the accepted jobs. Returns one result per entry, in order; an entry the
+   * database refused never fails the others.
+   */
+  async function admitBatch(
+    tx: QueueTransaction,
+    entries: readonly BatchAdmissionEntry[],
+  ): Promise<Settled<BatchAdmissionRow>[]> {
+    const results: (Settled<BatchAdmissionRow> | undefined)[] = [];
+    const messages: Record<string, unknown>[] = [];
+    const positions: number[] = [];
+    entries.forEach((entry, index) => {
+      try {
+        const intent = parseMessageIntent(entry.intent);
+        const peer = registry.get(intent.recipientId);
+        if (!peer) throw new CommandError('permission_denied', 'outbound recipient');
+        const encoded = rfc8785(intent);
+        if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
+          throw new CommandError('validation_failed', 'outbound payload');
+        messages.push({
+          recipientId: intent.recipientId,
+          messageId: intent.messageId,
+          intent: JSON.parse(encoded) as unknown,
+          sha256: createHash('sha256').update(encoded).digest('hex'),
+          expiresAt: intent.expiresAt,
+          destinationId: peer.destinationId,
+          ...(entry.traceparent ? { traceparent: entry.traceparent } : {}),
+          ...(intent.contextId ? { contextId: intent.contextId } : {}),
+        });
+        positions.push(index);
+        results.push(undefined);
+      } catch (error) {
+        results.push({ ok: false, error });
+      }
+    });
+    if (messages.length) {
+      const rows = await queryRows<BatchAdmissionRow & Record<string, unknown>>(
+        tx.client,
+        'SELECT * FROM core.admit_message_batch($1::jsonb,$2::integer,$3::integer)',
+        [
+          JSON.stringify({ retentionSeconds: limits.retentionSeconds, messages }),
+          limits.maxPending,
+          limits.maxTtlSeconds,
+        ],
+      );
+      if (rows.length !== messages.length) throw new CommandError('internal_error');
+      const accepted = rows.filter((row) => row.status === 'accepted');
+      if (accepted.length) {
+        await queue.ensureQueue(name);
+        await queue.sendMany(
+          name,
+          accepted.map((row) => ({ id: row.job_id, data: { deliveryId: row.delivery_id } })),
+          batchPolicy,
+          tx.db,
+        );
+      }
+      rows.forEach((row, i) => {
+        const at = positions[i]!;
+        if (row.status === 'accepted' || row.status === 'replay')
+          results[at] = { ok: true, value: row };
+        else
+          results[at] = {
+            ok: false,
+            error: new CommandError(
+              row.status === 'conflict'
+                ? 'idempotency_conflict'
+                : row.status === 'overloaded'
+                  ? 'overloaded'
+                  : 'validation_failed',
+              row.reason ?? undefined,
+              row.status === 'overloaded',
+            ),
+          };
+      });
+    }
+    return results as Settled<BatchAdmissionRow>[];
+  }
+
+  /**
+   * Fetch up to `limit` jobs and claim them in one transaction. Jobs whose obligation is
+   * settled, missing or past its expiry are completed; a revoked or re-enrolled recipient's
+   * job is failed back to pg-boss for a later retry. Only claimed attempts are returned.
+   */
+  async function claimBatch(limit: number): Promise<BatchClaim[]> {
+    const { claims, closed } = await withBatchTransaction(
+      pool,
+      identity,
+      async (tx) => {
+        await queue.ensureQueue(name);
+        const jobs = await queue.fetchMany(name, limit, tx.db);
+        if (!jobs.length) return { claims: [], closed: [] };
+        const retry = new Map(jobs.map((job) => [job.id, job.retryCount]));
+        const rows = await queryRows<ClaimRow & Record<string, unknown>>(
+          tx.client,
+          'SELECT * FROM core.claim_message_batch($1::jsonb)',
+          [
+            JSON.stringify({
+              jobs: jobs.map((job) => ({ id: job.id, retryCount: job.retryCount })),
+              destinations,
+            }),
+          ],
+        );
+        const finish = rows.filter((row) =>
+          ['settled', 'missing', 'expired', 'uncertain'].includes(row.status),
+        );
+        if (finish.length) {
+          const completed = await queue.completeMany(
+            name,
+            finish.map((row) => row.job_id),
+            tx.db,
+          );
+          if (completed !== finish.length)
+            throw new CommandError('stale_attempt', 'outbound completion');
+        }
+        for (const row of rows)
+          if (row.status === 'denied' || row.status === 'unpinned')
+            await queue.fail(name, row.job_id, tx.db);
+        return {
+          claims: rows
+            .filter((row) => row.status === 'claimed')
+            .map(
+              (row): BatchClaim => ({
+                jobId: row.job_id,
+                retryCount: retry.get(row.job_id) ?? 0,
+                deliveryId: row.delivery_id!,
+                recipientId: row.recipient_id!,
+                messageId: row.message_id!,
+                intent: row.intent!,
+                receipt: row.receipt,
+                traceparent: row.traceparent,
+                priorAttempt: row.prior_attempt === true,
+              }),
+            ),
+          closed: rows
+            .filter((row) => row.status === 'expired' || row.status === 'uncertain')
+            .map((row) => ({ row, attempt: (retry.get(row.job_id) ?? 0) + 1 })),
+        };
+      },
+      { timeoutMs: limits.admissionTimeoutMs },
+    );
+    for (const { row, attempt } of closed)
+      notifyAttempt(options.observer, {
+        recipientId: row.recipient_id!,
+        messageId: row.message_id!,
+        deliveryId: row.delivery_id!,
+        attempt,
+        result: row.status === 'uncertain' ? 'uncertain' : 'expired',
+        code: 'deadline',
+        durationMs: 0,
+      });
+    return claims;
+  }
+
+  /** One adapter call for a claimed attempt, bounded by limits.timeoutMs. Never throws. */
+  async function attempt(claim: BatchClaim): Promise<BatchAttempt> {
+    const peer = registry.get(claim.recipientId);
+    let result: DeliverResult | undefined;
+    let failure: unknown;
+    const started = performance.now();
+    const span = tracer.start('message.deliver', claim.traceparent ?? undefined, {
+      'cogit.recipient_id': claim.recipientId,
+      'cogit.message_id': claim.messageId,
+      'cogit.delivery_id': claim.deliveryId,
+      'cogit.attempt': claim.retryCount + 1,
+    });
+    if (peer) {
+      const signal = AbortSignal.timeout(limits.timeoutMs);
+      try {
+        result = await Promise.race([
+          peer.deliver(claim.intent, signal, claim.receipt, {
+            priorAttempt: claim.priorAttempt,
+            traceparent: span.traceparent,
+          }),
+          new Promise<never>((_resolve, reject) =>
+            signal.addEventListener('abort', () => reject(new Error('delivery deadline')), {
+              once: true,
+            }),
+          ),
+        ]);
+      } catch (error) {
+        /* Acceptance may have committed; retry the identical identity. */
+        failure = error;
+      }
+    }
+    if (result?.accepted && Buffer.byteLength(rfc8785(result.receipt)) > limits.maxPayloadBytes)
+      result = { accepted: false, reason: 'invalid_remote_receipt' };
+    return { claim, result, failure, durationMs: performance.now() - started, span };
+  }
+
+  function plan(item: BatchAttempt) {
+    const { claim, result } = item;
+    const peer = registry.get(claim.recipientId);
+    const exhausted = claim.retryCount >= limits.retryLimit;
+    const pending =
+      peer?.waitForResult === true &&
+      result?.accepted === true &&
+      !['completed', 'failed', 'cancelled'].includes(String(result.receipt['state']));
+    const outcome: 'accepted' | 'rejected' | 'uncertain' | 'retry' | 'poll' = pending
+      ? exhausted
+        ? 'uncertain'
+        : 'poll'
+      : result
+        ? result.accepted
+          ? 'accepted'
+          : 'rejected'
+        : exhausted
+          ? 'uncertain'
+          : 'retry';
+    const receipt = result ? (result.accepted ? result.receipt : { reason: result.reason }) : null;
+    return { outcome, receipt };
+  }
+
+  /**
+   * Settle attempts in one transaction: core.settle_message_batch, then one completeMany for
+   * settled and polled jobs, a pg-boss failure for each retry and the follow-up job of each
+   * poll through core.poll_message_delivery. Returns how many settlements were stale.
+   */
+  async function settleBatch(items: readonly BatchAttempt[]): Promise<number> {
+    const planned = items.map((item) => ({ item, ...plan(item) }));
+    const statuses = await withBatchTransaction(
+      pool,
+      identity,
+      async (tx) => {
+        const rows = await queryRows<{ delivery_id: string; job_id: string; status: string }>(
+          tx.client,
+          'SELECT * FROM core.settle_message_batch($1::jsonb)',
+          [
+            JSON.stringify({
+              settlements: planned.map((p) => ({
+                deliveryId: p.item.claim.deliveryId,
+                jobId: p.item.claim.jobId,
+                retryCount: p.item.claim.retryCount,
+                outcome: p.outcome,
+                ...(p.receipt ? { receipt: p.receipt } : {}),
+              })),
+            }),
+          ],
+        );
+        if (rows.length !== planned.length) throw new CommandError('internal_error');
+        const complete = rows.filter((row) =>
+          ['accepted', 'rejected', 'uncertain', 'poll'].includes(row.status),
+        );
+        if (complete.length) {
+          const completed = await queue.completeMany(
+            name,
+            complete.map((row) => row.job_id),
+            tx.db,
+          );
+          if (completed !== complete.length)
+            throw new CommandError('stale_attempt', 'outbound completion');
+        }
+        for (const row of rows)
+          if (row.status === 'retry' && (await queue.fail(name, row.job_id, tx.db)) !== 1)
+            throw new CommandError('stale_attempt', 'outbound retry');
+        const polls = rows
+          .map((row, i) => ({ row, p: planned[i]!, next: randomUUID() }))
+          .filter(({ row }) => row.status === 'poll');
+        if (polls.length) {
+          await queue.sendMany(
+            name,
+            polls.map(({ row, next }) => ({ id: next, data: { deliveryId: row.delivery_id } })),
+            {
+              ...batchPolicy,
+              startAfter: new Date(Date.now() + limits.retryDelaySeconds * 1000).toISOString(),
+            },
+            tx.db,
+          );
+          for (const { row, p, next } of polls)
+            await queryOne(
+              tx.client,
+              'SELECT core.poll_message_delivery($1::uuid,$2::jsonb,$3::uuid,$4::uuid,$5::integer)',
+              [
+                row.delivery_id,
+                JSON.stringify(p.receipt),
+                next,
+                row.job_id,
+                p.item.claim.retryCount,
+              ],
+            );
+        }
+        return rows.map((row) => row.status);
+      },
+      { timeoutMs: limits.admissionTimeoutMs },
+    ).catch((error: unknown) => {
+      for (const item of items) item.span.end({ 'cogit.result': 'error' }, true);
+      throw error;
+    });
+    let stale = 0;
+    statuses.forEach((status, i) => {
+      const { item } = planned[i]!;
+      if (status === 'stale') {
+        stale++;
+        item.span.end({ 'cogit.result': 'error' }, true);
+        return;
+      }
+      const attemptResult = status === 'poll' ? 'pending' : (status as DeliveryAttemptResult);
+      const code =
+        item.result && !item.result.accepted
+          ? deliveryFailureCode({ code: item.result.reason })
+          : item.result
+            ? undefined
+            : deliveryFailureCode(item.failure);
+      item.span.end(
+        { 'cogit.result': attemptResult, ...(code ? { 'cogit.code': code } : {}) },
+        attemptResult === 'retry' || attemptResult === 'uncertain',
+      );
+      notifyAttempt(options.observer, {
+        recipientId: item.claim.recipientId,
+        messageId: item.claim.messageId,
+        deliveryId: item.claim.deliveryId,
+        attempt: item.claim.retryCount + 1,
+        result: attemptResult,
+        ...(code ? { code } : {}),
+        durationMs: item.durationMs,
+        traceId: item.span.traceId,
+      });
+    });
+    return stale;
+  }
+
   let activeEnqueues = 0;
   return {
     enqueueInTransaction,
+    admitBatch,
+    claimBatch,
+    attempt,
+    settleBatch,
     async reconcile(): Promise<number> {
       return transact(identity, async (tx) => {
         await queue.ensureQueue(name);

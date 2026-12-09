@@ -2,8 +2,19 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import type { RequestIdentity } from '@agentdb/application';
-import type { MessageObligationSnapshot, MessageSpendSnapshot } from '@agentdb/database';
-import { startMessageDeliveryHost, type MessageDeliveryRegistration } from '@agentdb/coordinator';
+import type {
+  BatchAttempt,
+  BatchClaim,
+  MessageObligationSnapshot,
+  MessageSpendSnapshot,
+} from '@agentdb/database';
+import {
+  startBatchedMessageDeliveryHost,
+  startMessageDeliveryHost,
+  type BatchedDeliveryLimits,
+  type BatchedDeliveryRegistration,
+  type MessageDeliveryRegistration,
+} from '@agentdb/coordinator';
 import {
   hostErrorClass,
   serveMetrics,
@@ -14,6 +25,13 @@ import {
 
 export interface InstalledMessageHost {
   registrations: readonly MessageDeliveryRegistration[];
+  /** Batched delivery (migration 260); when present it replaces the per-message pump. */
+  batching?: {
+    limits: BatchedDeliveryLimits;
+    registrations: readonly BatchedDeliveryRegistration<BatchClaim, BatchAttempt>[];
+    /** Receives the dispatcher's wake-up, called once per committed admission batch. */
+    attach(wake: (identity: RequestIdentity) => void): void;
+  };
   concurrency: number;
   pollIntervalMs: number;
   /** Delivery-host series; served when metricsPort is set. */
@@ -84,16 +102,29 @@ async function main(): Promise<void> {
   if (typeof module.createMessageHost !== 'function')
     throw new Error('installed module must export createMessageHost');
   const installed = await module.createMessageHost();
-  const host = startMessageDeliveryHost({
-    registrations: installed.registrations,
-    concurrency: installed.concurrency,
-    pollIntervalMs: installed.pollIntervalMs,
-    onError: (error) => {
-      const errorClass = hostErrorClass(error);
-      installed.metrics?.recordHostError(errorClass);
-      writeHostLog({ msg: 'host_error', error_class: errorClass, retained: 'durable_recovery' });
-    },
-  });
+  const onError = (error: unknown) => {
+    const errorClass = hostErrorClass(error);
+    installed.metrics?.recordHostError(errorClass);
+    writeHostLog({ msg: 'host_error', error_class: errorClass, retained: 'durable_recovery' });
+  };
+  let host: { stop(): Promise<void>; wake(): void; readonly workers: number };
+  if (installed.batching) {
+    const batched = startBatchedMessageDeliveryHost({
+      registrations: installed.batching.registrations,
+      limits: installed.batching.limits,
+      pollIntervalMs: installed.pollIntervalMs,
+      onError,
+    });
+    installed.batching.attach((identity) => batched.wake(identity));
+    host = batched;
+  } else {
+    host = startMessageDeliveryHost({
+      registrations: installed.registrations,
+      concurrency: installed.concurrency,
+      pollIntervalMs: installed.pollIntervalMs,
+      onError,
+    });
+  }
   if (installed.metrics) installed.metrics.workers = host.workers;
   installed.setDeliveryWake?.(() => host.wake());
   const metricsServer =

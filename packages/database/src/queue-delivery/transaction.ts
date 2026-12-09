@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { beginRequest } from '../commands/begin-request.js';
-import { CommandError, postgresRequestFailure, queryOne } from '../sql.js';
+import { CommandError, postgresRequestFailure, queryOne, throwIfPostgres } from '../sql.js';
 import { rollbackForReuse } from '../connection-recovery.js';
 
 export interface QueueTransaction {
@@ -41,6 +41,61 @@ export async function withQueueTransaction<T>(
     discard = !(await rollbackForReuse(client, error));
     // pg-boss uses the raw executor, bypassing queryOne's error translation.
     // Client deadlines remain nonretryable; their connection cannot be reused.
+    throw postgresRequestFailure(error) ?? error;
+  } finally {
+    client.release(discard);
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function uuidLiteral(value: string | undefined | null): string {
+  if (value === undefined || value === null) return 'NULL';
+  if (!UUID.test(value)) throw new CommandError('validation_failed', 'request identity');
+  return `'${value.toLowerCase()}'::uuid`;
+}
+
+/**
+ * withQueueTransaction with its frame in one round trip: BEGIN, the statement deadline,
+ * the request context and the shared recovery lock go to PostgreSQL as one simple-query
+ * message. Every interpolated value is validated first (scope from a closed set, UUIDs by
+ * pattern, the deadline as a bounded integer); nothing else is interpolated.
+ */
+export async function withBatchTransaction<T>(
+  pool: Pool,
+  identity: RequestIdentity,
+  work: (tx: QueueTransaction) => Promise<T>,
+  options: { timeoutMs: number },
+): Promise<T> {
+  if (
+    !Number.isSafeInteger(options.timeoutMs) ||
+    options.timeoutMs < 1 ||
+    options.timeoutMs > 600_000
+  )
+    throw new CommandError('validation_failed', 'transaction deadline');
+  if (identity.scope !== 'tenant' && identity.scope !== 'platform')
+    throw new CommandError('validation_failed', 'request identity');
+  const frame =
+    `BEGIN; SET LOCAL statement_timeout = ${options.timeoutMs}; ` +
+    `SELECT core.begin_request('${identity.scope}', ${uuidLiteral(identity.tenantId)}, ` +
+    `${uuidLiteral(identity.principalId)}, ${uuidLiteral(identity.requestId)}, ` +
+    `${uuidLiteral(identity.correlationId)}, ${uuidLiteral(identity.attemptId)}); ` +
+    'SELECT core.queue_require_recovery_active()';
+  const client = await pool.connect();
+  let discard = false;
+  try {
+    try {
+      await client.query(frame);
+    } catch (error) {
+      throwIfPostgres(error);
+    }
+    const db: QueueSqlExecutor = {
+      executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
+    };
+    const result = await work({ client, db });
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    discard = !(await rollbackForReuse(client, error));
     throw postgresRequestFailure(error) ?? error;
   } finally {
     client.release(discard);

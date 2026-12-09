@@ -2,10 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import {
   createApiMessaging,
   createExternalMessageBackend,
   createReceiptSigner,
+  createReceiptSignerPool,
   applyMessageRetention,
   CommandError,
   type MessageRecipient,
@@ -17,6 +19,7 @@ import type { ApiMessagingPort, RequestIdentity } from '@agentdb/application';
 import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import type { InstalledMessageHost } from './message-host.js';
+import { parseBatchingSettings } from './message-batching.js';
 import { parseTracingSettings, startHostTracing, type TracingSettings } from './message-tracing.js';
 import {
   spendLogRecord,
@@ -42,6 +45,11 @@ interface HostSettings {
   metricsPort?: number;
   /** OpenTelemetry export; omitted means propagation only. */
   tracing?: TracingSettings;
+  /**
+   * Batched outbox for external recipients (migration 260). Off unless `enabled: true`;
+   * then every bound is required. Native recipients keep their per-message path.
+   */
+  batching?: unknown;
 }
 interface InstalledAdapters {
   nativeRecipients?: readonly MessageRecipient[];
@@ -75,18 +83,36 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
   )
     throw new Error('metricsPort must be a port number');
   const tracingSettings = parseTracingSettings(settings.tracing);
+  const batching = parseBatchingSettings(settings.batching);
   const signing = settings.receiptSigning;
   if (
     signing !== undefined &&
     (typeof signing.kid !== 'string' || typeof signing.privateKeyFile !== 'string')
   )
     throw new Error('receipt signing requires kid and privateKeyFile');
-  const receiptSigner = signing
-    ? createReceiptSigner({
-        kid: signing.kid,
-        privateKey: await readFile(resolve(signing.privateKeyFile), 'utf8'),
-      })
-    : undefined;
+  // Batched delivery signs ML-DSA-65 receipts on worker threads: about 0.8 ms of CPU each
+  // would otherwise run on the event loop that drives every delivery.
+  const signerPool =
+    signing && batching
+      ? createReceiptSignerPool({
+          kid: signing.kid,
+          privateKey: await readFile(resolve(signing.privateKeyFile), 'utf8'),
+          size: Math.min(4, Math.max(1, availableParallelism() - 1)),
+        })
+      : undefined;
+  const receiptSigner =
+    signerPool ??
+    (signing
+      ? createReceiptSigner({
+          kid: signing.kid,
+          privateKey: await readFile(resolve(signing.privateKeyFile), 'utf8'),
+        })
+      : undefined);
+  const closeSigner = async () => {
+    await signerPool?.close();
+  };
+  // The dispatcher's wake-up, attached once it starts; admissions call it per batch.
+  let wake: (identity: RequestIdentity) => void = () => undefined;
   const config = assertValidDeploymentConfig(loadDeploymentConfig({ scope: 'api' }));
   const loaded = (await import(
     pathToFileURL(resolve(settings.adapterModule)).href
@@ -135,6 +161,15 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
             ...(receiptSigner ? { receiptSigner } : {}),
             tracer: tracing.tracer,
             observer,
+            ...(batching
+              ? {
+                  batching: {
+                    admitWindowMs: batching.admitWindowMs,
+                    admitBatch: batching.admitBatch,
+                    onAdmitted: (identity: RequestIdentity) => wake(identity),
+                  },
+                }
+              : {}),
             onEnqueued: () => wakeDelivery?.(),
           },
         );
@@ -166,6 +201,22 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     }));
     return {
       registrations: identities.map((identity) => ({ identity, backend: external! })),
+      ...(batching
+        ? {
+            batching: {
+              limits: {
+                claimBatch: batching.claimBatch,
+                inflightPerCaller: batching.inflightPerCaller,
+                inflightTotal: batching.inflightTotal,
+                inflightPerRecipient: batching.inflightPerRecipient,
+              },
+              registrations: identities.map((identity) => ({ identity, backend: external! })),
+              attach(listener: (identity: RequestIdentity) => void) {
+                wake = listener;
+              },
+            },
+          }
+        : {}),
       concurrency: settings.concurrency,
       pollIntervalMs: settings.pollIntervalMs,
       metrics,
@@ -177,12 +228,18 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       },
       close: async () => {
         try {
+          // Queued admission batches commit before the API and its pool stop.
+          await external!.drain();
           await api!.stop();
         } finally {
           try {
             await adapters.close?.();
           } finally {
-            await tracing.shutdown(5000);
+            try {
+              await closeSigner();
+            } finally {
+              await tracing.shutdown(5000);
+            }
           }
         }
       },
@@ -194,7 +251,11 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       try {
         await adapters.close?.();
       } finally {
-        await tracing.shutdown(1000);
+        try {
+          await closeSigner();
+        } finally {
+          await tracing.shutdown(1000);
+        }
       }
     }
     throw error;

@@ -1,9 +1,19 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rfc8785 } from '../../packages/application/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import { createMessageOutbox } from '../../packages/database/src/messaging/outbound.ts';
+import {
+  createExternalMessageBackend,
+  type ExternalMessageRecipient,
+} from '../../packages/database/src/messaging/external.ts';
+import {
+  createReceiptSignerPool,
+  verifyReceipt,
+} from '../../packages/database/src/messaging/receipts.ts';
+import { startBatchedMessageDeliveryHost } from '../../services/coordinator/src/message-delivery-host.ts';
+import type { DeliveryAttempt } from '../../packages/database/src/messaging/delivery-observer.ts';
 import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
 import {
   withQueueTransaction,
@@ -727,6 +737,128 @@ describe('batched external message commands', () => {
     expect(await backlog(ada)).toEqual(before);
     const [row] = await admit(ada, [pending]);
     expect(row!.status).toBe('accepted');
+  });
+
+  it('admits concurrent API messages in batches and delivers them with the batched dispatcher', async () => {
+    await drain(ada);
+    const keys = generateKeyPairSync('ml-dsa-65');
+    const signer = createReceiptSignerPool({
+      kid: 'batch-test',
+      privateKey: keys.privateKey,
+      size: 2,
+    });
+    const receipts: Record<string, unknown>[] = [];
+    let calls = 0;
+    const recipient: ExternalMessageRecipient = {
+      id: 'batch-a',
+      destinationId: DESTINATION,
+      operations: ['inspect.v1'],
+      validate: (input) => input,
+      async acceptOrInspect(_identity, intent, _signal, previous, delivery) {
+        calls++;
+        if (delivery?.receipt) receipts.push(delivery.receipt);
+        // The first call answers "running"; the follow-up poll finds it completed.
+        return previous
+          ? { state: 'completed', nativeWorkId: 'w-' + intent.messageId, version: 2 }
+          : { state: 'running', nativeWorkId: 'w-' + intent.messageId };
+      },
+    };
+    const attempts: DeliveryAttempt[] = [];
+    const errors: unknown[] = [];
+    let wakes = 0;
+    let host: ReturnType<typeof startBatchedMessageDeliveryHost> | undefined;
+    const backend = createExternalMessageBackend(
+      pool,
+      queue(),
+      [recipient],
+      {
+        maxConcurrentAdmissions: 64,
+        admissionTimeoutMs: 10000,
+        retryLimit: 3,
+        retryDelaySeconds: 1,
+        timeoutMs: 5000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 1000,
+      },
+      {
+        receiptSigner: signer,
+        observer: (attempt) => attempts.push(attempt),
+        batching: {
+          admitWindowMs: 5,
+          admitBatch: 16,
+          onAdmitted: (identity) => {
+            wakes++;
+            host?.wake(identity);
+          },
+        },
+      },
+    );
+    try {
+      const intents = await Promise.all(
+        Array.from({ length: 30 }, async () => (await message('batch-a')).intent),
+      );
+      const tasks = await Promise.all(
+        intents.map((intent) => backend.accept(ada, intent as never)),
+      );
+      expect(tasks.every((task) => task.state === 'queued')).toBe(true);
+      // Thirty concurrent messages took fewer admission transactions than messages.
+      expect(wakes).toBeGreaterThanOrEqual(1);
+      expect(wakes).toBeLessThan(30);
+      const context: { replay?: boolean } = {};
+      const replay = await backend.accept(ada, intents[0] as never, context as never);
+      expect(replay.taskId).toBe(tasks[0]!.taskId);
+      expect(context.replay).toBe(true);
+      await expect(
+        backend.accept(ada, { ...(intents[1] as object), input: { question: 'x' } } as never),
+      ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+      host = startBatchedMessageDeliveryHost({
+        registrations: [{ identity: ada, backend }],
+        limits: {
+          claimBatch: 8,
+          inflightPerCaller: 16,
+          inflightTotal: 16,
+          inflightPerRecipient: 4,
+        },
+        pollIntervalMs: 50,
+        onError: (error) => errors.push(error),
+      });
+      const limit = performance.now() + 30000;
+      for (;;) {
+        const states = await Promise.all(
+          tasks.map((task) => backend.get(ada, 'batch-a', task.taskId)),
+        );
+        if (states.every((task) => task.state === 'completed')) {
+          expect(states[0]).toMatchObject({
+            version: 2,
+            nativeWorkId: expect.stringMatching(/^w-/),
+          });
+          break;
+        }
+        if (performance.now() > limit) throw new Error('batched delivery did not complete');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await host.stop();
+      expect(errors).toEqual([]);
+      // Each message: one first call answering "running" and one follow-up poll.
+      expect(calls).toBe(60);
+      expect(attempts.filter((a) => a.result === 'pending')).toHaveLength(30);
+      expect(attempts.filter((a) => a.result === 'accepted')).toHaveLength(30);
+      // Receipts are ML-DSA-65 signed on the worker pool and verify.
+      expect(receipts).toHaveLength(60);
+      for (const receipt of receipts.slice(0, 5))
+        verifyReceipt(receipt, new Map([['batch-test', keys.publicKey]]));
+      const counts = await backlog(ada);
+      expect(counts.counter).toBe(counts.rows);
+    } finally {
+      await host?.stop();
+      await backend.drain();
+      await signer.close();
+    }
+    await expect(
+      backend.accept(ada, (await message('batch-a')).intent as never),
+    ).rejects.toMatchObject({ code: 'overloaded' });
   });
 
   async function waitForDatabase(at: string) {
