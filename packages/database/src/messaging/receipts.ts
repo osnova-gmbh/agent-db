@@ -9,11 +9,14 @@ import {
 import { rfc8785, type MessageIntent } from '@agentdb/application';
 
 /**
- * Ed25519 receipts over RFC 8785 canonical JSON. The signed payload is the
- * receipt without its `signature` field; `kid` names the signing key so
- * recipients can verify against an allowlist and rotate keys.
+ * ML-DSA-65 (FIPS 204) receipts over RFC 8785 canonical JSON. The signed payload is
+ * the receipt without its `signature` field; `kid` names the signing key so
+ * recipients can verify against an allowlist and rotate keys. No other algorithm
+ * is made or accepted. Needs Node.js 24.6 or later for ML-DSA in node:crypto.
  */
-export const RECEIPT_ALGORITHM = 'Ed25519';
+export const RECEIPT_ALGORITHM = 'ML-DSA-65';
+/** FIPS 204 ML-DSA-65 signature length in bytes. */
+const SIGNATURE_BYTES = 3309;
 const KID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const RESERVED = new Set(['kid', 'alg', 'signature']);
 
@@ -27,9 +30,9 @@ export interface ReceiptSigner {
   sign(fields: Record<string, unknown>): SignedReceipt;
 }
 
-function ed25519(key: KeyObject, type: 'private' | 'public'): KeyObject {
-  if (key.type !== type || key.asymmetricKeyType !== 'ed25519')
-    throw new Error(`Ed25519 ${type} key required`);
+function mlDsa65(key: KeyObject, type: 'private' | 'public'): KeyObject {
+  if (key.type !== type || String(key.asymmetricKeyType) !== 'ml-dsa-65')
+    throw new Error(`ML-DSA-65 ${type} key required`);
   return key;
 }
 
@@ -39,7 +42,7 @@ export function createReceiptSigner(options: {
   privateKey: string | KeyObject;
 }): ReceiptSigner {
   if (!KID.test(options.kid)) throw new Error('receipt key id must be a bounded identifier');
-  const key = ed25519(
+  const key = mlDsa65(
     typeof options.privateKey === 'string'
       ? createPrivateKey(options.privateKey)
       : options.privateKey,
@@ -73,12 +76,15 @@ export function verifyReceipt(
     throw new Error('receipt_unsigned');
   const material = keys.get(payload['kid']);
   if (!material) throw new Error('receipt_unknown_key');
-  const key = ed25519(
+  const key = mlDsa65(
     typeof material === 'string' ? createPublicKey(material) : material,
     'public',
   );
   const raw = Buffer.from(signature, 'base64url');
-  if (raw.length !== 64 || !verify(null, Buffer.from(rfc8785(payload), 'utf8'), key, raw))
+  if (
+    raw.length !== SIGNATURE_BYTES ||
+    !verify(null, Buffer.from(rfc8785(payload), 'utf8'), key, raw)
+  )
     throw new Error('receipt_signature_invalid');
   return receipt as SignedReceipt;
 }

@@ -2,7 +2,14 @@ import { messageTransactions, type AdmissionLimits } from './limits.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
-import { rfc8785, parseMessageIntent, type MessageIntent } from '@agentdb/application';
+import {
+  rfc8785,
+  parseMessageIntent,
+  propagatingTracer,
+  type MessageIntent,
+  type MessageTracer,
+} from '@agentdb/application';
+import { deliveryFailureCode, notifyAttempt, type DeliveryObserver } from './delivery-observer.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import {
   assertOriginalDeadline,
@@ -20,8 +27,11 @@ export interface MessagePeer {
     intent: MessageIntent,
     signal: AbortSignal,
     previousReceipt?: Record<string, unknown> | null,
-    /** priorAttempt: an earlier attempt of this delivery was already made (it may have committed). */
-    context?: { priorAttempt: boolean },
+    /**
+     * priorAttempt: an earlier attempt of this delivery was already made (it may have committed).
+     * traceparent: this attempt's span, a child of the context the message was admitted under.
+     */
+    context?: { priorAttempt: boolean; traceparent?: string },
   ): Promise<
     { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
   >;
@@ -47,7 +57,14 @@ type Delivery = Record<string, unknown> & {
   expires_at: Date;
   job_id: string;
   attempted: boolean;
+  traceparent?: string | null;
 };
+export interface OutboxOptions {
+  /** Creates one `message.deliver` span per attempt; defaults to propagation only. */
+  tracer?: MessageTracer;
+  /** Called once per attempt after settlement; an observer that throws never affects delivery. */
+  observer?: DeliveryObserver;
+}
 
 /**
  * Expiry is decided by the database clock, the same clock the SQL transition
@@ -78,7 +95,9 @@ export function createMessageOutbox(
   identity: RequestIdentity,
   peers: readonly MessagePeer[],
   limits: OutboundLimits,
+  options: OutboxOptions = {},
 ) {
+  const tracer = options.tracer ?? propagatingTracer;
   if (identity.scope !== 'tenant' || !identity.tenantId)
     throw new Error('outbound tenant identity required');
   if (limits.timeoutMs > 60000) throw new Error('outbound timeout must not exceed 60000ms');
@@ -110,7 +129,11 @@ export function createMessageOutbox(
       .update(rfc8785([identity.tenantId, identity.principalId]))
       .digest('hex');
 
-  async function enqueueInTransaction(tx: QueueTransaction, raw: MessageIntent) {
+  async function enqueueInTransaction(
+    tx: QueueTransaction,
+    raw: MessageIntent,
+    traceparent?: string,
+  ) {
     const intent = parseMessageIntent(raw);
     const peer = registry.get(intent.recipientId);
     if (!peer) throw new CommandError('permission_denied', 'outbound recipient');
@@ -132,7 +155,12 @@ export function createMessageOutbox(
         throw new CommandError('idempotency_conflict', 'outbound destination changed');
       if (!old.intent_sha256.equals(hash))
         throw new CommandError('idempotency_conflict', 'outbound message changed');
-      return { deliveryId: old.delivery_id, outcome: old.outcome, receipt: old.receipt };
+      return {
+        deliveryId: old.delivery_id,
+        outcome: old.outcome,
+        receipt: old.receipt,
+        replay: true,
+      };
     }
     const ttl = await millisecondsUntil(tx.client, intent.expiresAt);
     if (ttl <= 0 || ttl > limits.maxTtlSeconds * 1000)
@@ -153,7 +181,7 @@ export function createMessageOutbox(
     );
     await queryOne(
       tx.client,
-      'SELECT core.enqueue_message_delivery($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9::uuid,$10::timestamptz,$11::integer,$12::text)',
+      'SELECT core.enqueue_message_delivery($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9::uuid,$10::timestamptz,$11::integer,$12::text,$13::text)',
       [
         identity.tenantId,
         identity.principalId,
@@ -167,9 +195,10 @@ export function createMessageOutbox(
         intent.expiresAt,
         limits.retentionSeconds,
         peer.destinationId,
+        traceparent ?? null,
       ],
     );
-    return { deliveryId, outcome: 'pending', receipt: null };
+    return { deliveryId, outcome: 'pending', receipt: null, replay: false };
   }
 
   let activeEnqueues = 0;
@@ -210,12 +239,12 @@ export function createMessageOutbox(
         return rows.rows.length;
       });
     },
-    async enqueue(intent: MessageIntent) {
+    async enqueue(intent: MessageIntent, traceparent?: string) {
       if (activeEnqueues >= limits.maxConcurrentAdmissions)
         throw new CommandError('overloaded', 'outbound admission capacity');
       activeEnqueues++;
       try {
-        return await transact(identity, (tx) => enqueueInTransaction(tx, intent));
+        return await transact(identity, (tx) => enqueueInTransaction(tx, intent, traceparent));
       } finally {
         activeEnqueues--;
       }
@@ -231,7 +260,12 @@ export function createMessageOutbox(
         await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
           row.recipient_id,
         ]);
-        return { deliveryId: row.delivery_id, outcome: row.outcome, receipt: row.receipt };
+        return {
+          deliveryId: row.delivery_id,
+          outcome: row.outcome,
+          receipt: row.receipt,
+          traceparent: row.traceparent ?? undefined,
+        };
       });
     },
     async runOne(): Promise<boolean> {
@@ -260,7 +294,7 @@ export function createMessageOutbox(
             row.attempted ? 'uncertain' : 'expired',
           ]);
           await queue.complete(name, job.id, tx.db);
-          return undefined;
+          return { expired: row, attempt: (job.retryCount ?? 0) + 1 };
         }
         // Roll back the claim before any I/O when enrollment changed after acceptance.
         const peer = registry.get(row.recipient_id);
@@ -274,14 +308,35 @@ export function createMessageOutbox(
         return { job, row, priorAttempt: row.attempted };
       });
       if (!claim) return false;
+      if ('expired' in claim) {
+        notifyAttempt(options.observer, {
+          recipientId: claim.expired.recipient_id,
+          messageId: claim.expired.message_id,
+          deliveryId: claim.expired.delivery_id,
+          attempt: claim.attempt ?? 1,
+          result: claim.expired.attempted ? 'uncertain' : 'expired',
+          code: 'deadline',
+          durationMs: 0,
+        });
+        return false;
+      }
       const peer = registry.get(claim.row.recipient_id);
       let result: Awaited<ReturnType<MessagePeer['deliver']>> | undefined;
+      let failure: unknown;
+      const started = performance.now();
+      const span = tracer.start('message.deliver', claim.row.traceparent ?? undefined, {
+        'cogit.recipient_id': claim.row.recipient_id,
+        'cogit.message_id': claim.row.message_id,
+        'cogit.delivery_id': claim.row.delivery_id,
+        'cogit.attempt': (claim.job.retryCount ?? 0) + 1,
+      });
       if (peer) {
         try {
           const signal = AbortSignal.timeout(limits.timeoutMs);
           result = await Promise.race([
             peer.deliver(claim.row.intent, signal, claim.row.receipt, {
               priorAttempt: claim.priorAttempt,
+              traceparent: span.traceparent,
             }),
             new Promise<never>((_resolve, reject) =>
               signal.addEventListener('abort', () => reject(new Error('delivery deadline')), {
@@ -289,10 +344,13 @@ export function createMessageOutbox(
               }),
             ),
           ]);
-        } catch {
+        } catch (error) {
           /* Acceptance may have committed; retry the identical identity. */
+          failure = error;
         }
       }
+      const durationMs = performance.now() - started;
+      let attemptResult: 'accepted' | 'pending' | 'rejected' | 'retry' | 'uncertain' = 'retry';
       if (result?.accepted && Buffer.byteLength(rfc8785(result.receipt)) > limits.maxPayloadBytes) {
         result = { accepted: false, reason: 'invalid_remote_receipt' };
       }
@@ -310,6 +368,17 @@ export function createMessageOutbox(
           peer?.waitForResult &&
           result?.accepted &&
           !['completed', 'failed', 'cancelled'].includes(String(result.receipt['state']));
+        attemptResult = pending
+          ? exhausted
+            ? 'uncertain'
+            : 'pending'
+          : result
+            ? result.accepted
+              ? 'accepted'
+              : 'rejected'
+            : exhausted
+              ? 'uncertain'
+              : 'retry';
         if (pending && !exhausted) {
           // A successful status read is not a failed delivery. Schedule a short
           // follow-up with pg-boss, retaining the original identity and deadline.
@@ -367,6 +436,29 @@ export function createMessageOutbox(
         } else if ((await queue.fail(name, claim.job.id, tx.db)) !== 1)
           throw new CommandError('stale_attempt', 'outbound retry');
         await assertOriginalDeadline(tx.client, deadline);
+      }).catch((error: unknown) => {
+        span.end({ 'cogit.result': 'error' }, true);
+        throw error;
+      });
+      const code =
+        result && !result.accepted
+          ? deliveryFailureCode({ code: result.reason })
+          : result
+            ? undefined
+            : deliveryFailureCode(failure);
+      span.end(
+        { 'cogit.result': attemptResult, ...(code ? { 'cogit.code': code } : {}) },
+        attemptResult === 'retry' || attemptResult === 'uncertain',
+      );
+      notifyAttempt(options.observer, {
+        recipientId: claim.row.recipient_id,
+        messageId: claim.row.message_id,
+        deliveryId: claim.row.delivery_id,
+        attempt: (claim.job.retryCount ?? 0) + 1,
+        result: attemptResult,
+        ...(code ? { code } : {}),
+        durationMs,
+        traceId: span.traceId,
       });
       return true;
     },

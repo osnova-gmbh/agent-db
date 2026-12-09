@@ -1,5 +1,9 @@
 import { Pool } from 'pg';
-import type { ApiMessagingPort, ApiTransactionalQueuePort } from '@agentdb/application';
+import type {
+  ApiMessagingPort,
+  ApiTransactionalQueuePort,
+  MessageTracer,
+} from '@agentdb/application';
 import {
   createProductionArtifactStoreAdapters,
   createObjectStoreReadinessProbe,
@@ -78,6 +82,7 @@ export function buildApiRuntime(
   config: AgentDbDeploymentConfig,
   options: {
     messagingFactory?: (pool: Pool, queue: ApiTransactionalQueuePort) => ApiMessagingPort;
+    messageTracer?: MessageTracer;
   } = {},
 ): ApiRuntimeHandle {
   const env = runtimeEnvFromConfig(config, process.env, 'api');
@@ -144,6 +149,7 @@ export function buildApiRuntime(
         ...(options.messagingFactory
           ? { messaging: options.messagingFactory(pools.queue as Pool, queue) }
           : {}),
+        ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
           queue,

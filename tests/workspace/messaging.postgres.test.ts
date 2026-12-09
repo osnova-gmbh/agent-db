@@ -4,6 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiMessaging } from '../../packages/database/src/messaging/index.ts';
 import { messageRetentionSeconds } from '../../packages/database/src/messaging/retention.ts';
 import { createMessageOutbox } from '../../packages/database/src/messaging/outbound.ts';
+import { createExternalMessageBackend } from '../../packages/database/src/messaging/external.ts';
+import type { DeliveryAttempt } from '../../packages/database/src/messaging/delivery-observer.ts';
+import {
+  parseTraceparent,
+  type MessageRequestContext,
+} from '../../packages/application/src/index.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import {
   startGovernanceStack,
@@ -1014,6 +1020,201 @@ describe('durable message bindings and outbound delivery', () => {
     });
     expect(await count(oldId)).toBe(0);
   });
+  it('carries the admitting trace through a retry, a status-read follow-up and recovery', async () => {
+    const admitted = `00-${'4b'.repeat(16)}-${'1c'.repeat(8)}-01`;
+    const seen: (string | undefined)[] = [];
+    const attempts: DeliveryAttempt[] = [];
+    let calls = 0;
+    const settings = {
+      maxConcurrentAdmissions: 8,
+      admissionTimeoutMs: 10000,
+      retryLimit: 3,
+      retryDelaySeconds: 1,
+      timeoutMs: 1000,
+      maxTtlSeconds: 3600,
+      retentionSeconds: 7200,
+      maxPayloadBytes: 65536,
+      maxPending: 20,
+    };
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
+          waitForResult: true,
+          deliver: async (_request, _signal, _previous, context) => {
+            seen.push(context?.traceparent);
+            calls++;
+            if (calls === 1) throw Object.assign(new Error('raw detail'), { code: 'overloaded' });
+            return {
+              accepted: true as const,
+              receipt: { state: calls === 2 ? 'running' : 'completed' },
+            };
+          },
+        },
+      ],
+      settings,
+      { observer: (attempt) => attempts.push(attempt) },
+    );
+    const request = intent(randomUUID());
+    const accepted = await sender.enqueue(request, admitted);
+    const ready = () =>
+      stack.ownerQuery(
+        "UPDATE pgboss.job SET start_after=clock_timestamp()-interval '1 second' WHERE data->>'deliveryId'=$1",
+        [accepted.deliveryId],
+      );
+    for (let round = 0; round < 3; round++) {
+      await ready();
+      expect(await sender.runOne()).toBe(true);
+    }
+    expect(attempts.map((a) => a.result)).toEqual(['retry', 'pending', 'accepted']);
+    expect(attempts[0]).toMatchObject({ code: 'overloaded', attempt: 1 });
+    expect(JSON.stringify(attempts)).not.toContain('raw detail');
+    expect(seen).toHaveLength(3);
+    for (const value of seen) {
+      expect(parseTraceparent(value)?.traceId).toBe('4b'.repeat(16));
+      expect(value).not.toBe(admitted);
+    }
+    expect(new Set(seen).size).toBe(3);
+    expect(attempts.every((a) => a.traceId === '4b'.repeat(16))).toBe(true);
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({
+      outcome: 'accepted',
+      traceparent: admitted,
+    });
+    await expect(
+      scopedOwner('UPDATE core.message_outbound SET traceparent=NULL WHERE delivery_id=$1', [
+        accepted.deliveryId,
+      ]),
+    ).rejects.toThrow();
+
+    // A delivery that recovery recreates keeps the stored context.
+    const recovered = intent(randomUUID());
+    const second = await sender.enqueue(recovered, admitted);
+    await stack.queueFixtureQuery("DELETE FROM pgboss.job WHERE data->>'deliveryId'=$1", [
+      second.deliveryId,
+    ]);
+    expect(await sender.reconcile()).toBe(1);
+    calls = 2;
+    seen.length = 0;
+    expect(await sender.runOne()).toBe(true);
+    expect(parseTraceparent(seen[0])?.traceId).toBe('4b'.repeat(16));
+
+    // An obligation without a stored context (written before migration 229 or by a host on
+    // the previous release) is delivered under a new trace and does not fail.
+    const legacy = intent(randomUUID());
+    const third = await sender.enqueue(legacy);
+    seen.length = 0;
+    expect(await sender.runOne()).toBe(true);
+    expect(parseTraceparent(seen[0])).toBeDefined();
+    expect(parseTraceparent(seen[0])?.traceId).not.toBe('4b'.repeat(16));
+    expect(await sender.inspect(third.deliveryId)).toMatchObject({ outcome: 'accepted' });
+  });
+
+  it('signals replays and returns the stored trace on both recipient kinds', async () => {
+    const identity2 = (correlationId: string): RequestIdentity => ({
+      ...identity,
+      requestId: randomUUID(),
+      correlationId,
+    });
+    const admitted = `00-${'5d'.repeat(16)}-${'2e'.repeat(8)}-01`;
+    const native = make();
+    const request = intent(randomUUID());
+    const first: MessageRequestContext = { traceparent: admitted };
+    const correlationId = randomUUID();
+    const task = await native.accept(identity2(correlationId), request, first);
+    const event = await stack.ownerQuery(
+      "SELECT correlation_id FROM core.events WHERE type_key='message.accepted' AND payload->>'messageId'=$1",
+      [request.messageId],
+    );
+    expect(event.rows).toEqual([{ correlation_id: correlationId }]);
+    expect(first.replay).toBe(false);
+    const again: MessageRequestContext = {
+      traceparent: `00-${'6f'.repeat(16)}-${'3a'.repeat(8)}-01`,
+    };
+    await native.accept(identity, request, again);
+    expect(again.replay).toBe(true);
+    const read: MessageRequestContext = {};
+    await native.get(identity, 'fixture', task.taskId, read);
+    expect(read.messageTraceparent).toBe(admitted);
+    // Message rows are visible only to their owning principal.
+    const stored = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query('SELECT traceparent FROM core.message_bindings WHERE message_id=$1', [
+        request.messageId,
+      ]),
+    );
+    expect(stored.rows).toEqual([{ traceparent: admitted }]);
+
+    const external = createExternalMessageBackend(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      [
+        {
+          id: 'fixture',
+          destinationId: 'c'.repeat(64),
+          operations: ['inspect.v1'],
+          validate: (input) => input,
+          acceptOrInspect: async () => ({ state: 'queued' }),
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: 20,
+      },
+    );
+    const outbound = intent(randomUUID());
+    const sent: MessageRequestContext = { traceparent: admitted };
+    const externalTask = await external.accept(identity, outbound, sent);
+    expect(sent.replay).toBe(false);
+    const resent: MessageRequestContext = {};
+    await external.accept(identity, outbound, resent);
+    expect(resent.replay).toBe(true);
+    const polled: MessageRequestContext = {};
+    await external.get(identity, 'fixture', externalTask.taskId, polled);
+    expect(polled.messageTraceparent).toBe(admitted);
+    const counts = await external.obligations(identity);
+    expect(counts.outcomes['pending']).toBeGreaterThanOrEqual(1);
+    expect(counts.oldestPendingAgeSeconds).toBeGreaterThanOrEqual(0);
+  });
+
+  it('plans the backlog and metrics queries on the partial pending index', async () => {
+    const client = new pg.Client({ ...stack.apiConnection, user: 'agentdb_migrator' });
+    await client.connect();
+    const plans: Record<string, string> = {};
+    try {
+      await client.query('SET ROLE agentdb_owner');
+      // A fixture table is small; disable sequential scans to show the index applies.
+      await client.query('SET enable_seqscan=off');
+      for (const [name, sql] of Object.entries({
+        backlog: "SELECT count(*) FROM core.message_outbound WHERE outcome='pending'",
+        oldest:
+          "SELECT min(created_at) FROM core.message_outbound WHERE tenant_id=$1::uuid AND principal_id=$2::uuid AND outcome='pending'",
+      })) {
+        const result = await client.query(
+          `EXPLAIN (COSTS OFF) ${sql}`,
+          name === 'oldest' ? [identity.tenantId, identity.principalId] : [],
+        );
+        plans[name] = result.rows
+          .map((row: Record<string, unknown>) => row['QUERY PLAN'])
+          .join(' | ');
+      }
+    } finally {
+      await client.end();
+    }
+    console.info(JSON.stringify({ messageOutboundPlans: plans }));
+    expect(plans['backlog']).toContain('message_outbound_pending_idx');
+    expect(plans['oldest']).toContain('message_outbound_pending_idx');
+  });
+
   it('hides tasks from a granted second principal and from a second tenant', async () => {
     const grant = async (tenantId: string, principalId: string) => {
       for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])

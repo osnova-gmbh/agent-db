@@ -1,5 +1,5 @@
 import { dispatchMessagingHttp } from './messaging-routes.js';
-import type { ApiMessagingPort } from '@agentdb/application';
+import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
 import { handleProviderDispatch } from './provider-dispatch.js';
 import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -170,6 +170,8 @@ export function createAdminHttpServer(options: {
   actionReview?: ApiActionReviewPort;
   mailboxQueue?: ApiMailboxQueuePort;
   messaging?: ApiMessagingPort;
+  /** Server spans for message routes; without it the trace context only propagates. */
+  messageTracer?: MessageTracer;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -180,9 +182,14 @@ export function createAdminHttpServer(options: {
 }): AdminHttpServer {
   const host = options.host ?? '127.0.0.1';
   const timing = createApiTiming(options.telemetry);
-  function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  function sendJson(
+    response: ServerResponse,
+    status: number,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ): void {
     const json = timing.serialize(body);
-    response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+    response.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' });
     response.end(json);
   }
   const serverImpl = createServer((request, response) => {
@@ -340,9 +347,12 @@ export function createAdminHttpServer(options: {
           }
         }
       }
-      const message = await dispatchMessagingHttp(method, url, identity, body, options.messaging);
+      const message = await dispatchMessagingHttp(method, url, identity, body, options.messaging, {
+        ...(options.messageTracer ? { tracer: options.messageTracer } : {}),
+        ...(header(request, 'traceparent') ? { traceparent: header(request, 'traceparent')! } : {}),
+      });
       if (message) {
-        sendJson(response, message.status, message.body);
+        sendJson(response, message.status, message.body, message.headers);
         return;
       }
       const queued = await dispatchQueueDeliveryHttp(

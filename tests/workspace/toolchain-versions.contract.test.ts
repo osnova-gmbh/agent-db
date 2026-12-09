@@ -29,9 +29,9 @@ function runChecker(env: NodeJS.ProcessEnv) {
 }
 
 describe('toolchain version checker', () => {
-  it('accepts Node.js 22 and PostgreSQL 17', () => {
-    expect(assertToolchainVersions({ nodeVersion: '22.19.0', postgresVersion: '17.6' })).toEqual({
-      nodeMajor: 22,
+  it('accepts Node.js 24 and PostgreSQL 17', () => {
+    expect(assertToolchainVersions({ nodeVersion: '24.23.0', postgresVersion: '17.6' })).toEqual({
+      nodeMajor: 24,
       postgresMajor: 17,
     });
   });
@@ -39,12 +39,18 @@ describe('toolchain version checker', () => {
   it('rejects an incompatible Node.js major', () => {
     expect(() =>
       assertToolchainVersions({ nodeVersion: '23.0.0', postgresVersion: '17.6' }),
-    ).toThrow('Node.js major 23 is unsupported; expected major 22.');
+    ).toThrow('Node.js major 23 is unsupported; expected major 24.');
+  });
+
+  it('rejects a Node.js 24 release without ML-DSA in node:crypto', () => {
+    expect(() =>
+      assertToolchainVersions({ nodeVersion: 'v24.5.0', postgresVersion: '17.6' }),
+    ).toThrow('Node.js v24.5.0 is unsupported; ML-DSA needs 24.6.0 or later.');
   });
 
   it('rejects an incompatible PostgreSQL major', () => {
     expect(() =>
-      assertToolchainVersions({ nodeVersion: '22.19.0', postgresVersion: '16.10' }),
+      assertToolchainVersions({ nodeVersion: '24.23.0', postgresVersion: '16.10' }),
     ).toThrow('PostgreSQL major 16 is unsupported; expected major 17.');
   });
 
@@ -54,10 +60,10 @@ describe('toolchain version checker', () => {
       AGENTDB_CHECK_POSTGRES_VERSION: '17.6',
     });
     expect(node.code).toBe(1);
-    expect(node.stderr).toContain('Node.js major 23 is unsupported; expected major 22.');
+    expect(node.stderr).toContain('Node.js major 23 is unsupported; expected major 24.');
 
     const postgres = await runChecker({
-      AGENTDB_CHECK_NODE_VERSION: '22.19.0',
+      AGENTDB_CHECK_NODE_VERSION: '24.23.0',
       AGENTDB_CHECK_POSTGRES_VERSION: '16.10',
     });
     expect(postgres.code).toBe(1);
@@ -66,16 +72,16 @@ describe('toolchain version checker', () => {
 
   it('CLI accepts the pinned majors', async () => {
     const ok = await runChecker({
-      AGENTDB_CHECK_NODE_VERSION: '22.19.0',
+      AGENTDB_CHECK_NODE_VERSION: '24.23.0',
       AGENTDB_CHECK_POSTGRES_VERSION: '17.6',
     });
     expect(ok.code).toBe(0);
-    expect(ok.stdout).toContain('toolchain versions ok: Node.js 22, PostgreSQL 17');
+    expect(ok.stdout).toContain('toolchain versions ok: Node.js 24, PostgreSQL 17');
   });
 });
 
 describe('local and CI version contract', () => {
-  it('pins Node.js 22, preserves the PostgreSQL digest, and uses it in every CI suite', async () => {
+  it('pins Node.js 24, preserves the PostgreSQL digest, and uses it in every CI suite', async () => {
     const [nvmrc, manifestText, compose, workflow] = await Promise.all([
       readFile(join(root, '.nvmrc'), 'utf8'),
       readFile(join(root, 'package.json'), 'utf8'),
@@ -88,16 +94,16 @@ describe('local and CI version contract', () => {
       scripts: Record<string, string>;
     };
 
-    expect(nvmrc.trim()).toBe('22');
-    expect(manifest.engines.node).toBe('>=22 <23');
+    expect(nvmrc.trim()).toBe('24');
+    expect(manifest.engines.node).toBe('>=24.6 <25');
     expect(manifest.packageManager).toBe('pnpm@10.28.0');
     expect(manifest.scripts['check:versions']).toBe('node scripts/check-toolchain-versions.mjs');
     expect(compose).toContain(
       'postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449',
     );
-    expect(workflow).toMatch(/node-version: ['"]22['"]/);
+    expect(workflow).toMatch(/node-version: ['"]24['"]/);
     expect(workflow).toContain('pnpm check:versions');
-    expect(workflow.match(/node-version: ['"]22['"]/g)).toHaveLength(8);
+    expect(workflow.match(/node-version: ['"]24['"]/g)).toHaveLength(8);
     expect(workflow.match(/version: 10\.28\.0/g)).toHaveLength(7);
     expect(workflow.match(/pnpm install --frozen-lockfile/g)).toHaveLength(7);
   });

@@ -157,7 +157,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'cmd_complete_attempt(uuid, integer, text, text, bytea)',
     'cmd_settle_processing_attempt(jsonb, text, bytea)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
-  // Agent messaging delivery host (migrations 219-228): SECURITY DEFINER entry
+  // Agent messaging delivery host (migrations 219-229): SECURITY DEFINER entry
   // points that re-check tenant, principal and capability, plus read-only views.
   ...[
     'message_owner_visible(uuid, uuid)',
@@ -167,10 +167,13 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'message_admission_principal(text, uuid, text)',
     'record_message_admission(text, text)',
     'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid)',
+    // Migration 229: the same commands storing the admitting trace context.
+    'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid, text)',
     'bind_external_message(uuid, uuid, text, text, uuid, text, uuid)',
     // The unpinned overload remains callable only to fail closed for older hosts.
     'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer)',
     'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer, text)',
+    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer, text, text)',
     'reconcile_message_outcome(uuid, text)',
     'rebind_message_delivery(uuid, uuid)',
     'mark_message_attempted(uuid)',

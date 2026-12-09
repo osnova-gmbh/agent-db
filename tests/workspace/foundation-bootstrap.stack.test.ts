@@ -292,6 +292,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000226__messaging_client_release',
         '000227__messaging_query_contract',
         '000228__message_destination_pin',
+        '000229__message_trace_context',
         '000230__module_platform_contract',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });

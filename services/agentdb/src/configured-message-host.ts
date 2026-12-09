@@ -17,6 +17,13 @@ import type { ApiMessagingPort, RequestIdentity } from '@agentdb/application';
 import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import type { InstalledMessageHost } from './message-host.js';
+import { parseTracingSettings, startHostTracing, type TracingSettings } from './message-tracing.js';
+import {
+  attemptLogRecord,
+  MessageHostMetrics,
+  writeHostLog,
+  type AdapterStats,
+} from './message-host-metrics.js';
 
 interface HostSettings {
   adapterModule: string;
@@ -28,13 +35,18 @@ interface HostSettings {
   pollIntervalMs: number;
   /** Days to keep delivered messages and receipts before the scheduled purge (default 90). */
   retentionDays?: number;
-  /** Optional Ed25519 delivery-receipt signing; the PKCS#8 PEM key file is operator-supplied. */
+  /** Optional ML-DSA-65 delivery-receipt signing; the PKCS#8 PEM key file is operator-supplied. */
   receiptSigning?: { kid: string; privateKeyFile: string };
+  /** Optional loopback port for GET /metrics; 0 picks a free port. */
+  metricsPort?: number;
+  /** OpenTelemetry export; omitted means propagation only. */
+  tracing?: TracingSettings;
 }
 interface InstalledAdapters {
   nativeRecipients?: readonly MessageRecipient[];
   externalRecipients: readonly ExternalMessageRecipient[];
   close?(): Promise<void>;
+  stats?(): AdapterStats;
 }
 
 /** Load operator-installed adapter code; no path or module comes from network input. */
@@ -54,6 +66,14 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     settings.nativeLimits,
     settings.externalLimits,
   );
+  if (
+    settings.metricsPort !== undefined &&
+    (!Number.isSafeInteger(settings.metricsPort) ||
+      settings.metricsPort < 0 ||
+      settings.metricsPort > 65535)
+  )
+    throw new Error('metricsPort must be a port number');
+  const tracingSettings = parseTracingSettings(settings.tracing);
   const signing = settings.receiptSigning;
   if (
     signing !== undefined &&
@@ -72,6 +92,15 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
   )) as InstalledAdapters & { createAdapters?: () => Promise<InstalledAdapters> };
   const adapters =
     typeof loaded.createAdapters === 'function' ? await loaded.createAdapters() : loaded;
+  const tracing = startHostTracing(tracingSettings);
+  const metrics = new MessageHostMetrics(
+    () => (typeof adapters.stats === 'function' ? adapters.stats() : undefined),
+    () => tracing.exportErrors(),
+  );
+  const observer = (attempt: Parameters<MessageHostMetrics['recordAttempt']>[0]) => {
+    metrics.recordAttempt(attempt);
+    writeHostLog(attemptLogRecord(attempt));
+  };
   let api: ReturnType<typeof buildApiRuntime> | undefined;
   try {
     if (!Array.isArray(adapters.externalRecipients) || adapters.externalRecipients.length === 0)
@@ -81,6 +110,7 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       throw new Error('recipient is registered twice');
     let external: ReturnType<typeof createExternalMessageBackend> | undefined;
     api = buildApiRuntime(config, {
+      messageTracer: tracing.tracer,
       messagingFactory(pool, queue) {
         const native = createApiMessaging(
           pool,
@@ -93,18 +123,24 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
           queue,
           adapters.externalRecipients,
           retention.external,
-          receiptSigner ? { receiptSigner } : {},
+          {
+            ...(receiptSigner ? { receiptSigner } : {}),
+            tracer: tracing.tracer,
+            observer,
+          },
         );
         const port = (recipient: string): ApiMessagingPort =>
           nativeIds.has(recipient) ? native : external!;
         return {
           capability: 'api-messaging',
-          accept: (identity, intent) => port(intent.recipientId).accept(identity, intent),
-          get: (identity, recipient, id) => port(recipient).get(identity, recipient, id),
+          accept: (identity, intent, context) =>
+            port(intent.recipientId).accept(identity, intent, context),
+          get: (identity, recipient, id, context) =>
+            port(recipient).get(identity, recipient, id, context),
           list: (identity, recipient, limit, after) =>
             port(recipient).list(identity, recipient, limit, after),
-          cancel: (identity, recipient, id, message) =>
-            port(recipient).cancel(identity, recipient, id, message),
+          cancel: (identity, recipient, id, message, context) =>
+            port(recipient).cancel(identity, recipient, id, message, context),
         };
       },
     });
@@ -123,11 +159,18 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       registrations: identities.map((identity) => ({ identity, backend: external! })),
       concurrency: settings.concurrency,
       pollIntervalMs: settings.pollIntervalMs,
+      metrics,
+      ...(settings.metricsPort !== undefined ? { metricsPort: settings.metricsPort } : {}),
+      obligations: (identity) => external!.obligations(identity),
       close: async () => {
         try {
           await api!.stop();
         } finally {
-          await adapters.close?.();
+          try {
+            await adapters.close?.();
+          } finally {
+            await tracing.shutdown(5000);
+          }
         }
       },
     };
@@ -135,7 +178,11 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     try {
       await api?.stop();
     } finally {
-      await adapters.close?.();
+      try {
+        await adapters.close?.();
+      } finally {
+        await tracing.shutdown(1000);
+      }
     }
     throw error;
   }

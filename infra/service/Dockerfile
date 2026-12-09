@@ -1,7 +1,7 @@
-# node:22.23.3-bookworm-slim, linux/amd64; verified October 1, 2026.
-# Keep both stages on the same immutable official Node 22 image.
+# node:24.23.0-bookworm-slim, linux/amd64; verified December 9, 2026.
+# Keep both stages on the same immutable official Node 24 image (ML-DSA receipts need 24.6+).
 
-FROM node@sha256:25330af3531fb5e23318554a0aa911125b6e91b1b777edf7655501d207c067a2 AS build
+FROM node@sha256:8e12e31d005d7c14673383bdc64449a483168ec397230792c493fce5c28013e8 AS build
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
@@ -12,7 +12,7 @@ COPY docs/release-manifest.json docs/release-manifest.json
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @agentdb/agentdb... build
 
-FROM node@sha256:25330af3531fb5e23318554a0aa911125b6e91b1b777edf7655501d207c067a2 AS runtime
+FROM node@sha256:8e12e31d005d7c14673383bdc64449a483168ec397230792c493fce5c28013e8 AS runtime
 RUN set -eu; \
     apt-get update; \
     apt-get upgrade -y; \

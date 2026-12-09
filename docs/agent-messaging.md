@@ -12,7 +12,7 @@ External recipients use a separate immutable binding to an outbound obligation. 
 
 ## Installation and hosting
 
-Apply migrations 219–226 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
+Apply migrations 219–230 with the normal AgentDB migrator. Configure the API composition's messaging port using createApiMessaging (native managed work), createExternalMessageBackend (existing independent hosts), or a recipient-routing composition. These factories are exported by @agentdb/database. Stock API deployments do not silently enroll recipients.
 
 The messaging TypeScript SDK and generated Python client (`clients/python`, import
 `agentdb`) are version `0.1.12`, advertising SDK surface `1/0.1.12`. Migration
@@ -93,4 +93,128 @@ from current configuration and cannot be sent. The old enqueue SQL signature
 fails closed. Inspect any such obligations before a separately authorized rollout;
 this change neither migrates their destination nor discards their identity.
 
-Messaging migrations are numbered 219-228. They were 217-226 before main added 000217**operator_bootstrap and 000218**worker_failure_retry_hint; the schema head is 228.
+Messaging migrations are numbered 219-229. They were 217-226 before main added 000217**operator_bootstrap and 000218**worker_failure_retry_hint. Slot 229 holds the trace context; migration 000230 publishes the module platform contract, so the schema head is 230.
+
+## Host process contract
+
+After the API and the delivery loop have started, the message host prints exactly one
+line on stdout:
+
+```json
+{ "status": "ready", "service": "message-host", "metricsUrl": "http://127.0.0.1:9465/metrics" }
+```
+
+`metricsUrl` is `null` when no `metricsPort` is set. A startup failure prints one JSON
+line on stderr, `{"msg":"startup_failed","service":"message-host","error_class":"…"}`,
+and exits non-zero. `error_class` is one of `configuration`, `adapter_module`,
+`database` or `other`; the underlying message is never printed. Signal handling and
+drain are unchanged.
+
+Every delivery attempt writes one JSON line on stderr with `msg` `delivery_attempt`,
+`recipient_id`, `message_id`, `delivery_id`, `attempt`, `result` (`accepted`,
+`pending`, `rejected`, `retry`, `uncertain` or `expired`), an optional bounded `code`
+(`permission_denied`, `validation_failed`, `overloaded`, `policy_denied`,
+`capability_not_installed`, `deadline` or `other`), `duration_ms` and `trace_id`. A host
+error writes `msg` `host_error` with `error_class` (`database`, `stale_attempt`,
+`overloaded`, `permission_denied`, `adapter` or `other`). Intent input, receipts,
+credentials and raw error messages are never logged. `createExternalMessageBackend`
+and `createMessageOutbox` accept an optional `observer` called once per attempt after
+settlement; an observer that throws never affects delivery.
+
+## Metrics
+
+The optional host setting `metricsPort` (0 picks a free port) serves `GET /metrics` in
+the Prometheus text format on `127.0.0.1`; nothing else answers there. Series:
+
+- `agentdb_message_obligations{outcome}` and `agentdb_message_oldest_pending_age_seconds`,
+  from a read-only query per delivery principal every 15 seconds under its row-level
+  security, never per scrape. The queries use the partial index from migration 229.
+- `agentdb_message_delivery_attempts_total{recipient_id,result}`,
+  `agentdb_message_delivery_failures_total{recipient_id,code}`,
+  `agentdb_message_delivery_duration_seconds{recipient_id}` (summary),
+  `agentdb_message_host_errors_total{class}` and `agentdb_message_trace_export_errors_total`.
+- `agentdb_message_delivery_workers`: the effective worker count,
+  `min(concurrency, delivery principals)`. Each worker serves one principal at a time,
+  so one delivery principal means one sequential worker whatever `concurrency` says.
+- When the installed adapter module returns `stats()`:
+  `agentdb_message_adapter_child_starts_total`,
+  `agentdb_message_adapter_child_failures_total{cause}`,
+  `agentdb_message_adapter_requests_in_flight`, `agentdb_message_adapter_requests_pending`
+  and `agentdb_message_adapter_requests_total{result}`, each with `recipient_id`.
+
+Label values come from configuration or fixed sets. No metrics library is added.
+
+## Tracing
+
+The host settings take an optional `tracing` block, the same two keys the gateway uses:
+
+```json
+{ "tracing": { "endpoint": "http://127.0.0.1:4318/v1/traces", "sampleRatio": 1 } }
+```
+
+`endpoint` is a plain `http://` URL on a literal loopback address, or `null`; a remote
+trace backend is fed by a local collector. `sampleRatio` is above 0 and at most 1 and
+applies only to traces this host starts; a trace continued from the gateway keeps the
+gateway's decision. The OpenTelemetry SDK (`@opentelemetry/api` 1.10.0; `core`,
+`resources` and `sdk-trace` 3.1.2; `exporter-trace-otlp-http` 0.302.0) exports OTLP
+over HTTP through a bounded batch queue as service `agentdb-message-host`. Only the W3C
+Trace Context propagator is used; `tracestate` and baggage are not forwarded. A slow,
+failing or absent backend never delays or fails an admission or a delivery; failed
+exports are counted. With `endpoint: null` or no block, spans still carry IDs and
+nothing is exported.
+
+- Each message route continues a valid inbound `traceparent` (version `00`) in a server
+  span named `message.accept`, `message.get`, `message.list` or `message.cancel`; an
+  invalid or missing value starts a new trace.
+- Migration 229 stores the admitting span's `traceparent` on `core.message_bindings`
+  (native) and `core.message_outbound` (external). The value is checked against the W3C
+  format, cannot change after insert, and is never part of the intent hash, the
+  destination fingerprint or an authorization decision.
+- Each delivery attempt, including one that recovery recreates, runs in a
+  `message.deliver` span that is a child of the stored context, and hands its
+  `traceparent` to the adapter as `delivery.traceparent`, in the fifth argument of
+  `acceptOrInspect` beside `receipt`. A row written before migration 229 has no stored
+  context; its attempts start a new trace and are delivered normally.
+- `GET /v1/messages/{taskId}` and cancel responses carry
+  `x-agentdb-message-traceparent` with the stored value of the task's latest message.
+- `POST /v1/messages` responses carry `x-agentdb-message-replay: true` when the
+  identity already existed and `false` for new work, for native and external
+  recipients. The response body is unchanged.
+- `x-agentdb-correlation-id` and `x-agentdb-request-id` are handled as before; a native
+  admission's `message.accepted` event keeps the supplied correlation ID.
+
+Migration 229 adds new signatures of `core.bind_message` and
+`core.enqueue_message_delivery` with a trailing `trace` argument. The previous
+signatures still work and store NULL, so a host on the previous release keeps running
+during an upgrade. `core.lock_message_recovery` also returns `traceparent`. A partial
+index on `core.message_outbound (tenant_id, principal_id, created_at) WHERE
+outcome='pending'` serves the backlog check and the metrics query.
+
+## Timeouts
+
+Order the delivery timeouts so a slow partner produces an ordinary error reply and not
+a process kill: the peer child's timeout is below the adapter's `requestTimeoutMs`, and
+`externalLimits.timeoutMs` is at least the adapter's `requestTimeoutMs` (for example
+8,000, 9,000 and 10,000 ms).
+
+## Delivery receipts
+
+Receipts are signed with ML-DSA-65 (FIPS 204): `alg` is `ML-DSA-65`, `signature` is the
+base64url of the 3,309-byte signature, and the signed bytes are the RFC 8785 form of the
+receipt without `signature`. `verifyReceipt` accepts nothing else: Ed25519, ML-DSA-44
+and any other algorithm or key type are refused. The canonical form, the `kid`
+allowlist and the purposes are unchanged. ML-DSA in `node:crypto` needs Node.js 24.6 or
+later, so AgentDB requires `>=24.6 <25`.
+
+Create the signing key with OpenSSL 3.5 or later and keep it outside source control:
+
+```sh
+openssl genpkey -algorithm ML-DSA-65 -out receipt-signing.pem
+openssl pkey -in receipt-signing.pem -pubout -out receipt-signing.pub.pem
+```
+
+Point `receiptSigning.privateKeyFile` at the private key. Give recipients the public
+key as a JWK in the form used for token keys (`kty` `AKP`, `alg` `ML-DSA-65`, `pub`):
+`createPublicKey(pem).export({ format: 'jwk' })` from `node:crypto` produces it. A
+recipient that cannot verify ML-DSA-65 receipts is refused; there is no classical
+fallback.

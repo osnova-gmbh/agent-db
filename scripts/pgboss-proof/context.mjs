@@ -131,7 +131,7 @@ export async function prepareProofContext(ctx) {
   const { rows } = await ctx.adminClient.query('SHOW server_version_num');
   const serverVersionNum = Number(rows[0].server_version_num);
   assert.equal(Math.floor(serverVersionNum / 10000), 17);
-  assert.equal(Number(process.versions.node.split('.')[0]), 22);
+  assert.equal(Number(process.versions.node.split('.')[0]), 24);
   return {
     packageVersion: metadata.version,
     schemaVersion,

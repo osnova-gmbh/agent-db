@@ -16,7 +16,12 @@ import type {
   ApiTransactionalQueuePort,
   RequestIdentity,
 } from '@agentdb/application';
-import { parseMessageIntent, rfc8785, type MessageIntent } from '@agentdb/application';
+import {
+  parseMessageIntent,
+  rfc8785,
+  type MessageIntent,
+  type MessageRequestContext,
+} from '@agentdb/application';
 import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
@@ -79,6 +84,11 @@ export function createApiMessaging(
       throw new CommandError('validation_failed', 'projected result too large');
     return task;
   };
+  const noteTrace = (row: Binding, context?: MessageRequestContext): Binding => {
+    if (context && typeof row['traceparent'] === 'string')
+      context.messageTraceparent = row['traceparent'];
+    return row;
+  };
   const read = <T>(identity: RequestIdentity, work: (db: SqlClient) => Promise<T>) => {
     requireTenant(identity);
     return transact(identity, (tx) => work(tx.client));
@@ -86,7 +96,7 @@ export function createApiMessaging(
   const api = boundAdmissions(
     {
       capability: 'api-messaging',
-      async accept(identity, raw) {
+      async accept(identity, raw, messageContext) {
         requireTenant(identity);
         const intent = parseMessageIntent(raw);
         const encoded = rfc8785(intent);
@@ -103,7 +113,10 @@ export function createApiMessaging(
             ? project(db, await taskBinding(db, intent.recipientId, row.task_id), identity)
             : undefined;
         });
-        if (replay) return replay;
+        if (replay) {
+          if (messageContext) messageContext.replay = true;
+          return replay;
+        }
         const recipient = registry.get(intent.recipientId);
         if (!recipient || !recipient.operations.includes(intent.operation))
           throw new CommandError('route_not_found', 'message operation');
@@ -157,6 +170,7 @@ export function createApiMessaging(
           if (existing) {
             if (!existing.intent_sha256.equals(hash))
               throw new CommandError('idempotency_conflict', 'message changed');
+            if (messageContext) messageContext.replay = true;
             return project(
               db,
               await taskBinding(db, intent.recipientId, existing.task_id),
@@ -215,7 +229,7 @@ export function createApiMessaging(
               : randomUUID());
           const row = await queryOne<Binding>(
             db,
-            'SELECT * FROM core.bind_message($1::uuid,$2::uuid,$3,$4,$5,$6::uuid,$7,$8::uuid,$9::uuid,$10::uuid,$11::timestamptz,$12::integer,$13::uuid)',
+            'SELECT * FROM core.bind_message($1::uuid,$2::uuid,$3,$4,$5,$6::uuid,$7,$8::uuid,$9::uuid,$10::uuid,$11::timestamptz,$12::integer,$13::uuid,$14::text)',
             [
               identity.tenantId,
               identity.principalId,
@@ -230,9 +244,11 @@ export function createApiMessaging(
               intent.expiresAt,
               limits.retentionSeconds,
               delegated.principal,
+              messageContext?.traceparent ?? null,
             ],
           );
           if (!row) throw new CommandError('internal_error');
+          if (messageContext) messageContext.replay = false;
           await queryOne(db, 'SELECT core.record_message_admission($1,$2)', [
             intent.recipientId,
             intent.messageId,
@@ -240,10 +256,14 @@ export function createApiMessaging(
           return project(db, row, identity);
         });
       },
-      get: (identity, recipientId, taskId) =>
+      get: (identity, recipientId, taskId, context) =>
         read(identity, async (db) => {
           await authorize(db, recipientId, 'read');
-          return project(db, await taskBinding(db, recipientId, taskId), identity);
+          return project(
+            db,
+            noteTrace(await taskBinding(db, recipientId, taskId), context),
+            identity,
+          );
         }),
       list: (identity, recipientId, limit, after) =>
         read(identity, async (db) => {
@@ -268,7 +288,7 @@ export function createApiMessaging(
             ...(rows.rows.length > limit ? { nextCursor: tasks[tasks.length - 1]!.taskId } : {}),
           };
         }),
-      async cancel(identity, recipientId, taskId, messageId) {
+      async cancel(identity, recipientId, taskId, messageId, context) {
         const current = await read(identity, async (db) => {
           await authorize(db, recipientId, 'cancel');
           await authorize(db, recipientId, 'read');
@@ -282,7 +302,10 @@ export function createApiMessaging(
             nativeVersion: Number(native['version']),
           };
         });
-        if (['completed', 'failed', 'cancelled'].includes(current.task.state)) return current.task;
+        if (['completed', 'failed', 'cancelled'].includes(current.task.state)) {
+          noteTrace(current.row, context);
+          return current.task;
+        }
         const effectIdentity = { ...identity, principalId: current.row.admission_principal_id };
         await cancelQueueRun(
           pool,
@@ -321,7 +344,11 @@ export function createApiMessaging(
         );
         return read(identity, async (db) => {
           await authorize(db, recipientId, 'read');
-          return project(db, await taskBinding(db, recipientId, taskId), identity);
+          return project(
+            db,
+            noteTrace(await taskBinding(db, recipientId, taskId), context),
+            identity,
+          );
         });
       },
     },
@@ -331,8 +358,8 @@ export function createApiMessaging(
   // scheduled purge. Each committed native admission therefore also runs the same
   // tenant-wide, purge-only retention path (best effort, after commit).
   const accept = api.accept.bind(api);
-  api.accept = async (identity, raw) => {
-    const result = await accept(identity, raw);
+  api.accept = async (identity, raw, messageContext) => {
+    const result = await accept(identity, raw, messageContext);
     await transact(identity, (tx) =>
       queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)'),
     ).catch(() => undefined);
