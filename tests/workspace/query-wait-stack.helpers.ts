@@ -760,8 +760,15 @@ export async function startQueryWaitStack(options: {
         sender.on('error', () => undefined);
         try {
           await maintenance.startFailedWorkProjection(async () => {
-            await createCoordinatorCommandPort(coordinatorPool).execute({
+            // Same handler as the production coordinator (services/coordinator/src/main.ts).
+            const commands = createCoordinatorCommandPort(coordinatorPool);
+            await commands.execute({
               name: 'coordinator.queue.project_failed',
+              input: { limit: 20 },
+              fence: 'queue',
+            });
+            await commands.execute({
+              name: 'coordinator.actions.release_dead',
               input: { limit: 20 },
               fence: 'queue',
             });

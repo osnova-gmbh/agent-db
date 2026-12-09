@@ -23,6 +23,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/context-event-producers.postgres.test.ts',
   'tests/workspace/coordinator-safety.postgres.test.ts',
   'tests/workspace/coordinator-timer-worker.postgres.test.ts',
+  'tests/workspace/dead-action-attempt-release.postgres.test.ts',
   'tests/workspace/durable-processing.postgres.test.ts',
   'tests/workspace/event-multi-attribution.artifact.postgres.test.ts',
   'tests/workspace/event-multi-attribution.boundary.postgres.test.ts',

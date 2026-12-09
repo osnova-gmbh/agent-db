@@ -34,11 +34,13 @@ function fixture(kind: 'dispatch' | 'reconcile') {
   const provider = deferred<void>();
   const heartbeat = vi.fn(async () => undefined);
   const settle = vi.fn(async () => undefined);
+  const releaseIfDead = vi.fn(async () => undefined);
   const queue: CoordinatorActionQueuePort = {
     capability: 'coordinator-action-queue',
     claim: vi.fn().mockResolvedValueOnce(claim).mockResolvedValue(undefined),
     heartbeat,
     settle,
+    releaseIfDead,
   };
   const providers = createProviderRegistry({
     test: {
@@ -56,7 +58,7 @@ function fixture(kind: 'dispatch' | 'reconcile') {
     kind === 'dispatch'
       ? dispatchPendingActions(queue, providers)
       : reconcilePendingActions(queue, providers);
-  return { claim, provider, heartbeat, settle, run };
+  return { claim, provider, heartbeat, settle, releaseIfDead, run };
 }
 
 describe.each(['dispatch', 'reconcile'] as const)('action %s heartbeat', (kind) => {
@@ -81,6 +83,7 @@ describe.each(['dispatch', 'reconcile'] as const)('action %s heartbeat', (kind) 
       kind,
       kind === 'dispatch' ? 'succeeded' : 'applied',
     );
+    expect(f.releaseIfDead).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(f.heartbeat).toHaveBeenCalledTimes(3);
@@ -98,6 +101,8 @@ describe.each(['dispatch', 'reconcile'] as const)('action %s heartbeat', (kind) 
     f.provider.resolve();
     await failed;
     expect(f.settle).not.toHaveBeenCalled();
+    // The lost delivery is handed back so a dead job's attempt and lock are closed.
+    expect(f.releaseIfDead).toHaveBeenCalledExactlyOnceWith(f.claim);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -152,6 +157,7 @@ describe.each(['dispatch', 'reconcile'] as const)('action %s heartbeat', (kind) 
     await vi.advanceTimersByTimeAsync(25_000);
     f.provider.resolve();
     await failed;
+    expect(f.releaseIfDead).toHaveBeenCalledExactlyOnceWith(f.claim);
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(f.heartbeat).toHaveBeenCalledTimes(1);

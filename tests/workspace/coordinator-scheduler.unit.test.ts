@@ -65,6 +65,7 @@ describe('bounded coordinator scheduler', () => {
         heartbeat: async () => undefined,
         claim: async () => undefined,
         settle: async () => undefined,
+        releaseIfDead: async () => undefined,
       },
     } as unknown as Parameters<typeof createCoordinator>[0]);
     await expect(coordinator.start()).rejects.toThrow(
@@ -173,6 +174,7 @@ describe('bounded coordinator scheduler', () => {
         settle: async (row, _kind, lifecycle) => {
           recorded.push({ ...row, lifecycle });
         },
+        releaseIfDead: async () => undefined,
       },
       queue: {
         capability: 'coordinator-queue',
@@ -201,6 +203,7 @@ describe('bounded coordinator scheduler', () => {
           return [{ handle: 'orphan-1', retentionClaimId: 'claim-1', auditId: 'audit-1' }];
         }
         if (command.name === 'coordinator.queue.project_failed') return [];
+        if (command.name === 'coordinator.actions.release_dead') return [];
         throw new Error(`unexpected ${command.name}`);
       }),
     };
@@ -232,6 +235,7 @@ describe('bounded coordinator scheduler', () => {
         heartbeat: async () => undefined,
         claim: async () => undefined,
         settle: async () => undefined,
+        releaseIfDead: async () => undefined,
       },
       timerQueue: {
         capability: 'coordinator-timer-queue',
@@ -270,6 +274,9 @@ describe('bounded coordinator scheduler', () => {
     );
     expect(commands.execute).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'coordinator.queue.project_failed' }),
+    );
+    expect(commands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'coordinator.actions.release_dead' }),
     );
     expect(maintenance.stop).toHaveBeenCalledOnce();
     expect(deleted).toHaveBeenCalledOnce();

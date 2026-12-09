@@ -184,6 +184,11 @@ export interface CoordinatorActionQueuePort {
     kind: 'dispatch' | 'reconcile',
     result: string,
   ): Promise<void>;
+  /**
+   * After a delivery failed in the coordinator, close its attempt if the queue
+   * job is dead, so its provider-resource lock is released. A live job is left alone.
+   */
+  releaseIfDead(claim: CoordinatorActionClaim): Promise<void>;
 }
 export interface CoordinatorTimerQueuePort {
   readonly capability: 'coordinator-timer-queue';
