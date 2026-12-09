@@ -287,6 +287,7 @@ describe('production queue install and catalog audit', () => {
         '000228__message_destination_pin',
         '000229__message_trace_context',
         '000230__module_platform_contract',
+        '000240__message_spend_budgets',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

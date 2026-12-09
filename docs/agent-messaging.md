@@ -218,3 +218,93 @@ key as a JWK in the form used for token keys (`kty` `AKP`, `alg` `ML-DSA-65`, `p
 `createPublicKey(pem).export({ format: 'jwk' })` from `node:crypto` produces it. A
 recipient that cannot verify ML-DSA-65 receipts is refused; there is no classical
 fallback.
+
+## Cost control
+
+Migration `000240__message_spend_budgets` adds budgets for native message admissions.
+It builds on migration 190: the run's admission cap in `core.run_model_spend`, the
+reviewed price versions and the `numeric(24,12)` decimal rules. AgentDB records and
+limits spend; it does not invoice or bill. Usage is metered per tenant and charged to
+the caller's tenant.
+
+### Setting budgets
+
+A budget belongs to a caller (tenant and principal) or to a whole tenant (principal
+`NULL`), covers a UTC `day` or `month`, and holds a decimal amount in the currency of
+the installation's `model.spend.v1` policy. A tenant administrator sets it in a tenant
+request:
+
+```sql
+SELECT core.put_message_spend_budget(
+  '22222222-2222-4222-8222-222222222222', -- principal, or NULL for the whole tenant
+  'month', 'EUR', '250.00',
+  '40.00', 3600                            -- optional spike amount and window (seconds)
+);
+```
+
+Calling it again for the same principal and period replaces the amount and raises the
+revision. Every change writes a `message.budget_changed` audit event. A caller with no
+applicable budget can spend nothing: its admissions are refused with
+`budget_exhausted`.
+
+### Reserve and settle
+
+Inside the admission transaction, after the native run is admitted and before the
+message is bound, `core.reserve_message_spend(run)` locks every applicable budget (the
+caller's and the tenant's) and adds the run's admission cap to the period's use. If any
+budget cannot cover it, the admission fails with `budget_exhausted` and rolls back: no
+binding, no job, no run, no model call. Racing admissions serialize on the budget rows,
+so only one can take the last of a budget. A replayed identity reserves nothing; a
+continuation reserves its own run's cap.
+
+When the run reaches `succeeded`, `failed` or `cancelled`, its reservation becomes the
+run's settled spend plus any spend still unresolved, and the rest is released.
+Uncertain calls therefore stay held until migration 190's reconciliation resolves them;
+each resolution settles again. Settling is a recomputation, so settling twice changes
+nothing.
+
+### Suspension
+
+A budget may set `spike_amount` and `spike_window_seconds`. When a caller's reserved and
+settled spend inside the window plus the new run's cap would pass the spike amount, the
+admission is refused with `caller_suspended`. The suspension is recorded in its own
+transaction after the refused admission rolls back, so it survives the refusal, and it
+writes a `message.caller_suspended` audit event. Every later admission from that caller
+is refused the same way until a platform administrator lifts it with a reason, in a
+platform request:
+
+```sql
+SELECT core.lift_message_spend_suspension(tenant_id, principal_id, 'spike reviewed');
+```
+
+Lifting writes a `message.suspension_lifted` audit event.
+
+### Error codes
+
+| Code               | HTTP | Body               | Header                                                            |
+| ------------------ | ---- | ------------------ | ----------------------------------------------------------------- |
+| `budget_exhausted` | 429  | `retryable: true`  | `retry-after`: seconds until the exhausted budget's period resets |
+| `caller_suspended` | 403  | `retryable: false` | none                                                              |
+
+Both codes join `ERROR_CODES`. Only the OpenAPI document changes, so migration 240
+publishes its new digest; the SDK and the Python client are unchanged.
+
+### Logs and metrics
+
+The message host writes one JSON line (`msg` `message_spend`) per reservation, refusal
+and recorded suspension. Each line carries tenant, principal, recipient, message ID,
+task ID, context ID, amount and currency, and never input, results or prompts.
+Settlements and lifts happen in the database and appear as audit events and in the
+series below. The metrics endpoint adds:
+
+- `agentdb_message_spend_reserved_total{currency}` and `agentdb_message_spend_settled_total{currency}`;
+- `agentdb_message_budget_refusals_total{reason}` (`budget_exhausted`, `caller_suspended`);
+- `agentdb_message_suspensions_total` and `agentdb_message_suspended_callers`;
+- `agentdb_message_budget_used_ratio{tenant_id,principal_id,period}` for at most 1,000
+  budgets.
+
+These come from the same periodic read-only query as the other host metrics, once per
+delivery principal's tenant.
+
+Only native recipients reach a model through messaging. Before an external recipient
+whose operation reaches a model is enabled, give its callers a budget.

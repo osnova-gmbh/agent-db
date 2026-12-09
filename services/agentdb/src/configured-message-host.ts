@@ -19,6 +19,7 @@ import { buildApiRuntime } from './wiring/api-runtime.js';
 import type { InstalledMessageHost } from './message-host.js';
 import { parseTracingSettings, startHostTracing, type TracingSettings } from './message-tracing.js';
 import {
+  spendLogRecord,
   attemptLogRecord,
   MessageHostMetrics,
   writeHostLog,
@@ -117,6 +118,12 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
           queue,
           adapters.nativeRecipients ?? [],
           retention.native,
+          {
+            spendObserver: (event) => {
+              metrics.recordSpendEvent(event);
+              writeHostLog(spendLogRecord(event));
+            },
+          },
         );
         external = createExternalMessageBackend(
           pool,
@@ -162,6 +169,7 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       metrics,
       ...(settings.metricsPort !== undefined ? { metricsPort: settings.metricsPort } : {}),
       obligations: (identity) => external!.obligations(identity),
+      spend: (identity) => external!.spend(identity),
       close: async () => {
         try {
           await api!.stop();

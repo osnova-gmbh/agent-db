@@ -332,6 +332,7 @@ describe('core migration runner', () => {
         '000228__message_destination_pin',
         '000229__message_trace_context',
         '000230__module_platform_contract',
+        '000240__message_spend_budgets',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
@@ -358,7 +359,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a',
+        'openapi=68d1159f94f7f0c8cf38362177b37072a7cf856ba95bfbfcbd01b8fad1f74daa',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000217__operator_bootstrap',

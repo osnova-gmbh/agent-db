@@ -25,6 +25,13 @@ import {
 import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
+import {
+  notifySpend,
+  recordMessageSpendSuspension,
+  reserveMessageSpend,
+  SpendRefusal,
+  type SpendObserver,
+} from './spend.js';
 import { cancelQueueRun } from '../queue-delivery/cancel.js';
 
 export interface NativeMessageAdmission {
@@ -52,6 +59,7 @@ export function createApiMessaging(
   queue: ApiTransactionalQueuePort,
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
+  options: { spendObserver?: SpendObserver } = {},
 ): ApiMessagingPort {
   // Enumerate the contract, not the supplied properties: omitted bounds must fail closed.
   const required: Record<keyof MessagingLimits, number> = {
@@ -221,6 +229,19 @@ export function createApiMessaging(
           )) as Record<string, unknown>;
           const runId = String(native['runId'] ?? '');
           if (!runId) throw new CommandError('invalid_transition', 'native run missing');
+          // Cost before work: reserve the run's worst case against every budget of the caller.
+          const reservation = await reserveMessageSpend(db, runId);
+          notifySpend(options.spendObserver, {
+            event: 'reserved',
+            tenantId: identity.tenantId!,
+            principalId: identity.principalId,
+            recipientId: intent.recipientId,
+            messageId: intent.messageId,
+            ...(intent.contextId ? { contextId: intent.contextId } : {}),
+            runId,
+            amount: reservation.amount,
+            currency: reservation.currency,
+          });
           const root = intent.taskId ?? runId;
           const context =
             intent.contextId ??
@@ -359,7 +380,35 @@ export function createApiMessaging(
   // tenant-wide, purge-only retention path (best effort, after commit).
   const accept = api.accept.bind(api);
   api.accept = async (identity, raw, messageContext) => {
-    const result = await accept(identity, raw, messageContext);
+    let result: Awaited<ReturnType<typeof accept>>;
+    try {
+      result = await accept(identity, raw, messageContext);
+    } catch (error) {
+      if (error instanceof SpendRefusal) {
+        const intent = raw as MessageIntent;
+        notifySpend(options.spendObserver, {
+          event: error.code as 'budget_exhausted' | 'caller_suspended',
+          tenantId: identity.tenantId ?? '',
+          principalId: identity.principalId,
+          recipientId: String(intent.recipientId ?? ''),
+          messageId: String(intent.messageId ?? ''),
+          ...(intent.contextId ? { contextId: intent.contextId } : {}),
+        });
+        if (error.suspendBudgetId) {
+          await transact(identity, (tx) =>
+            recordMessageSpendSuspension(tx.client, error.suspendBudgetId!),
+          );
+          notifySpend(options.spendObserver, {
+            event: 'suspension_recorded',
+            tenantId: identity.tenantId ?? '',
+            principalId: identity.principalId,
+            recipientId: String(intent.recipientId ?? ''),
+            messageId: String(intent.messageId ?? ''),
+          });
+        }
+      }
+      throw error;
+    }
     await transact(identity, (tx) =>
       queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)'),
     ).catch(() => undefined);

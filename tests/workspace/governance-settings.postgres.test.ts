@@ -1392,7 +1392,7 @@ describe('database-owned settings and deterministic policy governance', () => {
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(230);
+    ).toBe(240);
     expect(await read()).toEqual(before);
     expect(
       (

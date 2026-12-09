@@ -216,6 +216,7 @@ export const RELEASE_MANIFEST = {
       '000228__message_destination_pin',
       '000229__message_trace_context',
       '000230__module_platform_contract',
+      '000240__message_spend_budgets',
     ],
   },
   components: {
@@ -223,7 +224,7 @@ export const RELEASE_MANIFEST = {
     schema: '000217__operator_bootstrap',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a',
+    openapi: '68d1159f94f7f0c8cf38362177b37072a7cf856ba95bfbfcbd01b8fad1f74daa',
     sdk: '1/0.1.12',
   },
   api: {

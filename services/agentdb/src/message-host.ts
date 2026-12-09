@@ -2,7 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import type { RequestIdentity } from '@agentdb/application';
-import type { MessageObligationSnapshot } from '@agentdb/database';
+import type { MessageObligationSnapshot, MessageSpendSnapshot } from '@agentdb/database';
 import { startMessageDeliveryHost, type MessageDeliveryRegistration } from '@agentdb/coordinator';
 import {
   hostErrorClass,
@@ -21,6 +21,8 @@ export interface InstalledMessageHost {
   metricsPort?: number;
   /** Read-only obligation counts for one delivery principal, under its row-level security. */
   obligations?(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
+  /** Read-only budget use and spend totals of one delivery principal's tenant. */
+  spend?(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
   close(): Promise<void>;
 }
 
@@ -41,6 +43,20 @@ function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): 
       }
     }
     metrics.recordObligations(snapshots);
+    if (!installed.spend) return;
+    const spend: MessageSpendSnapshot[] = [];
+    const tenants = new Set<string>();
+    for (const registration of installed.registrations) {
+      const tenant = registration.identity.tenantId;
+      if (signal.aborted || !tenant || tenants.has(tenant)) continue;
+      tenants.add(tenant);
+      try {
+        spend.push(await installed.spend(registration.identity));
+      } catch (error) {
+        metrics.recordHostError(hostErrorClass(error));
+      }
+    }
+    metrics.recordSpend(spend);
   };
   return (async () => {
     while (!signal.aborted) {

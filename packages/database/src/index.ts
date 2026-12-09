@@ -99,7 +99,13 @@ export {
   type DeliveryFailureCode,
   type DeliveryObserver,
 } from './messaging/delivery-observer.js';
-export { readMessageObligations, type MessageObligationSnapshot } from './messaging/metrics.js';
+export {
+  readMessageObligations,
+  readMessageSpend,
+  type MessageObligationSnapshot,
+  type MessageSpendSnapshot,
+} from './messaging/metrics.js';
+export { SpendRefusal, type SpendEvent, type SpendObserver } from './messaging/spend.js';
 
 export {
   createExternalMessageBackend,

@@ -61,6 +61,17 @@ describe('client release coordination', () => {
       join(repoRoot, `migrations/core/${queryRelease}.sql`),
       'utf8',
     );
-    expect(queryMigration).toContain(`version='${manifest.components.openapi}'`);
+    // Migration 227 keeps the digest it published; migration 240 publishes the current one
+    // after budget_exhausted and caller_suspended joined the error codes.
+    expect(queryMigration).toContain(
+      "version='1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a'",
+    );
+    const budgetRelease = '000240__message_spend_budgets';
+    expect(order.indexOf(budgetRelease)).toBeGreaterThan(order.indexOf(queryRelease));
+    const budgetMigration = readFileSync(
+      join(repoRoot, `migrations/core/${budgetRelease}.sql`),
+      'utf8',
+    );
+    expect(budgetMigration).toContain(`version='${manifest.components.openapi}'`);
   });
 });
