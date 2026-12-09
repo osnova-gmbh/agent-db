@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(64);
   expect(reused.size).toBe(65);
-  expect(files).toHaveLength(120);
-  expect(cold).toHaveLength(55);
+  expect(files).toHaveLength(121);
+  expect(cold).toHaveLength(56);
   expect(cold).toContain('tests/workspace/connection-recovery.postgres.test.ts');
   expect(cold).toContain('tests/workspace/module-platform-contract.postgres.test.ts');
   expect(cold).toContain('tests/workspace/named-database-install.postgres.test.ts');
