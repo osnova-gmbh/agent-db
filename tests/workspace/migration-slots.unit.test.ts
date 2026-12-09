@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assertMigrationsReserved,
+  coreMigrationSlots,
+  nextFreeBlock,
+  readSlotRegistry,
+  validateSlotRegistry,
+} from '../../scripts/migration-slots.mjs';
+
+const registry = () => ({
+  formatVersion: 1,
+  blockSize: 10,
+  closedThrough: 228,
+  blocks: [
+    { first: 230, last: 239, work: 'first-work', owner: 'team-a', reservedAt: '2026-12-08' },
+    { first: 240, last: 249, work: 'second-work', owner: 'team-b', reservedAt: '2026-12-09' },
+  ],
+});
+
+describe('core migration slot registry', () => {
+  it('covers every committed core migration above the closed release range', () => {
+    const committed = readSlotRegistry();
+    expect(() => assertMigrationsReserved(committed, coreMigrationSlots())).not.toThrow();
+    const { blocks } = validateSlotRegistry(committed);
+    expect(blocks.map((block) => [block.first, block.last, block.work])).toEqual([
+      [229, 229, 'message-trace-context'],
+      [230, 239, 'module-platform-contract'],
+      [240, 249, 'message-spend-budgets'],
+    ]);
+  });
+
+  it('rejects overlapping blocks', () => {
+    const overlapping = registry();
+    overlapping.blocks.push({
+      first: 245,
+      last: 254,
+      work: 'third-work',
+      owner: 'team-c',
+      reservedAt: '2026-12-10',
+    });
+    expect(() => validateSlotRegistry(overlapping)).toThrow(/overlap/);
+  });
+
+  it('rejects a migration above the closed range that lies outside every block', () => {
+    expect(() => assertMigrationsReserved(registry(), [1, 228, 230, 249])).not.toThrow();
+    expect(() => assertMigrationsReserved(registry(), [229])).toThrow(/outside every reserved/);
+    expect(() => assertMigrationsReserved(registry(), [250])).toThrow(/outside every reserved/);
+  });
+
+  it('requires ten-slot blocks above the closed range unless an exception is recorded', () => {
+    const short = registry();
+    short.blocks[0] = { ...short.blocks[0]!, last: 234 };
+    expect(() => validateSlotRegistry(short)).toThrow(/exactly 10/);
+    const inClosed = registry();
+    inClosed.blocks.push({
+      first: 220,
+      last: 229,
+      work: 'late-work',
+      owner: 'team-c',
+      reservedAt: '2026-12-10',
+    });
+    expect(() => validateSlotRegistry(inClosed)).toThrow(/closed release range/);
+    expect(() => validateSlotRegistry({ ...registry(), extra: true })).toThrow(/unexpected/);
+  });
+
+  it('reserves the next aligned free block', () => {
+    expect(nextFreeBlock(registry())).toEqual({ first: 250, last: 259 });
+    expect(nextFreeBlock({ ...registry(), blocks: [] })).toEqual({ first: 230, last: 239 });
+    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 250, last: 259 });
+  });
+});

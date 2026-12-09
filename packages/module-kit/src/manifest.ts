@@ -87,21 +87,35 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
     ],
   );
   if (
-    m['formatVersion'] !== 1 ||
+    (m['formatVersion'] !== 1 && m['formatVersion'] !== 2) ||
     m['retention'] !== 'preserve' ||
     canonicalJson(value).length > 262144
   )
     throw new ModuleContractError('manifest version or size');
   key(m['moduleKey']);
   version(m['version']);
-  const platform = object(m['platform'], ['minSchema', 'maxSchema'], ['minSchema', 'maxSchema']);
-  if (
-    ![platform['minSchema'], platform['maxSchema']].every(
-      (n) => Number.isInteger(n) && Number(n) >= 168 && Number(n) <= 999999,
-    ) ||
-    Number(platform['minSchema']) > Number(platform['maxSchema'])
-  )
-    throw new ModuleContractError('platform range');
+  if (m['formatVersion'] === 1) {
+    const platform = object(m['platform'], ['minSchema', 'maxSchema'], ['minSchema', 'maxSchema']);
+    if (
+      ![platform['minSchema'], platform['maxSchema']].every(
+        (n) => Number.isInteger(n) && Number(n) >= 168 && Number(n) <= 999999,
+      ) ||
+      Number(platform['minSchema']) > Number(platform['maxSchema'])
+    )
+      throw new ModuleContractError('platform range');
+  } else {
+    const platform = object(m['platform'], ['contract'], ['contract']);
+    const contract = object(platform['contract'], ['major', 'minor'], ['major', 'minor']);
+    if (
+      !Number.isInteger(contract['major']) ||
+      Number(contract['major']) < 1 ||
+      Number(contract['major']) > 999 ||
+      !Number.isInteger(contract['minor']) ||
+      Number(contract['minor']) < 0 ||
+      Number(contract['minor']) > 999
+    )
+      throw new ModuleContractError('platform contract version');
+  }
   for (const base of boundedArray(m['upgradeFrom'], 32)) version(base);
   const paths: string[] = [];
   const migrationIds: string[] = [];

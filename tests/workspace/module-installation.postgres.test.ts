@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,11 @@ import {
   planModule,
 } from '../../packages/deployment/src/index.ts';
 import { publishBundle } from '../../packages/deployment/src/modules/registry.ts';
-import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import {
+  manifestDigest,
+  parseModuleManifest,
+  type ModuleManifest,
+} from '../../packages/module-kit/src/index.ts';
 import { parseClaimResource } from '../../packages/contracts/src/index.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { processingFixture } from './durable-processing.helpers.ts';
@@ -174,7 +178,7 @@ async function bundle(
     formatVersion: 1,
     moduleKey: key,
     version,
-    platform: { minSchema: 177, maxSchema: 228 },
+    platform: { minSchema: 177, maxSchema: 230 },
     upgradeFrom: version === '1.0.0' ? [] : ['1.0.0', '1.1.1'],
     retention: 'preserve',
     migrations,
@@ -269,6 +273,40 @@ async function bundle(
   return { path, manifest, digest, approved: [{ moduleKey: key, artifactSha256: digest }] };
 }
 
+/** The same bundle in manifest format 2, optionally with one more module migration. */
+async function formatTwo(
+  candidate: Awaited<ReturnType<typeof bundle>>,
+  contract: { major: number; minor: number },
+  extraSql?: string,
+) {
+  const path = await mkdtemp(join(tmpdir(), 'agentdb-module-v2-test-'));
+  scratch.add(path);
+  await cp(join(candidate.path, 'migrations'), join(path, 'migrations'), { recursive: true });
+  const migrations = [...candidate.manifest.migrations];
+  if (extraSql) {
+    await writeFile(join(path, 'migrations/000099__extra.sql'), extraSql);
+    migrations.push({
+      id: '000099__extra',
+      path: 'migrations/000099__extra.sql',
+      sha256: createHash('sha256').update(extraSql).digest('hex'),
+    });
+  }
+  const manifest: ModuleManifest = parseModuleManifest({
+    ...candidate.manifest,
+    formatVersion: 2,
+    platform: { contract },
+    migrations,
+  });
+  await writeFile(join(path, 'manifest.json'), JSON.stringify(manifest));
+  const digest = manifestDigest(manifest);
+  return {
+    path,
+    manifest,
+    digest,
+    approved: [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+  };
+}
+
 function request(
   candidate: Awaited<ReturnType<typeof bundle>>,
   tenantId = tenant,
@@ -322,6 +360,41 @@ describe('approved module installation transactions', () => {
       for (const path of scratch) await rm(path, { recursive: true, force: true });
     }
   }, 120000);
+
+  it('installs a format-2 module only against a compatible published platform contract', async () => {
+    // The worker variant names only core objects listed in contract 1.0.
+    const source = await bundle('1.0.0', undefined, true, 'f', 1, createFunction, false, true);
+    for (const contract of [
+      { major: 2, minor: 0 },
+      { major: 1, minor: 1 },
+    ]) {
+      const refused = await formatTwo(source, contract);
+      await expect(planModule(config, request(refused), refused.approved)).rejects.toMatchObject({
+        detail: 'platform compatibility',
+      });
+    }
+    const unlisted = await formatTwo(
+      source,
+      { major: 1, minor: 0 },
+      [
+        'CREATE FUNCTION {{tenantSchema}}.unlisted_probe() RETURNS bigint LANGUAGE sql SECURITY DEFINER',
+        'SET search_path=pg_catalog AS $$ SELECT count(*) FROM core.message_outbound $$;',
+        'ALTER FUNCTION {{tenantSchema}}.unlisted_probe() OWNER TO agentdb_owner;',
+        'REVOKE ALL ON FUNCTION {{tenantSchema}}.unlisted_probe() FROM PUBLIC;',
+      ].join(String.fromCharCode(10)),
+    );
+    await expect(planModule(config, request(unlisted), unlisted.approved)).rejects.toMatchObject({
+      detail: 'platform contract object',
+    });
+    const compatible = await formatTwo(source, { major: 1, minor: 0 });
+    expect((await planModule(config, request(compatible), compatible.approved)).status).toBe(
+      'ready',
+    );
+    const installed = await applyModule(config, request(compatible), compatible.approved);
+    expect(installed).toMatchObject({ moduleVersion: '1.0.0', reused: false });
+    const head = await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations');
+    expect(Number(head.rows[0].head)).toBeGreaterThan(228);
+  });
 
   it('recovers the same application without adding an ambiguous membership', async () => {
     const before = await stack.ownerQuery(

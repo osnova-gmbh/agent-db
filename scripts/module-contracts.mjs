@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import {
   loadModuleBundle,
   generateModuleContractBundle,
-  MODULE_CONTRACT_SCHEMAS,
+  moduleContractSchemas,
 } from '../packages/module-kit/dist/index.js';
 const [bundlePath, digest, outputDirectory] = process.argv.slice(2);
 if (!bundlePath || !digest || !outputDirectory || process.argv.length !== 5)
@@ -26,7 +26,7 @@ for (const [name, value] of Object.entries({
   await writeFile(join(output, `${name}.json`), JSON.stringify(value, null, 2) + '\n');
 await writeFile(join(output, 'client.ts'), contracts.typescript);
 await writeFile(join(output, 'client.py'), contracts.python);
-for (const [name, schema] of Object.entries(MODULE_CONTRACT_SCHEMAS))
+for (const [name, schema] of Object.entries(moduleContractSchemas(bundle.manifest.formatVersion)))
   await writeFile(join(output, `${name}.schema.json`), JSON.stringify(schema, null, 2) + '\n');
 process.stdout.write(
   JSON.stringify({

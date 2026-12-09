@@ -16,6 +16,8 @@ const invoiceArtifacts: Readonly<Record<string, string>> = {
   '1.6.3': 'cdaff53f86025b74b025c9b1cbecbdcdade5b9aedbde3eb9d3b47ea7f2e5de23',
   '1.6.4': '10683db8c4b009d5b0b2a37ae8239a7b428aacc67f5a0f50bac36e93f37d7ca8',
   '1.0.0': '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648',
+  // Test-only format-2 rehearsal of 1.0.0 (tests/workspace/fixtures/invoice-package-format2).
+  '1.0.1': 'b060c733b9a0407abe4db00be1419af2a0f61339f047f7b13c70a8a55496e863',
   '1.1.0': '83c91c381ddce172851c08d55bd125c2fd559c2141c42789289d2c1c37dbbe6b',
   '1.1.1': '9bde6c54dfdaf50e5ffc305971bea5cd6325ed2dfe0810df3b4946b2c3d25e4a',
   '1.1.2': 'd2631c1e7b7839dde70baf3abd7ec98f920103df271f3d28ed717b408efac65f',

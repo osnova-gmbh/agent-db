@@ -146,9 +146,16 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(232);
+    expect(sources).toHaveLength(236);
     expect(sources).toContain('database-unique-conflicts.unit.test.ts');
     expect(sources).toContain('jwt-mldsa.unit.test.ts');
+    for (const migrationContract of [
+      'migration-slots.unit.test.ts',
+      'module-platform-contract.unit.test.ts',
+      'module-platform-contract.postgres.test.ts',
+      'invoice-format2-bundle.postgres.test.ts',
+    ])
+      expect(sources).toContain(migrationContract);
     for (const messaging of [
       'client-release.contract.test.ts',
       'message-host.unit.test.ts',

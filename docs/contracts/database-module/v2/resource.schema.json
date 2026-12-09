@@ -1,0 +1,889 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentdb:database-module:v2:resource",
+  "description": "Format2. platform.contract names the module platform contract version; installation requires the same published major, a published minor at least the declared one, and SQL that names only listed core objects. Runtime additionally checks references, ordering, assertion applicability, contradictory bounds, and maximum schema depth12.",
+  "$ref": "#/$defs/resource",
+  "$defs": {
+    "assertion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "oneOf": [
+            {
+              "enum": ["object", "array", "string", "integer", "number", "boolean", "null"]
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "uniqueItems": true,
+              "items": {
+                "enum": ["object", "array", "string", "integer", "number", "boolean", "null"]
+              },
+              "contains": {
+                "const": "null"
+              }
+            }
+          ]
+        },
+        "properties": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,95}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/assertion"
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 96
+          },
+          "maxItems": 128
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "items": {
+          "$ref": "#/$defs/assertion"
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": ["string", "number", "boolean", "null"]
+          },
+          "maxItems": 128
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "minItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "export": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "kind": {
+          "enum": ["query", "command", "validator", "evaluator", "evidence"]
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "maxLength": 32
+        },
+        "contractId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "inputSchema": {
+          "$ref": "#/$defs/assertion"
+        },
+        "outputSchema": {
+          "$ref": "#/$defs/assertion"
+        },
+        "functionName": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,62}$"
+        },
+        "callerKinds": {
+          "type": "array",
+          "items": {
+            "enum": ["tenant_client", "fenced_worker"]
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "capability": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "policyScope": {
+          "enum": ["tenant_module", "installation"]
+        },
+        "requiredPolicies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+            "minLength": 2,
+            "maxLength": 96
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+            "minLength": 2,
+            "maxLength": 96
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "internal": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "version",
+        "contractId",
+        "inputSchema",
+        "outputSchema",
+        "functionName",
+        "callerKinds",
+        "capability",
+        "policyScope",
+        "requiredPolicies"
+      ],
+      "additionalProperties": false
+    },
+    "resource": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "objectType": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        },
+        "objectTypeVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "list": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "get": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "create": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "actions": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+            "minLength": 2,
+            "maxLength": 96
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+            "minLength": 2,
+            "maxLength": 96
+          }
+        },
+        "fields": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,95}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/assertion"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,95}$"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,95}$"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "maxPageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "key",
+        "objectType",
+        "objectTypeVersion",
+        "list",
+        "get",
+        "actions",
+        "fields",
+        "filters",
+        "sorts",
+        "maxPageSize"
+      ],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "maxLength": 32
+        },
+        "validator": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "materialQuery": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      },
+      "required": ["key", "version", "validator", "materialQuery", "maxBytes", "maxItems"],
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 240,
+          "pattern": "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
+    },
+    "semanticReference": {
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "const": 1
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 240,
+          "pattern": "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["formatVersion", "path", "sha256"],
+      "additionalProperties": false
+    },
+    "semanticContract": {
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "const": 1
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "modelKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "modelVersion": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+              "maxLength": 32
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": ["modelKey", "modelVersion", "sha256"],
+          "additionalProperties": false
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "kind": {
+                "enum": [
+                  "enum",
+                  "nullability",
+                  "required",
+                  "bound",
+                  "arithmetic",
+                  "date",
+                  "pattern",
+                  "cross_field"
+                ]
+              },
+              "sourcePointer": {
+                "type": "string",
+                "maxLength": 512,
+                "pattern": "^/"
+              }
+            },
+            "required": ["id", "kind", "sourcePointer"],
+            "additionalProperties": false
+          },
+          "maxItems": 128
+        },
+        "structural": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "constraintId": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "exportKey": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "schema": {
+                "enum": ["input", "output"]
+              },
+              "assertionPointer": {
+                "type": "string",
+                "maxLength": 512,
+                "pattern": "^/"
+              },
+              "expected": {}
+            },
+            "required": ["constraintId", "exportKey", "schema", "assertionPointer", "expected"],
+            "additionalProperties": false
+          },
+          "maxItems": 128
+        },
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "constraintId": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "reason": {
+                "enum": ["runtime_rule", "validation_query"]
+              },
+              "enforcementExportKey": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "ruleId": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              }
+            },
+            "required": ["constraintId", "reason", "enforcementExportKey", "ruleId"],
+            "additionalProperties": false
+          },
+          "maxItems": 128
+        },
+        "validationQuery": {
+          "type": "object",
+          "properties": {
+            "exportKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["exportKey"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["formatVersion", "source", "constraints", "structural", "omissions"],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "maxLength": 32
+        },
+        "evaluator": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "parametersSchema": {
+          "$ref": "#/$defs/assertion"
+        },
+        "factsSchema": {
+          "$ref": "#/$defs/assertion"
+        },
+        "defaults": {
+          "type": "object"
+        },
+        "enforcementPoints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+            "minLength": 2,
+            "maxLength": 96
+          },
+          "maxItems": 32,
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "mandatory": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "version",
+        "evaluator",
+        "parametersSchema",
+        "factsSchema",
+        "defaults",
+        "enforcementPoints",
+        "mandatory"
+      ],
+      "additionalProperties": false
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "schemaKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "validate": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "mailbox": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["schemaKey", "key", "validate"],
+          "additionalProperties": false
+        },
+        "legacyPolicies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "evaluatorKey": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "evaluatorVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "enforcementPoint": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "evaluate": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              }
+            },
+            "required": ["evaluatorKey", "evaluatorVersion", "enforcementPoint", "evaluate"],
+            "additionalProperties": false
+          },
+          "maxItems": 64
+        },
+        "governance": {
+          "type": "object",
+          "properties": {
+            "validate": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "factsSchemaKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "action": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                  "minLength": 2,
+                  "maxLength": 96
+                },
+                "operations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                    "minLength": 2,
+                    "maxLength": 96
+                  },
+                  "maxItems": 16,
+                  "uniqueItems": true,
+                  "minItems": 1
+                },
+                "enforcementPoint": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                  "minLength": 2,
+                  "maxLength": 96
+                },
+                "prerequisitePoints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                    "minLength": 2,
+                    "maxLength": 96
+                  },
+                  "maxItems": 16,
+                  "uniqueItems": true
+                }
+              },
+              "required": ["provider", "operations", "enforcementPoint", "prerequisitePoints"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["validate", "factsSchemaKey"],
+          "additionalProperties": false
+        },
+        "specialization": {
+          "type": "object",
+          "properties": {
+            "legacyKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["legacyKey"],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "const": 2
+        },
+        "moduleKey": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+          "minLength": 2,
+          "maxLength": 96
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "maxLength": 32
+        },
+        "platform": {
+          "type": "object",
+          "properties": {
+            "contract": {
+              "type": "object",
+              "properties": {
+                "major": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999
+                },
+                "minor": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999
+                }
+              },
+              "required": ["major", "minor"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["contract"],
+          "additionalProperties": false
+        },
+        "upgradeFrom": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "maxLength": 32
+          },
+          "maxItems": 32
+        },
+        "retention": {
+          "const": "preserve"
+        },
+        "migrations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 240,
+                "pattern": "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_.-]+)+$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9]{6}(?:__[a-z][a-z0-9_]{1,95})?$"
+              }
+            },
+            "required": ["path", "sha256", "id"],
+            "additionalProperties": false
+          },
+          "maxItems": 128
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "maxItems": 128
+        },
+        "semanticContract": {
+          "$ref": "#/$defs/semanticReference"
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/export"
+          },
+          "maxItems": 128
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/resource"
+          },
+          "maxItems": 64
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "$ref": "#/$defs/assertion"
+            },
+            "defaults": {
+              "type": "object"
+            },
+            "validator": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["schema", "defaults"],
+          "additionalProperties": false
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy"
+          },
+          "maxItems": 64
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          },
+          "maxItems": 32
+        },
+        "eventTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+                "minLength": 2,
+                "maxLength": 96
+              },
+              "version": {
+                "const": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "payloadSchema": {
+                "$ref": "#/$defs/assertion"
+              }
+            },
+            "required": ["key", "version", "displayName", "payloadSchema"],
+            "additionalProperties": false
+          },
+          "maxItems": 64
+        },
+        "hooks": {
+          "$ref": "#/$defs/hooks"
+        }
+      },
+      "required": [
+        "formatVersion",
+        "moduleKey",
+        "version",
+        "platform",
+        "upgradeFrom",
+        "retention",
+        "migrations",
+        "files",
+        "exports",
+        "resources",
+        "policies",
+        "evidence"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

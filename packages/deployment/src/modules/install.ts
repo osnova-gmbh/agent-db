@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import type pg from 'pg';
 
 import {
+  assertPlatformContractCompatible,
   assertTransactionalModuleSql,
   loadModuleBundle,
   MODULE_KEY,
@@ -26,6 +27,7 @@ import {
   dependencyExports,
   grantExports,
 } from './registry.js';
+import { readPublishedPlatformContract } from './platform-contract.js';
 import {
   verifyModuleCatalog,
   validateCollisions,
@@ -109,10 +111,21 @@ async function readPlan(
   b: ModuleBundle,
 ): Promise<ModulePlan> {
   const m = b.manifest;
-  const version = await client.query('SELECT max(sequence) AS head FROM core.schema_migrations');
-  const head = Number(version.rows[0].head);
-  if (head < m.platform.minSchema || head > m.platform.maxSchema)
-    throw new ModuleContractError('platform compatibility');
+  if ('contract' in m.platform) {
+    const sql = m.migrations.map((f) =>
+      new TextDecoder().decode(b.files.get(f.path) ?? new Uint8Array()),
+    );
+    assertPlatformContractCompatible(
+      m.platform.contract,
+      await readPublishedPlatformContract(client),
+      sql,
+    );
+  } else {
+    const version = await client.query('SELECT max(sequence) AS head FROM core.schema_migrations');
+    const head = Number(version.rows[0].head);
+    if (head < m.platform.minSchema || head > m.platform.maxSchema)
+      throw new ModuleContractError('platform compatibility');
+  }
   const tenant = await client.query(
     "SELECT 1 FROM core.tenants WHERE tenant_id=$1 AND lifecycle='active'",
     [p.tenantId],

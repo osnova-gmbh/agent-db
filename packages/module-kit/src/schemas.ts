@@ -224,84 +224,102 @@ const hooks = closed(
   },
   [],
 );
-const manifest = closed(
-  {
-    formatVersion: { const: 1 },
-    moduleKey: key,
-    version,
-    platform: closed({
-      minSchema: { type: 'integer', minimum: 168, maximum: 999999 },
-      maxSchema: { type: 'integer', minimum: 168, maximum: 999999 },
-    }),
-    upgradeFrom: array(version, 32),
-    retention: { const: 'preserve' },
-    migrations: array(
-      closed({
-        ...file.properties,
-        id: { type: 'string', pattern: '^[0-9]{6}(?:__[a-z][a-z0-9_]{1,95})?$' },
-      }),
-      128,
+const platformRange = closed({
+  minSchema: { type: 'integer', minimum: 168, maximum: 999999 },
+  maxSchema: { type: 'integer', minimum: 168, maximum: 999999 },
+});
+const platformContract = closed({
+  contract: closed({
+    major: { type: 'integer', minimum: 1, maximum: 999 },
+    minor: { type: 'integer', minimum: 0, maximum: 999 },
+  }),
+});
+const manifestFor = (formatVersion: 1 | 2) =>
+  closed(
+    {
+      formatVersion: { const: formatVersion },
+      moduleKey: key,
+      version,
+      platform: formatVersion === 1 ? platformRange : platformContract,
+      upgradeFrom: array(version, 32),
+      retention: { const: 'preserve' },
+      migrations: array(
+        closed({
+          ...file.properties,
+          id: { type: 'string', pattern: '^[0-9]{6}(?:__[a-z][a-z0-9_]{1,95})?$' },
+        }),
+        128,
+      ),
+      files: array(reference('file'), 128),
+      semanticContract: reference('semanticReference'),
+      exports: array(reference('export'), 128),
+      resources: array(reference('resource'), 64),
+      settings: closed(
+        { schema: reference('assertion'), defaults: { type: 'object' }, validator: key },
+        ['schema', 'defaults'],
+      ),
+      policies: array(reference('policy'), 64),
+      evidence: array(reference('evidence'), 32),
+      eventTypes: array(
+        closed({
+          key,
+          version: { const: 1 },
+          displayName: { type: 'string', minLength: 1, maxLength: 128 },
+          payloadSchema: reference('assertion'),
+        }),
+        64,
+      ),
+      hooks: reference('hooks'),
+    },
+    [
+      'formatVersion',
+      'moduleKey',
+      'version',
+      'platform',
+      'upgradeFrom',
+      'retention',
+      'migrations',
+      'files',
+      'exports',
+      'resources',
+      'policies',
+      'evidence',
+    ],
+  );
+const schemasFor = (formatVersion: 1 | 2) => {
+  const definitions = {
+    assertion,
+    export: exp,
+    resource,
+    evidence,
+    file,
+    semanticReference,
+    semanticContract,
+    policy,
+    hooks,
+    manifest: manifestFor(formatVersion),
+  };
+  return Object.freeze(
+    Object.fromEntries(
+      ['manifest', 'export', 'resource', 'evidence', 'semanticContract'].map((name) => [
+        name,
+        {
+          $schema: 'https://json-schema.org/draft/2020-12/schema',
+          $id: `urn:agentdb:database-module:v${formatVersion}:${name}`,
+          description:
+            formatVersion === 1
+              ? 'Format1. Runtime additionally checks references, ordering, assertion applicability, contradictory bounds, and maximum schema depth12.'
+              : 'Format2. platform.contract names the module platform contract version; installation requires the same published major, a published minor at least the declared one, and SQL that names only listed core objects. Runtime additionally checks references, ordering, assertion applicability, contradictory bounds, and maximum schema depth12.',
+          $ref: `#/$defs/${name}`,
+          $defs: definitions,
+        },
+      ]),
     ),
-    files: array(reference('file'), 128),
-    semanticContract: reference('semanticReference'),
-    exports: array(reference('export'), 128),
-    resources: array(reference('resource'), 64),
-    settings: closed(
-      { schema: reference('assertion'), defaults: { type: 'object' }, validator: key },
-      ['schema', 'defaults'],
-    ),
-    policies: array(reference('policy'), 64),
-    evidence: array(reference('evidence'), 32),
-    eventTypes: array(
-      closed({
-        key,
-        version: { const: 1 },
-        displayName: { type: 'string', minLength: 1, maxLength: 128 },
-        payloadSchema: reference('assertion'),
-      }),
-      64,
-    ),
-    hooks: reference('hooks'),
-  },
-  [
-    'formatVersion',
-    'moduleKey',
-    'version',
-    'platform',
-    'upgradeFrom',
-    'retention',
-    'migrations',
-    'files',
-    'exports',
-    'resources',
-    'policies',
-    'evidence',
-  ],
-);
-const definitions = {
-  assertion,
-  export: exp,
-  resource,
-  evidence,
-  file,
-  semanticReference,
-  semanticContract,
-  policy,
-  hooks,
-  manifest,
+  );
 };
-export const MODULE_CONTRACT_SCHEMAS = Object.freeze(
-  Object.fromEntries(
-    ['manifest', 'export', 'resource', 'evidence', 'semanticContract'].map((name) => [
-      name,
-      {
-        $schema: 'https://json-schema.org/draft/2020-12/schema',
-        $id: `urn:agentdb:database-module:v1:${name}`,
-        description:
-          'Format1. Runtime additionally checks references, ordering, assertion applicability, contradictory bounds, and maximum schema depth12.',
-        $ref: `#/$defs/${name}`,
-        $defs: definitions,
-      },
-    ]),
-  ),
-);
+export const MODULE_CONTRACT_SCHEMAS = schemasFor(1);
+export const MODULE_CONTRACT_SCHEMAS_V2 = schemasFor(2);
+/** Interchange schemas for a manifest format version. */
+export function moduleContractSchemas(formatVersion: 1 | 2) {
+  return formatVersion === 1 ? MODULE_CONTRACT_SCHEMAS : MODULE_CONTRACT_SCHEMAS_V2;
+}

@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "blockSize": 10,
+  "closedThrough": 228,
+  "blocks": [
+    {
+      "first": 229,
+      "last": 229,
+      "work": "message-trace-context",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-08",
+      "exception": "single slot assigned before the registry existed"
+    },
+    {
+      "first": 230,
+      "last": 239,
+      "work": "module-platform-contract",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-08"
+    },
+    {
+      "first": 240,
+      "last": 249,
+      "work": "message-spend-budgets",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-09"
+    }
+  ]
+}
