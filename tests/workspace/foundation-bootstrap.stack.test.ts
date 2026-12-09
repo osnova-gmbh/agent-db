@@ -295,6 +295,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000229__message_trace_context',
         '000230__module_platform_contract',
         '000240__message_spend_budgets',
+        '000260__message_batch_commands',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

@@ -40,7 +40,7 @@ export async function installQueueFixture(stack: GovernanceStack, source: string
     formatVersion: 1,
     moduleKey: original.moduleKey,
     version: '0.0.1',
-    platform: { minSchema: 200, maxSchema: 240 },
+    platform: { minSchema: 200, maxSchema: 260 },
     upgradeFrom: [],
     retention: 'preserve',
     migrations: [

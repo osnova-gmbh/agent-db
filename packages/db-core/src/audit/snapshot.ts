@@ -190,6 +190,13 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'reserve_message_spend(uuid)',
     'record_message_spend_suspension(uuid)',
     'put_message_spend_budget(uuid, text, text, text, text, integer)',
+    // Migrations 250/260: per-statement owner readers for the message policies.
+    'message_owner_tenant()',
+    'message_owner_principal()',
+    // Migration 260: batched external admission, claim and settlement.
+    'admit_message_batch(jsonb, integer, integer)',
+    'claim_message_batch(jsonb)',
+    'settle_message_batch(jsonb)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
   ...[
     'message_bindings',

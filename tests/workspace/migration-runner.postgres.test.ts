@@ -333,6 +333,7 @@ describe('core migration runner', () => {
         '000229__message_trace_context',
         '000230__module_platform_contract',
         '000240__message_spend_budgets',
+        '000260__message_batch_commands',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
