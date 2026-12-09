@@ -218,12 +218,12 @@ describe('compose lifecycle', () => {
 
       await expect(
         checkToolchainVersions({
-          nodeVersion: '22.0.0',
+          nodeVersion: '24.6.0',
           paths,
           env: { ...firstEnv, AGENTDB_CHECK_LIVE_POSTGRES: '1' },
         }),
       ).resolves.toEqual({
-        nodeMajor: 22,
+        nodeMajor: 24,
         postgresMajor: 17,
       });
       const version = await composeQuery('SHOW server_version;', { paths, env: firstEnv });

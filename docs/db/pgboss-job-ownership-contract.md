@@ -8,7 +8,7 @@ The source type contract is `packages/contracts/src/queue-delivery-contract.ts`.
 
 ## Proven package and topology
 
-- Keep `pg-boss@12.27.0`, schema 37, PostgreSQL 17, Node 22. The package pin
+- Keep `pg-boss@12.27.0`, schema 37, PostgreSQL 17, Node 24 (24.6 or later). The package pin
   remains exact in `packages/queue-pgboss/package.json` and
   `packages/queue-boundary/package.json`; no upgrade is required.
 - `node scripts/pgboss-capability-proof.mjs` uses a disposable real PostgreSQL
@@ -16,7 +16,7 @@ The source type contract is `packages/contracts/src/queue-delivery-contract.ts`.
   a caller transaction with a protected `core` command. Both rollback and commit
   were observed. It also exercises `touch`, `fail`, and `cancel` with `{ db }`,
   including cancellation rollback. The script reads installed package metadata,
-  checks PostgreSQL `server_version_num`, and verifies Node 22. The API and
+  checks PostgreSQL `server_version_num`, and verifies Node 24. The API and
   coordinator configurations use the same database
   name; separate pools do **not** share a transaction. Admission and each atomic
   handoff must use one checked-out PostgreSQL connection.
