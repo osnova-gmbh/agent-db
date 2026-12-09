@@ -222,6 +222,14 @@ export function createCoordinatorCommandPort(
         );
         return row?.projected ?? [];
       }
+      if (command.name === 'coordinator.actions.release_dead') {
+        const row = await queryOne<{ released: unknown }>(
+          client,
+          'SELECT core.queue_release_dead_action_attempts($1::integer) AS released',
+          [Number(input['limit'] ?? 20)],
+        );
+        return row?.released ?? [];
+      }
       if (command.name === 'coordinator.dispatches.list') {
         return listPendingDispatches(client);
       }

@@ -190,5 +190,16 @@ export function createCoordinatorActionQueue(
         if (affected !== 1) throw new CommandError('stale_attempt', 'action queue settlement');
       });
     },
+    async releaseIfDead(claim) {
+      // Fenced on the fetched job id and delivery generation; the SQL closes the
+      // attempt only when that pg-boss job is terminal, missing or expired at its
+      // last retry, and returns not_dead for a live delivery.
+      await inQueueTransaction(pool, async (client) => {
+        await client.query(
+          'SELECT core.queue_release_dead_action_delivery($1::uuid,$2::uuid,$3::integer)',
+          [claim.attemptId, claim.jobId, claim.deliveryGeneration],
+        );
+      });
+    },
   };
 }

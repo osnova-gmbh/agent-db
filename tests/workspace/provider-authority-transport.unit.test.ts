@@ -121,6 +121,9 @@ describe('provider authority claim scheduling', () => {
         settle: async () => {
           events.push('record');
         },
+        releaseIfDead: async () => {
+          events.push('release');
+        },
       };
       const providers = createProviderRegistry({
         test: {
