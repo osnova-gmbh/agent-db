@@ -97,6 +97,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
   'agentdb_queue_coordinator:core:queue_claim_action_delivery(uuid, uuid, text, bigint, uuid, integer):EXECUTE',
   'agentdb_queue_coordinator:core:queue_action_delivery_target(uuid):EXECUTE',
   'agentdb_queue_coordinator:core:queue_record_action_delivery(uuid, uuid, uuid, integer, text, text):EXECUTE',
+  // Migration 270: the coordinator closes its own dead delivery and releases its lock.
+  'agentdb_queue_coordinator:core:queue_release_dead_action_delivery(uuid, uuid, integer):EXECUTE',
   'agentdb_queue_coordinator:core:queue_timer_transaction_targets():EXECUTE',
   'agentdb_queue_coordinator:core:queue_bind_timer_job(uuid, uuid, uuid):EXECUTE',
   'agentdb_queue_coordinator:core:queue_release_timer(uuid, uuid, uuid, uuid, integer):EXECUTE',

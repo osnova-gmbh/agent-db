@@ -124,6 +124,13 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
             input: { limit: 20 },
             fence: 'queue',
           });
+          // Close action attempts whose pg-boss delivery died, releasing their
+          // provider-resource locks (migration 270).
+          await options.commands.execute({
+            name: 'coordinator.actions.release_dead',
+            input: { limit: 20 },
+            fence: 'queue',
+          });
         });
       } catch (error) {
         await options.maintenance?.stop().catch(() => undefined);
