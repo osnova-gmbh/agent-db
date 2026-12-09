@@ -784,6 +784,47 @@ describe('durable message bindings and outbound delivery', () => {
     expect(received).toEqual([request.messageId]);
     expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'accepted' });
   });
+  it('refuses a new message at the backlog limit but still answers a replay', async () => {
+    // Earlier tests may leave this principal's messages pending: set the limit above them.
+    const before = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM core.message_outbound WHERE outcome='pending'",
+      ),
+    );
+    const sender = createMessageOutbox(
+      pool,
+      adapters.createTransactionalApiQueue(),
+      identity,
+      [
+        {
+          recipientId: 'fixture',
+          destinationId: 'a'.repeat(64),
+          deliver: async () => ({ accepted: true as const, receipt: {} }),
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 8,
+        admissionTimeoutMs: 10000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 3600,
+        retentionSeconds: 7200,
+        maxPayloadBytes: 65536,
+        maxPending: Number(before.rows[0]!.count) + 2,
+      },
+    );
+    const first = intent(randomUUID());
+    const accepted = await sender.enqueue(first);
+    await sender.enqueue(intent(randomUUID()));
+    await expect(sender.enqueue(intent(randomUUID()))).rejects.toMatchObject({
+      code: 'overloaded',
+    });
+    expect(await sender.enqueue(first)).toMatchObject({
+      deliveryId: accepted.deliveryId,
+      replay: true,
+    });
+  });
   it('expires missing jobs and retains tombstones through their configured horizon', async () => {
     let calls = 0;
     const sender = createMessageOutbox(
@@ -822,7 +863,10 @@ describe('durable message bindings and outbound delivery', () => {
     expect(calls).toBe(0);
     expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
     await new Promise((resolve) => setTimeout(resolve, 2600));
+    // Reconcile no longer purges; the scheduled purge removes the tombstone.
     await sender.reconcile();
+    expect(await sender.inspect(accepted.deliveryId)).toMatchObject({ outcome: 'expired' });
+    await sender.purgeRetention();
     await expect(sender.inspect(accepted.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
   });
   it('keeps delivered messages and receipts for the retention window, then purges them', async () => {
@@ -880,21 +924,21 @@ describe('durable message bindings and outbound delivery', () => {
       ),
     );
     expect(Number(window.rows[0]!.seconds)).toBe(90 * 86_400);
-    // A short configured retention: retained before expiry, purged by the scheduled reconcile after.
+    // A short configured retention: retained before expiry, purged by the scheduled purge after.
     const short = outbox(2, 1);
     const shortId = await deliver(short);
-    await short.reconcile();
+    await short.purgeRetention();
     expect(await short.inspect(shortId)).toMatchObject({ outcome: 'accepted' });
     await new Promise((resolve) => setTimeout(resolve, 4200));
-    await short.reconcile();
+    await short.purgeRetention();
     await expect(short.inspect(shortId)).rejects.toMatchObject({ code: 'not_found' });
-    await kept.reconcile();
+    await kept.purgeRetention();
     expect(await kept.inspect(keptId)).toMatchObject({
       outcome: 'accepted',
       receipt: { state: 'completed' },
     });
   });
-  it('purges native and external messages from non-delivery senders on the scheduled reconcile', async () => {
+  it('purges native and external messages from non-delivery senders on the scheduled purge', async () => {
     const sender = { ...identity, principalId: stack.ids.cam!, requestId: randomUUID() };
     for (const capability of ['messages.send', 'messages.read'])
       await stack.ownerQuery(
@@ -992,8 +1036,8 @@ describe('durable message bindings and outbound delivery', () => {
       );
     expect(await remaining()).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 6500));
-    // Only the delivery principal runs the scheduled reconcile.
-    await outboxFor(identity).reconcile();
+    // Only the delivery principal runs the scheduled purge.
+    await outboxFor(identity).purgeRetention();
     expect(await remaining()).toBe(0);
     await expect(senderOutbox.inspect(delivered.deliveryId)).rejects.toMatchObject({
       code: 'not_found',
@@ -1014,6 +1058,8 @@ describe('durable message bindings and outbound delivery', () => {
         },
       ],
       { ...limits, ...short },
+      // Admission purges are throttled per tenant; the test waits longer than this.
+      { retentionPurgeIntervalMs: 1000 },
     );
     const oldId = randomUUID();
     await native.accept(identity, { ...intent(oldId), expiresAt: await databaseExpiry(2000) });

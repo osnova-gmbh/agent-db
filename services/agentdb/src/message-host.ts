@@ -23,6 +23,8 @@ export interface InstalledMessageHost {
   obligations?(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
   /** Read-only budget use and spend totals of one delivery principal's tenant. */
   spend?(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
+  /** Receives the delivery host's wake(); call it when a new message commits. */
+  setDeliveryWake?(wake: () => void): void;
   close(): Promise<void>;
 }
 
@@ -93,6 +95,7 @@ async function main(): Promise<void> {
     },
   });
   if (installed.metrics) installed.metrics.workers = host.workers;
+  installed.setDeliveryWake?.(() => host.wake());
   const metricsServer =
     installed.metrics && installed.metricsPort !== undefined
       ? await serveMetrics(installed.metrics, installed.metricsPort)
