@@ -26,6 +26,7 @@ describe('core migration slot registry', () => {
       [229, 229, 'message-trace-context'],
       [230, 239, 'module-platform-contract'],
       [240, 249, 'message-spend-budgets'],
+      [250, 259, 'message-rls-per-statement'],
     ]);
   });
 
@@ -66,6 +67,6 @@ describe('core migration slot registry', () => {
   it('reserves the next aligned free block', () => {
     expect(nextFreeBlock(registry())).toEqual({ first: 250, last: 259 });
     expect(nextFreeBlock({ ...registry(), blocks: [] })).toEqual({ first: 230, last: 239 });
-    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 250, last: 259 });
+    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 260, last: 269 });
   });
 });
