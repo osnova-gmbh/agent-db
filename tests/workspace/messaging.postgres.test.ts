@@ -1139,9 +1139,11 @@ describe('durable message bindings and outbound delivery', () => {
     const read: MessageRequestContext = {};
     await native.get(identity, 'fixture', task.taskId, read);
     expect(read.messageTraceparent).toBe(admitted);
-    const stored = await stack.ownerQuery(
-      'SELECT traceparent FROM core.message_bindings WHERE message_id=$1',
-      [request.messageId],
+    // Message rows are visible only to their owning principal.
+    const stored = await withQueueTransaction(pool, identity, (tx) =>
+      tx.client.query('SELECT traceparent FROM core.message_bindings WHERE message_id=$1', [
+        request.messageId,
+      ]),
     );
     expect(stored.rows).toEqual([{ traceparent: admitted }]);
 
