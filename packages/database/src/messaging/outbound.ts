@@ -18,6 +18,7 @@ import {
 
 type DeliveryAttemptResult = DeliveryAttempt['result'];
 import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
+import { RETENTION_PURGE_BATCH } from './retention.js';
 import {
   assertOriginalDeadline,
   lockedQueueDeadline,
@@ -131,12 +132,33 @@ export function entryScopedFailure(error: unknown): boolean {
     ].includes(error.code)
   );
 }
+/**
+ * The caller's own rows, stated explicitly as $1 (tenant) and $2 (principal). Row-level
+ * security already limits every query to them (message_outbound_scope) and still applies,
+ * but only an explicit predicate lets Postgres use the (tenant_id, principal_id, …)
+ * indexes instead of scanning all retained rows.
+ */
+const OWN = 'tenant_id=$1::uuid AND principal_id=$2::uuid';
 
 export interface OutboxOptions {
   /** Creates one `message.deliver` span per attempt; defaults to propagation only. */
   tracer?: MessageTracer;
   /** Called once per attempt after settlement; an observer that throws never affects delivery. */
   observer?: DeliveryObserver;
+  /**
+   * Called after a new (not replayed) message commits, so a delivery host can wake its
+   * sleeping workers instead of waiting for the next poll. A listener that throws never
+   * affects admission.
+   */
+  onEnqueued?: () => void;
+}
+
+export function notifyEnqueued(listener: (() => void) | undefined): void {
+  try {
+    listener?.();
+  } catch {
+    // Waking is an optimisation; the poll interval still bounds pickup latency.
+  }
 }
 
 /**
@@ -217,11 +239,22 @@ export function createMessageOutbox(
     await queryOne(tx.client, "SELECT core.require_message_capability($1,'send')", [
       intent.recipientId,
     ]);
+    // Refuse a new message from a caller at its backlog limit before taking the caller's
+    // lock, so refusals neither queue behind admissions nor hold the lock. The locked
+    // check below stays authoritative; a replay of a known message is never refused here.
+    const early = await queryOne<{ pending: string; known: boolean }>(
+      tx.client,
+      `SELECT (SELECT count(*) FROM core.message_outbound WHERE ${OWN} AND outcome='pending')::text AS pending,
+              EXISTS(SELECT 1 FROM core.message_outbound WHERE ${OWN} AND recipient_id=$3 AND message_id=$4) AS known`,
+      [identity.tenantId, identity.principalId, intent.recipientId, intent.messageId],
+    );
+    if (early && !early.known && Number(early.pending) >= limits.maxPending)
+      throw new CommandError('overloaded', 'outbound backlog');
     await queryOne(tx.client, 'SELECT pg_advisory_xact_lock(hashtextextended($1,218))', [name]);
     const old = await queryOne<Delivery>(
       tx.client,
-      'SELECT * FROM core.message_outbound WHERE recipient_id=$1 AND message_id=$2',
-      [intent.recipientId, intent.messageId],
+      `SELECT * FROM core.message_outbound WHERE ${OWN} AND recipient_id=$3 AND message_id=$4`,
+      [identity.tenantId, identity.principalId, intent.recipientId, intent.messageId],
     );
     if (old) {
       if (old.destination_id !== peer.destinationId)
@@ -240,7 +273,8 @@ export function createMessageOutbox(
       throw new CommandError('validation_failed', 'outbound expiry');
     const count = await queryOne<{ count: string }>(
       tx.client,
-      "SELECT count(*)::text AS count FROM core.message_outbound WHERE outcome='pending'",
+      `SELECT count(*)::text AS count FROM core.message_outbound WHERE ${OWN} AND outcome='pending'`,
+      [identity.tenantId, identity.principalId],
     );
     if (Number(count?.count ?? 0) >= limits.maxPending)
       throw new CommandError('overloaded', 'outbound backlog');
@@ -635,9 +669,21 @@ export function createMessageOutbox(
             ]);
           }
         }
-        // Tenant-wide: also purges messages sent by principals that are not delivery principals.
-        await queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)');
         return rows.rows.length;
+      });
+    },
+    /**
+     * One retention batch, tenant-wide: also purges messages sent by principals that are
+     * not delivery principals. The delivery host schedules it; never per delivery turn.
+     */
+    async purgeRetention(): Promise<number> {
+      return transact(identity, async (tx) => {
+        const row = await queryOne<{ removed: number }>(
+          tx.client,
+          'SELECT core.purge_tenant_message_retention($1) AS removed',
+          [RETENTION_PURGE_BATCH],
+        );
+        return Number(row?.removed ?? 0);
       });
     },
     async enqueue(intent: MessageIntent, traceparent?: string) {
@@ -645,7 +691,11 @@ export function createMessageOutbox(
         throw new CommandError('overloaded', 'outbound admission capacity');
       activeEnqueues++;
       try {
-        return await transact(identity, (tx) => enqueueInTransaction(tx, intent, traceparent));
+        const result = await transact(identity, (tx) =>
+          enqueueInTransaction(tx, intent, traceparent),
+        );
+        if (!result.replay) notifyEnqueued(options.onEnqueued);
+        return result;
       } finally {
         activeEnqueues--;
       }

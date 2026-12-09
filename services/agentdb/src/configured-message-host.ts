@@ -136,6 +136,7 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     if (adapters.externalRecipients.some((r) => nativeIds.has(r.id)))
       throw new Error('recipient is registered twice');
     let external: ReturnType<typeof createExternalMessageBackend> | undefined;
+    let wakeDelivery: (() => void) | undefined;
     api = buildApiRuntime(config, {
       messageTracer: tracing.tracer,
       messagingFactory(pool, queue) {
@@ -169,6 +170,7 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
                   },
                 }
               : {}),
+            onEnqueued: () => wakeDelivery?.(),
           },
         );
         const port = (recipient: string): ApiMessagingPort =>
@@ -221,6 +223,9 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       ...(settings.metricsPort !== undefined ? { metricsPort: settings.metricsPort } : {}),
       obligations: (identity) => external!.obligations(identity),
       spend: (identity) => external!.spend(identity),
+      setDeliveryWake: (wake) => {
+        wakeDelivery = wake;
+      },
       close: async () => {
         try {
           // Queued admission batches commit before the API and its pool stop.

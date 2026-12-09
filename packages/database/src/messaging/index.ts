@@ -33,6 +33,7 @@ import {
   type SpendObserver,
 } from './spend.js';
 import { cancelQueueRun } from '../queue-delivery/cancel.js';
+import { DEFAULT_RETENTION_PURGE_INTERVAL_MS, RETENTION_PURGE_BATCH } from './retention.js';
 
 export interface NativeMessageAdmission {
   command: 'queries.accept' | 'processing.admit';
@@ -59,7 +60,11 @@ export function createApiMessaging(
   queue: ApiTransactionalQueuePort,
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
-  options: { spendObserver?: SpendObserver } = {},
+  options: {
+    spendObserver?: SpendObserver;
+    /** Minimum time between admission-triggered retention purges per tenant (default 1 hour). */
+    retentionPurgeIntervalMs?: number;
+  } = {},
 ): ApiMessagingPort {
   // Enumerate the contract, not the supplied properties: omitted bounds must fail closed.
   const required: Record<keyof MessagingLimits, number> = {
@@ -376,8 +381,21 @@ export function createApiMessaging(
     limits.maxConcurrentAdmissions,
   );
   // Tenants without a configured delivery principal have no delivery host to run the
-  // scheduled purge. Each committed native admission therefore also runs the same
-  // tenant-wide, purge-only retention path (best effort, after commit).
+  // scheduled purge. A committed native admission therefore also runs the same
+  // tenant-wide, purge-only retention path (best effort, after commit), at most once
+  // per tenant per interval: each purge scans the tenant's retained messages.
+  const purgeInterval = options.retentionPurgeIntervalMs ?? DEFAULT_RETENTION_PURGE_INTERVAL_MS;
+  if (!Number.isSafeInteger(purgeInterval) || purgeInterval < 0)
+    throw new Error('retention purge interval must be a non-negative integer');
+  const lastPurge = new Map<string, number>();
+  const purgeDue = (tenantId: string): boolean => {
+    const now = Date.now();
+    const last = lastPurge.get(tenantId);
+    if (last !== undefined && now - last < purgeInterval) return false;
+    if (lastPurge.size >= 10_000) lastPurge.clear();
+    lastPurge.set(tenantId, now);
+    return true;
+  };
   const accept = api.accept.bind(api);
   api.accept = async (identity, raw, messageContext) => {
     let result: Awaited<ReturnType<typeof accept>>;
@@ -409,9 +427,12 @@ export function createApiMessaging(
       }
       throw error;
     }
-    await transact(identity, (tx) =>
-      queryOne(tx.client, 'SELECT core.purge_tenant_message_retention(100)'),
-    ).catch(() => undefined);
+    if (purgeDue(identity.tenantId ?? ''))
+      await transact(identity, (tx) =>
+        queryOne(tx.client, 'SELECT core.purge_tenant_message_retention($1)', [
+          RETENTION_PURGE_BATCH,
+        ]),
+      ).catch(() => undefined);
     return result;
   };
   return api;

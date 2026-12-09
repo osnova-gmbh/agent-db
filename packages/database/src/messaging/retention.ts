@@ -1,9 +1,14 @@
 /**
  * Delivered messages and their receipts are retained for a configurable number of
- * days (default 90). The message delivery host's poll loop runs the scheduled purge
- * (core.purge_message_retention via reconcile) once rows are past retention.
+ * days (default 90). The purge (core.purge_tenant_message_retention) runs on its own
+ * schedule, at most once per DEFAULT_RETENTION_PURGE_INTERVAL_MS per tenant, never on
+ * every delivery turn or admission: each call scans the tenant's retained messages.
+ * Rows therefore leave within one interval after their retention ends.
  */
 export const DEFAULT_MESSAGE_RETENTION_DAYS = 90;
+/** Rows one purge call removes; the scheduler repeats calls until a batch comes back empty. */
+export const RETENTION_PURGE_BATCH = 100;
+export const DEFAULT_RETENTION_PURGE_INTERVAL_MS = 3_600_000;
 export const MAX_MESSAGE_RETENTION_DAYS = 3650;
 const DAY_SECONDS = 86_400;
 

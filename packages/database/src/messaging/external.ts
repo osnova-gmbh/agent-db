@@ -15,6 +15,7 @@ import {
 import { CommandError, queryOne } from '../sql.js';
 import {
   createMessageOutbox,
+  notifyEnqueued,
   entryScopedFailure,
   type BatchAdmissionEntry,
   type BatchAdmissionRow,
@@ -150,6 +151,7 @@ export function createExternalMessageBackend(
 ): ApiMessagingPort & {
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
+  purgeRetention(identity: RequestIdentity): Promise<number>;
   obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
   spend(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
   /** Batched delivery: claim up to `limit` attempts of one caller in one transaction. */
@@ -273,6 +275,7 @@ export function createExternalMessageBackend(
             { outcome: admitted.outcome, receipt: admitted.receipt },
           );
         }
+        let enqueued = false;
         const row = await transact(identity, async (tx) => {
           await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
             intent.recipientId,
@@ -282,6 +285,7 @@ export function createExternalMessageBackend(
             intent,
             context?.traceparent,
           );
+          enqueued = !delivery.replay;
           if (context) context.replay = delivery.replay;
           const old = await queryOne<ExternalBinding>(
             tx.client,
@@ -306,6 +310,8 @@ export function createExternalMessageBackend(
           if (!created) throw new CommandError('internal_error');
           return created;
         });
+        // After commit, so a woken delivery worker can see the new job.
+        if (enqueued) notifyEnqueued(options.onEnqueued);
         return project(identity, row);
       },
       get: async (identity, recipientId, taskId, context) =>
@@ -355,7 +361,9 @@ export function createExternalMessageBackend(
         await coalescer?.drain();
       },
       reconcile: (identity) => outbox(identity).reconcile(),
-      obligations: (identity) => transact(identity, (tx) => readMessageObligations(tx.client)),
+      purgeRetention: (identity) => outbox(identity).purgeRetention(),
+      obligations: (identity) =>
+        transact(identity, (tx) => readMessageObligations(tx.client, identity)),
       spend: (identity) => transact(identity, (tx) => readMessageSpend(tx.client)),
     },
     limits.maxConcurrentAdmissions,

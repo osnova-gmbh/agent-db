@@ -116,7 +116,9 @@ export {
 } from './messaging/external.js';
 export {
   DEFAULT_MESSAGE_RETENTION_DAYS,
+  DEFAULT_RETENTION_PURGE_INTERVAL_MS,
   MAX_MESSAGE_RETENTION_DAYS,
+  RETENTION_PURGE_BATCH,
   applyMessageRetention,
   messageRetentionSeconds,
 } from './messaging/retention.js';
