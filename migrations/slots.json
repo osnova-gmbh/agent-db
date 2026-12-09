@@ -33,6 +33,13 @@
       "reservedAt": "2026-12-09"
     },
     {
+      "first": 260,
+      "last": 269,
+      "work": "message-batched-outbox",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-09"
+    },
+    {
       "first": 270,
       "last": 279,
       "work": "action-dead-attempt-release",

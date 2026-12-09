@@ -27,6 +27,7 @@ describe('core migration slot registry', () => {
       [230, 239, 'module-platform-contract'],
       [240, 249, 'message-spend-budgets'],
       [250, 259, 'message-rls-per-statement'],
+      [260, 269, 'message-batched-outbox'],
       [270, 279, 'action-dead-attempt-release'],
     ]);
   });
