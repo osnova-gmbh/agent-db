@@ -7,16 +7,17 @@ export interface MessageObligationSnapshot {
 }
 
 /**
- * One bounded, read-only query pair under the caller's row-level security. The pending
- * age uses the partial index on pending obligations from migration 229.
+ * One bounded, read-only query pair. Row-level security limits both to the calling
+ * delivery principal's own obligations; the pending age uses the partial index on
+ * pending obligations from migration 229.
  */
 export async function readMessageObligations(db: SqlClient): Promise<MessageObligationSnapshot> {
   const rows = await db.query<{ outcome: string; count: string }>(
-    'SELECT outcome, count(*)::text AS count FROM core.message_outbound WHERE tenant_id=core.current_tenant_id() AND principal_id=core.current_principal_id() GROUP BY outcome',
+    'SELECT outcome, count(*)::text AS count FROM core.message_outbound GROUP BY outcome',
   );
   const oldest = await queryOne<{ age: string | null }>(
     db,
-    "SELECT extract(epoch FROM clock_timestamp()-min(created_at))::text AS age FROM core.message_outbound WHERE tenant_id=core.current_tenant_id() AND principal_id=core.current_principal_id() AND outcome='pending'",
+    "SELECT extract(epoch FROM clock_timestamp()-min(created_at))::text AS age FROM core.message_outbound WHERE outcome='pending'",
   );
   return {
     outcomes: Object.fromEntries(rows.rows.map((row) => [row.outcome, Number(row.count)])),
