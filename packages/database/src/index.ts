@@ -88,6 +88,8 @@ export {
 } from './messaging/index.js';
 export {
   createMessageOutbox,
+  type BatchAttempt,
+  type BatchClaim,
   type MessagePeer,
   type OutboundLimits,
   type OutboxOptions,
@@ -109,6 +111,7 @@ export { SpendRefusal, type SpendEvent, type SpendObserver } from './messaging/s
 
 export {
   createExternalMessageBackend,
+  type ExternalBatching,
   type ExternalMessageRecipient,
 } from './messaging/external.js';
 export {
@@ -119,8 +122,10 @@ export {
 } from './messaging/retention.js';
 export {
   createReceiptSigner,
+  createReceiptSignerPool,
   verifyReceipt,
   deliveryReceipt,
+  deliveryReceiptAsync,
   deliverySubject,
   canonicalSha256,
   RECEIPT_PURPOSES,

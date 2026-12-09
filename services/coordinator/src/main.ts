@@ -197,5 +197,11 @@ export {
 
 export {
   startMessageDeliveryHost,
+  startBatchedMessageDeliveryHost,
+  validBatchedDeliveryLimits,
   type MessageDeliveryRegistration,
+  type BatchedDeliveryBackend,
+  type BatchedDeliveryClaim,
+  type BatchedDeliveryLimits,
+  type BatchedDeliveryRegistration,
 } from './message-delivery-host.js';

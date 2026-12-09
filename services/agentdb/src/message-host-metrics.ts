@@ -168,7 +168,7 @@ export class MessageHostMetrics {
     block(
       'agentdb_message_delivery_workers',
       'gauge',
-      'Effective delivery workers: min(concurrency, delivery principals).',
+      'Effective delivery workers: min(concurrency, delivery principals); with batching, the total in-flight bound.',
       [series('agentdb_message_delivery_workers', {}, this.workers)],
     );
     block(

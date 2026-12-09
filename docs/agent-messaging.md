@@ -136,6 +136,7 @@ the Prometheus text format on `127.0.0.1`; nothing else answers there. Series:
 - `agentdb_message_delivery_workers`: the effective worker count,
   `min(concurrency, delivery principals)`. Each worker serves one principal at a time,
   so one delivery principal means one sequential worker whatever `concurrency` says.
+  With `batching` enabled it reports `inflightTotal` instead.
 - When the installed adapter module returns `stats()`:
   `agentdb_message_adapter_child_starts_total`,
   `agentdb_message_adapter_child_failures_total{cause}`,
@@ -143,6 +144,54 @@ the Prometheus text format on `127.0.0.1`; nothing else answers there. Series:
   and `agentdb_message_adapter_requests_total{result}`, each with `recipient_id`.
 
 Label values come from configuration or fixed sets. No metrics library is added.
+
+## Batched outbox
+
+The host settings take an optional `batching` block for external recipients (migration
+260). It is off unless `enabled` is `true`; then every bound below is required, and a
+missing or out-of-range value stops the host from starting. Native recipients keep their
+per-message path either way.
+
+```json
+"batching": {
+  "enabled": true,
+  "admitWindowMs": 5,
+  "admitBatch": 256,
+  "claimBatch": 64,
+  "inflightPerCaller": 256,
+  "inflightTotal": 1024,
+  "inflightPerRecipient": 128
+}
+```
+
+- **Admission.** Concurrent messages of one caller wait at most `admitWindowMs` (0-5) or
+  until `admitBatch` (1-256) are queued, then go to PostgreSQL in one transaction:
+  one round trip for the request frame, one `core.admit_message_batch` and one pg-boss
+  insert. At most one batch per caller is in flight. `core.admit_message_batch` locks
+  the caller's backlog counter once, returns every message's result in order and never
+  lets one message fail the others: a replay returns the stored task, changed content is
+  `idempotency_conflict`, a bad expiry `validation_failed` and a full backlog
+  `overloaded`. If the whole batch fails with an error one message could cause (for
+  example a revoked recipient), each message is retried alone; a deadline or database
+  error fails only that batch. `maxConcurrentAdmissions` still bounds queued plus
+  in-flight messages. On shutdown queued batches commit before the API stops.
+- **Delivery.** The dispatcher replaces the per-message pump. It claims callers
+  round-robin, up to `claimBatch` jobs per claim transaction (`fetchMany` plus
+  `core.claim_message_batch`), within `inflightPerCaller` and `inflightTotal` attempts
+  between claim and settlement; a caller whose last claim was full may run two claims at
+  once. Adapter calls run concurrently, each bounded by `timeoutMs`, with at most
+  `inflightPerRecipient` per recipient. Results are settled per caller in one
+  transaction (`core.settle_message_batch` and one `completeMany`); a status read that
+  answers `running` schedules its follow-up through `core.poll_message_delivery` in the
+  same transaction. Claims and settlements are fenced on the pg-boss job being active at
+  the fetched retry count before its deadline; a fenced-out row is left to pg-boss. A
+  committed admission batch wakes its caller at once; an idle caller is polled every
+  `pollIntervalMs`. Recovery and the retention purge run per caller at start and every
+  30 seconds. Attempts, metrics and spans stay per message.
+- **Receipts.** With `receiptSigning`, batched delivery signs ML-DSA-65 receipts on a
+  pool of worker threads (CPU count minus one, at most four). One signature costs about
+  0.8 ms of CPU, which would otherwise run on the event loop that drives every delivery.
+  Receipts are byte-for-byte the same as with the in-process signer.
 
 ## Tracing
 

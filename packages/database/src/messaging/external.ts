@@ -13,14 +13,25 @@ import {
   type MessageTask,
 } from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
-import { createMessageOutbox, type OutboundLimits, type OutboxOptions } from './outbound.js';
+import {
+  createMessageOutbox,
+  entryScopedFailure,
+  type BatchAdmissionEntry,
+  type BatchAdmissionRow,
+  type BatchAttempt,
+  type BatchClaim,
+  type OutboundLimits,
+  type OutboxOptions,
+} from './outbound.js';
+import { createCoalescer } from './coalescer.js';
+import { withBatchTransaction } from '../queue-delivery/transaction.js';
 import {
   readMessageObligations,
   readMessageSpend,
   type MessageObligationSnapshot,
   type MessageSpendSnapshot,
 } from './metrics.js';
-import { deliveryReceipt, type ReceiptSigner, type SignedReceipt } from './receipts.js';
+import { deliveryReceiptAsync, type ReceiptSigner, type SignedReceipt } from './receipts.js';
 
 export interface ExternalMessageRecipient {
   id: string;
@@ -71,7 +82,7 @@ export function externalDelivery(
       return {
         accepted: true,
         receipt: await recipient.acceptOrInspect(identity, intent, signal, previous, {
-          ...(signer ? { receipt: deliveryReceipt(signer, intent) } : {}),
+          ...(signer ? { receipt: await deliveryReceiptAsync(signer, intent) } : {}),
           ...(context?.traceparent ? { traceparent: context.traceparent } : {}),
         }),
       };
@@ -97,17 +108,58 @@ type ExternalBinding = Record<string, unknown> & {
   context_id: string;
   delivery_id: string;
 };
+/** Batched admission (migration 260); off unless configured. */
+export interface ExternalBatching {
+  /** How long a caller's first message waits for others, 0-5 ms. */
+  admitWindowMs: number;
+  /** Most messages in one admission transaction, 1-256. */
+  admitBatch: number;
+  /** Called once per committed batch that admitted a new message. */
+  onAdmitted?(identity: RequestIdentity): void;
+}
+type Delivery = { outcome: string; receipt: Record<string, unknown> | null };
+
+function projectTask(row: ExternalBinding, delivery: Delivery): MessageTask {
+  const receipt = delivery.receipt;
+  const allowed = ['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled'];
+  let state =
+    receipt && allowed.includes(String(receipt['state'])) ? String(receipt['state']) : 'queued';
+  let reason = receipt && typeof receipt['reason'] === 'string' ? receipt['reason'] : undefined;
+  if (['rejected', 'expired', 'uncertain'].includes(delivery.outcome)) {
+    state = 'failed';
+    reason = 'delivery_' + delivery.outcome;
+  }
+  const result: MessageTask = {
+    taskId: row.task_id,
+    contextId: row.context_id,
+    state: state as MessageTask['state'],
+    version: receipt && Number.isSafeInteger(receipt['version']) ? Number(receipt['version']) : 1,
+  };
+  if (reason) result.reason = reason;
+  if (receipt && typeof receipt['nativeWorkId'] === 'string')
+    result.nativeWorkId = receipt['nativeWorkId'];
+  if (receipt && receipt['result'] !== undefined) result.result = receipt['result'];
+  return result;
+}
 export function createExternalMessageBackend(
   pool: Pool,
   queue: ApiTransactionalQueuePort,
   recipients: readonly ExternalMessageRecipient[],
   limits: OutboundLimits,
-  options: { receiptSigner?: ReceiptSigner } & OutboxOptions = {},
+  options: { receiptSigner?: ReceiptSigner; batching?: ExternalBatching } & OutboxOptions = {},
 ): ApiMessagingPort & {
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
   obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
   spend(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
+  /** Batched delivery: claim up to `limit` attempts of one caller in one transaction. */
+  claimBatch(identity: RequestIdentity, limit: number): Promise<BatchClaim[]>;
+  /** One adapter call for a claimed attempt; never throws. */
+  attempt(identity: RequestIdentity, claim: BatchClaim): Promise<BatchAttempt>;
+  /** Settle attempts of one caller in one transaction; returns how many were stale. */
+  settleBatch(identity: RequestIdentity, attempts: readonly BatchAttempt[]): Promise<number>;
+  /** Stop batched admission: refuse new messages and wait for queued batches. */
+  drain(): Promise<void>;
 } {
   const transact = messageTransactions(pool, limits);
   const registry = new Map(recipients.map((r) => [r.id, r]));
@@ -156,27 +208,44 @@ export function createExternalMessageBackend(
   ): Promise<MessageTask> {
     const delivery = await outbox(identity).inspect(row.delivery_id);
     if (context && delivery.traceparent) context.messageTraceparent = delivery.traceparent;
-    const receipt = delivery.receipt;
-    const allowed = ['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled'];
-    let state =
-      receipt && allowed.includes(String(receipt['state'])) ? String(receipt['state']) : 'queued';
-    let reason = receipt && typeof receipt['reason'] === 'string' ? receipt['reason'] : undefined;
-    if (['rejected', 'expired', 'uncertain'].includes(delivery.outcome)) {
-      state = 'failed';
-      reason = 'delivery_' + delivery.outcome;
-    }
-    const result: MessageTask = {
-      taskId: row.task_id,
-      contextId: row.context_id,
-      state: state as MessageTask['state'],
-      version: receipt && Number.isSafeInteger(receipt['version']) ? Number(receipt['version']) : 1,
-    };
-    if (reason) result.reason = reason;
-    if (receipt && typeof receipt['nativeWorkId'] === 'string')
-      result.nativeWorkId = receipt['nativeWorkId'];
-    if (receipt && receipt['result'] !== undefined) result.result = receipt['result'];
-    return result;
+    return projectTask(row, delivery);
   }
+  // Batched paths keep one outbox per caller instead of building one per call.
+  const outboxes = new Map<string, ReturnType<typeof outbox>>();
+  const callerKey = (identity: RequestIdentity) => `${identity.tenantId}:${identity.principalId}`;
+  function cachedOutbox(identity: RequestIdentity) {
+    const key = callerKey(identity);
+    let found = outboxes.get(key);
+    if (!found) {
+      found = outbox(identity);
+      outboxes.set(key, found);
+    }
+    return found;
+  }
+  const batching = options.batching;
+  const coalescer = batching
+    ? createCoalescer<{ identity: RequestIdentity } & BatchAdmissionEntry, BatchAdmissionRow>({
+        windowMs: batching.admitWindowMs,
+        maxBatch: batching.admitBatch,
+        retryAlone: entryScopedFailure,
+        async run(_key, entries) {
+          const identity = entries[0]!.identity;
+          const results = await withBatchTransaction(
+            pool,
+            identity,
+            (tx) => cachedOutbox(identity).admitBatch(tx, entries),
+            { timeoutMs: limits.admissionTimeoutMs },
+          );
+          if (results.some((r) => r.ok && r.value.status === 'accepted'))
+            try {
+              batching.onAdmitted?.(identity);
+            } catch {
+              /* A wake-up hint never changes admission. */
+            }
+          return results;
+        },
+      })
+    : undefined;
   return boundAdmissions(
     {
       capability: 'api-messaging',
@@ -188,6 +257,22 @@ export function createExternalMessageBackend(
         intent = { ...intent, input: recipient.validate(intent.input, intent.operation) };
         if (intent.taskId)
           throw new CommandError('invalid_transition', 'external continuation unavailable');
+        if (coalescer) {
+          const admitted = await coalescer.submit(callerKey(identity), {
+            identity,
+            intent,
+            ...(context?.traceparent ? { traceparent: context.traceparent } : {}),
+          });
+          if (context) context.replay = admitted.status === 'replay';
+          return projectTask(
+            {
+              task_id: admitted.task_id,
+              context_id: admitted.context_id,
+              delivery_id: admitted.delivery_id,
+            },
+            { outcome: admitted.outcome, receipt: admitted.receipt },
+          );
+        }
         const row = await transact(identity, async (tx) => {
           await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
             intent.recipientId,
@@ -263,6 +348,12 @@ export function createExternalMessageBackend(
         throw new CommandError('invalid_transition', 'external cancellation unavailable');
       },
       runOne: (identity) => outbox(identity).runOne(),
+      claimBatch: (identity, limit) => cachedOutbox(identity).claimBatch(limit),
+      attempt: (identity, claim) => cachedOutbox(identity).attempt(claim),
+      settleBatch: (identity, attempts) => cachedOutbox(identity).settleBatch(attempts),
+      drain: async () => {
+        await coalescer?.drain();
+      },
       reconcile: (identity) => outbox(identity).reconcile(),
       obligations: (identity) => transact(identity, (tx) => readMessageObligations(tx.client)),
       spend: (identity) => transact(identity, (tx) => readMessageSpend(tx.client)),
