@@ -127,7 +127,7 @@ export class MessageHostMetrics {
     block(
       'agentdb_message_obligations',
       'gauge',
-      'Outbound obligations of the delivery principals by outcome.',
+      'Pending outbound obligations of the delivery principals (outcome="pending").',
       Object.entries(this.obligations).map(([outcome, n]) =>
         series('agentdb_message_obligations', { outcome }, n),
       ),
