@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,11 +14,15 @@ import {
   MIGRATION_EXIT,
   MigrationInputError,
   acquireCoreMigrationLock,
+  discoverCoreMigrations,
   runCoreMigrations,
 } from '../../packages/db-core/src/migration/index.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
+if (process.env['AGENTDB_MIGRATION_TEST_ENV_FILE']) {
+  paths.envFile = process.env['AGENTDB_MIGRATION_TEST_ENV_FILE'];
+}
 const CANARY = 'CANARY_s2t2_do_not_print';
 const fixtures = new Set<string>();
 const testPort = process.env['AGENTDB_MIGRATION_TEST_PORT'] ?? '55435';
@@ -45,6 +49,7 @@ function migratorConfig() {
   return {
     host: '127.0.0.1',
     port: Number(testPort),
+    connectionTimeoutMillis: 5_000,
     user: 'agentdb_migrator',
     password: CANARY,
     database: 'agentdb',
@@ -97,7 +102,15 @@ describe('core migration runner', () => {
       }
       await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
 
-      const first = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      // Exercise the real upgrade boundary, not just a fresh database at HEAD.
+      const baselineFiles: Record<string, string> = {};
+      for (const migration of discoverCoreMigrations(repoRoot)) {
+        if (migration.sequence <= 225) {
+          baselineFiles[`${migration.identity}.sql`] = await readFile(migration.path, 'utf8');
+        }
+      }
+      const baselineRoot = await fixtureRoot(baselineFiles);
+      const first = await runCoreMigrations(baselineRoot, migratorConfig(), { mode: 'up' });
       expect(first.applied.map((row) => row.identity)).toEqual([
         '000001__core_hardening',
         '000002__core_bootstrap_tables',
@@ -299,7 +312,33 @@ describe('core migration runner', () => {
         '000214__capability_administration',
         '000215__effect_capability_issuance',
         '000216__review_checkpoint_requeue',
+        '000217__operator_bootstrap',
+        '000218__worker_failure_retry_hint',
+        '000219__message_bindings',
+        '000220__message_outbound',
+        '000221__external_message_bindings',
+        '000222__message_retention',
+        '000223__message_recipient_admission',
+        '000224__message_commands',
+        '000225__message_cancellation_audit',
       ]);
+      const prefixSql = `SELECT identity, sequence, digest, applied_at
+        FROM core.schema_migrations WHERE sequence <= 225 ORDER BY sequence;`;
+      const prefixBefore = await composeQuery(prefixSql, { paths, env });
+      const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(upgrade.applied.map((row) => row.identity)).toEqual([
+        '000226__messaging_client_release',
+        '000227__messaging_query_contract',
+        '000228__message_destination_pin',
+      ]);
+      expect(upgrade.pending).toEqual([]);
+      const prefixAfter = await composeQuery(prefixSql, { paths, env });
+      expect(prefixAfter.stdout).toBe(prefixBefore.stdout);
+      const claimCompatibility = await composeQuery(
+        `SELECT core.claim_release_compatibility()->>'sdkSurface' AS sdk_surface;`,
+        { paths, env },
+      );
+      expect(claimCompatibility.stdout).toMatch(/1\/0\.1\.12/);
       const before = await composeQuery(
         `SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence;`,
         { paths, env },
@@ -317,11 +356,11 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=1ce43beb0f3bc30736b5f59b955beaffbc46774d2d30d25e84d17e9bc264ade8',
+        'openapi=1744a280f607da8424eac4e0aa62f2585f3dccaf8c4a647c5099b2437d08c12a',
         'product=0.1.0',
         'queue=12.27.0/37',
-        'schema=000211__universal_policy_release',
-        'sdk=1/0.1.11',
+        'schema=000217__operator_bootstrap',
+        'sdk=1/0.1.12',
       ]) {
         expect(seededComponents.stdout).toContain(expected);
       }

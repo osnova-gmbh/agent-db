@@ -121,12 +121,12 @@ describe('settled action evidence projection', () => {
   }
 
   it('publishes wire surface 211 with physical head 216 and settled guards', async () => {
-    expect(RELEASE_MANIFEST.components.schema).toBe('000211__universal_policy_release');
+    expect(RELEASE_MANIFEST.components.schema).toBe('000217__operator_bootstrap');
     expect(RELEASE_MANIFEST.core.migrations).toContain(
       '000198__settled_action_evidence_projection',
     );
     expect(RELEASE_MANIFEST.core.migrations).toContain('000199__settled_dispatch_queue_guard');
-    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000216__review_checkpoint_requeue');
+    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000228__message_destination_pin');
     const rows = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component='schema'`,
     );

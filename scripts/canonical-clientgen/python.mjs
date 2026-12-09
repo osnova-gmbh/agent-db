@@ -12,7 +12,7 @@ const markerName = 'AGENTDB_CLIENT_CANDIDATE.json';
 export const CANONICAL_PYTHON_PATH = join(root, 'clients', 'python-canonical');
 export const CANONICAL_PYTHON_PINS = {
   ...SHADOW_CLIENTGEN_PINS,
-  pythonPackageVersion: '0.2.13',
+  pythonPackageVersion: '0.2.16',
 };
 
 function sha256(path) {
@@ -124,7 +124,12 @@ function typeEmptyClaimResponses(sourceDir) {
     const path = join(sourceDir, 'agentdb_client', 'models', file);
     writeFileSync(path, `${readFileSync(path, 'utf8').trimEnd()}\n`);
   }
-  for (const file of ['client_api.py', 'attempt_api.py', 'pool_worker_api.py']) {
+  for (const file of [
+    'client_api.py',
+    'attempt_api.py',
+    'pool_worker_api.py',
+    'platform_admin_api.py',
+  ]) {
     const clientPath = join(sourceDir, 'agentdb_client', 'api', file);
     writeFileSync(clientPath, readFileSync(clientPath, 'utf8').replace(/[ \t]+$/gm, ''));
   }

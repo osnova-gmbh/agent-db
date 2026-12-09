@@ -160,6 +160,36 @@ describe('security snapshot invariants', () => {
     ).toThrow(/transitive membership/);
   });
 
+  it('admits only the messaging delivery host bridge to agentdb_queue_api', () => {
+    const priv = (grantee: string, name: string, privilege: string) => ({
+      ...sample(),
+      privileges: [{ grantee, schema: 'core', name, privilege }],
+    });
+    const bind = 'bind_external_message(uuid, uuid, text, text, uuid, text, uuid)';
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', bind, 'EXECUTE')),
+    ).not.toThrow();
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', 'message_outbound', 'SELECT')),
+    ).not.toThrow();
+    // Another queue role, a write privilege or a different signature stays a leak.
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_coordinator', bind, 'EXECUTE')),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants(priv('agentdb_queue_api', 'message_outbound', 'INSERT')),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants(
+        priv(
+          'agentdb_queue_api',
+          'bind_external_message(uuid, uuid, text, text, uuid, text)',
+          'EXECUTE',
+        ),
+      ),
+    ).toThrow(/queue role .* on core/);
+  });
+
   it('rejects cross-schema privilege leaks and default-grant widening', () => {
     expect(() =>
       assertSecurityInvariants({
@@ -448,6 +478,18 @@ describe('bootstrap and queue install contracts', () => {
       '000214__capability_administration',
       '000215__effect_capability_issuance',
       '000216__review_checkpoint_requeue',
+      '000217__operator_bootstrap',
+      '000218__worker_failure_retry_hint',
+      '000219__message_bindings',
+      '000220__message_outbound',
+      '000221__external_message_bindings',
+      '000222__message_retention',
+      '000223__message_recipient_admission',
+      '000224__message_commands',
+      '000225__message_cancellation_audit',
+      '000226__messaging_client_release',
+      '000227__messaging_query_contract',
+      '000228__message_destination_pin',
     ]);
   });
 

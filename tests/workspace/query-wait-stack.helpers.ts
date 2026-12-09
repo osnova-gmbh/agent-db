@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as nextIoTurn } from 'node:timers/promises';
 import pg from 'pg';
+import { waitForTestPostgresTcp } from './postgres-readiness.helpers.ts';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { fileURLToPath } from 'node:url';
 import {
@@ -389,6 +390,15 @@ export async function startQueryWaitStack(options: {
         }
       };
       const adminDatabase = bootstrapValues['POSTGRES_DB'] || 'agentdb';
+      await pilotPhase('cold-tcp-readiness', () =>
+        waitForTestPostgresTcp({
+          host: '127.0.0.1',
+          port: options.port,
+          database: adminDatabase,
+          user: bootstrapValues['POSTGRES_USER'] || 'agentdb_local',
+          password: bootstrapValues['POSTGRES_PASSWORD'],
+        }),
+      );
       await pilotPhase('cold-roles', async () => {
         for (const sql of provisionRoleStatements(env)) await bootstrap(sql, adminDatabase);
       });

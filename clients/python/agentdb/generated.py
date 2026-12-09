@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-PYTHON_CLIENT_SURFACE = '1/0.1.11'
-SDK_PACKAGE_VERSION = '0.1.11'
+PYTHON_CLIENT_SURFACE = '1/0.1.12'
+SDK_PACKAGE_VERSION = '0.1.12'
 
 
 @dataclass(frozen=True)
@@ -278,6 +278,12 @@ class BindUniversalPolicyRequest:
 
 
 @dataclass(frozen=True)
+class CancelMessageRequest:
+    recipientId: str
+    messageId: str
+
+
+@dataclass(frozen=True)
 class CancelRunRequest:
     expectedVersion: int
 
@@ -462,9 +468,9 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['000211__universal_policy_release']
+    schemaSurface: Literal['000217__operator_bootstrap']
     queueSurface: Literal['12.27.0/37']
-    sdkSurface: Literal['1/0.1.11']
+    sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
 
 
@@ -846,6 +852,12 @@ class ExpectedVersionRequest:
 
 
 @dataclass(frozen=True)
+class FailAttemptRequest:
+    generation: int
+    retryable: bool | None = None
+
+
+@dataclass(frozen=True)
 class FinalizeArtifactUploadRequest:
     sha256: str
     byteLength: int
@@ -1100,6 +1112,36 @@ class MembershipResource:
     principalId: str
     role: Literal['tenant_admin', 'member', 'viewer']
     version: int
+
+
+@dataclass(frozen=True)
+class MessageIntent:
+    recipientId: str
+    messageId: str
+    operation: str
+    input: dict[str, Any]
+    expiresAt: str
+    contextId: str | None = None
+    taskId: str | None = None
+    expectedVersion: int | None = None
+
+
+@dataclass(frozen=True)
+class MessagePage:
+    totalSize: int
+    tasks: list[MessageTask]
+    nextCursor: str | None = None
+
+
+@dataclass(frozen=True)
+class MessageTask:
+    taskId: str
+    contextId: str
+    state: Literal['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled']
+    version: int
+    nativeWorkId: str | None = None
+    result: dict[str, Any] | None = None
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1571,6 +1613,97 @@ class RegisterMailboxSourceRequest:
 
 
 @dataclass(frozen=True)
+class RegistrationAuthority:
+    tenantId: str
+    principalId: str
+    membershipId: str
+    tenantLifecycle: Literal['active']
+    principalKind: Literal['agent']
+    principalStatus: Literal['active']
+
+
+@dataclass(frozen=True)
+class RegistrationDefinition:
+    definitionId: str
+    publisherId: str
+    stableKey: str
+    displayName: str
+    status: Literal['active', 'retired']
+    version: int
+
+
+@dataclass(frozen=True)
+class RegistrationDeployment:
+    deploymentId: str
+    installationId: str
+    poolId: str
+    status: Literal['active', 'disabled']
+    version: int
+    tenantId: str
+
+
+@dataclass(frozen=True)
+class RegistrationInstallation:
+    installationId: str
+    definitionId: str
+    versionId: str
+    status: Literal['active', 'disabled']
+    version: int
+    tenantId: str
+    agentPrincipalId: str
+
+
+@dataclass(frozen=True)
+class RegistrationPool:
+    poolId: str
+    definitionId: str
+    versionId: str
+    name: str
+    status: Literal['active', 'disabled']
+    version: int
+
+
+@dataclass(frozen=True)
+class RegistrationPublisher:
+    publisherId: str
+    slug: str
+    displayName: str
+    status: Literal['active', 'retired']
+    version: int
+
+
+@dataclass(frozen=True)
+class RegistrationReadback:
+    authority: RegistrationAuthority
+    resources: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class RegistrationReadbackRequest:
+    tenantId: str
+    principalId: str
+    resources: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class RegistrationVersion:
+    versionId: str
+    definitionId: str
+    versionLabel: str
+    executableSha256: str
+    manifestSha256: str
+    status: Literal['published', 'deprecated', 'retired']
+
+
+@dataclass(frozen=True)
+class RegistrationWorker:
+    workerId: str
+    poolId: str
+    principalId: str
+    status: Literal['active', 'disabled']
+
+
+@dataclass(frozen=True)
 class RejectCaseIntakeRequest:
     expectedVersion: int
     reasonCode: str | None = None
@@ -1916,11 +2049,11 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['000211__universal_policy_release']
+    schema: Literal['000217__operator_bootstrap']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
-    sdk: Literal['1/0.1.11']
+    sdk: Literal['1/0.1.12']
 
 
 @dataclass(frozen=True)
@@ -2001,6 +2134,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttentionResource': AttentionResource,
     'BindPolicyRequest': BindPolicyRequest,
     'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
+    'CancelMessageRequest': CancelMessageRequest,
     'CancelRunRequest': CancelRunRequest,
     'CapabilityGrantPage': CapabilityGrantPage,
     'CapabilityGrantResource': CapabilityGrantResource,
@@ -2064,6 +2198,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'EvidenceResource': EvidenceResource,
     'ExecutionResource': ExecutionResource,
     'ExpectedVersionRequest': ExpectedVersionRequest,
+    'FailAttemptRequest': FailAttemptRequest,
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
@@ -2095,6 +2230,9 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'MailboxSourceResource': MailboxSourceResource,
     'MarkModelSpendUncertainRequest': MarkModelSpendUncertainRequest,
     'MembershipResource': MembershipResource,
+    'MessageIntent': MessageIntent,
+    'MessagePage': MessagePage,
+    'MessageTask': MessageTask,
     'ModelSpendBalanceResource': ModelSpendBalanceResource,
     'ModelSpendReconciliationResource': ModelSpendReconciliationResource,
     'ModelSpendReservationResource': ModelSpendReservationResource,
@@ -2145,6 +2283,16 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RecoveryResource': RecoveryResource,
     'RedriveWorkResult': RedriveWorkResult,
     'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
+    'RegistrationAuthority': RegistrationAuthority,
+    'RegistrationDefinition': RegistrationDefinition,
+    'RegistrationDeployment': RegistrationDeployment,
+    'RegistrationInstallation': RegistrationInstallation,
+    'RegistrationPool': RegistrationPool,
+    'RegistrationPublisher': RegistrationPublisher,
+    'RegistrationReadback': RegistrationReadback,
+    'RegistrationReadbackRequest': RegistrationReadbackRequest,
+    'RegistrationVersion': RegistrationVersion,
+    'RegistrationWorker': RegistrationWorker,
     'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
     'RequestHumanDecisionRequest': RequestHumanDecisionRequest,
@@ -2494,7 +2642,7 @@ class AgentDbClient:
     def completeAttempt(self, body: CompleteAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/complete", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
-    def failAttempt(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
+    def failAttempt(self, body: FailAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/fail", attemptId=attemptId), body, 'attempt', options), 'AttemptResource')
 
     def startExecution(self, body: WorkerAttemptRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ExecutionResource:
@@ -2908,3 +3056,24 @@ class AgentDbClient:
 
     def retireAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
         return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retire", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')
+
+    def readRegistration(self, body: RegistrationReadbackRequest, options: AgentDbRequestOptions | None = None) -> RegistrationReadback:
+        return _decode(self._request('POST', "/v1/admin/registration/readback", body, 'platformAdmin', options), 'RegistrationReadback')
+
+    def acceptMessage(self, body: MessageIntent, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        return _decode(self._request('POST', "/v1/messages", body, 'client', options), 'MessageTask')
+
+    def listMessages(self, recipientId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> MessagePage:
+        params: dict[str, str] = {'recipientId': recipientId}
+        if limit is not None:
+            params['limit'] = str(limit)
+        if after is not None:
+            params['after'] = after
+        return _decode(self._request('GET', "/v1/messages", None, 'client', options, params=params), 'MessagePage')
+
+    def getMessage(self, taskId: str, recipientId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        params: dict[str, str] = {'recipientId': recipientId}
+        return _decode(self._request('GET', self._path("/v1/messages/{taskId}", taskId=taskId), None, 'client', options, params=params), 'MessageTask')
+
+    def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')

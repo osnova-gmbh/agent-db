@@ -115,6 +115,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'queue_replay_claim(text, bytea)',
     'queue_delivery_target(uuid, uuid, text)',
     'queue_fail_attempt(uuid, integer, text, text, uuid)',
+    'queue_fail_attempt(uuid, integer, text, text, uuid, boolean)',
     'queue_park_attempt(uuid, integer, text, uuid)',
     'queue_mutation_replay(uuid, uuid, text, text, text, bytea)',
     'queue_reserve_mutation(uuid, uuid, text, text, text, bytea)',
@@ -156,6 +157,36 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'cmd_complete_attempt(uuid, integer, text, text, bytea)',
     'cmd_settle_processing_attempt(jsonb, text, bytea)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
+  // Agent messaging delivery host (migrations 219-228): SECURITY DEFINER entry
+  // points that re-check tenant, principal and capability, plus read-only views.
+  ...[
+    'message_owner_visible(uuid, uuid)',
+    'require_message_capability(text, text)',
+    'purge_message_retention(integer)',
+    'purge_tenant_message_retention(integer)',
+    'message_admission_principal(text, uuid, text)',
+    'record_message_admission(text, text)',
+    'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid)',
+    'bind_external_message(uuid, uuid, text, text, uuid, text, uuid)',
+    // The unpinned overload remains callable only to fail closed for older hosts.
+    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer)',
+    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer, text)',
+    'reconcile_message_outcome(uuid, text)',
+    'rebind_message_delivery(uuid, uuid)',
+    'mark_message_attempted(uuid)',
+    'settle_message_delivery(uuid, text, jsonb, uuid, integer)',
+    'poll_message_delivery(uuid, jsonb, uuid, uuid, integer)',
+    'message_pending_count(text)',
+    'message_task_version(text, uuid)',
+    'cmd_get_run(uuid)',
+    'get_processing_item(jsonb)',
+    'lock_message_delivery(uuid)',
+    'lock_message_recovery(text)',
+    'record_message_cancellation(text, uuid, text)',
+  ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
+  ...['message_bindings', 'message_outbound', 'external_message_bindings'].map(
+    (name) => `agentdb_queue_api:core:${name}:SELECT`,
+  ),
 ]);
 
 export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {

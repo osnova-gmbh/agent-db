@@ -1366,7 +1366,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       'retained',
     ]);
   });
-  it('retains saved governance settings through the real forward migration to physical schema216', async () => {
+  it('retains saved governance settings through the real forward migration to physical schema228', async () => {
     const active = await stack.ownerQuery(
       "SELECT s.installation_id FROM core.agent_settings s JOIN core.agent_installations i USING(tenant_id,installation_id) WHERE s.tenant_id=$1 AND i.status='active' AND s.settings_key='invoice.processor' ORDER BY s.installation_id LIMIT 1",
       [stack.ids['tenantA']],
@@ -1392,7 +1392,7 @@ describe('database-owned settings and deterministic policy governance', () => {
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(216);
+    ).toBe(228);
     expect(await read()).toEqual(before);
     expect(
       (

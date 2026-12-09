@@ -8,6 +8,7 @@ import {
   parseParkAttemptRequest,
   parseSettleProcessingAttemptRequest,
   parseWorkerAttemptRequest,
+  parseFailAttemptRequest,
   type RequestIdentity,
 } from '@agentdb/contracts';
 import { HttpCommandError } from './errors.js';
@@ -90,7 +91,9 @@ export async function dispatchQueueDeliveryHttp(
         ? parseParkAttemptRequest(body)
         : verb === 'processing-outcome'
           ? parseSettleProcessingAttemptRequest(body)
-          : parseWorkerAttemptRequest(body);
+          : verb === 'fail'
+            ? parseFailAttemptRequest(body)
+            : parseWorkerAttemptRequest(body);
   const action =
     verb === 'processing-outcome'
       ? 'processing.outcome'

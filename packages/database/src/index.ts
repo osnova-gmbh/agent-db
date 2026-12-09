@@ -79,3 +79,37 @@ export { CommandError } from './sql.js';
 export type { SqlClient } from './sql.js';
 
 export { createProviderDispatchCredentialVerifier } from './provider-dispatch-credential.js';
+
+export {
+  createApiMessaging,
+  type MessageRecipient,
+  type MessagingLimits,
+  type NativeMessageAdmission,
+} from './messaging/index.js';
+export {
+  createMessageOutbox,
+  type MessagePeer,
+  type OutboundLimits,
+} from './messaging/outbound.js';
+
+export {
+  createExternalMessageBackend,
+  type ExternalMessageRecipient,
+} from './messaging/external.js';
+export {
+  DEFAULT_MESSAGE_RETENTION_DAYS,
+  MAX_MESSAGE_RETENTION_DAYS,
+  applyMessageRetention,
+  messageRetentionSeconds,
+} from './messaging/retention.js';
+export {
+  createReceiptSigner,
+  verifyReceipt,
+  deliveryReceipt,
+  deliverySubject,
+  canonicalSha256,
+  RECEIPT_PURPOSES,
+  RECEIPT_ALGORITHM,
+  type ReceiptSigner,
+  type SignedReceipt,
+} from './messaging/receipts.js';

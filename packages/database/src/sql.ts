@@ -50,6 +50,8 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   if (record.message === 'Query read timeout') {
     return new CommandError('database_response_timeout');
   }
+  // Malformed input text (for example a non-UUID identifier) is a caller error.
+  if (record.code === '22P02') return new CommandError('validation_failed');
   if (record.code === 'P0001' && record.message === 'conflict') {
     return new CommandError('version_conflict');
   }

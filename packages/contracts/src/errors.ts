@@ -2,6 +2,7 @@ import type { AgentDbId } from './ids.js';
 
 export const ERROR_CODES = [
   'authentication_required',
+  'overloaded',
   'permission_denied',
   'tenant_scope_violation',
   'not_found',
