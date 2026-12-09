@@ -192,6 +192,11 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'reserve_message_spend(uuid)',
     'record_message_spend_suspension(uuid)',
     'put_message_spend_budget(uuid, text, text, text, text, integer)',
+    // Migration 250: context readers the message policies evaluate once per statement.
+    // Granted to the same roles as message_owner_visible; they return only the caller's own
+    // tenant and principal, or NULL without a request context.
+    'message_owner_tenant()',
+    'message_owner_principal()',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
   ...[
     'message_bindings',

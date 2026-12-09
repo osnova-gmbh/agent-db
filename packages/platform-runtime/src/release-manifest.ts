@@ -217,6 +217,7 @@ export const RELEASE_MANIFEST = {
       '000229__message_trace_context',
       '000230__module_platform_contract',
       '000240__message_spend_budgets',
+      '000250__message_rls_per_statement',
       '000270__dead_action_attempt_release',
     ],
   },
