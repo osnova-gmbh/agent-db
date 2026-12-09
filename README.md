@@ -38,13 +38,13 @@ amplification advisory. [Upstream advisory](https://github.com/isaacs/minimatch/
 
 ## First run
 
-Prerequisites: Node 22 (`>=22 <23`), pnpm 10.28.0, Docker Engine, and the
+Prerequisites: Node 24.6 or later within 24 (`>=24.6 <25`), pnpm 10.28.0, Docker Engine, and the
 repository-owned PostgreSQL 17 image built by `infra/compose/` from its pinned
 official base. Host Node 24
 installs because `.npmrc` sets `engine-strict=false`; that is a local
 tolerance, not a supported runtime.
 
-`.nvmrc` selects Node.js 22. `pnpm check:versions` fails unless the running
+`.nvmrc` selects Node.js 24 (24.6 or later: ML-DSA delivery receipts need it). `pnpm check:versions` fails unless the running
 Node.js major is 22 and the pinned PostgreSQL major is 17.
 
 ```text
@@ -114,8 +114,8 @@ pnpm exec vitest run --project postgres tests/workspace/compose-foundation.postg
 checks clean-volume initialization, PostgreSQL 17, external SQL application,
 and fresh-volume isolation.
 
-If the host `pnpm` binary is Node 24 while `engines` asks for Node 22,
-every script prints `Unsupported engine: wanted: {"node":">=22 <23"}`.
+If the host `pnpm` binary runs on another Node major than `engines` asks for,
+every script prints `Unsupported engine: wanted: {"node":">=24.6 <25"}`.
 That warning is expected under `.npmrc` `engine-strict=false`.
 
 If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
@@ -155,7 +155,7 @@ scoped pools and operational probes, no migrations).
 
 ## Locked decisions
 
-1. PostgreSQL 17 and Node.js 22 are the supported foundation.
+1. PostgreSQL 17 and Node.js 24 are the supported foundation.
 2. The protected application schema is `core`.
 3. pg-boss is transport, never canonical work or case state.
 4. Runtime processes perform no DDL and receive no protected-table DML.

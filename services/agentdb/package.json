@@ -25,6 +25,11 @@
     "@agentdb/observability": "workspace:*",
     "@agentdb/platform-runtime": "workspace:*",
     "@agentdb/queue-pgboss": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "3.1.2",
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "pg": "^8.23.0"
   },
   "devDependencies": {

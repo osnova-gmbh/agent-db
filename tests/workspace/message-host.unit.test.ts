@@ -1,3 +1,5 @@
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { startMessageDeliveryHost } from '../../services/coordinator/src/message-delivery-host.ts';
 
@@ -55,4 +57,50 @@ describe('installed message delivery host', () => {
       }),
     ).toThrow('bounded');
   });
+});
+
+describe('message host process contract', () => {
+  const run = (module: string) =>
+    new Promise<{ stdout: string; stderr: string; code: number | null }>((resolve, reject) => {
+      const child = fork(
+        fileURLToPath(new URL('../../services/agentdb/dist/message-host.js', import.meta.url)),
+        [fileURLToPath(new URL(`./fixtures/message-host/${module}`, import.meta.url))],
+        { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] },
+      );
+      let stdout = '';
+      let stderr = '';
+      child.stdout!.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+        if (stdout.includes('\n') && child.connected)
+          child.send('shutdown', () => child.disconnect());
+      });
+      child.stderr!.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
+      child.once('error', reject);
+      child.once('exit', (code) => resolve({ stdout, stderr, code }));
+    });
+
+  it('prints one readiness line on stdout after start and drains on shutdown', async () => {
+    const result = await run('installed-host.mjs');
+    expect(result.code).toBe(0);
+    expect(
+      result.stdout
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line)),
+    ).toEqual([{ status: 'ready', service: 'message-host', metricsUrl: null }]);
+  }, 20000);
+
+  it('prints one bounded startup failure line on stderr and exits non-zero', async () => {
+    const result = await run('broken-host.mjs');
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(JSON.parse(result.stderr.trim())).toEqual({
+      msg: 'startup_failed',
+      service: 'message-host',
+      error_class: 'configuration',
+    });
+    expect(result.stderr).not.toContain('CANARY_SECRET');
+  }, 20000);
 });

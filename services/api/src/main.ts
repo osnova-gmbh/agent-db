@@ -1,4 +1,4 @@
-import type { ApiMessagingPort } from '@agentdb/application';
+import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
 import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
@@ -29,6 +29,7 @@ export interface ApiFactoryOptions {
   actionReview?: ApiActionReviewPort;
   mailboxQueue?: ApiMailboxQueuePort;
   messaging?: ApiMessagingPort;
+  messageTracer?: MessageTracer;
   artifacts: ApiArtifactTransferPort;
   telemetry: TelemetryPort;
   auth: HttpAuthPorts;
@@ -53,6 +54,7 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
     ...(options.actionReview ? { actionReview: options.actionReview } : {}),
     ...(options.mailboxQueue ? { mailboxQueue: options.mailboxQueue } : {}),
     ...(options.messaging ? { messaging: options.messaging } : {}),
+    ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
     auth: options.auth,
     port: options.adminPort,
     artifacts: options.artifacts,

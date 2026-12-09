@@ -1,4 +1,5 @@
-import { generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { rfc8785 } from '@agentdb/application';
 import { describe, expect, it } from 'vitest';
 import type { RequestIdentity } from '@agentdb/application';
 import {
@@ -11,7 +12,10 @@ import {
 import { externalDelivery } from '../../packages/database/src/messaging/external.ts';
 
 // Throwaway keys generated per test run; nothing is persisted or committed.
-const pair = () => generateKeyPairSync('ed25519');
+type Pair = { privateKey: KeyObject; publicKey: KeyObject };
+// ML-DSA needs Node.js 24.6 or later; the pinned @types/node predates the key type names.
+const keyPair = (type: string): Pair => generateKeyPairSync(type as 'ed25519') as Pair;
+const pair = () => keyPair('ml-dsa-65');
 const intent = {
   recipientId: 'lab',
   messageId: 'm-1',
@@ -21,13 +25,13 @@ const intent = {
 };
 const allow = (entries: Array<[string, KeyObject]>) => new Map(entries);
 
-describe('Ed25519 delivery receipts', () => {
+describe('ML-DSA-65 delivery receipts', () => {
   it('signs a canonical receipt that verifies against its kid', () => {
     const { privateKey, publicKey } = pair();
     const receipt = deliveryReceipt(createReceiptSigner({ kid: 'k1', privateKey }), intent);
     expect(receipt).toMatchObject({
       kid: 'k1',
-      alg: 'Ed25519',
+      alg: 'ML-DSA-65',
       message_id: 'm-1',
       to_organization: 'lab',
     });
@@ -86,9 +90,63 @@ describe('Ed25519 delivery receipts', () => {
     expect(() => verifyReceipt(after, retired)).not.toThrow();
   });
 
-  it('refuses non-Ed25519 keys, bad kids and reserved fields', () => {
+  it('produces 3309-byte signatures and a public JWK in the token key form', () => {
+    const { privateKey, publicKey } = pair();
+    const receipt = deliveryReceipt(createReceiptSigner({ kid: 'k1', privateKey }), intent);
+    expect(Buffer.from(String(receipt.signature), 'base64url')).toHaveLength(3309);
+    expect(publicKey.export({ format: 'jwk' })).toMatchObject({ kty: 'AKP', alg: 'ML-DSA-65' });
+  });
+
+  it('refuses Ed25519 and ML-DSA-44 receipts and keys', () => {
+    const { publicKey } = pair();
+    const classic = generateKeyPairSync('ed25519');
+    const payload = {
+      version: 1,
+      purpose: 'message.delivery',
+      message_id: 'm-1',
+      kid: 'k1',
+      alg: 'Ed25519',
+    };
+    const ed25519Receipt = {
+      ...payload,
+      signature: sign(null, Buffer.from(rfc8785(payload)), classic.privateKey).toString(
+        'base64url',
+      ),
+    };
+    expect(() => verifyReceipt(ed25519Receipt, allow([['k1', publicKey]]))).toThrow(
+      'receipt_unsigned',
+    );
+    expect(() => verifyReceipt(ed25519Receipt, allow([['k1', classic.publicKey]]))).toThrow(
+      'receipt_unsigned',
+    );
+    const small = keyPair('ml-dsa-44');
+    const mlDsa44 = { ...payload, alg: 'ML-DSA-65' };
+    const mlDsa44Receipt = {
+      ...mlDsa44,
+      signature: sign(null, Buffer.from(rfc8785(mlDsa44)), small.privateKey).toString('base64url'),
+    };
+    expect(() => verifyReceipt(mlDsa44Receipt, allow([['k1', small.publicKey]]))).toThrow(
+      'ML-DSA-65 public key required',
+    );
+    expect(() => verifyReceipt(mlDsa44Receipt, allow([['k1', publicKey]]))).toThrow(
+      'receipt_signature_invalid',
+    );
+    expect(() =>
+      verifyReceipt({ ...mlDsa44Receipt, alg: 'ML-DSA-44' }, allow([['k1', small.publicKey]])),
+    ).toThrow('receipt_unsigned');
+    expect(() => createReceiptSigner({ kid: 'k1', privateKey: classic.privateKey })).toThrow(
+      'ML-DSA-65',
+    );
+    expect(() => createReceiptSigner({ kid: 'k1', privateKey: small.privateKey })).toThrow(
+      'ML-DSA-65',
+    );
+  });
+
+  it('refuses non-ML-DSA-65 keys, bad kids and reserved fields', () => {
     const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    expect(() => createReceiptSigner({ kid: 'k1', privateKey: rsa.privateKey })).toThrow('Ed25519');
+    expect(() => createReceiptSigner({ kid: 'k1', privateKey: rsa.privateKey })).toThrow(
+      'ML-DSA-65',
+    );
     expect(() => createReceiptSigner({ kid: '../x', privateKey: pair().privateKey })).toThrow();
     const signer = createReceiptSigner({ kid: 'k1', privateKey: pair().privateKey });
     expect(() => signer.sign({ kid: 'other' })).toThrow('must not set');
@@ -105,14 +163,16 @@ describe('Ed25519 delivery receipts', () => {
         operations: ['op.v1'],
         validate: (input) => input,
         acceptOrInspect: async (_identity, _intent, _signal, _previous, delivery) => {
-          seen.push(delivery?.receipt);
+          seen.push(delivery?.receipt, delivery?.traceparent);
           return { state: 'queued' };
         },
       },
       identity,
       createReceiptSigner({ kid: 'k1', privateKey }),
     );
-    await deliver(intent, new AbortController().signal);
+    const traceparent = `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`;
+    await deliver(intent, new AbortController().signal, null, { priorAttempt: false, traceparent });
+    expect(seen[1]).toBe(traceparent);
     expect(
       verifyReceipt(seen[0] as Record<string, unknown>, allow([['k1', publicKey]])),
     ).toBeTruthy();

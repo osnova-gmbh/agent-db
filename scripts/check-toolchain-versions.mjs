@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { composeQuery } from './compose.mjs';
 
-export const EXPECTED_NODE_MAJOR = 22;
+// Node 24.6.0 is the first release whose node:crypto signs and verifies ML-DSA.
+export const EXPECTED_NODE_MAJOR = 24;
+export const MINIMUM_NODE_MINOR = 6;
 export const EXPECTED_POSTGRES_MAJOR = 17;
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -23,6 +25,12 @@ export function assertToolchainVersions({ nodeVersion, postgresVersion }) {
   if (nodeMajor !== EXPECTED_NODE_MAJOR) {
     throw new Error(
       `Node.js major ${nodeMajor} is unsupported; expected major ${EXPECTED_NODE_MAJOR}.`,
+    );
+  }
+  const nodeMinor = Number(/^v?\d+\.(\d+)/.exec(String(nodeVersion).trim())?.[1] ?? 0);
+  if (nodeMinor < MINIMUM_NODE_MINOR) {
+    throw new Error(
+      `Node.js ${String(nodeVersion).trim()} is unsupported; ML-DSA needs ${EXPECTED_NODE_MAJOR}.${MINIMUM_NODE_MINOR}.0 or later.`,
     );
   }
 

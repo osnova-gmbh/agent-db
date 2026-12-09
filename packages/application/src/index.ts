@@ -50,7 +50,17 @@ export type {
   TelemetryPort,
 } from './ports.js';
 
-export type { ApiMessagingPort } from './messaging.js';
+export type { ApiMessagingPort, MessageRequestContext } from './messaging.js';
+export {
+  parseTraceparent,
+  formatTraceparent,
+  propagatingTracer,
+  traceIdAsUuid,
+  type TraceContext,
+  type MessageSpan,
+  type MessageTracer,
+  type SpanAttributes,
+} from './message-trace.js';
 
 export { parseMessageIntent, rfc8785 } from '@agentdb/contracts';
 export type { MessageIntent, MessageTask, MessagePage } from '@agentdb/contracts';

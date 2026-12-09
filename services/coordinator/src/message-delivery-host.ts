@@ -14,7 +14,7 @@ export function startMessageDeliveryHost(options: {
   concurrency: number;
   pollIntervalMs: number;
   onError(error: unknown): void;
-}): { stop(): Promise<void> } {
+}): { stop(): Promise<void>; readonly workers: number } {
   if (
     !Number.isSafeInteger(options.concurrency) ||
     options.concurrency < 1 ||
@@ -52,11 +52,11 @@ export function startMessageDeliveryHost(options: {
       }
     }
   }
-  const workers = Array.from(
-    { length: Math.min(options.concurrency, options.registrations.length) },
-    pump,
-  );
+  // Effective parallelism is min(concurrency, delivery principals): one worker per principal at most.
+  const count = Math.min(options.concurrency, options.registrations.length);
+  const workers = Array.from({ length: count }, pump);
   return {
+    workers: count,
     async stop() {
       stop.abort();
       await Promise.all(workers);

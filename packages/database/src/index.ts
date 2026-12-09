@@ -90,7 +90,16 @@ export {
   createMessageOutbox,
   type MessagePeer,
   type OutboundLimits,
+  type OutboxOptions,
 } from './messaging/outbound.js';
+export {
+  DELIVERY_FAILURE_CODES,
+  deliveryFailureCode,
+  type DeliveryAttempt,
+  type DeliveryFailureCode,
+  type DeliveryObserver,
+} from './messaging/delivery-observer.js';
+export { readMessageObligations, type MessageObligationSnapshot } from './messaging/metrics.js';
 
 export {
   createExternalMessageBackend,

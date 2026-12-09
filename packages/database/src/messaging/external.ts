@@ -6,9 +6,15 @@ import type {
   ApiTransactionalQueuePort,
   RequestIdentity,
 } from '@agentdb/application';
-import { parseMessageIntent, type MessageIntent, type MessageTask } from '@agentdb/application';
+import {
+  parseMessageIntent,
+  type MessageIntent,
+  type MessageRequestContext,
+  type MessageTask,
+} from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
-import { createMessageOutbox, type OutboundLimits } from './outbound.js';
+import { createMessageOutbox, type OutboundLimits, type OutboxOptions } from './outbound.js';
+import { readMessageObligations, type MessageObligationSnapshot } from './metrics.js';
 import { deliveryReceipt, type ReceiptSigner, type SignedReceipt } from './receipts.js';
 
 export interface ExternalMessageRecipient {
@@ -25,8 +31,11 @@ export interface ExternalMessageRecipient {
     intent: MessageIntent,
     signal: AbortSignal,
     previous?: Record<string, unknown> | null,
-    /** receipt: AgentDB's Ed25519-signed delivery receipt, when a signer is configured. */
-    delivery?: { receipt?: SignedReceipt },
+    /**
+     * receipt: AgentDB's ML-DSA-65 signed delivery receipt, when a signer is configured.
+     * traceparent: the delivery attempt's span, to forward to the recipient as a header.
+     */
+    delivery?: { receipt?: SignedReceipt; traceparent?: string },
   ): Promise<Record<string, unknown>>;
 }
 /** Error codes a recipient may report as a known, final refusal of a new message. */
@@ -49,20 +58,17 @@ export function externalDelivery(
     intent: MessageIntent,
     signal: AbortSignal,
     previous?: Record<string, unknown> | null,
-    context?: { priorAttempt: boolean },
+    context?: { priorAttempt: boolean; traceparent?: string },
   ): Promise<
     { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
   > => {
     try {
       return {
         accepted: true,
-        receipt: await recipient.acceptOrInspect(
-          identity,
-          intent,
-          signal,
-          previous,
-          signer ? { receipt: deliveryReceipt(signer, intent) } : {},
-        ),
+        receipt: await recipient.acceptOrInspect(identity, intent, signal, previous, {
+          ...(signer ? { receipt: deliveryReceipt(signer, intent) } : {}),
+          ...(context?.traceparent ? { traceparent: context.traceparent } : {}),
+        }),
       };
     } catch (error) {
       const record = (typeof error === 'object' && error !== null ? error : {}) as {
@@ -91,10 +97,11 @@ export function createExternalMessageBackend(
   queue: ApiTransactionalQueuePort,
   recipients: readonly ExternalMessageRecipient[],
   limits: OutboundLimits,
-  options: { receiptSigner?: ReceiptSigner } = {},
+  options: { receiptSigner?: ReceiptSigner } & OutboxOptions = {},
 ): ApiMessagingPort & {
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
+  obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
 } {
   const transact = messageTransactions(pool, limits);
   const registry = new Map(recipients.map((r) => [r.id, r]));
@@ -115,6 +122,10 @@ export function createExternalMessageBackend(
         deliver: externalDelivery(r, identity, options.receiptSigner),
       })),
       limits,
+      {
+        ...(options.tracer ? { tracer: options.tracer } : {}),
+        ...(options.observer ? { observer: options.observer } : {}),
+      },
     );
   async function binding(
     identity: RequestIdentity,
@@ -132,8 +143,13 @@ export function createExternalMessageBackend(
       return row;
     });
   }
-  async function project(identity: RequestIdentity, row: ExternalBinding): Promise<MessageTask> {
+  async function project(
+    identity: RequestIdentity,
+    row: ExternalBinding,
+    context?: MessageRequestContext,
+  ): Promise<MessageTask> {
     const delivery = await outbox(identity).inspect(row.delivery_id);
+    if (context && delivery.traceparent) context.messageTraceparent = delivery.traceparent;
     const receipt = delivery.receipt;
     const allowed = ['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled'];
     let state =
@@ -158,7 +174,7 @@ export function createExternalMessageBackend(
   return boundAdmissions(
     {
       capability: 'api-messaging',
-      async accept(identity, raw) {
+      async accept(identity, raw, context) {
         let intent = parseMessageIntent(raw);
         const recipient = registry.get(intent.recipientId);
         if (!recipient || !recipient.operations.includes(intent.operation))
@@ -170,7 +186,12 @@ export function createExternalMessageBackend(
           await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
             intent.recipientId,
           ]);
-          const delivery = await outbox(identity).enqueueInTransaction(tx, intent);
+          const delivery = await outbox(identity).enqueueInTransaction(
+            tx,
+            intent,
+            context?.traceparent,
+          );
+          if (context) context.replay = delivery.replay;
           const old = await queryOne<ExternalBinding>(
             tx.client,
             'SELECT * FROM core.external_message_bindings WHERE recipient_id=$1 AND message_id=$2',
@@ -196,8 +217,8 @@ export function createExternalMessageBackend(
         });
         return project(identity, row);
       },
-      get: async (identity, recipientId, taskId) =>
-        project(identity, await binding(identity, recipientId, taskId)),
+      get: async (identity, recipientId, taskId, context) =>
+        project(identity, await binding(identity, recipientId, taskId), context),
       async list(identity, recipientId, limit, after) {
         if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
           throw new CommandError('validation_failed', 'page size');
@@ -226,17 +247,18 @@ export function createExternalMessageBackend(
           ...(rows.rows.length > limit ? { nextCursor: tasks[tasks.length - 1]!.taskId } : {}),
         };
       },
-      async cancel(identity, recipientId, taskId) {
+      async cancel(identity, recipientId, taskId, _messageId, context) {
         await transact(identity, (tx) =>
           queryOne(tx.client, "SELECT core.require_message_capability($1,'cancel')", [recipientId]),
         );
         const row = await binding(identity, recipientId, taskId);
-        const task = await project(identity, row);
+        const task = await project(identity, row, context);
         if (['completed', 'failed', 'cancelled'].includes(task.state)) return task;
         throw new CommandError('invalid_transition', 'external cancellation unavailable');
       },
       runOne: (identity) => outbox(identity).runOne(),
       reconcile: (identity) => outbox(identity).reconcile(),
+      obligations: (identity) => transact(identity, (tx) => readMessageObligations(tx.client)),
     },
     limits.maxConcurrentAdmissions,
   );

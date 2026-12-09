@@ -78,3 +78,76 @@ describe('messaging HTTP routes reject malformed input as validation failures', 
     for (const fn of ['get', 'list', 'cancel'] as const) expect(p[fn]).not.toHaveBeenCalled();
   });
 });
+
+describe('messaging HTTP response headers', () => {
+  const inbound = `00-${'1a'.repeat(16)}-${'2b'.repeat(8)}-01`;
+  const message = {
+    recipientId: 'r',
+    messageId: 'm',
+    operation: 'op.v1',
+    input: {},
+    expiresAt: '2030-01-01T00:00:00.000Z',
+  };
+
+  it('answers an accept with the replay signal and continues the inbound trace', async () => {
+    for (const replay of [false, true]) {
+      const p = port();
+      vi.mocked(p.accept).mockImplementation(async (_identity, _intent, context) => {
+        expect(context?.traceparent?.slice(0, 35)).toBe(inbound.slice(0, 35));
+        expect(context?.traceparent).not.toBe(inbound);
+        context!.replay = replay;
+        return {} as never;
+      });
+      const result = await dispatchMessagingHttp(
+        'POST',
+        new URL('http://x/v1/messages'),
+        identity,
+        message,
+        p,
+        { traceparent: inbound },
+      );
+      expect(result?.headers?.['x-agentdb-message-replay']).toBe(String(replay));
+      expect(result?.body).toEqual({});
+    }
+  });
+
+  it('returns the stored trace on get and cancel and no replay header there', async () => {
+    const stored = `00-${'3c'.repeat(16)}-${'4d'.repeat(8)}-01`;
+    const p = port();
+    const note = async (...args: unknown[]) => {
+      (args.at(-1) as { messageTraceparent?: string }).messageTraceparent = stored;
+      return {} as never;
+    };
+    vi.mocked(p.get).mockImplementation(note);
+    vi.mocked(p.cancel).mockImplementation(note);
+    const got = await dispatchMessagingHttp(
+      'GET',
+      new URL(`http://x/v1/messages/${task}?recipientId=r`),
+      identity,
+      undefined,
+      p,
+    );
+    expect(got?.headers).toEqual({ 'x-agentdb-message-traceparent': stored });
+    const cancelled = await dispatchMessagingHttp(
+      'POST',
+      new URL(`http://x/v1/messages/${task}/cancel`),
+      identity,
+      { recipientId: 'r', messageId: 'm' },
+      p,
+    );
+    expect(cancelled?.headers).toEqual({ 'x-agentdb-message-traceparent': stored });
+  });
+
+  it('starts a new trace for a malformed inbound traceparent', async () => {
+    const p = port();
+    let seen: string | undefined;
+    vi.mocked(p.accept).mockImplementation(async (_identity, _intent, context) => {
+      seen = context?.traceparent;
+      return {} as never;
+    });
+    await dispatchMessagingHttp('POST', new URL('http://x/v1/messages'), identity, message, p, {
+      traceparent: 'not-a-trace',
+    });
+    expect(seen).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+  });
+});

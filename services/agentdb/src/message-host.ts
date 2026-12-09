@@ -1,13 +1,59 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import type { RequestIdentity } from '@agentdb/application';
+import type { MessageObligationSnapshot } from '@agentdb/database';
 import { startMessageDeliveryHost, type MessageDeliveryRegistration } from '@agentdb/coordinator';
+import {
+  hostErrorClass,
+  serveMetrics,
+  startupErrorClass,
+  writeHostLog,
+  type MessageHostMetrics,
+} from './message-host-metrics.js';
 
 export interface InstalledMessageHost {
   registrations: readonly MessageDeliveryRegistration[];
   concurrency: number;
   pollIntervalMs: number;
+  /** Delivery-host series; served when metricsPort is set. */
+  metrics?: MessageHostMetrics;
+  metricsPort?: number;
+  /** Read-only obligation counts for one delivery principal, under its row-level security. */
+  obligations?(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
   close(): Promise<void>;
+}
+
+const OBLIGATION_INTERVAL_MS = 15_000;
+
+/** One bounded pass over the delivery principals; never per scrape, never in parallel. */
+function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): Promise<void> {
+  const { metrics, obligations } = installed;
+  if (!metrics || !obligations) return Promise.resolve();
+  const run = async () => {
+    const snapshots: MessageObligationSnapshot[] = [];
+    for (const registration of installed.registrations) {
+      if (signal.aborted) return;
+      try {
+        snapshots.push(await obligations(registration.identity));
+      } catch (error) {
+        metrics.recordHostError(hostErrorClass(error));
+      }
+    }
+    metrics.recordObligations(snapshots);
+  };
+  return (async () => {
+    while (!signal.aborted) {
+      await run();
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, OBLIGATION_INTERVAL_MS);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          done();
+        });
+      });
+    }
+  })();
 }
 
 /** Configuration is installed operator code, never a path or module from a message. */
@@ -21,16 +67,33 @@ async function main(): Promise<void> {
     throw new Error('installed module must export createMessageHost');
   const installed = await module.createMessageHost();
   const host = startMessageDeliveryHost({
-    ...installed,
-    onError: () => {
-      process.stderr.write('message delivery attempt failed; durable recovery retained\n');
+    registrations: installed.registrations,
+    concurrency: installed.concurrency,
+    pollIntervalMs: installed.pollIntervalMs,
+    onError: (error) => {
+      const errorClass = hostErrorClass(error);
+      installed.metrics?.recordHostError(errorClass);
+      writeHostLog({ msg: 'host_error', error_class: errorClass, retained: 'durable_recovery' });
     },
   });
+  if (installed.metrics) installed.metrics.workers = host.workers;
+  const metricsServer =
+    installed.metrics && installed.metricsPort !== undefined
+      ? await serveMetrics(installed.metrics, installed.metricsPort)
+      : undefined;
+  const polling = new AbortController();
+  const poller = pollObligations(installed, polling.signal);
+  process.stdout.write(
+    `${JSON.stringify({ status: 'ready', service: 'message-host', metricsUrl: metricsServer?.url ?? null })}\n`,
+  );
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
     stopping = true;
+    polling.abort();
     await host.stop();
+    await poller;
+    await metricsServer?.close();
     await installed.close();
   };
   process.once('SIGINT', () => {
@@ -43,7 +106,9 @@ async function main(): Promise<void> {
     if (message === 'shutdown') void stop();
   });
 }
-void main().catch(() => {
-  process.stderr.write('message host startup failed\n');
+void main().catch((error: unknown) => {
+  process.stderr.write(
+    `${JSON.stringify({ msg: 'startup_failed', service: 'message-host', error_class: startupErrorClass(error) })}\n`,
+  );
   process.exitCode = 1;
 });
