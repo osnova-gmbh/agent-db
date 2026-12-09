@@ -47,6 +47,91 @@ describe('installed message delivery host', () => {
     await stopped;
     expect(calls).toBe(1);
   });
+  const identity = (principalId: string) => ({
+    scope: 'tenant' as const,
+    tenantId: 'tenant',
+    principalId,
+    requestId: 'request',
+    correlationId: 'correlation',
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+  it('drains a busy principal without sleeping on idle principals', async () => {
+    let waiting = 50;
+    const idle = Array.from({ length: 4 }, (_, i) => ({
+      identity: identity(`idle-${i}`),
+      backend: { reconcile: async () => 0, runOne: async () => false },
+    }));
+    const host = startMessageDeliveryHost({
+      registrations: [
+        ...idle,
+        {
+          identity: identity('busy'),
+          backend: {
+            reconcile: async () => 0,
+            runOne: async () => (waiting > 0 ? (waiting--, true) : false),
+          },
+        },
+      ],
+      concurrency: 1,
+      pollIntervalMs: 60_000,
+      onError: (error) => {
+        throw error;
+      },
+    });
+    await settle();
+    await host.stop();
+    expect(waiting).toBe(0);
+  });
+
+  it('sleeps once a full round of principals finds no work', async () => {
+    let calls = 0;
+    const host = startMessageDeliveryHost({
+      registrations: ['a', 'b', 'c'].map((name) => ({
+        identity: identity(name),
+        backend: {
+          reconcile: async () => 0,
+          runOne: async () => {
+            calls++;
+            return false;
+          },
+        },
+      })),
+      concurrency: 1,
+      pollIntervalMs: 60_000,
+      onError: (error) => {
+        throw error;
+      },
+    });
+    await settle();
+    await host.stop();
+    expect(calls).toBe(3);
+  });
+
+  it('sleeps after a failed claim without trying the next principal', async () => {
+    let calls = 0;
+    const errors: unknown[] = [];
+    const host = startMessageDeliveryHost({
+      registrations: ['a', 'b'].map((name) => ({
+        identity: identity(name),
+        backend: {
+          reconcile: async () => 0,
+          runOne: async () => {
+            calls++;
+            throw new Error('claim failed');
+          },
+        },
+      })),
+      concurrency: 1,
+      pollIntervalMs: 60_000,
+      onError: (error) => errors.push(error),
+    });
+    await settle();
+    await host.stop();
+    expect(calls).toBe(1);
+    expect(errors).toHaveLength(1);
+  });
+
   it('rejects unbounded or empty host configuration', () => {
     expect(() =>
       startMessageDeliveryHost({

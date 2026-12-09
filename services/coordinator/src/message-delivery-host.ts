@@ -39,14 +39,22 @@ export function startMessageDeliveryHost(options: {
       if (stop.signal.aborted) done();
     });
   }
+  // A worker sleeps only after as many consecutive empty principals as there are
+  // principals, so idle principals never hold back one that has work waiting.
   async function pump(): Promise<void> {
+    let empty = 0;
     while (!stop.signal.aborted) {
       const registration = options.registrations[next++ % options.registrations.length]!;
       try {
         await registration.backend.reconcile(registration.identity);
         const found = await registration.backend.runOne(registration.identity);
-        if (!found) await delay();
+        empty = found ? 0 : empty + 1;
+        if (empty >= options.registrations.length) {
+          empty = 0;
+          await delay();
+        }
       } catch (error) {
+        empty = 0;
         options.onError(error);
         await delay();
       }
