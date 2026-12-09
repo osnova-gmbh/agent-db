@@ -13,7 +13,12 @@ import {
   type MessageTask,
 } from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
-import { createMessageOutbox, type OutboundLimits, type OutboxOptions } from './outbound.js';
+import {
+  createMessageOutbox,
+  notifyEnqueued,
+  type OutboundLimits,
+  type OutboxOptions,
+} from './outbound.js';
 import {
   readMessageObligations,
   readMessageSpend,
@@ -106,6 +111,7 @@ export function createExternalMessageBackend(
 ): ApiMessagingPort & {
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
+  purgeRetention(identity: RequestIdentity): Promise<number>;
   obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
   spend(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
 } {
@@ -188,6 +194,7 @@ export function createExternalMessageBackend(
         intent = { ...intent, input: recipient.validate(intent.input, intent.operation) };
         if (intent.taskId)
           throw new CommandError('invalid_transition', 'external continuation unavailable');
+        let enqueued = false;
         const row = await transact(identity, async (tx) => {
           await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
             intent.recipientId,
@@ -197,6 +204,7 @@ export function createExternalMessageBackend(
             intent,
             context?.traceparent,
           );
+          enqueued = !delivery.replay;
           if (context) context.replay = delivery.replay;
           const old = await queryOne<ExternalBinding>(
             tx.client,
@@ -221,6 +229,8 @@ export function createExternalMessageBackend(
           if (!created) throw new CommandError('internal_error');
           return created;
         });
+        // After commit, so a woken delivery worker can see the new job.
+        if (enqueued) notifyEnqueued(options.onEnqueued);
         return project(identity, row);
       },
       get: async (identity, recipientId, taskId, context) =>
@@ -264,7 +274,9 @@ export function createExternalMessageBackend(
       },
       runOne: (identity) => outbox(identity).runOne(),
       reconcile: (identity) => outbox(identity).reconcile(),
-      obligations: (identity) => transact(identity, (tx) => readMessageObligations(tx.client)),
+      purgeRetention: (identity) => outbox(identity).purgeRetention(),
+      obligations: (identity) =>
+        transact(identity, (tx) => readMessageObligations(tx.client, identity)),
       spend: (identity) => transact(identity, (tx) => readMessageSpend(tx.client)),
     },
     limits.maxConcurrentAdmissions,
