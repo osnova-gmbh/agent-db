@@ -154,7 +154,10 @@ export function verifyJwtSignature(
       throw authenticationRequired('jwt signing key algorithm mismatch');
     }
     const publicKey = base64UrlDecode(jwk.pub);
-    if (publicKey.length !== ML_DSA_65_PUBLIC_KEY_BYTES || signature.length !== ML_DSA_65_SIGNATURE_BYTES) {
+    if (
+      publicKey.length !== ML_DSA_65_PUBLIC_KEY_BYTES ||
+      signature.length !== ML_DSA_65_SIGNATURE_BYTES
+    ) {
       throw authenticationRequired('jwt signature invalid');
     }
     let valid = false;
