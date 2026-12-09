@@ -70,8 +70,19 @@ describe('module manifest format 2', () => {
   it('publishes separate interchange schemas for each format', () => {
     expect(moduleContractSchemas(1)).toBe(MODULE_CONTRACT_SCHEMAS);
     expect(moduleContractSchemas(2)).toBe(MODULE_CONTRACT_SCHEMAS_V2);
-    const v1 = MODULE_CONTRACT_SCHEMAS['manifest'] as { $id: string; $defs: any };
-    const v2 = MODULE_CONTRACT_SCHEMAS_V2['manifest'] as { $id: string; $defs: any };
+    type ManifestSchema = {
+      $id: string;
+      $defs: {
+        manifest: {
+          properties: {
+            formatVersion: unknown;
+            platform: { properties: Record<string, unknown> };
+          };
+        };
+      };
+    };
+    const v1 = MODULE_CONTRACT_SCHEMAS['manifest'] as unknown as ManifestSchema;
+    const v2 = MODULE_CONTRACT_SCHEMAS_V2['manifest'] as unknown as ManifestSchema;
     expect(v1.$id).toBe('urn:agentdb:database-module:v1:manifest');
     expect(v2.$id).toBe('urn:agentdb:database-module:v2:manifest');
     expect(v2.$defs.manifest.properties.formatVersion).toEqual({ const: 2 });
