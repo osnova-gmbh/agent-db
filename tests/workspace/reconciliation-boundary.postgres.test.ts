@@ -138,6 +138,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000230__module_platform_contract',
       '000240__message_spend_budgets',
       '000250__message_rls_per_statement',
+      '000260__message_batch_commands',
     ]);
     expect(
       (
