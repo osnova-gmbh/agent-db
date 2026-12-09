@@ -330,6 +330,7 @@ describe('core migration runner', () => {
         '000226__messaging_client_release',
         '000227__messaging_query_contract',
         '000228__message_destination_pin',
+        '000230__module_platform_contract',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });

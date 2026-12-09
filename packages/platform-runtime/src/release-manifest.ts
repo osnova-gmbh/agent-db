@@ -214,6 +214,7 @@ export const RELEASE_MANIFEST = {
       '000226__messaging_client_release',
       '000227__messaging_query_contract',
       '000228__message_destination_pin',
+      '000230__module_platform_contract',
     ],
   },
   components: {

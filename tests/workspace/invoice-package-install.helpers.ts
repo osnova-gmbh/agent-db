@@ -25,14 +25,15 @@ function migrationConfig(stack: GovernanceStack, database: string): pg.ClientCon
 export async function installInvoicePackage(
   stack: GovernanceStack,
   installationId = stack.ids['installationA']!,
+  fixture: 'invoice-package' | 'invoice-package-format2' = 'invoice-package',
 ): Promise<{ manifest: ModuleManifest; artifactSha256: string }> {
-  const bundlePath = fileURLToPath(new URL('./fixtures/invoice-package/bundle', import.meta.url));
+  const bundlePath = fileURLToPath(new URL(`./fixtures/${fixture}/bundle`, import.meta.url));
   const manifest = parseModuleManifest(
     JSON.parse(await readFile(`${bundlePath}/manifest.json`, 'utf8')),
   );
   const artifactSha256 = manifestDigest(manifest);
   const provenance = JSON.parse(
-    await readFile(new URL('./fixtures/invoice-package/provenance.json', import.meta.url), 'utf8'),
+    await readFile(new URL(`./fixtures/${fixture}/provenance.json`, import.meta.url), 'utf8'),
   ) as { artifactSha256: string };
   if (artifactSha256 !== provenance.artifactSha256) throw new Error('Invoice fixture digest drift');
   const database = await stack.ownerQuery('SELECT current_database() AS name');

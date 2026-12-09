@@ -121,12 +121,68 @@ the range; preserve previously approved bytes and installation history. The
 intentionally install the immutable `maxSchema: 199` cohort on its historical
 fixture, then separately verify forward-upgrade behavior.
 
-A stable module ABI/capability contract could remove recertification for unrelated
-additive migrations, but format v1 does not declare that guarantee. Such a contract
-must be specified and verified explicitly rather than changing which version
-counter the existing bounds check uses.
+Format v1 stays exactly as described above, so approved format-1 artifacts and
+their installation history keep their meaning. New modules use format v2.
 
-Versioned interchange schemas live in `docs/contracts/database-module/v1`.
+## Module platform contract
+
+The module platform contract is the versioned list of `core` objects a module may
+use: functions with their identity arguments and result types, and tables or views
+with their columns and types. Version 1.0 was seeded from the SQL of the Invoice
+module 1.6.4 and the two policy modules in `modules/`. The committed versions live
+in [`platform-contract-data.ts`](../../packages/module-kit/src/platform-contract-data.ts).
+
+- **Published.** Migration `000230__module_platform_contract` creates the immutable
+  history table `core.module_platform_contracts(major, minor, sha256)` and publishes
+  1.0. The digest is SHA-256 over the canonical JSON of the committed snapshot.
+- **Changing a listed object.** A migration that adds to a listed object (a new
+  overload, a new column) inserts the next `minor` in the same file; a change or a
+  removal inserts the next `major` with `minor` 0. Add the matching snapshot after
+  the previous one; never edit a published snapshot.
+- **Verified.** [The PostgreSQL contract test](../../tests/workspace/module-platform-contract.postgres.test.ts)
+  migrates a fresh database and compares the catalog with the latest snapshot. Any
+  unrecorded difference fails, every published row must match its snapshot's
+  digest, and within one `major` every earlier function and column must still be
+  present unchanged. So "this migration does not concern modules" is a test
+  result. To seed a new snapshot, run that test with
+  `AGENTDB_PLATFORM_CONTRACT_SEED` (comma-separated object names) and
+  `AGENTDB_PLATFORM_CONTRACT_OUT` (output file).
+
+### Format v2
+
+Format v2 is format v1 with one difference: `platform` is
+`{ "contract": { "major": 1, "minor": 0 } }`, the contract version the module was
+built and tested against. The [interchange schemas](../contracts/database-module/v2)
+describe it. For a format-2 bundle the deployment planner:
+
+1. reads the latest row of `core.module_platform_contracts`; none means refusal;
+2. requires the published `major` to equal the declared one and the published
+   `minor` to be at least the declared one, else `platform compatibility`;
+3. requires the published version and digest to match a snapshot shipped with the
+   deployment code, else `platform contract unavailable`;
+4. refuses the bundle when any migration names a `core` object outside that
+   snapshot, else `platform contract object`. Comments are ignored; names inside
+   string literals count, because dynamic SQL uses them.
+
+A new `major` fails closed, as an exceeded range does for format v1. A core
+migration that passes the contract test needs no module release: a format-2
+module stays installable across it.
+
+### Building a format-2 module
+
+1. Build the bundle as for format v1, with `"formatVersion": 2` and
+   `"platform": {"contract": {"major": 1, "minor": 0}}` in place of `minSchema` and
+   `maxSchema`.
+2. Check that the migrations name only listed `core` objects, for example with
+   `coreObjectReferences` and `platformContractObjectNames` from `@agentdb/module-kit`.
+3. Publish it as a new immutable module version with its own artifact digest; keep
+   every earlier artifact byte for byte, and add the new digest to the approved
+   list.
+4. `node scripts/module-contracts.mjs` writes the format-2 interchange schemas
+   beside the generated contracts.
+
+Versioned interchange schemas live in `docs/contracts/database-module/v1` and
+`docs/contracts/database-module/v2`.
 `node scripts/module-contracts.mjs BUNDLE_PATH EXACT_SHA256 OUTPUT_DIRECTORY`
 verifies an offline artifact and emits its immutable catalog, OpenAPI document,
 typed Python and TypeScript clients, and interchange schemas. Installed versions

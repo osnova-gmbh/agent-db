@@ -107,11 +107,20 @@ export interface SemanticContract {
   }[];
   validationQuery?: { exportKey: string };
 }
+/** Format 1: an inclusive range of physical core migration heads. */
+export interface ModulePlatformRange {
+  minSchema: number;
+  maxSchema: number;
+}
+/** Format 2: the module platform contract version the module was built against. */
+export interface ModulePlatformContract {
+  contract: { major: number; minor: number };
+}
 export interface ModuleManifest {
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   moduleKey: string;
   version: string;
-  platform: { minSchema: number; maxSchema: number };
+  platform: ModulePlatformRange | ModulePlatformContract;
   upgradeFrom: string[];
   retention: 'preserve';
   migrations: (ModuleFile & { id: string })[];

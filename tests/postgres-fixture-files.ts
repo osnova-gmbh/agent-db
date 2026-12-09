@@ -30,6 +30,7 @@ export const REUSABLE_POSTGRES_FILES: string[] = [
   'tests/workspace/event-timeline-projection.postgres.test.ts',
   'tests/workspace/external-actions.postgres.test.ts',
   'tests/workspace/identity-events.postgres.test.ts',
+  'tests/workspace/invoice-format2-bundle.postgres.test.ts',
   'tests/workspace/module-installation.postgres.test.ts',
   'tests/workspace/module-capability-scope.postgres.test.ts',
   'tests/workspace/module-legacy-hooks.postgres.test.ts',
