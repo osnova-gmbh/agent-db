@@ -157,7 +157,7 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'cmd_complete_attempt(uuid, integer, text, text, bytea)',
     'cmd_settle_processing_attempt(jsonb, text, bytea)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
-  // Agent messaging delivery host (migrations 219-229): SECURITY DEFINER entry
+  // Agent messaging delivery host (migrations 219-240): SECURITY DEFINER entry
   // points that re-check tenant, principal and capability, plus read-only views.
   ...[
     'message_owner_visible(uuid, uuid)',
@@ -186,10 +186,19 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'lock_message_delivery(uuid)',
     'lock_message_recovery(text)',
     'record_message_cancellation(text, uuid, text)',
+    // Migration 240: budget reservation at admission, spike suspension and budget changes.
+    'reserve_message_spend(uuid)',
+    'record_message_spend_suspension(uuid)',
+    'put_message_spend_budget(uuid, text, text, text, text, integer)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
-  ...['message_bindings', 'message_outbound', 'external_message_bindings'].map(
-    (name) => `agentdb_queue_api:core:${name}:SELECT`,
-  ),
+  ...[
+    'message_bindings',
+    'message_outbound',
+    'external_message_bindings',
+    'message_spend_budgets',
+    'message_spend_reservations',
+    'message_spend_suspensions',
+  ].map((name) => `agentdb_queue_api:core:${name}:SELECT`),
 ]);
 
 export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {

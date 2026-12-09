@@ -22854,7 +22854,9 @@
               "ambiguous_route",
               "completion_requirements_unmet",
               "action_reconciliation_required",
-              "capability_not_installed"
+              "capability_not_installed",
+              "budget_exhausted",
+              "caller_suspended"
             ]
           },
           "message": {

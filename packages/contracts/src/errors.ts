@@ -21,6 +21,8 @@ export const ERROR_CODES = [
   'completion_requirements_unmet',
   'action_reconciliation_required',
   'capability_not_installed',
+  'budget_exhausted',
+  'caller_suspended',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

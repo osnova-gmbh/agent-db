@@ -14,7 +14,12 @@ import {
 } from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
 import { createMessageOutbox, type OutboundLimits, type OutboxOptions } from './outbound.js';
-import { readMessageObligations, type MessageObligationSnapshot } from './metrics.js';
+import {
+  readMessageObligations,
+  readMessageSpend,
+  type MessageObligationSnapshot,
+  type MessageSpendSnapshot,
+} from './metrics.js';
 import { deliveryReceipt, type ReceiptSigner, type SignedReceipt } from './receipts.js';
 
 export interface ExternalMessageRecipient {
@@ -102,6 +107,7 @@ export function createExternalMessageBackend(
   runOne(identity: RequestIdentity): Promise<boolean>;
   reconcile(identity: RequestIdentity): Promise<number>;
   obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
+  spend(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
 } {
   const transact = messageTransactions(pool, limits);
   const registry = new Map(recipients.map((r) => [r.id, r]));
@@ -259,6 +265,7 @@ export function createExternalMessageBackend(
       runOne: (identity) => outbox(identity).runOne(),
       reconcile: (identity) => outbox(identity).reconcile(),
       obligations: (identity) => transact(identity, (tx) => readMessageObligations(tx.client)),
+      spend: (identity) => transact(identity, (tx) => readMessageSpend(tx.client)),
     },
     limits.maxConcurrentAdmissions,
   );

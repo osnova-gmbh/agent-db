@@ -21,7 +21,11 @@ import { settingsValues } from './governance-settings.fixture.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 import { beginRequest } from '../../packages/database/src/commands/begin-request.ts';
-import type { RequestIdentity, MessageIntent } from '../../packages/contracts/src/index.ts';
+import type {
+  RequestIdentity,
+  MessageIntent,
+  MessageTask,
+} from '../../packages/contracts/src/index.ts';
 import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 describe('durable message bindings and outbound delivery', () => {
   let stack: GovernanceStack;
@@ -132,6 +136,29 @@ describe('durable message bindings and outbound delivery', () => {
       await admin.end();
     }
   }
+  async function budget(tenantId: string, principalId: string) {
+    await stack.ownerQuery(
+      `INSERT INTO core.message_spend_budgets(tenant_id,budget_id,principal_id,period,currency,amount,updated_by)
+       VALUES($1::uuid,gen_random_uuid(),$2::uuid,'month','USD','1000000',$2::uuid)
+       ON CONFLICT DO NOTHING`,
+      [tenantId, principalId],
+    );
+  }
+  async function asTenant<T>(principalId: string, work: (client: pg.PoolClient) => Promise<T>) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await beginRequest(client, { ...identity, principalId, requestId: randomUUID() });
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   beforeAll(async () => {
     stack = await startGovernanceStack('msg_a2a', 18894, 199, {
       project: 'invoice-governance-owned-' + randomUUID().replaceAll('-', ''),
@@ -162,6 +189,9 @@ describe('durable message bindings and outbound delivery', () => {
         'INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,$3,\'{"recipientId":"fixture"}\'::jsonb)',
         [identity.tenantId, identity.principalId, capability],
       );
+    // A caller without a message budget can spend nothing (migration 240).
+    await budget(identity.tenantId!, identity.principalId);
+    await budget(identity.tenantId!, stack.ids.cam!);
   }, 240000);
   afterAll(async () => {
     await adapters?.stop();
@@ -1139,9 +1169,11 @@ describe('durable message bindings and outbound delivery', () => {
     const read: MessageRequestContext = {};
     await native.get(identity, 'fixture', task.taskId, read);
     expect(read.messageTraceparent).toBe(admitted);
-    const stored = await stack.ownerQuery(
-      'SELECT traceparent FROM core.message_bindings WHERE message_id=$1',
-      [request.messageId],
+    // Message rows are visible only to their owning principal.
+    const stored = await asTenant(identity.principalId, (client) =>
+      client.query('SELECT traceparent FROM core.message_bindings WHERE message_id=$1', [
+        request.messageId,
+      ]),
     );
     expect(stored.rows).toEqual([{ traceparent: admitted }]);
 
@@ -1213,6 +1245,64 @@ describe('durable message bindings and outbound delivery', () => {
     expect(plans['oldest']).toContain('message_outbound_pending_idx');
   });
 
+  it('keeps threads separate per caller when two callers use the same contextId', async () => {
+    const other = { ...identity, principalId: stack.ids.cam!, requestId: randomUUID() };
+    for (const capability of ['messages.send', 'messages.read'])
+      await stack.ownerQuery(
+        `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+         SELECT $1::uuid,gen_random_uuid(),$2::uuid,$3,'{"recipientId":"fixture"}'::jsonb
+         WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants WHERE tenant_id=$1::uuid
+           AND principal_id=$2::uuid AND capability=$3 AND scope->>'recipientId'='fixture'
+           AND revoked_at IS NULL)`,
+        [other.tenantId, other.principalId, capability],
+      );
+    await budget(other.tenantId!, other.principalId);
+    const contextId = randomUUID();
+    const mine = await make().accept(identity, { ...intent(randomUUID()), contextId });
+    const theirs = await make().accept(other, { ...intent(randomUUID()), contextId });
+    expect(mine.taskId).not.toBe(theirs.taskId);
+    expect(mine.contextId).toBe(contextId);
+    expect(theirs.contextId).toBe(contextId);
+    await expect(make().get(other, 'fixture', mine.taskId)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(make().get(identity, 'fixture', theirs.taskId)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect((await make().list(other, 'fixture', 20)).tasks.map((t) => t.taskId)).not.toContain(
+      mine.taskId,
+    );
+    expect((await make().list(identity, 'fixture', 20)).tasks.map((t) => t.taskId)).not.toContain(
+      theirs.taskId,
+    );
+    await expect(
+      make().accept(other, {
+        ...intent(randomUUID()),
+        contextId,
+        taskId: mine.taskId,
+        expectedVersion: mine.version,
+      }),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/^(not_found|invalid_transition)$/) });
+    const foreignTenant = {
+      ...identity,
+      tenantId: stack.ids['tenantB']!,
+      principalId: stack.ids['bev']!,
+    };
+    for (const attempt of [
+      () => make().get(foreignTenant, 'fixture', mine.taskId),
+      () =>
+        make().accept(foreignTenant, {
+          ...intent(randomUUID()),
+          contextId,
+          taskId: mine.taskId,
+          expectedVersion: mine.version,
+        }),
+    ])
+      await expect(attempt()).rejects.toMatchObject({
+        code: expect.stringMatching(/^(not_found|permission_denied|invalid_transition)$/),
+      });
+  });
+
   it('hides tasks from a granted second principal and from a second tenant', async () => {
     const grant = async (tenantId: string, principalId: string) => {
       for (const capability of ['messages.send', 'messages.read', 'messages.cancel'])
@@ -1260,5 +1350,215 @@ describe('durable message bindings and outbound delivery', () => {
     expect(foreign.tasks.map((t) => t.taskId)).not.toContain(owned.taskId);
     // The owner still sees its own task.
     expect((await make().get(identity, 'fixture', owned.taskId)).taskId).toBe(owned.taskId);
+  });
+
+  it('reserves, refuses, races, settles and suspends message spend per caller', async () => {
+    const priceVersion = `message-spend-${randomUUID()}`;
+    await stack.ownerQuery(
+      `INSERT INTO core.model_price_versions(price_version,currency,rates,content_sha256,reviewed_by)
+       VALUES($1,'USD',$2::jsonb,decode(repeat('00',32),'hex'),'test-reviewer')`,
+      [
+        priceVersion,
+        JSON.stringify({ 'model.test': { inputPerMillion: '1', outputPerMillion: '2' } }),
+      ],
+    );
+    const current = await stack.ownerQuery(
+      "SELECT count(*)::int AS n FROM core.agent_settings WHERE tenant_id=$1 AND installation_id=$2 AND settings_key='model-spend'",
+      [identity.tenantId, installation],
+    );
+    const policy = await stack.post(
+      '/v1/agent-settings',
+      {
+        installationId: installation,
+        settingsKey: 'model-spend',
+        schemaKey: 'model.spend.v1',
+        expectedVersion: current.rows[0].n,
+        values: { currency: 'USD', priceVersion, maxRunCost: '5' },
+      },
+      stack.mailboxAdmin(randomUUID()),
+    );
+    expect(policy.status, JSON.stringify(policy.body)).toBe(200);
+    const admin = stack.ids['a2-mailbox-admin']!;
+    const put = (amount: string, spike?: [string, number]) =>
+      asTenant(admin, (client) =>
+        client.query('SELECT core.put_message_spend_budget($1::uuid,$2,$3,$4,$5,$6) AS budget', [
+          identity.principalId,
+          'day',
+          'USD',
+          amount,
+          spike?.[0] ?? null,
+          spike?.[1] ?? null,
+        ]),
+      );
+    const used = async () =>
+      (
+        await stack.ownerQuery(
+          "SELECT count(*)::int AS n, COALESCE(sum(COALESCE(settled,reserved)),0)::text AS total FROM core.message_spend_reservations WHERE tenant_id=$1 AND principal_id=$2 AND created_at >= date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
+          [identity.tenantId, identity.principalId],
+        )
+      ).rows[0] as { n: number; total: string };
+    const runs = async () =>
+      Number(
+        (
+          await stack.ownerQuery('SELECT count(*) AS n FROM core.runs WHERE tenant_id=$1', [
+            identity.tenantId,
+          ])
+        ).rows[0].n,
+      );
+    const backend = make();
+    const before = Number((await used()).total);
+
+    // A budget smaller than one run's cap refuses before any work exists.
+    await put(String(before + 4));
+    const runsBefore = await runs();
+    const tooBig = intent(randomUUID());
+    const refusal = await backend.accept(identity, tooBig).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: 'budget_exhausted', retryable: true });
+    const seconds = (refusal as { retryAfterSeconds: number }).retryAfterSeconds;
+    expect(seconds).toBeGreaterThanOrEqual(1);
+    expect(seconds).toBeLessThanOrEqual(86400);
+    expect(await runs()).toBe(runsBefore);
+    expect(
+      (
+        await stack.ownerQuery('SELECT 1 FROM core.message_bindings WHERE message_id=$1', [
+          tooBig.messageId,
+        ])
+      ).rowCount,
+    ).toBe(0);
+
+    // Two admissions racing for the last of a budget admit exactly one.
+    await put(String(before + 7));
+    const results = await Promise.allSettled([
+      backend.accept(identity, intent(randomUUID())),
+      backend.accept(identity, intent(randomUUID())),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      results
+        .filter((r) => r.status === 'rejected')
+        .map((r) => (r as PromiseRejectedResult).reason),
+    ).toMatchObject([{ code: 'budget_exhausted' }]);
+    const admitted = (
+      results.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<MessageTask>
+    ).value;
+    expect(Number((await used()).total)).toBe(before + 5);
+
+    // A replay reserves nothing.
+    const replayed = intent(randomUUID());
+    await put(String(before + 100));
+    await backend.accept(identity, replayed);
+    const afterFirst = await used();
+    await backend.accept(identity, replayed);
+    expect(await used()).toEqual(afterFirst);
+
+    // Settling releases the unused part, idempotently; a new admission can use it.
+    await put(String(Number(afterFirst.total) + 4));
+    await expect(backend.accept(identity, intent(randomUUID()))).rejects.toMatchObject({
+      code: 'budget_exhausted',
+    });
+    await backend.cancel(identity, 'fixture', admitted.taskId, randomUUID());
+    const settledRow = await stack.ownerQuery(
+      'SELECT settled::text FROM core.message_spend_reservations WHERE tenant_id=$1 AND run_id=$2',
+      [identity.tenantId, admitted.taskId],
+    );
+    expect(Number(settledRow.rows[0].settled)).toBe(0);
+    await stack.ownerQuery('SELECT core.settle_message_spend($1::uuid,$2::uuid)', [
+      identity.tenantId,
+      admitted.taskId,
+    ]);
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT settled::text FROM core.message_spend_reservations WHERE tenant_id=$1 AND run_id=$2',
+          [identity.tenantId, admitted.taskId],
+        )
+      ).rows,
+    ).toEqual(settledRow.rows);
+    await backend.accept(identity, intent(randomUUID()));
+
+    // A caller without a budget is refused.
+    const saved = await stack.ownerQuery(
+      'DELETE FROM core.message_spend_budgets WHERE tenant_id=$1 AND (principal_id=$2 OR principal_id IS NULL) RETURNING *',
+      [identity.tenantId, identity.principalId],
+    );
+    await expect(backend.accept(identity, intent(randomUUID()))).rejects.toMatchObject({
+      code: 'budget_exhausted',
+    });
+    for (const row of saved.rows)
+      await stack.ownerQuery(
+        `INSERT INTO core.message_spend_budgets(tenant_id,budget_id,principal_id,period,currency,amount,
+          spike_amount,spike_window_seconds,revision,updated_by,updated_at)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          row.tenant_id,
+          row.budget_id,
+          row.principal_id,
+          row.period,
+          row.currency,
+          row.amount,
+          row.spike_amount,
+          row.spike_window_seconds,
+          row.revision,
+          row.updated_by,
+          row.updated_at,
+        ],
+      );
+
+    // A spike suspends the caller; the suspension survives the refusal until lifted.
+    await put('1000000', ['6', 3600]);
+    await expect(backend.accept(identity, intent(randomUUID()))).rejects.toMatchObject({
+      code: 'caller_suspended',
+    });
+    const suspended = await stack.ownerQuery(
+      'SELECT suspension_id FROM core.message_spend_suspensions WHERE tenant_id=$1 AND principal_id=$2 AND lifted_at IS NULL',
+      [identity.tenantId, identity.principalId],
+    );
+    expect(suspended.rowCount).toBe(1);
+    await put('1000000');
+    await expect(backend.accept(identity, intent(randomUUID()))).rejects.toMatchObject({
+      code: 'caller_suspended',
+    });
+    await expect(
+      asTenant(admin, (client) =>
+        client.query('SELECT core.lift_message_spend_suspension($1::uuid,$2::uuid,$3)', [
+          identity.tenantId,
+          identity.principalId,
+          'reviewed',
+        ]),
+      ),
+    ).rejects.toThrow();
+    const platform = await stack.ownerQuery(
+      "SELECT principal_id FROM core.principals WHERE kind='platform_admin' LIMIT 1",
+    );
+    const adminPool = new pg.Pool({ ...stack.apiConnection, user: 'agentdb_api' });
+    const client = await adminPool.connect();
+    try {
+      await client.query('BEGIN');
+      await beginRequest(client, {
+        scope: 'platform',
+        principalId: String(platform.rows[0]!.principal_id),
+        requestId: randomUUID(),
+        correlationId: randomUUID(),
+      });
+      await client.query('SELECT core.lift_message_spend_suspension($1::uuid,$2::uuid,$3)', [
+        identity.tenantId,
+        identity.principalId,
+        'spike reviewed by the operator',
+      ]);
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+      await adminPool.end();
+    }
+    await backend.accept(identity, intent(randomUUID()));
+    const events = await stack.ownerQuery(
+      "SELECT type_key, count(*)::int AS n FROM core.events WHERE tenant_id=$1 AND type_key IN ('message.budget_changed','message.caller_suspended','message.suspension_lifted') GROUP BY type_key ORDER BY type_key",
+      [identity.tenantId],
+    );
+    expect(events.rows.map((row: { type_key: string }) => row.type_key)).toEqual([
+      'message.budget_changed',
+      'message.caller_suspended',
+      'message.suspension_lifted',
+    ]);
   });
 });

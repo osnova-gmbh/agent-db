@@ -1,6 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { DeliveryAttempt, MessageObligationSnapshot } from '@agentdb/database';
+import type {
+  DeliveryAttempt,
+  MessageObligationSnapshot,
+  MessageSpendSnapshot,
+  SpendEvent,
+} from '@agentdb/database';
 
 /** Bounded classes for host errors; raw messages are never logged or exported. */
 export const HOST_ERROR_CLASSES = [
@@ -66,6 +71,8 @@ export class MessageHostMetrics {
   private readonly hostErrors = new Map<string, number>();
   private obligations: Record<string, number> = {};
   private oldestPendingAge = 0;
+  private readonly budgetRefusals = new Map<string, number>();
+  private spend: MessageSpendSnapshot[] = [];
   workers = 0;
 
   constructor(
@@ -84,6 +91,15 @@ export class MessageHostMetrics {
     duration.sum += attempt.durationMs / 1000;
     duration.count++;
     this.durations.set(attempt.recipientId, duration);
+  }
+
+  recordSpendEvent(event: SpendEvent): void {
+    if (event.event === 'budget_exhausted' || event.event === 'caller_suspended')
+      this.budgetRefusals.set(event.event, (this.budgetRefusals.get(event.event) ?? 0) + 1);
+  }
+
+  recordSpend(snapshots: readonly MessageSpendSnapshot[]): void {
+    this.spend = [...snapshots];
   }
 
   recordHostError(errorClass: HostErrorClass): void {
@@ -166,6 +182,71 @@ export class MessageHostMetrics {
     block('agentdb_message_trace_export_errors_total', 'counter', 'Failed trace exports.', [
       series('agentdb_message_trace_export_errors_total', {}, this.traceExportErrors()),
     ]);
+    const totals = new Map<string, { reserved: number; settled: number }>();
+    for (const snapshot of this.spend)
+      for (const row of snapshot.totals) {
+        const total = totals.get(row.currency) ?? { reserved: 0, settled: 0 };
+        total.reserved += row.reserved;
+        total.settled += row.settled;
+        totals.set(row.currency, total);
+      }
+    block(
+      'agentdb_message_spend_reserved_total',
+      'gauge',
+      'Reserved message spend of the delivery principal tenants by currency.',
+      [...totals].map(([currency, t]) =>
+        series('agentdb_message_spend_reserved_total', { currency }, t.reserved),
+      ),
+    );
+    block(
+      'agentdb_message_spend_settled_total',
+      'gauge',
+      'Settled message spend of the delivery principal tenants by currency.',
+      [...totals].map(([currency, t]) =>
+        series('agentdb_message_spend_settled_total', { currency }, t.settled),
+      ),
+    );
+    block(
+      'agentdb_message_budget_refusals_total',
+      'counter',
+      'Admissions refused for cost by reason.',
+      ['budget_exhausted', 'caller_suspended'].map((reason) =>
+        series(
+          'agentdb_message_budget_refusals_total',
+          { reason },
+          this.budgetRefusals.get(reason) ?? 0,
+        ),
+      ),
+    );
+    block('agentdb_message_suspensions_total', 'counter', 'Spend-spike suspensions recorded.', [
+      series(
+        'agentdb_message_suspensions_total',
+        {},
+        this.spend.reduce((n, s) => n + s.suspensions, 0),
+      ),
+    ]);
+    block('agentdb_message_suspended_callers', 'gauge', 'Callers currently suspended.', [
+      series(
+        'agentdb_message_suspended_callers',
+        {},
+        this.spend.reduce((n, s) => n + s.suspendedCallers, 0),
+      ),
+    ]);
+    block(
+      'agentdb_message_budget_used_ratio',
+      'gauge',
+      'Budget use in the current period, for at most 1,000 budgets.',
+      this.spend
+        .flatMap((s) => s.budgets)
+        .slice(0, 1000)
+        .map((b) =>
+          series(
+            'agentdb_message_budget_used_ratio',
+            { tenant_id: b.tenantId, principal_id: b.principalId, period: b.period },
+            b.usedRatio,
+          ),
+        ),
+    );
     let stats: AdapterStats | undefined;
     try {
       stats = this.stats();
@@ -280,6 +361,22 @@ export function attemptLogRecord(attempt: DeliveryAttempt): Record<string, unkno
     ...(attempt.code ? { code: attempt.code } : {}),
     duration_ms: Math.round(attempt.durationMs),
     ...(attempt.traceId ? { trace_id: attempt.traceId } : {}),
+  };
+}
+
+/** The bounded cost-control log record. Never input, results or prompts. */
+export function spendLogRecord(event: SpendEvent): Record<string, unknown> {
+  return {
+    msg: 'message_spend',
+    event: event.event,
+    tenant_id: event.tenantId,
+    principal_id: event.principalId,
+    recipient_id: event.recipientId,
+    message_id: event.messageId,
+    ...(event.contextId ? { context_id: event.contextId } : {}),
+    ...(event.runId ? { task_id: event.runId } : {}),
+    ...(event.amount !== undefined ? { amount: event.amount } : {}),
+    ...(event.currency ? { currency: event.currency } : {}),
   };
 }
 

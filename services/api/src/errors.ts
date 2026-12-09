@@ -25,7 +25,8 @@ export function statusFor(code: string, status?: number): number {
   if (!isErrorCode(code) || code === 'internal_error') return 500;
   if (status) return status;
   if (code === 'authentication_required') return 401;
-  if (code === 'overloaded') return 429;
+  if (code === 'overloaded' || code === 'budget_exhausted') return 429;
+  if (code === 'caller_suspended') return 403;
   if (code === 'database_timeout') return 503;
   if (code === 'database_response_timeout') return 504;
   if (code === 'permission_denied' || code === 'tenant_scope_violation') return 403;

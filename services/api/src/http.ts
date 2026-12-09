@@ -611,10 +611,25 @@ export function createAdminHttpServer(options: {
         error !== null &&
         'retryable' in error &&
         error.retryable === true;
+      // An exhausted message budget names the seconds until its period resets.
+      const retryAfter =
+        code === 'budget_exhausted' &&
+        typeof error === 'object' &&
+        error !== null &&
+        'retryAfterSeconds' in error &&
+        Number.isSafeInteger(error.retryAfterSeconds) &&
+        Number(error.retryAfterSeconds) > 0
+          ? String(error.retryAfterSeconds)
+          : undefined;
       sendJson(
         response,
         status,
-        errorBody(code, correlationId, status === 503 || transactionConflict),
+        errorBody(
+          code,
+          correlationId,
+          status === 503 || transactionConflict || code === 'budget_exhausted',
+        ),
+        retryAfter ? { 'retry-after': retryAfter } : {},
       );
       options.logging?.({
         service: 'api',
