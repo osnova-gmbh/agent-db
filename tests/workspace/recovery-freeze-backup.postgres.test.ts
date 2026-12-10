@@ -20,7 +20,7 @@ import {
 } from './action-artifact-stack.helpers.ts';
 import { finalizeArtifactViaApi, prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startRestoredStack } from './backup-restore-helpers.ts';
-import { startMinioFixture } from './minio-fixture.ts';
+import { startObjectStoreFixture } from './object-store-fixture.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -302,8 +302,8 @@ describe('recovery freeze and backup restore', () => {
     expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
 
     await preflightDocker();
-    const sourceMinio = await startMinioFixture();
-    const restoreMinio = await startMinioFixture();
+    const sourceStore = await startObjectStoreFixture();
+    const restoreStore = await startObjectStoreFixture();
     try {
       const uploadRows = await stack.ownerQuery(
         `SELECT handle, encode(a.sha256, 'hex') AS sha256, a.byte_length::bigint AS byte_length
@@ -322,8 +322,8 @@ describe('recovery freeze and backup restore', () => {
         });
       }
       expect(artifacts.length).toBeGreaterThan(0);
-      await publishArtifactBytesToObjectStore(sourceMinio.config, artifacts);
-      const objectStoreManifest = await backupObjectStore(sourceMinio.config);
+      await publishArtifactBytesToObjectStore(sourceStore.config, artifacts);
+      const objectStoreManifest = await backupObjectStore(sourceStore.config);
       expect(objectStoreManifest.objects.length).toBeGreaterThan(0);
 
       const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
@@ -346,9 +346,9 @@ describe('recovery freeze and backup restore', () => {
         port: 55473,
         adminPort: 18113,
         dumpPath,
-        objectStore: restoreMinio.config,
+        objectStore: restoreStore.config,
         objectStoreManifest,
-        sourceObjectStore: sourceMinio.config,
+        sourceObjectStore: sourceStore.config,
         tenantId: stack.ids.tenantA,
         referenceSecurityCatalog: sourceSecurityCatalog,
       });
@@ -362,7 +362,7 @@ describe('recovery freeze and backup restore', () => {
         const { createS3ArtifactStore } = await import(
           '../../packages/artifact-store/src/index.ts'
         );
-        const restoredStore = createS3ArtifactStore(restoreMinio.config);
+        const restoredStore = createS3ArtifactStore(restoreStore.config);
         expect(
           await verifyArtifactCommitments(
             (text, values) => restored.ownerQuery(text, values),
@@ -404,8 +404,8 @@ describe('recovery freeze and backup restore', () => {
         await restored.stop();
       }
     } finally {
-      await sourceMinio.cleanup();
-      await restoreMinio.cleanup();
+      await sourceStore.cleanup();
+      await restoreStore.cleanup();
     }
   }, 300_000);
 });

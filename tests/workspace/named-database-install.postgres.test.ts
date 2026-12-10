@@ -6,7 +6,7 @@ import { discoverCoreMigrations } from '@agentdb/db-core';
 import pg from 'pg';
 import { expect, it } from 'vitest';
 import { dockerBin, preflightDocker, runCommand } from '../../scripts/compose.mjs';
-import { startMinioFixture, type MinioFixture } from './minio-fixture.ts';
+import { startObjectStoreFixture, type ObjectStoreFixture } from './object-store-fixture.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const image = 'agentdb-postgres:17';
@@ -138,7 +138,7 @@ it('checks names before writes and installs the selected AgentDB database', asyn
   const container = `agentdb-named-install-${randomUUID()}`;
   const password = randomUUID();
   let admin: pg.Pool | undefined;
-  let minio: MinioFixture | undefined;
+  let objectStore: ObjectStoreFixture | undefined;
   try {
     const port = await startPostgres(container, password);
     const connection = {
@@ -199,15 +199,15 @@ it('checks names before writes and installs the selected AgentDB database', asyn
     ).rejects.toThrow(/already_taken/);
     expect(await catalogue(admin)).toEqual(before);
 
-    minio = await startMinioFixture();
+    objectStore = await startObjectStoreFixture();
     const confirmed = {
       ...manage,
       AGENTDB_ALLOW_SIMILAR_DATABASE_NAMES: 'true',
-      AGENTDB_OBJECT_STORE_ENDPOINT: minio.config.endpoint,
-      AGENTDB_OBJECT_STORE_BUCKET: `${minio.config.bucket}-install`,
-      AGENTDB_OBJECT_STORE_REGION: minio.config.region,
-      AGENTDB_OBJECT_STORE_ACCESS_KEY: minio.config.accessKeyId,
-      AGENTDB_OBJECT_STORE_SECRET_KEY: minio.config.secretAccessKey,
+      AGENTDB_OBJECT_STORE_ENDPOINT: objectStore.config.endpoint,
+      AGENTDB_OBJECT_STORE_BUCKET: `${objectStore.config.bucket}-install`,
+      AGENTDB_OBJECT_STORE_REGION: objectStore.config.region,
+      AGENTDB_OBJECT_STORE_ACCESS_KEY: objectStore.config.accessKeyId,
+      AGENTDB_OBJECT_STORE_SECRET_KEY: objectStore.config.secretAccessKey,
     };
     await expect(migrate(confirmed)).resolves.toMatchObject({
       stdout: expect.stringMatching(/migrate ok/),
@@ -231,7 +231,7 @@ it('checks names before writes and installs the selected AgentDB database', asyn
   } finally {
     const cleanup = await Promise.allSettled([
       admin?.end(),
-      minio?.cleanup(),
+      objectStore?.cleanup(),
       runCommand(dockerBin(), ['rm', '-f', '-v', container]).catch((error: unknown) => {
         if (!(error instanceof Error) || !/No such container/i.test(error.message)) throw error;
       }),

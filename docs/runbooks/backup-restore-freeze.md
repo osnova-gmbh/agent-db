@@ -12,7 +12,7 @@ PostgreSQL (no owner/ACL; reapply catalog on restore):
 node -e "import('./scripts/backup-restore.mjs').then(m => m.backupPostgres({ outputPath: 'backup.sql' }))"
 ```
 
-Object store (MinIO or any S3-compatible bucket):
+Object store (the standalone versitygw service or any S3-compatible bucket):
 
 ```text
 node -e "import('./scripts/backup-restore.mjs').then(async m => { const manifest = await m.backupObjectStore({ endpoint: process.env.AGENTDB_OBJECT_STORE_ENDPOINT, bucket: process.env.AGENTDB_OBJECT_STORE_BUCKET, region: 'us-east-1', accessKeyId: process.env.AGENTDB_OBJECT_STORE_ACCESS_KEY, secretAccessKey: process.env.AGENTDB_OBJECT_STORE_SECRET_KEY, forcePathStyle: true }); console.log(JSON.stringify(manifest)); })"

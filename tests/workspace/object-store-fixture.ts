@@ -7,9 +7,9 @@ import {
   type ObjectStoreConnectionConfig,
 } from '../../packages/artifact-store/src/index.ts';
 import { dockerBin, runCommand } from '../../scripts/compose.mjs';
-import { ensureMinioImage, MINIO_IMAGE } from '../../scripts/minio-image.mjs';
+import { ensureObjectStoreImage, OBJECT_STORE_IMAGE } from '../../scripts/object-store-image.mjs';
 
-export interface MinioFixture {
+export interface ObjectStoreFixture {
   readonly config: ObjectStoreConnectionConfig;
   readonly containerName: string;
   readonly volumeName: string;
@@ -30,7 +30,7 @@ async function freePort(): Promise<number> {
 }
 
 async function waitForServer(endpoint: string): Promise<void> {
-  const url = `${endpoint}/minio/health/live`;
+  const url = `${endpoint}/health`;
   let lastFailure = 'unavailable';
   for (let attempt = 0; attempt < 30; attempt += 1) {
     try {
@@ -42,7 +42,7 @@ async function waitForServer(endpoint: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error(`MinIO server did not become ready (${lastFailure})`);
+  throw new Error(`versitygw object store did not become ready (${lastFailure})`);
 }
 
 async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void> {
@@ -52,7 +52,7 @@ async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void>
     if (result.ready) return;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error('MinIO bucket did not become ready');
+  throw new Error('versitygw bucket did not become ready');
 }
 
 function missingDockerResource(error: unknown): boolean {
@@ -77,22 +77,22 @@ async function cleanupResources(
     if (!missingDockerResource(error)) errors.push(error);
   }
   if (errors.length > 0) {
-    throw new AggregateError(errors, 'MinIO fixture cleanup failed');
+    throw new AggregateError(errors, 'object-store fixture cleanup failed');
   }
 }
 
-export async function startMinioFixture(): Promise<MinioFixture> {
-  await ensureMinioImage();
+export async function startObjectStoreFixture(): Promise<ObjectStoreFixture> {
+  await ensureObjectStoreImage();
   const uniqueId = randomBytes(4).toString('hex');
   const project = disposableComposeProjectName('artifact-store', uniqueId);
-  const containerName = `${project}-minio`;
+  const containerName = `${project}-versitygw`;
   const volumeName = `${containerName}-data`;
   const port = await freePort();
   const createdAt = new Date().toISOString();
   const labels = createDockerResourceLabels({
     repository: 'agent-db',
     purpose: 'artifact-store-integration',
-    owner: 'artifact-store-minio',
+    owner: 'artifact-store-versitygw',
     createdAt,
     cleanupPermitted: true,
   });
@@ -118,22 +118,18 @@ export async function startMinioFixture(): Promise<MinioFixture> {
       [
         'run',
         '-d',
-        '--user',
-        '0:0',
         '--name',
         containerName,
         '-p',
-        `127.0.0.1:${port}:9000`,
+        `127.0.0.1:${port}:7070`,
         '-v',
         `${volumeName}:/data`,
         ...labelArgs,
         '-e',
-        'MINIO_ROOT_USER=test-access-key',
+        'ROOT_ACCESS_KEY_ID=test-access-key',
         '-e',
-        'MINIO_ROOT_PASSWORD=test-secret-key-value',
-        MINIO_IMAGE,
-        'server',
-        '/data',
+        'ROOT_SECRET_ACCESS_KEY=test-secret-key-value',
+        OBJECT_STORE_IMAGE,
       ],
       { timeoutMs: 120_000 },
     );
@@ -144,7 +140,10 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     try {
       await cleanupResources(bin, containerName, volumeName);
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'MinIO fixture startup and cleanup failed');
+      throw new AggregateError(
+        [error, cleanupError],
+        'object-store fixture startup and cleanup failed',
+      );
     }
     throw error;
   }

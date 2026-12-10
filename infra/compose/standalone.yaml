@@ -1,6 +1,6 @@
 name: ${COMPOSE_PROJECT_NAME:-hndb}
 
-# Digest-pinned PostgreSQL 17 and MinIO. Service image built from infra/service/Dockerfile.
+# Digest-pinned PostgreSQL 17 and the versitygw S3-compatible object store. Service image built from infra/service/Dockerfile.
 
 x-agentdb-labels: &agentdb-labels
   agentdb.repository: agent-db
@@ -23,7 +23,7 @@ x-agentdb-core-env: &agentdb-core-env
   AGENTDB_API_PROBE_PORT: ${AGENTDB_API_PROBE_PORT:-8081}
   AGENTDB_COORDINATOR_PRODUCT_PORT: ${AGENTDB_COORDINATOR_PRODUCT_PORT:-8082}
   AGENTDB_COORDINATOR_PROBE_PORT: ${AGENTDB_COORDINATOR_PROBE_PORT:-8083}
-  AGENTDB_OBJECT_STORE_ENDPOINT: http://minio:9000
+  AGENTDB_OBJECT_STORE_ENDPOINT: http://object-store:7070
   AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-agentdb-artifacts}
   AGENTDB_OBJECT_STORE_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
   AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
@@ -96,22 +96,28 @@ services:
       start_period: 10s
     restart: 'no'
 
-  minio:
-    image: ${AGENTDB_OBJECT_IMAGE:-agentdb-minio:7aac2a2c5b7c}
+  object-store:
+    # versitygw (Apache-2.0) POSIX backend; see infra/versitygw/Dockerfile.
+    image: ${AGENTDB_OBJECT_IMAGE:-agentdb-versitygw:830eaa9e09dc}
     build:
-      context: ../minio
+      context: ../versitygw
       dockerfile: Dockerfile
-    user: '0:0'
-    command: ['server', '/data']
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      ROOT_ACCESS_KEY_ID: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
+      ROOT_SECRET_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+      VGW_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
     volumes:
       - object_data:/data
     networks:
       - agentdb
     labels:
       <<: *agentdb-labels
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
     restart: 'no'
 
   migrator:
@@ -125,8 +131,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_started
+      object-store:
+        condition: service_healthy
     networks:
       - agentdb
     labels:
@@ -209,7 +215,7 @@ volumes:
     labels:
       <<: *agentdb-labels
   object_data:
-    name: ${AGENTDB_OBJECT_VOLUME:-hndb_object_data}
+    name: ${AGENTDB_OBJECT_VOLUME:-hndb_versitygw_data}
     labels:
       <<: *agentdb-labels
 

@@ -24,10 +24,22 @@ AgentDb validates issuer, audience, algorithms, and JWKS locally. It does not st
 
 ## Object store access keys
 
-1. Create new MinIO/S3 access keys with the same bucket policy.
+For an external S3 service:
+
+1. Create new S3 access keys with the same bucket policy.
 2. Update `AGENTDB_OBJECT_STORE_ACCESS_KEY` and `AGENTDB_OBJECT_STORE_SECRET_KEY`.
 3. Restart API and coordinator.
 4. Delete retired keys after verifying artifact read/write through `/ready`.
+
+For the standalone `object-store` service (versitygw), the same two variables
+are also its root credentials (`ROOT_ACCESS_KEY_ID` and
+`ROOT_SECRET_ACCESS_KEY` in `infra/compose/standalone.yaml`), so old and new keys
+cannot overlap:
+
+1. Update both variables in `.env.standalone`.
+2. Recreate `object-store`, then API and coordinator
+   (`docker compose ... up -d --force-recreate object-store api coordinator`).
+3. Verify artifact read/write through `/ready`.
 
 ## Database role passwords
 

@@ -1,17 +1,29 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import {
   createApiTransfer,
   createCoordinatorRetention,
   createObjectStoreReadinessProbe,
   createS3ArtifactStore,
+  ensureS3Bucket,
 } from '../../packages/artifact-store/src/index.ts';
 import { bytesToAsyncIterable } from '../../packages/artifact-store/src/streaming.ts';
 import { PREFLIGHT_ERROR, preflightDocker } from '../../scripts/compose.mjs';
-import { sha256Hex, startMinioFixture, type MinioFixture } from './minio-fixture.ts';
+import {
+  sha256Hex,
+  startObjectStoreFixture,
+  type ObjectStoreFixture,
+} from './object-store-fixture.ts';
 
-describe('docker preflight for MinIO artifact integration', () => {
+describe('docker preflight for versitygw artifact integration', () => {
   it('fails explicitly when Docker is missing instead of skipping', async () => {
     const { join } = await import('node:path');
     const { fileURLToPath } = await import('node:url');
@@ -25,12 +37,12 @@ describe('docker preflight for MinIO artifact integration', () => {
   });
 });
 
-describe('S3-compatible artifact store with disposable MinIO', () => {
-  let fixture: MinioFixture | undefined;
+describe('S3-compatible artifact store with disposable versitygw', () => {
+  let fixture: ObjectStoreFixture | undefined;
 
   beforeAll(async () => {
     await preflightDocker();
-    fixture = await startMinioFixture();
+    fixture = await startObjectStoreFixture();
   }, 180_000);
 
   afterAll(async () => {
@@ -38,14 +50,14 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 120_000);
 
   it('passes readiness, put/get/verify/delete, and survives container restart', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('versitygw fixture unavailable');
     const probe = createObjectStoreReadinessProbe(fixture.config);
     expect(await probe.check()).toEqual({ ready: true });
 
     const store = createS3ArtifactStore(fixture.config);
     const transfer = createApiTransfer(store);
     const retention = createCoordinatorRetention(store);
-    const body = `minio-artifact-${Date.now()}`;
+    const body = `versitygw-artifact-${Date.now()}`;
     const digest = sha256Hex(body);
     const handle = `t/test/u/${Date.now()}/g/1`;
 
@@ -78,7 +90,7 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 180_000);
 
   it('rejects wrong hash, wrong size, and missing objects', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('versitygw fixture unavailable');
     const store = createS3ArtifactStore(fixture.config);
     const handle = `t/test/u/${Date.now()}/g/2`;
     const body = 'hash-verification-payload';
@@ -124,7 +136,7 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 60_000);
 
   it('preserves a 5,000,000-byte binary artifact through streaming transfer and restart', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('versitygw fixture unavailable');
     const store = createS3ArtifactStore(fixture.config);
     const transfer = createApiTransfer(store);
     const body = Buffer.alloc(5_000_000, 255);
@@ -143,4 +155,105 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
     for await (const chunk of await transfer.get(handle)) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks).equals(body)).toBe(true);
   }, 180_000);
+
+  // The S3 operations used by packages/artifact-store/src/s3-store.ts must
+  // behave as they did on the previous object store.
+  it('matches the S3 semantics the artifact store depends on', async () => {
+    if (!fixture) throw new Error('versitygw fixture unavailable');
+    const { config } = fixture;
+    const client = new S3Client({
+      endpoint: config.endpoint,
+      region: config.region,
+      forcePathStyle: config.forcePathStyle,
+      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    });
+    try {
+      // CreateBucket on an existing bucket is tolerated; HeadBucket succeeds.
+      await ensureS3Bucket(config);
+      await expect(
+        client.send(new CreateBucketCommand({ Bucket: config.bucket })),
+      ).rejects.toMatchObject({
+        name: expect.stringMatching(/BucketAlreadyOwnedByYou|BucketAlreadyExists/),
+      });
+      await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
+      await expect(
+        client.send(new HeadBucketCommand({ Bucket: `${config.bucket}-absent` })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+      await expect(
+        createS3ArtifactStore({ ...config, bucket: `${config.bucket}-absent` }).reconcile(),
+      ).rejects.toMatchObject({ code: 'not_found' });
+
+      // PutObject user metadata round-trips through HeadObject.
+      const key = `t/test/u/${Date.now()}/g/semantics`;
+      const metadata = {
+        'agentdb-sha256': sha256Hex('semantics-v1'),
+        'agentdb-size': '12',
+        'agentdb-media-type': 'text/plain',
+        'agentdb-classification': 'internal',
+      };
+      const first = await client.send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+          Body: 'semantics-v1',
+          Metadata: metadata,
+        }),
+      );
+      const head = await client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+      expect(head.Metadata).toEqual(metadata);
+      expect(head.ETag).toBe(first.ETag);
+      await expect(
+        client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: `${key}-absent` })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+
+      // DeleteObject with a stale IfMatch is refused with 412 and keeps the object.
+      const second = await client.send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+          Body: 'semantics-v2',
+          Metadata: metadata,
+        }),
+      );
+      expect(second.ETag).not.toBe(first.ETag);
+      await expect(
+        client.send(
+          new DeleteObjectCommand({ Bucket: config.bucket, Key: key, IfMatch: first.ETag }),
+        ),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 412 } });
+      const kept = await client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+      expect(kept.ETag).toBe(second.ETag);
+
+      // DeleteObject with the current IfMatch removes it.
+      await client.send(
+        new DeleteObjectCommand({ Bucket: config.bucket, Key: key, IfMatch: second.ETag }),
+      );
+      await expect(
+        client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+
+      // The artifact store maps a 412 to fenced_delete.
+      const store = createS3ArtifactStore(config);
+      const fenced = `t/test/u/${Date.now()}/g/fenced`;
+      await store.write(fenced, Buffer.from('fenced-v1'));
+      const stale = await client.send(
+        new HeadObjectCommand({ Bucket: config.bucket, Key: fenced }),
+      );
+      await store.write(fenced, Buffer.from('fenced-v2'));
+      await expect(
+        client.send(
+          new DeleteObjectCommand({ Bucket: config.bucket, Key: fenced, IfMatch: stale.ETag }),
+        ),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 412 } });
+      await createCoordinatorRetention(store).deleteClaimed({
+        handle: fenced,
+        retentionClaimId: '33333333-3333-3333-3333-333333333333',
+        auditId: '44444444-4444-4444-4444-444444444444',
+      });
+      await expect(store.read(fenced)).rejects.toMatchObject({ code: 'not_found' });
+      await store.close();
+    } finally {
+      client.destroy();
+    }
+  }, 120_000);
 });

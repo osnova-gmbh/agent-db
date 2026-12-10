@@ -1,0 +1,31 @@
+name: Prepare cached versitygw object-store fixture
+description: Reuse the verified versitygw object-store image for the current immutable build recipe.
+runs:
+  using: composite
+  steps:
+    - name: Restore object-store fixture image
+      id: image-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-object-store-image.tar
+        key: versitygw-image-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('infra/versitygw/Dockerfile', 'infra/versitygw/entrypoint.sh', 'scripts/object-store-image.mjs') }}
+    - name: Load cached fixture image
+      if: steps.image-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        if ! docker load --input "$RUNNER_TEMP/agentdb-object-store-image.tar"; then
+          echo "Cached object-store archive is unreadable; the pinned image will be rebuilt."
+        fi
+    - name: Validate or build the pinned fixture image
+      shell: bash
+      run: node scripts/object-store-image.mjs
+    - name: Export the verified fixture image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: docker save --output "$RUNNER_TEMP/agentdb-object-store-image.tar" agentdb-versitygw:830eaa9e09dc
+    - name: Save object-store fixture image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-object-store-image.tar
+        key: ${{ steps.image-cache.outputs.cache-primary-key }}

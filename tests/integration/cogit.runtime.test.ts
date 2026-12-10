@@ -419,7 +419,7 @@ it('executes through a real Runtime process and preserves recovery across contai
     await db.end();
     db = undefined;
     await runCompose(
-      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'postgres', 'minio'],
+      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'postgres', 'object-store'],
       false,
       env,
     );

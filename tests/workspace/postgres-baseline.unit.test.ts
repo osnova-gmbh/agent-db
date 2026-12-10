@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readdir } from 'node:fs/promises';
 import { POSTGRES_FIXTURE_PROOFS, REUSABLE_POSTGRES_FILES } from '../postgres-fixture-files.ts';
 import { fixtureWorkers } from '../postgres-fixture-workers.ts';
-import { matchesMinioRecipe } from '../../scripts/minio-image.mjs';
+import { matchesObjectStoreRecipe } from '../../scripts/object-store-image.mjs';
 import { fixtureConnection } from './postgres-baseline.env.ts';
 import { isOwnedColdGovernance } from './query-wait-stack.helpers.ts';
 import {
@@ -64,13 +64,13 @@ it('rejects routing to a database not registered by this test worker', () => {
 });
 
 it.each([
-  { recipe: 'current', revision: '7aac2a2c5b7c882e68c1ce017d8256be2feea27f', expected: true },
-  { recipe: 'previous', revision: '7aac2a2c5b7c882e68c1ce017d8256be2feea27f', expected: false },
+  { recipe: 'current', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: true },
+  { recipe: 'previous', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: false },
   { recipe: 'current', revision: 'another-source', expected: false },
   { recipe: 'current', revision: undefined, expected: false },
-])('reuses a MinIO image only for the current recipe and source: %o', (image) => {
+])('reuses a versitygw image only for the current recipe and source: %o', (image) => {
   expect(
-    matchesMinioRecipe(
+    matchesObjectStoreRecipe(
       {
         'io.agentdb.fixture.recipe-sha256': image.recipe,
         ...(image.revision ? { 'org.opencontainers.image.revision': image.revision } : {}),

@@ -61,7 +61,7 @@ function composeEnv() {
   // Use only the session's saved settings for Compose interpolation.
   return Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !/^(COMPOSE_|AGENTDB_|POSTGRES_|MINIO_|DOCKER_HOST$|DOCKER_CONTEXT$)/i.test(key),
+      ([key]) => !/^(COMPOSE_|AGENTDB_|POSTGRES_|DOCKER_HOST$|DOCKER_CONTEXT$)/i.test(key),
     ),
   );
 }
@@ -215,7 +215,7 @@ async function start(name, subnet) {
     () => true,
     () => false,
   );
-  if (!built) await compose(session, ['build', 'postgres', 'minio', 'migrator']);
+  if (!built) await compose(session, ['build', 'postgres', 'object-store', 'migrator']);
   await compose(session, ['up', '-d', '--no-build', '--pull', 'never', '--wait']);
   return readEndpoints(session);
 }
