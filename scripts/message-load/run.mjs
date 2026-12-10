@@ -197,18 +197,23 @@ async function startLocalHost(stack, delivery = {}) {
   );
   const errors = new Map();
   let stderrTail = '';
+  let pendingLine = '';
   child.stderr.setEncoding('utf8');
   child.stderr.on('data', (chunk) => {
     stderrTail = (stderrTail + chunk).slice(-4000);
-    for (const line of chunk.split('\n')) {
+    // Only complete lines are parsed; the rest waits for the next chunk.
+    const lines = (pendingLine + chunk).split('\n');
+    pendingLine = lines.pop();
+    for (const line of lines) {
       if (!line.includes('host_error') && !line.includes('startup_failed')) continue;
+      let key;
       try {
         const record = JSON.parse(line);
-        const key = record.error_class ?? record.msg;
-        errors.set(key, (errors.get(key) ?? 0) + 1);
-      } catch {
-        /* partial line */
+        key = record.error_class ?? record.msg;
+      } catch (error) {
+        key = `unparsed host log line (${error.message})`;
       }
+      errors.set(key, (errors.get(key) ?? 0) + 1);
     }
   });
   await new Promise((resolve, reject) => {

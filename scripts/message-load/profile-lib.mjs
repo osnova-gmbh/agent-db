@@ -48,8 +48,9 @@ export async function processCpu(match) {
       if (typeof match === 'function' && !match(comm)) continue;
       const fields = stat.slice(close + 2).split(' ');
       total += (Number(fields[11]) + Number(fields[12])) / CLK_TCK;
-    } catch {
-      /* process exited */
+    } catch (error) {
+      // A process that exits between readdir and readFile leaves no stat file.
+      if (error.code !== 'ENOENT' && error.code !== 'ESRCH') throw error;
     }
   }
   return total;
