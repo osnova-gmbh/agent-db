@@ -193,6 +193,91 @@ per-message path either way.
   0.8 ms of CPU, which would otherwise run on the event loop that drives every delivery.
   Receipts are byte-for-byte the same as with the in-process signer.
 
+## Load testing the batched outbox
+
+`scripts/message-load/` measures the batched outbox in two ways. It is test tooling only:
+nothing in it is loaded by the API or the message host.
+
+- **Whole flow** (`run.mjs`): closed-loop clients send messages through the real API and
+  message host; the batched dispatcher claims them, an adapter delivers them and the host
+  settles them. Per concurrency level it reports admitted/s, delivered/s, admission and
+  end-to-end latency (p50/p95), PostgreSQL CPU (cores, and milliseconds per delivered
+  message), host and gateway CPU, the top statements from `pg_stat_statements` (nested
+  statements included), wait events sampled every 20 ms from `pg_stat_activity`, and
+  ungranted locks.
+- **Per operation** (`ops.mjs`): admission, claim and settlement, each measured alone
+  under concurrency through the same library calls the host makes (`admitBatch`,
+  `claimBatch`, `settleBatch`), with the same statistics. The claim phase fails the run
+  if two concurrent claimers ever claim one obligation.
+
+Both write `<out>/*.json` and a Markdown summary (`whole-flow.md`, `ops.md`).
+
+### Local or on the pilot VM (disposable database)
+
+`stack.mjs` starts a disposable PostgreSQL 17 container from `infra/postgres` with
+`pg_stat_statements` and `auto_explain`, applies the core migrations and the queue
+schema, and seeds one tenant with N callers and their grants. Its credentials are
+generated per run and written to `.message-load/<name>/stack.json` (mode 0600). It never
+touches another database. Docker, Node 24 and `pnpm build` are required.
+
+```sh
+pnpm build
+node scripts/message-load/stack.mjs up --callers 4            # --through 270: stop at a migration
+node scripts/message-load/ops.mjs --levels 0 --history 20000  # optional: retained history per caller
+node scripts/message-load/run.mjs --ladder 4,16,64 --step-ms 20000 --out .message-load/whole-flow
+node scripts/message-load/ops.mjs --levels 1,4,16 --messages 2000 --claim-batch 2 --settle-batch 2 \
+  --out .message-load/ops
+node scripts/message-load/stack.mjs down
+```
+
+- `--history N` admits, claims and settles N messages per caller before measuring, then
+  runs `VACUUM ANALYZE`: a long-lived deployment's history is what made the old claim
+  slow, and an empty database hides it.
+- `--through 270` installs the schema up to migration 270, to measure the state before
+  migration 280 on the same machine.
+- `run.mjs` takes the pilot's batching settings by default; `--batching '<json>'` and
+  `--max-admissions N` override them.
+- The default adapter is `fixture-adapter.mjs`, which accepts at once and records the
+  first delivery time per message. `--db-deliveries` counts deliveries from the outbox
+  instead (rows settled `accepted` in the window, latency from admission to settlement).
+
+**Through the cogit-core gateway.** With a cogit-core checkout (main `4b2fecb4` or later),
+`--cogit-core` replaces the fixture with the real path: A2A clients send through the
+`cogit-messaging` gateway (ML-DSA-65 caller tokens from `token-fixture`). The host
+delivers through cogit-core's `adapters/index.mjs` and a `cogit-message-peer` child to
+`echo-peer-fixture`. Deliveries are read from the outbox.
+
+```sh
+(cd <cogit-core>/packages/agent-messaging && npm ci)
+cd <cogit-core>/packages/agent-messaging/go
+for c in cogit-messaging cogit-message-peer echo-peer-fixture token-fixture; do
+  CGO_ENABLED=0 go build -trimpath -o /tmp/cogit-bin/$c ./cmd/$c
+done
+cd -
+node scripts/message-load/run.mjs --cogit-core <cogit-core> --cogit-bin /tmp/cogit-bin \
+  --ladder 4,16,64 --step-ms 20000 --out .message-load/gateway   # --echo-delay-ms 12: pilot recipient latency
+```
+
+### Against the running pilot host
+
+`run.mjs --base` drives an existing message host's API instead of starting one, and reads
+statistics through an administrative connection. It needs `pg_stat_statements` installed
+in that database. Use a dedicated test recipient and test callers. Keep the tokens file
+outside the repository and delete it afterwards.
+
+```sh
+node scripts/message-load/run.mjs --base http://127.0.0.1:<apiPort> --tokens tokens.json \
+  --recipient <test recipient> --operation <op> --input '<json>' \
+  --admin-url postgres://<admin>@127.0.0.1:<port>/agentdb --pg-cpu docker:<postgres container> \
+  --host-pid <message host pid> --db-deliveries --ladder 4,16,64 --out results/pilot-$(date +%F)
+shred -u tokens.json
+```
+
+- `tokens.json` is `[{"token":"<AgentDB API bearer token>"}, ...]`, one entry per caller.
+- `--pg-cpu proc` sums the CPU of local `postgres` processes when PostgreSQL does not run
+  in a container.
+- Each level resets `pg_stat_statements`. Every message is new and expires after 290 s.
+
 ## Tracing
 
 The host settings take an optional `tracing` block, the same two keys the gateway uses:

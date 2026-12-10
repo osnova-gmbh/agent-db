@@ -146,7 +146,9 @@ async function seedHistory(perCaller) {
   );
   const admin = new pg.Client(stack.admin);
   await admin.connect();
-  await admin.query('VACUUM ANALYZE core.message_outbound, core.external_message_bindings, pgboss.job_common');
+  await admin.query(
+    'VACUUM ANALYZE core.message_outbound, core.external_message_bindings, pgboss.job_common',
+  );
   await admin.end();
 }
 
@@ -194,7 +196,10 @@ async function main() {
   const settleBatch = Number(args['settle-batch']);
   const results = [];
   const doubleClaims = [];
-  for (const concurrency of args.levels.split(',').map(Number).filter((n) => n > 0)) {
+  for (const concurrency of args.levels
+    .split(',')
+    .map(Number)
+    .filter((n) => n > 0)) {
     // Admission: `total` messages in batches of admitBatch.
     let admitted = 0;
     results.push(
@@ -249,7 +254,8 @@ async function main() {
     doubleClaims: doubleClaims.length,
   };
   if (doubleClaims.length) process.stdout.write(`DOUBLE CLAIMS: ${doubleClaims.length}\n`);
-  const outDir = args.out || join(stateDir(args.name), 'ops', new Date().toISOString().replace(/[:.]/g, '-'));
+  const outDir =
+    args.out || join(stateDir(args.name), 'ops', new Date().toISOString().replace(/[:.]/g, '-'));
   await mkdir(outDir, { recursive: true });
   await writeFile(join(outDir, 'ops.json'), JSON.stringify({ meta, results }, null, 2));
   const lines = [
@@ -280,7 +286,10 @@ async function main() {
             .join(' · '),
         '',
       );
-    lines.push('| statement | calls | mean ms | total ms | buffers hit |', '| --- | ---: | ---: | ---: | ---: |');
+    lines.push(
+      '| statement | calls | mean ms | total ms | buffers hit |',
+      '| --- | ---: | ---: | ---: | ---: |',
+    );
     for (const s of r.topStatements.slice(0, 8))
       lines.push(
         `| \`${s.query.slice(0, 100).replaceAll('|', '\\|')}\` | ${s.calls} | ${s.mean_ms} | ${s.total_ms} | ${s.hit} |`,

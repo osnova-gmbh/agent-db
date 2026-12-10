@@ -30,6 +30,7 @@ const dist = (path) => pathToFileURL(join(repoRoot, path)).href;
 
 export const RECIPIENT = 'load-echo';
 export const DESTINATION = 'b'.repeat(64);
+export const GATEWAY_RECIPIENT = 'echo';
 export const ISSUER = 'https://load.agentdb.invalid';
 
 export function stateDir(name) {
@@ -153,7 +154,11 @@ export async function up({ name, port, callers, through }) {
   const migrator = { ...admin, user: 'agentdb_migrator', password: canary };
   await migrateCore(migrator, through);
   for (const sql of queueInstall.queueInstallPreludeStatements()) await exec(sql);
-  await queueInstall.installQueueSchema({ ...admin, user: 'agentdb_queue_migrator', password: canary });
+  await queueInstall.installQueueSchema({
+    ...admin,
+    user: 'agentdb_queue_migrator',
+    password: canary,
+  });
   for (const sql of queueInstall.queueOwnershipAndGrantStatements()) await exec(sql);
 
   const tenantId = randomUUID();
@@ -187,11 +192,13 @@ export async function up({ name, port, callers, through }) {
         "INSERT INTO core.memberships(tenant_id,membership_id,principal_id,workspace_id,role_name,valid_from) VALUES($1,gen_random_uuid(),$2,$3,'member',clock_timestamp())",
         [tenantId, principalId, workspaceId],
       );
-      for (const capability of ['messages.send', 'messages.read'])
-        await client.query(
-          "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,$3,jsonb_build_object('recipientId',$4::text))",
-          [tenantId, principalId, capability, RECIPIENT],
-        );
+      // The fixture recipient and the cogit-core gateway's echo recipient.
+      for (const recipient of [RECIPIENT, GATEWAY_RECIPIENT])
+        for (const capability of ['messages.send', 'messages.read'])
+          await client.query(
+            "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,$3,jsonb_build_object('recipientId',$4::text))",
+            [tenantId, principalId, capability, recipient],
+          );
       identities.push({ tenantId, principalId, subject, token: randomBytes(24).toString('hex') });
     }
     await client.query('COMMIT');
