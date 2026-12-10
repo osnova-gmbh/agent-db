@@ -220,6 +220,7 @@ export const RELEASE_MANIFEST = {
       '000250__message_rls_per_statement',
       '000260__message_batch_commands',
       '000270__dead_action_attempt_release',
+      '000280__message_batch_key_lookups',
     ],
   },
   components: {
