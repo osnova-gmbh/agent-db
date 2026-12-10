@@ -52,6 +52,13 @@
       "work": "message-claim-contention",
       "owner": "agent-messaging",
       "reservedAt": "2026-12-10"
+    },
+    {
+      "first": 290,
+      "last": 299,
+      "work": "message-postgres-cpu",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-10"
     }
   ]
 }
