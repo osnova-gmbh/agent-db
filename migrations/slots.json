@@ -45,6 +45,13 @@
       "work": "action-dead-attempt-release",
       "owner": "action-delivery",
       "reservedAt": "2026-12-09"
+    },
+    {
+      "first": 280,
+      "last": 289,
+      "work": "message-claim-contention",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-10"
     }
   ]
 }
