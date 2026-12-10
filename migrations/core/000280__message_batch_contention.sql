@@ -1,4 +1,8 @@
--- Batched outbox commands find their rows by key instead of scanning the caller's history.
+-- Contention in the batched outbox: the batch commands find their rows by key instead of
+-- scanning the caller's history, and settlement no longer waits for admission on the
+-- caller's backlog counter.
+--
+-- 1. Key lookups.
 --
 -- Migration 260 matched the jobs, deliveries and messages of a batch to their rows with a
 -- join on values read from the jsonb argument (o.job_id=(e->>'id')::uuid and the like).
@@ -22,9 +26,88 @@
 -- with custom plans and planned the large statements again on every call: about 0.7 ms per
 -- call, more than the lookups themselves at the batch sizes the dispatcher sends.
 --
--- Results, statuses, fencing, locking order, capability checks and the backlog counter are
--- unchanged. A key given twice in one batch matches its row once, where the join of 260
--- repeated the row once per copy; the dispatcher never sends a key twice.
+-- Results, statuses, fencing, locking order and capability checks are unchanged. A key
+-- given twice in one batch matches its row once, where the join of 260 repeated the row
+-- once per copy; the dispatcher never sends a key twice.
+--
+-- 2. Released obligations are counted apart from admitted ones.
+--
+-- In 260 the statement trigger added every admission to and subtracted every settlement
+-- from one row per caller, core.message_caller_backlog. Admission locks that row for the
+-- whole admit transaction, so the caller's settlement batch waited for the caller's
+-- admission batch to commit and the other way round: once per batch, but with the small
+-- batches of a closed loop the two took turns on the row about once per message. Under
+-- load this was the largest wait of both commands.
+--
+-- The trigger now adds a caller's net increase (admissions) to message_caller_backlog as
+-- before and a net decrease (settlement, expiry, reconciliation, purge of a pending
+-- obligation) to the caller's row in the new core.message_caller_released. A caller's
+-- pending count is backlog.pending - released.released. Admission still locks the backlog
+-- row, so admissions of one caller stay serialized and the bound stays exact for them; it
+-- reads the released row without a lock. A settlement that has not committed yet is not
+-- counted as released, so admission sees at most the true pending count: it may refuse a
+-- message a moment early, never admit past the bound. Settlement locks only the released
+-- row and no longer waits for admission. Both counters only grow, so they are bigint.
+
+ALTER TABLE core.message_caller_backlog ALTER COLUMN pending TYPE bigint;
+CREATE TABLE core.message_caller_released (
+ tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id),
+ principal_id uuid NOT NULL REFERENCES core.principals(principal_id),
+ released bigint NOT NULL DEFAULT 0 CHECK(released>=0),
+ PRIMARY KEY(tenant_id,principal_id)
+);
+ALTER TABLE core.message_caller_released OWNER TO agentdb_owner;
+REVOKE ALL ON core.message_caller_released FROM PUBLIC;
+SELECT core.apply_forced_rls('core.message_caller_released');
+CREATE POLICY message_caller_released_scope ON core.message_caller_released
+ USING(tenant_id=(SELECT core.message_owner_tenant()) AND principal_id=(SELECT core.message_owner_principal()))
+ WITH CHECK(tenant_id=(SELECT core.message_owner_tenant()) AND principal_id=(SELECT core.message_owner_principal()));
+
+-- Net pending change per caller for one statement: an increase goes to the backlog row,
+-- a decrease to the released row. Rows of another caller are not visible under row-level
+-- security, so a change to them fails instead of being lost. A caller can never have
+-- released more than it admitted; a decrease beyond that fails as 260's CHECK did.
+CREATE OR REPLACE FUNCTION core.count_message_backlog() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE overdrawn integer;
+BEGIN
+ IF TG_OP='INSERT' THEN
+  INSERT INTO core.message_caller_backlog AS b(tenant_id,principal_id,pending)
+   SELECT tenant_id,principal_id,count(*) FROM message_backlog_new
+   WHERE outcome='pending' GROUP BY 1,2
+   ON CONFLICT(tenant_id,principal_id) DO UPDATE SET pending=b.pending+EXCLUDED.pending;
+  RETURN NULL;
+ END IF;
+ IF TG_OP='UPDATE' THEN
+  WITH d AS MATERIALIZED (SELECT tenant_id,principal_id,sum(delta) AS delta FROM (
+     SELECT tenant_id,principal_id,1 AS delta FROM message_backlog_new WHERE outcome='pending'
+     UNION ALL
+     SELECT tenant_id,principal_id,-1 FROM message_backlog_old WHERE outcome='pending') x
+    GROUP BY 1,2 HAVING sum(delta)<>0),
+   up AS (INSERT INTO core.message_caller_backlog AS b(tenant_id,principal_id,pending)
+    SELECT tenant_id,principal_id,delta FROM d WHERE delta>0
+    ON CONFLICT(tenant_id,principal_id) DO UPDATE SET pending=b.pending+EXCLUDED.pending
+    RETURNING 1),
+   down AS (INSERT INTO core.message_caller_released AS r(tenant_id,principal_id,released)
+    SELECT tenant_id,principal_id,-delta FROM d WHERE delta<0
+    ON CONFLICT(tenant_id,principal_id) DO UPDATE SET released=r.released+EXCLUDED.released
+    RETURNING r.tenant_id,r.principal_id,r.released)
+  SELECT count(*) INTO overdrawn FROM down LEFT JOIN core.message_caller_backlog b
+   ON b.tenant_id=down.tenant_id AND b.principal_id=down.principal_id
+   WHERE down.released>coalesce(b.pending,0);
+ ELSE
+  WITH down AS (INSERT INTO core.message_caller_released AS r(tenant_id,principal_id,released)
+    SELECT tenant_id,principal_id,count(*) FROM message_backlog_old
+    WHERE outcome='pending' GROUP BY 1,2
+    ON CONFLICT(tenant_id,principal_id) DO UPDATE SET released=r.released+EXCLUDED.released
+    RETURNING r.tenant_id,r.principal_id,r.released)
+  SELECT count(*) INTO overdrawn FROM down LEFT JOIN core.message_caller_backlog b
+   ON b.tenant_id=down.tenant_id AND b.principal_id=down.principal_id
+   WHERE down.released>coalesce(b.pending,0);
+ END IF;
+ IF overdrawn>0 THEN PERFORM core.fail_closed('invalid_transition','message backlog released more than admitted'); END IF;
+ RETURN NULL;
+END; $$;
 
 CREATE OR REPLACE FUNCTION core.admit_message_batch(p_batch jsonb,p_max_pending integer,p_max_ttl integer)
 RETURNS TABLE(ord integer,status text,reason text,delivery_id uuid,job_id uuid,task_id uuid,
@@ -33,7 +116,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET plan_cache_mode
 #variable_conflict use_column
 DECLARE t uuid:=core.current_tenant_id(); p uuid:=core.current_principal_id();
  q text; retention integer; room integer; v_now timestamptz; r text;
- recipients text[]; messages text[];
+ recipients text[]; messages text[]; admitted bigint;
 BEGIN
  PERFORM core.require_scope('tenant'); PERFORM core.require_active_tenant(t);
  IF jsonb_typeof(p_batch) IS DISTINCT FROM 'object' OR jsonb_typeof(p_batch->'messages') IS DISTINCT FROM 'array'
@@ -57,14 +140,18 @@ BEGIN
  SELECT coalesce(array_agg(DISTINCT e->>'recipientId'),'{}'),coalesce(array_agg(DISTINCT e->>'messageId'),'{}')
   INTO recipients,messages FROM jsonb_array_elements(p_batch->'messages') e
   WHERE jsonb_typeof(e->'recipientId')='string' AND jsonb_typeof(e->'messageId')='string';
- SELECT p_max_pending-b.pending INTO room FROM core.message_caller_backlog b
+ -- The backlog row serializes this caller's admissions; the released row is read without
+ -- a lock, in a statement after the lock, so every settlement committed by then counts.
+ SELECT b.pending INTO admitted FROM core.message_caller_backlog b
   WHERE b.tenant_id=t AND b.principal_id=p FOR UPDATE;
  IF NOT FOUND THEN
   INSERT INTO core.message_caller_backlog(tenant_id,principal_id,pending) VALUES(t,p,0)
    ON CONFLICT DO NOTHING;
-  SELECT p_max_pending-b.pending INTO room FROM core.message_caller_backlog b
+  SELECT b.pending INTO admitted FROM core.message_caller_backlog b
    WHERE b.tenant_id=t AND b.principal_id=p FOR UPDATE;
  END IF;
+ room:=greatest(0,least(p_max_pending::bigint,p_max_pending-admitted+coalesce((SELECT r.released
+  FROM core.message_caller_released r WHERE r.tenant_id=t AND r.principal_id=p),0)))::integer;
  v_now:=clock_timestamp();
  RETURN QUERY
  WITH raw AS (

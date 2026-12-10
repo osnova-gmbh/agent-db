@@ -167,9 +167,13 @@ describe('batched external message commands', () => {
   }
   async function backlog(identity: RequestIdentity) {
     return tx(identity, async (t) => {
-      // The backlog is readable only by the owner; read it under the caller's context.
+      // The counters are readable only by the owner; read them under the caller's context.
+      // Pending is what the caller admitted minus what it released (migration 280).
       const owner = await asOwner(identity, (client) =>
-        client.query<{ pending: number }>('SELECT pending FROM core.message_caller_backlog'),
+        client.query<{ pending: number }>(
+          `SELECT ((SELECT coalesce(sum(pending),0) FROM core.message_caller_backlog)
+             -(SELECT coalesce(sum(released),0) FROM core.message_caller_released))::int AS pending`,
+        ),
       );
       const counted = await t.client.query<{ n: number }>(
         "SELECT count(*)::int AS n FROM core.message_outbound WHERE outcome='pending'",
@@ -381,13 +385,18 @@ describe('batched external message commands', () => {
     );
     expect(visible.rows.map((row) => row.delivery_id)).toEqual([theirs!.delivery_id]);
     // The runtime role cannot read the counters at all; the owner sees one caller's row.
-    await expect(
-      tx(ada, (t) => t.client.query('SELECT * FROM core.message_caller_backlog')),
-    ).rejects.toMatchObject({ code: '42501' });
-    const rows = await asOwner(cam, (client) =>
-      client.query('SELECT principal_id FROM core.message_caller_backlog'),
-    );
-    expect(rows.rows).toEqual([{ principal_id: cam.principalId }]);
+    for (const table of ['core.message_caller_backlog', 'core.message_caller_released']) {
+      await expect(tx(ada, (t) => t.client.query(`SELECT * FROM ${table}`))).rejects.toMatchObject({
+        code: '42501',
+      });
+      const rows = await asOwner(cam, (client) =>
+        client.query<{ principal_id: string }>(`SELECT principal_id FROM ${table}`),
+      );
+      // cam may not have released anything yet; it never sees ada's row.
+      expect(rows.rows.every((row) => row.principal_id === cam.principalId)).toBe(true);
+      if (table === 'core.message_caller_backlog')
+        expect(rows.rows).toEqual([{ principal_id: cam.principalId }]);
+    }
     // A caller cannot claim or settle another caller's job: it is outside their queue.
     const stolen = await tx(cam, (t) =>
       t.client.query<{ status: string }>(
@@ -455,6 +464,62 @@ describe('batched external message commands', () => {
       1,
     );
     expect(replayed).toMatchObject({ status: 'replay', delivery_id: known.delivery_id });
+  });
+
+  it('settles while an admission of the same caller holds the backlog row', async () => {
+    await queue().ensureQueue(queueName(ada));
+    await drain(ada);
+    const first = await admit(ada, [await message('batch-a'), await message('batch-a')]);
+    expect(first.map((row) => row.status)).toEqual(['accepted', 'accepted']);
+    const claimed = (await claim(ada)).filter((row) => row.status === 'claimed');
+    expect(claimed).toHaveLength(2);
+    const settleOne = (row: Claim, hold?: Promise<unknown>) =>
+      tx(ada, async (t) => {
+        // Migration 260 made this wait for the open admission; it must not wait at all.
+        await t.client.query("SET LOCAL lock_timeout='2s'");
+        const settled = await t.client.query<{ status: string }>(
+          'SELECT status FROM core.settle_message_batch($1::jsonb)',
+          [
+            JSON.stringify({
+              settlements: [
+                {
+                  deliveryId: row.delivery_id,
+                  jobId: row.job_id,
+                  retryCount: 0,
+                  outcome: 'accepted',
+                },
+              ],
+            }),
+          ],
+        );
+        await queue().completeMany(queueName(ada), [row.job_id], t.db);
+        await hold;
+        return settled.rows.map((r) => r.status);
+      });
+    // An admission holds the caller's backlog row while a settlement commits beside it.
+    const during = await tx(ada, async (t) => {
+      const admitted = await admitIn(t, ada, [await message('batch-a')]);
+      expect(await settleOne(claimed[0]!)).toEqual(['accepted']);
+      return admitted;
+    });
+    expect(during.map((row) => row.status)).toEqual(['accepted']);
+    // A settlement that has not committed yet frees no room: admission stays within the bound.
+    const full = await backlog(ada);
+    expect(full.counter).toBe(full.rows);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const settling = settleOne(claimed[1]!, held);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const refused = await admit(ada, [await message('batch-a')], full.rows);
+    expect(refused.map((row) => row.status)).toEqual(['overloaded']);
+    release();
+    expect(await settling).toEqual(['accepted']);
+    // Once committed, the released obligation makes room again.
+    const allowed = await admit(ada, [await message('batch-a')], full.rows);
+    expect(allowed.map((row) => row.status)).toEqual(['accepted']);
+    const after = await backlog(ada);
+    expect(after.counter).toBe(after.rows);
+    expect(after.rows).toBe(full.rows);
   });
 
   it('claims and settles only live jobs at the fetched retry count', async () => {
@@ -1042,7 +1107,6 @@ describe('batched external message commands', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
-  /** Settle every claimable job of a caller so a test starts from an empty queue. */
   /** Settle claimed rows as accepted and complete their jobs. */
   async function drainClaimed(identity: RequestIdentity, rows: Claim[]) {
     await tx(identity, async (t) => {
@@ -1063,6 +1127,7 @@ describe('batched external message commands', () => {
       );
     });
   }
+  /** Settle every claimable job of a caller so a test starts from an empty queue. */
   async function drain(identity: RequestIdentity) {
     for (let round = 0; round < 10; round++) {
       const rows = await claim(identity, 100);
