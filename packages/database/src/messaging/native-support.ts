@@ -1,5 +1,5 @@
 import type { RequestIdentity, MessageTask } from '@agentdb/application';
-import { beginRequest } from '../commands/begin-request.js';
+import { switchRequestPrincipal } from '../commands/begin-request.js';
 import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 export type Binding = Record<string, unknown> & {
@@ -22,7 +22,7 @@ export async function asPrincipal<T>(
   run: () => Promise<T>,
 ): Promise<T> {
   if (principal === identity.principalId) return run();
-  await beginRequest(db, { ...identity, principalId: principal });
+  await switchRequestPrincipal(db, principal);
   let primary: unknown;
   try {
     return await run();
@@ -31,7 +31,7 @@ export async function asPrincipal<T>(
     throw error;
   } finally {
     try {
-      await beginRequest(db, identity);
+      await switchRequestPrincipal(db, identity.principalId);
     } catch (error) {
       if (primary === undefined) throw error;
     }

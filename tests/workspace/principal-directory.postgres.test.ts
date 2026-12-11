@@ -245,7 +245,7 @@ describe('principal membership directory (000065)', () => {
     }
   });
 
-  it('begin_request replaces its context and sweeps only stale rows of other backends', async () => {
+  it('begin_request keeps its first context and sweeps only stale rows of other backends', async () => {
     const owner = await ownerPool.connect();
     const api = await apiPool.connect();
     const other = await apiPool.connect();
@@ -277,7 +277,8 @@ describe('principal membership directory (000065)', () => {
           ).rows[0]!.n,
         );
 
-      // A second begin_request in one transaction replaces the first context.
+      // A second identical begin_request in one transaction keeps the first context
+      // (migration 300); a different scope, tenant or principal would fail.
       const apiPid = (await api.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
         .pid;
       const firstRequest = randomUUID();
@@ -294,7 +295,7 @@ describe('principal membership directory (000065)', () => {
         'SELECT request_id::text AS request FROM core.request_contexts WHERE backend_pid = $1',
         [apiPid],
       );
-      expect(kept.rows).toEqual([{ request: secondRequest }]);
+      expect(kept.rows).toEqual([{ request: firstRequest }]);
 
       // Concurrent transactions on two backends each keep their own context.
       await Promise.all(
