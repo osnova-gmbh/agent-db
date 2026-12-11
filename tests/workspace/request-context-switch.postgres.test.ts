@@ -299,6 +299,119 @@ describe('request context stays fixed within a transaction', () => {
     });
   });
 
+  it('takes over the backend row in place instead of deleting and inserting it', async () => {
+    // Migration 000342 keeps one context row per backend and updates it (HOT) at the first
+    // begin_request of each transaction. pg_stat_xact_user_tables counts row writes of this
+    // backend immediately but also carries counts of its earlier, not yet reported
+    // transactions, so each check takes the difference to a reading at the start of the
+    // transaction. Before the migration a transaction deleted the old row and inserted a new
+    // one (1 insert, 1 delete, 0 updates) plus a new primary-key entry.
+    const writes = async (client: Queryable) => {
+      const result = await client.query<{
+        ins: number;
+        upd: number;
+        del: number;
+        hot: number;
+      }>(
+        `SELECT n_tup_ins::int AS ins, n_tup_upd::int AS upd, n_tup_del::int AS del,
+                n_tup_hot_upd::int AS hot
+           FROM pg_stat_xact_user_tables
+          WHERE relid = 'core.request_contexts'::regclass`,
+      );
+      return result.rows[0] ?? { ins: 0, upd: 0, del: 0, hot: 0 };
+    };
+    const since = async (client: Queryable, before: Awaited<ReturnType<typeof writes>>) => {
+      const now = await writes(client);
+      return {
+        ins: now.ins - before.ins,
+        upd: now.upd - before.upd,
+        del: now.del - before.del,
+        hot: now.hot - before.hot,
+      };
+    };
+    await withApiClient(async (client) => {
+      // The backend's first transaction inserts its row.
+      await client.query('BEGIN');
+      let before = await writes(client);
+      await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+      expect(await since(client, before)).toMatchObject({ ins: 1, del: 0 });
+      await client.query('COMMIT');
+
+      // Every later transaction updates that row in place: no insert, no delete, no new
+      // index entry (hot update), and a matching re-entry writes nothing more.
+      for (let i = 0; i < 3; i += 1) {
+        await client.query('BEGIN');
+        before = await writes(client);
+        await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+        expect(await since(client, before)).toEqual({ ins: 0, upd: 1, del: 0, hot: 1 });
+        await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+        expect(await since(client, before)).toEqual({ ins: 0, upd: 1, del: 0, hot: 1 });
+        await client.query('COMMIT');
+      }
+
+      // A rolled-back transaction leaves the previous row, taken over the same way.
+      await client.query('BEGIN');
+      await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+      await client.query('ROLLBACK');
+      await client.query('BEGIN');
+      before = await writes(client);
+      await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+      expect(await since(client, before)).toEqual({ ins: 0, upd: 1, del: 0, hot: 1 });
+      expect(await context(client)).toEqual({
+        scope: 'tenant',
+        tenant: tenantB.tenantId,
+        principal: bev,
+      });
+      await client.query('COMMIT');
+    });
+  });
+
+  it('keeps its own row and still sweeps other backends rows older than an hour', async () => {
+    const assertRows = (pid: number, expected: number) =>
+      composeQuery(
+        `DO $$ BEGIN
+           IF (SELECT count(*) FROM core.request_contexts WHERE backend_pid = ${pid}) <> ${expected}
+           THEN RAISE EXCEPTION 'unexpected row count for backend ${pid}'; END IF;
+         END $$;`,
+        { paths, env },
+      );
+    const age = (pid: number) =>
+      composeQuery(
+        `UPDATE core.request_contexts SET established_at = clock_timestamp() - interval '3 hours'
+          WHERE backend_pid = ${pid};`,
+        { paths, env },
+      );
+    await withApiClient(async (client) => {
+      const pid = (await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+        .pid;
+      await client.query('BEGIN');
+      await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+      await client.query('COMMIT');
+      await assertRows(pid, 1);
+
+      // The backend's own row, however old, is taken over and not swept by its next request.
+      await age(pid);
+      await client.query('BEGIN');
+      await beginRequest(client, 'tenant', tenantB.tenantId, bev);
+      expect(await context(client)).toEqual({
+        scope: 'tenant',
+        tenant: tenantB.tenantId,
+        principal: bev,
+      });
+      await client.query('COMMIT');
+      await assertRows(pid, 1);
+
+      // A row of another backend older than an hour is swept by a backend with no row yet.
+      await age(pid);
+      await withApiClient(async (other) => {
+        await other.query('BEGIN');
+        await beginRequest(other, 'tenant', tenantB.tenantId, bev);
+        await other.query('COMMIT');
+      });
+      await assertRows(pid, 0);
+    });
+  });
+
   it('accepts a repeated identical begin_request without changing the context', async () => {
     await withApiClient(async (client) => {
       await client.query('BEGIN');

@@ -287,7 +287,11 @@ What is left, in the order of size, and not done here because each needs its own
 measurement and a migration of its own in slots 341-349:
 
 1. `begin_request` at 0.49 ms per transaction: its cost is the context row insert and the
-   cleanup, three times per message.
+   cleanup, three times per message. Addressed by migration 342: one context row per
+   backend (primary key `backend_pid`), taken over by a HOT update at the first call of a
+   transaction instead of a delete and an insert with a new index entry. The statement
+   counts are asserted in `request-context-switch.postgres.test.ts`; the gain in ms per
+   message is not yet measured.
 2. The statement triggers of `count_message_backlog`: a claim update changes `attempted`
    only and leaves the pending count unchanged, but still runs the trigger and its CTE.
 3. The RLS functions `message_owner_*` (27.6 calls per message).

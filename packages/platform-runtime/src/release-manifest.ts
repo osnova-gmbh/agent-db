@@ -228,6 +228,7 @@ export const RELEASE_MANIFEST = {
       '000300__request_context_single_tenant',
       '000310__tenant_purge',
       '000340__message_admission_cost',
+      '000342__request_context_one_row_per_backend',
     ],
   },
   components: {
