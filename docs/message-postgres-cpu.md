@@ -13,17 +13,17 @@ clients, 7.2 ms at 16 and 3.3 ms at 64, the pilot's 8.7 ms lies between. Shares 
 inclusive: one sample can count in several rows (for example `fmgr_sql` inside an
 RLS initplan inside the executor), so the rows do not sum to 100%.
 
-| where (perf, inclusive) | share of PG CPU | ms per message at 4 clients | cause |
-| --- | ---: | ---: | --- |
-| `fmgr_sql`: SQL-language function bodies | 27.0% | 3.5 | `core.current_tenant_id()`, `current_principal_id()`, `current_scope()`, `message_owner_tenant()`/`_principal()` are `LANGUAGE sql SECURITY DEFINER`: never inlined, so every call parses and plans its body again |
-| planning (`pg_plan_query`) | 19.3% | 2.5 | the SQL functions above; pg-boss statements, sent unnamed with the queue name and batch size in the text (≈1.4 ms/msg in `pg_stat_statements` `total_plan_time`); `lookup_identity` and `list_active_memberships` (SQL functions as well) |
-| RLS initplans (`ExecSetParamPlan`) | 17.3% | 2.3 | one initplan per policy per statement, each calling one of the SQL context functions |
-| executor start (`ExecutorStart`, `ExecInitNode`) | 13.0% | 1.7 | many small statements inside the PL/pgSQL batch commands |
-| `AfterTriggerEndQuery` | 8.7% | 1.1 | backlog and binding triggers (`count_message_backlog` 2.9 calls per message) |
-| `ExecWithCheckOptions` (RLS `WITH CHECK`) | 8.7% | 1.1 | context functions again, per inserted or updated row |
-| parse (`pg_parse_query`) | 5.9% | 0.8 | pg-boss unnamed statements, SQL function bodies |
-| commit (`CommitTransactionCommand`, `XLogFlush`) | 3.5% | 0.5 | 3.66 transactions per delivered message |
-| permission checks (`object_aclcheck`) | 2.5% | 0.3 | per-call EXECUTE checks of SECURITY DEFINER functions |
+| where (perf, inclusive)                          | share of PG CPU | ms per message at 4 clients | cause                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | --------------: | --------------------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fmgr_sql`: SQL-language function bodies         |           27.0% |                         3.5 | `core.current_tenant_id()`, `current_principal_id()`, `current_scope()`, `message_owner_tenant()`/`_principal()` are `LANGUAGE sql SECURITY DEFINER`: never inlined, so every call parses and plans its body again                        |
+| planning (`pg_plan_query`)                       |           19.3% |                         2.5 | the SQL functions above; pg-boss statements, sent unnamed with the queue name and batch size in the text (≈1.4 ms/msg in `pg_stat_statements` `total_plan_time`); `lookup_identity` and `list_active_memberships` (SQL functions as well) |
+| RLS initplans (`ExecSetParamPlan`)               |           17.3% |                         2.3 | one initplan per policy per statement, each calling one of the SQL context functions                                                                                                                                                      |
+| executor start (`ExecutorStart`, `ExecInitNode`) |           13.0% |                         1.7 | many small statements inside the PL/pgSQL batch commands                                                                                                                                                                                  |
+| `AfterTriggerEndQuery`                           |            8.7% |                         1.1 | backlog and binding triggers (`count_message_backlog` 2.9 calls per message)                                                                                                                                                              |
+| `ExecWithCheckOptions` (RLS `WITH CHECK`)        |            8.7% |                         1.1 | context functions again, per inserted or updated row                                                                                                                                                                                      |
+| parse (`pg_parse_query`)                         |            5.9% |                         0.8 | pg-boss unnamed statements, SQL function bodies                                                                                                                                                                                           |
+| commit (`CommitTransactionCommand`, `XLogFlush`) |            3.5% |                         0.5 | 3.66 transactions per delivered message                                                                                                                                                                                                   |
+| permission checks (`object_aclcheck`)            |            2.5% |                         0.3 | per-call EXECUTE checks of SECURITY DEFINER functions                                                                                                                                                                                     |
 
 Function calls per delivered message (`track_functions = all`): `current_tenant_id` 33,
 `current_principal_id` 29, `message_owner_tenant` 23, `message_owner_principal` 23,
@@ -40,7 +40,7 @@ Per call in a fresh statement: SQL `current_tenant_id()` 24.7 µs, SQL
 Further findings from `pg_stat_statements`:
 
 - `DELETE FROM core.request_contexts WHERE backend_pid = pg_backend_pid() OR
-  established_at < …` in `begin_request`: the `OR` has no index, so every transaction
+established_at < …` in `begin_request`: the `OR` has no index, so every transaction
   scanned the table (47 heap pages and 190 index pages for about 10 live rows): 0.15 ms per
   call.
 - Authentication: `lookup_identity` 0.83 ms and `list_active_memberships` 0.5 ms per
@@ -70,15 +70,15 @@ the same on both paths.
 
 ## Changes
 
-| # | change | where |
-| --- | --- | --- |
-| 1 | request-context readers in PL/pgSQL (plans kept per session); message owner readers read the context row directly | migration 290 |
-| 2 | `begin_request` deletes its backend's rows by key; the one-hour sweep runs only when there were none | migration 291 |
-| 3 | `core.resolve_request_principal`: identity and active memberships in one statement on one checkout, uncached | migration 292, `principal-directory.ts`, `auth/scope.ts` |
-| 4 | the dispatcher rests a caller after a claim that came back short, unless `wake()` named it during the claim | `message-delivery-host.ts` |
-| 5 | pg-boss SQL on the batch path as named prepared statements, at most 64 per connection | `queue-delivery/transaction.ts` |
-| 6 | spend poll: `agentdb_queue_api` may execute `core.tenant_visible` | migration 293 |
-| 7 | host error classes: stale settlements carry `stale_attempt`, node-pg connection loss is `database`; every `host_error` line names a bounded `error_code` | `message-host-metrics.ts`, `message-host.ts` |
+| #   | change                                                                                                                                                   | where                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 1   | request-context readers in PL/pgSQL (plans kept per session); message owner readers read the context row directly                                        | migration 290                                            |
+| 2   | `begin_request` deletes its backend's rows by key; the one-hour sweep runs only when there were none                                                     | migration 291                                            |
+| 3   | `core.resolve_request_principal`: identity and active memberships in one statement on one checkout, uncached                                             | migration 292, `principal-directory.ts`, `auth/scope.ts` |
+| 4   | the dispatcher rests a caller after a claim that came back short, unless `wake()` named it during the claim                                              | `message-delivery-host.ts`                               |
+| 5   | pg-boss SQL on the batch path as named prepared statements, at most 64 per connection                                                                    | `queue-delivery/transaction.ts`                          |
+| 6   | spend poll: `agentdb_queue_api` may execute `core.tenant_visible`                                                                                        | migration 293                                            |
+| 7   | host error classes: stale settlements carry `stale_attempt`, node-pg connection loss is `database`; every `host_error` line names a bounded `error_code` | `message-host-metrics.ts`, `message-host.ts`             |
 
 Rejected after measurement (within the ±10% noise of this harness, or not worth the risk):
 
@@ -118,7 +118,77 @@ and `{class="other"} 1` after every start.
 
 ## Results
 
-<!-- RESULTS -->
+Fresh stack per side (4 callers, 20 000 retained messages per caller seeded by
+`ops.mjs --history 20000`), the same order on both sides: `ops.mjs`, then `run.mjs` on the
+fixture path, then on the cogit-core gateway path (`osnova-gmbh/cogit-core` main). Before
+is #346 head (9faa082, migrations through 280); after is this branch (through 293). Steps
+of 20 s; CPU in cores is averaged over the step. One machine runs every component, so
+absolute figures are lower than the pilot's; compare the two sides. Noise between
+repeated runs is about ±10%.
+
+### Whole flow, fixture path
+
+| clients |       delivered/s |      e2e p50/p95 ms |    PG CPU ms/msg |    PG cores |  host cores | host CPU ms/msg |
+| ------: | ----------------: | ------------------: | ---------------: | ----------: | ----------: | --------------: |
+|       4 | 188.9 → **278.9** |   33/53 → **22/32** | 13.18 → **7.86** | 2.49 → 2.19 | 0.46 → 0.53 |     2.44 → 1.90 |
+|      16 | 364.9 → **538.0** |   63/97 → **42/61** |  7.29 → **4.36** | 2.66 → 2.34 | 0.48 → 0.55 |     1.32 → 1.02 |
+|      64 |  870.8 → **1455** | 106/157 → **62/87** |  3.02 → **1.53** | 2.63 → 2.23 | 0.56 → 0.62 |     0.64 → 0.43 |
+
+### Whole flow, cogit-core gateway path
+
+| clients |       delivered/s |        e2e p50/p95 ms |    PG CPU ms/msg | host ms/msg | gateway ms/msg | peer ms/msg |
+| ------: | ----------------: | --------------------: | ---------------: | ----------: | -------------: | ----------: |
+|       4 | 144.1 → **201.6** |     33/61 → **23/34** | 14.36 → **8.18** | 2.98 → 2.33 |    1.46 → 1.24 | 1.39 → 1.24 |
+|      16 | 256.9 → **338.1** |    77/120 → **59/87** |  8.13 → **4.60** | 1.71 → 1.39 |    1.28 → 1.09 | 0.86 → 0.83 |
+|      64 | 519.5 → **719.8** | 142/215 → **109/155** |  3.54 → **1.88** | 0.89 → 0.68 |    0.94 → 0.81 | 0.52 → 0.46 |
+
+On the gateway path PostgreSQL is no longer the busiest process at 64 clients (1.36
+cores, from 1.84): the run is bounded by the gateway, peer and load generator sharing the
+same machine. The recipient fixture used 0.08–0.15 cores and the load generator
+0.11–0.15 on both sides.
+
+Top waits (average active backends) at 4 clients, fixture path: before `CPU` 3.63,
+`LWLock:WALWrite` 0.31, `IO:WalSync` 0.30; after `CPU` 2.69, `LWLock:WALWrite` 0.36,
+`IO:WalSync` 0.34. No lock waits on either side.
+
+Top statements at 4 clients, fixture path (mean ms per call):
+
+| statement                                                        |      before |                                   after |
+| ---------------------------------------------------------------- | ----------: | --------------------------------------: |
+| `core.admit_message_batch`                                       |        4.78 |                                    2.91 |
+| `core.settle_message_batch`                                      |        3.78 |                                    1.84 |
+| `core.claim_message_batch`                                       |        3.68 |                                    1.95 |
+| `core.begin_request`                                             |        0.51 |                                    0.44 |
+| `SELECT core.current_tenant_id()` (nested; 87 666 calls in 20 s) |       0.075 |                     not in the top list |
+| `lookup_identity` + `list_active_memberships` (2 checkouts)      | 1.10 + 0.50 | `resolve_request_principal`, 1 checkout |
+
+Transactions per delivered message: 3.66 before (0.76 of them empty claims), 3.00 after
+(one admit, one claim, one settle per batch).
+
+### Isolated operations (`ops.mjs`, 20 000 retained per caller)
+
+Batches: admit 1, claim up to 64, settle 16. PG CPU ms per message, with msg/s:
+
+| op     | workers |           before |             after |
+| ------ | ------: | ---------------: | ----------------: |
+| admit  |       1 |    4.143 (173/s) | **2.857** (224/s) |
+| admit  |       4 |    4.047 (579/s) | **2.574** (794/s) |
+| admit  |      16 |    5.078 (538/s) | **3.316** (759/s) |
+| claim  |       1 |            0.183 |             0.180 |
+| claim  |       4 | 0.194 (13 331/s) | 0.191 (10 972/s)¹ |
+| claim  |      16 |            0.266 |         **0.193** |
+| settle |       1 |            0.307 |         **0.234** |
+| settle |       4 |            0.351 |         **0.240** |
+| settle |      16 |            0.390 |         **0.292** |
+
+¹ Two reruns of claim at 4 workers on the after stack measured 15 518/s and 14 610/s at
+0.149 and 0.153 ms per message: the first figure was noise.
+
+Admission at 16 workers still waits on `Lock:transactionid` and `Lock:tuple`: those are
+the per-caller backlog row, which keeps the backlog bound exact (#346), unchanged here.
+Claim batches of 62 messages amortize the per-statement costs, so claim gains little in
+isolation; in the whole flow, batches average about 3 messages and the claim command's
+cost fell from 3.68 to 1.95 ms per call.
 
 ## Left open
 
