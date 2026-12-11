@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import {
@@ -43,13 +44,15 @@ describe('pg-boss priority passthrough', () => {
     sent.length = 0;
     inserted.length = 0;
     const queue = createPgBossAdapters(connection).createTransactionalApiQueue();
-    await queue.send('agentdb.timer', {}, { retryLimit: 1, retryDelay: 2, priority: -7 }, db);
-    await queue.send('agentdb.timer', {}, { retryLimit: 1, retryDelay: 2 }, db);
+    // The adapter checks payloads against the queue payload contract before any write.
+    const timer = () => ({ tenantId: randomUUID(), timerId: randomUUID(), waitId: randomUUID() });
+    await queue.send('agentdb.timer', timer(), { retryLimit: 1, retryDelay: 2, priority: -7 }, db);
+    await queue.send('agentdb.timer', timer(), { retryLimit: 1, retryDelay: 2 }, db);
     await queue.sendMany(
       'agentdb.timer',
       [
-        { id: 'a', data: {} },
-        { id: 'b', data: {} },
+        { id: 'a', data: timer() },
+        { id: 'b', data: timer() },
       ],
       { retryLimit: 1, retryDelay: 2, priority: -3 },
       db,
@@ -58,7 +61,7 @@ describe('pg-boss priority passthrough', () => {
     expect(sent[1]?.options).not.toHaveProperty('priority');
     expect(inserted[0]?.jobs.map((job) => job['priority'])).toEqual([-3, -3]);
     await expect(
-      queue.send('agentdb.timer', {}, { retryLimit: 1, retryDelay: 2, priority: 0.5 }, db),
+      queue.send('agentdb.timer', timer(), { retryLimit: 1, retryDelay: 2, priority: 0.5 }, db),
     ).rejects.toThrow('invalid queue priority');
   });
 });
@@ -111,7 +114,12 @@ describe('fair-share start order model', () => {
     let seq = 0;
     const bind = (tenant: number) => {
       const count = unsettled.filter((job) => job.tenant === tenant).length;
-      const job = { tenant, priority: count === 0 ? 0 : -Math.min(count, 10000), seq: seq++, started: false };
+      const job = {
+        tenant,
+        priority: count === 0 ? 0 : -Math.min(count, 10000),
+        seq: seq++,
+        started: false,
+      };
       unsettled.push(job);
       return job;
     };

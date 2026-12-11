@@ -29,7 +29,9 @@ function fixture(result: Record<string, unknown>) {
             },
           },
         ]
-      : [],
+      : sql.includes('queue_admission_fair_priority')
+        ? [{ priority: 0 }]
+        : [],
   }));
   const db: QueueSqlExecutor = { executeSql: query };
   const queue: ApiTransactionalQueuePort = {
