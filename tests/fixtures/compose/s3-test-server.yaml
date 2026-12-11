@@ -1,13 +1,9 @@
-# Test-only override for infra/compose/standalone.yaml: replaces MinIO with a
-# disposable versitygw S3 server (Apache-2.0) built by scripts/s3-test-server-image.mjs.
-# MinIO is moved to an inactive profile, so it is neither created nor started.
+# Test-only override for infra/compose/standalone.yaml: switches the artifact store to S3
+# and adds a disposable versitygw S3 server (Apache-2.0) built by scripts/s3-test-server-image.mjs.
 # The server's root credentials are the per-run object-store credentials; they reach
 # the container through interpolation only and are never written to this file.
 
 services:
-  minio:
-    profiles: ['standalone-minio']
-
   s3-test-server:
     image: agentdb-s3-test-server:830eaa9e09dc
     pull_policy: never
