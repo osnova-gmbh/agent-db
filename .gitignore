@@ -45,3 +45,4 @@ scripts/tmp-*.mjs
 .next/
 .nuxt/
 .turbo/
+.message-load/

@@ -167,9 +167,13 @@ describe('batched external message commands', () => {
   }
   async function backlog(identity: RequestIdentity) {
     return tx(identity, async (t) => {
-      // The backlog is readable only by the owner; read it under the caller's context.
+      // The counters are readable only by the owner; read them under the caller's context.
+      // Pending is what the caller admitted minus what it released (migration 280).
       const owner = await asOwner(identity, (client) =>
-        client.query<{ pending: number }>('SELECT pending FROM core.message_caller_backlog'),
+        client.query<{ pending: number }>(
+          `SELECT ((SELECT coalesce(sum(pending),0) FROM core.message_caller_backlog)
+             -(SELECT coalesce(sum(released),0) FROM core.message_caller_released))::int AS pending`,
+        ),
       );
       const counted = await t.client.query<{ n: number }>(
         "SELECT count(*)::int AS n FROM core.message_outbound WHERE outcome='pending'",
@@ -381,13 +385,18 @@ describe('batched external message commands', () => {
     );
     expect(visible.rows.map((row) => row.delivery_id)).toEqual([theirs!.delivery_id]);
     // The runtime role cannot read the counters at all; the owner sees one caller's row.
-    await expect(
-      tx(ada, (t) => t.client.query('SELECT * FROM core.message_caller_backlog')),
-    ).rejects.toMatchObject({ code: '42501' });
-    const rows = await asOwner(cam, (client) =>
-      client.query('SELECT principal_id FROM core.message_caller_backlog'),
-    );
-    expect(rows.rows).toEqual([{ principal_id: cam.principalId }]);
+    for (const table of ['core.message_caller_backlog', 'core.message_caller_released']) {
+      await expect(tx(ada, (t) => t.client.query(`SELECT * FROM ${table}`))).rejects.toMatchObject({
+        code: '42501',
+      });
+      const rows = await asOwner(cam, (client) =>
+        client.query<{ principal_id: string }>(`SELECT principal_id FROM ${table}`),
+      );
+      // cam may not have released anything yet; it never sees ada's row.
+      expect(rows.rows.every((row) => row.principal_id === cam.principalId)).toBe(true);
+      if (table === 'core.message_caller_backlog')
+        expect(rows.rows).toEqual([{ principal_id: cam.principalId }]);
+    }
     // A caller cannot claim or settle another caller's job: it is outside their queue.
     const stolen = await tx(cam, (t) =>
       t.client.query<{ status: string }>(
@@ -455,6 +464,62 @@ describe('batched external message commands', () => {
       1,
     );
     expect(replayed).toMatchObject({ status: 'replay', delivery_id: known.delivery_id });
+  });
+
+  it('settles while an admission of the same caller holds the backlog row', async () => {
+    await queue().ensureQueue(queueName(ada));
+    await drain(ada);
+    const first = await admit(ada, [await message('batch-a'), await message('batch-a')]);
+    expect(first.map((row) => row.status)).toEqual(['accepted', 'accepted']);
+    const claimed = (await claim(ada)).filter((row) => row.status === 'claimed');
+    expect(claimed).toHaveLength(2);
+    const settleOne = (row: Claim, hold?: Promise<unknown>) =>
+      tx(ada, async (t) => {
+        // Migration 260 made this wait for the open admission; it must not wait at all.
+        await t.client.query("SET LOCAL lock_timeout='2s'");
+        const settled = await t.client.query<{ status: string }>(
+          'SELECT status FROM core.settle_message_batch($1::jsonb)',
+          [
+            JSON.stringify({
+              settlements: [
+                {
+                  deliveryId: row.delivery_id,
+                  jobId: row.job_id,
+                  retryCount: 0,
+                  outcome: 'accepted',
+                },
+              ],
+            }),
+          ],
+        );
+        await queue().completeMany(queueName(ada), [row.job_id], t.db);
+        await hold;
+        return settled.rows.map((r) => r.status);
+      });
+    // An admission holds the caller's backlog row while a settlement commits beside it.
+    const during = await tx(ada, async (t) => {
+      const admitted = await admitIn(t, ada, [await message('batch-a')]);
+      expect(await settleOne(claimed[0]!)).toEqual(['accepted']);
+      return admitted;
+    });
+    expect(during.map((row) => row.status)).toEqual(['accepted']);
+    // A settlement that has not committed yet frees no room: admission stays within the bound.
+    const full = await backlog(ada);
+    expect(full.counter).toBe(full.rows);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const settling = settleOne(claimed[1]!, held);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const refused = await admit(ada, [await message('batch-a')], full.rows);
+    expect(refused.map((row) => row.status)).toEqual(['overloaded']);
+    release();
+    expect(await settling).toEqual(['accepted']);
+    // Once committed, the released obligation makes room again.
+    const allowed = await admit(ada, [await message('batch-a')], full.rows);
+    expect(allowed.map((row) => row.status)).toEqual(['accepted']);
+    const after = await backlog(ada);
+    expect(after.counter).toBe(after.rows);
+    expect(after.rows).toBe(full.rows);
   });
 
   it('claims and settles only live jobs at the fetched retry count', async () => {
@@ -739,6 +804,175 @@ describe('batched external message commands', () => {
     expect(row!.status).toBe('accepted');
   });
 
+  // Migration 280: rows are found by key (= ANY(array)), not by a join that read the caller's
+  // whole history under row-level security.
+  it('never claims one obligation twice under concurrent claimers', async () => {
+    await drain(ada);
+    await drain(cam);
+    const admitted: Admission[] = [];
+    for (let round = 0; round < 3; round++) {
+      const messages = [];
+      for (let i = 0; i < 20; i++) messages.push(await message('batch-a'));
+      admitted.push(...(await admit(ada, messages)));
+    }
+    expect(admitted.every((row) => row.status === 'accepted')).toBe(true);
+    // Eight claim transactions at once, each fetching and claiming up to 7 jobs, until empty.
+    const claimed: Claim[] = [];
+    await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        for (;;) {
+          const rows = await claim(ada, 7);
+          if (!rows.length) return;
+          claimed.push(...rows);
+        }
+      }),
+    );
+    expect(claimed.every((row) => row.status === 'claimed')).toBe(true);
+    const deliveries = claimed.map((row) => row.delivery_id!);
+    expect(new Set(deliveries).size).toBe(deliveries.length);
+    expect([...deliveries].sort()).toEqual(admitted.map((row) => row.delivery_id!).sort());
+    expect(claimed.every((row) => row.prior_attempt === false)).toBe(true);
+    const marked = await tx(ada, (t) =>
+      t.client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM core.message_outbound WHERE delivery_id=ANY($1::uuid[]) AND attempted AND outcome=$2',
+        [deliveries, 'pending'],
+      ),
+    );
+    expect(marked.rows[0]!.n).toBe(60);
+    await drainClaimed(ada, claimed);
+    // Two claim transactions handed the same live job at once serialize on its rows: exactly
+    // one marks the first attempt, the other sees that mark as a prior attempt.
+    const [fresh] = await admit(ada, [await message('batch-a')]);
+    const [job] = await tx(ada, (t) => queue().fetchMany(queueName(ada), 1, t.db));
+    expect(job!.id).toBe(fresh!.job_id);
+    const same = () =>
+      tx(ada, (t) =>
+        t.client.query<Claim>('SELECT * FROM core.claim_message_batch($1::jsonb)', [
+          JSON.stringify({
+            jobs: [{ id: job!.id, retryCount: job!.retryCount }],
+            destinations: { 'batch-a': DESTINATION },
+          }),
+        ]),
+      );
+    const racing = await Promise.all([same(), same()]);
+    expect(racing.map((r) => r.rows[0]!.status)).toEqual(['claimed', 'claimed']);
+    expect(racing.map((r) => r.rows[0]!.prior_attempt).sort()).toEqual([false, true]);
+    await drainClaimed(ada, [racing[0]!.rows[0]!]);
+    const counts = await backlog(ada);
+    expect(counts.counter).toBe(counts.rows);
+  });
+
+  it("finds a batch's rows by key among other callers' history, never across callers", async () => {
+    await drain(ada);
+    await drain(cam);
+    // History for both callers, settled, so the batch rows are a small part of the table.
+    for (const identity of [ada, cam]) {
+      const messages = [];
+      for (let i = 0; i < 120; i++) messages.push(await message('batch-a'));
+      await admit(identity, messages);
+      await drain(identity);
+    }
+    const mine = [];
+    for (let i = 0; i < 3; i++) mine.push(await message('batch-b'));
+    const admitted = await admit(ada, mine);
+    // The other caller hands in this caller's live jobs: stale, and nothing is marked.
+    const fetched = await tx(ada, async (t) => {
+      const jobs = await queue().fetchMany(queueName(ada), 10, t.db);
+      return jobs.map((job) => ({ id: job.id, retryCount: job.retryCount }));
+    });
+    expect(fetched).toHaveLength(3);
+    const stolen = await tx(cam, (t) =>
+      t.client.query<Claim>('SELECT * FROM core.claim_message_batch($1::jsonb)', [
+        JSON.stringify({ jobs: fetched, destinations: { 'batch-b': DESTINATION } }),
+      ]),
+    );
+    expect(stolen.rows.map((row) => [row.status, row.delivery_id, row.recipient_id])).toEqual([
+      ['stale', null, null],
+      ['stale', null, null],
+      ['stale', null, null],
+    ]);
+    const untouched = await tx(ada, (t) =>
+      t.client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM core.message_outbound WHERE delivery_id=ANY($1::uuid[]) AND attempted',
+        [admitted.map((row) => row.delivery_id)],
+      ),
+    );
+    expect(untouched.rows[0]!.n).toBe(0);
+    // The owner claims them; a key given twice yields one row per entry, in input order.
+    const own = await tx(ada, (t) =>
+      t.client.query<Claim>('SELECT * FROM core.claim_message_batch($1::jsonb)', [
+        JSON.stringify({
+          jobs: [fetched[0], fetched[1], fetched[0], fetched[2]],
+          destinations: { 'batch-b': DESTINATION },
+        }),
+      ]),
+    );
+    expect(own.rows.map((row) => [row.job_id, row.status])).toEqual([
+      [fetched[0]!.id, 'claimed'],
+      [fetched[1]!.id, 'claimed'],
+      [fetched[0]!.id, 'claimed'],
+      [fetched[2]!.id, 'claimed'],
+    ]);
+    // Settlement by the other caller is stale; by the owner it settles exactly these rows.
+    const settlements = own.rows
+      .filter((row, i) => i !== 2)
+      .map((row) => ({
+        deliveryId: row.delivery_id,
+        jobId: row.job_id,
+        retryCount: 0,
+        outcome: 'accepted',
+      }));
+    const settle = (identity: RequestIdentity) =>
+      tx(identity, (t) =>
+        t.client.query<{ delivery_id: string; status: string }>(
+          'SELECT * FROM core.settle_message_batch($1::jsonb)',
+          [JSON.stringify({ settlements })],
+        ),
+      );
+    expect((await settle(cam)).rows.map((row) => row.status)).toEqual(['stale', 'stale', 'stale']);
+    expect((await settle(ada)).rows.map((row) => row.status)).toEqual([
+      'accepted',
+      'accepted',
+      'accepted',
+    ]);
+    const outcomes = await tx(ada, (t) =>
+      t.client.query<{ outcome: string; n: number }>(
+        "SELECT outcome,count(*)::int AS n FROM core.message_outbound WHERE recipient_id='batch-b' AND delivery_id=ANY($1::uuid[]) GROUP BY outcome",
+        [admitted.map((row) => row.delivery_id)],
+      ),
+    );
+    expect(outcomes.rows).toEqual([{ outcome: 'accepted', n: 3 }]);
+    await tx(ada, (t) =>
+      queue().completeMany(
+        queueName(ada),
+        fetched.map((job) => job.id),
+        t.db,
+      ),
+    );
+    // Admission finds stored messages by key: a replay among new messages.
+    const replay = await admit(ada, [mine[1]!, await message('batch-b')]);
+    expect(replay.map((row) => row.status)).toEqual(['replay', 'accepted']);
+    expect(replay[0]!.delivery_id).toBe(admitted[1]!.delivery_id);
+    expect(replay[0]!.outcome).toBe('accepted');
+    await drain(ada);
+    for (const identity of [ada, cam]) {
+      const counts = await backlog(identity);
+      expect(counts.counter).toBe(counts.rows);
+    }
+  });
+
+  it('pins the generic plan of the batch commands', async () => {
+    const config = await stack.ownerQuery(
+      "SELECT p.proname,p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='core' AND p.proname IN ('admit_message_batch','claim_message_batch','settle_message_batch') ORDER BY 1",
+    );
+    expect(config.rows).toEqual(
+      ['admit_message_batch', 'claim_message_batch', 'settle_message_batch'].map((proname) => ({
+        proname,
+        proconfig: ['search_path=pg_catalog', 'plan_cache_mode=force_generic_plan'],
+      })),
+    );
+  });
+
   it('admits concurrent API messages in batches and delivers them with the batched dispatcher', async () => {
     await drain(ada);
     const keys = generateKeyPairSync('ml-dsa-65');
@@ -872,6 +1106,26 @@ describe('batched external message commands', () => {
       if (performance.now() > limit) throw new Error('database clock did not reach expiry');
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+  }
+  /** Settle claimed rows as accepted and complete their jobs. */
+  async function drainClaimed(identity: RequestIdentity, rows: Claim[]) {
+    await tx(identity, async (t) => {
+      await t.client.query('SELECT * FROM core.settle_message_batch($1::jsonb)', [
+        JSON.stringify({
+          settlements: rows.map((row) => ({
+            deliveryId: row.delivery_id,
+            jobId: row.job_id,
+            retryCount: 0,
+            outcome: 'accepted',
+          })),
+        }),
+      ]);
+      await queue().completeMany(
+        queueName(identity),
+        rows.map((row) => row.job_id),
+        t.db,
+      );
+    });
   }
   /** Settle every claimable job of a caller so a test starts from an empty queue. */
   async function drain(identity: RequestIdentity) {
