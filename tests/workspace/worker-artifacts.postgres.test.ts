@@ -178,11 +178,11 @@ describe('attempt-scoped Runtime artifacts', () => {
     const { resource, executionId, query } = await execution('runtime-transfer-race');
     const path = `/v1/worker/executions/${executionId}/artifacts`;
     const body = { generation: resource.generation, mediaType: 'text/plain', content: 'race' };
-    const originalWrite = stack.store.write;
+    const originalWrite = stack.store.writeStream.bind(stack.store);
     let current = resource;
     let rotationError: unknown;
-    stack.store.write = async (handle: string, bytes: Uint8Array): Promise<void> => {
-      await originalWrite(handle, bytes);
+    stack.store.writeStream = async (handle, body, expected) => {
+      await originalWrite(handle, body, expected);
       try {
         await stack.expireFixtureAttempt(resource.attemptId);
         const replay = await claimAndParse(
@@ -201,7 +201,7 @@ describe('attempt-scoped Runtime artifacts', () => {
       if (rotationError) throw rotationError;
       expect([401, 409], JSON.stringify(stale.body)).toContain(stale.status);
     } finally {
-      stack.store.write = originalWrite;
+      stack.store.writeStream = originalWrite;
     }
     const before = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.events WHERE type_key = 'execution.evidence' AND payload->>'executionId' = $1`,

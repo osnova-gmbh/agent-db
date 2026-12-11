@@ -44,9 +44,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...actual, rename, default: { ...actual, rename } };
 });
 
-const isWindows = process.platform === 'win32';
-const isPrivileged = !isWindows && process.getuid?.() === 0;
-
 let parent: string;
 let root: string;
 let outside: string;
@@ -91,16 +88,9 @@ async function drain(entries: AsyncIterable<unknown>): Promise<void> {
   for await (const entry of entries) void entry;
 }
 
-/** Creates a symbolic link, using a junction for directories on Windows. */
-async function link(target: string, path: string, kind: 'dir' | 'file'): Promise<boolean> {
-  try {
-    await symlink(target, path, kind === 'dir' && isWindows ? 'junction' : kind);
-    return true;
-  } catch (error) {
-    // Unprivileged Windows accounts cannot create file symbolic links.
-    if (isWindows && (error as NodeJS.ErrnoException).code === 'EPERM') return false;
-    throw error;
-  }
+/** Creates a symbolic link; the suite runs on Linux CI only. */
+async function link(target: string, path: string, kind: 'dir' | 'file'): Promise<void> {
+  await symlink(target, path, kind);
 }
 
 describe('filesystem artifact handles', () => {
@@ -180,13 +170,11 @@ describe('filesystem artifact handles', () => {
     expect(await readFile(join(outside, 'secret'), 'utf8')).toBe('outside secret');
   });
 
-  it('refuses a symbolic link to an outside file', async (context) => {
+  it('refuses a symbolic link to an outside file', async () => {
     const store = createFilesystemArtifactStore(root);
     const target = join(outside, 'secret');
     const sha = sha256Hex('outside secret');
-    if (!(await link(target, join(root, 'f'), 'file'))) {
-      context.skip('file symbolic links need extra privileges on this host');
-    }
+    await link(target, join(root, 'f'), 'file');
     await link(target, join(root, sha), 'file');
     const refused = { code: 'unavailable' };
     await expect(store.read('f')).rejects.toMatchObject(refused);
@@ -212,7 +200,7 @@ describe('filesystem artifact handles', () => {
 });
 
 describe('filesystem artifact permissions', () => {
-  it.skipIf(isWindows)('creates files with mode 0600 and directories with mode 0700', async () => {
+  it('creates files with mode 0600 and directories with mode 0700', async () => {
     const store = createFilesystemArtifactStore(root);
     await store.write('t/a/u/b/g/1', Buffer.from('private'));
     const stored = await store.put(single(Buffer.from('content addressed')), {
@@ -399,7 +387,7 @@ describe('filesystem artifact root checks and readiness', () => {
     });
   });
 
-  it.skipIf(isWindows || isPrivileged)('rejects a root that is not writable', async () => {
+  it('rejects a root that is not writable', async () => {
     await chmod(root, 0o500);
     await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
       code: 'unavailable',
