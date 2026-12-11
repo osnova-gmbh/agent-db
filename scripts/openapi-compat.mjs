@@ -102,7 +102,7 @@ function compareOperation(ctx, label, oldOp, newOp) {
   }
   const oldBody = jsonSchemaOf(resolve(ctx.oldDoc, oldOp.requestBody)?.content);
   const newBody = jsonSchemaOf(resolve(ctx.newDoc, newOp.requestBody)?.content);
-  if (!oldOp.requestBody?.required && newOp.requestBody?.required && oldOp.requestBody) {
+  if (!oldOp.requestBody?.required && newOp.requestBody?.required) {
     ctx.found.add(`request-body-newly-required ${label}`);
   }
   if (oldBody && newBody)

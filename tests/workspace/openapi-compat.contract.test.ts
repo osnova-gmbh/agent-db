@@ -75,6 +75,17 @@ describe('OpenAPI breaking-change detection', () => {
     expect(find(doc({ body }))).toEqual(['request-field-newly-required POST /v1/things body.mode']);
   });
 
+  it('flags a request body that becomes required, even when newly added', () => {
+    const next = structuredClone(base) as {
+      paths: Record<string, { post: Record<string, unknown> }>;
+    };
+    const post = next.paths['/v1/things']!.post;
+    const old = structuredClone(base) as typeof next;
+    delete old.paths['/v1/things']!.post['requestBody'];
+    expect(findBreakingChanges(old, next)).toEqual(['request-body-newly-required POST /v1/things']);
+    expect(post['requestBody']).toBeDefined();
+  });
+
   it('flags response fields removed or changed in type', () => {
     expect(
       find(doc({ response: { type: 'object', properties: { id: { type: 'string' } } } })),
