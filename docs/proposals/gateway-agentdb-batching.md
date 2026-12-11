@@ -1,89 +1,178 @@
 # Gateway to AgentDB batching
 
-Status: design note, not decided. Written 2026-12-11 for the pilot throughput work
-(thread T119).
+Status: **decided: not now** (Next-4 of the pilot throughput work, thread T119,
+2026-12-11). Batching stays possible. The design below is the one to build if the
+revisit criteria are met. No code, contract or migration changes with this note.
 
-## What exists
+## Decision
 
-- The cogit-core gateway (`packages/agent-messaging/go`) sends one HTTP request per message:
-  `POST /v1/messages` (`backend.go`, `Accept`), authenticated with the credential of the
-  caller the message belongs to (a tenant and principal per request).
-- The AgentDB message host already batches behind that request: concurrent admissions are
-  collected for `admitWindowMs` (2 ms) and sent to `core.admit_message_batch` in one
-  transaction, up to `admitBatch` (128). The pilot averaged about 2.4 messages per call.
-  Claim and settle are batched by the dispatcher.
-- `core.admit_message_batch` already takes up to 1000 messages and returns one status per
-  entry (`accepted`, `replay`, `conflict`, `invalid`, `overloaded`...), so the database
-  side does not change.
+Don't add several-messages-per-request batching between the cogit-core gateway and the
+AgentDB message host now. The reasons:
 
-## What per-request batching could save
+1. **There is no batch to form on today's traffic.** A request carries one caller's
+   identity, so a batch can hold only one caller's messages. At the pilot's rates each
+   caller has far less than one send in flight, so the batch size is 1 and nothing is
+   saved (see [Batch size](#batch-size-the-limit-that-decides-it)).
+2. **Even with full batches, the gain is smaller than the work that remains in
+   Postgres.** The per-request costs that batching removes are at most about 1.4 ms of
+   CPU per message on the local stack. The three remaining Postgres items take about
+   4.2 ms per message on the same stack and need no contract change (see
+   [Expected gain](#expected-gain-from-local-measurements)).
+3. **It spans both repositories and the public contract.** It touches the OpenAPI, the
+   SDKs, the Python client, the gateway and the host, and it adds new partial-failure
+   semantics (see [Risks](#risks)).
 
-Per message, the HTTP path costs: the host's HTTP parse, authentication
-(`resolve_request_principal`, 0.33 ms PG) and JSON handling, and on the gateway the
-client request and TLS to the host. On the pilot that is part of the host's 0.70 cores
-(about 2.5 ms per message at 283 msg/s) and of the gateway's 0.45 cores. The Postgres
-side of an admission is already shared by the host's window. The upper bound on the
-saving is therefore the HTTP, authentication and JSON share of those two processes, at
-most roughly a fifth of the box's CPU, and only if the batch is large. It does not touch
-claim, settle or the 5.7 ms of Postgres CPU per message.
+## Revisit when
 
-## The limit that decides it
+Build it if both of these hold on the pilot:
 
-A request carries one caller's identity, and identity is never cached or pooled across
-callers (revocation must stay immediate). A batch can therefore only hold messages of one
-caller. The gateway's A2A `message:send` is synchronous: the client waits for the task
-view. The gateway can only gather messages that are concurrently in flight for the same
-caller. With 50 callers that each send one message at a time the batch size is 1 and
-nothing is saved, while the wait for a batch window adds latency. Batching pays only for
-callers with many concurrent sends (an agent fanning out), and the pilot's per-caller
-concurrency distribution is not known yet. Measure it first (see "Before building").
+- **Callers run concurrent sends.** The gateway's metrics show callers with several sends
+  in flight at once (p95 of at least 4), and those callers carry a material share of the
+  traffic. A typical case is an agent that fans out to many recipients.
+- **The HTTP path is a large share of the cost.** After the Postgres items below
+  (slots 341-349) and the off-box load runs, the HTTP, authentication and JSON work of the
+  host and gateway is at least a quarter of the box CPU per message.
+
+## Batch size: the limit that decides it
+
+Batching saves per-request costs in proportion to `1 - 1/B`, where B is the number of
+messages per request. Because a request carries one identity, B counts the sends that one
+caller has in flight within the batching window. Identity is never cached or pooled
+across callers, so that revocation stays immediate. A2A `message:send` is synchronous,
+and every send waits for its task view.
+
+- **Closed-loop callers** (`run-348.sh`, and today's agents) send one message at a
+  time, so B = 1.
+- **Open-loop, fixed rate** (`run.mjs --rate`, 50 callers): at 300 msg/s each caller
+  sends 6 msg/s. With a 5 ms window, a caller averages 0.03 sends in flight, so B ≈ 1.
+  A caller would need about 800 msg/s of its own before a 5 ms window fills a batch of 4.
+- The host already merges concurrent admissions from all callers into one
+  `admit_message_batch` call (`admitWindowMs` 2 ms, about 2.4 messages per call on the
+  pilot). The Postgres admission work is therefore already shared. Batching would add
+  only the HTTP and authentication share.
+
+## Expected gain (from local measurements)
+
+These figures come from the local 4 vCPU sandbox, which runs all components on one box
+(`docs/message-postgres-cpu.md`, gateway path after #348, profile after migration 340).
+They are milliseconds of CPU per delivered message.
+
+| per-request cost that batching divides by B                   | 64 clients | 4 clients | source                                                |
+| ------------------------------------------------------------- | ---------: | --------: | ----------------------------------------------------- |
+| PG `resolve_request_principal` (one per HTTP request)         |       0.33 |      0.33 | profile after 340                                     |
+| message host, all of it (an upper bound for its HTTP share)   |       0.68 |      2.33 | gateway path table                                    |
+| gateway backend call (an estimate: half of the gateway's CPU) |      ~0.40 |     ~0.62 | gateway path table: 0.81 / 1.24 for the whole gateway |
+| **upper bound per request**                                   |   **~1.4** |  **~3.3** |                                                       |
+
+The gateway's other half stays per message whether or not there is batching. That half
+covers inbound TLS, the A2A parse and the caller's authentication. The host's figure
+also includes the dispatcher and the delivery to the peer, so it overstates the host's
+HTTP share. At 4 clients it is inflated further by fixed per-process work spread over
+fewer messages.
+
+The upper bound of the saving at 64 clients:
+
+- B = 1: 0. This is the pilot's traffic today.
+- B = 4: up to 0.75 × 1.4 ≈ 1.05 ms of about 3.8 ms of box CPU per message
+  (PG 1.88, host 0.68, gateway 0.81, peer 0.46). That is at most about 27% of the CPU, or
+  at most about +35% throughput while the box is CPU-bound. A realistic figure is about
+  half of that, because the host's figure is an upper bound.
+- B = 16: up to about 1.3 ms, close to the per-request total.
+
+On the pilot (283 msg/s, about 13 ms of box CPU per message, 4 callers in a closed
+loop), B is 1, so the gain is 0. The work that is still open is larger, needs no contract
+change, and helps every caller, including callers with B = 1:
+
+| item (local, ms per message)                 | ms/msg | change                                     |
+| -------------------------------------------- | -----: | ------------------------------------------ |
+| `core.begin_request` (three transactions)    |   1.49 | migration in 341-349                       |
+| `count_message_backlog` statement triggers   |   1.49 | migration in 341-349                       |
+| RLS `message_owner_*` (27.6 calls)           |    1.2 | migration in 341-349                       |
+| load generator on the box (pilot ~0.8 cores) |   ~2.8 | Next-3: load from off the box (runbook §4) |
+
+A cheaper gateway-only step exists that needs no contract change, but it has not been
+measured yet. `HTTPBackend.credential` opens and decodes the credentials file on every
+backend call (`ReadJSON`). The gateway could cache the decoded file and re-read it when
+its size or mtime changes. Token rotation would still take effect on the next request,
+and AgentDB identity would still not be cached. Measure it with the
+`requestLog: "problems"` run before deciding.
 
 ## Scope if it is built
 
 AgentDB:
 
-- A new operation `POST /v1/messages:batch` (contract `catalog-operations`, OpenAPI,
-  generated SDKs and the Python client, `docs/openapi.json`): request
-  `{ messages: MessageIntent[] }` with 1 to `maxBatch` entries, response one result per
-  entry in order: the `MessageTask` or an error object with the same codes as the single
-  operation. HTTP 207-style: the request status is 200 when the batch was processed, the
-  entries carry their own status. Per-entry validation errors do not fail the batch.
-- Host: map entries onto the existing batch admission (they join the same window, so
-  batches from several requests still merge). One authentication and one capability check
-  per request instead of per message. Size limits: entries, total bytes, and the existing
-  per-caller backlog bound, enforced exactly as today.
-- Idempotency, replay and conflict handling per entry are unchanged: they live in
-  `admit_message_batch`.
-- A forward-only migration is not needed; the database function is unchanged.
+- **New operation** `POST /v1/messages:batch`. It goes into the contract
+  (`catalog-operations`), the OpenAPI, `docs/openapi.json`, the generated SDKs and the
+  Python client.
+  - Request: `{ messages: MessageIntent[] }` with 1 to `maxBatch` entries (default 64).
+  - Response: one result per entry, in order: the `MessageTask`, or an error object with
+    the same codes as the single operation.
+  - The request status is 200 when the batch was processed, and each entry carries its
+    own status. A per-entry validation error doesn't fail the batch. A body that is
+    malformed or too large fails the whole request with a 4xx.
+- **Host.** It authenticates once and checks capability once per request, then feeds
+  the entries into the existing admission window, so batches from several requests
+  still merge.
+  - Limits: number of entries, total bytes, and the per-entry payload limit. The
+    per-caller backlog bound is enforced per entry, exactly as today. When it is
+    exceeded, the affected entries get `overloaded`, not the whole request.
+- **Database.** `core.admit_message_batch` already takes up to 1000 entries and returns
+  one status per entry (`accepted`, `replay`, `conflict`, `invalid`, `overloaded`).
+  Idempotency, replay and conflict handling stay inside it. No migration is needed. If
+  one turns out to be needed, reserve the slot block in its own PR first (forward-only).
 
-Core (gateway):
+Core (`packages/agent-messaging/go`):
 
-- A per-caller micro-batcher in front of `Accept`: collect sends of one caller for at most
-  `batchWindowMs` (configurable, 0 = off, default off) or `batchMax` entries, send one
-  `POST /v1/messages:batch`, fan the per-entry results back to the waiting A2A requests.
-  The A2A contract is unchanged; only the gateway's backend call changes.
-- Failure semantics: a transport error before the response leaves every entry unknown;
-  because `messageId` is idempotent, each entry is retried as before. A 4xx on the whole
-  batch applies to all entries.
-- Slot pools: `writeConcurrency` counts requests to the backend, so batching lowers the
-  slots needed (Little's law in `config.go`), and the sizing comment must be updated.
-- Metrics: batch size histogram, batch wait, and per-entry outcome counters, so the gain
-  is visible without a new load test.
+- **Micro-batcher.** A per-caller micro-batcher sits in front of `HTTPBackend.Accept`
+  (`backend.go`). It collects one caller's sends for at most `batchWindowMs` or
+  `batchMax` entries and sends one `POST /v1/messages:batch`. It then hands each entry's
+  result back to the waiting A2A request.
+  - Settings: `batchWindowMs` is 0 (off) by default.
+  - Fallback: if the host answers 404 for the operation, the batcher falls back to
+    single requests.
+  - The A2A contract doesn't change.
+- **Failure semantics.** A transport error or timeout before the response leaves every
+  entry unknown. Each entry is retried, which is safe because `messageId` is idempotent
+  and the intent hash detects conflicts. A 4xx on the whole batch applies to every entry.
+- **Slot pools and rate limiting.** `writeConcurrency` counts requests to the backend,
+  so batching lowers the number of slots needed. The Little's-law sizing comment in
+  `config.go` has to be updated. `ratelimit.go` and the payload limit must count entries,
+  not requests.
+- **Observability.** Add a batch-size histogram, the batch wait, and per-entry outcome
+  counters. Each message keeps its own server span and correlation id. The single
+  `agentdb.messages:batch` client span links to all of them. `requestLog` reports
+  per entry.
+- **Post-quantum.** The gateway-to-host TLS, the caller authentication and the message
+  signing don't change.
 
-## Before building
+## Risks
 
-1. Count, from the gateway's request metrics on the pilot, the number of concurrently
-   in-flight sends per caller at the current load. If the p95 is below about 4, stop.
-2. Measure what the HTTP path really costs: run the pilot with `requestLog: "problems"`
-   (cogit-core PR #247) and profile the host (`perf record -g` on the Node process) to
-   get the authentication and JSON share per message. The saving cannot exceed it.
-3. Prototype only the gateway side against the existing host to see the effect of the
-   window on latency before adding an endpoint.
+- **Latency.** The window adds up to `batchWindowMs` to every send that waits for
+  company. At B ≈ 1 it is pure loss, which is why the default is off. Head-of-line
+  blocking: one slow entry, such as a lock wait on the per-caller backlog row, delays
+  the whole batch's response.
+- **Partial failure.** A timeout on one large request turns many sends into unknowns
+  and retries at once, which amplifies an overload. Keep `batchMax` small and jitter the
+  retries.
+- **Fairness.** One fan-out caller can fill admission windows. The host's `admitBatch`
+  cap (128) and the per-caller backlog bound limit this, but the fan-out caller's
+  latency improves at the others' expense. Test it with mixed traffic.
+- **Contract surface and versioning.** There is a new public operation in two
+  repositories, plus SDKs and the Python client. Gateways must work against hosts
+  without the operation (404 → single), and hosts must keep the single operation.
+- **Revocation.** It is checked once per request. Entries in a batch are admitted under
+  the identity that was valid when the request began, the same as one request in flight
+  today. Nothing is cached across requests.
+- **Measurement.** The gain shows only when per-caller concurrency is present. A
+  closed-loop load test with one send per caller can't show it. Testing it needs an
+  open-loop, fan-out profile (several sends per caller in flight), and that profile
+  doesn't exist in `run.mjs` yet.
 
-## Recommendation
+## Before building (if the criteria are met)
 
-Do not build it yet. The Postgres CPU per message (5.7 ms of about 13 ms of box CPU per
-message at the pilot's rate (3.66 cores at 283 msg/s)) and the remaining items in `docs/message-postgres-cpu.md`
-(`begin_request`, the backlog triggers, the RLS functions) are larger and need no contract
-change. Revisit batching if the measurement above shows callers with real per-caller
-concurrency.
+1. Get the per-caller in-flight distribution from the gateway's metrics on the pilot.
+2. Profile the host (`perf record -g` on the Node process) with `requestLog: "problems"`
+   to get the actual authentication and JSON share per message. The saving can't exceed
+   it.
+3. Prototype the gateway side first, sending the batch as parallel single requests, to
+   measure what the window costs in latency before adding the endpoint.
