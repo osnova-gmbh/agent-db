@@ -1,6 +1,6 @@
 [project]
 name = "agentdb-client"
-version = "0.2.16"
+version = "0.2.17"
 description = "Generated AgentDb HTTP client"
 readme = "README.md"
 requires-python = ">=3.10"
