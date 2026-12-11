@@ -182,7 +182,7 @@ describe('attempt-scoped Runtime artifacts', () => {
     let current = resource;
     let rotationError: unknown;
     stack.store.writeStream = async (handle, body, expected) => {
-      await originalWrite(handle, body, expected);
+      const written = await originalWrite(handle, body, expected);
       try {
         await stack.expireFixtureAttempt(resource.attemptId);
         const replay = await claimAndParse(
@@ -195,6 +195,7 @@ describe('attempt-scoped Runtime artifacts', () => {
         rotationError = error;
         throw error;
       }
+      return written;
     };
     try {
       const stale = await stack.post(path, body, stack.workerAttempt(resource.token, 'race-write'));
