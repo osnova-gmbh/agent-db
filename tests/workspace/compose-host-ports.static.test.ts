@@ -83,7 +83,11 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function fakeDocker() {
+function fakeDocker(): {
+  log: string;
+  paths: ReturnType<typeof composePaths>;
+  env: NodeJS.ProcessEnv;
+} {
   const dir = mkdtempSync(join(tmpdir(), 'compose-up-'));
   dirs.push(dir);
   const log = join(dir, 'calls.log');
