@@ -25,6 +25,7 @@ export const QUEUE_PAYLOAD_VALUE_TYPES = Object.freeze({
   'external-reference': '^[^\\u0000-\\u001f\\u007f]{1,512}$',
   'maintenance-artifact-orphans-kind': '^artifact_orphans$',
   'maintenance-failed-work-kind': '^failed_work$',
+  'maintenance-tenant-purge-kind': '^tenant_purge$',
 } as const);
 
 export type QueuePayloadValueType = keyof typeof QUEUE_PAYLOAD_VALUE_TYPES;
@@ -113,6 +114,9 @@ export const QUEUE_PAYLOAD_CONTRACT: readonly QueuePayloadFamily[] = Object.free
   }),
   family('maintenance.failed-work', '^agentdb\\.maintenance\\.failed_work$', {
     kind: 'maintenance-failed-work-kind',
+  }),
+  family('maintenance.tenant-purge', '^agentdb\\.maintenance\\.tenant_purge$', {
+    kind: 'maintenance-tenant-purge-kind',
   }),
 ]);
 

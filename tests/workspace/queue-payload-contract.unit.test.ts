@@ -39,6 +39,7 @@ describe('queue payload contract table', () => {
       'external-reference': '^[^\\u0000-\\u001f\\u007f]{1,512}$',
       'maintenance-artifact-orphans-kind': '^artifact_orphans$',
       'maintenance-failed-work-kind': '^failed_work$',
+      'maintenance-tenant-purge-kind': '^tenant_purge$',
     });
     expect(Object.isFrozen(QUEUE_PAYLOAD_VALUE_TYPES)).toBe(true);
   });
@@ -131,6 +132,12 @@ describe('queue payload contract table', () => {
         required: { kind: 'maintenance-failed-work-kind' },
         optional: {},
       },
+      {
+        family: 'maintenance.tenant-purge',
+        queuePattern: '^agentdb\\.maintenance\\.tenant_purge$',
+        required: { kind: 'maintenance-tenant-purge-kind' },
+        optional: {},
+      },
     ]);
     expect(Object.isFrozen(QUEUE_PAYLOAD_CONTRACT)).toBe(true);
     for (const entry of QUEUE_PAYLOAD_CONTRACT) {
@@ -212,6 +219,7 @@ describe('assertQueuePayload', () => {
     ],
     ['agentdb.maintenance.artifact_orphans', { kind: 'artifact_orphans' }],
     ['agentdb.maintenance.failed_work', { kind: 'failed_work' }],
+    ['agentdb.maintenance.tenant_purge', { kind: 'tenant_purge' }],
   ];
 
   it.each(accepted)('accepts the id-only payload for %s', (queue, data) => {
@@ -541,7 +549,11 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
   {
     site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.schedule',
     payload: ['kind'],
-    families: ['maintenance.artifact-orphans', 'maintenance.failed-work'],
+    families: [
+      'maintenance.artifact-orphans',
+      'maintenance.failed-work',
+      'maintenance.tenant-purge',
+    ],
   },
   { site: 'packages/queue-pgboss/src/internal/adapter.ts#apiBoss.send', payload: 'pass-through' },
   { site: 'packages/queue-pgboss/src/internal/adapter.ts#apiBoss.insert', payload: 'pass-through' },
