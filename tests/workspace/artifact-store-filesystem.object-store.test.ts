@@ -78,58 +78,55 @@ describeArtifactStoreContract('filesystem', async (options) => {
 });
 
 describe('filesystem artifact store crash safety', () => {
-  it(
-    'leaves only a temporary file when the writer is killed mid-write',
-    async () => {
-      const entry = join(repoRoot, 'packages/artifact-store/dist/index.js');
-      expect(existsSync(entry), 'build @agentdb/artifact-store before this suite').toBe(true);
-      const root = await tempRoot('crash');
-      try {
-        const handle = handleFor();
-        const child = spawn(
-          process.execPath,
-          [join(repoRoot, 'tests/fixtures/artifact-store/slow-writer.mjs'), entry, root, handle],
-          { stdio: ['ignore', 'pipe', 'pipe'] },
-        );
-        let stderr = '';
-        child.stderr.on('data', (data: Buffer) => (stderr += data.toString()));
-        const exited = new Promise<NodeJS.Signals | number | null>((resolveExit) =>
-          child.on('exit', (code, signal) => resolveExit(signal ?? code)),
-        );
-        await new Promise<void>((resolveStarted, rejectStarted) => {
-          child.stdout.on('data', (data: Buffer) => {
-            if (data.toString().includes('streaming')) resolveStarted();
-          });
-          child.on('exit', () => rejectStarted(new Error(`writer exited early: ${stderr}`)));
+  it('leaves only a temporary file when the writer is killed mid-write', async () => {
+    const entry = join(repoRoot, 'packages/artifact-store/dist/index.js');
+    expect(existsSync(entry), 'build @agentdb/artifact-store before this suite').toBe(true);
+    const root = await tempRoot('crash');
+    try {
+      const handle = handleFor();
+      const child = spawn(
+        process.execPath,
+        [join(repoRoot, 'tests/fixtures/artifact-store/slow-writer.mjs'), entry, root, handle],
+        { stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      let stderr = '';
+      child.stderr.on('data', (data: Buffer) => (stderr += data.toString()));
+      const exited = new Promise<NodeJS.Signals | number | null>((resolveExit) =>
+        child.on('exit', (code, signal) => resolveExit(signal ?? code)),
+      );
+      await new Promise<void>((resolveStarted, rejectStarted) => {
+        child.stdout.on('data', (data: Buffer) => {
+          if (data.toString().includes('streaming')) resolveStarted();
         });
+        child.on('exit', () => rejectStarted(new Error(`writer exited early: ${stderr}`)));
+      });
 
-        const during = await filesBelow(root);
-        expect(during).toHaveLength(1);
-        expect(during[0]).toMatch(/\/\.tmp-[0-9a-f]+$/);
+      const during = await filesBelow(root);
+      expect(during).toHaveLength(1);
+      expect(during[0]).toMatch(/\/\.tmp-[0-9a-f]+$/);
 
-        child.kill('SIGKILL');
-        expect(await exited).toBe('SIGKILL');
+      child.kill('SIGKILL');
+      expect(await exited).toBe('SIGKILL');
 
-        const store = createFilesystemArtifactStore(root);
-        await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
-        expect(existsSync(join(root, ...handle.split('/')))).toBe(false);
-        expect(await filesBelow(root)).toEqual(during);
+      const store = createFilesystemArtifactStore(root);
+      await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
+      expect(existsSync(join(root, ...handle.split('/')))).toBe(false);
+      expect(await filesBelow(root)).toEqual(during);
 
-        // A fresh temporary file may belong to an in-flight write; reconcile keeps it.
-        await store.reconcile();
-        expect(await filesBelow(root)).toEqual(during);
+      // A fresh temporary file may belong to an in-flight write; reconcile keeps it.
+      await store.reconcile();
+      expect(await filesBelow(root)).toEqual(during);
 
-        // Once older than the stale threshold, reconcile removes it.
-        const aged = new Date(Date.now() - DEFAULT_STALE_TEMP_AGE_MS - 60_000);
-        await utimes(join(root, ...during[0]!.split('/')), aged, aged);
-        await store.reconcile();
-        expect(await filesBelow(root)).toEqual([]);
-        await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-  );
+      // Once older than the stale threshold, reconcile removes it.
+      const aged = new Date(Date.now() - DEFAULT_STALE_TEMP_AGE_MS - 60_000);
+      await utimes(join(root, ...during[0]!.split('/')), aged, aged);
+      await store.reconcile();
+      expect(await filesBelow(root)).toEqual([]);
+      await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('filesystem artifact store concurrency', () => {
@@ -229,43 +226,40 @@ describe('filesystem artifact store disk full', () => {
     return;
   }
 
-  it(
-    'reports storage_full and leaves neither the artifact nor a temporary file',
-    async () => {
-      const root = await mkdtemp(join(smallRoot!, 'artifacts-'));
-      try {
-        const store = createFilesystemArtifactStore(root);
-        const handle = handleFor();
-        const body = Buffer.alloc(8 * 1024 * 1024, 0x5a);
-        await expect(store.writeStream(handle, chunked(body, 64 * 1024))).rejects.toMatchObject({
-          code: 'storage_full',
-        });
-        await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
-        expect(await filesBelow(root)).toEqual([]);
+  it('reports storage_full and leaves neither the artifact nor a temporary file', async () => {
+    const root = await mkdtemp(join(smallRoot!, 'artifacts-'));
+    try {
+      const store = createFilesystemArtifactStore(root);
+      const handle = handleFor();
+      const body = Buffer.alloc(8 * 1024 * 1024, 0x5a);
+      await expect(store.writeStream(handle, chunked(body, 64 * 1024))).rejects.toMatchObject({
+        code: 'storage_full',
+      });
+      await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
+      expect(await filesBelow(root)).toEqual([]);
 
-        // The store keeps working once space is available.
-        const small = Buffer.from('fits');
-        await store.write(handle, small);
-        expect(Buffer.from(await store.read(handle))).toEqual(small);
+      // The store keeps working once space is available.
+      const small = Buffer.from('fits');
+      await store.write(handle, small);
+      expect(Buffer.from(await store.read(handle))).toEqual(small);
 
-        // With no space left, the root check and the readiness probe report storage_full.
-        const filler = join(root, 'filler');
-        await fillFilesystem(filler);
-        await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
-          code: 'storage_full',
-        });
-        const readiness = await createFilesystemReadinessProbe(root).check();
-        expect(readiness.ready).toBe(false);
-        expect(readiness.detail).toMatch(/storage full/);
-        await expect(store.write(handleFor(2), Buffer.alloc(64 * 1024, 1))).rejects.toMatchObject({
-          code: 'storage_full',
-        });
-        expect((await filesBelow(root)).filter((file) => file.includes('/.'))).toEqual([]);
-        await rm(filler);
-        await assertFilesystemArtifactRoot(root);
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-  );
+      // With no space left, the root check and the readiness probe report storage_full.
+      const filler = join(root, 'filler');
+      await fillFilesystem(filler);
+      await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
+        code: 'storage_full',
+      });
+      const readiness = await createFilesystemReadinessProbe(root).check();
+      expect(readiness.ready).toBe(false);
+      expect(readiness.detail).toMatch(/storage full/);
+      await expect(store.write(handleFor(2), Buffer.alloc(64 * 1024, 1))).rejects.toMatchObject({
+        code: 'storage_full',
+      });
+      expect((await filesBelow(root)).filter((file) => file.includes('/.'))).toEqual([]);
+      await rm(filler);
+      await assertFilesystemArtifactRoot(root);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

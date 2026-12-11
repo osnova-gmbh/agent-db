@@ -44,7 +44,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...actual, rename, default: { ...actual, rename } };
 });
 
-
 let parent: string;
 let root: string;
 let outside: string;
