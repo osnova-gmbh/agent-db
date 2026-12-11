@@ -30,5 +30,7 @@ COPY --from=build --chown=agentdb:node /src/migrations ./migrations
 COPY --from=build --chown=agentdb:node /src/docs/release-manifest.json ./docs/release-manifest.json
 COPY --from=build --chown=agentdb:node /src/package.json ./package.json
 COPY --from=build --chown=agentdb:node /src/pnpm-workspace.yaml ./pnpm-workspace.yaml
+# Backend migration tool, used when an install moves artifacts between filesystem and S3.
+COPY --chown=agentdb:node scripts/artifact-migrate.mjs ./scripts/artifact-migrate.mjs
 USER agentdb
 ENTRYPOINT ["node", "services/agentdb/dist/bin.js"]

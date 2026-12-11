@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -139,6 +141,7 @@ it('checks names before writes and installs the selected AgentDB database', asyn
   const password = randomUUID();
   let admin: pg.Pool | undefined;
   let s3: S3TestServer | undefined;
+  let artifactRoot: string | undefined;
   try {
     const port = await startPostgres(container, password);
     const connection = {
@@ -156,9 +159,14 @@ it('checks names before writes and installs the selected AgentDB database', asyn
     const before = await catalogue(admin);
     expect(before.roles).toEqual([]);
 
+    // The standalone example names no artifact backend; checks before the install use a
+    // temporary filesystem root and the confirmed install uses the S3 test server.
+    artifactRoot = await mkdtemp(join(tmpdir(), 'agentdb-named-install-'));
     const env = {
       ...subprocessEnv,
       AGENTDB_DEPLOYMENT_MODE: 'test',
+      AGENTDB_ARTIFACT_STORE: 'filesystem',
+      AGENTDB_ARTIFACT_ROOT: artifactRoot,
       AGENTDB_PG_HOST: connection.host,
       POSTGRES_HOST_PORT: String(port),
       POSTGRES_USER: connection.user,
@@ -203,6 +211,7 @@ it('checks names before writes and installs the selected AgentDB database', asyn
     const confirmed = {
       ...manage,
       AGENTDB_ALLOW_SIMILAR_DATABASE_NAMES: 'true',
+      AGENTDB_ARTIFACT_STORE: 's3',
       AGENTDB_OBJECT_STORE_ENDPOINT: s3.config.endpoint,
       AGENTDB_OBJECT_STORE_BUCKET: `${s3.config.bucket}-install`,
       AGENTDB_OBJECT_STORE_REGION: s3.config.region,
@@ -232,6 +241,7 @@ it('checks names before writes and installs the selected AgentDB database', asyn
     const cleanup = await Promise.allSettled([
       admin?.end(),
       s3?.cleanup(),
+      artifactRoot ? rm(artifactRoot, { recursive: true, force: true }) : undefined,
       runCommand(dockerBin(), ['rm', '-f', '-v', container]).catch((error: unknown) => {
         if (!(error instanceof Error) || !/No such container/i.test(error.message)) throw error;
       }),
