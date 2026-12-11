@@ -3,6 +3,7 @@ import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
 import { createCommandPort } from '../commands/dispatch.js';
 import { CommandError, queryOne } from '../sql.js';
+import { fairQueuePriority } from './fair-priority.js';
 import { field, integer, withQueueTransaction, type QueueTransaction } from './transaction.js';
 
 interface AdmissionTarget extends Record<string, unknown> {
@@ -87,10 +88,19 @@ export async function admitQueueWorkInTransaction(
   const queueName = field(target, 'queueName');
   if (target.jobId !== null) return result;
   await queue.ensureQueue(queueName);
+  const priority = await fairQueuePriority(
+    client,
+    'core.queue_admission_fair_priority($1::uuid)',
+    [dispatchId],
+  );
   const jobId = await queue.send(
     queueName,
     { dispatchId, businessKey: field(target, 'businessKey') },
-    { retryLimit: integer(target, 'retryLimit'), retryDelay: integer(target, 'retryDelay') },
+    {
+      retryLimit: integer(target, 'retryLimit'),
+      retryDelay: integer(target, 'retryDelay'),
+      priority,
+    },
     db,
   );
   await queryOne(client, 'SELECT core.queue_bind_job($1::uuid,$2::uuid)', [dispatchId, jobId]);

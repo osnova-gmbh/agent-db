@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/application';
-import { beginRequest } from '../commands/begin-request.js';
+import { beginRequest, bindWorkerAttempt } from '../commands/begin-request.js';
 import { CommandError, postgresRequestFailure, queryOne, throwIfPostgres } from '../sql.js';
 import { rollbackForReuse } from '../connection-recovery.js';
 
@@ -28,6 +28,7 @@ export async function withQueueTransaction<T>(
       ]);
     }
     await beginRequest(client, identity);
+    await bindWorkerAttempt(client, identity);
     // Hold a shared lock on recovery_state until commit. Freeze takes the
     // conflicting update lock, so no queue mutation can straddle the switch.
     await client.query('SELECT core.queue_require_recovery_active()');

@@ -21,6 +21,15 @@ function asPayload(value: unknown): object {
   return { value };
 }
 
+/** pg-boss stores priority in an integer column; AgentDB's fair share keeps it at or below 0. */
+export function sendPriority(priority: number | undefined): { priority?: number } {
+  if (priority === undefined) return {};
+  if (!Number.isSafeInteger(priority) || priority < -2147483648 || priority > 2147483647) {
+    throw new Error('invalid queue priority');
+  }
+  return { priority };
+}
+
 function affected(response: unknown): number {
   if (!response || typeof response !== 'object' || !('affected' in response)) {
     throw new Error('queue command did not return an affected count');
@@ -137,6 +146,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
+            ...sendPriority(policy.priority),
             db: asDb(db),
           },
         );
@@ -154,6 +164,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       async sendMany(queue, jobs, policy, db) {
         await ensureApiStarted();
         if (jobs.length < 1 || jobs.length > 1000) throw new Error('queue batch size');
+        const priority = sendPriority(policy.priority);
         const ids = await apiBoss.insert(
           queue,
           jobs.map((job) => ({
@@ -162,6 +173,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter).toISOString() } : {}),
+            ...priority,
           })),
           { db: asDb(db), returnId: true },
         );

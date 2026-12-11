@@ -32,7 +32,9 @@ function phaseFor(sql: unknown): Phase {
   if (sql === 'ROLLBACK') return 'rollback';
   if (
     typeof sql === 'string' &&
-    (sql.startsWith('SELECT core.begin_request(') || sql.startsWith('SELECT set_config('))
+    (sql.startsWith('SELECT core.begin_request(') ||
+      sql.startsWith('SELECT core.bind_worker_attempt(') ||
+      sql.startsWith('SELECT set_config('))
   )
     return 'context';
   return 'sql';
