@@ -10,7 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { ArtifactStoreError, wrapObjectStoreError } from './errors.js';
 import { assertObjectStoreConfig } from './config.js';
-import { artifactHandleSegments, assertArtifactHandle } from './paths.js';
+import { artifactHandleSegments, artifactPrefixSegments, assertArtifactHandle } from './paths.js';
 import {
   assertExpectation,
   bytesToAsyncIterable,
@@ -131,7 +131,7 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
     async writeStream(handle, body, expected = {}) {
       assertArtifactHandle(handle);
       // S3 metadata carries the digest, so the body is hashed before the upload starts.
-      const collected = await collectBoundedBody(body, maxBytes);
+      const collected = await collectBoundedBody(body, maxBytes, expected);
       const digest = { sha256: collected.sha256, size: collected.size };
       assertExpectation(digest, expected);
       await putObject(handle, collected.bytes, digest, {
@@ -145,9 +145,10 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
     },
     async put(body, metadata) {
       if (metadata.sha256) assertArtifactHandle(metadata.sha256);
-      const collected = await collectBoundedBody(body, maxBytes);
+      const expected = { sha256: metadata.sha256, size: metadata.size };
+      const collected = await collectBoundedBody(body, maxBytes, expected);
       const digest = { sha256: collected.sha256, size: collected.size };
-      assertExpectation(digest, { sha256: metadata.sha256, size: metadata.size });
+      assertExpectation(digest, expected);
       const handle = metadata.sha256 || collected.sha256;
       await putObject(handle, collected.bytes, digest, metadata);
       return {
@@ -182,11 +183,12 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
       assertArtifactHandle(handle);
       const head = await headRequired(handle);
       const recorded = readMetadata(head);
+      // Size is checked first, matching the filesystem backend.
+      if ((head.ContentLength ?? recorded.size) !== expected.size) {
+        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
+      }
       if (recorded.sha256 !== expected.sha256) {
         throw new ArtifactStoreError('hash_mismatch', 'artifact hash mismatch');
-      }
-      if (recorded.size !== expected.size) {
-        throw new ArtifactStoreError('size_mismatch', 'artifact size mismatch');
       }
       for await (const chunk of await store.get(handle, expected)) void chunk;
     },
@@ -201,9 +203,7 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
       return recorded.sha256 ? { size, sha256: recorded.sha256 } : { size };
     },
     async *list(prefix = '') {
-      if (typeof prefix !== 'string') {
-        throw new ArtifactStoreError('invalid_handle', 'invalid artifact prefix');
-      }
+      artifactPrefixSegments(prefix);
       let continuationToken: string | undefined;
       do {
         let page;
@@ -265,7 +265,10 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
           }),
         );
       } catch (error) {
-        throw wrapObjectStoreError(error, 'artifact delete failed');
+        const mapped = wrapObjectStoreError(error, 'artifact delete failed');
+        // Removed by someone else after the head request: the claim is satisfied.
+        if (mapped.code === 'not_found') return;
+        throw mapped;
       }
     },
     async reconcile() {

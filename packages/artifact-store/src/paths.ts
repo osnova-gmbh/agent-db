@@ -41,6 +41,25 @@ export function assertArtifactHandle(handle: unknown): asserts handle is string 
   artifactHandleSegments(handle);
 }
 
+const PREFIX_TAIL_PATTERN = /^[A-Za-z0-9._-]*$/;
+
+/**
+ * Validates a list prefix and returns its complete directory segments. A prefix is
+ * empty, or complete handle segments followed by `/` and an optional partial final
+ * segment, so every backend matches the same set of handles.
+ */
+export function artifactPrefixSegments(prefix: unknown): string[] {
+  if (typeof prefix !== 'string') throw invalid('prefix is not a string');
+  if (prefix.length === 0) return [];
+  if (prefix.length > MAX_HANDLE_LENGTH) throw invalid('prefix too long');
+  const slash = prefix.lastIndexOf('/');
+  const tail = prefix.slice(slash + 1);
+  if (tail.length > MAX_SEGMENT_LENGTH || !PREFIX_TAIL_PATTERN.test(tail)) {
+    throw invalid('unsupported prefix characters');
+  }
+  return slash >= 0 ? artifactHandleSegments(prefix.slice(0, slash)) : [];
+}
+
 /** Returns true when a directory entry name belongs to the store's own bookkeeping. */
 export function isReservedEntryName(name: string): boolean {
   return name.startsWith('.');

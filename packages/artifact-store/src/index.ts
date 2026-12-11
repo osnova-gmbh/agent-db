@@ -100,11 +100,7 @@ export {
   type ArtifactStoreSettings,
 } from './settings.js';
 export { assertArtifactHandle, MAX_HANDLE_LENGTH } from './paths.js';
-export {
-  ArtifactStoreError,
-  wrapObjectStoreError,
-  type ArtifactStoreErrorCode,
-} from './errors.js';
+export { ArtifactStoreError, wrapObjectStoreError, type ArtifactStoreErrorCode } from './errors.js';
 export {
   createFilesystemReadinessProbe,
   createObjectStoreReadinessProbe,

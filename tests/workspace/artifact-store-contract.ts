@@ -47,6 +47,53 @@ function claim(handle: string, expected?: { sha256?: string; size?: number }) {
 
 const metadata = { mediaType: 'application/octet-stream', classification: 'internal' } as const;
 
+/** Handles every backend refuses: traversal, absolute, encoded, separators and reserved names. */
+export const INVALID_HANDLES: readonly string[] = [
+  '',
+  '.',
+  '..',
+  '../escape',
+  'a/../../escape',
+  'a/./b',
+  '/absolute',
+  '//server/share',
+  'a//b',
+  'a/',
+  '.hidden',
+  'a/.tmp-abc',
+  'a\\b',
+  '..\\escape',
+  'C:/escape',
+  'C:escape',
+  'c:\\escape',
+  'a%2Fb',
+  '%2e%2e/escape',
+  '..%2fescape',
+  'a/b\0',
+  'nul',
+  'a/CON.txt',
+  'a b',
+  'a/b.',
+  'x'.repeat(1025),
+];
+
+export const INVALID_PREFIXES: readonly string[] = [
+  '/',
+  '../',
+  'a/../',
+  '/absolute/',
+  'a//',
+  '.hidden/',
+  'a\\b',
+  'a/b\0',
+  'C:/',
+  '%2e%2e/',
+];
+
+async function drain(entries: AsyncIterable<unknown>): Promise<void> {
+  for await (const entry of entries) void entry;
+}
+
 /**
  * Behaviour every artifact store backend must share. Uses only the public backend
  * interface plus the fixture's out-of-band corruption hook.
@@ -238,12 +285,71 @@ export function describeArtifactStoreContract(
 
       const handle = handleIn(prefix, 2);
       await store.write(handle, body);
-      await expect(store.verify(handle, { sha256, size: body.length + 1 })).rejects.toMatchObject(
-        { code: 'size_mismatch' },
-      );
+      await expect(store.verify(handle, { sha256, size: body.length + 1 })).rejects.toMatchObject({
+        code: 'size_mismatch',
+      });
       await expect(
         (async () => collect(await store.get(handle, { sha256, size: body.length + 1 })))(),
       ).rejects.toMatchObject({ code: 'size_mismatch' });
+    });
+
+    it('rejects invalid handles and prefixes with invalid_handle', async () => {
+      const body = payload(16, 12);
+      const digest = { sha256: sha256Hex(body), size: body.length };
+      const invalid = { code: 'invalid_handle' };
+      for (const handle of INVALID_HANDLES) {
+        await expect(store.write(handle, body), handle).rejects.toMatchObject(invalid);
+        await expect(store.writeStream(handle, chunked(body)), handle).rejects.toMatchObject(
+          invalid,
+        );
+        await expect(store.read(handle), handle).rejects.toMatchObject(invalid);
+        await expect(store.get(handle), handle).rejects.toMatchObject(invalid);
+        await expect(store.head(handle), handle).rejects.toMatchObject(invalid);
+        await expect(store.verify(handle, digest), handle).rejects.toMatchObject(invalid);
+        await expect(store.deleteClaimed(claim(handle)), handle).rejects.toMatchObject(invalid);
+        if (handle) {
+          await expect(
+            store.put(chunked(body), { sha256: handle, size: body.length, ...metadata }),
+            handle,
+          ).rejects.toMatchObject(invalid);
+        }
+      }
+      for (const prefix of INVALID_PREFIXES) {
+        await expect(drain(store.list(prefix)), prefix).rejects.toMatchObject(invalid);
+      }
+      const all: string[] = [];
+      for await (const entry of store.list()) all.push(entry.handle);
+      expect(all).toEqual([]);
+    });
+
+    it('replaces an artifact on overwrite and treats directory-like handles as missing', async () => {
+      const prefix = tenant();
+      const handle = handleIn(prefix);
+      const first = payload(3000, 13);
+      const second = payload(1000, 14);
+      await store.write(handle, first);
+      await store.write(handle, second);
+      expect(Buffer.from(await store.read(handle))).toEqual(second);
+      expect((await store.head(handle)).size).toBe(second.length);
+      await store.verify(handle, { sha256: sha256Hex(second), size: second.length });
+
+      const parent = handle.slice(0, handle.lastIndexOf('/'));
+      await expect(store.head(parent)).rejects.toMatchObject({ code: 'not_found' });
+      await expect(store.get(parent)).rejects.toMatchObject({ code: 'not_found' });
+      await store.deleteClaimed(claim(parent));
+      expect(Buffer.from(await store.read(handle))).toEqual(second);
+    });
+
+    it('stores nothing when the body fails part way', async () => {
+      const handle = handleIn(tenant());
+      async function* failing(): AsyncIterable<Uint8Array> {
+        yield payload(8192, 15);
+        throw new Error('client disconnected');
+      }
+      await expect(store.writeStream(handle, failing())).rejects.toMatchObject({
+        code: 'unavailable',
+      });
+      await expect(store.head(handle)).rejects.toMatchObject({ code: 'not_found' });
     });
 
     it('enforces the configured maximum artifact size', async () => {

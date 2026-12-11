@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -11,6 +11,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import {
+  type ObjectStoreConnectionConfig,
   createApiTransfer,
   createCoordinatorRetention,
   createObjectStoreReadinessProbe,
@@ -19,6 +20,7 @@ import {
 } from '../../packages/artifact-store/src/index.ts';
 import { bytesToAsyncIterable } from '../../packages/artifact-store/src/streaming.ts';
 import { PREFLIGHT_ERROR, preflightDocker } from '../../scripts/compose.mjs';
+import { describeArtifactStoreContract } from './artifact-store-contract.ts';
 import { sha256Hex, startS3TestServer, type S3TestServer } from './s3-test-server-fixture.ts';
 
 describe('docker preflight for S3 artifact integration', () => {
@@ -270,4 +272,49 @@ describe('S3-compatible artifact store with a disposable S3 test server', () => 
       client.destroy();
     }
   }, 120_000);
+
+  // Same expectations as the filesystem backend. Each fixture owns a fresh bucket.
+  describeArtifactStoreContract('S3', async (options) => {
+    if (!fixture) throw new Error('S3 test server unavailable');
+    const config: ObjectStoreConnectionConfig = {
+      ...fixture.config,
+      bucket: `${fixture.config.bucket}-c${randomBytes(4).toString('hex')}`,
+      ...(options.maxArtifactBytes === undefined
+        ? {}
+        : { maxArtifactBytes: options.maxArtifactBytes }),
+    };
+    await ensureS3Bucket(config);
+    const store = createS3ArtifactStore(config);
+    const client = s3Client(config);
+    return {
+      store,
+      async corrupt(handle, bytes) {
+        // Different bytes under the old recorded digest, as silent media corruption would leave.
+        const head = await client.send(
+          new HeadObjectCommand({ Bucket: config.bucket, Key: handle }),
+        );
+        await client.send(
+          new PutObjectCommand({
+            Bucket: config.bucket,
+            Key: handle,
+            Body: Buffer.from(bytes),
+            Metadata: head.Metadata ?? {},
+          }),
+        );
+      },
+      async cleanup() {
+        await store.close?.();
+        client.destroy();
+      },
+    };
+  });
 });
+
+function s3Client(config: ObjectStoreConnectionConfig): S3Client {
+  return new S3Client({
+    endpoint: config.endpoint,
+    region: config.region,
+    forcePathStyle: config.forcePathStyle,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+  });
+}

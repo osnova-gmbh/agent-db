@@ -3,12 +3,15 @@ import { ArtifactStoreError } from './errors.js';
 import type { ArtifactDigest, ArtifactExpectation } from './types.js';
 
 export function toBuffer(chunk: Uint8Array): Buffer {
-  return Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+  return Buffer.isBuffer(chunk)
+    ? chunk
+    : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
 }
 
 export async function collectBoundedBody(
   body: AsyncIterable<Uint8Array>,
   maxBytes: number,
+  expected: ArtifactExpectation = {},
 ): Promise<{ bytes: Buffer; sha256: string; size: number }> {
   const hash = createHash('sha256');
   const chunks: Buffer[] = [];
@@ -20,15 +23,13 @@ export async function collectBoundedBody(
       if (size > maxBytes) {
         throw new ArtifactStoreError('size_exceeded', 'artifact body exceeds configured limit');
       }
+      assertRunningSize(size, expected);
       hash.update(buffer);
       chunks.push(buffer);
     }
   } catch (error) {
     if (error instanceof ArtifactStoreError) throw error;
-    throw new ArtifactStoreError(
-      'unavailable',
-      error instanceof Error ? error.message : 'artifact read failed',
-    );
+    throw new ArtifactStoreError('unavailable', 'artifact body read failed');
   }
   return { bytes: Buffer.concat(chunks), sha256: hash.digest('hex'), size };
 }

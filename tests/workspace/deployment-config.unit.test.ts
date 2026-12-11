@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   assertValidDeploymentConfig,
@@ -150,6 +151,94 @@ describe('deployment configuration loader', () => {
         code: 'missing-required',
       }),
     );
+  });
+});
+
+describe('artifact store configuration', () => {
+  const root = resolve('agentdb-artifact-root');
+  const withoutObjectStore = {
+    AGENTDB_OBJECT_STORE_ENDPOINT: undefined,
+    AGENTDB_OBJECT_STORE_BUCKET: undefined,
+    AGENTDB_OBJECT_STORE_REGION: undefined,
+    AGENTDB_OBJECT_STORE_ACCESS_KEY: undefined,
+    AGENTDB_OBJECT_STORE_SECRET_KEY: undefined,
+  };
+
+  it('keeps s3 for existing installs that configure only the object-store endpoint', () => {
+    const loaded = loadDeploymentConfig({ env: validEnv() });
+    expect(loaded.diagnostics).toEqual([]);
+    expect(loaded.config.artifactStore).toEqual({ backend: 's3' });
+  });
+
+  it('accepts the filesystem backend without any object-store settings', () => {
+    for (const scope of ['all', 'api', 'coordinator', 'migrate', 'verify'] as const) {
+      const loaded = loadDeploymentConfig({
+        env: validEnv({
+          ...withoutObjectStore,
+          AGENTDB_ARTIFACT_STORE: 'filesystem',
+          AGENTDB_ARTIFACT_ROOT: root,
+        }),
+        scope,
+      });
+      expect(loaded.diagnostics).toEqual([]);
+      expect(loaded.config.artifactStore).toEqual({ backend: 'filesystem', root });
+    }
+  });
+
+  it('requires an absolute root for the filesystem backend and never defaults one', () => {
+    for (const scope of ['api', 'coordinator', 'migrate', 'verify'] as const) {
+      const missing = loadDeploymentConfig({
+        env: validEnv({ ...withoutObjectStore, AGENTDB_ARTIFACT_STORE: 'filesystem' }),
+        scope,
+      });
+      expect(missing.diagnostics).toEqual([
+        expect.objectContaining({ path: 'artifactStore.root', code: 'missing-required' }),
+      ]);
+      expect(missing.config.artifactStore).toEqual({ backend: 'filesystem', root: '' });
+    }
+    const relative = loadDeploymentConfig({
+      env: validEnv({
+        ...withoutObjectStore,
+        AGENTDB_ARTIFACT_STORE: 'filesystem',
+        AGENTDB_ARTIFACT_ROOT: 'var/lib/agentdb/artifacts',
+      }),
+    });
+    expect(relative.diagnostics).toEqual([
+      expect.objectContaining({ path: 'artifactStore.root', code: 'invalid-artifact-root' }),
+    ]);
+  });
+
+  it('rejects an unknown backend and a missing backend without an object-store endpoint', () => {
+    const invalid = loadDeploymentConfig({ env: validEnv({ AGENTDB_ARTIFACT_STORE: 'minio' }) });
+    expect(invalid.diagnostics).toEqual([
+      expect.objectContaining({ path: 'artifactStore.backend', code: 'invalid-artifact-store' }),
+    ]);
+    const unset = loadDeploymentConfig({ env: validEnv(withoutObjectStore), scope: 'api' });
+    expect(unset.diagnostics).toEqual([
+      expect.objectContaining({ path: 'artifactStore.backend', code: 'missing-required' }),
+    ]);
+  });
+
+  it('keeps every object-store setting required for the s3 backend', () => {
+    const loaded = loadDeploymentConfig({
+      env: validEnv({ ...withoutObjectStore, AGENTDB_ARTIFACT_STORE: 's3' }),
+      scope: 'coordinator',
+    });
+    expect(loaded.diagnostics.map((issue) => issue.path).sort()).toEqual([
+      'objectStore.accessKey',
+      'objectStore.bucket',
+      'objectStore.endpoint',
+      'objectStore.secretKey',
+    ]);
+  });
+
+  it('redacts object-store secrets whichever backend is selected', () => {
+    const loaded = loadDeploymentConfig({
+      env: validEnv({ AGENTDB_ARTIFACT_STORE: 'filesystem', AGENTDB_ARTIFACT_ROOT: root }),
+    });
+    const redacted = JSON.stringify(redactDeploymentConfig(loaded.config));
+    expect(redacted).not.toMatch(/access-key|secret-key/);
+    expect(redacted).toContain('"backend":"filesystem"');
   });
 });
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,10 @@ import {
   createLocalArtifactStore,
 } from '../../packages/artifact-store/src/index.ts';
 import { runtimeEnvFromConfig } from '../../services/agentdb/src/wiring/env.ts';
+import {
+  buildArtifactStoreRuntime,
+  probePoolsWithArtifactStore,
+} from '../../services/agentdb/src/wiring/artifact-store-runtime.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { MAX_PROVIDER_CALLBACK_BODY_BYTES } from '../../services/api/src/body-limits.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
@@ -95,6 +99,87 @@ describe('runtime boundary hardening', () => {
     expect(coordinatorEnv['AGENTDB_PASSWORD_agentdb_coordinator']).toBe('coord-core');
     expect(coordinatorEnv['AGENTDB_WORKER_CREDENTIAL']).toBeUndefined();
     expect(coordinatorEnv['AGENTDB_PROVIDER_CALLBACK_SECRET']).toBeUndefined();
+  });
+
+  it('mounts one owned artifact volume on every service that touches the filesystem store', async () => {
+    const compose = await readFile(join(root, 'infra/compose/standalone.yaml'), 'utf8');
+    const dockerfile = await readFile(join(root, 'infra/service/Dockerfile'), 'utf8');
+    expect(compose).toMatch(/AGENTDB_ARTIFACT_STORE: \$\{AGENTDB_ARTIFACT_STORE:-s3\}/);
+    expect(compose).toMatch(/AGENTDB_ARTIFACT_ROOT: \/var\/lib\/agentdb\/artifacts/);
+    for (const command of ['migrate', 'api', 'coordinator']) {
+      expect(compose).toMatch(
+        new RegExp(
+          String.raw`command: \['${command}'\]\s+volumes:\s+- artifact_data:/var/lib/agentdb/artifacts`,
+        ),
+      );
+    }
+    expect(compose).toMatch(/name: \$\{AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_data\}/);
+    expect(dockerfile).toMatch(
+      /install -d -o agentdb -g node -m 0700 \/var\/lib\/agentdb\/artifacts/,
+    );
+  });
+
+  it('passes the filesystem backend to runtimes without object-store credentials', () => {
+    const env = validEnv({
+      AGENTDB_ARTIFACT_STORE: 'filesystem',
+      AGENTDB_ARTIFACT_ROOT: join(tmpdir(), 'agentdb-artifacts'),
+    });
+    const config = assertValidDeploymentConfig(loadDeploymentConfig({ env }));
+    for (const service of ['api', 'coordinator'] as const) {
+      const runtimeEnv = runtimeEnvFromConfig(config, env, service);
+      expect(runtimeEnv['AGENTDB_ARTIFACT_STORE']).toBe('filesystem');
+      expect(runtimeEnv['AGENTDB_ARTIFACT_ROOT']).toBe(join(tmpdir(), 'agentdb-artifacts'));
+      expect(runtimeEnv['AGENTDB_OBJECT_STORE_ACCESS_KEY']).toBeUndefined();
+      expect(runtimeEnv['AGENTDB_OBJECT_STORE_SECRET_KEY']).toBeUndefined();
+      expect(runtimeEnv['AGENTDB_OBJECT_STORE_ENDPOINT']).toBeUndefined();
+    }
+    const s3Config = assertValidDeploymentConfig(loadDeploymentConfig({ env: validEnv() }));
+    const s3Env = runtimeEnvFromConfig(s3Config, validEnv(), 'coordinator');
+    expect(s3Env['AGENTDB_ARTIFACT_STORE']).toBe('s3');
+    expect(s3Env['AGENTDB_ARTIFACT_ROOT']).toBeUndefined();
+    expect(s3Env['AGENTDB_OBJECT_STORE_SECRET_KEY']).toBe('secret-key');
+  });
+
+  it('refuses startup and reports not ready when the artifact root is unusable', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'agentdb-artifact-root-'));
+    const runtimeFor = (artifactRoot: string) => {
+      const env = validEnv({
+        AGENTDB_ARTIFACT_STORE: 'filesystem',
+        AGENTDB_ARTIFACT_ROOT: artifactRoot,
+      });
+      return buildArtifactStoreRuntime(
+        assertValidDeploymentConfig(loadDeploymentConfig({ env })),
+        env,
+      );
+    };
+    try {
+      await expect(runtimeFor(join(parent, 'missing')).assertReady()).rejects.toThrow(
+        /filesystem artifact store at .* unavailable: .*does not exist/,
+      );
+      const file = join(parent, 'not-a-directory');
+      await writeFile(file, 'x');
+      await expect(runtimeFor(file).assertReady()).rejects.toThrow(/not a directory/);
+
+      const runtime = runtimeFor(parent);
+      await expect(runtime.assertReady()).resolves.toBeUndefined();
+      const queries: string[] = [];
+      const handle = {
+        connect: async () => undefined,
+        end: async () => undefined,
+        query: async (text: string) => {
+          queries.push(text);
+          return { rows: [] };
+        },
+      } as never;
+      const pools = probePoolsWithArtifactStore({ core: handle, queue: handle }, runtime.probe);
+      expect(pools.core).toBe(handle);
+      await expect(pools.queue.query('SELECT 1')).resolves.toEqual({ rows: [] });
+      await rm(parent, { recursive: true, force: true });
+      await expect(pools.queue.query('SELECT 1')).rejects.toThrow(/does not exist/);
+      expect(queries).toEqual(['SELECT 1']);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 
   it('rejects unauthenticated oversized provider callbacks with 413', async () => {

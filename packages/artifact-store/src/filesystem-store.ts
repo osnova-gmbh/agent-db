@@ -19,6 +19,7 @@ import {
   TEMP_FILE_PREFIX,
   TOMBSTONE_FILE_PREFIX,
   artifactHandleSegments,
+  artifactPrefixSegments,
   isReservedEntryName,
   isSweepableEntryName,
   resolveArtifactPath,
@@ -530,11 +531,7 @@ export function createFilesystemArtifactStore(
       }
     },
     async *list(prefix = '') {
-      if (typeof prefix !== 'string') {
-        throw new ArtifactStoreError('invalid_handle', 'invalid artifact prefix');
-      }
-      const slash = prefix.lastIndexOf('/');
-      const segments = slash >= 0 ? artifactHandleSegments(prefix.slice(0, slash)) : [];
+      const segments = artifactPrefixSegments(prefix);
       try {
         if (!(await walkDirectories(segments, 'existing'))) return;
       } catch (error) {

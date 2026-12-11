@@ -53,7 +53,10 @@ export function artifactStoreSettingsFromEnv(env: NodeJS.ProcessEnv): ArtifactSt
     );
   }
   if (!isAbsolute(root)) {
-    throw new ArtifactStoreError('invalid_config', 'AGENTDB_ARTIFACT_ROOT must be an absolute path');
+    throw new ArtifactStoreError(
+      'invalid_config',
+      'AGENTDB_ARTIFACT_ROOT must be an absolute path',
+    );
   }
   return { backend, root };
 }
