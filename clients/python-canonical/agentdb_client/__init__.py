@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.16"
+__version__ = "0.2.17"
 
 # Define package exports
 __all__ = [
@@ -322,6 +322,8 @@ __all__ = [
     "StoreExecutionArtifactRequest",
     "TaskResource",
     "TenantModuleQueryRequest",
+    "TenantPurgeResource",
+    "TenantPurgeResourcePurge",
     "TenantResource",
     "TransitionCaseRequest",
     "TransitionTaskRequest",
@@ -660,6 +662,8 @@ from agentdb_client.models.specialization_extension_field_one_of1 import Special
 from agentdb_client.models.store_execution_artifact_request import StoreExecutionArtifactRequest as StoreExecutionArtifactRequest
 from agentdb_client.models.task_resource import TaskResource as TaskResource
 from agentdb_client.models.tenant_module_query_request import TenantModuleQueryRequest as TenantModuleQueryRequest
+from agentdb_client.models.tenant_purge_resource import TenantPurgeResource as TenantPurgeResource
+from agentdb_client.models.tenant_purge_resource_purge import TenantPurgeResourcePurge as TenantPurgeResourcePurge
 from agentdb_client.models.tenant_resource import TenantResource as TenantResource
 from agentdb_client.models.transition_case_request import TransitionCaseRequest as TransitionCaseRequest
 from agentdb_client.models.transition_task_request import TransitionTaskRequest as TransitionTaskRequest
