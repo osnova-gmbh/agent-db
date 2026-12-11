@@ -1,17 +1,27 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import {
   createApiTransfer,
   createCoordinatorRetention,
   createObjectStoreReadinessProbe,
   createS3ArtifactStore,
+  ensureS3Bucket,
 } from '../../packages/artifact-store/src/index.ts';
 import { bytesToAsyncIterable } from '../../packages/artifact-store/src/streaming.ts';
 import { PREFLIGHT_ERROR, preflightDocker } from '../../scripts/compose.mjs';
-import { sha256Hex, startMinioFixture, type MinioFixture } from './minio-fixture.ts';
+import { sha256Hex, startS3TestServer, type S3TestServer } from './s3-test-server-fixture.ts';
 
-describe('docker preflight for MinIO artifact integration', () => {
+describe('docker preflight for S3 artifact integration', () => {
   it('fails explicitly when Docker is missing instead of skipping', async () => {
     const { join } = await import('node:path');
     const { fileURLToPath } = await import('node:url');
@@ -25,12 +35,12 @@ describe('docker preflight for MinIO artifact integration', () => {
   });
 });
 
-describe('S3-compatible artifact store with disposable MinIO', () => {
-  let fixture: MinioFixture | undefined;
+describe('S3-compatible artifact store with a disposable S3 test server', () => {
+  let fixture: S3TestServer | undefined;
 
   beforeAll(async () => {
     await preflightDocker();
-    fixture = await startMinioFixture();
+    fixture = await startS3TestServer();
   }, 180_000);
 
   afterAll(async () => {
@@ -38,14 +48,14 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 120_000);
 
   it('passes readiness, put/get/verify/delete, and survives container restart', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('S3 test server unavailable');
     const probe = createObjectStoreReadinessProbe(fixture.config);
     expect(await probe.check()).toEqual({ ready: true });
 
     const store = createS3ArtifactStore(fixture.config);
     const transfer = createApiTransfer(store);
     const retention = createCoordinatorRetention(store);
-    const body = `minio-artifact-${Date.now()}`;
+    const body = `s3-artifact-${Date.now()}`;
     const digest = sha256Hex(body);
     const handle = `t/test/u/${Date.now()}/g/1`;
 
@@ -78,7 +88,7 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 180_000);
 
   it('rejects wrong hash, wrong size, and missing objects', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('S3 test server unavailable');
     const store = createS3ArtifactStore(fixture.config);
     const handle = `t/test/u/${Date.now()}/g/2`;
     const body = 'hash-verification-payload';
@@ -124,7 +134,7 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
   }, 60_000);
 
   it('preserves a 5,000,000-byte binary artifact through streaming transfer and restart', async () => {
-    if (!fixture) throw new Error('MinIO fixture unavailable');
+    if (!fixture) throw new Error('S3 test server unavailable');
     const store = createS3ArtifactStore(fixture.config);
     const transfer = createApiTransfer(store);
     const body = Buffer.alloc(5_000_000, 255);
@@ -143,4 +153,121 @@ describe('S3-compatible artifact store with disposable MinIO', () => {
     for await (const chunk of await transfer.get(handle)) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks).equals(body)).toBe(true);
   }, 180_000);
+
+  // The S3 operations used by packages/artifact-store/src/s3-store.ts and the
+  // object-store backup in scripts/backup-restore.mjs.
+  it('provides the S3 semantics the artifact store depends on', async () => {
+    if (!fixture) throw new Error('S3 test server unavailable');
+    const { config } = fixture;
+    const client = new S3Client({
+      endpoint: config.endpoint,
+      region: config.region,
+      forcePathStyle: config.forcePathStyle,
+      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    });
+    try {
+      // CreateBucket on an existing bucket is tolerated; HeadBucket distinguishes absence.
+      await ensureS3Bucket(config);
+      await expect(
+        client.send(new CreateBucketCommand({ Bucket: config.bucket })),
+      ).rejects.toMatchObject({
+        name: expect.stringMatching(/BucketAlreadyOwnedByYou|BucketAlreadyExists/),
+      });
+      await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
+      await expect(
+        client.send(new HeadBucketCommand({ Bucket: `${config.bucket}-absent` })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+      await expect(
+        createS3ArtifactStore({ ...config, bucket: `${config.bucket}-absent` }).reconcile(),
+      ).rejects.toMatchObject({ code: 'not_found' });
+
+      // PutObject user metadata and the ETag round-trip through HeadObject.
+      const key = `t/test/u/${Date.now()}/g/semantics`;
+      const metadata = {
+        'agentdb-sha256': sha256Hex('semantics-v1'),
+        'agentdb-size': '12',
+        'agentdb-media-type': 'text/plain',
+        'agentdb-classification': 'internal',
+      };
+      const first = await client.send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+          Body: 'semantics-v1',
+          Metadata: metadata,
+        }),
+      );
+      expect(first.ETag).toMatch(/^"[0-9a-f]+"$/);
+      const head = await client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+      expect(head.Metadata).toEqual(metadata);
+      expect(head.ETag).toBe(first.ETag);
+      expect(head.ContentLength).toBe(12);
+      await expect(
+        client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: `${key}-absent` })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+
+      // GetObject streams the body.
+      const got = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+      const gotChunks: Buffer[] = [];
+      for await (const chunk of got.Body as AsyncIterable<Uint8Array>) {
+        gotChunks.push(Buffer.from(chunk));
+      }
+      expect(Buffer.concat(gotChunks).toString('utf8')).toBe('semantics-v1');
+
+      // DeleteObject with a stale IfMatch is refused with 412 and keeps the object.
+      const second = await client.send(
+        new PutObjectCommand({
+          Bucket: config.bucket,
+          Key: key,
+          Body: 'semantics-v2',
+          Metadata: metadata,
+        }),
+      );
+      expect(second.ETag).not.toBe(first.ETag);
+      await expect(
+        client.send(
+          new DeleteObjectCommand({ Bucket: config.bucket, Key: key, IfMatch: first.ETag }),
+        ),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 412 } });
+      const kept = await client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+      expect(kept.ETag).toBe(second.ETag);
+
+      // DeleteObject with the current IfMatch removes it.
+      await client.send(
+        new DeleteObjectCommand({ Bucket: config.bucket, Key: key, IfMatch: second.ETag }),
+      );
+      await expect(
+        client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key })),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 404 } });
+
+      // ListObjectsV2 paginates with continuation tokens.
+      const prefix = `t/test/u/${Date.now()}/list/`;
+      const listed = Array.from({ length: 5 }, (_, index) => `${prefix}${index}`);
+      for (const listedKey of listed) {
+        await client.send(
+          new PutObjectCommand({ Bucket: config.bucket, Key: listedKey, Body: listedKey }),
+        );
+      }
+      const seen: string[] = [];
+      let pages = 0;
+      let continuationToken: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({
+            Bucket: config.bucket,
+            Prefix: prefix,
+            MaxKeys: 2,
+            ContinuationToken: continuationToken,
+          }),
+        );
+        pages += 1;
+        for (const item of page.Contents ?? []) if (item.Key) seen.push(item.Key);
+        continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (continuationToken);
+      expect(pages).toBe(3);
+      expect(seen).toEqual(listed);
+    } finally {
+      client.destroy();
+    }
+  }, 120_000);
 });
