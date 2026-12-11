@@ -13,7 +13,7 @@ import {
 import { runtimeEnvFromConfig } from '../../services/agentdb/src/wiring/env.ts';
 import {
   buildArtifactStoreRuntime,
-  probePoolsWithArtifactStore,
+  artifactStoreReadinessCheck,
 } from '../../services/agentdb/src/wiring/artifact-store-runtime.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { MAX_PROVIDER_CALLBACK_BODY_BYTES } from '../../services/api/src/body-limits.ts';
@@ -162,21 +162,10 @@ describe('runtime boundary hardening', () => {
 
       const runtime = runtimeFor(parent);
       await expect(runtime.assertReady()).resolves.toBeUndefined();
-      const queries: string[] = [];
-      const handle = {
-        connect: async () => undefined,
-        end: async () => undefined,
-        query: async (text: string) => {
-          queries.push(text);
-          return { rows: [] };
-        },
-      } as never;
-      const pools = probePoolsWithArtifactStore({ core: handle, queue: handle }, runtime.probe);
-      expect(pools.core).toBe(handle);
-      await expect(pools.queue.query('SELECT 1')).resolves.toEqual({ rows: [] });
+      const check = artifactStoreReadinessCheck(runtime.probe);
+      await expect(check()).resolves.toBeUndefined();
       await rm(parent, { recursive: true, force: true });
-      await expect(pools.queue.query('SELECT 1')).rejects.toThrow(/does not exist/);
-      expect(queries).toEqual(['SELECT 1']);
+      await expect(check()).rejects.toThrow(/does not exist/);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }

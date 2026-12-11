@@ -22,7 +22,10 @@ import {
   createTestRequestAuthenticator,
   type PlatformAdminBinding,
 } from '@agentdb/deployment/auth';
-import { buildArtifactStoreRuntime, probePoolsWithArtifactStore } from './artifact-store-runtime.js';
+import {
+  artifactStoreReadinessCheck,
+  buildArtifactStoreRuntime,
+} from './artifact-store-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
@@ -129,7 +132,8 @@ export function buildApiRuntime(
       await artifactStore.assertReady();
       probes = createProbeServer({
         service: 'api',
-        pools: probePoolsWithArtifactStore(pools, artifactStore.probe),
+        pools,
+        readinessChecks: [artifactStoreReadinessCheck(artifactStore.probe)],
         port: config.api.probePort,
       });
       await probes.listen();

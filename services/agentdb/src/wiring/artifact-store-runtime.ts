@@ -9,7 +9,6 @@ import {
   assertArtifactStoreReady,
   type AgentDbDeploymentConfig,
 } from '@agentdb/deployment';
-import type { PoolHandle, RuntimePools } from '@agentdb/platform-runtime';
 
 export interface ArtifactStoreRuntime {
   readonly backend: 'filesystem' | 's3';
@@ -32,24 +31,10 @@ export function buildArtifactStoreRuntime(
   };
 }
 
-/**
- * Pools handed to the probe server so that `/ready` also covers the artifact store.
- * The probe server runs its queue check under its readiness timeout, so an artifact
- * root that becomes unusable or an unreachable bucket turns `/ready` into 503.
- */
-export function probePoolsWithArtifactStore(
-  pools: Pick<RuntimePools, 'core' | 'queue'>,
-  probe: ObjectStoreReadinessProbe,
-): Pick<RuntimePools, 'core' | 'queue'> {
-  const queue = pools.queue;
-  const gatedQueue: PoolHandle = {
-    connect: queue.connect.bind(queue) as PoolHandle['connect'],
-    end: queue.end.bind(queue) as PoolHandle['end'],
-    async query(queryText: string) {
-      const store = await probe.check();
-      if (!store.ready) throw new Error(store.detail ?? 'artifact store unavailable');
-      return queue.query(queryText);
-    },
+/** Readiness check for the probe server: `/ready` returns 503 when the store is unusable. */
+export function artifactStoreReadinessCheck(probe: ObjectStoreReadinessProbe): () => Promise<void> {
+  return async () => {
+    const store = await probe.check();
+    if (!store.ready) throw new Error(store.detail ?? 'artifact store unavailable');
   };
-  return { core: pools.core, queue: gatedQueue };
 }

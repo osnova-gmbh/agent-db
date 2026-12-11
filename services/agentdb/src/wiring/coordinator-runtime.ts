@@ -13,7 +13,10 @@ import {
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
-import { buildArtifactStoreRuntime, probePoolsWithArtifactStore } from './artifact-store-runtime.js';
+import {
+  artifactStoreReadinessCheck,
+  buildArtifactStoreRuntime,
+} from './artifact-store-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode } from './recovery-startup.js';
 import { requireQueueCutoverReadiness } from './queue-cutover-readiness.js';
@@ -60,7 +63,8 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await retention.reconcile();
       probes = createProbeServer({
         service: 'coordinator',
-        pools: probePoolsWithArtifactStore(pools, artifactStore.probe),
+        pools,
+        readinessChecks: [artifactStoreReadinessCheck(artifactStore.probe)],
         port: config.coordinator.probePort,
       });
       await probes.listen();

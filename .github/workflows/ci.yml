@@ -184,7 +184,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/s3-test-server
+      - name: Mount a small filesystem for the disk-full artifact test
+        run: |
+          sudo mkdir -p /mnt/agentdb-small-fs
+          sudo mount -t tmpfs -o size=2m,mode=1777 tmpfs /mnt/agentdb-small-fs
       - run: pnpm test:object-store
+        env:
+          AGENTDB_TEST_SMALL_FS_ROOT: /mnt/agentdb-small-fs
       - if: always()
         run: pnpm compose reset
 
@@ -204,7 +210,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - uses: ./.github/actions/s3-test-server
-      - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
+      - name: Backup and restore with the filesystem artifact store
+        run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
+        env:
+          AGENTDB_TEST_ARTIFACT_STORE: filesystem
+      - if: always()
+        run: pnpm compose reset
+      - name: Backup and restore with the S3 artifact store
+        run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
+        env:
+          AGENTDB_TEST_ARTIFACT_STORE: s3
       - if: always()
         run: pnpm compose reset
 
@@ -223,7 +238,15 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:stack
+      - name: End-to-end with the filesystem artifact store
+        run: pnpm test:stack
+        env:
+          AGENTDB_TEST_ARTIFACT_STORE: filesystem
+      - uses: ./.github/actions/s3-test-server
+      - name: End-to-end with the S3 artifact store
+        run: pnpm test:stack
+        env:
+          AGENTDB_TEST_ARTIFACT_STORE: s3
       - if: always()
         run: pnpm compose reset
 
