@@ -1,4 +1,4 @@
-import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { CommandError, type SqlClient } from '../sql.js';
 
 /** The SQL functions of migration 000321 that choose a job's pg-boss priority. */
 export type FairPriorityFunction =
@@ -20,7 +20,19 @@ export async function fairQueuePriority(
   fn: FairPriorityFunction,
   values: unknown[],
 ): Promise<number> {
-  const row = await queryOne<{ priority: unknown }>(client, `SELECT ${fn} AS priority`, values);
+  // An API of this release can meet a schema from before migration 321, whose migrations
+  // have not run yet: jobs then keep pg-boss's default order, which is priority 0.
+  await client.query('SAVEPOINT fair_priority');
+  let row: { priority: unknown } | undefined;
+  try {
+    row = (await client.query<{ priority: unknown }>(`SELECT ${fn} AS priority`, values)).rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT fair_priority');
+    if (undefinedFunction(error)) return 0;
+    throw error;
+  } finally {
+    await client.query('RELEASE SAVEPOINT fair_priority').catch(() => undefined);
+  }
   const priority = row?.priority;
   if (
     typeof priority !== 'number' ||
@@ -31,4 +43,15 @@ export async function fairQueuePriority(
     throw new CommandError('validation_failed', 'queue priority');
   }
   return priority;
+}
+
+const UNDEFINED_FUNCTION = '42883';
+
+function undefinedFunction(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    ((error as { code?: unknown }).code === UNDEFINED_FUNCTION ||
+      (error as { cause?: { code?: unknown } }).cause?.code === UNDEFINED_FUNCTION)
+  );
 }

@@ -383,7 +383,7 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
     );
     expect(tenantBAttempts.rows[0]?.['n']).toBe(0);
     // Remove the unclaimable tenant B job so it cannot head-block later claims in this file.
-    await stack.ownerQuery(`DELETE FROM pgboss.job WHERE data->>'dispatchId' = $1`, [
+    await stack.queueFixtureQuery(`DELETE FROM pgboss.job WHERE data->>'dispatchId' = $1`, [
       tenantBDispatch,
     ]);
   });
