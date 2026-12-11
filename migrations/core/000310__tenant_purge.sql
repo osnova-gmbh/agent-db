@@ -312,10 +312,13 @@ REVOKE ALL ON FUNCTION core.platform_audit_stream() FROM PUBLIC;
 -- 6. Request a purge (platform administrator)
 ------------------------------------------------------------------------------
 
+-- Read by cmd_purge_tenant and by the coordinator runner (purge_status), which
+-- holds no table privileges, hence SECURITY DEFINER.
 CREATE FUNCTION core.tenant_purge_status(p_tenant_id uuid)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
   SELECT jsonb_build_object(
@@ -333,6 +336,7 @@ AS $$
 $$;
 ALTER FUNCTION core.tenant_purge_status(uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.tenant_purge_status(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.tenant_purge_status(uuid) TO agentdb_coordinator;
 
 CREATE FUNCTION core.cmd_purge_tenant(
   p_tenant_id uuid,

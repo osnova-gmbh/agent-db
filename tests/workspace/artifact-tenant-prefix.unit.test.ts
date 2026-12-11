@@ -83,7 +83,7 @@ const dirLinkType = await (async (): Promise<'dir' | 'junction' | undefined> => 
     await rm(dir, { recursive: true, force: true });
   }
 })();
-const canSymlinkDirs = dirLinkType !== undefined;
+if (dirLinkType === undefined) throw new Error('directory links are unavailable');
 
 describe('tenant key prefix', () => {
   it('always ends with the tenant id and a trailing slash', () => {
@@ -140,51 +140,43 @@ describe('filesystem deleteTenantPrefix', () => {
     }
   });
 
-  it.skipIf(!canSymlinkDirs)(
-    'unlinks a symlinked tenant directory without deleting the target files',
-    async () => {
-      const root = await tempDir('tenant-purge-link');
-      const outside = await tempDir('tenant-purge-outside');
-      await mkdir(join(outside, 'nested'), { recursive: true });
-      await writeFile(join(outside, 'keep.txt'), 'outside-keep');
-      await writeFile(join(outside, 'nested', 'keep.txt'), 'outside-nested-keep');
-      await mkdir(join(root, 't'), { recursive: true });
-      await symlink(outside, join(root, 't', TENANT_A), dirLinkType);
-      const bodiesB = await seed(root, TENANT_B);
+  it('unlinks a symlinked tenant directory without deleting the target files', async () => {
+    const root = await tempDir('tenant-purge-link');
+    const outside = await tempDir('tenant-purge-outside');
+    await mkdir(join(outside, 'nested'), { recursive: true });
+    await writeFile(join(outside, 'keep.txt'), 'outside-keep');
+    await writeFile(join(outside, 'nested', 'keep.txt'), 'outside-nested-keep');
+    await mkdir(join(root, 't'), { recursive: true });
+    await symlink(outside, join(root, 't', TENANT_A), dirLinkType);
+    const bodiesB = await seed(root, TENANT_B);
 
-      const store = createLocalArtifactStore(root);
-      await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({ deleted: 0 });
+    const store = createLocalArtifactStore(root);
+    await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({ deleted: 0 });
 
-      await expect(lstat(join(root, 't', TENANT_A))).rejects.toMatchObject({ code: 'ENOENT' });
-      expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('outside-keep');
-      expect(await readFile(join(outside, 'nested', 'keep.txt'), 'utf8')).toBe(
-        'outside-nested-keep',
-      );
-      for (const [handle, body] of bodiesB) {
-        expect((await store.read(handle)).equals(body)).toBe(true);
-      }
-    },
-  );
+    await expect(lstat(join(root, 't', TENANT_A))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('outside-keep');
+    expect(await readFile(join(outside, 'nested', 'keep.txt'), 'utf8')).toBe('outside-nested-keep');
+    for (const [handle, body] of bodiesB) {
+      expect((await store.read(handle)).equals(body)).toBe(true);
+    }
+  });
 
-  it.skipIf(!canSymlinkDirs)(
-    'unlinks symlinks nested inside the tenant directory without following them',
-    async () => {
-      const root = await tempDir('tenant-purge-nested-link');
-      const outside = await tempDir('tenant-purge-nested-outside');
-      await writeFile(join(outside, 'keep.txt'), 'outside-keep');
-      const bodiesA = await seed(root, TENANT_A);
-      await symlink(outside, join(root, 't', TENANT_A, 'u', 'escape'), dirLinkType);
+  it('unlinks symlinks nested inside the tenant directory without following them', async () => {
+    const root = await tempDir('tenant-purge-nested-link');
+    const outside = await tempDir('tenant-purge-nested-outside');
+    await writeFile(join(outside, 'keep.txt'), 'outside-keep');
+    const bodiesA = await seed(root, TENANT_A);
+    await symlink(outside, join(root, 't', TENANT_A, 'u', 'escape'), dirLinkType);
 
-      const store = createLocalArtifactStore(root);
-      await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({
-        deleted: bodiesA.size,
-      });
-      expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('outside-keep');
-      await expect(lstat(join(root, 't', TENANT_A))).rejects.toMatchObject({ code: 'ENOENT' });
-    },
-  );
+    const store = createLocalArtifactStore(root);
+    await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({
+      deleted: bodiesA.size,
+    });
+    expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('outside-keep');
+    await expect(lstat(join(root, 't', TENANT_A))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 
-  it.skipIf(!canSymlinkDirs)('refuses to purge through a symlinked tenants directory', async () => {
+  it('refuses to purge through a symlinked tenants directory', async () => {
     const root = await tempDir('tenant-purge-t-link');
     const outside = await tempDir('tenant-purge-t-outside');
     await mkdir(join(outside, TENANT_A), { recursive: true });
