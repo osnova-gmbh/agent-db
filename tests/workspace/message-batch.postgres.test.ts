@@ -597,6 +597,63 @@ describe('batched external message commands', () => {
     expect(counts.counter).toBe(counts.rows);
   });
 
+  it('leaves the backlog row untouched by a claim-only update and counts outcome changes (migration 341)', async () => {
+    await drain(ada);
+    const [row] = await admit(ada, [await message('batch-a', { ttlMs: 60_000 })]);
+    const version = async () =>
+      (
+        await asOwner(ada, (client) =>
+          client.query<{ v: string; pending: number }>(
+            `SELECT xmin::text AS v, pending FROM core.message_caller_backlog
+              WHERE tenant_id=$1::uuid AND principal_id=$2::uuid`,
+            [ada.tenantId, ada.principalId],
+          ),
+        )
+      ).rows[0]!;
+    const trig = await stack.ownerQuery(
+      `SELECT tgtype & 1 AS row_level, pg_get_triggerdef(oid) AS def FROM pg_trigger
+        WHERE tgname='message_backlog_update' AND NOT tgisinternal`,
+    );
+    expect(trig.rows[0].row_level).toBe(1);
+    expect(trig.rows[0].def).toMatch(/old\.outcome IS DISTINCT FROM new\.outcome/);
+    const before = await version();
+    const start = await backlog(ada);
+    const [claimed] = await claim(ada, 10);
+    expect(claimed).toMatchObject({ status: 'claimed', delivery_id: row!.delivery_id });
+    const attempted = await tx(ada, (t) =>
+      t.client.query('SELECT attempted FROM core.message_outbound WHERE delivery_id=$1::uuid', [
+        row!.delivery_id,
+      ]),
+    );
+    expect(attempted.rows[0]).toEqual({ attempted: true });
+    // The claim changed attempted only: the backlog row was not written.
+    expect(await version()).toEqual(before);
+    const settled = await tx(ada, async (t) => {
+      const result = await t.client.query<{ status: string }>(
+        'SELECT status FROM core.settle_message_batch($1::jsonb)',
+        [
+          JSON.stringify({
+            settlements: [
+              {
+                deliveryId: claimed!.delivery_id,
+                jobId: claimed!.job_id,
+                retryCount: 0,
+                outcome: 'rejected',
+              },
+            ],
+          }),
+        ],
+      );
+      await queue().completeMany(queueName(ada), [claimed!.job_id], t.db);
+      return result.rows;
+    });
+    expect(settled[0]!.status).not.toBe('stale');
+    // Settlement leaves 'pending': the released counter moves, so the net pending count drops.
+    expect((await backlog(ada)).counter).toBe(start.counter - 1);
+    const counts = await backlog(ada);
+    expect(counts.counter).toBe(counts.rows);
+  });
+
   it('marks attempts before I/O and settles a passed deadline after an attempt as uncertain', async () => {
     await drain(ada);
     const tried = await message('batch-a', { ttlMs: 1500 });

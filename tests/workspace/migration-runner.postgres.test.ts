@@ -344,6 +344,7 @@ describe('core migration runner', () => {
         '000300__request_context_single_tenant',
         '000310__tenant_purge',
         '000340__message_admission_cost',
+        '000341__message_backlog_outcome_trigger',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
