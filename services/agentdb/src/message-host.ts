@@ -17,6 +17,7 @@ import {
 } from '@agentdb/coordinator';
 import {
   hostErrorClass,
+  hostErrorCode,
   serveMetrics,
   startupErrorClass,
   writeHostLog,
@@ -59,7 +60,7 @@ function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): 
       try {
         snapshots.push(await obligations(registration.identity));
       } catch (error) {
-        metrics.recordHostError(hostErrorClass(error));
+        reportHostError(metrics, error, 'next_poll');
       }
     }
     metrics.recordObligations(snapshots);
@@ -73,7 +74,7 @@ function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): 
       try {
         spend.push(await installed.spend(registration.identity));
       } catch (error) {
-        metrics.recordHostError(hostErrorClass(error));
+        reportHostError(metrics, error, 'next_poll');
       }
     }
     metrics.recordSpend(spend);
@@ -92,6 +93,26 @@ function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): 
   })();
 }
 
+/**
+ * Counts a host error and writes one bounded `host_error` line. `retained` names what
+ * keeps the work: the durable queue's recovery, or the next metrics poll.
+ */
+function reportHostError(
+  metrics: MessageHostMetrics | undefined,
+  error: unknown,
+  retained: 'durable_recovery' | 'next_poll',
+): void {
+  const errorClass = hostErrorClass(error);
+  metrics?.recordHostError(errorClass);
+  const errorCode = hostErrorCode(error);
+  writeHostLog({
+    msg: 'host_error',
+    error_class: errorClass,
+    ...(errorCode ? { error_code: errorCode } : {}),
+    retained,
+  });
+}
+
 /** Configuration is installed operator code, never a path or module from a message. */
 async function main(): Promise<void> {
   const filename = process.argv[2];
@@ -102,11 +123,7 @@ async function main(): Promise<void> {
   if (typeof module.createMessageHost !== 'function')
     throw new Error('installed module must export createMessageHost');
   const installed = await module.createMessageHost();
-  const onError = (error: unknown) => {
-    const errorClass = hostErrorClass(error);
-    installed.metrics?.recordHostError(errorClass);
-    writeHostLog({ msg: 'host_error', error_class: errorClass, retained: 'durable_recovery' });
-  };
+  const onError = (error: unknown) => reportHostError(installed.metrics, error, 'durable_recovery');
   let host: { stop(): Promise<void>; wake(): void; readonly workers: number };
   if (installed.batching) {
     const batched = startBatchedMessageDeliveryHost({

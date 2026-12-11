@@ -176,6 +176,78 @@ describe('batched message delivery dispatcher', () => {
     await host.stop();
   });
 
+  it('rests a caller after a claim that found fewer jobs than its room', async () => {
+    const jobs: Record<string, string[]> = { a: ['r1', 'r1'] };
+    const fake = fakeBackend(jobs);
+    fake.open();
+    const host = startBatchedMessageDeliveryHost({
+      registrations: [{ identity: identity('a'), backend: fake.backend }],
+      limits: limits(),
+      pollIntervalMs: 10_000,
+      onError: () => undefined,
+    });
+    await tick(60);
+    // One claim emptied the queue; no claim transaction followed only to find nothing.
+    expect(fake.claims).toEqual([{ caller: 'a', limit: 4, got: 2 }]);
+    expect(fake.settles.flatMap((s) => s.ids)).toHaveLength(2);
+    await host.stop();
+  });
+
+  it('claims again at once when woken during a claim that came back short', async () => {
+    const queue: number[] = [];
+    let next = 0;
+    const calls: number[] = [];
+    let release: (() => void) | undefined;
+    const backend: BatchedDeliveryBackend<Claim, Attempt> = {
+      reconcile: async () => 0,
+      async claimBatch(_who, limit) {
+        const seen = queue.splice(0, limit);
+        calls.push(seen.length);
+        // The first claim takes its snapshot, then waits while a message is admitted.
+        if (calls.length === 1) await new Promise<void>((resolve) => (release = resolve));
+        return seen.map((id) => ({ recipientId: 'r', id, caller: 'a' }));
+      },
+      attempt: async (_who, claim) => ({ claim }),
+      settleBatch: async () => 0,
+    };
+    const host = startBatchedMessageDeliveryHost({
+      registrations: [{ identity: identity('a'), backend }],
+      limits: limits(),
+      pollIntervalMs: 10_000,
+      onError: () => undefined,
+    });
+    await tick(10);
+    expect(calls).toEqual([0]);
+    queue.push(next++);
+    host.wake(identity('a'));
+    release!();
+    await tick(30);
+    // The admitted message was claimed at once, not after the poll interval.
+    expect(calls).toEqual([0, 1]);
+    await host.stop();
+  });
+
+  it('reports a stale settlement with its own error class', async () => {
+    const errors: unknown[] = [];
+    let calls = 0;
+    const backend: BatchedDeliveryBackend<Claim, Attempt> = {
+      reconcile: async () => 0,
+      claimBatch: async () => (calls++ === 0 ? [{ recipientId: 'r', id: 0, caller: 'a' }] : []),
+      attempt: async (_who, claim) => ({ claim }),
+      settleBatch: async () => 1,
+    };
+    const host = startBatchedMessageDeliveryHost({
+      registrations: [{ identity: identity('a'), backend }],
+      limits: limits(),
+      pollIntervalMs: 10_000,
+      onError: (error) => errors.push(error),
+    });
+    await tick(30);
+    await host.stop();
+    expect(errors).toHaveLength(1);
+    expect((errors[0] as { code?: string }).code).toBe('stale_attempt');
+  });
+
   it('retries a failed settlement per attempt and stops after in-flight work', async () => {
     const errors: unknown[] = [];
     let calls = 0;

@@ -99,3 +99,62 @@ describe('redacted database driver timing', () => {
     expect(telemetry.events[0]?.attributes.outcome).toBe('error');
   });
 });
+
+describe('principal directory resolution', () => {
+  const PRINCIPAL = '55555555-5555-4555-8555-555555555555';
+  const TENANT = '66666666-6666-4666-8666-666666666666';
+  function directoryFixture(answer: (sql: string) => Record<string, unknown>[]) {
+    const queries: string[] = [];
+    const release = vi.fn();
+    const client = {
+      query: vi.fn(async (sql: string) => {
+        queries.push(sql);
+        return { rows: answer(sql) };
+      }),
+      release,
+    };
+    const pool = { connect: vi.fn(async () => client) } as unknown as Pool;
+    return { directory: createPrincipalMembershipDirectory(pool), queries, release, pool };
+  }
+
+  it('reads principal and memberships in one statement on one checkout', async () => {
+    const f = directoryFixture(() => [
+      { principalId: PRINCIPAL, kind: 'user', status: 'active', tenantId: TENANT },
+    ]);
+    expect(await f.directory.resolvePrincipal('issuer', 'subject')).toEqual({
+      identity: { principalId: PRINCIPAL, kind: 'user', status: 'active' },
+      memberships: [{ tenantId: TENANT }],
+    });
+    expect(f.queries).toHaveLength(1);
+    expect(f.queries[0]).toContain('core.resolve_request_principal');
+    expect(f.pool.connect).toHaveBeenCalledTimes(1);
+    expect(f.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the two lookups on a schema from before the function', async () => {
+    const f = directoryFixture((sql) => {
+      if (sql.includes('resolve_request_principal'))
+        throw Object.assign(new Error('function does not exist'), { code: '42883' });
+      if (sql.includes('lookup_identity'))
+        return [{ principalId: PRINCIPAL, kind: 'user', status: 'active' }];
+      return [{ tenantId: TENANT }];
+    });
+    expect(await f.directory.resolvePrincipal('issuer', 'subject')).toEqual({
+      identity: { principalId: PRINCIPAL, kind: 'user', status: 'active' },
+      memberships: [{ tenantId: TENANT }],
+    });
+    expect(f.queries).toHaveLength(3);
+    expect(f.pool.connect).toHaveBeenCalledTimes(1);
+    expect(f.release).toHaveBeenCalledWith(false);
+  });
+
+  it('does not fall back on any other database error', async () => {
+    const f = directoryFixture(() => {
+      throw Object.assign(new Error('permission denied'), { code: '42501' });
+    });
+    await expect(f.directory.resolvePrincipal('issuer', 'subject')).rejects.toMatchObject({
+      code: 'internal_error',
+    });
+    expect(f.queries).toHaveLength(1);
+  });
+});

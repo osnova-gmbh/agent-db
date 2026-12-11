@@ -2,7 +2,11 @@ import pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import type { RequestIdentity } from '@agentdb/contracts';
 import { createApiRequestUnitOfWork } from '../../packages/database/src/unit-of-work.ts';
-import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
+import {
+  PREPARED_QUEUE_STATEMENTS,
+  preparedQueueStatement,
+  withQueueTransaction,
+} from '../../packages/database/src/queue-delivery/transaction.ts';
 
 const identity: RequestIdentity = {
   scope: 'tenant',
@@ -66,5 +70,39 @@ describe('deadline classification across raw transaction boundaries', () => {
     ).rejects.toMatchObject({ code: 'database_timeout', retryable: true });
     expect(statements.at(-1)).toBe('ROLLBACK');
     expect(statements).not.toContain('COMMIT');
+  });
+});
+
+const queueClient = () => ({}) as pg.PoolClient;
+
+describe('prepared queue statements', () => {
+  it('names each text once per connection and never reuses a name', () => {
+    const a = queueClient();
+    const b = queueClient();
+    const first = preparedQueueStatement(a, 'SELECT 1');
+    expect(first).toMatch(/^agentdb_queue_[0-9a-z]+$/);
+    expect(preparedQueueStatement(a, 'SELECT 1')).toBe(first);
+    const second = preparedQueueStatement(a, 'SELECT 2');
+    expect(second).not.toBe(first);
+    // Another connection prepares the same text under a name of its own.
+    const other = preparedQueueStatement(b, 'SELECT 1');
+    expect(other).toBeDefined();
+    expect(other).not.toBe(first);
+  });
+
+  it('sends texts past the per-connection cap unnamed', () => {
+    const c = queueClient();
+    const names = new Set<string>();
+    for (let i = 0; i < PREPARED_QUEUE_STATEMENTS; i++) {
+      const name = preparedQueueStatement(c, `SELECT ${i}`);
+      expect(name).toBeDefined();
+      names.add(name!);
+    }
+    expect(names.size).toBe(PREPARED_QUEUE_STATEMENTS);
+    expect(preparedQueueStatement(c, 'SELECT past_the_cap')).toBeUndefined();
+    // Texts prepared before the cap keep their names.
+    expect(preparedQueueStatement(c, 'SELECT 0')).toBeDefined();
+    // The cap is per connection.
+    expect(preparedQueueStatement(queueClient(), 'SELECT past_the_cap')).toBeDefined();
   });
 });

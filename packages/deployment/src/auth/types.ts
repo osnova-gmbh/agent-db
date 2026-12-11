@@ -10,10 +10,22 @@ export interface ActiveMembership {
   readonly tenantId: string;
 }
 
+/** A principal and its active memberships, read together for one request. */
+export interface ResolvedPrincipalMemberships {
+  readonly identity?: ResolvedPrincipal;
+  readonly memberships: readonly ActiveMembership[];
+}
+
 /** Injected directory for issuer/subject principal lookup and active membership resolution. */
 export interface PrincipalMembershipDirectory {
   lookupIdentity(issuer: string, subject: string): Promise<ResolvedPrincipal | undefined>;
   listActiveMemberships(principalId: string): Promise<readonly ActiveMembership[]>;
+  /**
+   * Both lookups in one round trip, read fresh for every request (never cached), so a
+   * revoked identity, principal, membership or tenant fails the next request. Optional:
+   * authenticators fall back to lookupIdentity and listActiveMemberships without it.
+   */
+  resolvePrincipal?(issuer: string, subject: string): Promise<ResolvedPrincipalMemberships>;
 }
 
 export interface PlatformAdminBinding {

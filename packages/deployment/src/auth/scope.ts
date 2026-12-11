@@ -1,11 +1,36 @@
 import type { RequestScope } from '@agentdb/application';
 import type {
+  ActiveMembership,
   PlatformAdminBinding,
   PrincipalMembershipDirectory,
   ResolvedPrincipal,
+  ResolvedPrincipalMemberships,
 } from './types.js';
 import { authenticationRequired, permissionDenied } from './errors.js';
 import { normalizeIssuer, normalizeSubject } from './jwt.js';
+
+/**
+ * The request's principal by issuer and subject, with its active memberships when the
+ * directory reads both in one round trip; otherwise memberships are left to
+ * resolveRequestScope, which reads them only for a tenant caller.
+ */
+export async function lookupRequestPrincipal(
+  directory: PrincipalMembershipDirectory,
+  issuer: string,
+  subject: string,
+): Promise<{ identity?: ResolvedPrincipal; memberships?: readonly ActiveMembership[] }> {
+  if (directory.resolvePrincipal) {
+    const resolved: ResolvedPrincipalMemberships = await directory.resolvePrincipal(
+      issuer,
+      subject,
+    );
+    return resolved.identity
+      ? { identity: resolved.identity, memberships: resolved.memberships }
+      : {};
+  }
+  const identity = await directory.lookupIdentity(issuer, subject);
+  return identity ? { identity } : {};
+}
 
 export async function resolveRequestScope(input: {
   path: string;
@@ -14,6 +39,8 @@ export async function resolveRequestScope(input: {
   identity: ResolvedPrincipal;
   directory: PrincipalMembershipDirectory;
   platformAdminBinding?: PlatformAdminBinding;
+  /** Memberships read with the identity in this request; read from the directory if absent. */
+  memberships?: readonly ActiveMembership[];
 }): Promise<{ scope: RequestScope; tenantId?: string }> {
   if (input.path.startsWith('/v1/worker/')) {
     throw authenticationRequired('worker routes require pool-worker credentials');
@@ -38,7 +65,9 @@ export async function resolveRequestScope(input: {
     );
     return { scope: 'platform' };
   }
-  return resolveTenantScope(input.directory, input.identity.principalId);
+  return resolveTenantScope(
+    input.memberships ?? (await input.directory.listActiveMemberships(input.identity.principalId)),
+  );
 }
 
 function resolvePlatformScope(
@@ -54,11 +83,10 @@ function resolvePlatformScope(
   return { scope: 'platform' };
 }
 
-async function resolveTenantScope(
-  directory: PrincipalMembershipDirectory,
-  principalId: string,
-): Promise<{ scope: 'tenant'; tenantId: string }> {
-  const memberships = await directory.listActiveMemberships(principalId);
+function resolveTenantScope(memberships: readonly ActiveMembership[]): {
+  scope: 'tenant';
+  tenantId: string;
+} {
   if (memberships.length === 0) {
     throw permissionDenied('active membership required');
   }

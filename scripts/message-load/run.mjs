@@ -291,6 +291,21 @@ async function resetFixture(fixture) {
   });
 }
 
+/**
+ * Cumulative CPU seconds of the other processes on the path: cogit-message-peer children
+ * and the echo recipient (by command name; Linux truncates it to 15 characters), and this
+ * load generator itself.
+ */
+async function componentCpu(target) {
+  const usage = process.cpuUsage();
+  const out = { loadgen: (usage.user + usage.system) / 1e6 };
+  if (target.gatewayPid) {
+    out.peer = await processCpu((comm) => comm === 'cogit-message-p');
+    out.recipient = await processCpu((comm) => comm === 'echo-peer-fixtu');
+  }
+  return out;
+}
+
 /** Closed loop: `concurrency` clients, spread round-robin over the callers. */
 async function load(target, concurrency, durationMs) {
   const sent = new Map();
@@ -342,12 +357,20 @@ async function measureLevel(target, admin, cpu, concurrency) {
   const cpu0 = await cpu();
   const host0 = target.pid ? await processCpu(target.pid) : 0;
   const gw0 = target.gatewayPid ? await processCpu(target.gatewayPid) : 0;
+  const parts0 = await componentCpu(target);
   const t0 = Date.now();
   const result = await load(target, concurrency, stepMs);
   const t1 = Date.now();
   const cpu1 = await cpu();
   const host1 = target.pid ? await processCpu(target.pid) : 0;
   const gw1 = target.gatewayPid ? await processCpu(target.gatewayPid) : 0;
+  const parts1 = await componentCpu(target);
+  const components = Object.fromEntries(
+    Object.keys(parts1).map((k) => [
+      k,
+      Math.round(((parts1[k] - parts0[k]) * 100) / ((t1 - t0) / 1000)) / 100,
+    ]),
+  );
   const activity = await sampler.stop();
   const statements = await topStatements(admin, 15);
   if (!target.fixture)
@@ -358,6 +381,7 @@ async function measureLevel(target, admin, cpu, concurrency) {
       host1,
       gw0,
       gw1,
+      components,
     });
   // Drain: wait until every admitted message reached the recipient (bounded).
   let deliveries = {};
@@ -399,6 +423,7 @@ async function measureLevel(target, admin, cpu, concurrency) {
     postgresCpuMsPerDelivered:
       deliveredInWindow > 0 ? round(((cpu1 - cpu0) * 1000) / deliveredInWindow, 2) : null,
     hostCores: target.pid ? round((host1 - host0) / windowSeconds, 2) : null,
+    componentCores: components,
     activeSessions: activeSessions(activity),
     lockWaits: activity.locks,
     waitsByStatement: activity.statements,
@@ -424,7 +449,7 @@ async function finishFromOutbox(
   t1,
   used,
 ) {
-  const { cpu0, cpu1, host0, host1, gw0, gw1 } = used;
+  const { cpu0, cpu1, host0, host1, gw0, gw1, components } = used;
   const from = new Date(t0);
   const to = new Date(t1);
   const scope = 'recipient_id=$3 AND ($4::uuid IS NULL OR tenant_id=$4)';
@@ -471,6 +496,7 @@ async function finishFromOutbox(
     postgresCpuMsPerDelivered: delivered > 0 ? round(((cpu1 - cpu0) * 1000) / delivered, 2) : null,
     hostCores: target.pid ? round((host1 - host0) / windowSeconds, 2) : null,
     gatewayCores: target.gatewayPid ? round((gw1 - gw0) / windowSeconds, 2) : null,
+    componentCores: components,
     activeSessions: activeSessions(activity),
     lockWaits: activity.locks,
     waitsByStatement: activity.statements,
@@ -485,8 +511,8 @@ function markdown(results, meta) {
     '',
     `${meta.started} · ${meta.mode} · step ${stepMs / 1000}s · batching ${JSON.stringify(meta.batching)}`,
     '',
-    '| clients | admitted/s | delivered/s | admit p50/p95 ms | e2e p50/p95 ms | PG cores | PG CPU ms/msg | host cores | gateway cores | non-2xx |',
-    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    '| clients | admitted/s | delivered/s | admit p50/p95 ms | e2e p50/p95 ms | PG cores | PG CPU ms/msg | host cores | gateway cores | peer cores | recipient cores | load generator cores | non-2xx |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
   ];
   if (results.some((r) => r.endToEndMs.from === 'admission'))
     lines.splice(
@@ -501,7 +527,7 @@ function markdown(results, meta) {
       .map(([s, n]) => `${s}:${n}`)
       .join(' ');
     lines.push(
-      `| ${r.concurrency} | ${r.admittedPerSecond} | ${r.deliveredPerSecond ?? '-'} | ${r.admitMs.p50}/${r.admitMs.p95} | ${r.endToEndMs.p50}/${r.endToEndMs.p95} | ${r.postgresCores} | ${r.postgresCpuMsPerDelivered ?? '-'} | ${r.hostCores ?? '-'} | ${r.gatewayCores ?? '-'} | ${non || '-'} |`,
+      `| ${r.concurrency} | ${r.admittedPerSecond} | ${r.deliveredPerSecond ?? '-'} | ${r.admitMs.p50}/${r.admitMs.p95} | ${r.endToEndMs.p50}/${r.endToEndMs.p95} | ${r.postgresCores} | ${r.postgresCpuMsPerDelivered ?? '-'} | ${r.hostCores ?? '-'} | ${r.gatewayCores ?? '-'} | ${r.componentCores?.peer ?? '-'} | ${r.componentCores?.recipient ?? '-'} | ${r.componentCores?.loadgen ?? '-'} | ${non || '-'} |`,
     );
   }
   for (const r of results) {

@@ -116,7 +116,11 @@ Every delivery attempt writes one JSON line on stderr with `msg` `delivery_attem
 (`permission_denied`, `validation_failed`, `overloaded`, `policy_denied`,
 `capability_not_installed`, `deadline` or `other`), `duration_ms` and `trace_id`. A host
 error writes `msg` `host_error` with `error_class` (`database`, `stale_attempt`,
-`overloaded`, `permission_denied`, `adapter` or `other`). Intent input, receipts,
+`overloaded`, `permission_denied`, `adapter` or `other`), a bounded `error_code` (a
+SQLSTATE, a Node errno, a command code or the error's class name, never its message)
+and `retained` (`durable_recovery` for delivery work the queue recovers, `next_poll` for
+an obligation or spend read the next metrics poll repeats). node-pg connection loss,
+which carries no code, counts as `database`. Intent input, receipts,
 credentials and raw error messages are never logged. `createExternalMessageBackend`
 and `createMessageOutbox` accept an optional `observer` called once per attempt after
 settlement; an observer that throws never affects delivery.
