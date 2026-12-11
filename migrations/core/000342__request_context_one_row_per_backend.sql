@@ -20,7 +20,8 @@
 -- scope, tenant and principal or fails with "mismatched request context", a matching call
 -- re-checks principal, tenant and membership and changes nothing, and
 -- core.switch_request_principal is untouched. core.tenant_purge_finish opens a context row
--- of its own, so it now writes it with ON CONFLICT on the new key.
+-- of its own, as does core.adopt_system_context; both now write it with ON CONFLICT on the
+-- new key.
 
 DELETE FROM core.request_contexts r
  USING core.request_contexts newer
@@ -227,5 +228,32 @@ BEGIN
      WHERE backend_pid = pg_backend_pid() AND xact_id = pg_current_xact_id();
   END IF;
   RETURN p_receipt;
+END;
+$$;
+
+-- core.adopt_system_context opens a platform context without begin_request, for the
+-- coordinator's maintenance commands. A coordinator backend keeps the row of its previous
+-- transaction, which the new key would reject, so the row is taken over as in
+-- core.begin_request. Same grants as before (CREATE OR REPLACE keeps owner and ACL).
+CREATE OR REPLACE FUNCTION core.adopt_system_context()
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF core.current_principal_id() IS NOT NULL THEN
+    RETURN;
+  END IF;
+  INSERT INTO core.request_contexts (
+    backend_pid, xact_id, scope, tenant_id, principal_id, request_id, correlation_id
+  ) VALUES (
+    pg_backend_pid(), pg_current_xact_id(), 'platform', NULL,
+    '11111111-1111-1111-1111-111111111111', gen_random_uuid(), gen_random_uuid()
+  )
+  ON CONFLICT (backend_pid) DO UPDATE
+    SET xact_id = EXCLUDED.xact_id, scope = EXCLUDED.scope, tenant_id = EXCLUDED.tenant_id,
+        principal_id = EXCLUDED.principal_id, request_id = EXCLUDED.request_id,
+        correlation_id = EXCLUDED.correlation_id, attempt_id = NULL, attempt_token = NULL,
+        established_at = clock_timestamp();
 END;
 $$;
