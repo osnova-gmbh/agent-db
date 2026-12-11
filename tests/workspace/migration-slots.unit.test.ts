@@ -31,6 +31,7 @@ describe('core migration slot registry', () => {
       [270, 279, 'action-dead-attempt-release'],
       [280, 289, 'message-claim-contention'],
       [290, 299, 'message-postgres-cpu'],
+      [340, 349, 'message-admission-cost'],
     ]);
   });
 
@@ -71,6 +72,6 @@ describe('core migration slot registry', () => {
   it('reserves the next aligned free block', () => {
     expect(nextFreeBlock(registry())).toEqual({ first: 250, last: 259 });
     expect(nextFreeBlock({ ...registry(), blocks: [] })).toEqual({ first: 230, last: 239 });
-    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 300, last: 309 });
+    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 350, last: 359 });
   });
 });
