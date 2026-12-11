@@ -25,8 +25,11 @@ x-agentdb-core-env: &agentdb-core-env
   AGENTDB_API_PROBE_PORT: ${AGENTDB_API_PROBE_PORT:-8081}
   AGENTDB_COORDINATOR_PRODUCT_PORT: ${AGENTDB_COORDINATOR_PRODUCT_PORT:-8082}
   AGENTDB_COORDINATOR_PROBE_PORT: ${AGENTDB_COORDINATOR_PROBE_PORT:-8083}
-  AGENTDB_ARTIFACT_STORE: filesystem
+  AGENTDB_ARTIFACT_STORE: ${AGENTDB_ARTIFACT_STORE:-filesystem}
   AGENTDB_ARTIFACT_ROOT: /var/lib/agentdb/artifacts
+  AGENTDB_OBJECT_STORE_ENDPOINT: ${AGENTDB_OBJECT_STORE_ENDPOINT:-}
+  AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-}
+  AGENTDB_OBJECT_STORE_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
   AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
   AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-}
   AGENTDB_RECOVERY_MODE: ${AGENTDB_RECOVERY_MODE:-active}
@@ -44,6 +47,8 @@ x-agentdb-migrator-env: &agentdb-migrator-env
   AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api}
   AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
   AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 x-agentdb-api-env: &agentdb-api-env
   <<: *agentdb-core-env
@@ -56,11 +61,15 @@ x-agentdb-api-env: &agentdb-api-env
   AGENTDB_WORKER_PRINCIPAL_ID: ${AGENTDB_WORKER_PRINCIPAL_ID:-44444444-4444-4444-4444-444444444444}
   AGENTDB_LEGACY_WORKER_POOL_ID: ${AGENTDB_LEGACY_WORKER_POOL_ID:-}
   AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID: ${AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID:-11111111-1111-1111-1111-111111111111}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 x-agentdb-coordinator-env: &agentdb-coordinator-env
   <<: *agentdb-core-env
   AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
   AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 services:
   postgres:
@@ -97,10 +106,10 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['migrate']
-    environment:
-      <<: *agentdb-migrator-env
     volumes:
       - artifact_data:/var/lib/agentdb/artifacts
+    environment:
+      <<: *agentdb-migrator-env
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,6 +126,8 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['api']
+    volumes:
+      - artifact_data:/var/lib/agentdb/artifacts
     environment:
       <<: *agentdb-api-env
       AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
@@ -125,8 +136,6 @@ services:
       - '127.0.0.1:${AGENTDB_API_HOST_PORT:-18080}:${AGENTDB_API_PRODUCT_PORT:-8080}'
       - '127.0.0.1:${AGENTDB_API_PROBE_HOST_PORT:-18081}:${AGENTDB_API_PROBE_PORT:-8081}'
       - '127.0.0.1:${AGENTDB_API_METRICS_HOST_PORT:-18084}:9090'
-    volumes:
-      - artifact_data:/var/lib/agentdb/artifacts
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -153,6 +162,8 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['coordinator']
+    volumes:
+      - artifact_data:/var/lib/agentdb/artifacts
     environment:
       <<: *agentdb-coordinator-env
       AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
@@ -160,8 +171,6 @@ services:
     ports:
       - '127.0.0.1:${AGENTDB_COORDINATOR_PROBE_HOST_PORT:-18083}:${AGENTDB_COORDINATOR_PROBE_PORT:-8083}'
       - '127.0.0.1:${AGENTDB_COORDINATOR_METRICS_HOST_PORT:-18085}:9091'
-    volumes:
-      - artifact_data:/var/lib/agentdb/artifacts
     depends_on:
       migrator:
         condition: service_completed_successfully

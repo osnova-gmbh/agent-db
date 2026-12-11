@@ -104,7 +104,7 @@ describe('runtime boundary hardening', () => {
   it('mounts one owned artifact volume on every service that touches the filesystem store', async () => {
     const compose = await readFile(join(root, 'infra/compose/standalone.yaml'), 'utf8');
     const dockerfile = await readFile(join(root, 'infra/service/Dockerfile'), 'utf8');
-    expect(compose).toMatch(/AGENTDB_ARTIFACT_STORE: \$\{AGENTDB_ARTIFACT_STORE:-s3\}/);
+    expect(compose).toMatch(/AGENTDB_ARTIFACT_STORE: \$\{AGENTDB_ARTIFACT_STORE:-filesystem\}/);
     expect(compose).toMatch(/AGENTDB_ARTIFACT_ROOT: \/var\/lib\/agentdb\/artifacts/);
     for (const command of ['migrate', 'api', 'coordinator']) {
       expect(compose).toMatch(
