@@ -178,7 +178,7 @@ async function bundle(
     formatVersion: 1,
     moduleKey: key,
     version,
-    platform: { minSchema: 177, maxSchema: 293 },
+    platform: { minSchema: 177, maxSchema: 300 },
     upgradeFrom: version === '1.0.0' ? [] : ['1.0.0', '1.1.1'],
     retention: 'preserve',
     migrations,

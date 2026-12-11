@@ -15,3 +15,15 @@ export async function beginRequest(client: SqlClient, identity: RequestIdentity)
     ],
   );
 }
+
+/**
+ * Acts as another principal of the same tenant for the rest of the transaction, or until
+ * switched back. Scope and tenant of the request context stay fixed; the database requires
+ * a tenant context and an active membership of `principalId` in that tenant.
+ */
+export async function switchRequestPrincipal(
+  client: SqlClient,
+  principalId: string,
+): Promise<void> {
+  await queryOne(client, 'SELECT core.switch_request_principal($1::uuid)', [principalId]);
+}
