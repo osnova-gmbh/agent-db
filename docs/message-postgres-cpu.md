@@ -211,17 +211,55 @@ role can execute them. The intent hash was already computed once, in the applica
 (`sha256` in each batch entry); admission only compares it. Identity is not cached, so a
 revocation is still seen by the next statement; `synchronous_commit` is untouched.
 
-Measured locally (4 vCPU sandbox shared with the load generator, PostgreSQL 17, whole flow
-through `run.mjs --ladder 4`, 20 s). This machine is noisy, so compare PG CPU per message
-rather than msg/s:
+Measured locally on a 4 vCPU sandbox shared with the load generator, PostgreSQL 17, same
+stack and seed for both sides (20 000 retained messages per caller, 4 callers). The "after"
+side is the "before" stack with migration 340 applied.
 
-| schema      | delivered/s | PG cores | PG ms per message |
-| ----------- | ----------: | -------: | ----------------: |
-| through 293 |       237.8 |     2.59 |              10.9 |
-| through 293 |       182.4 |     3.01 |              16.5 |
-| with 340    |       299.8 |     2.31 |               7.7 |
+Isolated operations (`ops.mjs --levels 1,4 --messages 2000 --history 20000`; admit batch 1,
+claim up to 64, settle 16). PG CPU in ms per message, per-call p50/p95 in ms:
 
-The pilot still has to confirm this under its own load (`/root/loadtest`).
+| op     | workers | before: CPU, p50/p95 | after (340): CPU, p50/p95 |
+| ------ | ------: | -------------------: | ------------------------: |
+| admit  |       1 |       2.702, 3.9/5.2 |            2.653, 3.8/5.7 |
+| admit  |       4 |       2.510, 4.7/8.6 |            2.660, 4.6/7.5 |
+| claim  |       1 |     0.156, 10.4/13.8 |          0.202, 13.6/18.9 |
+| claim  |       4 |     0.161, 15.7/23.1 |          0.184, 14.8/23.8 |
+| settle |       1 |       0.233, 4.4/7.7 |            0.260, 5.1/6.9 |
+| settle |       4 |      0.239, 5.3/10.8 |           0.297, 6.7/11.0 |
+
+Result: no measurable difference in isolation; the differences are within the run-to-run
+noise of this machine (an earlier "after" run taken while another load run was active gave
+claim 1.4 and settle 1.5 ms per message, and is discarded). An admit batch of one message
+spends its time in the batch statement itself, not in the fixed work 340 removes, so the
+saving, if any, shows with several recipients per batch and on the pilot, where
+`admit_message_batch` was 16 ms per call. Whole flow at 4 callers on the same machine:
+7.7 ms PG CPU per message after 340 against 10.9 and 16.5 ms in two earlier runs of the old
+schema, but the old-schema runs differ from each other by 50%, and a later series on the
+340 schema drifted from 7.0 to 8.6 ms as the tables grew. Treat the local whole-flow result
+as inconclusive; the pilot has to decide (`/root/loadtest`).
+
+### PostgreSQL settings tried on this stack (one at a time)
+
+Whole flow, `run.mjs --ladder 4`, 20 s per run, PG ms CPU per message, with a run on the
+unchanged settings between every pair. `synchronous_commit` stays `on`.
+
+| run                                                                                               | delivered/s | PG cores | PG ms/message |
+| ------------------------------------------------------------------------------------------------- | ----------: | -------: | ------------: |
+| baseline A                                                                                        |       319.2 |     2.25 |          7.05 |
+| `wal_compression=on`                                                                              |       300.1 |     2.30 |          7.67 |
+| baseline B                                                                                        |       314.6 |     2.23 |          7.09 |
+| `jit=off`                                                                                         |       261.5 |     2.18 |          8.34 |
+| baseline C                                                                                        |       256.0 |     2.20 |          8.59 |
+| autovacuum on `pgboss.job_common`/`_dependency` (scale factor 0.01, threshold 1000, cost delay 0) |       263.5 |     2.28 |          8.65 |
+| baseline D (autovacuum settings reset)                                                            |       275.8 |     2.25 |          8.15 |
+
+No setting moves CPU per message beyond the drift (baseline 7.05 to 8.6 as the job table
+grows). `jit=off` cannot matter here: these statements are far below the JIT cost
+threshold. `wal_compression` costs CPU to save WAL volume, so a gain would show as I/O on
+a disk-bound box, not here. The autovacuum storage parameters have to be set on the
+partitions (`job_common`, `job_dependency`), not on the partitioned `pgboss.job`. Not
+tried locally: `shared_buffers`, `commit_delay`/`commit_siblings` (they depend on the
+pilot's disk and need its measurement).
 
 ## Left open
 
