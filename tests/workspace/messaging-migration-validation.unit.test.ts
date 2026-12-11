@@ -33,7 +33,7 @@ describe('isolated messaging migration preparation', () => {
     expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
       RELEASE_MANIFEST.core.migrations,
     );
-    expect(proof.migrations.at(-1).identity).toBe('000293__message_spend_queue_reader');
+    expect(proof.migrations.at(-1).identity).toBe('000300__request_context_single_tenant');
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 

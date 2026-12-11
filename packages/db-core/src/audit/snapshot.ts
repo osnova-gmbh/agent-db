@@ -149,6 +149,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'mailbox_claim_owner(uuid, text, uuid, integer)',
     'cmd_cancel_run(uuid, bigint, text, bytea)',
     'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
+    // Migration 300: acting as another principal of the transaction's own tenant.
+    'switch_request_principal(uuid)',
     'recovery_mode()',
     'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb)',
     'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)',
