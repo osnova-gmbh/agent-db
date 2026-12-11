@@ -181,6 +181,12 @@ export async function up({ name, port, callers, through, dockerArgs = [] }) {
       "INSERT INTO core.workspaces(tenant_id,workspace_id,slug,display_name,is_default,lifecycle) VALUES($1,$2,'default','Default',true,'active')",
       [tenantId, workspaceId],
     );
+    // core.cmd_create_tenant opens the tenant's audit stream; audited commands such as
+    // module installation and application binding fail closed without it.
+    await client.query(
+      "INSERT INTO core.event_streams(tenant_id,stream_id,stream_key,current_position,current_hash) VALUES($1,gen_random_uuid(),'tenant-audit',0,decode(repeat('00',32),'hex'))",
+      [tenantId],
+    );
     for (let i = 0; i < callers; i++) {
       const principalId = randomUUID();
       const subject = `load-caller-${i + 1}`;
