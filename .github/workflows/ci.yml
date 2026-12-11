@@ -164,7 +164,7 @@ jobs:
         run: |
           reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
-      - uses: ./.github/actions/minio-fixture
+      - uses: ./.github/actions/s3-test-server
       - run: pnpm test:postgres
       - if: always()
         run: pnpm compose reset
@@ -183,7 +183,7 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/minio-fixture
+      - uses: ./.github/actions/s3-test-server
       - run: pnpm test:object-store
       - if: always()
         run: pnpm compose reset
@@ -203,7 +203,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: ./.github/actions/minio-fixture
+      - uses: ./.github/actions/s3-test-server
       - run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
       - if: always()
         run: pnpm compose reset

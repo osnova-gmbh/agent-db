@@ -20,7 +20,7 @@ import {
 } from './action-artifact-stack.helpers.ts';
 import { finalizeArtifactViaApi, prepareQueryInput } from './artifact-finalize-required.helpers.ts';
 import { startRestoredStack } from './backup-restore-helpers.ts';
-import { startMinioFixture } from './minio-fixture.ts';
+import { startS3TestServer } from './s3-test-server-fixture.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -302,8 +302,8 @@ describe('recovery freeze and backup restore', () => {
     expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
 
     await preflightDocker();
-    const sourceMinio = await startMinioFixture();
-    const restoreMinio = await startMinioFixture();
+    const sourceMinio = await startS3TestServer();
+    const restoreMinio = await startS3TestServer();
     try {
       const uploadRows = await stack.ownerQuery(
         `SELECT handle, encode(a.sha256, 'hex') AS sha256, a.byte_length::bigint AS byte_length
