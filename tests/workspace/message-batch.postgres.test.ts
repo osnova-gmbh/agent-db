@@ -253,13 +253,13 @@ describe('batched external message commands', () => {
     await tx(ada, (t) =>
       port.sendMany(
         name,
-        ids.map((id) => ({ id, data: { marker } })),
+        ids.map((id) => ({ id, data: { deliveryId: marker } })),
         { retryLimit: 2, retryDelay: 1 },
         t.db,
       ),
     );
     const stored = await stack.ownerQuery(
-      "SELECT id::text,expire_seconds,heartbeat_seconds,retry_limit FROM pgboss.job WHERE name=$1 AND data->>'marker'=$2 ORDER BY id",
+      "SELECT id::text,expire_seconds,heartbeat_seconds,retry_limit FROM pgboss.job WHERE name=$1 AND data->>'deliveryId'=$2 ORDER BY id",
       [name, marker],
     );
     expect(stored.rows.map((row) => row.id)).toEqual([...ids].sort());
@@ -271,8 +271,8 @@ describe('batched external message commands', () => {
         port.sendMany(
           name,
           [
-            { id: randomUUID(), data: { marker } },
-            { id: ids[0]!, data: { marker } },
+            { id: randomUUID(), data: { deliveryId: marker } },
+            { id: ids[0]!, data: { deliveryId: marker } },
           ],
           { retryLimit: 2, retryDelay: 1 },
           t.db,
@@ -281,7 +281,7 @@ describe('batched external message commands', () => {
     ).rejects.toThrow(/every job/);
     const fetched = await tx(ada, async (t) => {
       const jobs = await port.fetchMany(name, 10, t.db);
-      const ours = jobs.filter((job) => job.data['marker'] === marker);
+      const ours = jobs.filter((job) => job.data['deliveryId'] === marker);
       expect(ours.map((job) => job.retryCount)).toEqual([0, 0, 0]);
       expect(
         await port.completeMany(name, [...ours.map((job) => job.id), randomUUID()], t.db),
@@ -289,14 +289,14 @@ describe('batched external message commands', () => {
       // Others fetched here (none expected) are left for their own owners.
       await port.completeMany(
         name,
-        jobs.filter((job) => job.data['marker'] !== marker).map((job) => job.id),
+        jobs.filter((job) => job.data['deliveryId'] !== marker).map((job) => job.id),
         t.db,
       );
       return ours;
     });
     expect(fetched).toHaveLength(3);
     const states = await stack.ownerQuery(
-      "SELECT DISTINCT state::text FROM pgboss.job WHERE name=$1 AND data->>'marker'=$2",
+      "SELECT DISTINCT state::text FROM pgboss.job WHERE name=$1 AND data->>'deliveryId'=$2",
       [name, marker],
     );
     expect(states.rows).toEqual([{ state: 'completed' }]);

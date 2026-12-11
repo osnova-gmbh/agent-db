@@ -373,14 +373,19 @@ describe('claim materialization hardening (WS3-T02 postgres)', () => {
       {},
       stack.worker('worker-1', 'ws3-hc-pool-claim'),
     );
-    // An untargeted poll can also encounter another tenant-A test job.
-    expect([201, 204, 400]).toContain(denied.status);
+    // An untargeted poll can also encounter another tenant-A test job. Tenant-fair ordering
+    // may also hand the poll tenant B's job first, which the pool check refuses with 404.
+    expect([201, 204, 400, 404]).toContain(denied.status);
     if (denied.status === 201) expect(denied.body['dispatchId']).not.toBe(tenantBDispatch);
     const tenantBAttempts = await stack.ownerQuery(
       `SELECT count(*)::int AS n FROM core.work_attempts WHERE dispatch_id=$1::uuid`,
       [tenantBDispatch],
     );
     expect(tenantBAttempts.rows[0]?.['n']).toBe(0);
+    // Remove the unclaimable tenant B job so it cannot head-block later claims in this file.
+    await stack.ownerQuery(`DELETE FROM pgboss.job WHERE data->>'dispatchId' = $1`, [
+      tenantBDispatch,
+    ]);
   });
 
   it('does not grant runtime roles execute on claim helpers', async () => {
