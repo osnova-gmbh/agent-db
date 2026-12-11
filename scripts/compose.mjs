@@ -123,12 +123,15 @@ export async function composeConfig(options = {}) {
   });
 }
 
+// Always rebuild so a stale local image tag cannot bypass the pinned infra/postgres context.
+export const COMPOSE_UP_ARGS = Object.freeze(['up', '-d', '--wait', '--build']);
+
 export async function composeUp(options = {}) {
   const paths = options.paths ?? composePaths();
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait'], env), {
+  return runCommand(dockerBin(env), composeArgs(paths, [...COMPOSE_UP_ARGS], env), {
     env,
     cwd: paths.composeDir,
     timeoutMs: 180_000,

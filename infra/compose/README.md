@@ -23,7 +23,7 @@ node scripts/compose.mjs reset
 pnpm exec vitest run --project postgres tests/workspace/compose-foundation.postgres.test.ts
 ```
 
-`up` builds `infra/postgres/Dockerfile` and waits for healthy. `query` runs
+`up` runs `docker compose up -d --wait --build`: it rebuilds from `infra/postgres/Dockerfile` on every invocation (layer cache allowed, no `--no-cache`, no registry pull), so a stale local `agentdb-postgres:17` tag cannot bypass the digest-pinned build context, then waits for healthy. `query` runs
 externally supplied SQL through `psql`. `reset` runs `compose down -v` and
 removes the named volume. The focused test builds and inspects the image, then
 proves SQL applied to one fresh volume is absent from a second fresh volume.
