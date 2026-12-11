@@ -31,6 +31,8 @@ describe('core migration slot registry', () => {
       [270, 279, 'action-dead-attempt-release'],
       [280, 289, 'message-claim-contention'],
       [290, 299, 'message-postgres-cpu'],
+      [310, 319, 'tenant-purge'],
+      [320, 329, 'tenant-bound-workers'],
       [340, 349, 'message-admission-cost'],
     ]);
   });

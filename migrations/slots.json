@@ -61,6 +61,20 @@
       "reservedAt": "2026-12-10"
     },
     {
+      "first": 310,
+      "last": 319,
+      "work": "tenant-purge",
+      "owner": "tenant-separation",
+      "reservedAt": "2026-12-11"
+    },
+    {
+      "first": 320,
+      "last": 329,
+      "work": "tenant-bound-workers",
+      "owner": "tenant-separation",
+      "reservedAt": "2026-12-11"
+    },
+    {
       "first": 340,
       "last": 349,
       "work": "message-admission-cost",
