@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { disposableComposeProjectName } from '@agentdb/deployment';
 import { runCommand } from '../../scripts/compose.mjs';
 import { GATES } from '../../scripts/validate-packaged-runtime.mjs';
+import { ensureS3TestServerImage } from '../../scripts/s3-test-server-image.mjs';
 import {
   cleanupByLabels,
   composeDir,
@@ -14,12 +15,54 @@ import {
   readEnvFile,
   runCompose,
 } from '../../scripts/hndb.mjs';
+import {
+  apiBase,
+  expectArtifactReadable,
+  expectEmptyArtifactRoot,
+  expectStoredFile,
+  expectStoredObject,
+  restartServices,
+  verifyTenantSeparation,
+  type UploadedArtifact,
+} from './packaged-runtime-artifacts.helpers.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const uniqueId = randomBytes(4).toString('hex');
 const project = disposableComposeProjectName('packaged-runtime', uniqueId);
 const owner = `packaged-runtime-${uniqueId}`;
 const envFile = join(composeDir, '.env.standalone');
+const s3Override = fileURLToPath(
+  new URL('../fixtures/compose/s3-test-server.yaml', import.meta.url),
+);
+
+// The stack runs the filesystem artifact store unless AGENTDB_TEST_ARTIFACT_STORE=s3,
+// which replaces MinIO with the versitygw test server from the compose override.
+const artifactStore = process.env.AGENTDB_TEST_ARTIFACT_STORE ?? 'filesystem';
+if (artifactStore !== 'filesystem' && artifactStore !== 's3') {
+  throw new Error('AGENTDB_TEST_ARTIFACT_STORE must be filesystem or s3');
+}
+const filesystem = artifactStore === 'filesystem';
+const bucket = `agentdb-artifacts-${uniqueId}`;
+
+type GateLine = { gate?: string; status?: string; evidence?: Record<string, unknown> };
+
+function artifactStoreEnv(): Record<string, string> {
+  if (filesystem) return { AGENTDB_ARTIFACT_STORE: 'filesystem' };
+  return {
+    AGENTDB_ARTIFACT_STORE: 's3',
+    // Further host-specific overrides given by the caller apply after the S3 server.
+    AGENTDB_TEST_STANDALONE_COMPOSE_OVERRIDE_FILE: [
+      s3Override,
+      process.env.AGENTDB_TEST_STANDALONE_COMPOSE_OVERRIDE_FILE,
+    ]
+      .filter(Boolean)
+      .join(delimiter),
+    AGENTDB_OBJECT_STORE_BUCKET: bucket,
+    // Fresh per run; they reach the containers only through the compose environment.
+    AGENTDB_OBJECT_STORE_ACCESS_KEY: `test${randomBytes(8).toString('hex')}`,
+    AGENTDB_OBJECT_STORE_SECRET_KEY: randomBytes(24).toString('hex'),
+  };
+}
 
 function gateEnv(base: Record<string, string>) {
   return {
@@ -31,16 +74,62 @@ function gateEnv(base: Record<string, string>) {
     AGENTDB_PG_HOST: '127.0.0.1',
     AGENTDB_PG_VOLUME: `${project}_pg`,
     AGENTDB_OBJECT_VOLUME: `${project}_object`,
+    AGENTDB_ARTIFACT_VOLUME: `${project}_artifacts`,
     AGENTDB_PG_NETWORK: `${project}_net`,
     AGENTDB_API_HOST_PORT: '18148',
     AGENTDB_API_PROBE_HOST_PORT: '18149',
     AGENTDB_COORDINATOR_PROBE_HOST_PORT: '18150',
     POSTGRES_HOST_PORT: '55467',
+    ...artifactStoreEnv(),
   };
 }
 
-describe('packaged runtime acceptance', () => {
+async function runGates(env: NodeJS.ProcessEnv): Promise<GateLine[]> {
+  const child = spawn(process.execPath, ['scripts/validate-packaged-runtime.mjs'], {
+    cwd: repoRoot,
+    env,
+    shell: false,
+    windowsHide: true,
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => (stdout += chunk));
+  child.stderr.on('data', (chunk) => (stderr += chunk));
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  const lines = stdout
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as GateLine);
+  for (const gate of GATES) {
+    const status = lines.find((line) => line.gate === gate)?.status;
+    if (status !== 'PASS') {
+      throw new Error(`Gate ${gate} did not pass:\n${stdout}\n${stderr}`);
+    }
+  }
+  expect(code, `${stdout}\n${stderr}`).toBe(0);
+  return lines;
+}
+
+function gateArtifact(lines: GateLine[]): UploadedArtifact & { otherTenantId: string } {
+  const evidence = lines.find((line) => line.gate === 'artifact-upload')?.evidence ?? {};
+  for (const key of ['tenantId', 'otherTenantId', 'uploadId', 'artifactId', 'sha256']) {
+    expect(typeof evidence[key], `artifact-upload evidence ${key}`).toBe('string');
+  }
+  expect(typeof evidence['byteLength']).toBe('number');
+  return evidence as unknown as UploadedArtifact & { otherTenantId: string };
+}
+
+async function expectStored(env: NodeJS.ProcessEnv, artifact: UploadedArtifact, bytes?: Buffer) {
+  if (filesystem) await expectStoredFile(env, artifact, bytes);
+  else await expectStoredObject(env, bucket, artifact);
+}
+
+describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => {
   it('verifies the standalone stack and passes packaged runtime gates', async () => {
+    if (!filesystem) await ensureS3TestServerImage();
     ensureEnv(false);
     const baseEnv = readEnvFile(envFile);
     const env = gateEnv(baseEnv);
@@ -56,36 +145,40 @@ describe('packaged runtime acceptance', () => {
           cause: error,
         });
       }
+      const services = (await runCompose(['ps', '--all', '--services'], false, env)).stdout
+        .split(/\r?\n/)
+        .filter(Boolean);
+      if (!filesystem) {
+        expect(services).toContain('s3-test-server');
+        expect(services).not.toContain('minio');
+      }
       const verify = await runCommand(process.execPath, ['scripts/hndb.mjs', 'verify'], {
         cwd: repoRoot,
         env,
       });
       expect(verify.stdout.trim()).toBe('verify ok');
-      const child = spawn(process.execPath, ['scripts/validate-packaged-runtime.mjs'], {
-        cwd: repoRoot,
+
+      const gateUpload = gateArtifact(await runGates(env));
+      await expectStored(env, gateUpload);
+      if (!filesystem) await expectEmptyArtifactRoot(env);
+
+      const separated = await verifyTenantSeparation({
         env,
-        shell: false,
-        windowsHide: true,
+        owner: { token: 'ada', tenantId: gateUpload.tenantId },
+        other: { token: 'bev', tenantId: gateUpload.otherTenantId },
+        filesystem,
       });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (chunk) => (stdout += chunk));
-      child.stderr.on('data', (chunk) => (stderr += chunk));
-      const code = await new Promise<number | null>((resolve, reject) => {
-        child.on('error', reject);
-        child.on('close', resolve);
-      });
-      const lines = stdout
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as { gate?: string; status?: string });
-      for (const gate of GATES) {
-        const status = lines.find((line) => line.gate === gate)?.status;
-        if (status !== 'PASS') {
-          throw new Error(`Gate ${gate} did not pass:\n${stdout}\n${stderr}`);
-        }
-      }
-      expect(code, `${stdout}\n${stderr}`).toBe(0);
+      if (!filesystem) await expectStoredObject(env, bucket, separated.artifact);
+
+      // Restart survival: artifacts written before the restart read back unchanged.
+      await restartServices(env);
+      const base = apiBase(env);
+      await expectArtifactReadable(base, 'ada', gateUpload);
+      const reread = await expectArtifactReadable(base, 'ada', separated.artifact);
+      expect(reread.equals(separated.bytes)).toBe(true);
+      await expectStored(env, gateUpload);
+      await expectStored(env, separated.artifact, separated.bytes);
+      if (!filesystem) await expectEmptyArtifactRoot(env);
     } finally {
       const cleanupErrors: unknown[] = [];
       try {
@@ -107,5 +200,5 @@ describe('packaged runtime acceptance', () => {
         throw new AggregateError(cleanupErrors, 'packaged runtime cleanup failed');
       }
     }
-  }, 900_000);
+  }, 1_500_000);
 });
