@@ -26,8 +26,9 @@
 // Every message is new (random messageId) and expires 290 s after it is sent.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import https from 'node:https';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -47,6 +48,7 @@ import {
   prepareCogitDelivery,
   startCogitGateway,
 } from './cogit.mjs';
+import { startTlsProxy } from './tls-proxy.mjs';
 import { DESTINATION, ISSUER, RECIPIENT, repoRoot, stateDir } from './stack.mjs';
 
 const { values: args } = parseArgs({
@@ -80,6 +82,9 @@ const { values: args } = parseArgs({
     input: { type: 'string', default: '{"text":"load"}' },
     'admin-url': { type: 'string' },
     'pg-cpu': { type: 'string' },
+    // Read the database's CPU over ssh (a JSON array or a space-separated command with the
+    // key and host), for a load generator that runs off the database box.
+    'pg-cpu-ssh': { type: 'string' },
     'fixture-url': { type: 'string' },
     'host-pid': { type: 'string' },
     // Count deliveries from the outbox (message_outbound) instead of a fixture recipient.
@@ -88,12 +93,38 @@ const { values: args } = parseArgs({
     'cogit-core': { type: 'string' },
     'cogit-bin': { type: 'string' },
     'echo-delay-ms': { type: 'string', default: '0' },
+    // Open loop: a fixed arrival rate (messages/s, comma list = ladder) instead of a fixed
+    // number of closed-loop clients. Latency is measured from the scheduled send time, so a
+    // slow system shows up as latency (and as `dropped` once --max-inflight is reached)
+    // instead of silently lowering the offered load.
+    rate: { type: 'string' },
+    'max-inflight': { type: 'string', default: '2000' },
+    // Refuse to run with fewer caller tokens than this (the pilot test uses 50 or more).
+    'min-callers': { type: 'string', default: '0' },
+    // TLS: PEM file with the certificate authority (or the self-signed certificate) that
+    // signs the proxy's certificate. Certificate verification is never switched off.
+    ca: { type: 'string' },
+    // Local stack only: put a TLS-terminating proxy (tls-proxy.mjs) in front of the host and
+    // drive the load through it with its own certificate as --ca.
+    'tls-local': { type: 'boolean', default: false },
+    // Local stack only: start the host (and the TLS proxy with --tls-local), write
+    // <out>/serve.json (mode 0600: base URL, CA file, tokens file, admin URL) and wait for
+    // SIGTERM, so a second run.mjs can drive it in --base mode exactly like the pilot.
+    serve: { type: 'boolean', default: false },
+    // Soak: run the first ladder entry (or rate) for this long, as one measured interval of
+    // --interval-ms after another. Every interval is appended to <out>/soak.jsonl as it ends.
+    'soak-ms': { type: 'string', default: '0' },
+    'interval-ms': { type: 'string', default: '300000' },
   },
 });
 
-const stepMs = Number(args['step-ms']);
-const warmupMs = Number(args['warmup-ms']);
-const ladder = args.ladder.split(',').map(Number);
+let stepMs = Number(args['step-ms']);
+let warmupMs = Number(args['warmup-ms']);
+const openLoop = args.rate !== undefined;
+const ladder = (openLoop ? args.rate : args.ladder).split(',').map(Number);
+const soakMs = Number(args['soak-ms']);
+const intervalMs = Number(args['interval-ms']);
+let httpsAgent;
 const external = args.base !== undefined;
 const outDir =
   args.out || join(stateDir(args.name), 'results', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -244,12 +275,13 @@ const agent = new http.Agent({ keepAlive: true, maxSockets: 4096 });
 function post(base, path, token, body, extraHeaders = {}) {
   const url = new URL(path, base);
   const data = JSON.stringify(body);
+  const secure = url.protocol === 'https:';
   return new Promise((resolve) => {
-    const req = http.request(
+    const req = (secure ? https : http).request(
       url,
       {
         method: 'POST',
-        agent,
+        agent: secure ? httpsAgent : agent,
         headers: {
           authorization: `Bearer ${token}`,
           'content-type': 'application/json',
@@ -306,8 +338,26 @@ async function componentCpu(target) {
   return out;
 }
 
+function sendOne(target, token, messageId, expiresAt, input) {
+  return target.a2a
+    ? post(
+        target.base,
+        `/agents/${encodeURIComponent(target.recipient)}/message:send`,
+        token,
+        a2aSendBody({ messageId, operation: target.operation, input, expiresAt }),
+        { 'a2a-extensions': target.a2a.profile },
+      )
+    : post(target.base, '/v1/messages', token, {
+        recipientId: target.recipient,
+        messageId,
+        operation: target.operation,
+        input,
+        expiresAt,
+      });
+}
+
 /** Closed loop: `concurrency` clients, spread round-robin over the callers. */
-async function load(target, concurrency, durationMs) {
+async function closedLoad(target, concurrency, durationMs) {
   const sent = new Map();
   const admitLatency = [];
   const statuses = {};
@@ -321,21 +371,7 @@ async function load(target, concurrency, durationMs) {
         const started = Date.now();
         const t0 = performance.now();
         const expiresAt = new Date(started + 290_000).toISOString();
-        const status = target.a2a
-          ? await post(
-              target.base,
-              `/agents/${encodeURIComponent(target.recipient)}/message:send`,
-              token,
-              a2aSendBody({ messageId, operation: target.operation, input, expiresAt }),
-              { 'a2a-extensions': target.a2a.profile },
-            )
-          : await post(target.base, '/v1/messages', token, {
-              recipientId: target.recipient,
-              messageId,
-              operation: target.operation,
-              input,
-              expiresAt,
-            });
+        const status = await sendOne(target, token, messageId, expiresAt, input);
         statuses[status] = (statuses[status] ?? 0) + 1;
         if (status >= 200 && status < 300) {
           admitLatency.push(performance.now() - t0);
@@ -345,7 +381,58 @@ async function load(target, concurrency, durationMs) {
       }
     }),
   );
-  return { sent, admitLatency, statuses };
+  return { sent, admitLatency, statuses, dropped: 0 };
+}
+
+/**
+ * Open loop: one message every 1/rate seconds, on schedule, whatever the system does.
+ * Latency and the recorded send time are the scheduled ones. When --max-inflight requests
+ * are already open the arrival is dropped and counted: the system could not keep up.
+ */
+async function openLoad(target, rate, durationMs) {
+  const sent = new Map();
+  const admitLatency = [];
+  const statuses = {};
+  const input = JSON.parse(args.input);
+  const maxInflight = Number(args['max-inflight']);
+  const total = Math.floor((rate * durationMs) / 1000);
+  const wall0 = Date.now();
+  const t0 = performance.now();
+  const open = new Set();
+  let dropped = 0;
+  for (let i = 0; i < total; i++) {
+    const offset = (i * 1000) / rate;
+    const wait = t0 + offset - performance.now();
+    if (wait > 1) await new Promise((r) => setTimeout(r, wait));
+    if (open.size >= maxInflight) {
+      dropped++;
+      continue;
+    }
+    const messageId = randomUUID();
+    const started = wall0 + offset;
+    const scheduled = t0 + offset;
+    const request = sendOne(
+      target,
+      target.tokens[i % target.tokens.length],
+      messageId,
+      new Date(started + 290_000).toISOString(),
+      input,
+    ).then((status) => {
+      statuses[status] = (statuses[status] ?? 0) + 1;
+      if (status >= 200 && status < 300) {
+        admitLatency.push(performance.now() - scheduled);
+        sent.set(messageId, started);
+      }
+      open.delete(request);
+    });
+    open.add(request);
+  }
+  await Promise.all(open);
+  return { sent, admitLatency, statuses, dropped };
+}
+
+function load(target, level, durationMs) {
+  return openLoop ? openLoad(target, level, durationMs) : closedLoad(target, level, durationMs);
 }
 
 async function measureLevel(target, admin, cpu, concurrency) {
@@ -409,6 +496,7 @@ async function measureLevel(target, admin, cpu, concurrency) {
   const round = (n, d = 1) => (n === null ? null : Math.round(n * 10 ** d) / 10 ** d);
   return {
     concurrency,
+    dropped: result.dropped,
     windowSeconds,
     statuses: result.statuses,
     admittedPerSecond: round(result.sent.size / windowSeconds),
@@ -481,6 +569,7 @@ async function finishFromOutbox(
     n === null || n === undefined ? null : Math.round(Number(n) * 10 ** d) / 10 ** d;
   return {
     concurrency,
+    dropped: result.dropped,
     windowSeconds,
     statuses: result.statuses,
     admittedPerSecond: round(result.sent.size / windowSeconds),
@@ -511,7 +600,7 @@ function markdown(results, meta) {
     '',
     `${meta.started} · ${meta.mode} · step ${stepMs / 1000}s · batching ${JSON.stringify(meta.batching)}`,
     '',
-    '| clients | admitted/s | delivered/s | admit p50/p95 ms | e2e p50/p95 ms | PG cores | PG CPU ms/msg | host cores | gateway cores | peer cores | recipient cores | load generator cores | non-2xx |',
+    `| ${openLoop ? 'rate/s' : 'clients'} | admitted/s | delivered/s | admit p50/p95 ms | e2e p50/p95 ms | PG cores | PG CPU ms/msg | host cores | gateway cores | peer cores | recipient cores | load generator cores | non-2xx / dropped |`,
     '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
   ];
   if (results.some((r) => r.endToEndMs.from === 'admission'))
@@ -526,12 +615,19 @@ function markdown(results, meta) {
       .filter(([s]) => !(Number(s) >= 200 && Number(s) < 300))
       .map(([s, n]) => `${s}:${n}`)
       .join(' ');
+    const flagged = [non, r.dropped ? `dropped:${r.dropped}` : ''].filter(Boolean).join(' ');
     lines.push(
-      `| ${r.concurrency} | ${r.admittedPerSecond} | ${r.deliveredPerSecond ?? '-'} | ${r.admitMs.p50}/${r.admitMs.p95} | ${r.endToEndMs.p50}/${r.endToEndMs.p95} | ${r.postgresCores} | ${r.postgresCpuMsPerDelivered ?? '-'} | ${r.hostCores ?? '-'} | ${r.gatewayCores ?? '-'} | ${r.componentCores?.peer ?? '-'} | ${r.componentCores?.recipient ?? '-'} | ${r.componentCores?.loadgen ?? '-'} | ${non || '-'} |`,
+      `| ${r.concurrency} | ${r.admittedPerSecond} | ${r.deliveredPerSecond ?? '-'} | ${r.admitMs.p50}/${r.admitMs.p95} | ${r.endToEndMs.p50}/${r.endToEndMs.p95} | ${r.postgresCores} | ${r.postgresCpuMsPerDelivered ?? '-'} | ${r.hostCores ?? '-'} | ${r.gatewayCores ?? '-'} | ${r.componentCores?.peer ?? '-'} | ${r.componentCores?.recipient ?? '-'} | ${r.componentCores?.loadgen ?? '-'} | ${flagged || '-'} |`,
     );
   }
   for (const r of results) {
-    lines.push('', `## ${r.concurrency} clients`, '', 'Average active backends by wait event:', '');
+    lines.push(
+      '',
+      `## ${r.concurrency} ${openLoop ? 'msg/s' : 'clients'}`,
+      '',
+      'Average active backends by wait event:',
+      '',
+    );
     lines.push(
       Object.entries(r.activeSessions)
         .slice(0, 10)
@@ -581,7 +677,7 @@ async function main() {
       pid: args['host-pid'] ? Number(args['host-pid']) : undefined,
     };
     admin = await connectAdmin({ connectionString: args['admin-url'] });
-    cpu = pgCpuReader(args['pg-cpu']);
+    cpu = pgCpuReader(args['pg-cpu'], args['pg-cpu-ssh']);
     meta.mode = 'existing host ' + args.base;
   } else {
     const stack = JSON.parse(await readFile(join(stateDir(args.name), 'stack.json'), 'utf8'));
@@ -632,16 +728,83 @@ async function main() {
       };
     }
   }
+  let tlsProxy;
+  if (args['tls-local']) {
+    if (external)
+      throw new Error('--tls-local is for the local stack; use --base https://... and --ca');
+    tlsProxy = await startTlsProxy({ dir: stateDir(args.name), upstream: target.base });
+    target.base = tlsProxy.base;
+    args.ca = tlsProxy.ca;
+    meta.mode += `, through a local TLS proxy`;
+  }
+  if (args.serve) {
+    if (external || args['cogit-core']) throw new Error('--serve is for the local fixture stack');
+    await mkdir(outDir, { recursive: true });
+    const tokensFile = join(outDir, 'tokens.json');
+    await writeFile(tokensFile, JSON.stringify(target.tokens.map((token) => ({ token }))), {
+      mode: 0o600,
+    });
+    const { host: h, port, user, password, database } = admin.client.connectionParameters;
+    const adminUrl = `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${h}:${port}/${database}`;
+    await writeFile(
+      join(outDir, 'serve.json'),
+      JSON.stringify({
+        base: target.base,
+        ca: args.ca,
+        tokens: tokensFile,
+        recipient: target.recipient,
+        adminUrl,
+        container: `docker:agentdb-load`,
+      }),
+      { mode: 0o600 },
+    );
+    process.stdout.write(`serving ${target.base}; details in ${join(outDir, 'serve.json')}\n`);
+    await new Promise((resolve) => process.once('SIGTERM', resolve));
+    await tlsProxy?.stop();
+    await host?.stop();
+    await admin.client.end();
+    return;
+  }
+  if (new URL(target.base).protocol === 'https:')
+    httpsAgent = new https.Agent({
+      keepAlive: true,
+      maxSockets: 4096,
+      ...(args.ca ? { ca: await readFile(args.ca) } : {}),
+    });
+  if (target.tokens.length < Number(args['min-callers']))
+    throw new Error(
+      `${target.tokens.length} caller tokens, --min-callers needs ${args['min-callers']}`,
+    );
+  meta.callers = target.tokens.length;
+  meta.loop = openLoop ? 'open (fixed arrival rate)' : 'closed (fixed clients)';
+  await mkdir(outDir, { recursive: true });
   const results = [];
+  const levels =
+    soakMs > 0 ? Array(Math.max(1, Math.ceil(soakMs / intervalMs))).fill(ladder[0]) : ladder;
   try {
-    for (const level of ladder) {
+    for (const [n, level] of levels.entries()) {
+      if (soakMs > 0) stepMs = intervalMs;
+      if (soakMs > 0 && n > 0) warmupMs = 0;
       const r = await measureLevel(target, admin, cpu, level);
       results.push(r);
+      if (soakMs > 0)
+        await appendFile(
+          join(outDir, 'soak.jsonl'),
+          JSON.stringify({
+            at: new Date().toISOString(),
+            interval: n + 1,
+            of: levels.length,
+            ...Object.fromEntries(
+              Object.entries(r).filter(([k]) => !['topStatements', 'waitsByStatement'].includes(k)),
+            ),
+          }) + '\n',
+        );
       process.stdout.write(
-        `clients=${level} admitted/s=${r.admittedPerSecond} delivered/s=${r.deliveredPerSecond} e2e p50/p95=${r.endToEndMs.p50}/${r.endToEndMs.p95}ms PG cores=${r.postgresCores} host cores=${r.hostCores}${r.gatewayCores === undefined || r.gatewayCores === null ? '' : ` gateway cores=${r.gatewayCores}`}${r.undelivered ? ` undelivered=${r.undelivered}` : ''}\n`,
+        `${openLoop ? 'rate' : 'clients'}=${level}${soakMs > 0 ? ` interval ${n + 1}/${levels.length}` : ''} admitted/s=${r.admittedPerSecond} delivered/s=${r.deliveredPerSecond} e2e p50/p95=${r.endToEndMs.p50}/${r.endToEndMs.p95}ms PG cores=${r.postgresCores} host cores=${r.hostCores}${r.dropped ? ` dropped=${r.dropped}` : ''}${r.gatewayCores === undefined || r.gatewayCores === null ? '' : ` gateway cores=${r.gatewayCores}`}${r.undelivered ? ` undelivered=${r.undelivered}` : ''}\n`,
       );
     }
   } finally {
+    await tlsProxy?.stop();
     await gateway?.stop();
     await host?.stop();
     await delivery?.stop();

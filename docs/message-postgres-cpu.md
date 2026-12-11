@@ -261,6 +261,46 @@ partitions (`job_common`, `job_dependency`), not on the partitioned `pgboss.job`
 tried locally: `shared_buffers`, `commit_delay`/`commit_siblings` (they depend on the
 pilot's disk and need its measurement).
 
+## Profile after migration 340 (main `161ad095`)
+
+Local stack, 4 callers, `run.mjs --ladder 4` for 20 s, `track_functions = all`,
+5 746 delivered messages. Calls and time are per delivered message; times include nested
+calls, so they overlap.
+
+| function                                          | calls/msg |          ms/msg | note                                                                      |
+| ------------------------------------------------- | --------: | --------------: | ------------------------------------------------------------------------- |
+| `rfc8785_jsonb`                                   |     **0** |               0 | was 8.7 per message before 340                                            |
+| `core.message_queue_name`                         |      2.95 |            0.13 | one per batch command, replaces the canonicalizer                         |
+| `core.require_message_grants`                     |      1.96 |            0.67 | send and read of one recipient in one call (admit), send only (claim)     |
+| `core.begin_request`                              |      2.96 |            1.49 | one per transaction: admit, claim, settle (0.49 ms each)                  |
+| `core.count_message_backlog` (statement triggers) |      2.95 |            1.49 | insert, claim update and settle update each run it; most updates net to 0 |
+| `core.message_owner_tenant` / `_principal`        | 27.6 each |             1.2 | RLS policy functions, about 9 per row-touching statement                  |
+| `core.resolve_request_principal`                  |      1.00 |            0.33 | one per HTTP request                                                      |
+| `core.admit_message_batch` / claim / settle       | 1 / 1 / 1 | 3.7 / 4.3 / 2.3 | whole command, nested calls included, at about one message per call       |
+
+`rfc8785_jsonb` is gone from the message path, and the intent hash was already computed
+once, in the application (`sha256` of each batch entry), so admission only compares it.
+`perf` is not available in this sandbox; the pilot profile (`perf record -g` on the
+postgres backends) still has to confirm the shares there.
+
+What is left, in the order of size, and not done here because each needs its own
+measurement and a migration of its own in slots 341-349:
+
+1. `begin_request` at 0.49 ms per transaction: its cost is the context row insert and the
+   cleanup, three times per message.
+2. The statement triggers of `count_message_backlog`: a claim update changes `attempted`
+   only and leaves the pending count unchanged, but still runs the trigger and its CTE.
+3. The RLS functions `message_owner_*` (27.6 calls per message).
+
+## PostgreSQL settings
+
+`scripts/message-load/pg-tuning/` holds the candidates as data (`candidates.json`) and a
+tool that applies, measures and reverts one at a time. Measured on the local stack
+(earlier section of this document, and `group-commit`: 302.1/s on the unchanged settings,
+262.2/s with `commit_delay=200, commit_siblings=5`, 261.0/s unchanged again; no effect
+beyond drift). The pilot decides `shared_buffers`, `wal_compression` and `commit_delay`,
+which depend on its disk and RAM.
+
 ## Left open
 
 - pg-boss `job_common_i5` bloat: `fetch` reads about 100 index pages of completed jobs.
