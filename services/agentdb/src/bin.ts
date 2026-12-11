@@ -12,10 +12,28 @@ import { runProcessShell } from '@agentdb/platform-runtime';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import { buildCoordinatorRuntime } from './wiring/coordinator-runtime.js';
 
+type AgentDbCommand = Exclude<DeploymentConfigScope, 'all'>;
+
+const COMMANDS: Readonly<Record<AgentDbCommand, true>> = Object.freeze(
+  Object.assign(Object.create(null) as Record<AgentDbCommand, true>, {
+    api: true,
+    coordinator: true,
+    migrate: true,
+    verify: true,
+  }),
+);
+
+function parseCommand(args: readonly string[]): AgentDbCommand | undefined {
+  const [candidate] = args;
+  if (args.length !== 1 || candidate === undefined || !Object.hasOwn(COMMANDS, candidate)) {
+    return undefined;
+  }
+  return candidate as AgentDbCommand;
+}
+
 async function main(): Promise<void> {
-  type AgentDbCommand = Exclude<DeploymentConfigScope, 'all'>;
-  const command = process.argv[2] as AgentDbCommand | undefined;
-  if (!command || !['api', 'coordinator', 'migrate', 'verify'].includes(command)) {
+  const command = parseCommand(process.argv.slice(2));
+  if (!command) {
     process.stderr.write('usage: agentdb <api|coordinator|migrate|verify>\n');
     process.exitCode = 1;
     return;
