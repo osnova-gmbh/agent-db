@@ -1072,3 +1072,9 @@ $$;
 ALTER FUNCTION core.tenant_purge_finish(uuid, jsonb) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.tenant_purge_finish(uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.tenant_purge_finish(uuid, jsonb) TO agentdb_coordinator;
+
+-- The purge routes (POST and GET /v1/admin/tenants/{tenantId}/purge) join the OpenAPI
+-- document; publish its new digest. The SDK surface version is unchanged.
+UPDATE core.component_versions
+  SET version='8eb633f5c172ad3160af11169bab8d1d1b20ce3dc93bb0693095453c6d33ff7c',
+      recorded_at=clock_timestamp() WHERE component='openapi';

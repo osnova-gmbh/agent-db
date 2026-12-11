@@ -72,6 +72,17 @@ describe('client release coordination', () => {
       join(repoRoot, `migrations/core/${budgetRelease}.sql`),
       'utf8',
     );
-    expect(budgetMigration).toContain(`version='${manifest.components.openapi}'`);
+    // Migration 240 published the digest after its error codes; migration 310 publishes
+    // the current one after the tenant purge routes joined the document.
+    expect(budgetMigration).toContain(
+      "version='68d1159f94f7f0c8cf38362177b37072a7cf856ba95bfbfcbd01b8fad1f74daa'",
+    );
+    const purgeRelease = '000310__tenant_purge';
+    expect(order.indexOf(purgeRelease)).toBeGreaterThan(order.indexOf(budgetRelease));
+    const purgeMigration = readFileSync(
+      join(repoRoot, `migrations/core/${purgeRelease}.sql`),
+      'utf8',
+    );
+    expect(purgeMigration).toContain(`version='${manifest.components.openapi}'`);
   });
 });
