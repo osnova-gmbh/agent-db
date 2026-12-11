@@ -218,6 +218,7 @@ export type SpecializationExtensionField = { name: string; type: 'string'; maxLe
 export type StoreExecutionArtifactRequest = { generation: number; mediaType: 'application/json' | 'text/plain'; content: string };
 export type TaskResource = { taskId: string; caseId: string; title: string; required?: boolean; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number };
 export type TenantModuleQueryRequest = { moduleVersion?: string; artifactSha256?: string; exportVersion?: string; contractId?: string; input: Record<string, unknown> };
+export type TenantPurgeResource = { tenantId: string; lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived' | 'deleting' | 'deleted'; version?: number; purge: { phase: 'queue' | 'rows' | 'objects' | 'finishing' | 'done'; requestedAt: string; completedAt?: string; rowCounts?: Record<string, number>; jobCount?: number; objectCount?: number; receipt?: Record<string, unknown> } };
 export type TenantResource = { tenantId: string; workspaceId?: string; slug?: string; displayName?: string; lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived'; version: number };
 export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open' | 'waiting' };
 export type TransitionTaskRequest = { expectedVersion: number; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled' };
@@ -512,6 +513,14 @@ export class AgentDbClient {
 
   async suspendTenant(input: ActivateTenantRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<TenantResource> {
     return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/suspend`, input, 'platformAdmin', options);
+  }
+
+  async purgeTenant(input: ActivateTenantRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<TenantPurgeResource> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/purge`, input, 'platformAdmin', options);
+  }
+
+  async getTenantPurge(path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<TenantPurgeResource> {
+    return this.request('GET', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/purge`, undefined, 'platformAdmin', options);
   }
 
   async resolvePrincipal(input: ResolvePrincipalRequest, options?: AgentDbRequestOptions): Promise<PrincipalResource> {

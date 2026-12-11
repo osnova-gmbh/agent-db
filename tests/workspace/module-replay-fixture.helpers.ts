@@ -34,7 +34,7 @@ async function saveBundle(manifest: ModuleManifest, migrations: string[]): Promi
 
 export async function createReplayBundles(suffix: string): Promise<[ReplayBundle, ReplayBundle]> {
   const first = resourceManifest(suffix);
-  first.platform = { minSchema: 180, maxSchema: 300 };
+  first.platform = { minSchema: 180, maxSchema: 310 };
   const sql = resourceSql(first);
   const second = structuredClone(first);
   second.version = '2.0.0';

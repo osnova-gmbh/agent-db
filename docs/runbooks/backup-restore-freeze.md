@@ -35,6 +35,14 @@ node -e "import('./scripts/backup-restore.mjs').then(async m => { const manifest
 
 Store the dump beside the object-store manifest. Record `docs/release-manifest.json` six-surface values beside the backup evidence.
 
+### Retention is the tenant deletion deadline
+
+A tenant purge (`docs/runbooks/tenant-purge.md`) does not change existing
+backups. A purged tenant stays in every backup taken before the purge until that
+backup expires, so the backup retention period is the deletion deadline. Delete
+expired backups on schedule. When a backup that predates a purge is restored,
+purge that tenant again before the restored stack serves traffic.
+
 ## Restore
 
 1. Start a new empty PostgreSQL volume and provision roles (`restoreIntoEmpty` / `startRestoredStack` in tests).

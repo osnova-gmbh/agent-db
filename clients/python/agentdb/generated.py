@@ -1877,6 +1877,14 @@ class TenantModuleQueryRequest:
 
 
 @dataclass(frozen=True)
+class TenantPurgeResource:
+    tenantId: str
+    lifecycle: Literal['provisioning', 'active', 'suspended', 'archived', 'deleting', 'deleted']
+    purge: dict[str, Any]
+    version: int | None = None
+
+
+@dataclass(frozen=True)
 class TenantResource:
     tenantId: str
     lifecycle: Literal['provisioning', 'active', 'suspended', 'archived']
@@ -2312,6 +2320,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'TaskResource': TaskResource,
     'TenantModuleQueryRequest': TenantModuleQueryRequest,
+    'TenantPurgeResource': TenantPurgeResource,
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
     'TransitionTaskRequest': TransitionTaskRequest,
@@ -2561,6 +2570,12 @@ class AgentDbClient:
 
     def suspendTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantResource:
         return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/suspend", tenantId=tenantId), body, 'platformAdmin', options), 'TenantResource')
+
+    def purgeTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantPurgeResource:
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/purge", tenantId=tenantId), body, 'platformAdmin', options), 'TenantPurgeResource')
+
+    def getTenantPurge(self, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantPurgeResource:
+        return _decode(self._request('GET', self._path("/v1/admin/tenants/{tenantId}/purge", tenantId=tenantId), None, 'platformAdmin', options), 'TenantPurgeResource')
 
     def resolvePrincipal(self, body: ResolvePrincipalRequest, options: AgentDbRequestOptions | None = None) -> PrincipalResource:
         return _decode(self._request('POST', "/v1/admin/principals/resolve", body, 'platformAdmin', options), 'PrincipalResource')

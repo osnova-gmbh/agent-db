@@ -146,6 +146,7 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000292__resolve_request_principal',
       '000293__message_spend_queue_reader',
       '000300__request_context_single_tenant',
+      '000310__tenant_purge',
     ]);
     expect(
       (
