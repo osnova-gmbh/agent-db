@@ -21,7 +21,6 @@ import {
 } from './artifact-store-contract.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const isWindows = process.platform === 'win32';
 
 async function tempRoot(label: string): Promise<string> {
   return mkdtemp(join(tmpdir(), `agentdb-fs-artifacts-${label}-`));
@@ -79,7 +78,7 @@ describeArtifactStoreContract('filesystem', async (options) => {
 });
 
 describe('filesystem artifact store crash safety', () => {
-  it.skipIf(isWindows)(
+  it(
     'leaves only a temporary file when the writer is killed mid-write',
     async () => {
       const entry = join(repoRoot, 'packages/artifact-store/dist/index.js');
@@ -221,16 +220,16 @@ describe('filesystem artifact store concurrency', () => {
 describe('filesystem artifact store disk full', () => {
   const smallRoot = process.env['AGENTDB_TEST_SMALL_FS_ROOT'];
 
-  if (!smallRoot && process.env['CI']) {
-    it('requires AGENTDB_TEST_SMALL_FS_ROOT on CI', () => {
+  if (!smallRoot) {
+    it('requires AGENTDB_TEST_SMALL_FS_ROOT', () => {
       throw new Error(
-        'AGENTDB_TEST_SMALL_FS_ROOT must point to a small dedicated filesystem (for example a 2 MiB tmpfs) on CI',
+        'AGENTDB_TEST_SMALL_FS_ROOT must point to a small dedicated filesystem (for example a 2 MiB tmpfs)',
       );
     });
     return;
   }
 
-  it.skipIf(!smallRoot)(
+  it(
     'reports storage_full and leaves neither the artifact nor a temporary file',
     async () => {
       const root = await mkdtemp(join(smallRoot!, 'artifacts-'));
