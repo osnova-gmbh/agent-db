@@ -12,7 +12,25 @@ configuration is back.
 - **Where results go:** `$RES`, a folder under `.message-load/` (git-ignored). Keep that
   folder and send it back. It never holds a password or a token.
 
-Order: 0 → 1 → 2a → 2b → 3 → 4 → 5 → 6. Run the steps one at a time, in that order.
+Order: 0 → 1 → 2a → 2b → 3 → 4 → 5 → 6 → 7. Run the steps one at a time, in that order.
+
+## At a glance
+
+| Step | Runs                                                                               | Expected output                                                                                                  | Restore                                                                      | Result files in `$RES`                                                                                                           |
+| ---- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Record settings, gateway config and box                                            | `agentdb`; migration head `340` or later; three services `active`                                                | none (reference copy taken)                                                  | `00-pg-settings-production.txt`, `00-gateway-config.txt`, `00-box.txt`, `00-migration-head.txt`                                  |
+| 1    | Baseline `run-348.sh`, `run-batch2.sh`, top statements, size, `perf`               | msg/s ≥ 281 (before 340: 281–284); `admit_message_batch` well below 16 ms/call; no `rfc8785_jsonb`               | `check_restored 01`: "postgres settings restored", "gateway config restored" | `01-baseline-run348.txt`, `01-baseline-batch2.txt`, `01-pg-stat-statements.txt`, `01-db-size-hit-ratio.txt`, `01-perf-admit.txt` |
+| 2a   | `tune.mjs sweep`: jit, wal_compression, group commit, pg-boss autovacuum           | an `applied` and a `reverted` line per candidate, a `== baseline-N` run between them                             | automatic revert; `check_restored 02a`; `tuning-state.json` is `{}`          | `02a-tune-sweep.txt`                                                                                                             |
+| 2b   | `shared_buffers` = RAM/4 (restarts PostgreSQL)                                     | `applied shared-buffers`, `reverted shared-buffers`, two `active`; or a refusal if it is set on the command line | automatic revert and restart; `check_restored 02b`                           | `02b-shared-buffers.txt`                                                                                                         |
+| 3    | Gateway `requestLog` all/problems ×2                                               | four runs, each with `top` lines for the gateway and journald                                                    | config copied back and gateway restarted; `check_restored 03`                | `03-requestlog-<n>-<mode>.txt`                                                                                                   |
+| 4    | Off-box TLS handshake; 4a :443 at 10 and 25/s; 4b tunnel at 150–400/s, 50+ callers | `TLSv1.3`; 4a no non-2xx; 4b a highest clean rate (local: 200/s gateway route)                                   | nothing changed on the box; `check_restored 04a` / `04b`                     | `04-tls-handshake.txt`, `04a-offbox-tls/whole-flow.{md,json}`, `04b-offbox-capacity/whole-flow.{md,json}`, `04b-box-cpu.txt`     |
+| 5    | 4 h soak at 80% of the 4b rate                                                     | 48 lines in `soak.jsonl`, flat delivered/s and p95, no `dropped`                                                 | `check_restored 05`                                                          | `05-soak/soak.jsonl`, `05-soak/whole-flow.md`, `05-soak.log`, `05-soak-box.txt`                                                  |
+| 6    | Final restore and clean-up                                                         | both "restored" lines, no diff; `tuning-state.json` `{}`                                                         | this is the restore                                                          | `06-pg-settings-after.txt`                                                                                                       |
+| 7    | Batching decision data from the production gateway log (read-only)                 | JSON with per-caller in-flight and batch-size figures                                                            | none (reads only)                                                            | `07-caller-inflight-production.json`, `07-caller-inflight-4b.json`                                                               |
+
+If a step breaks off: for step 2 use the recovery block at the end of step 2. For step 3,
+copy `/root/gateway.json.production` back (the last command of step 3). Then run
+`check_restored <step>`.
 
 ## Set once per terminal
 
@@ -344,3 +362,35 @@ unset PGADMIN_URL PGU
 **Written:** `06-pg-settings-after.txt`. `check_restored 06` must print both "restored"
 lines and no diff. If test callers were added for step 4, remove them now, the same way
 they were added.
+
+## 7. Batching decision data (read-only)
+
+The measurement that decides gateway→AgentDB batching
+(`docs/proposals/gateway-agentdb-batching.md`) is how many sends one caller has in flight,
+and what batch a per-caller window would form. `caller-inflight.mjs` computes it from the
+gateway's JSON request log, which logs every request at INFO while `requestLog` is `all`
+(the default). The script reads only timing and caller ids. Its output contains no ids,
+tokens or payloads.
+
+```sh
+$SSH "journalctl -u cogit-messaging -o cat --since '-7 days'" \
+  | node scripts/message-load/caller-inflight.mjs --windows 2,5,10 | tee "$RES/07-caller-inflight-production.json"
+```
+
+For comparison, the same analysis for the 4b load run: put 4b's start and end times
+(the first and last lines of `04b-offbox-capacity/whole-flow.md`) in place of the two
+times below.
+
+```sh
+$SSH "journalctl -u cogit-messaging -o cat --since '<4b start, e.g. 2026-12-12 10:00>' --until '<4b end>'" \
+  | node scripts/message-load/caller-inflight.mjs --windows 2,5,10 | tee "$RES/07-caller-inflight-4b.json"
+```
+
+**Expected output:** JSON with `sends`, `callers`, `inflightPerCallerAtSend` (mean, p50,
+p95, max), `shareOfSendsWithAtLeast4InFlight`, and `batchSizeByWindowMs` per window. The
+4b run is open-loop over 50 callers, so its batch p50 should be 1.
+
+**Decides:** if the production `inflightPerCallerAtSend.p95` is below 4 and
+`shareOfSendsInBatchesOf4OrMore` at 5 ms is small, batching stays off (see the proposal's
+revisit criteria). If `sends` is 0, the window had no message traffic, or `requestLog` was
+`problems`.

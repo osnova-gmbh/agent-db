@@ -3,6 +3,33 @@
 Status: **decided: not now** (Next-4 of the pilot throughput work, thread T119,
 2026-12-11). Batching stays possible. The design below is the one to build if the
 revisit criteria are met. No code, contract or migration changes with this note.
+**Build work is dropped until the pilot measurements below are in.**
+
+## In short
+
+- **AgentDB:** a new `POST /v1/messages:batch` (contract, OpenAPI, SDKs, Python client).
+  The host authenticates once per request and feeds the entries into its existing
+  admission window. `core.admit_message_batch` doesn't change, and no migration is needed.
+- **Core:** an optional per-caller micro-batcher in front of `HTTPBackend.Accept`
+  (`batchWindowMs`, off by default) that falls back to single requests on a 404. Each
+  entry's result goes back to its waiting A2A request.
+- **Gain:** at most about 1.4 ms of CPU per message, times `1 - 1/B`. B is the number of a
+  caller's sends that land in one window. Today B is 1.
+
+## Measurements that decide it
+
+All of these come from the pilot (`docs/runbooks/message-load-pilot.md`). None can be
+taken locally, because they depend on real callers and on the pilot's journald and
+processes.
+
+| Measurement                                                                    | Runbook step, file                                                           | Build batching only if                                                    |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Sends in flight per caller on production traffic                               | 7, `07-caller-inflight-production.json` (`inflightPerCallerAtSend.p95`)      | p95 ≥ 4                                                                   |
+| Share of sends that a 5 ms per-caller window would put in batches of 4 or more | 7, same file (`batchSizeByWindowMs.5.shareOfSendsInBatchesOf4OrMore`)        | a material share, about 25% or more                                       |
+| HTTP, authentication and JSON share of box CPU per message                     | 1 (`01-perf-admit.txt`, host and gateway symbols) and 4b (`04b-box-cpu.txt`) | ≥ 25% of box CPU per message, after the Postgres items in slots 341–349   |
+| Gateway log cost at INFO                                                       | 3 (`03-requestlog-*.txt`)                                                    | (context: if `problems` saves a lot, that is the cheaper per-request cut) |
+
+If the first two rows fail, the gain is 0 whatever the third row shows.
 
 ## Decision
 
