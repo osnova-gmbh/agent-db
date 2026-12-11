@@ -1,13 +1,18 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, resolve } from 'node:path';
 import {
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { ensureS3Bucket } from '../packages/artifact-store/dist/index.js';
+import {
+  assertFilesystemArtifactRoot,
+  createFilesystemArtifactStore,
+  ensureS3Bucket,
+} from '../packages/artifact-store/dist/index.js';
 import {
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
@@ -337,6 +342,168 @@ export async function restoreObjectStore(sourceConfig, targetConfig, manifest) {
   }
 }
 
+export const ARTIFACT_BACKUP_FORMAT = 'agentdb-artifact-backup/1';
+const ARTIFACT_BACKUP_MANIFEST = 'manifest.json';
+const ARTIFACT_BACKUP_OBJECTS = 'objects';
+const PRIVATE_DIRECTORY_MODE = 0o700;
+const PRIVATE_FILE_MODE = 0o600;
+
+function requireAbsoluteDirectory(value, name) {
+  if (typeof value !== 'string' || !value.trim() || !isAbsolute(value)) {
+    throw new Error(`${name} must be an absolute path`);
+  }
+  return resolve(value);
+}
+
+/** Writes a file through a synced temporary name and an atomic rename. */
+async function writePrivateFileAtomic(path, text) {
+  const temp = `${path}.tmp-${randomBytes(8).toString('hex')}`;
+  const handle = await open(temp, 'wx', PRIVATE_FILE_MODE);
+  try {
+    await handle.writeFile(text);
+    await handle.sync();
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    await unlink(temp).catch(() => undefined);
+    throw error;
+  }
+  await handle.close();
+  try {
+    await rename(temp, path);
+  } catch (error) {
+    await unlink(temp).catch(() => undefined);
+    throw error;
+  }
+}
+
+function sameDigest(a, b) {
+  return a.sha256 === b.sha256 && a.size === b.size;
+}
+
+/**
+ * Copies every artifact of a store into backupDir/objects (one file per handle,
+ * written atomically by the filesystem store with files 0600 and directories 0700)
+ * and records handle, size and SHA-256 in backupDir/manifest.json. Each copy is
+ * verified against the digest computed while it was read. Writers must be stopped.
+ */
+export async function backupArtifactStore(store, backupDir, options = {}) {
+  const dir = requireAbsoluteDirectory(backupDir, 'artifact backup directory');
+  const objectsDir = join(dir, ARTIFACT_BACKUP_OBJECTS);
+  const existing = await readFile(join(dir, ARTIFACT_BACKUP_MANIFEST)).catch(() => undefined);
+  if (existing !== undefined) {
+    throw new Error('artifact backup directory already holds a backup; use an empty directory');
+  }
+  await mkdir(objectsDir, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
+  const backup = createFilesystemArtifactStore(objectsDir, options.storeOptions ?? {});
+  const objects = [];
+  for await (const entry of store.list(options.prefix ?? '')) {
+    const digest = await backup.writeStream(entry.handle, await store.get(entry.handle));
+    if (digest.size !== entry.size) {
+      throw new Error(`artifact changed during backup: ${entry.handle}`);
+    }
+    await backup.verify(entry.handle, digest);
+    objects.push({ handle: entry.handle, size: digest.size, sha256: digest.sha256 });
+  }
+  const manifest = {
+    format: ARTIFACT_BACKUP_FORMAT,
+    createdAt: new Date().toISOString(),
+    objects,
+  };
+  await writePrivateFileAtomic(
+    join(dir, ARTIFACT_BACKUP_MANIFEST),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+  return manifest;
+}
+
+/** Backs up the artifact directory of the filesystem backend. */
+export async function backupArtifactDirectory(options) {
+  const root = requireAbsoluteDirectory(options.root, 'artifact root');
+  await assertFilesystemArtifactRoot(root);
+  const store = createFilesystemArtifactStore(root, options.storeOptions ?? {});
+  return backupArtifactStore(store, options.backupDir, options);
+}
+
+export async function readArtifactBackupManifest(backupDir) {
+  const dir = requireAbsoluteDirectory(backupDir, 'artifact backup directory');
+  const manifest = JSON.parse(await readFile(join(dir, ARTIFACT_BACKUP_MANIFEST), 'utf8'));
+  if (manifest?.format !== ARTIFACT_BACKUP_FORMAT || !Array.isArray(manifest.objects)) {
+    throw new Error('artifact backup manifest has an unsupported format');
+  }
+  for (const item of manifest.objects) {
+    if (
+      typeof item?.handle !== 'string' ||
+      !Number.isSafeInteger(item.size) ||
+      item.size < 0 ||
+      !/^[0-9a-f]{64}$/.test(String(item.sha256))
+    ) {
+      throw new Error('artifact backup manifest has an invalid entry');
+    }
+  }
+  return manifest;
+}
+
+/**
+ * Restores a backup made by backupArtifactStore into a target store. Every body is
+ * checked against the manifest while it streams, written atomically through the
+ * store and verified again at the target. Target objects that already match are
+ * kept; a differing target object stops the restore unless overwrite is set.
+ */
+export async function restoreArtifactStore(backupDir, target, options = {}) {
+  const dir = requireAbsoluteDirectory(backupDir, 'artifact backup directory');
+  const manifest = options.manifest ?? (await readArtifactBackupManifest(dir));
+  const backup = createFilesystemArtifactStore(
+    join(dir, ARTIFACT_BACKUP_OBJECTS),
+    options.storeOptions ?? {},
+  );
+  let restored = 0;
+  let unchanged = 0;
+  let bytes = 0;
+  for (const item of manifest.objects) {
+    const digest = { sha256: item.sha256, size: item.size };
+    let present = true;
+    try {
+      await target.head(item.handle);
+    } catch (error) {
+      if (error?.code !== 'not_found') throw error;
+      present = false;
+    }
+    if (present) {
+      try {
+        await target.verify(item.handle, digest);
+        unchanged += 1;
+        continue;
+      } catch (error) {
+        if (error?.code !== 'hash_mismatch' && error?.code !== 'size_mismatch') throw error;
+        if (!options.overwrite) {
+          throw new Error(`restore target holds different content for ${item.handle}`);
+        }
+      }
+    }
+    const written = await target.writeStream(
+      item.handle,
+      await backup.get(item.handle, digest),
+      digest,
+    );
+    if (!sameDigest(written, digest)) {
+      throw new Error(`artifact backup mismatch for ${item.handle}`);
+    }
+    await target.verify(item.handle, digest);
+    restored += 1;
+    bytes += item.size;
+  }
+  return { objects: manifest.objects.length, restored, unchanged, bytes };
+}
+
+/** Restores an artifact backup into the root directory of the filesystem backend. */
+export async function restoreArtifactDirectory(options) {
+  const root = requireAbsoluteDirectory(options.targetRoot, 'artifact target root');
+  await mkdir(root, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
+  await assertFilesystemArtifactRoot(root);
+  const target = createFilesystemArtifactStore(root, options.storeOptions ?? {});
+  return restoreArtifactStore(options.backupDir, target, options);
+}
+
 export async function publishArtifactBytesToObjectStore(config, artifacts) {
   const client = createS3Client(config);
   await ensureS3Bucket(config);
@@ -436,6 +603,8 @@ export async function restoreIntoEmpty(options) {
     objectStoreManifest,
     sourceObjectStore,
     targetObjectStore,
+    artifactBackupDir,
+    targetArtifactRoot,
   } = options;
   const paths = composePaths(repoRoot);
   if (typeof prepareTarget === 'function') {
@@ -446,5 +615,12 @@ export async function restoreIntoEmpty(options) {
   if (objectStoreManifest && sourceObjectStore && targetObjectStore) {
     await restoreObjectStore(sourceObjectStore, targetObjectStore, objectStoreManifest);
   }
-  return { targetEnv, dumpPath, objectStoreManifest };
+  let artifactRestore;
+  if (artifactBackupDir && targetArtifactRoot) {
+    artifactRestore = await restoreArtifactDirectory({
+      backupDir: artifactBackupDir,
+      targetRoot: targetArtifactRoot,
+    });
+  }
+  return { targetEnv, dumpPath, objectStoreManifest, artifactRestore };
 }

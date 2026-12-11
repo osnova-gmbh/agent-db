@@ -1,0 +1,31 @@
+name: Prepare cached S3 test server
+description: Reuse the verified versitygw S3 test server image for the current immutable build recipe.
+runs:
+  using: composite
+  steps:
+    - name: Restore S3 test server image
+      id: image-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-s3-test-server-image.tar
+        key: s3-test-server-image-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/fixtures/s3-server/Dockerfile', 'tests/fixtures/s3-server/entrypoint.sh', 'scripts/s3-test-server-image.mjs') }}
+    - name: Load cached S3 test server image
+      if: steps.image-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        if ! docker load --input "$RUNNER_TEMP/agentdb-s3-test-server-image.tar"; then
+          echo "Cached S3 test server archive is unreadable; the pinned image will be rebuilt."
+        fi
+    - name: Validate or build the pinned S3 test server image
+      shell: bash
+      run: node scripts/s3-test-server-image.mjs
+    - name: Export the verified S3 test server image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: docker save --output "$RUNNER_TEMP/agentdb-s3-test-server-image.tar" agentdb-s3-test-server:830eaa9e09dc
+    - name: Save S3 test server image
+      if: steps.image-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/agentdb-s3-test-server-image.tar
+        key: ${{ steps.image-cache.outputs.cache-primary-key }}

@@ -23,6 +23,8 @@ x-agentdb-core-env: &agentdb-core-env
   AGENTDB_API_PROBE_PORT: ${AGENTDB_API_PROBE_PORT:-8081}
   AGENTDB_COORDINATOR_PRODUCT_PORT: ${AGENTDB_COORDINATOR_PRODUCT_PORT:-8082}
   AGENTDB_COORDINATOR_PROBE_PORT: ${AGENTDB_COORDINATOR_PROBE_PORT:-8083}
+  AGENTDB_ARTIFACT_STORE: ${AGENTDB_ARTIFACT_STORE:-s3}
+  AGENTDB_ARTIFACT_ROOT: /var/lib/agentdb/artifacts
   AGENTDB_OBJECT_STORE_ENDPOINT: http://minio:9000
   AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-agentdb-artifacts}
   AGENTDB_OBJECT_STORE_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
@@ -120,6 +122,8 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['migrate']
+    volumes:
+      - artifact_data:/var/lib/agentdb/artifacts
     environment:
       <<: *agentdb-migrator-env
     depends_on:
@@ -140,6 +144,8 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['api']
+    volumes:
+      - artifact_data:/var/lib/agentdb/artifacts
     environment:
       <<: *agentdb-api-env
       AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
@@ -174,6 +180,8 @@ services:
       context: ../..
       dockerfile: infra/service/Dockerfile
     command: ['coordinator']
+    volumes:
+      - artifact_data:/var/lib/agentdb/artifacts
     environment:
       <<: *agentdb-coordinator-env
       AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
@@ -210,6 +218,10 @@ volumes:
       <<: *agentdb-labels
   object_data:
     name: ${AGENTDB_OBJECT_VOLUME:-hndb_object_data}
+    labels:
+      <<: *agentdb-labels
+  artifact_data:
+    name: ${AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_data}
     labels:
       <<: *agentdb-labels
 

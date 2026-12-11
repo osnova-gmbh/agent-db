@@ -30,9 +30,14 @@ function applyCommonRuntimeEnv(merged: NodeJS.ProcessEnv, config: AgentDbDeploym
   merged['AGENTDB_OIDC_ALGORITHMS'] = config.oidc.algorithms.join(',');
   merged['AGENTDB_OIDC_JWKS_URI'] = config.oidc.jwksUri;
   merged['AGENTDB_OIDC_CLOCK_SKEW_SECONDS'] = String(config.oidc.clockSkewSeconds);
-  merged['AGENTDB_OBJECT_STORE_ENDPOINT'] = config.objectStore.endpoint;
-  merged['AGENTDB_OBJECT_STORE_BUCKET'] = config.objectStore.bucket;
-  merged['AGENTDB_OBJECT_STORE_REGION'] = config.objectStore.region;
+  merged['AGENTDB_ARTIFACT_STORE'] = config.artifactStore.backend;
+  if (config.artifactStore.backend === 'filesystem') {
+    merged['AGENTDB_ARTIFACT_ROOT'] = config.artifactStore.root;
+  } else {
+    merged['AGENTDB_OBJECT_STORE_ENDPOINT'] = config.objectStore.endpoint;
+    merged['AGENTDB_OBJECT_STORE_BUCKET'] = config.objectStore.bucket;
+    merged['AGENTDB_OBJECT_STORE_REGION'] = config.objectStore.region;
+  }
   merged['AGENTDB_TELEMETRY_EXPORTER'] = config.telemetry.exporter;
   if (config.telemetry.endpoint) {
     merged['AGENTDB_TELEMETRY_ENDPOINT'] = config.telemetry.endpoint;
@@ -70,26 +75,37 @@ export function runtimeEnvFromConfig(
     'AGENTDB_PROVIDER_CALLBACK_SECRET',
     'AGENTDB_OBJECT_STORE_ACCESS_KEY',
     'AGENTDB_OBJECT_STORE_SECRET_KEY',
+    'AGENTDB_ARTIFACT_STORE',
+    'AGENTDB_ARTIFACT_ROOT',
+    'AGENTDB_OBJECT_STORE_ENDPOINT',
+    'AGENTDB_OBJECT_STORE_BUCKET',
+    'AGENTDB_OBJECT_STORE_REGION',
   ]) {
     delete merged[key];
   }
   applyCommonRuntimeEnv(merged, config);
+  // Object-store credentials reach the runtime only when the s3 backend is selected.
+  const objectStoreSecrets: Array<[string, { envVar: string; configured: boolean }]> =
+    config.artifactStore.backend === 's3'
+      ? [
+          ['AGENTDB_OBJECT_STORE_ACCESS_KEY', config.objectStore.accessKey],
+          ['AGENTDB_OBJECT_STORE_SECRET_KEY', config.objectStore.secretKey],
+        ]
+      : [];
   if (service === 'api') {
     applySecrets(merged, env, [
       ['AGENTDB_PASSWORD_agentdb_api', config.api.corePassword],
       ['AGENTDB_PASSWORD_agentdb_queue_api', config.api.queuePassword],
       ['AGENTDB_WORKER_CREDENTIAL', config.workerAuth.credential],
       ['AGENTDB_PROVIDER_CALLBACK_SECRET', config.providerCallback.signingSecret],
-      ['AGENTDB_OBJECT_STORE_ACCESS_KEY', config.objectStore.accessKey],
-      ['AGENTDB_OBJECT_STORE_SECRET_KEY', config.objectStore.secretKey],
+      ...objectStoreSecrets,
     ]);
     return merged;
   }
   applySecrets(merged, env, [
     ['AGENTDB_PASSWORD_agentdb_coordinator', config.coordinator.corePassword],
     ['AGENTDB_PASSWORD_agentdb_queue_coordinator', config.coordinator.queuePassword],
-    ['AGENTDB_OBJECT_STORE_ACCESS_KEY', config.objectStore.accessKey],
-    ['AGENTDB_OBJECT_STORE_SECRET_KEY', config.objectStore.secretKey],
+    ...objectStoreSecrets,
   ]);
   return merged;
 }

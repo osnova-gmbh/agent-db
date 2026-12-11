@@ -5,10 +5,6 @@ import type {
   MessageTracer,
 } from '@agentdb/application';
 import {
-  createProductionArtifactStoreAdapters,
-  createObjectStoreReadinessProbe,
-} from '@agentdb/artifact-store';
-import {
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
   createApiActionReview,
@@ -26,6 +22,10 @@ import {
   createTestRequestAuthenticator,
   type PlatformAdminBinding,
 } from '@agentdb/deployment/auth';
+import {
+  artifactStoreReadinessCheck,
+  buildArtifactStoreRuntime,
+} from './artifact-store-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
@@ -42,17 +42,6 @@ function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
 export interface ApiRuntimeHandle {
   start(): Promise<void>;
   stop(): Promise<void>;
-}
-
-function objectStoreConfig(config: AgentDbDeploymentConfig, env: NodeJS.ProcessEnv) {
-  return {
-    endpoint: config.objectStore.endpoint,
-    bucket: config.objectStore.bucket,
-    region: config.objectStore.region,
-    accessKeyId: env[config.objectStore.accessKey.envVar] ?? '',
-    secretAccessKey: env[config.objectStore.secretKey.envVar] ?? '',
-    forcePathStyle: true,
-  };
 }
 
 function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
@@ -130,9 +119,8 @@ export function buildApiRuntime(
     providerCallbackVerification: productionAuth.providerCallbackVerification,
     providerCallbackPrincipalId,
   };
-  const storeConfig = objectStoreConfig(config, env);
-  const artifacts = createProductionArtifactStoreAdapters(storeConfig);
-  const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
+  const artifactStore = buildArtifactStoreRuntime(config, env);
+  const artifacts = artifactStore.adapters;
   let apiServer: ReturnType<typeof createApi> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
   return {
@@ -141,9 +129,13 @@ export function buildApiRuntime(
       await pools.connect();
       await queue.start();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
-      const storeReady = await objectStoreProbe.check();
-      if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
-      probes = createProbeServer({ service: 'api', pools, port: config.api.probePort });
+      await artifactStore.assertReady();
+      probes = createProbeServer({
+        service: 'api',
+        pools,
+        readinessChecks: [artifactStoreReadinessCheck(artifactStore.probe)],
+        port: config.api.probePort,
+      });
       await probes.listen();
       apiServer = createApi({
         ...(options.messagingFactory
@@ -173,8 +165,8 @@ export function buildApiRuntime(
           if (!ready.worker.configured || !ready.providerCallback.configured) {
             throw new Error('auth readiness failed');
           }
-          const probe = await objectStoreProbe.check();
-          if (!probe.ready) throw new Error(probe.detail ?? 'object store unavailable');
+          const probe = await artifactStore.probe.check();
+          if (!probe.ready) throw new Error(probe.detail ?? 'artifact store unavailable');
           return { dispatchFrozen: await readDispatchFrozenFromDb(pools.core as Pool) };
         },
       });

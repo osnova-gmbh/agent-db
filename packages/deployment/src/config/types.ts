@@ -73,6 +73,16 @@ export interface ObjectStoreConfig {
   readonly secretKey: SecretReference;
 }
 
+export type ArtifactStoreBackendKind = 'filesystem' | 's3';
+
+/**
+ * Where artifact bodies live. The filesystem backend keeps them below an absolute
+ * root directory; the s3 backend uses the S3-compatible settings in `objectStore`.
+ */
+export type ArtifactStoreConfig =
+  | { readonly backend: 'filesystem'; readonly root: string }
+  | { readonly backend: 's3' };
+
 export interface TelemetryConfig {
   readonly exporter: TelemetryExporterKind;
   readonly endpoint?: string;
@@ -89,6 +99,8 @@ export interface AgentDbDeploymentConfig {
   readonly oidc: OidcPolicyConfig;
   readonly workerAuth: WorkerAuthConfig;
   readonly providerCallback: ProviderCallbackAuthConfig;
+  readonly artifactStore: ArtifactStoreConfig;
+  /** S3-compatible settings; required and used only when `artifactStore.backend` is s3. */
   readonly objectStore: ObjectStoreConfig;
   readonly telemetry: TelemetryConfig;
   readonly recoveryMode: RecoveryMode;
