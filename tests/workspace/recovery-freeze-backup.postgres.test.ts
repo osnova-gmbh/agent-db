@@ -302,8 +302,8 @@ describe('recovery freeze and backup restore', () => {
     expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
 
     await preflightDocker();
-    const sourceMinio = await startS3TestServer();
-    const restoreMinio = await startS3TestServer();
+    const sourceS3 = await startS3TestServer();
+    const restoreS3 = await startS3TestServer();
     try {
       const uploadRows = await stack.ownerQuery(
         `SELECT handle, encode(a.sha256, 'hex') AS sha256, a.byte_length::bigint AS byte_length
@@ -322,8 +322,8 @@ describe('recovery freeze and backup restore', () => {
         });
       }
       expect(artifacts.length).toBeGreaterThan(0);
-      await publishArtifactBytesToObjectStore(sourceMinio.config, artifacts);
-      const objectStoreManifest = await backupObjectStore(sourceMinio.config);
+      await publishArtifactBytesToObjectStore(sourceS3.config, artifacts);
+      const objectStoreManifest = await backupObjectStore(sourceS3.config);
       expect(objectStoreManifest.objects.length).toBeGreaterThan(0);
 
       const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
@@ -346,9 +346,9 @@ describe('recovery freeze and backup restore', () => {
         port: 55473,
         adminPort: 18113,
         dumpPath,
-        objectStore: restoreMinio.config,
+        objectStore: restoreS3.config,
         objectStoreManifest,
-        sourceObjectStore: sourceMinio.config,
+        sourceObjectStore: sourceS3.config,
         tenantId: stack.ids.tenantA,
         referenceSecurityCatalog: sourceSecurityCatalog,
       });
@@ -362,7 +362,7 @@ describe('recovery freeze and backup restore', () => {
         const { createS3ArtifactStore } = await import(
           '../../packages/artifact-store/src/index.ts'
         );
-        const restoredStore = createS3ArtifactStore(restoreMinio.config);
+        const restoredStore = createS3ArtifactStore(restoreS3.config);
         expect(
           await verifyArtifactCommitments(
             (text, values) => restored.ownerQuery(text, values),
@@ -404,8 +404,8 @@ describe('recovery freeze and backup restore', () => {
         await restored.stop();
       }
     } finally {
-      await sourceMinio.cleanup();
-      await restoreMinio.cleanup();
+      await sourceS3.cleanup();
+      await restoreS3.cleanup();
     }
   }, 300_000);
 });
