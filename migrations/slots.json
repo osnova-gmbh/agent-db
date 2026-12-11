@@ -61,6 +61,13 @@
       "reservedAt": "2026-12-10"
     },
     {
+      "first": 300,
+      "last": 309,
+      "work": "tenant-request-switch",
+      "owner": "tenant-separation",
+      "reservedAt": "2026-12-11"
+    },
+    {
       "first": 310,
       "last": 319,
       "work": "tenant-purge",

@@ -106,6 +106,18 @@ export async function dispatchHttp(
     const name = activate[2] === 'suspend' ? 'admin.tenants.suspend' : 'admin.tenants.activate';
     return command(name, { tenantId: activate[1], expectedVersion: input.expectedVersion }, 200);
   }
+  const purge = new RegExp(`^/v1/admin/tenants/(${UUID})/purge$`).exec(path);
+  if (method === 'POST' && purge) {
+    const input = parseActivateTenantRequest(body);
+    return command(
+      'admin.tenants.purge',
+      { tenantId: purge[1], expectedVersion: input.expectedVersion },
+      202,
+    );
+  }
+  if (method === 'GET' && purge) {
+    return query('admin.tenants.purge_status', { tenantId: purge[1] });
+  }
   if (method === 'POST' && path === '/v1/admin/principals/resolve') {
     return command('admin.principals.resolve', parseResolvePrincipalRequest(body), 200);
   }

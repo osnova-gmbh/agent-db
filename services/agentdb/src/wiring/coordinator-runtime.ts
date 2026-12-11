@@ -1,13 +1,13 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { configureActionProviders } from './action-providers.js';
-import {
-  createProductionArtifactStoreAdapters,
-  createObjectStoreReadinessProbe,
-} from '@agentdb/artifact-store';
 import {
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
   createCoordinatorTimerQueue,
+  createReceiptSigner,
+  type ReceiptSigner,
 } from '@agentdb/database';
 import {
   createCoordinator,
@@ -17,6 +17,10 @@ import {
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import {
+  artifactStoreReadinessCheck,
+  buildArtifactStoreRuntime,
+} from './artifact-store-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode } from './recovery-startup.js';
 import { requireQueueCutoverReadiness } from './queue-cutover-readiness.js';
@@ -25,6 +29,25 @@ import {
   startServiceTelemetry,
   stopServiceTelemetry,
 } from './telemetry-runtime.js';
+
+/**
+ * Optional ML-DSA-65 signer for tenant deletion receipts, from
+ * AGENTDB_TENANT_PURGE_RECEIPT_KID and AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE (PKCS#8 PEM).
+ * Both or neither: without them the purge runner stops before `finishing` (fail closed).
+ */
+export async function loadTenantPurgeSigner(
+  env: NodeJS.ProcessEnv,
+): Promise<ReceiptSigner | undefined> {
+  const kid = env['AGENTDB_TENANT_PURGE_RECEIPT_KID'] || undefined;
+  const keyFile = env['AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE'] || undefined;
+  if (!kid && !keyFile) return undefined;
+  if (!kid || !keyFile) {
+    throw new Error(
+      'AGENTDB_TENANT_PURGE_RECEIPT_KID and AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE must be set together',
+    );
+  }
+  return createReceiptSigner({ kid, privateKey: await readFile(resolve(keyFile), 'utf8') });
+}
 
 export interface CoordinatorRuntimeHandle {
   start(): Promise<void>;
@@ -35,16 +58,9 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
   const env = runtimeEnvFromConfig(config, process.env, 'coordinator');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
   const pools = createRuntimePools({ service: 'coordinator', env });
-  const storeConfig = {
-    endpoint: config.objectStore.endpoint,
-    bucket: config.objectStore.bucket,
-    region: config.objectStore.region,
-    accessKeyId: env[config.objectStore.accessKey.envVar] ?? '',
-    secretAccessKey: env[config.objectStore.secretKey.envVar] ?? '',
-    forcePathStyle: true,
-  };
-  const artifacts = createProductionArtifactStoreAdapters(storeConfig);
-  const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
+  const artifactStore = buildArtifactStoreRuntime(config, env);
+  const artifacts = artifactStore.adapters;
+  const retention = artifacts.createCoordinatorRetention();
   const queue = createPgBossAdapters({
     host: config.core.host,
     port: config.core.port,
@@ -65,14 +81,29 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await pools.connect();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       await requireQueueCutoverReadiness(pools.core as Pool, config.mode);
-      const storeReady = await objectStoreProbe.check();
-      if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
+      await artifactStore.assertReady();
+      // Removes interrupted uploads and deletions left by a previous process.
+      await retention.reconcile();
       probes = createProbeServer({
         service: 'coordinator',
         pools,
+        readinessChecks: [artifactStoreReadinessCheck(artifactStore.probe)],
         port: config.coordinator.probePort,
       });
       await probes.listen();
+      const tenantPurgeSigner = await loadTenantPurgeSigner(env);
+      if (!tenantPurgeSigner) {
+        telemetryRuntime.telemetry.record('tenant_purge.receipt_signer_missing', {
+          phase: 'startup',
+        });
+        telemetryRuntime.logging.log({
+          level: 'warn',
+          message: 'tenant purge receipt signer not configured; purges stop before finishing',
+          service: 'agentdb-coordinator',
+          operation: 'tenant_purge.receipt_signer_missing',
+          outcome: 'failure',
+        });
+      }
       const commands = createCoordinatorCommandPort(pools.core as Pool, {
         instanceId: `coordinator-${process.pid}`,
         queue: transactionalQueue,
@@ -89,9 +120,10 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
         timerQueue: createCoordinatorTimerQueue(pools.core as Pool, transactionalQueue),
         queue: queue.createCoordinatorQueue(),
         maintenance: queue.createCoordinatorMaintenanceQueue(),
-        artifacts: artifacts.createCoordinatorRetention(),
+        artifacts: retention,
         telemetry: telemetryRuntime.telemetry,
         providers,
+        ...(tenantPurgeSigner ? { tenantPurgeSigner } : {}),
       });
       await coordinator.start();
       telemetryRuntime.logging.log({

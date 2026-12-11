@@ -76,7 +76,7 @@ describe('verification and CI wiring contract', () => {
     expect(ci).toContain('AUDIT_RESULT: ${{ needs.dependency-audit.result }}');
     expect(ci).toContain('test "$AUDIT_RESULT" = success');
     expect(ci.match(/needs: architecture/g)).toHaveLength(4);
-    expect(ci.match(/if: always\(\)/g)).toHaveLength(5);
+    expect(ci.match(/if: always\(\)/g)).toHaveLength(6);
   });
 
   it('keeps dependency audit fail-closed and isolated from host credentials', async () => {
@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(243);
+    expect(sources).toHaveLength(250);
     expect(sources).toContain('database-unique-conflicts.unit.test.ts');
     expect(sources).toContain('jwt-mldsa.unit.test.ts');
     for (const migrationContract of [

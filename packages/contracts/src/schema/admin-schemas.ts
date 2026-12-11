@@ -1,7 +1,9 @@
 import {
   AGENTDB_ID,
+  ISO_TIMESTAMP,
   MEMBERSHIP_ROLE,
   NON_EMPTY_STRING,
+  NON_NEGATIVE_INT,
   PRINCIPAL_KIND,
   SLUG_SCHEMA,
   VERSION_INT,
@@ -49,6 +51,30 @@ export const ADMIN_SCHEMAS: ContractSchemaRegistry = {
       version: VERSION_INT,
     },
     ['tenantId', 'lifecycle', 'version'],
+  ),
+  /** Tenant purge request (202) and status read; `receipt` is the signed ML-DSA-65 receipt once done. */
+  TenantPurgeResource: responseObject(
+    {
+      tenantId: AGENTDB_ID,
+      lifecycle: {
+        type: 'string',
+        enum: ['provisioning', 'active', 'suspended', 'archived', 'deleting', 'deleted'],
+      },
+      version: VERSION_INT,
+      purge: responseObject(
+        {
+          phase: { type: 'string', enum: ['queue', 'rows', 'objects', 'finishing', 'done'] },
+          requestedAt: ISO_TIMESTAMP,
+          completedAt: ISO_TIMESTAMP,
+          rowCounts: { type: 'object', additionalProperties: NON_NEGATIVE_INT, maxProperties: 256 },
+          jobCount: NON_NEGATIVE_INT,
+          objectCount: NON_NEGATIVE_INT,
+          receipt: { type: 'object', additionalProperties: true, maxProperties: 64 },
+        },
+        ['phase', 'requestedAt'],
+      ),
+    },
+    ['tenantId', 'lifecycle', 'purge'],
   ),
   PrincipalResource: responseObject(
     {

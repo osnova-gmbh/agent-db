@@ -15,7 +15,9 @@ export interface PgBossConnection {
 export interface PgBossAdapterFactories {
   createTransactionalApiQueue(): ApiTransactionalQueuePort;
   createCoordinatorQueue(): CoordinatorQueuePort;
-  createCoordinatorMaintenanceQueue(): CoordinatorMaintenanceQueuePort;
+  /** The pg-boss maintenance port always provides the tenant purge tick and job deletion. */
+  createCoordinatorMaintenanceQueue(): CoordinatorMaintenanceQueuePort &
+    Required<Pick<CoordinatorMaintenanceQueuePort, 'startTenantPurge' | 'deleteJobs'>>;
   stop(): Promise<void>;
 }
 
