@@ -13,9 +13,7 @@ const deployment = vi.hoisted(() => {
 });
 const runProcessShell = vi.hoisted(() => vi.fn(async () => undefined));
 const buildApiRuntime = vi.hoisted(() => vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })));
-const buildCoordinatorRuntime = vi.hoisted(() =>
-  vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-);
+const buildCoordinatorRuntime = vi.hoisted(() => vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })));
 
 vi.mock('@agentdb/deployment', () => deployment);
 vi.mock('@agentdb/platform-runtime', () => ({ runProcessShell }));
