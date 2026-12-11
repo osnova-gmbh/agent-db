@@ -4,6 +4,8 @@ import { platformHeaders } from './publication-stack.helpers.ts';
 import {
   startGovernanceStack,
   migrateGovernanceFixture,
+  installWorkerBindingFixtureStub,
+  dropWorkerBindingFixtureStub,
   type GovernanceStack,
 } from './governance-postgres.helpers.ts';
 import {
@@ -115,6 +117,7 @@ describe('database-owned settings and deterministic policy governance', () => {
       project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
       port: await freeResourcePort(),
     });
+    await installWorkerBindingFixtureStub(stack);
     await installInvoicePackage(stack);
     const r = await settingsWrite(settingsValues(stack), 0);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -1386,6 +1389,7 @@ describe('database-owned settings and deterministic policy governance', () => {
     const saved = await stack.ownerQuery(
       'SELECT to_jsonb(v) AS version FROM core.agent_settings_versions v ORDER BY tenant_id,settings_version_id',
     );
+    await dropWorkerBindingFixtureStub(stack);
     await migrateGovernanceFixture(stack);
     expect(
       Number(

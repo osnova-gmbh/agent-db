@@ -10,6 +10,8 @@ import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/s
 import {
   startGovernanceStack,
   migrateGovernanceFixture,
+  installWorkerBindingFixtureStub,
+  dropWorkerBindingFixtureStub,
   type GovernanceStack,
 } from './governance-postgres.helpers.ts';
 import {
@@ -59,6 +61,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
       project: `invoice-governance-owned-${randomUUID().replaceAll('-', '')}`,
       port: await freeResourcePort(),
     });
+    await installWorkerBindingFixtureStub(stack);
     config = {
       ...stack.apiConnection,
       user: 'agentdb_migrator',
@@ -1006,6 +1009,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
     const pins = await stack.ownerQuery(
       'SELECT tenant_id,installation_id,module_key,version,artifact_sha256 FROM core.agent_installation_modules ORDER BY tenant_id,installation_id,module_key',
     );
+    await dropWorkerBindingFixtureStub(stack);
     await migrateGovernanceFixture(stack);
     expect(
       Number(

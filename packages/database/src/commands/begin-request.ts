@@ -1,5 +1,5 @@
 import type { RequestIdentity } from '@agentdb/application';
-import { CommandError, queryOne, throwIfPostgres, type SqlClient } from '../sql.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 
 export async function beginRequest(client: SqlClient, identity: RequestIdentity): Promise<void> {
   await queryOne(
@@ -27,22 +27,18 @@ export async function bindWorkerAttempt(
 ): Promise<void> {
   if (identity.scope !== 'worker' || !identity.attemptId) return;
   if (!identity.attemptToken) throw new CommandError('authentication_required', 'attempt token');
-  // An API of this release can meet a schema from before migration 320, whose migrations
-  // have not run yet. That schema has no function to call and no tenant binding to
-  // enforce; the request then runs as it did before. Any other failure is refused.
-  await client.query('SAVEPOINT bind_worker_attempt');
-  try {
-    await client.query('SELECT core.bind_worker_attempt($1::uuid,$2)', [
-      identity.attemptId,
-      identity.attemptToken,
-    ]);
-  } catch (error) {
-    await client.query('ROLLBACK TO SAVEPOINT bind_worker_attempt');
-    if ((error as { code?: unknown }).code === UNDEFINED_FUNCTION) return;
-    throwIfPostgres(error);
-  } finally {
-    await client.query('RELEASE SAVEPOINT bind_worker_attempt').catch(() => undefined);
+  // Fail closed: a schema without core.bind_worker_attempt (before migration 320) has no
+  // tenant binding, so a worker request that carries an attempt is refused, never run
+  // unbound. The check names the function; any error from the call itself is refused too.
+  const present = await queryOne<{ present: boolean }>(
+    client,
+    `SELECT to_regprocedure('core.bind_worker_attempt(uuid,text)') IS NOT NULL AS present`,
+  );
+  if (present?.present !== true) {
+    throw new CommandError('internal_error', 'worker tenant binding unavailable');
   }
+  await queryOne(client, 'SELECT core.bind_worker_attempt($1::uuid,$2)', [
+    identity.attemptId,
+    identity.attemptToken,
+  ]);
 }
-
-const UNDEFINED_FUNCTION = '42883';
