@@ -379,10 +379,10 @@ describe('attempt-authorized binary artifacts', () => {
         )
       ).status,
     ).toBe(400);
-    const originalWrite = stack.store.write;
+    const originalWrite = stack.store.writeStream.bind(stack.store);
     let rotationError: unknown;
-    stack.store.write = async (handle: string, bodyBytes: Uint8Array) => {
-      await originalWrite(handle, bodyBytes);
+    stack.store.writeStream = async (handle, body, expected) => {
+      await originalWrite(handle, body, expected);
       try {
         await stack.expireFixtureAttempt(active.resource.attemptId);
         const rotated = await claimAndParse(
@@ -405,7 +405,7 @@ describe('attempt-authorized binary artifacts', () => {
       if (rotationError) throw rotationError;
       expect([401, 409], JSON.stringify(staleWrite.body)).toContain(staleWrite.status);
     } finally {
-      stack.store.write = originalWrite;
+      stack.store.writeStream = originalWrite;
     }
     const stale = stack.workerAttempt(active.resource.token, 'stale-finalize');
     expect([401, 409]).toContain((await stack.post(upload + '/finalize', finish, stale)).status);
