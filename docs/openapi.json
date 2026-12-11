@@ -2668,6 +2668,244 @@
         }
       ]
     },
+    "/v1/admin/tenants/{tenantId}/purge": {
+      "post": {
+        "operationId": "purgeTenant",
+        "tags": [
+          "platformAdmin"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "TenantPurgeResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPurgeResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateTenantRequest"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "tenantId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getTenantPurge",
+        "tags": [
+          "platformAdmin"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TenantPurgeResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPurgeResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ]
+      }
+    },
     "/v1/admin/principals/resolve": {
       "post": {
         "operationId": "resolvePrincipal",
@@ -33801,6 +34039,92 @@
         },
         "required": [
           "input"
+        ]
+      },
+      "TenantPurgeResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "provisioning",
+              "active",
+              "suspended",
+              "archived",
+              "deleting",
+              "deleted"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "purge": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "queue",
+                  "rows",
+                  "objects",
+                  "finishing",
+                  "done"
+                ]
+              },
+              "requestedAt": {
+                "type": "string",
+                "format": "date-time",
+                "minLength": 20,
+                "maxLength": 40
+              },
+              "completedAt": {
+                "type": "string",
+                "format": "date-time",
+                "minLength": 20,
+                "maxLength": 40
+              },
+              "rowCounts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxProperties": 256
+              },
+              "jobCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "objectCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "receipt": {
+                "type": "object",
+                "additionalProperties": true,
+                "maxProperties": 64
+              }
+            },
+            "required": [
+              "phase",
+              "requestedAt"
+            ]
+          }
+        },
+        "required": [
+          "tenantId",
+          "lifecycle",
+          "purge"
         ]
       },
       "TenantResource": {

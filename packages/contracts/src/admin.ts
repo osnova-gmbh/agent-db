@@ -14,6 +14,25 @@ export interface TenantResource {
   version: number;
 }
 
+export type TenantPurgePhase = 'queue' | 'rows' | 'objects' | 'finishing' | 'done';
+
+/** Body of POST (202) and GET /v1/admin/tenants/{tenantId}/purge. */
+export interface TenantPurgeResource {
+  tenantId: AgentDbId;
+  lifecycle: string;
+  version?: number;
+  purge: {
+    phase: TenantPurgePhase;
+    requestedAt: string;
+    completedAt?: string;
+    rowCounts?: Record<string, number>;
+    jobCount?: number;
+    objectCount?: number;
+    /** Signed ML-DSA-65 deletion receipt, present once the purge is done. */
+    receipt?: Record<string, unknown>;
+  };
+}
+
 export interface ActivateTenantRequest {
   expectedVersion: number;
 }

@@ -28,6 +28,11 @@ import {
   type SchedulerFamily,
 } from './scheduler/index.js';
 import { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
+import {
+  purgeDeletingTenants,
+  type TenantPurgeReceiptSigner,
+  type TenantPurgeRunOptions,
+} from './tenant-purge.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -42,6 +47,11 @@ export interface CoordinatorFactoryOptions {
   telemetry: TelemetryPort;
   providers?: ProviderRegistry;
   instanceId?: string;
+  /**
+   * ML-DSA-65 signer for tenant deletion receipts. Without it the purge runner still
+   * clears queue jobs, rows and objects but leaves tenants in phase `finishing`.
+   */
+  tenantPurgeSigner?: TenantPurgeReceiptSigner;
 }
 export interface Coordinator {
   readonly kind: 'agentdb-coordinator';
@@ -51,6 +61,8 @@ export interface Coordinator {
   reconcilePending(): Promise<number>;
   reconcileQueue(): Promise<number>;
   cleanupOrphans(): Promise<number>;
+  /** Drive tenants in lifecycle `deleting` through the purge phases; returns how many finished. */
+  purgeDeletingTenants(options?: TenantPurgeRunOptions): Promise<number>;
   rebuildProjection(request: ProjectionRebuildRequest): Promise<Record<string, unknown>>;
   runSchedulerFamily(family: SchedulerFamily): Promise<number>;
   start(): Promise<void>;
@@ -62,6 +74,7 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
   const instanceId =
     options.instanceId ?? `${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
   let scheduler: BoundedScheduler | undefined;
+  const deleteJobs = options.maintenance?.deleteJobs?.bind(options.maintenance);
   const coordinator: Coordinator = {
     kind: 'agentdb-coordinator',
     running: false,
@@ -98,6 +111,18 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       }
       return claimed.length;
     },
+    purgeDeletingTenants: (runOptions) =>
+      purgeDeletingTenants(
+        {
+          commands: options.commands,
+          artifacts: options.artifacts,
+          telemetry: options.telemetry,
+          jobs: deleteJobs ? { deleteJobs } : undefined,
+          signer: options.tenantPurgeSigner,
+          instanceId,
+        },
+        runOptions,
+      ),
     async start() {
       if (options.maintenance && !options.actionQueue) {
         throw new Error('pg-boss action queue is required for production coordinator');
@@ -132,6 +157,9 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
             fence: 'queue',
           });
         });
+        await options.maintenance?.startTenantPurge?.(async () => {
+          await coordinator.purgeDeletingTenants();
+        });
       } catch (error) {
         await options.maintenance?.stop().catch(() => undefined);
         await scheduler.stop();
@@ -157,6 +185,16 @@ export { publishPendingOutbox } from './publish.js';
 export { createFakeProviderAdapter, type ActionProviderAdapter } from './provider.js';
 export { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
 export { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
+export {
+  purgeDeletingTenants,
+  TENANT_PURGE_TELEMETRY,
+  type TenantPurgeDependencies,
+  type TenantPurgeJobDeleter,
+  type TenantPurgePhase,
+  type TenantPurgeReceiptSigner,
+  type TenantPurgeRunOptions,
+  type TenantPurgeStep,
+} from './tenant-purge.js';
 export {
   createBoundedScheduler,
   DEFAULT_SCHEDULER_FAMILIES,

@@ -1,6 +1,7 @@
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
@@ -10,6 +11,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { ArtifactStoreError, wrapObjectStoreError } from './errors.js';
 import { assertObjectStoreConfig } from './config.js';
+import { tenantKeyPrefix } from './tenant-prefix.js';
 import { artifactHandleSegments, artifactPrefixSegments, assertArtifactHandle } from './paths.js';
 import {
   assertExpectation,
@@ -90,10 +92,47 @@ async function* mappedBody(body: AsyncIterable<Uint8Array>): AsyncGenerator<Uint
   }
 }
 
-export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): ArtifactStoreBackend {
+/** S3 DeleteObjects accepts at most 1000 keys per request. */
+const MAX_DELETE_BATCH = 1000;
+
+export interface S3ArtifactStoreOptions {
+  /** ListObjectsV2 MaxKeys for tenant-prefix deletion (1..1000); tests use small pages. */
+  readonly listPageSize?: number;
+}
+
+export function createS3ArtifactStore(
+  config: ObjectStoreConnectionConfig,
+  options: S3ArtifactStoreOptions = {},
+): ArtifactStoreBackend {
   assertObjectStoreConfig(config);
   const client = createS3Client(config);
   const maxBytes = config.maxArtifactBytes ?? DEFAULT_MAX_ARTIFACT_BYTES;
+  const listPageSize = Math.min(
+    MAX_DELETE_BATCH,
+    Math.max(1, Math.trunc(options.listPageSize ?? MAX_DELETE_BATCH)),
+  );
+
+  async function deleteKeyBatch(keys: readonly string[]): Promise<void> {
+    let response;
+    try {
+      response = await client.send(
+        new DeleteObjectsCommand({
+          Bucket: config.bucket,
+          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+        }),
+      );
+    } catch (error) {
+      throw wrapObjectStoreError(error, 'tenant artifact delete failed');
+    }
+    const failures = response.Errors ?? [];
+    if (failures.length > 0) {
+      const code = failures[0]?.Code ?? 'unknown';
+      throw new ArtifactStoreError(
+        'unavailable',
+        `tenant artifact delete failed for ${failures.length} object(s) (${code})`,
+      );
+    }
+  }
 
   async function headRequired(handle: string) {
     try {
@@ -277,6 +316,36 @@ export function createS3ArtifactStore(config: ObjectStoreConnectionConfig): Arti
       } catch (error) {
         throw wrapObjectStoreError(error, 'object store reconcile failed');
       }
+    },
+    async deleteTenantPrefix(tenantId) {
+      const prefix = tenantKeyPrefix(tenantId);
+      let deleted = 0;
+      let continuationToken: string | undefined;
+      do {
+        let page;
+        try {
+          page = await client.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: prefix,
+              MaxKeys: listPageSize,
+              ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+            }),
+          );
+        } catch (error) {
+          throw wrapObjectStoreError(error, 'tenant artifact listing failed');
+        }
+        const keys = (page.Contents ?? [])
+          .map((object) => object.Key)
+          .filter((key): key is string => typeof key === 'string' && key.startsWith(prefix));
+        for (let start = 0; start < keys.length; start += MAX_DELETE_BATCH) {
+          const batch = keys.slice(start, start + MAX_DELETE_BATCH);
+          await deleteKeyBatch(batch);
+          deleted += batch.length;
+        }
+        continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (continuationToken);
+      return { deleted };
     },
     async close() {
       client.destroy();

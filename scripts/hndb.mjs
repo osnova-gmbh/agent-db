@@ -59,15 +59,9 @@ function ensureEnv(stable, database, { path = envFile, overrides = {} } = {}) {
     }
   }
   if (!existsSync(path)) {
-    const access = secret(16);
-    const objectSecret = secret(24);
     const replacements = {
       ...(database ? { POSTGRES_DB: database } : {}),
       POSTGRES_PASSWORD: secret(16),
-      AGENTDB_OBJECT_STORE_ACCESS_KEY: access,
-      AGENTDB_OBJECT_STORE_SECRET_KEY: objectSecret,
-      MINIO_ROOT_USER: access,
-      MINIO_ROOT_PASSWORD: objectSecret,
       AGENTDB_WORKER_CREDENTIAL: secret(16),
       AGENTDB_PROVIDER_CALLBACK_SECRET: secret(16),
       AGENTDB_PASSWORD_agentdb_migrator: secret(16),

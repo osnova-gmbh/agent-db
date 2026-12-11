@@ -1,6 +1,8 @@
 name: ${COMPOSE_PROJECT_NAME:-hndb}
 
-# Digest-pinned PostgreSQL 17 and MinIO. Service image built from infra/service/Dockerfile.
+# Digest-pinned PostgreSQL 17. Service image built from infra/service/Dockerfile.
+# Artifact bodies use the filesystem backend on the artifact_data volume; no S3 server ships here.
+# S3-compatible storage stays available via AGENTDB_ARTIFACT_STORE=s3 and AGENTDB_OBJECT_STORE_*.
 
 x-agentdb-labels: &agentdb-labels
   agentdb.repository: agent-db
@@ -23,10 +25,10 @@ x-agentdb-core-env: &agentdb-core-env
   AGENTDB_API_PROBE_PORT: ${AGENTDB_API_PROBE_PORT:-8081}
   AGENTDB_COORDINATOR_PRODUCT_PORT: ${AGENTDB_COORDINATOR_PRODUCT_PORT:-8082}
   AGENTDB_COORDINATOR_PROBE_PORT: ${AGENTDB_COORDINATOR_PROBE_PORT:-8083}
-  AGENTDB_ARTIFACT_STORE: ${AGENTDB_ARTIFACT_STORE:-s3}
+  AGENTDB_ARTIFACT_STORE: ${AGENTDB_ARTIFACT_STORE:-filesystem}
   AGENTDB_ARTIFACT_ROOT: /var/lib/agentdb/artifacts
-  AGENTDB_OBJECT_STORE_ENDPOINT: http://minio:9000
-  AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-agentdb-artifacts}
+  AGENTDB_OBJECT_STORE_ENDPOINT: ${AGENTDB_OBJECT_STORE_ENDPOINT:-}
+  AGENTDB_OBJECT_STORE_BUCKET: ${AGENTDB_OBJECT_STORE_BUCKET:-}
   AGENTDB_OBJECT_STORE_REGION: ${AGENTDB_OBJECT_STORE_REGION:-us-east-1}
   AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
   AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-}
@@ -45,8 +47,8 @@ x-agentdb-migrator-env: &agentdb-migrator-env
   AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api}
   AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
   AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
-  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
-  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 x-agentdb-api-env: &agentdb-api-env
   <<: *agentdb-core-env
@@ -59,15 +61,15 @@ x-agentdb-api-env: &agentdb-api-env
   AGENTDB_WORKER_PRINCIPAL_ID: ${AGENTDB_WORKER_PRINCIPAL_ID:-44444444-4444-4444-4444-444444444444}
   AGENTDB_LEGACY_WORKER_POOL_ID: ${AGENTDB_LEGACY_WORKER_POOL_ID:-}
   AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID: ${AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID:-11111111-1111-1111-1111-111111111111}
-  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
-  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 x-agentdb-coordinator-env: &agentdb-coordinator-env
   <<: *agentdb-core-env
   AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator}
   AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator}
-  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY}
-  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY}
+  AGENTDB_OBJECT_STORE_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:-}
+  AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 services:
   postgres:
@@ -98,24 +100,6 @@ services:
       start_period: 10s
     restart: 'no'
 
-  minio:
-    image: ${AGENTDB_OBJECT_IMAGE:-agentdb-minio:7aac2a2c5b7c}
-    build:
-      context: ../minio
-      dockerfile: Dockerfile
-    user: '0:0'
-    command: ['server', '/data']
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    volumes:
-      - object_data:/data
-    networks:
-      - agentdb
-    labels:
-      <<: *agentdb-labels
-    restart: 'no'
-
   migrator:
     image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
     build:
@@ -129,8 +113,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_started
     networks:
       - agentdb
     labels:
@@ -214,10 +196,6 @@ services:
 volumes:
   pg_data:
     name: ${AGENTDB_PG_VOLUME:-hndb_pg_data}
-    labels:
-      <<: *agentdb-labels
-  object_data:
-    name: ${AGENTDB_OBJECT_VOLUME:-hndb_object_data}
     labels:
       <<: *agentdb-labels
   artifact_data:

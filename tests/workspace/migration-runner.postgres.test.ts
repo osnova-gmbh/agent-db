@@ -342,6 +342,7 @@ describe('core migration runner', () => {
         '000292__resolve_request_principal',
         '000293__message_spend_queue_reader',
         '000300__request_context_single_tenant',
+        '000310__tenant_purge',
         '000320__worker_attempt_tenant_context',
         '000321__tenant_fair_dispatch',
       ]);
@@ -370,7 +371,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=68d1159f94f7f0c8cf38362177b37072a7cf856ba95bfbfcbd01b8fad1f74daa',
+        'openapi=e99c6fbf397ca05c321dc6eb14c733916c734a42472db1903a5c4e3eda9328a0',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000217__operator_bootstrap',

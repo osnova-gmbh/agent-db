@@ -36,5 +36,6 @@ export function createCoordinatorRetention(
     capability: 'coordinator-artifact-retention',
     deleteClaimed: (input) => store.deleteClaimed(input),
     reconcile: () => store.reconcile(),
+    deleteTenantPrefix: (tenantId) => store.deleteTenantPrefix(tenantId),
   };
 }

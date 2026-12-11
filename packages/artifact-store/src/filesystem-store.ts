@@ -14,6 +14,7 @@ import {
 import { isAbsolute, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ArtifactStoreError, mapFilesystemError } from './errors.js';
+import { deleteLocalTenantPrefix } from './tenant-prefix.js';
 import {
   PROBE_FILE_PREFIX,
   TEMP_FILE_PREFIX,
@@ -604,6 +605,7 @@ export function createFilesystemArtifactStore(
       await sweepStaleFiles();
     },
     sweepStaleFiles,
+    deleteTenantPrefix: (tenantId) => deleteLocalTenantPrefix(base, tenantId),
     async close() {
       return;
     },

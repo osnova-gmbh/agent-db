@@ -306,7 +306,7 @@ it('executes through a real Runtime process and preserves recovery across contai
     AGENTDB_COMPOSE_OWNER: project,
     AGENTDB_CLEANUP_PERMITTED: 'true',
     AGENTDB_PG_VOLUME: `${project}_pg`,
-    AGENTDB_OBJECT_VOLUME: `${project}_objects`,
+    AGENTDB_ARTIFACT_VOLUME: `${project}_artifacts`,
     AGENTDB_PG_NETWORK: `${project}_net`,
     POSTGRES_HOST_PORT: '55519',
     AGENTDB_API_HOST_PORT: '18169',
@@ -419,7 +419,7 @@ it('executes through a real Runtime process and preserves recovery across contai
     await db.end();
     db = undefined;
     await runCompose(
-      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'postgres', 'minio'],
+      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'postgres'],
       false,
       env,
     );

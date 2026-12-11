@@ -71,6 +71,8 @@ export {
   type MembershipResource,
   type PrincipalResource,
   type ResolvePrincipalRequest,
+  type TenantPurgePhase,
+  type TenantPurgeResource,
   type TenantResource,
 } from './admin.js';
 export {

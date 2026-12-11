@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -133,6 +133,38 @@ describe('S3-compatible artifact store with a disposable S3 test server', () => 
     }
 
     await expect(store.read('missing/object/key')).rejects.toMatchObject({ code: 'not_found' });
+  }, 60_000);
+
+  it('deletes exactly one tenant prefix across list pages and is idempotent', async () => {
+    if (!fixture) throw new Error('S3 test server unavailable');
+    const store = createS3ArtifactStore(fixture.config, { listPageSize: 2 });
+    const retention = createCoordinatorRetention(store);
+    const tenantA = randomUUID();
+    const tenantB = randomUUID();
+    const handles = (tenant: string) =>
+      [1, 2, 3, 4, 5].map((generation) => `t/${tenant}/u/${randomUUID()}/g/${generation}`);
+    const handlesA = handles(tenantA);
+    const bodiesB = new Map(handles(tenantB).map((handle) => [handle, `body-${handle}`]));
+    for (const handle of handlesA) await store.write(handle, Buffer.from(`body-${handle}`));
+    for (const [handle, body] of bodiesB) await store.write(handle, Buffer.from(body));
+
+    await expect(retention.deleteTenantPrefix(tenantA)).resolves.toEqual({
+      deleted: handlesA.length,
+    });
+    for (const handle of handlesA) {
+      await expect(store.read(handle)).rejects.toMatchObject({ code: 'not_found' });
+    }
+    for (const [handle, body] of bodiesB) {
+      expect((await store.read(handle)).toString('utf8')).toBe(body);
+    }
+    await expect(store.deleteTenantPrefix(tenantA)).resolves.toEqual({ deleted: 0 });
+    await expect(store.deleteTenantPrefix('../x')).rejects.toMatchObject({
+      code: 'invalid_config',
+    });
+    await expect(store.deleteTenantPrefix(tenantB)).resolves.toEqual({
+      deleted: bodiesB.size,
+    });
+    await store.close?.();
   }, 60_000);
 
   it('preserves a 5,000,000-byte binary artifact through streaming transfer and restart', async () => {

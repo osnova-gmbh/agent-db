@@ -23,6 +23,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/admin/tenants","operationId":"createTenant","response":"TenantResource","status":201,"auth":"platformAdmin","request":"CreateTenantRequest"},
   {"method":"POST","path":"/v1/admin/tenants/{tenantId}/activate","operationId":"activateTenant","response":"TenantResource","status":200,"auth":"platformAdmin","request":"ActivateTenantRequest"},
   {"method":"POST","path":"/v1/admin/tenants/{tenantId}/suspend","operationId":"suspendTenant","response":"TenantResource","status":200,"auth":"platformAdmin","request":"ActivateTenantRequest"},
+  {"method":"POST","path":"/v1/admin/tenants/{tenantId}/purge","operationId":"purgeTenant","response":"TenantPurgeResource","status":202,"auth":"platformAdmin","request":"ActivateTenantRequest"},
+  {"method":"GET","path":"/v1/admin/tenants/{tenantId}/purge","operationId":"getTenantPurge","response":"TenantPurgeResource","status":200,"auth":"platformAdmin"},
   {"method":"POST","path":"/v1/admin/principals/resolve","operationId":"resolvePrincipal","response":"PrincipalResource","status":200,"auth":"platformAdmin","request":"ResolvePrincipalRequest"},
   {"method":"POST","path":"/v1/admin/memberships","operationId":"createMembership","response":"MembershipResource","status":201,"auth":"platformAdmin","request":"CreateMembershipRequest"},
   {"method":"POST","path":"/v1/admin/publishers","operationId":"createPublisher","response":"PublisherResource","status":201,"auth":"platformAdmin","request":"CreatePublisherRequest"},

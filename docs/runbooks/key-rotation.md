@@ -24,7 +24,12 @@ AgentDb validates issuer, audience, algorithms, and JWKS locally. It does not st
 
 ## Object store access keys
 
-1. Create new MinIO/S3 access keys with the same bucket policy.
+The standalone install stores artifact bytes in the artifact directory with the filesystem
+backend (`AGENTDB_ARTIFACT_STORE=filesystem`) and has no object-store keys to rotate; access is
+limited to the `agentdb` service user that owns `AGENTDB_ARTIFACT_ROOT`. This section applies
+when artifacts use an external S3-compatible bucket (`AGENTDB_ARTIFACT_STORE=s3`):
+
+1. Create new S3 access keys with the same bucket policy.
 2. Update `AGENTDB_OBJECT_STORE_ACCESS_KEY` and `AGENTDB_OBJECT_STORE_SECRET_KEY`.
 3. Restart API and coordinator.
 4. Delete retired keys after verifying artifact read/write through `/ready`.

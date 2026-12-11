@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readdir } from 'node:fs/promises';
 import { POSTGRES_FIXTURE_PROOFS, REUSABLE_POSTGRES_FILES } from '../postgres-fixture-files.ts';
 import { fixtureWorkers } from '../postgres-fixture-workers.ts';
-import { matchesMinioRecipe } from '../../scripts/minio-image.mjs';
+import { matchesS3TestServerRecipe } from '../../scripts/s3-test-server-image.mjs';
 import { fixtureConnection } from './postgres-baseline.env.ts';
 import { isOwnedColdGovernance } from './query-wait-stack.helpers.ts';
 import {
@@ -64,13 +64,13 @@ it('rejects routing to a database not registered by this test worker', () => {
 });
 
 it.each([
-  { recipe: 'current', revision: '7aac2a2c5b7c882e68c1ce017d8256be2feea27f', expected: true },
-  { recipe: 'previous', revision: '7aac2a2c5b7c882e68c1ce017d8256be2feea27f', expected: false },
+  { recipe: 'current', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: true },
+  { recipe: 'previous', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: false },
   { recipe: 'current', revision: 'another-source', expected: false },
   { recipe: 'current', revision: undefined, expected: false },
-])('reuses a MinIO image only for the current recipe and source: %o', (image) => {
+])('reuses the S3 test server image only for the current recipe and source: %o', (image) => {
   expect(
-    matchesMinioRecipe(
+    matchesS3TestServerRecipe(
       {
         'io.agentdb.fixture.recipe-sha256': image.recipe,
         ...(image.revision ? { 'org.opencontainers.image.revision': image.revision } : {}),
@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(65);
   expect(reused.size).toBe(66);
-  expect(files).toHaveLength(126);
-  expect(cold).toHaveLength(60);
+  expect(files).toHaveLength(127);
+  expect(cold).toHaveLength(61);
   expect(cold).toContain('tests/workspace/connection-recovery.postgres.test.ts');
   expect(cold).toContain('tests/workspace/module-platform-contract.postgres.test.ts');
   expect(cold).toContain('tests/workspace/named-database-install.postgres.test.ts');

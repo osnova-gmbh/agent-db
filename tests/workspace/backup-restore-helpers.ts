@@ -268,6 +268,7 @@ export async function startRestoredStack(options: {
       capability: 'coordinator-artifact-retention',
       deleteClaimed: async () => undefined,
       reconcile: async () => undefined,
+      deleteTenantPrefix: async () => ({ deleted: 0 }),
     },
     telemetry: { capability: 'redacted-telemetry', record: () => undefined },
   });

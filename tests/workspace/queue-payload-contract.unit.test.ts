@@ -484,7 +484,7 @@ function scanSites(): Site[] {
  */
 const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
   { site: 'packages/artifact-store/src/readiness.ts#client.send', payload: 'not-pgboss' },
-  ...Array.from({ length: 8 }, () => ({
+  ...Array.from({ length: 10 }, () => ({
     site: 'packages/artifact-store/src/s3-store.ts#client.send',
     payload: 'not-pgboss' as const,
   })),
