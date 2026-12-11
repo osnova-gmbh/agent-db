@@ -233,9 +233,7 @@ describe('tenant-fair start order on a shared pool queue', () => {
       .map((dispatchId, index) => (tenantOf.get(dispatchId) === 'B' ? index + 1 : 0))
       .filter((position) => position > 0);
     expect(lightStarts).toHaveLength(LIGHT_JOBS);
-    lightStarts.forEach((position, index) =>
-      expect(position).toBeLessThanOrEqual(2 * (index + 1)),
-    );
+    lightStarts.forEach((position, index) => expect(position).toBeLessThanOrEqual(2 * (index + 1)));
     expect(lightStarts).toEqual([2, 4, 6]);
   }, 240_000);
 });

@@ -88,11 +88,9 @@ export async function admitQueueWorkInTransaction(
   const queueName = field(target, 'queueName');
   if (target.jobId !== null) return result;
   await queue.ensureQueue(queueName);
-  const priority = await fairQueuePriority(
-    client,
-    'core.queue_admission_fair_priority($1::uuid)',
-    [dispatchId],
-  );
+  const priority = await fairQueuePriority(client, 'core.queue_admission_fair_priority($1::uuid)', [
+    dispatchId,
+  ]);
   const jobId = await queue.send(
     queueName,
     { dispatchId, businessKey: field(target, 'businessKey') },
