@@ -765,6 +765,103 @@ describe('batched external message commands', () => {
     expect(end.rows).toBe(end.counter);
   });
 
+  it('runs backlog accounting only when the outcome changes', async () => {
+    await drain(ada);
+    // The update trigger is a row-level trigger filtered on the outcome column.
+    const trigger = await stack.ownerQuery(
+      `SELECT (t.tgtype & 1)=1 AS per_row, pg_get_triggerdef(t.oid) AS def, p.proname,
+              pg_get_userbyid(p.proowner) AS owner, p.proacl::text AS acl
+         FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+        WHERE t.tgrelid='core.message_outbound'::regclass AND t.tgname='message_backlog_update'`,
+    );
+    expect(trigger.rows).toHaveLength(1);
+    expect(trigger.rows[0]).toMatchObject({
+      per_row: true,
+      proname: 'count_message_backlog_row',
+      owner: 'agentdb_owner',
+    });
+    expect(trigger.rows[0].def).toMatch(/old\.outcome IS DISTINCT FROM new\.outcome/);
+    expect(trigger.rows[0].acl).not.toMatch(/(^\{|,)=/);
+
+    // Row versions (xmin) of the caller's counter rows; the owner sees them under its context.
+    const versions = async () =>
+      (
+        await asOwner(ada, (client) =>
+          client.query<{ k: string; v: string }>(
+            `SELECT 'b' AS k, xmin::text AS v FROM core.message_caller_backlog
+             UNION ALL SELECT 'r', xmin::text FROM core.message_caller_released ORDER BY 1`,
+          ),
+        )
+      ).rows;
+    // EXPLAIN ANALYZE reports how often the trigger fired; the statement is rolled back.
+    const backlogTriggerCalls = async (statement: string, delivery: string): Promise<number> => {
+      const client = new pg.Client({ ...stack.apiConnection, user: 'agentdb_migrator' });
+      await client.connect();
+      try {
+        await client.query('SET ROLE agentdb_owner');
+        await client.query('BEGIN');
+        await beginRequest(client, { ...ada, requestId: randomUUID() });
+        const plan = await client.query<{
+          'QUERY PLAN': { Triggers?: Record<string, unknown>[] }[];
+        }>(
+          `EXPLAIN (ANALYZE, FORMAT JSON) UPDATE core.message_outbound SET ${statement} WHERE delivery_id=$1::uuid`,
+          [delivery],
+        );
+        await client.query('ROLLBACK');
+        const triggers = plan.rows[0]!['QUERY PLAN'][0]!.Triggers ?? [];
+        return Number(
+          triggers.find((trigger) => trigger['Trigger Name'] === 'message_backlog_update')?.[
+            'Calls'
+          ] ?? 0,
+        );
+      } finally {
+        await client.end();
+      }
+    };
+    const start = await backlog(ada);
+    const [row] = await admit(ada, [await message('batch-a', { ttlMs: 60000 })]);
+    expect(row!.status).toBe('accepted');
+    // Positive control: an outcome change fires the trigger once.
+    expect(await backlogTriggerCalls("outcome='expired'", row!.delivery_id!)).toBe(1);
+    expect((await backlog(ada)).counter).toBe(start.counter + 1);
+    const afterAdmit = await versions();
+    expect(afterAdmit.some((r) => r.k === 'b')).toBe(true);
+    // Claim sets only `attempted`: neither counter table is written.
+    const [attempt] = await claim(ada, 10);
+    expect(attempt).toMatchObject({ status: 'claimed', delivery_id: row!.delivery_id });
+    const marked = await tx(ada, (t) =>
+      t.client.query('SELECT attempted FROM core.message_outbound WHERE delivery_id=$1::uuid', [
+        row!.delivery_id,
+      ]),
+    );
+    expect(marked.rows[0]).toEqual({ attempted: true });
+    expect(await versions()).toEqual(afterAdmit);
+    expect(await backlogTriggerCalls('attempted=true', row!.delivery_id!)).toBe(0);
+    expect((await backlog(ada)).counter).toBe(start.counter + 1);
+    // Settle changes the outcome: the pending count drops by exactly one.
+    await tx(ada, async (t) => {
+      const result = await t.client.query<{ status: string }>(
+        'SELECT status FROM core.settle_message_batch($1::jsonb)',
+        [
+          JSON.stringify({
+            settlements: [
+              {
+                deliveryId: attempt!.delivery_id,
+                jobId: attempt!.job_id,
+                retryCount: 0,
+                outcome: 'accepted',
+              },
+            ],
+          }),
+        ],
+      );
+      expect(result.rows.map((r) => r.status)).toEqual(['accepted']);
+    });
+    const settled = await backlog(ada);
+    expect(settled.counter).toBe(start.counter);
+    expect(settled.rows).toBe(settled.counter);
+  });
+
   it('blocks a batch during recovery freeze', async () => {
     const pending = await message('batch-a');
     const before = await backlog(ada);

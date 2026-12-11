@@ -288,8 +288,10 @@ measurement and a migration of its own in slots 341-349:
 
 1. `begin_request` at 0.49 ms per transaction: its cost is the context row insert and the
    cleanup, three times per message.
-2. The statement triggers of `count_message_backlog`: a claim update changes `attempted`
-   only and leaves the pending count unchanged, but still runs the trigger and its CTE.
+2. ~~The statement triggers of `count_message_backlog`~~ done in migration 341: the update
+   trigger is row-level with `WHEN (OLD.outcome IS DISTINCT FROM NEW.outcome)`, so a claim
+   update (it changes `attempted` only) no longer runs backlog accounting. Insert and delete
+   keep their statement triggers.
 3. The RLS functions `message_owner_*` (27.6 calls per message).
 
 ## PostgreSQL settings

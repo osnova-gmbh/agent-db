@@ -86,7 +86,7 @@ change, and helps every caller, including callers with B = 1:
 | item (local, ms per message)                 | ms/msg | change                                     |
 | -------------------------------------------- | -----: | ------------------------------------------ |
 | `core.begin_request` (three transactions)    |   1.49 | migration in 341-349                       |
-| `count_message_backlog` statement triggers   |   1.49 | migration in 341-349                       |
+| `count_message_backlog` statement triggers   |   1.49 | migration 341 (done)                       |
 | RLS `message_owner_*` (27.6 calls)           |    1.2 | migration in 341-349                       |
 | load generator on the box (pilot ~0.8 cores) |   ~2.8 | Next-3: load from off the box (runbook §4) |
 
