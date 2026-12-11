@@ -194,6 +194,23 @@
   },
   {
     "method": "POST",
+    "path": "/v1/admin/tenants/{tenantId}/purge",
+    "operationId": "purgeTenant",
+    "response": "TenantPurgeResource",
+    "status": 202,
+    "auth": "platformAdmin",
+    "request": "ActivateTenantRequest"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/admin/tenants/{tenantId}/purge",
+    "operationId": "getTenantPurge",
+    "response": "TenantPurgeResource",
+    "status": 200,
+    "auth": "platformAdmin"
+  },
+  {
+    "method": "POST",
     "path": "/v1/admin/principals/resolve",
     "operationId": "resolvePrincipal",
     "response": "PrincipalResource",

@@ -1,0 +1,62 @@
+# Delete one tenant (tenant purge)
+
+A tenant purge removes every row of one tenant from the shared database, its
+queue jobs and its artifact bodies, and leaves a `deleted` tombstone with a
+signed deletion receipt in the platform audit stream.
+
+## Steps
+
+1. Suspend the tenant: `POST /v1/admin/tenants/{tenantId}/suspend` with the
+   current `expectedVersion`.
+2. Request the purge: `POST /v1/admin/tenants/{tenantId}/purge` with the
+   suspended version as `expectedVersion`. The request is refused for a tenant
+   that is not `suspended`. It moves the tenant to `deleting`; from then on no
+   request context can be opened for the tenant.
+3. The coordinator purges every tenant in `deleting`, in four phases, each
+   step in its own transaction:
+   - `queue`: deletes the tenant's pg-boss jobs by id, through pg-boss's public
+     API. Job ids come from AgentDB's own tables (`core.queue_dispatches`,
+     `core.work_attempts`, `core.action_attempts`, `core.action_queue_jobs`,
+     `core.timers`, `core.mailbox_attachment_jobs`, `core.message_outbound`).
+   - `rows`: deletes the tenant's rows in foreign-key order, in bounded
+     batches, under the transaction-local setting `agentdb.tenant_purge`.
+     Immutability and append-only triggers accept a delete only from the
+     database owner, only for the tenant named by that setting, and only while
+     that tenant is `deleting`. The setting has no effect on any other tenant.
+   - `objects`: deletes every artifact body under `t/<tenantId>/`
+     (`deleteTenantPrefix`, filesystem and S3 backends).
+   - `finishing`: signs the deletion receipt (ML-DSA-65, the same signer
+     format as message receipts), stores it, sets the tenant to `deleted` and
+     appends `tenant.deleted` with the receipt to the platform audit stream.
+4. Read the result: `GET /v1/admin/tenants/{tenantId}/purge` returns the phase,
+   the per-table row counts, the job count, the object count and, once done,
+   the signed receipt.
+
+Rows with `tenant_id IS NULL` (platform rows) are never deleted. The tenant row
+itself stays as the `deleted` tombstone.
+
+## Crashes and resume
+
+Every step commits on its own and is idempotent. If the coordinator stops in the
+middle, the next run continues with the phase recorded in `core.tenant_purges`.
+A rerun of the `objects` phase deletes nothing more. The per-table counts are
+written in the same transaction as the deletes, so they stay exact across
+crashes. An object deletion interrupted by a crash counts only the objects that
+the completed run removed.
+
+## Receipt signing key
+
+Without a configured signing key the coordinator completes the `queue`, `rows`
+and `objects` phases and then stops in `finishing`; the tenant stays `deleting`
+until a key is configured. See the coordinator settings in the README for the
+key id and key file variables.
+
+## Backups are the deletion deadline
+
+Backups are whole-installation copies (`docs/runbooks/backup-restore-freeze.md`).
+A purge does not reach into existing backups: a purged tenant's rows and
+artifact bodies remain in every backup taken before the purge until that backup
+expires. The backup retention period is therefore the deletion deadline that
+the operator can promise. Set it to the deadline you commit to, delete expired
+backups on schedule, and do not restore a backup that predates a purge into
+service without purging the tenant again.

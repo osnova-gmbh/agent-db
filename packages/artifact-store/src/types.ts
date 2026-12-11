@@ -33,6 +33,13 @@ export interface ArtifactStoreBackend {
     auditId: string;
   }): Promise<void>;
   reconcile(): Promise<void>;
+  /**
+   * Deletes every object under `t/<tenantId>/` (tenantId: lowercase canonical UUID,
+   * otherwise ArtifactStoreError 'invalid_config' before storage is touched).
+   * Idempotent: returns the number of objects removed by this call (0 when none are
+   * left), so it is safe to rerun after a crash or partial failure.
+   */
+  deleteTenantPrefix(tenantId: string): Promise<{ deleted: number }>;
   close?(): Promise<void>;
 }
 

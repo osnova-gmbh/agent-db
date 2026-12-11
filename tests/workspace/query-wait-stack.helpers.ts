@@ -338,6 +338,7 @@ export async function startQueryWaitStack(options: {
         capability: 'coordinator-artifact-retention',
         deleteClaimed: async () => undefined,
         reconcile: async () => undefined,
+        deleteTenantPrefix: async () => ({ deleted: 0 }),
       },
       telemetry,
     });

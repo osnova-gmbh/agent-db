@@ -16,6 +16,7 @@ import {
 import { claimMaintenance, failMaintenance, finishMaintenance } from './maintenance-claim.js';
 import { rebuildProjection, recordProjectionRebuildFailure } from './projection-rebuild.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
+import { dispatchTenantPurgeCommand, TENANT_PURGE_COMMANDS } from './tenant-purge.js';
 import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 import { bindNewQueueDispatches } from '../queue-delivery/bind-new.js';
@@ -229,6 +230,9 @@ export function createCoordinatorCommandPort(
           [Number(input['limit'] ?? 20)],
         );
         return row?.released ?? [];
+      }
+      if (TENANT_PURGE_COMMANDS.has(command.name)) {
+        return dispatchTenantPurgeCommand(client, command.name, input);
       }
       if (command.name === 'coordinator.dispatches.list') {
         return listPendingDispatches(client);

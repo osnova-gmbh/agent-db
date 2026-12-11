@@ -57,6 +57,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
   });
   const orphanQueueName = 'agentdb.maintenance.artifact_orphans';
   const failedWorkQueueName = 'agentdb.maintenance.failed_work';
+  const tenantPurgeQueueName = 'agentdb.maintenance.tenant_purge';
   const maintenanceWorkers = new Set<string>();
   const startMaintenance = async (
     queueName: string,
@@ -258,6 +259,16 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       },
       async startFailedWorkProjection(handler) {
         await startMaintenance(failedWorkQueueName, 'failed_work', handler);
+      },
+      async startTenantPurge(handler) {
+        await startMaintenance(tenantPurgeQueueName, 'tenant_purge', handler);
+      },
+      async deleteJobs(queue, jobIds) {
+        // pg-boss public API only: deleteJob removes the rows by id within one queue.
+        if (jobIds.length === 0) return 0;
+        if (jobIds.length > 1000) throw new Error('queue batch size');
+        await ensureStarted();
+        return affected(await boss.deleteJob(queue, [...jobIds]));
       },
       async stop() {
         // A stuck object-store request must not hold service shutdown. The subsequent

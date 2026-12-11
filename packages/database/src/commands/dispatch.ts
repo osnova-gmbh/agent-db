@@ -8,7 +8,7 @@ import { correctAttribution, createObject, relateObjects } from './objects.js';
 import { createMembership, resolvePrincipal } from './principals.js';
 import { getCase, getCaseGraph, getCaseTimeline, type CaseGraphQuery } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
-import { createTenant, transitionTenant } from './tenants.js';
+import { createTenant, getTenantPurgeStatus, purgeTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
@@ -135,6 +135,13 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             idempotencyKey,
             requestHash: hash,
           });
+        case 'admin.tenants.purge':
+          return purgeTenant(client, {
+            tenantId: text(input, 'tenantId'),
+            expectedVersion: Number(input['expectedVersion']),
+            idempotencyKey,
+            requestHash: hash,
+          });
         case 'admin.principals.resolve':
           return resolvePrincipal(client, {
             issuer: text(input, 'issuer'),
@@ -232,6 +239,9 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       const input = asRecord(query.input);
       if (query.name === 'admin.registration.readback') return readRegistration(client, input);
       if (query.name === 'admin.capability-grants.list') return listCapabilityGrants(client, input);
+      if (query.name === 'admin.tenants.purge_status') {
+        return getTenantPurgeStatus(client, text(input, 'tenantId'));
+      }
       const module = dispatchModuleQuery(client, query.name, input);
       if (module !== undefined) return module;
       if (query.name === 'objects.get') {
