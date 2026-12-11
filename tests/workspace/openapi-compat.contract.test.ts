@@ -159,6 +159,11 @@ describe('OpenAPI breaking-change detection', () => {
       writeFileSync(join(root, 'docs/openapi.json'), JSON.stringify(doc({ operationId: 'x' })));
       const result = checkOpenapiCompat(root) as { blocking: string[] };
       expect(result.blocking).toHaveLength(1);
+      writeFileSync(
+        join(root, 'docs/openapi-compat-allowlist.json'),
+        JSON.stringify({ allow: [{ change: result.blocking[0], reason: 'intentional rename' }] }),
+      );
+      expect(checkOpenapiCompat(root)).toMatchObject({ blocking: [], problems: [] });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
