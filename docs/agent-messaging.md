@@ -310,7 +310,16 @@ offered less load. For capacity numbers and soaks, use an open loop.
 - `--serve` (local stack only) starts the host, and with `--tls-local` the TLS proxy, writes
   `<out>/serve.json` and `<out>/tokens.json` (mode 0600) and waits for SIGTERM, so a second
   `run.mjs --base ... --db-deliveries` can be tested against it before it is pointed at the
-  pilot. `stack.mjs up --callers 60` seeds enough callers.
+  pilot. `stack.mjs up --callers 60` seeds enough callers. With `--cogit-core` and
+  `--cogit-bin` it serves the cogit-core gateway path instead: `serve.json` then names the
+  gateway's base URL, its ML-DSA caller tokens, the recipient `echo` and `"a2a": true`.
+- `--a2a` (with `--base`) sends A2A `message:send` to `/agents/<recipient>/message:send`
+  with gateway caller tokens, as the pilot's :443 proxy requires: it routes only the
+  gateway's `/agents/` and `/mcp` paths, so `/v1/messages` is not reachable through it.
+  Deliveries are read from the outbox, so `--a2a` needs `--db-deliveries`. `--a2a-profile`
+  overrides the durable-submission extension URI.
+- `--gateway-request-log all|problems` (local gateway path) sets the gateway's
+  `requestLog` (cogit-core #247).
 
 `scripts/message-load/pg-tuning/tune.mjs` applies one PostgreSQL tuning candidate at a
 time (`candidates.json`), runs a measurement command and restores the previous settings,

@@ -93,6 +93,15 @@ const { values: args } = parseArgs({
     'cogit-core': { type: 'string' },
     'cogit-bin': { type: 'string' },
     'echo-delay-ms': { type: 'string', default: '0' },
+    // The gateway's requestLog setting (cogit-core #247): "all" logs every request at INFO
+    // (the gateway's default), "problems" only status >= 400. Omitted: the gateway default.
+    'gateway-request-log': { type: 'string' },
+    // Existing deployment mode through the cogit-core gateway (the pilot's :443 proxy routes
+    // only the gateway's /agents/ and /mcp paths): send A2A message:send with gateway caller
+    // tokens instead of POST /v1/messages with AgentDB tokens. --recipient is the gateway's
+    // recipient id; deliveries are still read from the outbox (--db-deliveries).
+    a2a: { type: 'boolean', default: false },
+    'a2a-profile': { type: 'string', default: 'urn:cogit:agent-messaging:durable-submission:v1' },
     // Open loop: a fixed arrival rate (messages/s, comma list = ladder) instead of a fixed
     // number of closed-loop clients. Latency is measured from the scheduled send time, so a
     // slow system shows up as latency (and as `dropped` once --max-inflight is reached)
@@ -675,10 +684,13 @@ async function main() {
       operation: args.operation,
       fixture: args['db-deliveries'] ? undefined : args['fixture-url'],
       pid: args['host-pid'] ? Number(args['host-pid']) : undefined,
+      ...(args.a2a ? { a2a: { profile: args['a2a-profile'] } } : {}),
     };
+    if (args.a2a && !args['db-deliveries'])
+      throw new Error('--a2a counts deliveries from the outbox: add --db-deliveries');
     admin = await connectAdmin({ connectionString: args['admin-url'] });
     cpu = pgCpuReader(args['pg-cpu'], args['pg-cpu-ssh']);
-    meta.mode = 'existing host ' + args.base;
+    meta.mode = 'existing host ' + args.base + (args.a2a ? ' (A2A through the gateway)' : '');
   } else {
     const stack = JSON.parse(await readFile(join(stateDir(args.name), 'stack.json'), 'utf8'));
     admin = await connectAdmin(stack.admin);
@@ -703,6 +715,7 @@ async function main() {
         ...cogit,
         backendUrl: host.base,
         writeConcurrency: Number(args['max-admissions']),
+        requestLog: args['gateway-request-log'],
       });
       target = {
         base: gateway.base,
@@ -715,6 +728,7 @@ async function main() {
         a2a: { profile: gateway.profile },
       };
       meta.mode += `, cogit-core gateway path (echo delay ${args['echo-delay-ms']} ms)`;
+      if (args['gateway-request-log']) meta.mode += `, requestLog ${args['gateway-request-log']}`;
     } else {
       host = await startLocalHost(stack);
       target = {
@@ -738,7 +752,7 @@ async function main() {
     meta.mode += `, through a local TLS proxy`;
   }
   if (args.serve) {
-    if (external || args['cogit-core']) throw new Error('--serve is for the local fixture stack');
+    if (external) throw new Error('--serve is for the local stack');
     await mkdir(outDir, { recursive: true });
     const tokensFile = join(outDir, 'tokens.json');
     await writeFile(tokensFile, JSON.stringify(target.tokens.map((token) => ({ token }))), {
@@ -753,6 +767,8 @@ async function main() {
         ca: args.ca,
         tokens: tokensFile,
         recipient: target.recipient,
+        operation: target.operation,
+        a2a: Boolean(target.a2a),
         adminUrl,
         container: `docker:agentdb-load`,
       }),
@@ -761,7 +777,9 @@ async function main() {
     process.stdout.write(`serving ${target.base}; details in ${join(outDir, 'serve.json')}\n`);
     await new Promise((resolve) => process.once('SIGTERM', resolve));
     await tlsProxy?.stop();
+    await gateway?.stop();
     await host?.stop();
+    await delivery?.stop();
     await admin.client.end();
     return;
   }

@@ -126,6 +126,12 @@ async function apply(name) {
       );
       if (!rows[0]) throw new Error(`unknown setting ${k}`);
       const raw = await client.query('SELECT current_setting($1) AS v', [k]);
+      // ALTER SYSTEM cannot override a value given on the server command line (`-c`, the
+      // usual docker form) or by an environment variable: the run would measure nothing.
+      if (['command line', 'environment variable', 'override'].includes(rows[0].source))
+        throw new Error(
+          `${k} is set by the server's ${rows[0].source} (${raw.rows[0].v}); ALTER SYSTEM cannot change it, so ${name} cannot be measured this way`,
+        );
       out[k] = {
         value: raw.rows[0].v,
         inAutoConf:
@@ -156,11 +162,14 @@ async function apply(name) {
     return out;
   });
   console.log(`applied ${name}: ${JSON.stringify(shown)}`);
-  for (const [k, v] of Object.entries(c.settings))
-    if (String(shown[k]).toLowerCase() !== String(v).toLowerCase())
-      console.warn(
-        `WARNING: ${k} is ${shown[k]}, not ${v}: it is probably fixed on the server command line or needs a restart; this run does not measure ${name}`,
-      );
+  const missed = Object.entries(c.settings).filter(
+    ([k, v]) => String(shown[k]).toLowerCase() !== String(v).toLowerCase(),
+  );
+  // `run` and `sweep` revert in their finally block; after `apply`, run `revert`.
+  if (missed.length)
+    throw new Error(
+      `${missed.map(([k, v]) => `${k} is ${shown[k]}, not ${v}`).join('; ')}: not measuring ${name}`,
+    );
 }
 
 async function revert(name) {
@@ -200,8 +209,9 @@ function measure(label) {
 }
 
 async function runOne(name) {
-  await apply(name);
   try {
+    // Inside the try: an apply that fails after it changed something is still reverted.
+    await apply(name);
     await measure(name);
   } finally {
     await revert(name);

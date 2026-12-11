@@ -301,6 +301,62 @@ tool that applies, measures and reverts one at a time. Measured on the local sta
 beyond drift). The pilot decides `shared_buffers`, `wal_compression` and `commit_delay`,
 which depend on its disk and RAM.
 
+## Next 2 and 3: local measurements (main `e7dd6c6f`)
+
+Local 4 vCPU sandbox, PostgreSQL 17 in Docker, 60 callers (`stack.mjs up --callers 60`),
+cogit-core main `0618c63`. Every component, including the load generator, runs on the
+same machine. Figures are per delivered message.
+
+**Gateway `requestLog`** (cogit-core #247). Gateway path, 16 clients, 20 s, alternating:
+
+| run | requestLog | delivered/s | gateway cores | gateway ms/msg | PG ms/msg |
+| --: | ---------- | ----------: | ------------: | -------------: | --------: |
+|   1 | `all`      |       219.5 |          0.38 |           1.73 |      8.62 |
+|   2 | `problems` |       179.8 |          0.35 |           1.95 |     11.09 |
+|   3 | `all`      |       209.3 |          0.39 |           1.86 |      8.62 |
+|   4 | `problems` |       236.8 |          0.38 |           1.60 |      7.56 |
+
+There is no difference beyond the run-to-run spread: 1.80 ms per message on `all`
+against 1.78 ms on `problems`. Locally the gateway logs to a pipe read by the harness. On
+the pilot it logs to journald, which costs CPU of its own, so the pilot decides (runbook
+step 3).
+
+**`shared_buffers`.** It can't be measured on this stack, for two reasons:
+
+- `stack.mjs` starts PostgreSQL with `-c shared_buffers=512MB`, and a command-line value
+  overrides `ALTER SYSTEM`.
+- The database is 114 MB with a 99.92% buffer hit ratio, so a larger cache can't help
+  here.
+
+The first attempt showed a gap in `tune.mjs`. It printed `applied` and measured an
+unchanged setting, with only a warning. It now refuses a setting that comes from the
+command line or an environment variable, and it fails (and reverts) when an applied value
+doesn't take. The three runs of that attempt are therefore three baselines on unchanged
+settings: 319.8, 352.8 and 359.4 delivered/s at 4 clients, with PG at 7.10, 6.39 and
+6.24 ms per message. That is about ±6% noise between neighbouring runs.
+
+**Fixed arrival rate through TLS, 60 callers.** `run.mjs --serve --tls-local` drove the
+stack, and a second `run.mjs --base https://... --ca ...` ran against it, the way it runs
+against the pilot. Steps of 30 s; the generator counts deliveries from the outbox.
+
+| route                 | rate/s | delivered/s | e2e p50/p95 ms | PG ms/msg | non-2xx   |
+| --------------------- | -----: | ----------: | -------------: | --------: | --------- |
+| AgentDB API           |    150 |       149.9 |       7.2/14.9 |      7.90 | -         |
+| AgentDB API           |    250 |       250.3 |     11.9/261.3 |      8.06 | -         |
+| AgentDB API           |    350 |       282.7 |    347.6/450.6 |      8.42 | 429: 1889 |
+| AgentDB API           |    450 |       282.4 |    343.9/533.7 |      7.68 | 429: 4921 |
+| gateway A2A (`--a2a`) |    100 |       100.0 |       7.6/12.1 |      7.54 | -         |
+| gateway A2A (`--a2a`) |    200 |       199.9 |     13.2/237.7 |      7.50 | -         |
+| gateway A2A (`--a2a`) |    300 |       242.9 |    419.5/610.0 |      7.30 | 503: 1577 |
+
+Above saturation the host answers 429 and the gateway 503 (its write slots). Nothing is
+dropped by the generator.
+
+**Soak.** At 200/s through TLS (AgentDB route), 3 intervals of 60 s: 200.0, 199.7 and
+200.0 delivered/s, end-to-end p95 10.9, 11.0 and 10.3 ms, and PG 6.95, 6.92 and 6.70 ms
+per message. All 36 000 messages got 202, none were dropped, and nothing was left
+undelivered. `soak.jsonl` received one line per interval.
+
 ## Left open
 
 - pg-boss `job_common_i5` bloat: `fetch` reads about 100 index pages of completed jobs.
