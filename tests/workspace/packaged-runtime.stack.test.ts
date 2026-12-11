@@ -30,7 +30,7 @@ function gateEnv(base: Record<string, string>) {
     AGENTDB_CLEANUP_PERMITTED: 'true',
     AGENTDB_PG_HOST: '127.0.0.1',
     AGENTDB_PG_VOLUME: `${project}_pg`,
-    AGENTDB_OBJECT_VOLUME: `${project}_object`,
+    AGENTDB_ARTIFACT_VOLUME: `${project}_artifacts`,
     AGENTDB_PG_NETWORK: `${project}_net`,
     AGENTDB_API_HOST_PORT: '18148',
     AGENTDB_API_PROBE_HOST_PORT: '18149',

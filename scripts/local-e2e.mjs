@@ -61,7 +61,7 @@ function composeEnv() {
   // Use only the session's saved settings for Compose interpolation.
   return Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !/^(COMPOSE_|AGENTDB_|POSTGRES_|MINIO_|DOCKER_HOST$|DOCKER_CONTEXT$)/i.test(key),
+      ([key]) => !/^(COMPOSE_|AGENTDB_|POSTGRES_|DOCKER_HOST$|DOCKER_CONTEXT$)/i.test(key),
     ),
   );
 }
@@ -80,7 +80,7 @@ function ownedSession(name) {
     env.POSTGRES_DB !== 'agentdb' ||
     env.AGENTDB_DEPLOYMENT_MODE !== 'test' ||
     env.AGENTDB_PG_VOLUME !== stamp.project + '-pg' ||
-    env.AGENTDB_OBJECT_VOLUME !== stamp.project + '-objects' ||
+    env.AGENTDB_ARTIFACT_VOLUME !== stamp.project + '-artifacts' ||
     env.AGENTDB_PG_NETWORK !== stamp.project + '-network'
   )
     throw new Error('Disposable AgentDb session identity does not match.');
@@ -177,7 +177,7 @@ async function start(name, subnet) {
       AGENTDB_TEST_IDENTITY_TOKENS:
         adminToken + ':agentdb.local:platform-admin,' + clientToken + ':agentdb.local:trial-client',
       AGENTDB_PG_VOLUME: project + '-pg',
-      AGENTDB_OBJECT_VOLUME: project + '-objects',
+      AGENTDB_ARTIFACT_VOLUME: project + '-artifacts',
       AGENTDB_PG_NETWORK: project + '-network',
       POSTGRES_HOST_PORT: '0',
       AGENTDB_API_HOST_PORT: '0',
@@ -186,7 +186,6 @@ async function start(name, subnet) {
       AGENTDB_API_METRICS_HOST_PORT: '0',
       AGENTDB_COORDINATOR_METRICS_HOST_PORT: '0',
       AGENTDB_POSTGRES_IMAGE: 'agentdb-e2e-postgres:' + imageTag,
-      AGENTDB_OBJECT_IMAGE: 'agentdb-e2e-object-store:' + imageTag,
       AGENTDB_SERVICE_IMAGE: 'agentdb-e2e-service:' + imageTag,
       LOCAL_E2E_ADMIN_TOKEN: adminToken,
       LOCAL_E2E_CLIENT_TOKEN: clientToken,
@@ -203,11 +202,7 @@ async function start(name, subnet) {
   save(join(directory, 'session.json'), { name, project, revision, subnet });
   const session = ownedSession(name);
   const env = composeEnv();
-  const images = [
-    session.env.AGENTDB_POSTGRES_IMAGE,
-    session.env.AGENTDB_OBJECT_IMAGE,
-    session.env.AGENTDB_SERVICE_IMAGE,
-  ];
+  const images = [session.env.AGENTDB_POSTGRES_IMAGE, session.env.AGENTDB_SERVICE_IMAGE];
   const built = await runCommand(dockerBin(env), ['image', 'inspect', ...images], {
     env,
     timeoutMs: 15_000,
@@ -215,7 +210,7 @@ async function start(name, subnet) {
     () => true,
     () => false,
   );
-  if (!built) await compose(session, ['build', 'postgres', 'minio', 'migrator']);
+  if (!built) await compose(session, ['build', 'postgres', 'migrator']);
   await compose(session, ['up', '-d', '--no-build', '--pull', 'never', '--wait']);
   return readEndpoints(session);
 }
