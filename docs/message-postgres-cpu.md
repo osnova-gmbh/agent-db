@@ -287,7 +287,11 @@ What is left, in the order of size, and not done here because each needs its own
 measurement and a migration of its own in slots 341-349:
 
 1. `begin_request` at 0.49 ms per transaction: its cost is the context row insert and the
-   cleanup, three times per message.
+   cleanup, three times per message. Migration 342 writes the row in one statement (the
+   delete of earlier rows and the insert are one data-modifying CTE, so the steady state is
+   two statements instead of three) and makes `core.request_contexts` UNLOGGED, which
+   removes the table's heap and index WAL records. `request-context-cost.postgres.test.ts`
+   compares the WAL written per transaction with the statements of migration 300.
 2. The statement triggers of `count_message_backlog`: a claim update changes `attempted`
    only and leaves the pending count unchanged, but still runs the trigger and its CTE.
 3. The RLS functions `message_owner_*` (27.6 calls per message).

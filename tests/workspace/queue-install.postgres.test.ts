@@ -299,6 +299,7 @@ describe('production queue install and catalog audit', () => {
         '000300__request_context_single_tenant',
         '000310__tenant_purge',
         '000340__message_admission_cost',
+        '000342__request_context_single_write',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
