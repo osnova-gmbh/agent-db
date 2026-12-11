@@ -78,7 +78,7 @@ export async function getTenantPurgeStatus(
 ): Promise<Record<string, unknown>> {
   const row = await queryOne<{ status: Record<string, unknown> | null }>(
     client,
-    `SELECT core.tenant_purge_status($1::uuid) AS status`,
+    `SELECT core.read_tenant_purge($1::uuid) AS status`,
     [tenantId],
   );
   if (!row?.status) throw new CommandError('not_found');
