@@ -18,7 +18,9 @@ import {
 } from '../../packages/database/src/index.ts';
 import {
   createApiTransfer,
+  createFilesystemArtifactStore,
   createS3ArtifactStore,
+  type ArtifactStoreBackend,
   type ObjectStoreConnectionConfig,
 } from '../../packages/artifact-store/src/index.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
@@ -28,6 +30,7 @@ import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { composePaths, composeQuery, composeUp, composeReset } from '../../scripts/compose.mjs';
 import {
   reapplySecurityCatalog,
+  restoreArtifactDirectory,
   restoreDump,
   restoreObjectStore,
 } from '../../scripts/backup-restore.mjs';
@@ -39,6 +42,22 @@ type ObjectStoreManifest = {
   bucket: string;
   objects: Array<{ key: string; size: number; sha256: string }>;
 };
+
+/** Where the restored stack's artifact bodies come from and go to. */
+export type RestoreArtifactSource =
+  | {
+      readonly backend: 's3';
+      readonly objectStore: ObjectStoreConnectionConfig;
+      readonly objectStoreManifest: ObjectStoreManifest;
+      readonly sourceObjectStore: ObjectStoreConnectionConfig;
+    }
+  | {
+      readonly backend: 'filesystem';
+      /** Directory written by backupArtifactDirectory. */
+      readonly backupDir: string;
+      /** Empty or missing absolute directory that becomes the restored artifact root. */
+      readonly targetRoot: string;
+    };
 
 function expectDenied(error: unknown): void {
   expect(['42501', '42P01', '3F000']).toContain((error as { code?: string }).code);
@@ -59,9 +78,7 @@ export async function startRestoredStack(options: {
   port: number;
   adminPort: number;
   dumpPath: string;
-  objectStore: ObjectStoreConnectionConfig;
-  objectStoreManifest: ObjectStoreManifest;
-  sourceObjectStore: ObjectStoreConnectionConfig;
+  artifacts: RestoreArtifactSource;
   tenantId?: string;
   referenceSecurityCatalog?: SecuritySnapshot;
 }): Promise<{
@@ -80,6 +97,7 @@ export async function startRestoredStack(options: {
   coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   ada: (key: string) => Record<string, string>;
   securityCatalog: SecuritySnapshot;
+  store: ArtifactStoreBackend;
   stop: () => Promise<void>;
 }> {
   const canary = `CANARY_${options.project}_do_not_print`;
@@ -103,7 +121,11 @@ export async function startRestoredStack(options: {
     AGENTDB_PASSWORD_agentdb_queue_migrator: canary,
     AGENTDB_RECOVERY_MODE: 'freeze',
   };
-  const store = createS3ArtifactStore(options.objectStore);
+  const artifacts = options.artifacts;
+  const store =
+    artifacts.backend === 's3'
+      ? createS3ArtifactStore(artifacts.objectStore)
+      : createFilesystemArtifactStore(artifacts.targetRoot);
   await composeReset({ paths, env }).catch(() => undefined);
   await composeUp({ paths, env });
   for (const sql of provisionRoleStatements(env)) await composeQuery(sql, { paths, env });
@@ -111,11 +133,18 @@ export async function startRestoredStack(options: {
   await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
   await restoreDump({ paths, env, dumpPath: options.dumpPath, repoRoot });
   await reapplySecurityCatalog({ paths, env, repoRoot });
-  await restoreObjectStore(
-    options.sourceObjectStore,
-    options.objectStore,
-    options.objectStoreManifest,
-  );
+  if (artifacts.backend === 's3') {
+    await restoreObjectStore(
+      artifacts.sourceObjectStore,
+      artifacts.objectStore,
+      artifacts.objectStoreManifest,
+    );
+  } else {
+    await restoreArtifactDirectory({
+      backupDir: artifacts.backupDir,
+      targetRoot: artifacts.targetRoot,
+    });
+  }
 
   const inspect = new pg.Pool({
     host: '127.0.0.1',
@@ -264,6 +293,7 @@ export async function startRestoredStack(options: {
     apiQuery,
     coordinatorQuery,
     securityCatalog,
+    store,
     stop: async () => {
       delete process.env['AGENTDB_RECOVERY_MODE'];
       await coordinator.stop().catch(() => undefined);
@@ -273,6 +303,7 @@ export async function startRestoredStack(options: {
       await queuePool.end().catch(() => undefined);
       await coordinatorPool.end().catch(() => undefined);
       await inspect.end().catch(() => undefined);
+      await store.close?.().catch(() => undefined);
       await composeReset({ paths, env }).catch(() => undefined);
     },
   };

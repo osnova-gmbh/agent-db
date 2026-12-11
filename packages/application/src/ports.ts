@@ -219,7 +219,14 @@ export interface ApiArtifactTransferPort {
     body: AsyncIterable<Uint8Array>,
     metadata: Omit<ArtifactDescriptor, 'handle'>,
   ): Promise<ArtifactDescriptor>;
-  get(handle: string): Promise<AsyncIterable<Uint8Array>>;
+  /**
+   * With `expected`, the stream fails with `size_mismatch` or `hash_mismatch`
+   * instead of yielding its final chunk when the stored content differs.
+   */
+  get(
+    handle: string,
+    expected?: { sha256: string; size: number },
+  ): Promise<AsyncIterable<Uint8Array>>;
   writeHandle(
     handle: string,
     body: AsyncIterable<Uint8Array>,
@@ -233,6 +240,8 @@ export interface CoordinatorArtifactRetentionPort {
     handle: string;
     retentionClaimId: AgentDbId;
     auditId: AgentDbId;
+    /** When given, the delete is refused with `fenced_delete` unless the content matches. */
+    expected?: { sha256?: string; size?: number };
   }): Promise<void>;
   reconcile(): Promise<void>;
 }

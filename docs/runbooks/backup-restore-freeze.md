@@ -12,7 +12,22 @@ PostgreSQL (no owner/ACL; reapply catalog on restore):
 node -e "import('./scripts/backup-restore.mjs').then(m => m.backupPostgres({ outputPath: 'backup.sql' }))"
 ```
 
-Object store (MinIO or any S3-compatible bucket):
+Filesystem artifact store (`AGENTDB_ARTIFACT_STORE=filesystem`): copy the artifact
+directory into a backup directory with a verified manifest (handle, size, SHA-256).
+Temporary and tombstone files are skipped.
+
+```text
+node -e "import('./scripts/backup-restore.mjs').then(async m => console.log(JSON.stringify(await m.backupArtifactDirectory({ root: process.env.AGENTDB_ARTIFACT_ROOT, backupDir: '/backups/artifacts' }))))"
+```
+
+Restore it into an empty or matching root; every body is checked against the manifest and
+written atomically with mode 0600:
+
+```text
+node -e "import('./scripts/backup-restore.mjs').then(async m => console.log(JSON.stringify(await m.restoreArtifactDirectory({ backupDir: '/backups/artifacts', targetRoot: '/var/lib/agentdb/artifacts' }))))"
+```
+
+S3 artifact store (any S3-compatible bucket):
 
 ```text
 node -e "import('./scripts/backup-restore.mjs').then(async m => { const manifest = await m.backupObjectStore({ endpoint: process.env.AGENTDB_OBJECT_STORE_ENDPOINT, bucket: process.env.AGENTDB_OBJECT_STORE_BUCKET, region: 'us-east-1', accessKeyId: process.env.AGENTDB_OBJECT_STORE_ACCESS_KEY, secretAccessKey: process.env.AGENTDB_OBJECT_STORE_SECRET_KEY, forcePathStyle: true }); console.log(JSON.stringify(manifest)); })"
@@ -30,7 +45,7 @@ node -e "import('./scripts/backup-restore.mjs').then(m => m.restoreDump({ dumpPa
 ```
 
 3. Reapply least-privilege ownership and grants (`reapplySecurityCatalog`). Do not use blanket runtime grants or leave superuser-owned objects.
-4. Restore object-store bytes from the backup manifest into a separate bucket (`restoreObjectStore`).
+4. Restore artifact bytes from the backup manifest into a separate bucket (`restoreObjectStore`) or an empty artifact root (`restoreArtifactDirectory`).
 5. Compare security catalog, commitment snapshots, component versions, migration ledger, and event stream heads while frozen.
 6. Start API and coordinator with `AGENTDB_RECOVERY_MODE=freeze` only after `core.enter_recovery_freeze()` reports `mode = freeze`.
 7. Confirm `GET /ready` returns `dispatchFrozen: true` before accepting work.

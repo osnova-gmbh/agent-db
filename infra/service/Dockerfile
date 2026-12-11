@@ -20,6 +20,8 @@ RUN set -eu; \
     rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 RUN useradd --system --uid 10001 --gid node --home-dir /app agentdb
+# Filesystem artifact root. An empty named volume mounted here inherits this owner and mode.
+RUN install -d -o agentdb -g node -m 0700 /var/lib/agentdb/artifacts
 WORKDIR /app
 COPY --from=build --chown=agentdb:node /src/node_modules ./node_modules
 COPY --from=build --chown=agentdb:node /src/packages ./packages

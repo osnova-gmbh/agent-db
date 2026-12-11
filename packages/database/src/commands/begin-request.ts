@@ -17,6 +17,18 @@ export async function beginRequest(client: SqlClient, identity: RequestIdentity)
 }
 
 /**
+ * Acts as another principal of the same tenant for the rest of the transaction, or until
+ * switched back. Scope and tenant of the request context stay fixed; the database requires
+ * a tenant context and an active membership of `principalId` in that tenant.
+ */
+export async function switchRequestPrincipal(
+  client: SqlClient,
+  principalId: string,
+): Promise<void> {
+  await queryOne(client, 'SELECT core.switch_request_principal($1::uuid)', [principalId]);
+}
+
+/**
  * Binds a worker request that carries an attempt to that attempt's tenant (migration
  * 320). Every read and write of the transaction is then limited to that tenant and
  * attempt. Pool-worker requests without an attempt (claims) stay unbound.

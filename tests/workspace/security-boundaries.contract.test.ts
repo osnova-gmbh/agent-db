@@ -501,6 +501,7 @@ describe('bootstrap and queue install contracts', () => {
       '000291__request_context_cleanup_by_key',
       '000292__resolve_request_principal',
       '000293__message_spend_queue_reader',
+      '000300__request_context_single_tenant',
       '000320__worker_attempt_tenant_context',
       '000321__tenant_fair_dispatch',
     ]);

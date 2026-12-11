@@ -156,6 +156,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'mailbox_claim_owner(uuid, text, uuid, integer)',
     'cmd_cancel_run(uuid, bigint, text, bytea)',
     'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
+    // Migration 300: acting as another principal of the transaction's own tenant.
+    'switch_request_principal(uuid)',
     // Migration 320: pg-boss-managed worker mutations bind their attempt's tenant.
     'bind_worker_attempt(uuid, text)',
     'recovery_mode()',
