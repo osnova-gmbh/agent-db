@@ -83,7 +83,13 @@ describe('begin_request context row cost', () => {
        CREATE OR REPLACE FUNCTION public.request_context_rows(p_pid integer) RETURNS bigint
          LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog
          AS 'SELECT count(*) FROM core.request_contexts WHERE backend_pid = p_pid';
-       GRANT EXECUTE ON FUNCTION public.request_context_rows(integer) TO agentdb_api;`,
+       GRANT EXECUTE ON FUNCTION public.request_context_rows(integer) TO agentdb_api;
+       CREATE OR REPLACE FUNCTION public.request_context_age(p_pid integer) RETURNS bigint
+         LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog
+         AS 'WITH aged AS (UPDATE core.request_contexts
+               SET established_at = clock_timestamp() - interval ''2 hours''
+             WHERE backend_pid = p_pid RETURNING 1) SELECT count(*) FROM aged';
+       GRANT EXECUTE ON FUNCTION public.request_context_age(integer) TO agentdb_api;`,
       { paths, env },
     );
     client = new pg.Client(api());
@@ -102,10 +108,10 @@ describe('begin_request context row cost', () => {
       [PLATFORM_ADMIN, id],
     );
 
-  const rowCount = async (pid: number) =>
+  const rowCount = async (pid: number, via: pg.Client = client) =>
     Number(
-      (await client.query<{ n: string }>('SELECT public.request_context_rows($1) AS n', [pid]))
-        .rows[0].n,
+      (await via.query<{ n: string }>('SELECT public.request_context_rows($1) AS n', [pid])).rows[0]
+        .n,
     );
 
   async function walBytes(work: () => Promise<void>): Promise<number> {
@@ -161,6 +167,9 @@ describe('begin_request context row cost', () => {
         await client.query('COMMIT');
       }
     });
+    process.stderr.write(
+      `request context WAL per transaction: old ${(oldWay / ROUNDS).toFixed(1)} B, new ${(newWay / ROUNDS).toFixed(1)} B, ratio ${(newWay / oldWay).toFixed(3)}\n`,
+    );
     // Commit records are the same on both paths; the heap and index records are gone.
     expect(newWay).toBeLessThan(oldWay * 0.7);
     expect(await rowCount(pid)).toBe(1);
@@ -218,6 +227,69 @@ describe('begin_request context row cost', () => {
       expect(await rowCount(freshPid)).toBe(1);
     } finally {
       await fresh.end();
+    }
+  });
+  it('never loses the row of a transaction older than an hour', async () => {
+    const other = new pg.Client(api());
+    await other.connect();
+    const otherPid = (await other.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]
+      .pid;
+    const call = (c: pg.Client) =>
+      c.query(`SELECT core.begin_request('platform', NULL, $1::uuid, $2::uuid, $2::uuid, NULL)`, [
+        PLATFORM_ADMIN,
+        randomUUID(),
+      ]);
+    const age = async (c: pg.Client, pid: number) =>
+      Number(
+        (await c.query<{ n: string }>('SELECT public.request_context_age($1) AS n', [pid])).rows[0]
+          .n,
+      );
+    const fresh = new pg.Client(api());
+    await fresh.connect();
+    try {
+      const freshPid = (await fresh.query<{ pid: number }>('SELECT pg_backend_pid() AS pid'))
+        .rows[0].pid;
+      // another backend leaves a committed row and goes idle; it is backdated beyond the hour
+      await other.query('BEGIN');
+      await call(other);
+      await other.query('COMMIT');
+      expect(await age(client, otherPid)).toBe(1);
+
+      // first request of `fresh`: it had no earlier row, so the sweep removes the aged row of
+      // the other backend; the transaction's own row is then backdated while it is still open
+      await fresh.query('BEGIN');
+      await call(fresh);
+      expect(await rowCount(otherPid, fresh)).toBe(0);
+      expect(await age(fresh, freshPid)).toBe(1);
+      await call(fresh); // matching re-entry of a transaction older than an hour
+      expect(await rowCount(freshPid, fresh)).toBe(1);
+      const ctx = await fresh.query<{ scope: string | null }>(
+        'SELECT core.current_scope() AS scope',
+      );
+      expect(ctx.rows[0].scope).toBe('platform'); // the aged row is still its context
+      await fresh.query('COMMIT');
+      expect(await rowCount(freshPid)).toBe(1);
+
+      // a backend that already has an earlier row does not sweep: the aged row of the other
+      // backend stays until a backend starts without one
+      await other.query('BEGIN');
+      await call(other); // no earlier row of its own: sweeps the aged row of `fresh`
+      await other.query('COMMIT');
+      expect(await rowCount(freshPid)).toBe(0);
+      await fresh.query('BEGIN');
+      await call(fresh); // no earlier row: sweeps, but the other row is not yet aged
+      await fresh.query('COMMIT');
+      expect(await age(client, otherPid)).toBe(1);
+      await fresh.query('BEGIN');
+      await call(fresh); // earlier row replaced, no sweep
+      await age(fresh, freshPid);
+      await call(fresh);
+      await fresh.query('COMMIT');
+      expect(await rowCount(freshPid)).toBe(1);
+      expect(await rowCount(otherPid)).toBe(1);
+    } finally {
+      await fresh.end();
+      await other.end();
     }
   });
 });
