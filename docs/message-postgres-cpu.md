@@ -190,6 +190,39 @@ Claim batches of 62 messages amortize the per-statement costs, so claim gains li
 isolation; in the whole flow, batches average about 3 messages and the claim command's
 cost fell from 3.68 to 1.95 ms per call.
 
+## Admission cost (migration 340)
+
+A profile of the pilot under load put `core.admit_message_batch` at about 16 ms per call
+(about 2.4 messages per call), 10 ms of it in the batch's own statement and the rest in
+fixed work repeated per call, independent of the batch:
+
+- two `core.require_message_capability` calls per distinct recipient (send and read), each
+  re-reading the request context and re-checking scope and tenant lifecycle that the batch
+  command had just checked;
+- the queue name, a SHA-256 over `core.rfc8785_jsonb([tenant, principal])`: three recursive
+  PL/pgSQL canonicalizations per batch command (admit, claim, settle). This is the
+  `rfc8785_jsonb` 8.7 calls per message.
+
+Migration 340 adds `core.message_queue_name(tenant, principal)` (the same bytes, built
+directly; a test compares 500 random pairs with `rfc8785_jsonb`) and
+`core.require_message_grants(tenant, principal, recipient, actions[])` (the same grant query
+and `FOR SHARE` locks, one call per recipient, no repeated checks). Both are internal: no API
+role can execute them. The intent hash was already computed once, in the application
+(`sha256` in each batch entry); admission only compares it. Identity is not cached, so a
+revocation is still seen by the next statement; `synchronous_commit` is untouched.
+
+Measured locally (4 vCPU sandbox shared with the load generator, PostgreSQL 17, whole flow
+through `run.mjs --ladder 4`, 20 s). This machine is noisy, so compare PG CPU per message
+rather than msg/s:
+
+| schema      | delivered/s | PG cores | PG ms per message |
+| ----------- | ----------: | -------: | ----------------: |
+| through 293 |       237.8 |     2.59 |              10.9 |
+| through 293 |       182.4 |     3.01 |              16.5 |
+| with 340    |       299.8 |     2.31 |               7.7 |
+
+The pilot still has to confirm this under its own load (`/root/loadtest`).
+
 ## Left open
 
 - pg-boss `job_common_i5` bloat: `fetch` reads about 100 index pages of completed jobs.
