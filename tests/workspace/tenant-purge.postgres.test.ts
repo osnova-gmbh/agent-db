@@ -429,6 +429,17 @@ describe('tenant purge end to end', () => {
       [A()],
     );
     expect(boundA.rows[0]!['n']).toBeGreaterThan(0);
+    // The seeded pending message is counted for tenant A and tenant B alike.
+    for (const tenantId of [A(), B()]) {
+      const counted = await sq(
+        `SELECT (SELECT coalesce(sum(pending),0) FROM core.message_caller_backlog WHERE tenant_id=$1::uuid)
+              - (SELECT coalesce(sum(released),0) FROM core.message_caller_released WHERE tenant_id=$1::uuid) AS counter,
+                (SELECT count(*) FROM core.message_outbound WHERE tenant_id=$1::uuid AND outcome='pending') AS rows`,
+        [tenantId],
+      );
+      expect(Number(counted.rows[0]!['counter'])).toBe(Number(counted.rows[0]!['rows']));
+      expect(Number(counted.rows[0]!['counter'])).toBeGreaterThan(0);
+    }
     const attemptsA = await sq(
       `SELECT count(*)::int AS n FROM core.work_attempts WHERE tenant_id = $1::uuid`,
       [A()],
@@ -689,6 +700,13 @@ describe('tenant purge end to end', () => {
     const after = await snapshot(A());
     for (const [table, state] of Object.entries(after)) {
       expect(state.count, table).toBe(table === 'core.tenants' ? 1 : 0);
+    }
+    // Purging pending messages leaves no backlog or release counter of A behind.
+    for (const table of ['core.message_caller_backlog', 'core.message_caller_released']) {
+      const left = await sq(`SELECT count(*)::int AS n FROM ${table} WHERE tenant_id=$1::uuid`, [
+        A(),
+      ]);
+      expect(left.rows[0]!['n'], table).toBe(0);
     }
     expect(await tenantFiles(A())).toEqual({});
     expect(jobIdsA.length).toBeGreaterThan(0);

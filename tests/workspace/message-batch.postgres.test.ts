@@ -813,6 +813,21 @@ describe('batched external message commands', () => {
     await waitForDatabase(await databaseNow(700));
     await outbox.reconcile();
     expect((await outbox.inspect(lost.deliveryId)).outcome).toBe('expired');
+    // A cancelled job is a cancelled obligation: reconciliation settles it and releases the slot.
+    const afterLost = await backlog(ada);
+    expect(afterLost.counter).toBe(start.counter);
+    const doomed = await outbox.enqueue((await message('batch-a', { ttlMs: 600 })).intent as never);
+    expect((await backlog(ada)).counter).toBe(start.counter + 1);
+    await stack.queueFixtureQuery(
+      "UPDATE pgboss.job SET state='cancelled' WHERE data->>'deliveryId'=$1",
+      [doomed.deliveryId],
+    );
+    await waitForDatabase(await databaseNow(700));
+    await outbox.reconcile();
+    expect((await outbox.inspect(doomed.deliveryId)).outcome).not.toBe('pending');
+    const cancelled = await backlog(ada);
+    expect(cancelled.counter).toBe(start.counter);
+    expect(cancelled.rows).toBe(cancelled.counter);
     // The retention purge (its own schedule since #337) deletes settled rows only; the counter stays put.
     await new Promise((resolve) => setTimeout(resolve, 2600));
     await outbox.purgeRetention();
