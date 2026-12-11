@@ -13,6 +13,8 @@ import { RELEASE_MANIFEST } from '../packages/platform-runtime/dist/index.js';
 export const GATES = ['trusted-edge', 'runtime-ddl-denial', 'artifact-upload'];
 
 let seeded = false;
+/** Tenant ids created by seedTenant, keyed by test subject. */
+const tenants = {};
 
 function apiBase(env = process.env) {
   const port = env.AGENTDB_API_HOST_PORT ?? '18080';
@@ -82,12 +84,13 @@ async function createTenantMembership(apiBaseUrl, subject) {
     }),
   });
   if (!membership.ok) throw new Error(`membership create failed: ${membership.status}`);
+  return tenantBody.tenantId;
 }
 
 async function seedTenant(apiBaseUrl) {
   if (seeded) return;
-  await createTenantMembership(apiBaseUrl, 'ada');
-  await createTenantMembership(apiBaseUrl, 'bev');
+  tenants.ada = await createTenantMembership(apiBaseUrl, 'ada');
+  tenants.bev = await createTenantMembership(apiBaseUrl, 'bev');
   seeded = true;
 }
 
@@ -358,16 +361,27 @@ const checks = {
     if (cross.status !== 404 && cross.status !== 403) {
       throw new Error(`cross-tenant read was not denied (${cross.status})`);
     }
+    // Identifiers only, so a caller can read the artifact again later (for example after a restart).
+    return {
+      tenantId: tenants.ada,
+      otherTenantId: tenants.bev,
+      uploadId: allocBody.uploadId,
+      artifactId: finBody.artifactId,
+      sha256: digest,
+      byteLength: Buffer.byteLength(body),
+    };
   },
 };
 
 export async function main(env = process.env) {
   seeded = false;
+  delete tenants.ada;
+  delete tenants.bev;
   const results = [];
   for (const id of GATES) {
     try {
-      await checks[id](env);
-      results.push({ gate: id, status: 'PASS' });
+      const evidence = await checks[id](env);
+      results.push({ gate: id, status: 'PASS', ...(evidence ? { evidence } : {}) });
     } catch (error) {
       results.push({
         gate: id,

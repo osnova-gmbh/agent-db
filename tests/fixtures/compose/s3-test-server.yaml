@@ -1,0 +1,61 @@
+# Test-only override for infra/compose/standalone.yaml: replaces MinIO with a
+# disposable versitygw S3 server (Apache-2.0) built by scripts/s3-test-server-image.mjs.
+# MinIO is moved to an inactive profile, so it is neither created nor started.
+# The server's root credentials are the per-run object-store credentials; they reach
+# the container through interpolation only and are never written to this file.
+
+services:
+  minio:
+    profiles: ['standalone-minio']
+
+  s3-test-server:
+    image: agentdb-s3-test-server:830eaa9e09dc
+    pull_policy: never
+    environment:
+      ROOT_ACCESS_KEY_ID: ${AGENTDB_OBJECT_STORE_ACCESS_KEY:?object store access key is required}
+      ROOT_SECRET_ACCESS_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:?object store secret key is required}
+    volumes:
+      - s3_test_data:/data
+    networks:
+      - agentdb
+    cpus: 1
+    mem_limit: 1g
+    labels:
+      agentdb.repository: agent-db
+      agentdb.purpose: standalone-s3-test-server
+      agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
+      agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
+      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: 'no'
+
+  migrator:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      s3-test-server:
+        condition: service_healthy
+    environment:
+      AGENTDB_OBJECT_STORE_ENDPOINT: http://s3-test-server:7070
+
+  api:
+    environment:
+      AGENTDB_OBJECT_STORE_ENDPOINT: http://s3-test-server:7070
+
+  coordinator:
+    environment:
+      AGENTDB_OBJECT_STORE_ENDPOINT: http://s3-test-server:7070
+
+volumes:
+  s3_test_data:
+    labels:
+      agentdb.repository: agent-db
+      agentdb.purpose: standalone-s3-test-server
+      agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
+      agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
+      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
