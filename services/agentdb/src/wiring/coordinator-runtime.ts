@@ -1,10 +1,6 @@
 import { Pool } from 'pg';
 import { configureActionProviders } from './action-providers.js';
 import {
-  createProductionArtifactStoreAdapters,
-  createObjectStoreReadinessProbe,
-} from '@agentdb/artifact-store';
-import {
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
   createCoordinatorTimerQueue,
@@ -17,6 +13,10 @@ import {
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import {
+  artifactStoreReadinessCheck,
+  buildArtifactStoreRuntime,
+} from './artifact-store-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode } from './recovery-startup.js';
 import { requireQueueCutoverReadiness } from './queue-cutover-readiness.js';
@@ -35,16 +35,9 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
   const env = runtimeEnvFromConfig(config, process.env, 'coordinator');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-coordinator');
   const pools = createRuntimePools({ service: 'coordinator', env });
-  const storeConfig = {
-    endpoint: config.objectStore.endpoint,
-    bucket: config.objectStore.bucket,
-    region: config.objectStore.region,
-    accessKeyId: env[config.objectStore.accessKey.envVar] ?? '',
-    secretAccessKey: env[config.objectStore.secretKey.envVar] ?? '',
-    forcePathStyle: true,
-  };
-  const artifacts = createProductionArtifactStoreAdapters(storeConfig);
-  const objectStoreProbe = createObjectStoreReadinessProbe(storeConfig);
+  const artifactStore = buildArtifactStoreRuntime(config, env);
+  const artifacts = artifactStore.adapters;
+  const retention = artifacts.createCoordinatorRetention();
   const queue = createPgBossAdapters({
     host: config.core.host,
     port: config.core.port,
@@ -65,11 +58,13 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
       await pools.connect();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       await requireQueueCutoverReadiness(pools.core as Pool, config.mode);
-      const storeReady = await objectStoreProbe.check();
-      if (!storeReady.ready) throw new Error(storeReady.detail ?? 'object store unavailable');
+      await artifactStore.assertReady();
+      // Removes interrupted uploads and deletions left by a previous process.
+      await retention.reconcile();
       probes = createProbeServer({
         service: 'coordinator',
         pools,
+        readinessChecks: [artifactStoreReadinessCheck(artifactStore.probe)],
         port: config.coordinator.probePort,
       });
       await probes.listen();
@@ -89,7 +84,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
         timerQueue: createCoordinatorTimerQueue(pools.core as Pool, transactionalQueue),
         queue: queue.createCoordinatorQueue(),
         maintenance: queue.createCoordinatorMaintenanceQueue(),
-        artifacts: artifacts.createCoordinatorRetention(),
+        artifacts: retention,
         telemetry: telemetryRuntime.telemetry,
         providers,
       });

@@ -18,12 +18,22 @@ export function runtimeEnvFromConfig(
   merged['AGENTDB_PG_HOST'] = config.core.host;
   merged['POSTGRES_HOST_PORT'] = String(config.core.port);
   merged['POSTGRES_DB'] = config.core.database;
+  merged['AGENTDB_ARTIFACT_STORE'] = config.artifactStore.backend;
+  if (config.artifactStore.backend === 'filesystem') {
+    merged['AGENTDB_ARTIFACT_ROOT'] = config.artifactStore.root;
+  } else {
+    delete merged['AGENTDB_ARTIFACT_ROOT'];
+  }
   const secrets: Array<[string, { envVar: string; configured: boolean }]> = [
     ['AGENTDB_PASSWORD_agentdb_migrator', config.migrator.password],
     ['AGENTDB_PASSWORD_agentdb_queue_migrator', config.queue.password],
-    ['AGENTDB_OBJECT_STORE_ACCESS_KEY', config.objectStore.accessKey],
-    ['AGENTDB_OBJECT_STORE_SECRET_KEY', config.objectStore.secretKey],
   ];
+  if (config.artifactStore.backend === 's3') {
+    secrets.push(
+      ['AGENTDB_OBJECT_STORE_ACCESS_KEY', config.objectStore.accessKey],
+      ['AGENTDB_OBJECT_STORE_SECRET_KEY', config.objectStore.secretKey],
+    );
+  }
   for (const [key, reference] of secrets) {
     if (reference.configured) {
       merged[key] = secretValue(env, reference.envVar);

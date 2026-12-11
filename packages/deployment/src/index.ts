@@ -46,12 +46,18 @@ export {
   loadDeploymentConfig,
   redactDeploymentConfig,
   type AgentDbDeploymentConfig,
+  type ArtifactStoreBackendKind,
+  type ArtifactStoreConfig,
   type ConfigValidationIssue,
   type DeploymentConfigScope,
   type DeploymentMode,
   type LoadedDeploymentConfig,
   type RecoveryMode,
 } from './config/load.js';
+export {
+  artifactStoreSettingsFromConfig,
+  assertArtifactStoreReady,
+} from './wiring/artifact-store.js';
 export {
   DOCKER_CLIENTGEN_PYTHON_CONTAINER,
   DOCKER_CLIENTGEN_TS_CONTAINER,

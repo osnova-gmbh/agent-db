@@ -11,8 +11,8 @@ import {
   normalizeSecuritySnapshot,
 } from '@agentdb/db-core';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
-import { createObjectStoreReadinessProbe } from '@agentdb/artifact-store';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
+import { artifactStoreSettingsFromConfig, assertArtifactStoreReady } from './artifact-store.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
 
 function repoRoot(): string {
@@ -78,16 +78,5 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
   } finally {
     await client.end();
   }
-  const storeProbe = createObjectStoreReadinessProbe({
-    endpoint: config.objectStore.endpoint,
-    bucket: config.objectStore.bucket,
-    region: config.objectStore.region,
-    accessKeyId: secretValue(env, config.objectStore.accessKey.envVar),
-    secretAccessKey: secretValue(env, config.objectStore.secretKey.envVar),
-    forcePathStyle: true,
-  });
-  const storeReady = await storeProbe.check();
-  if (!storeReady.ready) {
-    throw new Error(storeReady.detail ?? 'object store verify failed');
-  }
+  await assertArtifactStoreReady(artifactStoreSettingsFromConfig(config, env));
 }

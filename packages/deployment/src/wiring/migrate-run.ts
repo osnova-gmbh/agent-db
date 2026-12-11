@@ -11,7 +11,7 @@ import {
   queueInstallPreludeStatements,
   queueOwnershipAndGrantStatements,
 } from '@agentdb/queue-boundary/install';
-import { ensureS3Bucket } from '@agentdb/artifact-store';
+import { ensureS3Bucket, type ObjectStoreConnectionConfig } from '@agentdb/artifact-store';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
 import {
@@ -20,6 +20,7 @@ import {
   withAdminClient,
   withStandaloneDatabase,
 } from './database-setup.js';
+import { artifactStoreSettingsFromConfig, assertArtifactStoreReady } from './artifact-store.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
 
 function repoRoot(): string {
@@ -99,29 +100,28 @@ async function migrateDatabase(
   for (const sql of queueOwnershipAndGrantStatements()) {
     await execSql(adminConfig, sql);
   }
-  const storeConfig = {
-    endpoint: config.objectStore.endpoint,
-    bucket: config.objectStore.bucket,
-    region: config.objectStore.region,
-    accessKeyId: secretValue(env, config.objectStore.accessKey.envVar),
-    secretAccessKey: secretValue(env, config.objectStore.secretKey.envVar),
-    forcePathStyle: true,
-  };
-  let bucketReady = false;
+  const artifactStore = artifactStoreSettingsFromConfig(config, env);
+  if (artifactStore.backend === 's3') {
+    await ensureBucket(artifactStore.objectStore);
+  } else {
+    // The filesystem root is provisioned by the operator (a mounted volume); the
+    // migrator only confirms that it exists and is writable.
+    await assertArtifactStoreReady(artifactStore);
+  }
+}
+
+async function ensureBucket(storeConfig: ObjectStoreConnectionConfig): Promise<void> {
   let lastBucketError: unknown;
   for (let attempt = 0; attempt < 15; attempt += 1) {
     try {
       await ensureS3Bucket(storeConfig);
-      bucketReady = true;
-      break;
+      return;
     } catch (error) {
       lastBucketError = error;
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
-  if (!bucketReady) {
-    throw lastBucketError instanceof Error
-      ? lastBucketError
-      : new Error('object store bucket setup failed');
-  }
+  throw lastBucketError instanceof Error
+    ? lastBucketError
+    : new Error('object store bucket setup failed');
 }

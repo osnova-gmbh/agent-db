@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dockerBin, preflightDocker, runCommand } from './compose.mjs';
 
@@ -35,13 +35,16 @@ function composeFiles(stable) {
 function composeArgs(extra, stable, env) {
   const project = env.COMPOSE_PROJECT_NAME;
   const prefix = project ? ['compose', '-p', project] : ['compose'];
-  const testOverride = env.AGENTDB_TEST_STANDALONE_COMPOSE_OVERRIDE_FILE;
+  // Test-only overrides; several files are separated by the platform path delimiter.
+  const testOverrides = (env.AGENTDB_TEST_STANDALONE_COMPOSE_OVERRIDE_FILE ?? '')
+    .split(delimiter)
+    .filter(Boolean);
   return [
     ...prefix,
     '--env-file',
     envFile,
     ...composeFiles(stable),
-    ...(testOverride ? ['-f', testOverride] : []),
+    ...testOverrides.flatMap((file) => ['-f', file]),
     ...extra,
   ];
 }

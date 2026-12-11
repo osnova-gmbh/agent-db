@@ -7,9 +7,12 @@ import {
   type ObjectStoreConnectionConfig,
 } from '../../packages/artifact-store/src/index.ts';
 import { dockerBin, runCommand } from '../../scripts/compose.mjs';
-import { ensureMinioImage, MINIO_IMAGE } from '../../scripts/minio-image.mjs';
+import {
+  ensureS3TestServerImage,
+  S3_TEST_SERVER_IMAGE,
+} from '../../scripts/s3-test-server-image.mjs';
 
-export interface MinioFixture {
+export interface S3TestServer {
   readonly config: ObjectStoreConnectionConfig;
   readonly containerName: string;
   readonly volumeName: string;
@@ -17,6 +20,8 @@ export interface MinioFixture {
   startContainer(): Promise<void>;
   cleanup(): Promise<void>;
 }
+
+const RESOURCE_LIMITS = ['--cpus', '1', '--memory', '1g'];
 
 async function freePort(): Promise<number> {
   const server = createServer();
@@ -30,7 +35,7 @@ async function freePort(): Promise<number> {
 }
 
 async function waitForServer(endpoint: string): Promise<void> {
-  const url = `${endpoint}/minio/health/live`;
+  const url = `${endpoint}/health`;
   let lastFailure = 'unavailable';
   for (let attempt = 0; attempt < 30; attempt += 1) {
     try {
@@ -42,7 +47,7 @@ async function waitForServer(endpoint: string): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error(`MinIO server did not become ready (${lastFailure})`);
+  throw new Error(`S3 test server did not become ready (${lastFailure})`);
 }
 
 async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void> {
@@ -52,7 +57,7 @@ async function waitForBucket(config: ObjectStoreConnectionConfig): Promise<void>
     if (result.ready) return;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error('MinIO bucket did not become ready');
+  throw new Error('S3 test server bucket did not become ready');
 }
 
 function missingDockerResource(error: unknown): boolean {
@@ -77,22 +82,28 @@ async function cleanupResources(
     if (!missingDockerResource(error)) errors.push(error);
   }
   if (errors.length > 0) {
-    throw new AggregateError(errors, 'MinIO fixture cleanup failed');
+    throw new AggregateError(errors, 'S3 test server cleanup failed');
   }
 }
 
-export async function startMinioFixture(): Promise<MinioFixture> {
-  await ensureMinioImage();
+/**
+ * Starts a disposable versitygw container with fresh credentials and an empty
+ * bucket. Credentials reach the container only through the docker process
+ * environment (`-e NAME` without a value), so they never appear in command
+ * arguments or error messages.
+ */
+export async function startS3TestServer(): Promise<S3TestServer> {
+  await ensureS3TestServerImage();
   const uniqueId = randomBytes(4).toString('hex');
   const project = disposableComposeProjectName('artifact-store', uniqueId);
-  const containerName = `${project}-minio`;
+  const containerName = `${project}-s3`;
   const volumeName = `${containerName}-data`;
   const port = await freePort();
   const createdAt = new Date().toISOString();
   const labels = createDockerResourceLabels({
     repository: 'agent-db',
     purpose: 'artifact-store-integration',
-    owner: 'artifact-store-minio',
+    owner: 'artifact-store-s3-test-server',
     createdAt,
     cleanupPermitted: true,
   });
@@ -105,9 +116,14 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     endpoint: `http://127.0.0.1:${port}`,
     bucket: `hndb-test-artifacts-${uniqueId}`,
     region: 'us-east-1',
-    accessKeyId: 'test-access-key',
-    secretAccessKey: 'test-secret-key-value',
+    accessKeyId: `test${randomBytes(8).toString('hex')}`,
+    secretAccessKey: randomBytes(24).toString('hex'),
     forcePathStyle: true,
+  };
+  const dockerEnv = {
+    ...process.env,
+    ROOT_ACCESS_KEY_ID: config.accessKeyId,
+    ROOT_SECRET_ACCESS_KEY: config.secretAccessKey,
   };
   try {
     await runCommand(bin, ['volume', 'create', '--name', volumeName, ...labelArgs], {
@@ -118,24 +134,21 @@ export async function startMinioFixture(): Promise<MinioFixture> {
       [
         'run',
         '-d',
-        '--user',
-        '0:0',
         '--name',
         containerName,
+        ...RESOURCE_LIMITS,
         '-p',
-        `127.0.0.1:${port}:9000`,
+        `127.0.0.1:${port}:7070`,
         '-v',
         `${volumeName}:/data`,
         ...labelArgs,
         '-e',
-        'MINIO_ROOT_USER=test-access-key',
+        'ROOT_ACCESS_KEY_ID',
         '-e',
-        'MINIO_ROOT_PASSWORD=test-secret-key-value',
-        MINIO_IMAGE,
-        'server',
-        '/data',
+        'ROOT_SECRET_ACCESS_KEY',
+        S3_TEST_SERVER_IMAGE,
       ],
-      { timeoutMs: 120_000 },
+      { env: dockerEnv, timeoutMs: 120_000 },
     );
     await waitForServer(config.endpoint);
     await ensureS3Bucket(config);
@@ -144,7 +157,7 @@ export async function startMinioFixture(): Promise<MinioFixture> {
     try {
       await cleanupResources(bin, containerName, volumeName);
     } catch (cleanupError) {
-      throw new AggregateError([error, cleanupError], 'MinIO fixture startup and cleanup failed');
+      throw new AggregateError([error, cleanupError], 'S3 test server startup and cleanup failed');
     }
     throw error;
   }
