@@ -31,8 +31,9 @@ async function runBin(...args: string[]): Promise<void> {
   process.argv = ['node', 'agentdb', ...args];
   vi.resetModules();
   await import('../../services/agentdb/src/bin.ts');
-  // main() is async and the entry point does not expose its promise.
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // main() is async and the entry point does not expose its promise: let its microtasks settle.
+  await vi.waitFor(() => undefined);
+  await new Promise((resolve) => setImmediate(resolve));
 }
 
 function expectNoCompose(): void {
@@ -89,9 +90,9 @@ describe('agentdb service CLI argument parsing', () => {
         migrate: deployment.composeMigrator,
         verify: deployment.composeVerifier,
       }[mode];
-      expect(compose).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(compose).toHaveBeenCalledTimes(1));
       if (mode === 'api' || mode === 'coordinator') {
-        expect(runProcessShell).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(runProcessShell).toHaveBeenCalledTimes(1));
       }
     },
   );
