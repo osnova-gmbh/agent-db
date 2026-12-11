@@ -96,7 +96,7 @@ export function readComposeEnv(paths = composePaths()) {
   return values;
 }
 
-function composeArgs(paths, extra, env = process.env) {
+export function composeArgs(paths, extra, env = process.env) {
   const project = env.AGENTDB_COMPOSE_PROJECT;
   const prefix = project ? ['compose', '-p', project] : ['compose'];
   // Explicit isolated gate override; ordinary deployment retains its own network.
@@ -123,12 +123,15 @@ export async function composeConfig(options = {}) {
   });
 }
 
+// Always rebuild so a stale local image tag cannot bypass the digest-pinned build context.
+export const COMPOSE_UP_ARGS = ['up', '-d', '--wait', '--build'];
+
 export async function composeUp(options = {}) {
   const paths = options.paths ?? composePaths();
   const env = options.env ?? process.env;
   await preflightDocker(env);
   ensureLocalEnv(paths);
-  return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait'], env), {
+  return runCommand(dockerBin(env), composeArgs(paths, COMPOSE_UP_ARGS, env), {
     env,
     cwd: paths.composeDir,
     timeoutMs: 180_000,
