@@ -80,6 +80,13 @@
       "work": "tenant-bound-workers",
       "owner": "tenant-separation",
       "reservedAt": "2026-12-11"
+    },
+    {
+      "first": 340,
+      "last": 349,
+      "work": "message-admission-cost",
+      "owner": "agent-messaging",
+      "reservedAt": "2026-12-11"
     }
   ]
 }
