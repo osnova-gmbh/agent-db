@@ -282,6 +282,42 @@ shred -u tokens.json
   in a container.
 - Each level resets `pg_stat_statements`. Every message is new and expires after 290 s.
 
+### Fixed arrival rate, TLS, off-box and soak runs
+
+The ladder above is closed-loop: N clients each wait for their reply, so a slow system is
+offered less load. For capacity numbers and soaks, use an open loop.
+
+- `--rate 100,200,300` replaces `--ladder`: messages arrive on schedule at that many per
+  second, spread round-robin over all caller tokens, whatever the system does. Latency and
+  send time are the scheduled ones, so queueing shows as latency. When `--max-inflight`
+  (default 2000) requests are already open the arrival is counted as `dropped`.
+- `--min-callers 50` refuses to run with fewer caller tokens.
+- `--base https://<host>` drives the TLS proxy; `--ca <pem>` names the certificate
+  authority (or self-signed certificate) it chains to. Certificate verification is never
+  switched off. `--tls-local` puts a throwaway local TLS proxy (`tls-proxy.mjs`) in front of
+  the local stack, to test this path.
+- `--pg-cpu-ssh '["ssh","-i","<key>","-o","UserKnownHostsFile=<file>","root@<host>"]'`
+  reads the database CPU over ssh (`--pg-cpu docker:<container>` there, or `proc`) when the
+  load generator is not on the database box. The host and gateway CPU columns stay empty
+  then; read them on the box (`pidstat -p <pid> 60`). Reach the administrative database
+  connection through an ssh port forward (`ssh -N -L 55432:127.0.0.1:5432 ...`), not an open
+  port.
+- `--soak-ms 14400000 --interval-ms 300000` runs the first rate for four hours as 48
+  measured intervals; each is appended to `<out>/soak.jsonl` as it ends (delivered/s,
+  latency, PostgreSQL CPU, non-2xx, dropped), so a run that dies still leaves its data.
+  Each interval drains its in-flight messages before it is summarised, so use intervals of
+  minutes. Start long runs with `setsid nohup`.
+- `--serve` (local stack only) starts the host, and with `--tls-local` the TLS proxy, writes
+  `<out>/serve.json` and `<out>/tokens.json` (mode 0600) and waits for SIGTERM, so a second
+  `run.mjs --base ... --db-deliveries` can be tested against it before it is pointed at the
+  pilot. `stack.mjs up --callers 60` seeds enough callers.
+
+`scripts/message-load/pg-tuning/tune.mjs` applies one PostgreSQL tuning candidate at a
+time (`candidates.json`), runs a measurement command and restores the previous settings,
+also when the command fails; `sweep` puts a run on the unchanged configuration between all
+candidates. It never touches `synchronous_commit`, `fsync` or `full_page_writes`. See
+`docs/runbooks/message-load-pilot.md`.
+
 ## Tracing
 
 The host settings take an optional `tracing` block, the same two keys the gateway uses:

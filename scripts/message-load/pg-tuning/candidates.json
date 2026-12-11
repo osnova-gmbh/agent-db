@@ -1,0 +1,36 @@
+{
+  "note": "Each candidate is measured on its own, between runs on the unchanged configuration. synchronous_commit, fsync and full_page_writes are never touched; tune.mjs refuses them.",
+  "candidates": {
+    "shared-buffers": {
+      "description": "Larger buffer cache. Needs a restart. The value assumes a box with at least 8 GB RAM; override with --set shared_buffers=<size> (about 25% of RAM).",
+      "settings": { "shared_buffers": "2GB" },
+      "restart": true
+    },
+    "jit-off": {
+      "description": "No JIT compilation. The message statements are far below the JIT cost threshold, so this guards against a plan crossing it under load.",
+      "settings": { "jit": "off" }
+    },
+    "wal-compression": {
+      "description": "Compress full-page images in WAL: less WAL volume and I/O for more CPU. Only a gain when WAL writes are the limit.",
+      "settings": { "wal_compression": "on" }
+    },
+    "group-commit": {
+      "description": "commit_delay with commit_siblings: lets concurrent commits share one WAL flush. It never makes a commit asynchronous: each commit still waits for its flush. Only useful with many concurrent committers.",
+      "settings": { "commit_delay": "200", "commit_siblings": "5" }
+    },
+    "pgboss-autovacuum": {
+      "description": "Aggressive autovacuum on the pg-boss job partitions (storage parameters on the partitions, not on the partitioned pgboss.job): removes dead entries of the partial index that pg-boss fetch scans.",
+      "settings": {},
+      "sql": {
+        "apply": [
+          "ALTER TABLE pgboss.job_common SET (autovacuum_vacuum_scale_factor=0.01, autovacuum_vacuum_threshold=1000, autovacuum_vacuum_cost_delay=0)",
+          "ALTER TABLE pgboss.job_dependency SET (autovacuum_vacuum_scale_factor=0.01, autovacuum_vacuum_threshold=1000, autovacuum_vacuum_cost_delay=0)"
+        ],
+        "revert": [
+          "ALTER TABLE pgboss.job_common RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold, autovacuum_vacuum_cost_delay)",
+          "ALTER TABLE pgboss.job_dependency RESET (autovacuum_vacuum_scale_factor, autovacuum_vacuum_threshold, autovacuum_vacuum_cost_delay)"
+        ]
+      }
+    }
+  }
+}

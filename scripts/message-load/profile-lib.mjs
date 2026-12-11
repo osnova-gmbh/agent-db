@@ -15,8 +15,43 @@ import pg from 'pg';
 const run = promisify(execFile);
 const CLK_TCK = 100;
 
-/** Returns a function giving cumulative CPU seconds of the database. */
-export function pgCpuReader(spec) {
+/**
+ * Returns a function giving cumulative CPU seconds of the database.
+ * `ssh` (a JSON array, or words separated by spaces, e.g. the ssh command with its key and
+ * host) runs the reading on another machine, for a load generator that is not on the
+ * database box: `docker:<container>` reads the cgroup there, `proc` sums the CPU time of
+ * the postgres processes there. The ssh command is never printed.
+ */
+export function pgCpuReader(spec, ssh) {
+  if (ssh) {
+    const prefix = ssh.trim().startsWith('[') ? JSON.parse(ssh) : ssh.trim().split(/\s+/);
+    const remote = async (command) => {
+      const { stdout } = await run(prefix[0], [...prefix.slice(1), command], { timeout: 30000 });
+      return stdout;
+    };
+    if (spec.startsWith('docker:')) {
+      const container = spec.slice('docker:'.length);
+      if (!/^[A-Za-z0-9_.-]+$/.test(container)) throw new Error('bad container name');
+      return async () => {
+        const stdout = await remote(
+          `docker exec ${container} sh -c 'cat /sys/fs/cgroup/cpu.stat 2>/dev/null || echo "v1 $(cat /sys/fs/cgroup/cpuacct/cpuacct.usage)"'`,
+        );
+        const v2 = /usage_usec (\d+)/.exec(stdout);
+        if (v2) return Number(v2[1]) / 1e6;
+        const v1 = /v1 (\d+)/.exec(stdout);
+        if (v1) return Number(v1[1]) / 1e9;
+        throw new Error('no cgroup CPU usage in the remote container');
+      };
+    }
+    if (spec === 'proc')
+      return async () =>
+        Number(
+          (
+            await remote('ps -C postgres -o times= | awk \'{s+=$1} END{printf "%d\\n", s}\'')
+          ).trim(),
+        );
+    throw new Error('--pg-cpu must be docker:<container> or proc');
+  }
   if (spec.startsWith('docker:')) {
     const container = spec.slice('docker:'.length);
     // cgroup v2 (cpu.stat usage_usec) or v1 (cpuacct.usage in nanoseconds).
