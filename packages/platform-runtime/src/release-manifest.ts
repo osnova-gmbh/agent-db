@@ -232,7 +232,7 @@ export const RELEASE_MANIFEST = {
     schema: '000217__operator_bootstrap',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '68d1159f94f7f0c8cf38362177b37072a7cf856ba95bfbfcbd01b8fad1f74daa',
+    openapi: '8eb633f5c172ad3160af11169bab8d1d1b20ce3dc93bb0693095453c6d33ff7c',
     sdk: '1/0.1.12',
   },
   api: {
@@ -291,7 +291,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'b151ef984c66af0991d173afad136a48b23b65ba22baf64363c0056ecd7d402a',
-    python: '38577ed4469e9d0ecaf598b4b9cc46c7cfaef33a41e9e609f70055c5f03c563b',
+    typescript: '03cbec3688a5d60b7e056ba40451c9fec6fbf10d3230f225d53eccee3893ea2d',
+    python: '49e826fbc8887a117cb8295a3e24fc6152008f7f6873bd0591e836c38a8d692d',
   },
 } as const;

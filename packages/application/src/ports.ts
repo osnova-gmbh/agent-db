@@ -200,6 +200,13 @@ export interface CoordinatorMaintenanceQueuePort {
   readonly capability: 'coordinator-maintenance-queue';
   startOrphanCleanup(handler: () => Promise<void>): Promise<void>;
   startFailedWorkProjection(handler: () => Promise<void>): Promise<void>;
+  /** Periodic, cluster-exclusive tick for the tenant purge runner. */
+  startTenantPurge?(handler: () => Promise<void>): Promise<void>;
+  /**
+   * Delete queue jobs by id through the queue library's public API (coordinator queue
+   * role). Returns how many jobs were removed; ids that are already gone count as 0.
+   */
+  deleteJobs?(queue: string, jobIds: readonly string[]): Promise<number>;
   stop(): Promise<void>;
 }
 export interface ApiArtifactTransferPort {
@@ -224,6 +231,8 @@ export interface CoordinatorArtifactRetentionPort {
     auditId: AgentDbId;
   }): Promise<void>;
   reconcile(): Promise<void>;
+  /** Idempotently deletes every artifact body under `t/<tenantId>/`; returns objects removed. */
+  deleteTenantPrefix(tenantId: AgentDbId): Promise<{ deleted: number }>;
 }
 export interface SignedModuleMigratorPort {
   readonly capability: 'signed-module-migrator';

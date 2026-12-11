@@ -50,6 +50,7 @@ describe('declared projection rebuild on PostgreSQL 17', () => {
         capability: 'coordinator-artifact-retention',
         deleteClaimed: async () => undefined,
         reconcile: async () => undefined,
+        deleteTenantPrefix: async () => ({ deleted: 0 }),
       },
       telemetry: { capability: 'redacted-telemetry', record: () => undefined },
       instanceId: project,

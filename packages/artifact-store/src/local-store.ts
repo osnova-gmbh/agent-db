@@ -7,6 +7,7 @@ import type {
 } from '@agentdb/application';
 import { ArtifactStoreError } from './errors.js';
 import { bytesToAsyncIterable, collectBoundedBody } from './streaming.js';
+import { deleteLocalTenantPrefix } from './tenant-prefix.js';
 import {
   DEFAULT_MAX_ARTIFACT_BYTES,
   type ArtifactStoreBackend,
@@ -93,6 +94,7 @@ export function createLocalArtifactStore(
     async reconcile() {
       return;
     },
+    deleteTenantPrefix: (tenantId) => deleteLocalTenantPrefix(root, tenantId),
     async close() {
       return;
     },
@@ -127,5 +129,6 @@ export function createCoordinatorRetention(
     capability: 'coordinator-artifact-retention',
     deleteClaimed: (input) => store.deleteClaimed(input),
     reconcile: () => store.reconcile(),
+    deleteTenantPrefix: (tenantId) => store.deleteTenantPrefix(tenantId),
   };
 }

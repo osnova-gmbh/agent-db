@@ -245,6 +245,7 @@ describe('bounded coordinator scheduler', () => {
         capability: 'coordinator-artifact-retention',
         deleteClaimed: deleted,
         reconcile: async () => undefined,
+        deleteTenantPrefix: async () => ({ deleted: 0 }),
       },
       telemetry: { capability: 'redacted-telemetry', record: () => undefined },
     });

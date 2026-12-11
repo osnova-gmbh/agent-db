@@ -77,7 +77,8 @@ export {
   createCoordinatorRetention,
   createLocalArtifactStore,
 } from './local-store.js';
-export { createS3ArtifactStore, ensureS3Bucket } from './s3-store.js';
+export { createS3ArtifactStore, ensureS3Bucket, type S3ArtifactStoreOptions } from './s3-store.js';
+export { assertTenantId, deleteLocalTenantPrefix, tenantKeyPrefix } from './tenant-prefix.js';
 export { assertObjectStoreConfig, configuredObjectStoreFromEnv } from './config.js';
 export { ArtifactStoreError, wrapObjectStoreError } from './errors.js';
 export {
