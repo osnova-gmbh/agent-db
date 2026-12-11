@@ -428,6 +428,50 @@ describe('deployment auth adapters', () => {
     ).rejects.toMatchObject({ code: 'permission_denied' });
   });
 
+  it('resolves principal and memberships in one directory call per request, never cached', async () => {
+    const now = 1_700_000_000;
+    const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    let answer: Awaited<ReturnType<NonNullable<PrincipalMembershipDirectory['resolvePrincipal']>>> =
+      {
+        identity: { principalId: PRINCIPAL_ID, kind: 'user', status: 'active' },
+        memberships: [{ tenantId: TENANT_ID }],
+      };
+    const resolvePrincipal = vi.fn(async () => answer);
+    const lookupIdentity = vi.fn(async () => undefined);
+    const listActiveMemberships = vi.fn(async () => []);
+    const { authenticator, keys } = createAuthenticator({
+      now: () => now,
+      directory: { resolvePrincipal, lookupIdentity, listActiveMemberships },
+    });
+    const authenticate = () =>
+      authenticator.authenticate({
+        authorizationHeader: `Bearer ${signJwt(keys.privateKey, validPayload(now), header)}`,
+        path: '/v1/runs',
+        requestId: 'req',
+        correlationId: 'corr',
+      });
+    const context = await authenticate();
+    expect(context).toMatchObject({ scope: 'tenant', tenantId: TENANT_ID });
+    expect(resolvePrincipal).toHaveBeenCalledTimes(1);
+    expect(resolvePrincipal).toHaveBeenCalledWith(ISSUER, 'user-1');
+    expect(lookupIdentity).not.toHaveBeenCalled();
+    expect(listActiveMemberships).not.toHaveBeenCalled();
+
+    // Each revocation is seen by the very next request.
+    answer = { identity: answer.identity, memberships: [] };
+    await expect(authenticate()).rejects.toMatchObject({ code: 'permission_denied' });
+    answer = {
+      identity: { principalId: PRINCIPAL_ID, kind: 'user', status: 'revoked' },
+      memberships: [{ tenantId: TENANT_ID }],
+    };
+    await expect(authenticate()).rejects.toMatchObject({ code: 'authentication_required' });
+    answer = { memberships: [] };
+    await expect(authenticate()).rejects.toMatchObject({ code: 'authentication_required' });
+    expect(resolvePrincipal).toHaveBeenCalledTimes(4);
+    expect(lookupIdentity).not.toHaveBeenCalled();
+    expect(listActiveMemberships).not.toHaveBeenCalled();
+  });
+
   it('enforces platform admin binding and admin route scope', async () => {
     const now = 1_700_000_000;
     const header = { alg: 'RS256', kid: KID, typ: 'JWT' };

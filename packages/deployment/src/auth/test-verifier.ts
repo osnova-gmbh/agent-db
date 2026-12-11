@@ -2,7 +2,11 @@ import type { AuthenticatedRequestContext, RequestAuthenticationPort } from '@ag
 import type { PlatformAdminBinding, PrincipalMembershipDirectory } from './types.js';
 import { parseBearerAuthorization } from './bearer.js';
 import { normalizeIssuer, normalizeSubject } from './jwt.js';
-import { assertPlatformAdminBinding, resolveRequestScope } from './scope.js';
+import {
+  assertPlatformAdminBinding,
+  lookupRequestPrincipal,
+  resolveRequestScope,
+} from './scope.js';
 import { authenticationRequired } from './errors.js';
 
 export interface TestIdentityMapping {
@@ -35,7 +39,11 @@ export function createTestRequestAuthenticator(
       }
       const issuer = normalizeIssuer(mapping.issuer);
       const subject = normalizeSubject(mapping.subject);
-      const identity = await options.directory.lookupIdentity(issuer, subject);
+      const { identity, memberships } = await lookupRequestPrincipal(
+        options.directory,
+        issuer,
+        subject,
+      );
       if (!identity) {
         throw authenticationRequired('unknown identity');
       }
@@ -46,6 +54,7 @@ export function createTestRequestAuthenticator(
         subject,
         identity,
         directory: options.directory,
+        ...(memberships ? { memberships } : {}),
         ...(options.platformAdminBinding
           ? { platformAdminBinding: options.platformAdminBinding }
           : {}),

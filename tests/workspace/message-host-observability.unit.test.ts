@@ -16,6 +16,7 @@ import { startMessageDeliveryHost } from '../../services/coordinator/src/message
 import {
   attemptLogRecord,
   hostErrorClass,
+  hostErrorCode,
   MessageHostMetrics,
   serveMetrics,
   startupErrorClass,
@@ -209,6 +210,35 @@ describe('delivery host metrics', () => {
     expect(output).toContain('"msg":"delivery_attempt"');
     expect(output).toContain('"code":"other"');
     for (const canary of canaries) expect(output).not.toContain(canary);
+  });
+});
+
+describe('message host error classes', () => {
+  it('classifies dispatcher, driver and command errors', () => {
+    const stale = Object.assign(new Error('stale_attempt'), { code: 'stale_attempt' });
+    expect(hostErrorClass(stale)).toBe('stale_attempt');
+    expect(hostErrorClass(new Error('Connection terminated unexpectedly'))).toBe('database');
+    expect(hostErrorClass(new Error('timeout exceeded when trying to connect'))).toBe('database');
+    expect(hostErrorClass({ code: '42501' })).toBe('database');
+    expect(hostErrorClass(new Error('anything else'))).toBe('other');
+    expect(hostErrorClass(new Error('peer said Connection terminated'))).toBe('other');
+  });
+
+  it('names an error by a bounded token, never by its message', () => {
+    const secret = 'canary-7f3a';
+    expect(hostErrorCode(Object.assign(new Error(secret), { code: '42501' }))).toBe('42501');
+    expect(hostErrorCode(Object.assign(new Error(secret), { code: 'ECONNRESET' }))).toBe(
+      'ECONNRESET',
+    );
+    expect(hostErrorCode(Object.assign(new Error(secret), { code: 'version_conflict' }))).toBe(
+      'version_conflict',
+    );
+    expect(hostErrorCode(Object.assign(new Error(secret), { code: `bad ${secret}` }))).toBe(
+      'Error',
+    );
+    expect(hostErrorCode(new TypeError(secret))).toBe('TypeError');
+    expect(hostErrorCode({ code: { nested: secret } })).toBeUndefined();
+    expect(hostErrorCode('plain string')).toBeUndefined();
   });
 });
 

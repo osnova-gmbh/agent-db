@@ -1260,6 +1260,10 @@ describe('durable message bindings and outbound delivery', () => {
     const counts = await external.obligations(identity);
     expect(counts.outcomes['pending']).toBeGreaterThanOrEqual(1);
     expect(counts.oldestPendingAgeSeconds).toBeGreaterThanOrEqual(0);
+    // The host's spend series read the spend tables as the queue role (migration 293).
+    const spend = await external.spend(identity);
+    expect(spend.suspensions).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(spend.budgets)).toBe(true);
   });
 
   it('plans the backlog and metrics queries on the partial pending index', async () => {

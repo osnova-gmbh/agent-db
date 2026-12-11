@@ -141,6 +141,10 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000260__message_batch_commands',
       '000270__dead_action_attempt_release',
       '000280__message_batch_contention',
+      '000290__request_context_plpgsql',
+      '000291__request_context_cleanup_by_key',
+      '000292__resolve_request_principal',
+      '000293__message_spend_queue_reader',
     ]);
     expect(
       (

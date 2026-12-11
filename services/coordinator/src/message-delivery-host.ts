@@ -232,6 +232,8 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
     /** The last claim filled its batch: a second claim may run beside the next one. */
     saturated: boolean;
     idleUntil: number;
+    /** wake() calls naming this caller; a claim compares it before and after it runs. */
+    wakes: number;
     results: A[];
     settling: boolean;
   };
@@ -242,6 +244,7 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
     claiming: 0,
     saturated: false,
     idleUntil: 0,
+    wakes: 0,
     results: [],
     settling: false,
   }));
@@ -299,7 +302,8 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
         const { identity, backend } = lane.registration;
         try {
           const stale = await backend.settleBatch(identity, batch);
-          if (stale) options.onError(new Error('stale_attempt'));
+          if (stale)
+            options.onError(Object.assign(new Error('stale_attempt'), { code: 'stale_attempt' }));
         } catch (error) {
           options.onError(error);
           // One settlement must not fail the others: retry each alone. An unsettled
@@ -337,7 +341,7 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
     track(settle(lane));
   }
 
-  async function claim(lane: Lane, room: number): Promise<void> {
+  async function claim(lane: Lane, room: number, wakes: number): Promise<void> {
     let claims: C[] = [];
     try {
       claims = await lane.registration.backend.claimBatch(lane.registration.identity, room);
@@ -354,7 +358,11 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
     lane.inflight += claims.length;
     total += claims.length - room;
     lane.saturated = claims.length > 0 && claims.length === room;
-    if (!claims.length && lane.idleUntil <= Date.now())
+    // A claim that found fewer jobs than it had room for emptied the caller's queue: the
+    // caller rests until wake() names it or the poll interval passes, instead of a further
+    // claim transaction that would find nothing. A wake() during the claim may name a
+    // message the claim did not see, so then the caller is claimed again at once.
+    if (claims.length < room && lane.wakes === wakes && lane.idleUntil <= Date.now())
       lane.idleUntil = Date.now() + options.pollIntervalMs;
     for (const item of claims) track(run(lane, item));
     signal();
@@ -382,7 +390,7 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
         lane.reserved += room;
         total += room;
         started = true;
-        track(claim(lane, room));
+        track(claim(lane, room, lane.wakes));
       }
       cursor = (cursor + 1) % lanes.length;
       if (!started && !stopped)
@@ -399,7 +407,10 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
           // A full recovery batch may leave more behind: repeat, and wake the caller.
           for (let n = 100; n >= 100 && !stopped; ) {
             n = await backend.reconcile(identity);
-            if (n > 0) lane.idleUntil = 0;
+            if (n > 0) {
+              lane.idleUntil = 0;
+              lane.wakes++;
+            }
           }
         } catch (error) {
           options.onError(error);
@@ -427,8 +438,10 @@ export function startBatchedMessageDeliveryHost<C extends BatchedDeliveryClaim, 
           !identity ||
           (lane.registration.identity.tenantId === identity.tenantId &&
             lane.registration.identity.principalId === identity.principalId)
-        )
+        ) {
           lane.idleUntil = 0;
+          lane.wakes++;
+        }
       signal();
     },
     async stop() {

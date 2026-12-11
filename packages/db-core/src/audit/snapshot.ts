@@ -197,6 +197,10 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     // tenant and principal, or NULL without a request context.
     'message_owner_tenant()',
     'message_owner_principal()',
+    // Migration 293: the tenant check of the spend tables' policies (migration 240), which
+    // this role already reads for the spend metrics. It answers only whether a tenant is
+    // the caller's own (or the request is platform-scoped), like the readers above.
+    'tenant_visible(uuid)',
     // Migration 260: batched external admission, claim and settlement.
     'admit_message_batch(jsonb, integer, integer)',
     'claim_message_batch(jsonb)',

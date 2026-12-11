@@ -18,14 +18,40 @@ export const HOST_ERROR_CLASSES = [
 ] as const;
 export type HostErrorClass = (typeof HOST_ERROR_CLASSES)[number];
 
+/**
+ * node-pg and pg-pool report a lost or unavailable connection without a code; these
+ * fixed driver messages are matched, never logged.
+ */
+const DRIVER_CONNECTION_ERROR =
+  /^(Connection terminated|timeout exceeded when trying to connect|Client has encountered a connection error|Client was closed)/;
+
 export function hostErrorClass(error: unknown): HostErrorClass {
   const code = (typeof error === 'object' && error !== null ? error : {}) as { code?: unknown };
-  if (typeof code.code !== 'string') return 'other';
+  if (typeof code.code !== 'string')
+    return error instanceof Error && DRIVER_CONNECTION_ERROR.test(error.message)
+      ? 'database'
+      : 'other';
   if (/^[0-9A-Z]{5}$/.test(code.code) || code.code === 'ECONNREFUSED' || code.code === 'ETIMEDOUT')
     return 'database';
   if ((HOST_ERROR_CLASSES as readonly string[]).includes(code.code))
     return code.code as HostErrorClass;
   return 'other';
+}
+
+/**
+ * A bounded token that names the error for a `host_error` line: a SQLSTATE, a Node
+ * errno, a command code or the error's class name. Never the message, which can carry
+ * message content or credentials.
+ */
+export function hostErrorCode(error: unknown): string | undefined {
+  const code = (typeof error === 'object' && error !== null ? error : {}) as { code?: unknown };
+  if (
+    typeof code.code === 'string' &&
+    /^(?:[0-9A-Z]{5}|E[A-Z_]{2,30}|[a-z][a-z_]{1,40})$/.test(code.code)
+  )
+    return code.code;
+  const name = error instanceof Error ? error.constructor.name : undefined;
+  return name && /^[A-Za-z]{1,40}$/.test(name) ? name : undefined;
 }
 
 /** Startup failure classes printed on stderr before a non-zero exit. */

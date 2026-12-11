@@ -14,7 +14,11 @@ import {
   normalizeSubject,
   verifyJwtSignature,
 } from './jwt.js';
-import { assertPlatformAdminBinding, resolveRequestScope } from './scope.js';
+import {
+  assertPlatformAdminBinding,
+  lookupRequestPrincipal,
+  resolveRequestScope,
+} from './scope.js';
 import { authenticationRequired } from './errors.js';
 
 export interface OidcRequestAuthenticatorOptions {
@@ -48,7 +52,11 @@ export function createOidcRequestAuthenticator(
       verifyJwtSignature(decoded.header.alg ?? '', decoded.signingInput, decoded.signature, jwk);
       const issuer = normalizeIssuer(claims.issuer);
       const subject = normalizeSubject(claims.subject);
-      const identity = await options.directory.lookupIdentity(issuer, subject);
+      const { identity, memberships } = await lookupRequestPrincipal(
+        options.directory,
+        issuer,
+        subject,
+      );
       if (!identity) {
         throw authenticationRequired('unknown identity');
       }
@@ -59,6 +67,7 @@ export function createOidcRequestAuthenticator(
         subject,
         identity,
         directory: options.directory,
+        ...(memberships ? { memberships } : {}),
         ...(options.platformAdminBinding
           ? { platformAdminBinding: options.platformAdminBinding }
           : {}),

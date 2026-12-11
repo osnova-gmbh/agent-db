@@ -40,6 +40,9 @@ const { values: args } = parseArgs({
     'claim-batch': { type: 'string', default: '64' },
     'settle-batch': { type: 'string', default: '16' },
     history: { type: 'string', default: '0' },
+    // Admission batch of the history seed. Admission cost grows faster than the batch
+    // (see the PR that added this), so the seed stays near the host's admitBatch.
+    'seed-batch': { type: 'string', default: '100' },
     out: { type: 'string', default: '' },
     label: { type: 'string', default: '' },
   },
@@ -131,7 +134,7 @@ async function seedHistory(perCaller) {
   await Promise.all(
     callers.map(async (caller) => {
       for (let left = perCaller; left > 0; ) {
-        const n = Math.min(500, left);
+        const n = Math.min(Number(args['seed-batch']), left);
         await admit(caller, n);
         for (let got = 0; got < n; ) {
           const claims = await caller.outbox.claimBatch(256);
