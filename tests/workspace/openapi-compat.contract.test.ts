@@ -47,7 +47,17 @@ function fixture(): Doc {
         },
         get: { operationId: 'listItems', responses: { '200': { description: 'ok' } } },
       },
-      '/v1/other': { get: { operationId: 'other', responses: { '200': { description: 'ok' } } } },
+      '/v1/other': {
+        get: {
+          operationId: 'other',
+          parameters: [{ name: 'q', in: 'query', required: false, schema: { type: 'string' } }],
+          requestBody: {
+            required: false,
+            content: { 'application/json': { schema: { type: 'object' } } },
+          },
+          responses: { '200': { description: 'ok' } },
+        },
+      },
     },
     components: {
       schemas: {
@@ -58,6 +68,7 @@ function fixture(): Doc {
             name: { type: 'string' },
             kind: { type: 'string', enum: ['a', 'b'] },
             note: { type: 'string' },
+            choice: { anyOf: [{ type: 'string' }, { type: 'integer' }] },
           },
         },
         Res: {
@@ -67,6 +78,7 @@ function fixture(): Doc {
             id: { type: 'string' },
             count: { type: 'integer' },
             state: { type: 'string', enum: ['x', 'y'] },
+            result: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
           },
         },
       },
@@ -134,6 +146,26 @@ describe('OpenAPI compatibility check', () => {
       'response enum narrowed',
       (d) => set(d, `${RES}.properties.state.enum`, ['x']),
       'response-enum-narrowed',
+    ],
+    [
+      'parameter newly required',
+      (d) => set(d, 'paths./v1/other.get.parameters', [{ name: 'q', in: 'query', required: true }]),
+      'parameter-newly-required',
+    ],
+    [
+      'request body newly required',
+      (d) => set(d, 'paths./v1/other.get.requestBody.required', true),
+      'request-body-newly-required',
+    ],
+    [
+      'request variant removed',
+      (d) => set(d, `${REQ}.properties.choice.anyOf`, [{ type: 'string' }]),
+      'request-variant-removed',
+    ],
+    [
+      'response variant added',
+      (d) => push(d, `${RES}.properties.result.oneOf`, { type: 'boolean' }),
+      'response-variant-added',
     ],
     ['response status removed', (d) => del(d, `${ITEMS}.post.responses.404`), 'response-removed'],
   ];
