@@ -201,6 +201,15 @@ describe('tenant purge end to end', () => {
     return entries.rows.length;
   }
 
+  async function backlogPending(tenantId: string): Promise<number> {
+    const counted = await sq(
+      `SELECT coalesce((SELECT sum(pending) FROM core.message_caller_backlog WHERE tenant_id = $1::uuid), 0)
+            - coalesce((SELECT sum(released) FROM core.message_caller_released WHERE tenant_id = $1::uuid), 0) AS pending`,
+      [tenantId],
+    );
+    return Number(counted.rows[0]!['pending']);
+  }
+
   async function seedMessages(tenantId: string, principalId: string, runId: string) {
     // Messages need the governance/invoice package stack (messaging.postgres.test.ts);
     // the API stack here has no message host, so one binding and one pending outbound
@@ -422,6 +431,8 @@ describe('tenant purge end to end', () => {
         expect(counts[table]?.count, `${table} for ${tenantId}`).toBeGreaterThan(0);
       }
       expect(Object.keys(await tenantFiles(tenantId)).length).toBeGreaterThanOrEqual(2);
+      // The seeded pending obligation is counted exactly once (migration 260/341 triggers).
+      expect(await backlogPending(tenantId)).toBe(1);
     }
     const boundA = await sq(
       `SELECT count(*)::int AS n FROM core.queue_dispatches d JOIN pgboss.job j ON j.id = d.pgboss_job_id
@@ -691,6 +702,14 @@ describe('tenant purge end to end', () => {
       expect(state.count, table).toBe(table === 'core.tenants' ? 1 : 0);
     }
     expect(await tenantFiles(A())).toEqual({});
+    // The purge deleted the pending obligation and both counter rows with it.
+    expect(await backlogPending(A())).toBe(0);
+    const counterRows = await sq(
+      `SELECT (SELECT count(*) FROM core.message_caller_backlog WHERE tenant_id = $1::uuid)
+            + (SELECT count(*) FROM core.message_caller_released WHERE tenant_id = $1::uuid) AS n`,
+      [A()],
+    );
+    expect(Number(counterRows.rows[0]!['n'])).toBe(0);
     expect(jobIdsA.length).toBeGreaterThan(0);
     expect(await liveJobs(jobIdsA)).toEqual([]);
     const audit = await sq(
@@ -710,6 +729,7 @@ describe('tenant purge end to end', () => {
 
   it('8. leaves tenant B unchanged: rows, files, jobs and event hash chains', async () => {
     expect(durable(await snapshot(B()))).toEqual(durable(snapshotB));
+    expect(await backlogPending(B())).toBe(1);
     expect(await tenantFiles(B())).toEqual(filesB);
     expect(await liveJobs(await referencedJobIds(B()))).toEqual(jobsB);
     const lifecycle = await sq('SELECT lifecycle FROM core.tenants WHERE tenant_id = $1::uuid', [

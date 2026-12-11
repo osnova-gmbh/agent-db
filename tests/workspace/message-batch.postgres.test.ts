@@ -756,10 +756,17 @@ describe('batched external message commands', () => {
     await waitForDatabase(await databaseNow(700));
     await outbox.reconcile();
     expect((await outbox.inspect(lost.deliveryId)).outcome).toBe('expired');
+    // Cancel path: recovery expires the pending obligation and cancels its job; the pending
+    // count drops by exactly that one row.
+    const reconciled = await backlog(ada);
+    expect(reconciled.counter).toBe(start.counter);
+    expect(reconciled.rows).toBe(reconciled.counter);
     // The retention purge (its own schedule since #337) deletes settled rows only; the counter stays put.
     await new Promise((resolve) => setTimeout(resolve, 2600));
     await outbox.purgeRetention();
     await expect(outbox.inspect(one.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
+    // Retention delete removes settled rows only: pending stays exact.
+    await expect(outbox.inspect(lost.deliveryId)).rejects.toMatchObject({ code: 'not_found' });
     const end = await backlog(ada);
     expect(end.counter).toBe(start.counter);
     expect(end.rows).toBe(end.counter);
