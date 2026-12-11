@@ -1,9 +1,10 @@
-import { writeFile, mkdtemp, mkdir } from 'node:fs/promises';
+import { writeFile, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import {
+  backupArtifactDirectory,
   backupPostgres,
   backupObjectStore,
   captureCommitmentSnapshot,
@@ -19,10 +20,18 @@ import {
   type ActionArtifactStack,
 } from './action-artifact-stack.helpers.ts';
 import { finalizeArtifactViaApi, prepareQueryInput } from './artifact-finalize-required.helpers.ts';
-import { startRestoredStack } from './backup-restore-helpers.ts';
-import { startS3TestServer } from './s3-test-server-fixture.ts';
+import { startRestoredStack, type RestoreArtifactSource } from './backup-restore-helpers.ts';
+import { startS3TestServer, type S3TestServer } from './s3-test-server-fixture.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+/** Artifact backend under test: `filesystem` (default) or `s3`. */
+const artifactBackend = (process.env['AGENTDB_TEST_ARTIFACT_STORE'] ?? 'filesystem')
+  .trim()
+  .toLowerCase();
+if (artifactBackend !== 'filesystem' && artifactBackend !== 's3') {
+  throw new Error('AGENTDB_TEST_ARTIFACT_STORE must be filesystem or s3');
+}
 
 describe('recovery freeze and backup restore', () => {
   let stack: ActionArtifactStack;
@@ -301,9 +310,8 @@ describe('recovery freeze and backup restore', () => {
     );
     expect(Number(sourceSnapshot['runs'] ?? 0)).toBeGreaterThan(0);
 
-    await preflightDocker();
-    const sourceS3 = await startS3TestServer();
-    const restoreS3 = await startS3TestServer();
+    const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
+    const s3Servers: S3TestServer[] = [];
     try {
       const uploadRows = await stack.ownerQuery(
         `SELECT handle, encode(a.sha256, 'hex') AS sha256, a.byte_length::bigint AS byte_length
@@ -311,7 +319,7 @@ describe('recovery freeze and backup restore', () => {
            JOIN core.artifacts a ON a.artifact_id = au.artifact_id
           WHERE au.lifecycle = 'finalized'`,
       );
-      const artifacts = [];
+      const artifacts: Array<{ handle: string; bytes: Uint8Array; sha256: string }> = [];
       for (const row of uploadRows.rows) {
         const handle = String(row['handle']);
         const bytes = await stack.store.read(handle);
@@ -322,11 +330,45 @@ describe('recovery freeze and backup restore', () => {
         });
       }
       expect(artifacts.length).toBeGreaterThan(0);
-      await publishArtifactBytesToObjectStore(sourceS3.config, artifacts);
-      const objectStoreManifest = await backupObjectStore(sourceS3.config);
-      expect(objectStoreManifest.objects.length).toBeGreaterThan(0);
 
-      const dir = await mkdtemp(join(tmpdir(), 'agentdb-recovery-restore-'));
+      let restoreArtifacts: RestoreArtifactSource;
+      if (artifactBackend === 's3') {
+        await preflightDocker();
+        const sourceServer = await startS3TestServer();
+        s3Servers.push(sourceServer);
+        const restoreServer = await startS3TestServer();
+        s3Servers.push(restoreServer);
+        await publishArtifactBytesToObjectStore(sourceServer.config, artifacts);
+        const objectStoreManifest = await backupObjectStore(sourceServer.config);
+        expect(objectStoreManifest.objects.length).toBe(artifacts.length);
+        restoreArtifacts = {
+          backend: 's3',
+          objectStore: restoreServer.config,
+          objectStoreManifest,
+          sourceObjectStore: sourceServer.config,
+        };
+      } else {
+        const backupDir = join(dir, 'artifacts');
+        const manifest = await backupArtifactDirectory({ root: stack.store.root, backupDir });
+        expect(manifest.objects.map((item: { handle: string }) => item.handle).sort()).toEqual(
+          artifacts.map((item) => item.handle).sort(),
+        );
+        for (const artifact of artifacts) {
+          const item = manifest.objects.find(
+            (entry: { handle: string }) => entry.handle === artifact.handle,
+          );
+          expect(item).toMatchObject({
+            sha256: artifact.sha256,
+            size: artifact.bytes.byteLength,
+          });
+        }
+        restoreArtifacts = {
+          backend: 'filesystem',
+          backupDir,
+          targetRoot: join(dir, 'restored-artifacts'),
+        };
+      }
+
       const dumpPath = join(dir, 'backup.sql');
       await mkdir(dir, { recursive: true });
       const dumpSql = await backupPostgres({
@@ -346,9 +388,7 @@ describe('recovery freeze and backup restore', () => {
         port: 55473,
         adminPort: 18113,
         dumpPath,
-        objectStore: restoreS3.config,
-        objectStoreManifest,
-        sourceObjectStore: sourceS3.config,
+        artifacts: restoreArtifacts,
         tenantId: stack.ids.tenantA,
         referenceSecurityCatalog: sourceSecurityCatalog,
       });
@@ -359,16 +399,22 @@ describe('recovery freeze and backup restore', () => {
         expect(targetSnapshot).toEqual(sourceSnapshot);
         expect(Number(targetSnapshot['dispatches'] ?? 0)).toBe(dispatchBefore);
 
-        const { createS3ArtifactStore } = await import(
-          '../../packages/artifact-store/src/index.ts'
-        );
-        const restoredStore = createS3ArtifactStore(restoreS3.config);
         expect(
           await verifyArtifactCommitments(
             (text, values) => restored.ownerQuery(text, values),
-            restoredStore,
+            restored.store,
           ),
-        ).toBeGreaterThan(0);
+        ).toBe(new Set(artifacts.map((artifact) => artifact.handle)).size);
+        for (const artifact of artifacts) {
+          const restoredBytes = Buffer.from(await restored.store.read(artifact.handle));
+          expect(restoredBytes.equals(Buffer.from(artifact.bytes))).toBe(true);
+          if (restoreArtifacts.backend === 'filesystem' && process.platform !== 'win32') {
+            const file = await stat(
+              join(restoreArtifacts.targetRoot, ...artifact.handle.split('/')),
+            );
+            expect(file.mode & 0o777).toBe(0o600);
+          }
+        }
 
         process.env['AGENTDB_RECOVERY_MODE'] = 'freeze';
         try {
@@ -404,8 +450,8 @@ describe('recovery freeze and backup restore', () => {
         await restored.stop();
       }
     } finally {
-      await sourceS3.cleanup();
-      await restoreS3.cleanup();
+      for (const server of s3Servers) await server.cleanup();
+      await rm(dir, { recursive: true, force: true });
     }
   }, 300_000);
 });

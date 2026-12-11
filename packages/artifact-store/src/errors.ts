@@ -101,7 +101,10 @@ export function mapFilesystemError(
     case 'ENOTDIR':
       return (options.missing ?? 'not_found') === 'not_found'
         ? new ArtifactStoreError('not_found', 'artifact missing')
-        : new ArtifactStoreError('unavailable', `artifact ${operation} failed: storage path missing`);
+        : new ArtifactStoreError(
+            'unavailable',
+            `artifact ${operation} failed: storage path missing`,
+          );
     case 'ENOSPC':
     case 'EDQUOT':
       return new ArtifactStoreError('storage_full', `artifact ${operation} failed: storage full`);

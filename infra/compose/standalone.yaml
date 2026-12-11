@@ -1,7 +1,7 @@
 name: ${COMPOSE_PROJECT_NAME:-hndb}
 
 # Digest-pinned PostgreSQL 17. Service image built from infra/service/Dockerfile.
-# Artifact bodies use the filesystem backend on the artifact_files volume; no S3 server ships here.
+# Artifact bodies use the filesystem backend on the artifact_data volume; no S3 server ships here.
 # S3-compatible storage stays available via AGENTDB_ARTIFACT_STORE=s3 and AGENTDB_OBJECT_STORE_*.
 
 x-agentdb-labels: &agentdb-labels
@@ -100,7 +100,7 @@ services:
     environment:
       <<: *agentdb-migrator-env
     volumes:
-      - artifact_files:/var/lib/agentdb/artifacts
+      - artifact_data:/var/lib/agentdb/artifacts
     depends_on:
       postgres:
         condition: service_healthy
@@ -126,7 +126,7 @@ services:
       - '127.0.0.1:${AGENTDB_API_PROBE_HOST_PORT:-18081}:${AGENTDB_API_PROBE_PORT:-8081}'
       - '127.0.0.1:${AGENTDB_API_METRICS_HOST_PORT:-18084}:9090'
     volumes:
-      - artifact_files:/var/lib/agentdb/artifacts
+      - artifact_data:/var/lib/agentdb/artifacts
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -161,7 +161,7 @@ services:
       - '127.0.0.1:${AGENTDB_COORDINATOR_PROBE_HOST_PORT:-18083}:${AGENTDB_COORDINATOR_PROBE_PORT:-8083}'
       - '127.0.0.1:${AGENTDB_COORDINATOR_METRICS_HOST_PORT:-18085}:9091'
     volumes:
-      - artifact_files:/var/lib/agentdb/artifacts
+      - artifact_data:/var/lib/agentdb/artifacts
     depends_on:
       migrator:
         condition: service_completed_successfully
@@ -189,8 +189,8 @@ volumes:
     name: ${AGENTDB_PG_VOLUME:-hndb_pg_data}
     labels:
       <<: *agentdb-labels
-  artifact_files:
-    name: ${AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_files}
+  artifact_data:
+    name: ${AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_data}
     labels:
       <<: *agentdb-labels
 

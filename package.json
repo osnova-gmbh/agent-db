@@ -47,6 +47,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format-check": "prettier --check .",
+    "artifacts:migrate": "node scripts/artifact-migrate.mjs",
     "compose": "node scripts/compose.mjs",
     "hndb": "node scripts/hndb.mjs",
     "validate:packaged-runtime": "node scripts/validate-packaged-runtime.mjs",

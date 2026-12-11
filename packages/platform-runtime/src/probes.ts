@@ -65,6 +65,8 @@ export function createProbeServer(options: {
   host?: string;
   readinessTimeoutMs?: number;
   closeTimeoutMs?: number;
+  /** Further dependencies that must be usable for `/ready`, e.g. the artifact store. */
+  readinessChecks?: ReadonlyArray<() => Promise<void>>;
 }): ProbeServer {
   let listenPromise: Promise<void> | undefined;
   let closePromise: Promise<void> | undefined;
@@ -119,6 +121,7 @@ export function createProbeServer(options: {
           readinessTimeoutMs,
         ),
         withTimeout(options.pools.queue.query('SELECT 1'), readinessTimeoutMs),
+        ...(options.readinessChecks ?? []).map((check) => withTimeout(check(), readinessTimeoutMs)),
       ]);
       const ready = checks.every((check) => check.status === 'fulfilled');
       let dispatchFrozen = false;

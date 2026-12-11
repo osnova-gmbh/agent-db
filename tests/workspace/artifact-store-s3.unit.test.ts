@@ -4,8 +4,12 @@ import {
   assertObjectStoreConfig,
   configuredObjectStoreFromEnv,
   createArtifactStoreAdapters,
+  createArtifactStoreReadinessProbe,
   createLocalArtifactStore,
+  createObjectStoreReadinessProbe,
+  createS3ArtifactStore,
   wrapObjectStoreError,
+  type ObjectStoreConnectionConfig,
 } from '../../packages/artifact-store/src/index.ts';
 import { bytesToAsyncIterable } from '../../packages/artifact-store/src/streaming.ts';
 
@@ -46,6 +50,78 @@ describe('artifact store errors', () => {
     );
     expect(wrapped.message).not.toContain('super-secret-value');
     expect(wrapped.message).not.toContain('Bearer abc');
+  });
+});
+
+describe('S3 artifact store error mapping', () => {
+  const s3Error = (name: string, status?: number) =>
+    Object.assign(new Error(name), {
+      name,
+      ...(status === undefined ? {} : { $metadata: { httpStatusCode: status } }),
+    });
+
+  it.each([
+    [s3Error('NoSuchKey'), 'not_found'],
+    [s3Error('NotFound', 404), 'not_found'],
+    [s3Error('Unknown', 404), 'not_found'],
+    [s3Error('PreconditionFailed', 412), 'fenced_delete'],
+    [s3Error('Unknown', 412), 'fenced_delete'],
+    [s3Error('Unknown', 507), 'storage_full'],
+    [Object.assign(s3Error('Unknown'), { Code: 'XMinioStorageFull' }), 'storage_full'],
+    [Object.assign(s3Error('Unknown'), { Code: 'QuotaExceeded' }), 'storage_full'],
+    [s3Error('EntityTooLarge', 400), 'size_exceeded'],
+    [s3Error('AccessDenied', 403), 'unavailable'],
+    [Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }), 'unavailable'],
+  ])('maps %o to %s', (error, code) => {
+    expect(wrapObjectStoreError(error, 'artifact read failed').code).toBe(code);
+  });
+});
+
+describe('S3 artifact store without a server', () => {
+  const unreachable: ObjectStoreConnectionConfig = {
+    // Port 9 (discard) is closed on test hosts, so connections are refused at once.
+    endpoint: 'http://127.0.0.1:9',
+    bucket: 'artifacts',
+    region: 'us-east-1',
+    accessKeyId: 'access-key',
+    secretAccessKey: 'do-not-print-this-secret',
+    forcePathStyle: true,
+  };
+
+  it('reports an unreachable endpoint as not ready without exposing credentials', async () => {
+    for (const probe of [
+      createObjectStoreReadinessProbe(unreachable),
+      createArtifactStoreReadinessProbe({ backend: 's3', objectStore: unreachable }),
+    ]) {
+      const result = await probe.check();
+      expect(result.ready).toBe(false);
+      expect(result.detail).toBeTruthy();
+      expect(result.detail).not.toContain('do-not-print-this-secret');
+    }
+  }, 30_000);
+
+  it('validates handles and prefixes before any request', async () => {
+    const store = createS3ArtifactStore(unreachable);
+    try {
+      await expect(store.head('../escape')).rejects.toMatchObject({ code: 'invalid_handle' });
+      await expect(store.write('a\b', Buffer.from('x'))).rejects.toMatchObject({
+        code: 'invalid_handle',
+      });
+      const listing = (async () => {
+        for await (const entry of store.list('../')) void entry;
+      })();
+      await expect(listing).rejects.toMatchObject({ code: 'invalid_handle' });
+      await expect(
+        store.writeStream('t/a/g/1', bytesToAsyncIterable(Buffer.alloc(10)), { size: 4 }),
+      ).rejects.toMatchObject({ code: 'size_mismatch' });
+      const limited = createS3ArtifactStore({ ...unreachable, maxArtifactBytes: 4 });
+      await expect(limited.write('t/a/g/1', Buffer.alloc(10))).rejects.toMatchObject({
+        code: 'size_exceeded',
+      });
+      await limited.close?.();
+    } finally {
+      await store.close?.();
+    }
   });
 });
 

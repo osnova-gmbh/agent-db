@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import {
   parseCsv,
   parseDeploymentMode,
@@ -13,6 +14,7 @@ import {
 import { formatConfigDiagnostics, redactDeploymentConfig } from './redact.js';
 import type {
   AgentDbDeploymentConfig,
+  ArtifactStoreConfig,
   ConfigValidationIssue,
   DeploymentConfigScope,
   LoadedDeploymentConfig,
@@ -23,7 +25,7 @@ export interface LoadDeploymentConfigOptions {
   readonly scope?: DeploymentConfigScope;
 }
 
-const COMMON_SCOPE_PATHS = ['mode', 'core', 'objectStore'] as const;
+const COMMON_SCOPE_PATHS = ['mode', 'core', 'artifactStore', 'objectStore'] as const;
 const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
   api: [
     ...COMMON_SCOPE_PATHS,
@@ -44,6 +46,61 @@ function appliesToScope(issue: ConfigValidationIssue, scope: DeploymentConfigSco
   return SCOPE_PATHS[scope].some(
     (path) => issue.path === path || issue.path.startsWith(`${path}.`),
   );
+}
+
+/**
+ * Reads AGENTDB_ARTIFACT_STORE. When it is unset, installs that configure
+ * AGENTDB_OBJECT_STORE_ENDPOINT keep the s3 backend. The filesystem backend is never
+ * inferred and has no default root.
+ */
+function parseArtifactStore(
+  env: NodeJS.ProcessEnv,
+  issues: ConfigValidationIssue[],
+): ArtifactStoreConfig {
+  const raw = readEnv(env, 'AGENTDB_ARTIFACT_STORE')?.trim().toLowerCase();
+  let backend: ArtifactStoreConfig['backend'];
+  if (!raw) {
+    if (!readEnv(env, 'AGENTDB_OBJECT_STORE_ENDPOINT')) {
+      issues.push({
+        path: 'artifactStore.backend',
+        code: 'missing-required',
+        message: 'AGENTDB_ARTIFACT_STORE is required (filesystem or s3)',
+      });
+      return { backend: 's3' };
+    }
+    backend = 's3';
+  } else if (raw === 'filesystem' || raw === 's3') {
+    backend = raw;
+  } else {
+    issues.push({
+      path: 'artifactStore.backend',
+      code: 'invalid-artifact-store',
+      message: 'AGENTDB_ARTIFACT_STORE must be filesystem or s3',
+    });
+    return { backend: 's3' };
+  }
+  if (backend === 's3') {
+    requireEnv(env, 'AGENTDB_OBJECT_STORE_ENDPOINT', 'objectStore.endpoint', issues);
+    requireEnv(env, 'AGENTDB_OBJECT_STORE_BUCKET', 'objectStore.bucket', issues);
+    return { backend };
+  }
+  const root = readEnv(env, 'AGENTDB_ARTIFACT_ROOT')?.trim();
+  if (!root) {
+    issues.push({
+      path: 'artifactStore.root',
+      code: 'missing-required',
+      message: 'AGENTDB_ARTIFACT_ROOT is required for the filesystem artifact store',
+    });
+    return { backend, root: '' };
+  }
+  if (!isAbsolute(root)) {
+    issues.push({
+      path: 'artifactStore.root',
+      code: 'invalid-artifact-root',
+      message: 'AGENTDB_ARTIFACT_ROOT must be an absolute path',
+    });
+  }
+  return { backend, root };
 }
 
 function buildConfig(
@@ -91,18 +148,7 @@ function buildConfig(
     });
   }
 
-  const objectStoreEndpoint = requireEnv(
-    env,
-    'AGENTDB_OBJECT_STORE_ENDPOINT',
-    'objectStore.endpoint',
-    issues,
-  );
-  const objectStoreBucket = requireEnv(
-    env,
-    'AGENTDB_OBJECT_STORE_BUCKET',
-    'objectStore.bucket',
-    issues,
-  );
+  const artifactStore = parseArtifactStore(env, issues);
   const legacyDefaultPoolId = readEnv(env, 'AGENTDB_LEGACY_WORKER_POOL_ID');
   const validLegacyDefaultPoolId =
     legacyDefaultPoolId &&
@@ -191,9 +237,10 @@ function buildConfig(
           issues,
         ) ?? 300,
     },
+    artifactStore,
     objectStore: {
-      endpoint: objectStoreEndpoint ?? '',
-      bucket: objectStoreBucket ?? '',
+      endpoint: readEnv(env, 'AGENTDB_OBJECT_STORE_ENDPOINT') ?? '',
+      bucket: readEnv(env, 'AGENTDB_OBJECT_STORE_BUCKET') ?? '',
       region: readEnv(env, 'AGENTDB_OBJECT_STORE_REGION') ?? 'us-east-1',
       accessKey: secretReference(env, 'AGENTDB_OBJECT_STORE_ACCESS_KEY'),
       secretKey: secretReference(env, 'AGENTDB_OBJECT_STORE_SECRET_KEY'),
@@ -219,9 +266,14 @@ function validateRequiredSecrets(
     { path: 'migrator.password', reference: config.migrator.password },
     { path: 'workerAuth.credential', reference: config.workerAuth.credential },
     { path: 'providerCallback.signingSecret', reference: config.providerCallback.signingSecret },
-    { path: 'objectStore.accessKey', reference: config.objectStore.accessKey },
-    { path: 'objectStore.secretKey', reference: config.objectStore.secretKey },
   ];
+  const backendUnresolved = issues.some((issue) => issue.path === 'artifactStore.backend');
+  if (config.artifactStore.backend === 's3' && !backendUnresolved) {
+    checks.push(
+      { path: 'objectStore.accessKey', reference: config.objectStore.accessKey },
+      { path: 'objectStore.secretKey', reference: config.objectStore.secretKey },
+    );
+  }
   for (const check of checks) {
     if (!check.reference.configured) {
       issues.push({
@@ -292,6 +344,8 @@ export function assertValidDeploymentConfig(
 export { redactDeploymentConfig, formatConfigDiagnostics } from './redact.js';
 export type {
   AgentDbDeploymentConfig,
+  ArtifactStoreBackendKind,
+  ArtifactStoreConfig,
   ConfigValidationIssue,
   DeploymentConfigScope,
   DeploymentMode,
