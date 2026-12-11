@@ -7,9 +7,12 @@
 // container, volume and port belong to this harness only.
 //
 //   node scripts/message-load/stack.mjs up      [--callers 4] [--port 55590] [--name agentdb-load]
-//                                                [--through 270]
+//                                                [--through 270] [--docker-arg=--cpus=1 ...]
 //   node scripts/message-load/stack.mjs migrate [--name agentdb-load]
 //   node scripts/message-load/stack.mjs down    [--name agentdb-load]
+//
+// --docker-arg passes one extra argument to `docker run` (repeatable), for example a CPU or
+// memory limit or a label.
 //
 // --through N applies core migrations up to slot N only, so the same checkout can measure
 // the schema before a migration; `migrate` then applies the remaining ones.
@@ -93,7 +96,7 @@ export async function migrate({ name }) {
   await migrateCore({ ...state.admin, user: 'agentdb_migrator', password: state.canary });
 }
 
-export async function up({ name, port, callers, through }) {
+export async function up({ name, port, callers, through, dockerArgs = [] }) {
   const dir = stateDir(name);
   await mkdir(dir, { recursive: true });
   const superPassword = randomBytes(18).toString('hex');
@@ -117,6 +120,7 @@ export async function up({ name, port, callers, through }) {
     '-p',
     `127.0.0.1:${port}:5432`,
     '--shm-size=1g',
+    ...dockerArgs,
     'agentdb-postgres:17',
     'postgres',
     ...SERVER_SETTINGS.flatMap((s) => ['-c', s]),
@@ -230,6 +234,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       port: { type: 'string', default: '55590' },
       callers: { type: 'string', default: '4' },
       through: { type: 'string' },
+      'docker-arg': { type: 'string', multiple: true, default: [] },
     },
   });
   const options = {
@@ -237,6 +242,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     port: Number(values.port),
     callers: Number(values.callers),
     through: values.through === undefined ? undefined : Number(values.through),
+    dockerArgs: values['docker-arg'],
   };
   if (positionals[0] === 'up') {
     const state = await up(options);

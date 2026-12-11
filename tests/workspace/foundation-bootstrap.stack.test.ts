@@ -307,6 +307,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
         '000310__tenant_purge',
         '000320__worker_attempt_tenant_context',
         '000321__tenant_fair_dispatch',
+        '000340__message_admission_cost',
       ]);
       for (const sql of queueInstallPreludeStatements()) await composeQuery(sql, { paths, env });
       await installQueueSchema({

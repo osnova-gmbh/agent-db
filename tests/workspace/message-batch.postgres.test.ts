@@ -961,6 +961,50 @@ describe('batched external message commands', () => {
     }
   });
 
+  // Migration 340: the queue name without the general canonicalizer, and one grant helper
+  // for the actions of a recipient.
+  it('derives the same queue names as the canonical form', async () => {
+    const known = await stack.ownerQuery(
+      'SELECT core.message_queue_name($1::uuid,$2::uuid) AS a,core.message_queue_name($1::uuid,$3::uuid) AS c',
+      [ada.tenantId, ada.principalId, cam.principalId],
+    );
+    expect(known.rows[0]).toEqual({ a: queueName(ada), c: queueName(cam) });
+    const random = await stack.ownerQuery(
+      `SELECT count(*)::int AS differing FROM (SELECT gen_random_uuid() AS t,gen_random_uuid() AS p
+        FROM generate_series(1,500)) s
+       WHERE core.message_queue_name(t,p)<>'agentdb.message.outbound.'||encode(sha256(convert_to(
+        core.rfc8785_jsonb(jsonb_build_array(t::text,p::text)),'UTF8')),'hex')`,
+    );
+    expect(random.rows[0]).toEqual({ differing: 0 });
+  });
+
+  it('admits only with both send and read grants, and keeps the grant helpers internal', async () => {
+    await drain(ada);
+    await stack.ownerQuery(
+      "UPDATE core.capability_grants SET revoked_at=clock_timestamp() WHERE principal_id=$1::uuid AND scope=jsonb_build_object('recipientId','batch-r') AND capability='messages.read' AND revoked_at IS NULL",
+      [ada.principalId],
+    );
+    try {
+      await expect(admit(ada, [await message('batch-r')])).rejects.toMatchObject({
+        code: 'P0001',
+        message: 'permission_denied',
+      });
+      expect((await admit(ada, [await message('batch-a')]))[0]!.status).toBe('accepted');
+    } finally {
+      await stack.ownerQuery(
+        "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1::uuid,gen_random_uuid(),$2::uuid,'messages.read',jsonb_build_object('recipientId','batch-r'))",
+        [ada.tenantId, ada.principalId],
+      );
+    }
+    for (const sql of [
+      "SELECT core.require_message_grants($1::uuid,$2::uuid,'batch-a',ARRAY['send'])",
+      'SELECT core.message_queue_name($1::uuid,$2::uuid)',
+    ])
+      await expect(
+        tx(ada, (t) => t.client.query(sql, [ada.tenantId, ada.principalId])),
+      ).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('pins the generic plan of the batch commands', async () => {
     const config = await stack.ownerQuery(
       "SELECT p.proname,p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='core' AND p.proname IN ('admit_message_batch','claim_message_batch','settle_message_batch') ORDER BY 1",
