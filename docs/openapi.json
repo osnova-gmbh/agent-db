@@ -34098,7 +34098,8 @@
                 "additionalProperties": {
                   "type": "integer",
                   "minimum": 0
-                }
+                },
+                "maxProperties": 256
               },
               "jobCount": {
                 "type": "integer",
@@ -34110,7 +34111,8 @@
               },
               "receipt": {
                 "type": "object",
-                "additionalProperties": true
+                "additionalProperties": true,
+                "maxProperties": 64
               }
             },
             "required": [

@@ -1076,5 +1076,5 @@ GRANT EXECUTE ON FUNCTION core.tenant_purge_finish(uuid, jsonb) TO agentdb_coord
 -- The purge routes (POST and GET /v1/admin/tenants/{tenantId}/purge) join the OpenAPI
 -- document; publish its new digest. The SDK surface version is unchanged.
 UPDATE core.component_versions
-  SET version='8eb633f5c172ad3160af11169bab8d1d1b20ce3dc93bb0693095453c6d33ff7c',
+  SET version='e99c6fbf397ca05c321dc6eb14c733916c734a42472db1903a5c4e3eda9328a0',
       recorded_at=clock_timestamp() WHERE component='openapi';
