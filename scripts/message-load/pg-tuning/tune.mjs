@@ -29,6 +29,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
+import { settingTook } from './settings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const FORBIDDEN = new Set(['synchronous_commit', 'fsync', 'full_page_writes']);
@@ -162,9 +163,7 @@ async function apply(name) {
     return out;
   });
   console.log(`applied ${name}: ${JSON.stringify(shown)}`);
-  const missed = Object.entries(c.settings).filter(
-    ([k, v]) => String(shown[k]).toLowerCase() !== String(v).toLowerCase(),
-  );
+  const missed = Object.entries(c.settings).filter(([k, v]) => !settingTook(k, v, shown[k]));
   // `run` and `sweep` revert in their finally block; after `apply`, run `revert`.
   if (missed.length)
     throw new Error(
