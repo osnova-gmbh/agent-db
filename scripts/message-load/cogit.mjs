@@ -99,7 +99,16 @@ export async function prepareCogitDelivery({
 }
 
 /** Starts the gateway in front of the AgentDB API at `backendUrl`; returns its base URL and caller tokens. */
-export async function startCogitGateway({ cogitCore, bin, stack, backendUrl, writeConcurrency }) {
+export async function startCogitGateway({
+  cogitCore,
+  bin,
+  stack,
+  backendUrl,
+  writeConcurrency,
+  requestLog,
+}) {
+  if (requestLog !== undefined && !['all', 'problems'].includes(requestLog))
+    throw new Error('--gateway-request-log is "all" or "problems"');
   process.env.COGIT_MESSAGING_BIN = join(bin, 'cogit-messaging');
   process.env.COGIT_TOKEN_FIXTURE_BIN = join(bin, 'token-fixture');
   const support = join(cogitCore, 'packages/agent-messaging/test/blackbox/support');
@@ -130,6 +139,7 @@ export async function startCogitGateway({ cogitCore, bin, stack, backendUrl, wri
       requestTimeoutMs: 30000,
       perCallerBacklog: 100000,
     },
+    configExtra: requestLog === undefined ? {} : { requestLog },
   });
   const signer = await tokens.mldsa(files.dir);
   await tokens.writeJwks(files.file('jwks.json'), signer);
