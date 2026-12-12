@@ -1,13 +1,22 @@
 # Clean CI checkout is the pnpm verify:pristine precondition. Do not run
 # verify during ordinary suite jobs; it must not dirty the worktree.
+#
+# Cost model: pull requests run only the fast suites (dependency-audit, unit,
+# contract, architecture). The heavy suites that need PostgreSQL, the S3 test
+# server or the full stack run after merge on main (and on manual dispatch).
+# Agents push to open pull requests many times; the heavy suites run once per
+# change to main instead of once per push.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
-# A newer push to the same pull request supersedes its run; main runs always finish.
+# A newer push to the same pull request supersedes its run. Main runs are not
+# cancelled once started, but a burst of merges queues only the newest one, so
+# the heavy suites run once per burst rather than once per merge.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -147,6 +156,7 @@ jobs:
   # Protected context covers the cold and reused PostgreSQL projects.
   database-integration:
     name: database-integration
+    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -171,6 +181,7 @@ jobs:
 
   object-store:
     name: object-store
+    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -196,6 +207,7 @@ jobs:
 
   backup-restore:
     name: backup-restore
+    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -226,6 +238,7 @@ jobs:
   # Protected context name retained; the underlying Vitest project is "stack".
   end-to-end:
     name: end-to-end
+    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -274,12 +287,20 @@ jobs:
           OBJECT_STORE_RESULT: ${{ needs.object-store.result }}
           BACKUP_RESTORE_RESULT: ${{ needs.backup-restore.result }}
           STACK_RESULT: ${{ needs.end-to-end.result }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          set -eu
           test "$AUDIT_RESULT" = success
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
-          test "$POSTGRES_RESULT" = success
-          test "$OBJECT_STORE_RESULT" = success
-          test "$BACKUP_RESTORE_RESULT" = success
-          test "$STACK_RESULT" = success
+          # Pull requests skip the heavy suites by design; everywhere else they must pass.
+          if [ "$EVENT_NAME" = pull_request ]; then
+            heavy=skipped
+          else
+            heavy=success
+          fi
+          test "$POSTGRES_RESULT" = "$heavy"
+          test "$OBJECT_STORE_RESULT" = "$heavy"
+          test "$BACKUP_RESTORE_RESULT" = "$heavy"
+          test "$STACK_RESULT" = "$heavy"
