@@ -4,7 +4,7 @@ import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/application';
 import type { RequestIdentity, TelemetryPort } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
-import { beginRequest } from './commands/begin-request.js';
+import { beginRequest, bindWorkerAttempt } from './commands/begin-request.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import { CommandError, postgresRequestFailure } from './sql.js';
 import { queryOne } from './sql.js';
@@ -34,6 +34,7 @@ export function createApiRequestUnitOfWork(
           throw new CommandError('authentication_required', 'tenant context requires tenant');
         }
         await beginRequest(client, identity);
+        await bindWorkerAttempt(client, identity);
         if (options.queue) {
           await client.query('SELECT set_config($1,$2,true)', [
             'agentdb.queue_transaction_nonce',

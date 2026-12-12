@@ -35,7 +35,13 @@ export async function proveLegacyDispatches(
   await oldQueue.publish({
     queue: 'agentdb.work',
     jobId: `old-${firstDispatch}`,
-    payload: { dispatchId: firstDispatch },
+    payload: {
+      kind: 'queue.publication',
+      dispatchId: firstDispatch,
+      jobId: `agentdb-dispatch-${firstDispatch}`,
+      queueName: 'agentdb.work',
+      workItemId: String(work.rows[0].work_item_id),
+    },
   });
   const oldJob = await admin.query(
     `SELECT id FROM pgboss.job WHERE name='agentdb.work' AND data->>'dispatchId'=$1`,

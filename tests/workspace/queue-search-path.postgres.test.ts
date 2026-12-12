@@ -89,7 +89,13 @@ describe('pg-boss SQL in core-pool transactions', () => {
         expect(
           await queue.send(
             'agentdb.action.dispatch',
-            { kind: 'queue-search-path-smoke' },
+            {
+              tenantId: randomUUID(),
+              actionId: randomUUID(),
+              kind: 'dispatch',
+              transitionVersion: '1',
+              businessKey: `action:${randomUUID()}`,
+            },
             { retryLimit: 1, retryDelay: 60 },
             db,
           ),

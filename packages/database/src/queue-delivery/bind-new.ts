@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { ApiTransactionalQueuePort, QueueSqlExecutor } from '@agentdb/application';
 import { CommandError, queryOne } from '../sql.js';
+import { fairQueuePriority } from './fair-priority.js';
 import { field, integer } from './transaction.js';
 
 export type QueueRuntimeRole = 'agentdb_queue_api' | 'agentdb_queue_coordinator';
@@ -73,6 +74,11 @@ export async function bindNewQueueDispatches(
     if (startAfter !== null && typeof startAfter !== 'string') {
       throw new CommandError('validation_failed', 'queue startAfter');
     }
+    const priority = await fairQueuePriority(
+      client,
+      'core.queue_transaction_fair_priority($1::uuid)',
+      [dispatchId],
+    );
     const jobId = await queue.send(
       queueName,
       { dispatchId, businessKey: field(target, 'businessKey') },
@@ -80,6 +86,7 @@ export async function bindNewQueueDispatches(
         retryLimit: integer(target, 'retryLimit'),
         retryDelay: integer(target, 'retryDelay'),
         ...(startAfter ? { startAfter } : {}),
+        priority,
       },
       db,
     );
@@ -101,10 +108,19 @@ export async function bindNewQueueDispatches(
     const kind = field(target, 'kind');
     const transitionVersion = field(target, 'transitionVersion');
     await queue.ensureQueue(queueName);
+    const priority = await fairQueuePriority(
+      client,
+      'core.queue_action_fair_priority($1::uuid,$2::uuid,$3,$4::bigint)',
+      [tenantId, actionId, kind, transitionVersion],
+    );
     const jobId = await queue.send(
       queueName,
       { tenantId, actionId, kind, transitionVersion, businessKey: field(target, 'businessKey') },
-      { retryLimit: integer(target, 'retryLimit'), retryDelay: integer(target, 'retryDelay') },
+      {
+        retryLimit: integer(target, 'retryLimit'),
+        retryDelay: integer(target, 'retryDelay'),
+        priority,
+      },
       db,
     );
     await client.query(

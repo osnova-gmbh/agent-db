@@ -1,5 +1,5 @@
 import type { RequestIdentity } from '@agentdb/application';
-import { queryOne, type SqlClient } from '../sql.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 
 export async function beginRequest(client: SqlClient, identity: RequestIdentity): Promise<void> {
   await queryOne(
@@ -26,4 +26,31 @@ export async function switchRequestPrincipal(
   principalId: string,
 ): Promise<void> {
   await queryOne(client, 'SELECT core.switch_request_principal($1::uuid)', [principalId]);
+}
+
+/**
+ * Binds a worker request that carries an attempt to that attempt's tenant (migration
+ * 320). Every read and write of the transaction is then limited to that tenant and
+ * attempt. Pool-worker requests without an attempt (claims) stay unbound.
+ */
+export async function bindWorkerAttempt(
+  client: SqlClient,
+  identity: RequestIdentity,
+): Promise<void> {
+  if (identity.scope !== 'worker' || !identity.attemptId) return;
+  if (!identity.attemptToken) throw new CommandError('authentication_required', 'attempt token');
+  // Fail closed: a schema without core.bind_worker_attempt (before migration 320) has no
+  // tenant binding, so a worker request that carries an attempt is refused, never run
+  // unbound. The check names the function; any error from the call itself is refused too.
+  const present = await queryOne<{ present: boolean }>(
+    client,
+    `SELECT to_regprocedure('core.bind_worker_attempt(uuid,text)') IS NOT NULL AS present`,
+  );
+  if (present?.present !== true) {
+    throw new CommandError('internal_error', 'worker tenant binding unavailable');
+  }
+  await queryOne(client, 'SELECT core.bind_worker_attempt($1::uuid,$2)', [
+    identity.attemptId,
+    identity.attemptToken,
+  ]);
 }

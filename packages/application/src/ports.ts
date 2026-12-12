@@ -20,6 +20,17 @@ export interface FetchedQueueJob {
   readonly retryCount: number;
   readonly data: Readonly<Record<string, unknown>>;
 }
+export interface QueueSendPolicy {
+  readonly retryLimit: number;
+  readonly retryDelay: number;
+  readonly startAfter?: string;
+  /**
+   * Start order among ready jobs of one queue: higher starts first, ties start oldest first.
+   * A safe integer, 0 when absent. AgentDB sets it from the tenant's unsettled jobs so a
+   * shared queue starts tenants' jobs round-robin (migration 000321).
+   */
+  readonly priority?: number;
+}
 export interface ApiTransactionalQueuePort {
   readonly capability: 'api-transactional-queue';
   start(): Promise<void>;
@@ -27,7 +38,7 @@ export interface ApiTransactionalQueuePort {
   send(
     queue: string,
     data: Readonly<Record<string, unknown>>,
-    policy: { retryLimit: number; retryDelay: number; startAfter?: string },
+    policy: QueueSendPolicy,
     db: QueueSqlExecutor,
   ): Promise<string>;
   fetch(queue: string, db: QueueSqlExecutor): Promise<FetchedQueueJob | undefined>;
@@ -38,7 +49,7 @@ export interface ApiTransactionalQueuePort {
   sendMany(
     queue: string,
     jobs: ReadonlyArray<{ readonly id: string; readonly data: Readonly<Record<string, unknown>> }>,
-    policy: { retryLimit: number; retryDelay: number; startAfter?: string },
+    policy: QueueSendPolicy,
     db: QueueSqlExecutor,
   ): Promise<void>;
   /** Fetch up to `limit` jobs (1-1000) with their retry count in one statement. */

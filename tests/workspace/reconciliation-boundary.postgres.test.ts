@@ -147,6 +147,8 @@ it('upgrades populated schema-145 reconciliation records without modifying prior
       '000293__message_spend_queue_reader',
       '000300__request_context_single_tenant',
       '000310__tenant_purge',
+      '000320__worker_attempt_tenant_context',
+      '000321__tenant_fair_dispatch',
       '000340__message_admission_cost',
       '000341__message_backlog_row_triggers',
     ]);

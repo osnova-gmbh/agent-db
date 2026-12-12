@@ -117,3 +117,25 @@ export async function migrateGovernanceFixture(
     await lock.release();
   }
 }
+
+/**
+ * Fixture-only. A schema199 stack is older than migration 320, and the API refuses worker
+ * attempt requests there (fail closed, see worker-binding-fail-closed.unit.test.ts). The
+ * stacks that install the immutable schema199 cohort and then drive workers install this
+ * pass-through stand-in for the function, and drop it before the real forward migration
+ * creates the real one. It enforces nothing; tenant binding is proven by
+ * worker-tenant-binding.postgres.test.ts at head.
+ */
+export async function installWorkerBindingFixtureStub(stack: GovernanceStack): Promise<void> {
+  await stack.ownerQuery(
+    `CREATE OR REPLACE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_token_hex text)
+     RETURNS void LANGUAGE sql AS 'SELECT'`,
+  );
+  await stack.ownerQuery(
+    'GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_queue_api',
+  );
+}
+
+export async function dropWorkerBindingFixtureStub(stack: GovernanceStack): Promise<void> {
+  await stack.ownerQuery('DROP FUNCTION IF EXISTS core.bind_worker_attempt(uuid, text)');
+}

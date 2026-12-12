@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import type { PgBossAdapterFactories, PgBossConnection } from '../types.js';
 import { definePgBossAdapterFactories } from '../types.js';
+import { assertQueuePayload } from './payload-contract.js';
 
 function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss {
   const boss = new PgBoss({
@@ -19,6 +20,15 @@ function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss 
 function asPayload(value: unknown): object {
   if (value !== null && typeof value === 'object') return value;
   return { value };
+}
+
+/** pg-boss stores priority in an integer column; AgentDB's fair share keeps it at or below 0. */
+export function sendPriority(priority: number | undefined): { priority?: number } {
+  if (priority === undefined) return {};
+  if (!Number.isSafeInteger(priority) || priority < -2147483648 || priority > 2147483647) {
+    throw new Error('invalid queue priority');
+  }
+  return { priority };
 }
 
 function affected(response: unknown): number {
@@ -77,6 +87,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         expireInSeconds: 900,
       });
     }
+    assertQueuePayload(queueName, { kind });
     await boss.schedule(queueName, '* * * * *', { kind }, { retryLimit: 3, retryDelay: 60 });
     await boss.work<{ kind: string }>(
       queueName,
@@ -130,6 +141,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         knownQueues.add(queue);
       },
       async send(queue, data, policy, db) {
+        assertQueuePayload(queue, data);
         await ensureApiStarted();
         const id = await apiBoss.send(
           queue,
@@ -138,6 +150,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
+            ...sendPriority(policy.priority),
             db: asDb(db),
           },
         );
@@ -155,6 +168,8 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
       async sendMany(queue, jobs, policy, db) {
         await ensureApiStarted();
         if (jobs.length < 1 || jobs.length > 1000) throw new Error('queue batch size');
+        for (const job of jobs) assertQueuePayload(queue, job.data);
+        const priority = sendPriority(policy.priority);
         const ids = await apiBoss.insert(
           queue,
           jobs.map((job) => ({
@@ -163,6 +178,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter).toISOString() } : {}),
+            ...priority,
           })),
           { db: asDb(db), returnId: true },
         );
@@ -205,6 +221,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         return affected(await apiBoss.cancel(queue, jobId, { db: asDb(db) }));
       },
       async schedule(queue, cron, data, key, db) {
+        assertQueuePayload(queue, data);
         await ensureApiStarted();
         // pg-boss schedule uses its configured DB adapter. Bind that adapter to the
         // checked-out transaction so the source registry and cron row commit together.
@@ -234,6 +251,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         await ensureStarted();
       },
       async publish(job) {
+        assertQueuePayload(job.queue, job.payload);
         try {
           await ensureStarted();
           await boss.createQueue(job.queue).catch(() => undefined);

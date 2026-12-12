@@ -102,6 +102,9 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
   'agentdb_queue_coordinator:core:queue_timer_transaction_targets():EXECUTE',
   'agentdb_queue_coordinator:core:queue_bind_timer_job(uuid, uuid, uuid):EXECUTE',
   'agentdb_queue_coordinator:core:queue_release_timer(uuid, uuid, uuid, uuid, integer):EXECUTE',
+  // Migration 321: tenant-fair pg-boss priority for jobs this transaction binds.
+  'agentdb_queue_coordinator:core:queue_transaction_fair_priority(uuid):EXECUTE',
+  'agentdb_queue_coordinator:core:queue_action_fair_priority(uuid, uuid, text, bigint):EXECUTE',
   ...[
     'queue_transaction_targets()',
     'queue_bind_transaction_job(uuid, uuid)',
@@ -110,6 +113,10 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'queue_timer_transaction_targets()',
     'queue_bind_timer_job(uuid, uuid, uuid)',
     'queue_admission_target(uuid)',
+    // Migration 321: tenant-fair pg-boss priority for the job about to be bound.
+    'queue_transaction_fair_priority(uuid)',
+    'queue_action_fair_priority(uuid, uuid, text, bigint)',
+    'queue_admission_fair_priority(uuid)',
     'queue_require_recovery_active()',
     'queue_bind_job(uuid, uuid)',
     'worker_queue_names(uuid)',
@@ -151,6 +158,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
     // Migration 300: acting as another principal of the transaction's own tenant.
     'switch_request_principal(uuid)',
+    // Migration 320: pg-boss-managed worker mutations bind their attempt's tenant.
+    'bind_worker_attempt(uuid, text)',
     'recovery_mode()',
     'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb)',
     'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)',

@@ -33,6 +33,7 @@ export type {
   ApiQueueDeliveryPort,
   ApiTransactionalQueuePort,
   FetchedQueueJob,
+  QueueSendPolicy,
   QueueSqlExecutor,
   ApiRequestScope,
   ApiRequestUnitOfWorkPort,
