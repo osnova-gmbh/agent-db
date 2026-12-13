@@ -24,8 +24,9 @@ import {
 /**
  * End-to-end tenant purge (migration 310, coordinator runner, admin routes) on a real
  * PostgreSQL + pg-boss + local artifact store stack: two tenants are seeded through the
- * API, tenant A is purged by a coordinator process that is killed midway and restarted,
- * and tenant B is proven intact.
+ * API (plus a domain schema tenant_t_<tenant> with module tables per tenant), tenant A is
+ * purged by a coordinator process that is killed midway and restarted, and tenant B is
+ * proven intact.
  */
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -310,6 +311,61 @@ describe('tenant purge end to end', () => {
     await seedMessages(tenantId, principalId, ids[`run${tenant}`]!);
   }
 
+  const domainSchema = (tenantId: string) => `tenant_t_${tenantId.replaceAll('-', '')}`;
+
+  /**
+   * A tenant domain schema as packages/deployment creates it (registered, owned by
+   * agentdb_owner), with the invoice module tables (core.install_invoice_v1_domain)
+   * and a module-managed table whose row references the tenant's core object, the
+   * foreign key shape that would stop a purge limited to schema core.
+   */
+  async function seedDomainSchema(tenantId: string, objectId: string) {
+    const schema = domainSchema(tenantId);
+    await sq(
+      `INSERT INTO core.tenant_domain_schemas (tenant_id, schema_name) VALUES ($1::uuid, $2)`,
+      [tenantId, schema],
+    );
+    await sq(`CREATE SCHEMA "${schema}" AUTHORIZATION agentdb_owner`);
+    await sq(`SELECT core.install_invoice_v1_domain($1::uuid, $2::name)`, [tenantId, schema]);
+    await sq(
+      `CREATE TABLE "${schema}".g6_module_rows (
+         row_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+         tenant_id uuid NOT NULL,
+         object_id uuid NOT NULL,
+         note text NOT NULL,
+         FOREIGN KEY (tenant_id, object_id) REFERENCES core.objects (tenant_id, object_id))`,
+    );
+    await sq(`ALTER TABLE "${schema}".g6_module_rows OWNER TO agentdb_owner`);
+    await sq(`ALTER TABLE "${schema}".g6_module_rows ENABLE ROW LEVEL SECURITY`);
+    await sq(`ALTER TABLE "${schema}".g6_module_rows FORCE ROW LEVEL SECURITY`);
+    await sq(
+      `CREATE POLICY domain_isolation ON "${schema}".g6_module_rows
+         USING (current_user = 'agentdb_owner') WITH CHECK (current_user = 'agentdb_owner')`,
+    );
+    await sq(
+      `INSERT INTO "${schema}".g6_module_rows (tenant_id, object_id, note)
+       VALUES ($1::uuid, $2::uuid, 'module data')`,
+      [tenantId, objectId],
+    );
+  }
+
+  async function domainSchemaState(tenantId: string) {
+    const schema = domainSchema(tenantId);
+    const tables = await sq(
+      `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relkind = 'r' ORDER BY 1`,
+      [schema],
+    );
+    const exists = (await sq(`SELECT 1 FROM pg_namespace WHERE nspname = $1`, [schema])).rows
+      .length;
+    const rows = exists
+      ? Number(
+          (await sq(`SELECT count(*)::int AS n FROM "${schema}".g6_module_rows`)).rows[0]!['n'],
+        )
+      : 0;
+    return { exists: exists === 1, tables: tables.rows.map((r) => String(r['name'])), rows };
+  }
+
   beforeAll(async () => {
     stack = await startActionArtifactStack({
       project: 'g6-tenant-purge-e2e',
@@ -402,6 +458,15 @@ describe('tenant purge end to end', () => {
     expect(claim.status).toBe(201);
     await seedTenant('B', B(), stack.ids.bev!, stack.bev, ids.installationB!);
     await stack.dispatchPending();
+    await seedDomainSchema(A(), ids.objectA!);
+    await seedDomainSchema(B(), ids.objectB!);
+    for (const tenantId of [A(), B()]) {
+      expect(await domainSchemaState(tenantId)).toEqual({
+        exists: true,
+        tables: ['g6_module_rows', 'invoice_documents', 'invoice_matches', 'invoice_observations'],
+        rows: 1,
+      });
+    }
 
     tables = await tenantTables();
     expect(tables.length).toBeGreaterThan(50);
@@ -744,6 +809,8 @@ describe('tenant purge end to end', () => {
       if (table === 'core.tenants' || before.count === 0) continue;
       expect(Number(rowCounts[table]), table).toBe(before.count);
     }
+    // A's domain schema went first, in the rows phase, and is counted in the receipt.
+    expect(rowCounts[`${domainSchema(A())}.g6_module_rows`]).toBe(1);
     expect(Number(receipt['jobCount'])).toBeGreaterThan(0);
     expect(Number(receipt['objectCount'])).toBe(Object.keys(filesABeforePurge).length);
     const tombstone = await sq('SELECT lifecycle FROM core.tenants WHERE tenant_id = $1::uuid', [
@@ -760,6 +827,7 @@ describe('tenant purge end to end', () => {
       expect(state.count, table).toBe(table === 'core.tenants' ? 1 : 0);
     }
     expect(await tenantFiles(A())).toEqual({});
+    expect(await domainSchemaState(A())).toEqual({ exists: false, tables: [], rows: 0 });
     expect(jobIdsA.length).toBeGreaterThan(0);
     expect(await liveJobs(jobIdsA)).toEqual([]);
     const audit = await sq(
@@ -780,6 +848,11 @@ describe('tenant purge end to end', () => {
   it('8. leaves tenant B unchanged: rows, files, jobs and event hash chains', async () => {
     expect(durable(await snapshot(B()))).toEqual(durable(snapshotB));
     expect(await tenantFiles(B())).toEqual(filesB);
+    expect(await domainSchemaState(B())).toEqual({
+      exists: true,
+      tables: ['g6_module_rows', 'invoice_documents', 'invoice_matches', 'invoice_observations'],
+      rows: 1,
+    });
     expect(await liveJobs(await referencedJobIds(B()))).toEqual(jobsB);
     const lifecycle = await sq('SELECT lifecycle FROM core.tenants WHERE tenant_id = $1::uuid', [
       B(),

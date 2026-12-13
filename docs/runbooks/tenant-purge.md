@@ -18,7 +18,12 @@ signed deletion receipt in the platform audit stream.
      API. Job ids come from AgentDB's own tables (`core.queue_dispatches`,
      `core.work_attempts`, `core.action_attempts`, `core.action_queue_jobs`,
      `core.timers`, `core.mailbox_attachment_jobs`, `core.message_outbound`).
-   - `rows`: deletes the tenant's rows in foreign-key order, in bounded
+   - `rows`: first drops the tenant's own domain schema
+     `tenant_t_<tenant id without dashes>` (module tables such as the invoice
+     module's, which reference the tenant's core rows), after counting the
+     rows of each of its tables (`row_counts` keys `<schema>.<table>`). The
+     drop is refused (`conflict`) if any object outside that schema depends on
+     an object inside it. Then it deletes the tenant's rows in foreign-key order, in bounded
      batches, under the transaction-local setting `agentdb.tenant_purge`.
      Immutability and append-only triggers accept a delete only from the
      database owner, only for the tenant named by that setting, and only while
