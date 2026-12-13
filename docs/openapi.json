@@ -34087,11 +34087,11 @@
                 "minLength": 20,
                 "maxLength": 40
               },
-              "completedAt": {
+              "requestedBy": {
                 "type": "string",
-                "format": "date-time",
-                "minLength": 20,
-                "maxLength": 40
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
               },
               "rowCounts": {
                 "type": "object",
@@ -34109,10 +34109,34 @@
                 "type": "integer",
                 "minimum": 0
               },
+              "finishedAt": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "minLength": 20,
+                    "maxLength": 40
+                  },
+                  {
+                    "enum": [
+                      null
+                    ]
+                  }
+                ]
+              },
               "receipt": {
-                "type": "object",
-                "additionalProperties": true,
-                "maxProperties": 64
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "maxProperties": 64
+                  },
+                  {
+                    "enum": [
+                      null
+                    ]
+                  }
+                ]
               }
             },
             "required": [

@@ -572,6 +572,40 @@ describe('tenant purge end to end', () => {
 
   it('5. agentdb.tenant_purge grants nothing to runtime roles or to the wrong tenant', async () => {
     const aBefore = await snapshot(A());
+    // Definer path: a SECURITY DEFINER function owned by agentdb_owner runs with
+    // current_user agentdb_owner whoever calls it. Purge authority is bound to the
+    // coordinator's login (migration 350), so a runtime role that sets the purge
+    // setting and reaches owner code still gets no purge target.
+    await sq(
+      `CREATE FUNCTION core.g6_probe_purge_target() RETURNS uuid LANGUAGE sql
+         SECURITY DEFINER SET search_path = pg_catalog AS 'SELECT core.tenant_purge_target()'`,
+    );
+    await sq('ALTER FUNCTION core.g6_probe_purge_target() OWNER TO agentdb_owner');
+    await sq('REVOKE ALL ON FUNCTION core.g6_probe_purge_target() FROM PUBLIC');
+    await sq(
+      'GRANT EXECUTE ON FUNCTION core.g6_probe_purge_target() TO agentdb_api, agentdb_coordinator',
+    );
+    try {
+      for (const [role, expected] of [
+        ['agentdb_api', null],
+        ['agentdb_coordinator', A()],
+      ] as const) {
+        const client = new pg.Client({ ...stack.apiConnection, user: role });
+        await client.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`SELECT set_config('agentdb.tenant_purge', $1, true)`, [A()]);
+          const probe = await client.query('SELECT core.g6_probe_purge_target() AS target');
+          expect(probe.rows[0]!['target'], role).toBe(expected);
+          await client.query('ROLLBACK');
+        } finally {
+          await client.end();
+        }
+      }
+    } finally {
+      await sq('DROP FUNCTION core.g6_probe_purge_target()');
+    }
+
     const immutableDeletable = async (role: string): Promise<string[]> => {
       const result = await sq(
         `SELECT DISTINCT n.nspname || '.' || c.relname AS name
@@ -828,6 +862,18 @@ describe('tenant purge end to end', () => {
     }
     expect(await tenantFiles(A())).toEqual({});
     expect(await domainSchemaState(A())).toEqual({ exists: false, tables: [], rows: 0 });
+    // The tombstone keeps only the id: slug and display name are scrubbed.
+    const tombstone = await sq(
+      'SELECT slug, display_name, lifecycle FROM core.tenants WHERE tenant_id = $1::uuid',
+      [A()],
+    );
+    expect(tombstone.rows).toEqual([
+      {
+        slug: `deleted-${A().replaceAll('-', '')}`,
+        display_name: 'deleted tenant',
+        lifecycle: 'deleted',
+      },
+    ]);
     expect(jobIdsA.length).toBeGreaterThan(0);
     expect(await liveJobs(jobIdsA)).toEqual([]);
     const audit = await sq(

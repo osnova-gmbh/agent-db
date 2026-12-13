@@ -1,4 +1,5 @@
--- G6 follow-up: the tenant purge also removes the purged tenant's own domain
+-- G6 follow-ups from the security review. (1) Purge authority is bound to the
+-- coordinator login (below). (2) The tenant purge also removes the purged tenant's own domain
 -- schema.
 --
 -- Every tenant with a domain module (cogit.invoice.v1, or a module package
@@ -17,6 +18,40 @@
 -- object outside the schema depends on an object inside it, so CASCADE never
 -- removes anything outside the tenant's schema. core.tenant_purge_remaining
 -- reports the schema while it exists, so no receipt is signed before it is gone.
+
+-- Purge authority is also bound to the coordinator's login. Migration 310 said
+-- a runtime role that sets agentdb.tenant_purge gains nothing because every
+-- acceptance path requires current_user = 'agentdb_owner'. That holds for direct
+-- statements, but any SECURITY DEFINER function owned by agentdb_owner runs with
+-- current_user = 'agentdb_owner' whoever calls it, so a runtime role could set
+-- the setting and reach owner code. Now the purge target also requires
+-- session_user = 'agentdb_coordinator' (the same binding as the projection
+-- rebuild exemption, migration 84); every function that sets the setting is
+-- granted to the coordinator only.
+CREATE OR REPLACE FUNCTION core.tenant_purge_target()
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_setting text := current_setting('agentdb.tenant_purge', true);
+  v_tenant uuid;
+BEGIN
+  IF current_user <> 'agentdb_owner' OR session_user <> 'agentdb_coordinator'
+     OR v_setting IS NULL
+     OR v_setting !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    RETURN NULL;
+  END IF;
+  SELECT t.tenant_id INTO v_tenant
+    FROM core.tenants t
+   WHERE t.tenant_id = v_setting::uuid
+     AND t.lifecycle = 'deleting';
+  RETURN v_tenant;
+END;
+$$;
+ALTER FUNCTION core.tenant_purge_target() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.tenant_purge_target() FROM PUBLIC;
 
 -- The tenant's domain schema name (it need not exist).
 CREATE FUNCTION core.tenant_purge_domain_schema_name(p_tenant uuid)
@@ -314,3 +349,43 @@ $$;
 ALTER FUNCTION core.tenant_purge_rows(uuid, integer) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.tenant_purge_rows(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.tenant_purge_rows(uuid, integer) TO agentdb_coordinator;
+
+-- The purge status schema now matches what core.read_tenant_purge returns
+-- (requestedBy, finishedAt and receipt, the last two null until done; no
+-- completedAt); publish the new OpenAPI digest. The SDK surface version is
+-- unchanged.
+UPDATE core.component_versions
+  SET version='c3e2a000876225237669cd2a45d4937ee8a83d55d3ff1079f08f300c2ad1707e',
+      recorded_at=clock_timestamp() WHERE component='openapi';
+
+-- The tombstone keeps only the tenant id. When a purged tenant becomes
+-- 'deleted' (core.tenant_purge_finish), its slug and display name, which name
+-- the customer, are replaced in the same update. The slug stays valid for the
+-- tenants_slug_check; the live slug index skips deleted tenants anyway.
+-- Tenants already purged before this migration are scrubbed once below.
+CREATE FUNCTION core.tenant_purge_scrub_tombstone()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF NEW.lifecycle = 'deleted' AND OLD.lifecycle IS DISTINCT FROM 'deleted'
+     AND EXISTS (SELECT 1 FROM core.tenant_purges p WHERE p.purged_tenant_id = NEW.tenant_id) THEN
+    NEW.slug := 'deleted-' || replace(NEW.tenant_id::text, '-', '');
+    NEW.display_name := 'deleted tenant';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION core.tenant_purge_scrub_tombstone() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.tenant_purge_scrub_tombstone() FROM PUBLIC;
+CREATE TRIGGER tenants_purge_scrub_tombstone
+  BEFORE UPDATE OF lifecycle ON core.tenants
+  FOR EACH ROW EXECUTE FUNCTION core.tenant_purge_scrub_tombstone();
+
+UPDATE core.tenants t
+   SET slug = 'deleted-' || replace(t.tenant_id::text, '-', ''),
+       display_name = 'deleted tenant'
+  FROM core.tenant_purges p
+ WHERE p.purged_tenant_id = t.tenant_id AND p.phase = 'done' AND t.lifecycle = 'deleted';

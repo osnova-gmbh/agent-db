@@ -86,6 +86,13 @@ the two service-specific `AGENTDB_PASSWORD_<role_name>` variables. The API also
 requires `AGENTDB_API_PROBE_PORT`; the coordinator requires
 `AGENTDB_COORDINATOR_PROBE_PORT`.
 
+Tenant deletion receipts (`docs/runbooks/tenant-purge.md`) are signed by the
+coordinator with ML-DSA-65. Set `AGENTDB_TENANT_PURGE_RECEIPT_KID` (the key id
+written into each receipt) and `AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE` (path to
+the PKCS#8 PEM private key) together; setting only one stops the coordinator at
+startup. Without both, tenant purges run up to the `finishing` phase and wait
+there until a key is configured.
+
 ```json
 {"event":"startup","service":"api","state":"running","serving":false}
 {"event":"shutdown","service":"api","state":"stopped","serving":false}
