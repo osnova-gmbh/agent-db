@@ -87,6 +87,13 @@
       "work": "message-admission-cost",
       "owner": "agent-messaging",
       "reservedAt": "2026-12-11"
+    },
+    {
+      "first": 350,
+      "last": 359,
+      "work": "tenant-purge-domain-schemas",
+      "owner": "tenant-separation",
+      "reservedAt": "2026-12-13"
     }
   ]
 }
