@@ -1013,7 +1013,9 @@ describe('batched external message commands', () => {
         rows: (await pool.query(sql, values)).rows,
       }),
     };
-    const probe = 'agentdb.test.ready-probe-' + randomUUID();
+    // A queue of the outbound shape the adapter accepts, owned by no caller.
+    const probe =
+      'agentdb.message.outbound.' + createHash('sha256').update(randomUUID()).digest('hex');
     const port = queue();
     await port.ensureQueue(probe);
     expect(await port.hasReady(probe, autocommit)).toBe(false);
