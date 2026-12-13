@@ -4,6 +4,14 @@ import type { PgBossAdapterFactories, PgBossConnection } from '../types.js';
 import { definePgBossAdapterFactories } from '../types.js';
 import { assertQueuePayload } from './payload-contract.js';
 
+// Outbound message jobs that reached a terminal state are deleted after 15 minutes instead of
+// pg-boss's 7-day default. core.message_outbound is the record of every message (outcome,
+// receipt, retention); a completed job is only queue bookkeeping, and recovery acts on pending
+// obligations whose job is missing, failed or cancelled, which a deleted job also is. Keeping
+// days of completed jobs made pgboss.job_common grow by millions of rows that pg-boss's own
+// maintenance and monitoring scan every minute.
+const OUTBOUND_COMPLETED_JOB_SECONDS = 900;
+
 function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss {
   const boss = new PgBoss({
     ...connection,
@@ -122,10 +130,15 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         const existing = await apiBoss.getQueue(queue);
         const exclusive = queue.startsWith('agentdb.discovery.scan.');
         const oneActionReview = queue.startsWith('agentdb.action.review.');
+        const outbound = queue.startsWith('agentdb.message.outbound.');
         if (existing) {
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
+          if (outbound && existing.deleteAfterSeconds !== OUTBOUND_COMPLETED_JOB_SECONDS)
+            await apiBoss.updateQueue(queue, {
+              deleteAfterSeconds: OUTBOUND_COMPLETED_JOB_SECONDS,
+            });
           knownQueues.add(queue);
           return;
         }
@@ -133,6 +146,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           await apiBoss.createQueue(queue, {
             ...(exclusive ? { policy: 'exclusive' as const } : {}),
             ...(!oneActionReview ? { heartbeatSeconds: 60 } : {}),
+            ...(outbound ? { deleteAfterSeconds: OUTBOUND_COMPLETED_JOB_SECONDS } : {}),
             expireInSeconds: 900,
           });
         } catch (error) {
