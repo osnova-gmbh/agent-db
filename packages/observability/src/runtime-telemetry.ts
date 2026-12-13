@@ -1,6 +1,5 @@
 import type { StructuredLoggingPort, TelemetryPort } from '@agentdb/application';
 import { createMetricsServer, type MetricsServer } from './metrics-server.js';
-import { createMemoryTelemetry } from './metrics.js';
 import { createPrometheusTelemetry } from './prometheus-registry.js';
 import { createStructuredLogger } from './structured-logging.js';
 
@@ -72,9 +71,11 @@ export function createRuntimeTelemetry(options: RuntimeTelemetryOptions): Runtim
     });
   }
 
-  const memory = createMemoryTelemetry();
+  // Without an exporter nothing reads the records, so they are discarded. Keeping them (the
+  // in-memory recorder tests use) grew a long-running process's heap by every event it ever
+  // recorded: about 20 per delivered message in the message host.
   return {
-    telemetry: memory.port,
+    telemetry: { capability: 'redacted-telemetry', record() {} },
     logging,
     renderMetrics: () => '',
   };
