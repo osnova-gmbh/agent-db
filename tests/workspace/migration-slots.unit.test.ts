@@ -35,6 +35,7 @@ describe('core migration slot registry', () => {
       [310, 319, 'tenant-purge'],
       [320, 329, 'tenant-bound-workers'],
       [340, 349, 'message-admission-cost'],
+      [350, 359, 'tenant-purge-domain-schemas'],
     ]);
   });
 
@@ -75,6 +76,6 @@ describe('core migration slot registry', () => {
   it('reserves the next aligned free block', () => {
     expect(nextFreeBlock(registry())).toEqual({ first: 250, last: 259 });
     expect(nextFreeBlock({ ...registry(), blocks: [] })).toEqual({ first: 230, last: 239 });
-    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 350, last: 359 });
+    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 360, last: 369 });
   });
 });
