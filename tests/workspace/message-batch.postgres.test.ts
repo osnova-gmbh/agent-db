@@ -1008,12 +1008,13 @@ describe('batched external message commands', () => {
   // Completed outbound jobs are queue bookkeeping (core.message_outbound is the record), so
   // pg-boss deletes them after 15 minutes instead of 7 days; existing queues are updated.
   it('keeps completed outbound jobs for 15 minutes, also on queues created before', async () => {
+    // pg-boss tables belong to the queue roles; the owner role has no rights on them.
     const deletion = async (name: string) =>
-      (await stack.ownerQuery('SELECT deletion_seconds FROM pgboss.queue WHERE name=$1', [name]))
-        .rows[0]?.deletion_seconds;
+      (await pool.query('SELECT deletion_seconds FROM pgboss.queue WHERE name=$1', [name])).rows[0]
+        ?.deletion_seconds;
     await queue().ensureQueue(queueName(cam));
     expect(await deletion(queueName(cam))).toBe(900);
-    await stack.ownerQuery('UPDATE pgboss.queue SET deletion_seconds=604800 WHERE name=$1', [
+    await pool.query('UPDATE pgboss.queue SET deletion_seconds=604800 WHERE name=$1', [
       queueName(cam),
     ]);
     const fresh = createPgBossAdapters({
