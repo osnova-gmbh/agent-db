@@ -1,7 +1,11 @@
 import { messageTransactions, type AdmissionLimits } from './limits.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
+import type {
+  ApiTransactionalQueuePort,
+  QueueSqlExecutor,
+  RequestIdentity,
+} from '@agentdb/application';
 import {
   rfc8785,
   parseMessageIntent,
@@ -309,6 +313,10 @@ export function createMessageOutbox(
   }
 
   const destinations = Object.fromEntries(peers.map((p) => [p.recipientId, p.destinationId]));
+  // Single statements on the pool, outside any transaction: no request context, no xid.
+  const autocommit: QueueSqlExecutor = {
+    executeSql: async (sql, values) => ({ rows: (await pool.query(sql, values)).rows }),
+  };
   const batchPolicy = { retryLimit: limits.retryLimit, retryDelay: limits.retryDelaySeconds };
 
   /**
@@ -396,6 +404,11 @@ export function createMessageOutbox(
    * job is failed back to pg-boss for a later retry. Only claimed attempts are returned.
    */
   async function claimBatch(limit: number): Promise<BatchClaim[]> {
+    // An idle caller's poll, or a wake for a job another claim already took, finds nothing.
+    // Ask pg-boss first with one read-only statement, so such a poll costs no request
+    // context, recovery check or commit. The claim itself is unchanged: it fetches with
+    // SKIP LOCKED and checks identity, recovery and capability inside its transaction.
+    if (!(await queue.hasReady(name, autocommit))) return [];
     const { claims, closed } = await withBatchTransaction(
       pool,
       identity,

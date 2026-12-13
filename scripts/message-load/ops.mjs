@@ -45,6 +45,8 @@ const { values: args } = parseArgs({
     'seed-batch': { type: 'string', default: '100' },
     out: { type: 'string', default: '' },
     label: { type: 'string', default: '' },
+    // PostgreSQL CPU source: docker:<container> (default: the stack's container) or sql.
+    'pg-cpu': { type: 'string' },
   },
 });
 const dist = (path) => import(pathToFileURL(join(repoRoot, path)).href);
@@ -191,7 +193,7 @@ async function measure(admin, cpu, operation, concurrency, work) {
 
 async function main() {
   const admin = await connectAdmin(stack.admin);
-  const cpu = pgCpuReader(`docker:${stack.container}`);
+  const cpu = pgCpuReader(args['pg-cpu'] ?? `docker:${stack.container}`, undefined, admin);
   await seedHistory(Number(args.history));
   const total = Number(args.messages);
   const admitBatch = Number(args['admit-batch']);

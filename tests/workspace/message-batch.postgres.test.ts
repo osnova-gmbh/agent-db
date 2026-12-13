@@ -1005,6 +1005,40 @@ describe('batched external message commands', () => {
       ).rejects.toMatchObject({ code: '42501' });
   });
 
+  // An outbound claim asks pg-boss first (hasReady) and opens no transaction when nothing
+  // is ready. The probe must agree with what fetch would take.
+  it('reports a queue ready exactly when pg-boss fetch would find a job', async () => {
+    const autocommit = {
+      executeSql: async (sql: string, values?: unknown[]) => ({
+        rows: (await pool.query(sql, values)).rows,
+      }),
+    };
+    const probe = 'agentdb.test.ready-probe-' + randomUUID();
+    const port = queue();
+    await port.ensureQueue(probe);
+    expect(await port.hasReady(probe, autocommit)).toBe(false);
+    const later = new Date(Date.now() + 3600_000).toISOString();
+    await port.send(
+      probe,
+      { n: 1 },
+      { retryLimit: 0, retryDelay: 1, startAfter: later },
+      autocommit,
+    );
+    expect(await port.hasReady(probe, autocommit)).toBe(false);
+    await port.send(probe, { n: 2 }, { retryLimit: 0, retryDelay: 1 }, autocommit);
+    expect(await port.hasReady(probe, autocommit)).toBe(true);
+    const [taken] = await port.fetchMany(probe, 10, autocommit);
+    expect(taken?.data).toEqual({ n: 2 });
+    expect(await port.hasReady(probe, autocommit)).toBe(false);
+
+    await drain(ada);
+    expect(await port.hasReady(queueName(ada), autocommit)).toBe(false);
+    await admit(ada, [await message('batch-a')]);
+    expect(await port.hasReady(queueName(ada), autocommit)).toBe(true);
+    await drain(ada);
+    expect(await port.hasReady(queueName(ada), autocommit)).toBe(false);
+  });
+
   it('pins the generic plan of the batch commands', async () => {
     const config = await stack.ownerQuery(
       "SELECT p.proname,p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='core' AND p.proname IN ('admit_message_batch','claim_message_batch','settle_message_batch') ORDER BY 1",

@@ -42,6 +42,7 @@ function fixture(result: Record<string, unknown>) {
     fetch: vi.fn(),
     sendMany: vi.fn(),
     fetchMany: vi.fn(),
+    hasReady: vi.fn(),
     completeMany: vi.fn(),
     touch: vi.fn(),
     complete: vi.fn(),

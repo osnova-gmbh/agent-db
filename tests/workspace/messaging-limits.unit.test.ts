@@ -105,3 +105,17 @@ it.each([undefined, null, '', 'not-a-digest', 'a'.repeat(63), 'a'.repeat(65)])(
     ).toThrow('outbound destination fingerprint required');
   },
 );
+
+describe('outbound claim on an empty queue', () => {
+  it('asks pg-boss without a transaction and returns nothing', async () => {
+    const hasReady = vi.fn().mockResolvedValue(false);
+    const fetchMany = vi.fn();
+    const empty = { hasReady, fetchMany } as unknown as ApiTransactionalQueuePort;
+    const outbox = createMessageOutbox(pool, empty, identity, [], outbound);
+    await expect(outbox.claimBatch(64)).resolves.toEqual([]);
+    expect(hasReady).toHaveBeenCalledTimes(1);
+    expect(hasReady.mock.calls[0]![0]).toMatch(/^agentdb\.message\.outbound\.[0-9a-f]{64}$/);
+    // No fetch and no pool checkout: no request context, recovery check or commit.
+    expect(fetchMany).not.toHaveBeenCalled();
+  });
+});

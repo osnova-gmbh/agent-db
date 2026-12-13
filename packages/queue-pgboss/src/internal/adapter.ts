@@ -196,6 +196,15 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         });
         return jobs.map((job) => ({ id: job.id, retryCount: job.retryCount, data: job.data }));
       },
+      async hasReady(queue, db) {
+        // The predicate of pg-boss fetchNextJob (plans.js) without its row lock.
+        const { rows } = await db.executeSql(
+          `SELECT EXISTS (SELECT 1 FROM pgboss.job j WHERE j.name = $1 AND j.state < 'active'
+            AND NOT j.blocked AND j.start_after <= now()) AS ready`,
+          [queue],
+        );
+        return (rows[0] as { ready?: unknown } | undefined)?.ready === true;
+      },
       async completeMany(queue, jobIds, db) {
         await ensureApiStarted();
         if (jobIds.length === 0) return 0;

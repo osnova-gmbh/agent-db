@@ -689,12 +689,12 @@ async function main() {
     if (args.a2a && !args['db-deliveries'])
       throw new Error('--a2a counts deliveries from the outbox: add --db-deliveries');
     admin = await connectAdmin({ connectionString: args['admin-url'] });
-    cpu = pgCpuReader(args['pg-cpu'], args['pg-cpu-ssh']);
+    cpu = pgCpuReader(args['pg-cpu'], args['pg-cpu-ssh'], admin);
     meta.mode = 'existing host ' + args.base + (args.a2a ? ' (A2A through the gateway)' : '');
   } else {
     const stack = JSON.parse(await readFile(join(stateDir(args.name), 'stack.json'), 'utf8'));
     admin = await connectAdmin(stack.admin);
-    cpu = pgCpuReader(`docker:${stack.container}`);
+    cpu = pgCpuReader(args['pg-cpu'] ?? `docker:${stack.container}`, undefined, admin);
     meta.mode = `local stack ${stack.name}, ${stack.identities.length} callers`;
     if (args['cogit-core']) {
       if (!args['cogit-bin']) throw new Error('--cogit-core needs --cogit-bin (see cogit.mjs)');

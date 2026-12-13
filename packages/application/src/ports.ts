@@ -54,6 +54,11 @@ export interface ApiTransactionalQueuePort {
   ): Promise<void>;
   /** Fetch up to `limit` jobs (1-1000) with their retry count in one statement. */
   fetchMany(queue: string, limit: number, db: QueueSqlExecutor): Promise<FetchedQueueJob[]>;
+  /**
+   * Whether `fetch`/`fetchMany` would find a job of this queue now, read without a lock or a
+   * transaction of its own. A job that becomes ready right after is found by the next fetch.
+   */
+  hasReady(queue: string, db: QueueSqlExecutor): Promise<boolean>;
   /** Complete active jobs in one statement; returns how many were completed. */
   completeMany(queue: string, jobIds: readonly string[], db: QueueSqlExecutor): Promise<number>;
   touch(queue: string, jobId: string, db: QueueSqlExecutor): Promise<number>;

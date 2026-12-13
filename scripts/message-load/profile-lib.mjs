@@ -22,7 +22,30 @@ const CLK_TCK = 100;
  * database box: `docker:<container>` reads the cgroup there, `proc` sums the CPU time of
  * the postgres processes there. The ssh command is never printed.
  */
-export function pgCpuReader(spec, ssh) {
+function cgroupSeconds(text) {
+  const v2 = /usage_usec (\d+)/.exec(text);
+  if (v2) return Number(v2[1]) / 1e6;
+  const v1 = /v1 (\d+)/.exec(text);
+  if (v1) return Number(v1[1]) / 1e9;
+  throw new Error('no cgroup CPU usage in the container');
+}
+
+/**
+ * Cumulative PostgreSQL CPU seconds. `docker:<container>` reads the container's cgroup with
+ * docker exec, `proc` sums local postgres processes, and `sql` reads the server's own cgroup
+ * through the superuser admin connection (pg_read_file), for a load generator that has no
+ * docker CLI, such as one running in a Linux container next to the database container.
+ */
+export function pgCpuReader(spec, ssh, admin) {
+  if (spec === 'sql') {
+    if (!admin) throw new Error('--pg-cpu sql needs the admin connection');
+    return async () => {
+      const { rows } = await admin.client.query(
+        "SELECT coalesce(pg_read_file('/sys/fs/cgroup/cpu.stat',true),'v1 '||pg_read_file('/sys/fs/cgroup/cpuacct/cpuacct.usage',true)) AS stat",
+      );
+      return cgroupSeconds(rows[0]?.stat ?? '');
+    };
+  }
   if (ssh) {
     const prefix = ssh.trim().startsWith('[') ? JSON.parse(ssh) : ssh.trim().split(/\s+/);
     const remote = async (command) => {
@@ -50,7 +73,7 @@ export function pgCpuReader(spec, ssh) {
             await remote('ps -C postgres -o times= | awk \'{s+=$1} END{printf "%d\\n", s}\'')
           ).trim(),
         );
-    throw new Error('--pg-cpu must be docker:<container> or proc');
+    throw new Error('--pg-cpu must be docker:<container>, proc or sql');
   }
   if (spec.startsWith('docker:')) {
     const container = spec.slice('docker:'.length);
@@ -67,7 +90,7 @@ export function pgCpuReader(spec, ssh) {
     };
   }
   if (spec === 'proc') return () => processCpu((comm) => comm === 'postgres');
-  throw new Error('--pg-cpu must be docker:<container> or proc');
+  throw new Error('--pg-cpu must be docker:<container>, proc or sql');
 }
 
 /** Cumulative CPU seconds of processes whose command matches, or of one pid. */
