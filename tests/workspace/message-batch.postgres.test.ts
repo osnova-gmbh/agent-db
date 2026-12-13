@@ -1019,18 +1019,21 @@ describe('batched external message commands', () => {
     const port = queue();
     await port.ensureQueue(probe);
     expect(await port.hasReady(probe, autocommit)).toBe(false);
+    // Outbound jobs carry exactly { deliveryId } (the queue payload contract).
+    const delayed = { deliveryId: randomUUID() };
+    const ready = { deliveryId: randomUUID() };
     const later = new Date(Date.now() + 3600_000).toISOString();
     await port.send(
       probe,
-      { n: 1 },
+      delayed,
       { retryLimit: 0, retryDelay: 1, startAfter: later },
       autocommit,
     );
     expect(await port.hasReady(probe, autocommit)).toBe(false);
-    await port.send(probe, { n: 2 }, { retryLimit: 0, retryDelay: 1 }, autocommit);
+    await port.send(probe, ready, { retryLimit: 0, retryDelay: 1 }, autocommit);
     expect(await port.hasReady(probe, autocommit)).toBe(true);
     const [taken] = await port.fetchMany(probe, 10, autocommit);
-    expect(taken?.data).toEqual({ n: 2 });
+    expect(taken?.data).toEqual(ready);
     expect(await port.hasReady(probe, autocommit)).toBe(false);
 
     await drain(ada);
