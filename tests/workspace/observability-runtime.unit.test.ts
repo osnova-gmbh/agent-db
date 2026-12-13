@@ -39,6 +39,21 @@ describe('runtime telemetry wiring', () => {
     expect(runtime.metricsServer).toBeUndefined();
   });
 
+  it('keeps nothing per record without an exporter', () => {
+    const runtime = createRuntimeTelemetry({
+      service: 'agentdb-message-host',
+      version: '0.0.0-test',
+      exporter: 'none',
+    });
+    const attributes = { lane: 'write', poolState: 'idle' };
+    // A long-running process records millions of events; none of them may be retained.
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 500_000; i++) runtime.telemetry.record('db.request', attributes);
+    globalThis.gc?.();
+    expect(process.memoryUsage().heapUsed - before).toBeLessThan(16 * 1024 * 1024);
+    expect(runtime.renderMetrics()).toBe('');
+  });
+
   it('starts prometheus metrics server for prometheus exporter', async () => {
     const port = await freePort();
     const runtime = createRuntimeTelemetry({
