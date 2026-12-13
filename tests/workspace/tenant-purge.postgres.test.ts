@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -23,7 +24,8 @@ import {
 /**
  * End-to-end tenant purge (migration 310, coordinator runner, admin routes) on a real
  * PostgreSQL + pg-boss + local artifact store stack: two tenants are seeded through the
- * API, tenant A is purged with a simulated crash midway, and tenant B is proven intact.
+ * API, tenant A is purged by a coordinator process that is killed midway and restarted,
+ * and tenant B is proven intact.
  */
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -616,25 +618,67 @@ describe('tenant purge end to end', () => {
     expect(durable(await snapshot(B()))).toEqual(durable(snapshotB));
   });
 
-  it('6. resumes after a crash midway through the rows phase and finishes with a receipt', async () => {
+  /** Runs one purge pass in a separate coordinator process (built runner, see fixture). */
+  async function runCoordinatorProcess(
+    instanceId: string,
+    killAfterRows = 0,
+  ): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string }> {
+    const child = spawn(
+      process.execPath,
+      [join(repoRoot, 'tests/workspace/fixtures/tenant-purge-coordinator.child.mjs')],
+      {
+        cwd: repoRoot,
+        shell: false,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        env: {
+          ...process.env,
+          TENANT_PURGE_DB_PORT: String(stack.apiConnection.port),
+          TENANT_PURGE_DB_NAME: String(stack.apiConnection.database),
+          TENANT_PURGE_DB_PASSWORD: String(stack.apiConnection.password),
+          TENANT_PURGE_STORE_ROOT: stack.store.root,
+          TENANT_PURGE_INSTANCE_ID: instanceId,
+          TENANT_PURGE_KILL_TENANT: A(),
+          TENANT_PURGE_KILL_AFTER_ROWS: String(killAfterRows),
+        },
+      },
+    );
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => (stdout += chunk));
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        child.kill('SIGKILL');
+        reject(new Error('tenant purge coordinator process timed out'));
+      }, 120_000);
+      child.once('error', (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      child.once('close', (code, signal) => {
+        clearTimeout(timeout);
+        resolve({ code, signal, stdout });
+      });
+    });
+  }
+
+  async function purgePhaseA(key: string): Promise<Record<string, unknown>> {
+    const status = await stack.get(`/v1/admin/tenants/${A()}/purge`, platformHeaders(key));
+    expect(status.status).toBe(200);
+    return status.body['purge'] as Record<string, unknown>;
+  }
+
+  it('6. resumes after the coordinator process is killed midway through the rows phase', async () => {
     jobIdsA = await referencedJobIds(A());
     expect((await liveJobs(jobIdsA)).length).toBeGreaterThan(0);
     snapshotABeforePurge = await snapshot(A());
     filesABeforePurge = await tenantFiles(A());
 
-    let rowsSteps = 0;
-    const steps: string[] = [];
-    await expect(
-      purgeDeletingTenants(deps, {
-        onStep: (step) => {
-          steps.push(`${step.phase}:${step.step}`);
-          if (step.tenantId === A() && step.step === 'rows' && ++rowsSteps === 2)
-            throw new Error('simulated coordinator crash');
-        },
-      }),
-    ).rejects.toThrow('simulated coordinator crash');
-    expect(steps).toContain('queue:jobs');
-    expect(steps).toContain('queue:advance');
+    // A real coordinator process is SIGKILLed right after its second committed rows
+    // batch: no error handling, no finally block and no claim release run.
+    const killed = await runCoordinatorProcess('g6-purge-killed', 2);
+    expect(killed.signal).toBe('SIGKILL');
+    expect(killed.stdout).toBe('');
 
     const partial = await stack.get(
       `/v1/admin/tenants/${A()}/purge`,
@@ -649,7 +693,32 @@ describe('tenant purge end to end', () => {
     const remaining = Object.values(await snapshot(A())).reduce((n, t) => n + t.count, 0);
     expect(remaining).toBeGreaterThan(1); // more than the tombstone
 
-    expect(await purgeDeletingTenants(deps)).toBe(1);
+    // The killed process still holds the tenant's maintenance claim until its lease
+    // (15 minutes) runs out, so a coordinator restarted at once skips the tenant: two
+    // coordinators never purge one tenant at the same time.
+    const claim = await sq(
+      `SELECT claimed_by, claim_expires_at > clock_timestamp() AS live
+         FROM core.maintenance_claims
+        WHERE job_kind = 'tenant.purge' AND resource_id = $1::uuid AND status = 'claimed'`,
+      [A()],
+    );
+    expect(claim.rows).toEqual([{ claimed_by: 'g6-purge-killed', live: true }]);
+    const early = await runCoordinatorProcess('g6-purge-restarted');
+    expect(early).toMatchObject({ code: 0, signal: null });
+    expect(JSON.parse(early.stdout)).toEqual({ finished: 0 });
+    expect((await purgePhaseA('g6-status-early'))['phase']).toBe('rows');
+
+    // Let the dead process's lease run out (instead of waiting 15 minutes), then a
+    // restarted coordinator process takes the tenant over and finishes the purge.
+    await sq(
+      `UPDATE core.maintenance_claims
+          SET claim_expires_at = clock_timestamp() - interval '1 second'
+        WHERE job_kind = 'tenant.purge' AND resource_id = $1::uuid AND status = 'claimed'`,
+      [A()],
+    );
+    const restarted = await runCoordinatorProcess('g6-purge-restarted');
+    expect(restarted).toMatchObject({ code: 0, signal: null });
+    expect(JSON.parse(restarted.stdout)).toEqual({ finished: 1 });
 
     const done = await stack.get(`/v1/admin/tenants/${A()}/purge`, platformHeaders('g6-status-2'));
     expect(done.status).toBe(200);
