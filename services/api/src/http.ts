@@ -550,9 +550,13 @@ export function createAdminHttpServer(options: {
         const record = result.body as Record<string, unknown>;
         const handle = typeof record['handle'] === 'string' ? record['handle'] : '';
         if (options.artifacts && handle) {
-          const chunks: Uint8Array[] = [];
-          for await (const chunk of await options.artifacts.get(handle)) chunks.push(chunk);
-          const bytes = Buffer.concat(chunks);
+          // Same size and sha256 commitment check as the /bytes route: corrupt
+          // or truncated storage must fail closed instead of returning content.
+          const bytes = await readArtifactBytes(
+            record,
+            options.artifacts,
+            MAX_ARTIFACT_UPLOAD_BYTES,
+          );
           sendJson(response, 200, {
             ...record,
             content: bytes.toString('utf8'),
