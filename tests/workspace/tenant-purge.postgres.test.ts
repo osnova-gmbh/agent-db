@@ -776,7 +776,10 @@ describe('tenant purge end to end', () => {
     // A real coordinator process is SIGKILLed right after its second committed rows
     // batch: no error handling, no finally block and no claim release run.
     const killed = await runCoordinatorProcess('g6-purge-killed', 2);
-    expect(killed.signal).toBe('SIGKILL');
+    // POSIX reports the signal; on Windows process.kill terminates the process and
+    // Node reports a non-zero exit code instead.
+    if (process.platform === 'win32') expect(killed.code).not.toBe(0);
+    else expect(killed.signal).toBe('SIGKILL');
     expect(killed.stdout).toBe('');
 
     const partial = await stack.get(

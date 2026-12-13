@@ -67,6 +67,13 @@ and `objects` phases and then stops in `finishing`; the tenant stays `deleting`
 until a key is configured. See the coordinator settings in the README for the
 key id and key file variables.
 
+The key file must not be readable by group or others (`chmod 600`); on POSIX
+systems the coordinator refuses to start otherwise. The coordinator verifies
+every receipt against the key's public half before it stores it. The database
+checks only the receipt's shape and that its fields match the recorded counts;
+it does not verify the ML-DSA-65 signature, so verify receipts with the public
+key when you hand them out.
+
 ## Backups are the deletion deadline
 
 Backups are whole-installation copies (`docs/runbooks/backup-restore-freeze.md`).

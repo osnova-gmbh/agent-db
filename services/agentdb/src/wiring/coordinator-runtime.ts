@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { createPrivateKey, createPublicKey } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { configureActionProviders } from './action-providers.js';
@@ -8,6 +9,7 @@ import {
   createCoordinatorTimerQueue,
   createReceiptSigner,
   type ReceiptSigner,
+  verifyReceipt,
 } from '@agentdb/database';
 import {
   createCoordinator,
@@ -46,7 +48,23 @@ export async function loadTenantPurgeSigner(
       'AGENTDB_TENANT_PURGE_RECEIPT_KID and AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE must be set together',
     );
   }
-  return createReceiptSigner({ kid, privateKey: await readFile(resolve(keyFile), 'utf8') });
+  const path = resolve(keyFile);
+  // The private key must not be readable by group or others (POSIX modes only;
+  // Windows has no such mode bits and relies on the file's ACL).
+  if (process.platform !== 'win32' && ((await stat(path)).mode & 0o077) !== 0) {
+    throw new Error(
+      'AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE must not be readable by group or others (chmod 600)',
+    );
+  }
+  const privateKey = createPrivateKey(await readFile(path, 'utf8'));
+  const signer = createReceiptSigner({ kid, privateKey });
+  // Every receipt is verified against the key's own public half before it is
+  // stored, so the database only ever receives a receipt that verifies.
+  const keys = new Map([[kid, createPublicKey(privateKey)]]);
+  return {
+    ...signer,
+    sign: (fields) => verifyReceipt(signer.sign(fields), keys),
+  };
 }
 
 export interface CoordinatorRuntimeHandle {

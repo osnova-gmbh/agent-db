@@ -1,5 +1,5 @@
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -483,6 +483,22 @@ describe('tenant purge receipts (ML-DSA-65)', () => {
     expect(signer?.kid).toBe('purge-2');
     const receipt = signer!.sign(fields);
     expect(verifyReceipt(receipt, new Map([['purge-2', publicKey]]))).toBe(receipt);
+  });
+
+  it('refuses a key file that group or others can read (POSIX modes)', async () => {
+    const { privateKey } = mlDsaPair();
+    const dir = await mkdtemp(join(tmpdir(), 'tenant-purge-key-'));
+    dirs.push(dir);
+    const keyFile = join(dir, 'receipt.pem');
+    await writeFile(keyFile, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+    await chmod(keyFile, 0o644);
+    const load = loadTenantPurgeSigner({
+      AGENTDB_TENANT_PURGE_RECEIPT_KID: 'purge-3',
+      AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE: keyFile,
+    });
+    // Windows has no group/other mode bits; the file's ACL governs access there.
+    if (process.platform === 'win32') await expect(load).resolves.toBeDefined();
+    else await expect(load).rejects.toThrow(/must not be readable by group or others/);
   });
 
   it('loads no signer when neither variable is set', async () => {
