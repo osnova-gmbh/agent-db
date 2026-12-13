@@ -105,7 +105,7 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.${functionName}(jsonb,jsonb) FROM PUBLIC
     formatVersion: 1,
     moduleKey,
     version: '1.0.0',
-    platform: { minSchema: 182, maxSchema: 341 },
+    platform: { minSchema: 182, maxSchema: 350 },
     upgradeFrom: [],
     retention: 'preserve',
     migrations: [{ id: '000001__semantic', path: migrationPath, sha256: hash(sql) }],

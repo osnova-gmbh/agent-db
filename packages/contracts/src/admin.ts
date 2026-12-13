@@ -24,12 +24,16 @@ export interface TenantPurgeResource {
   purge: {
     phase: TenantPurgePhase;
     requestedAt: string;
-    completedAt?: string;
+    /** Platform administrator who requested the purge (status read). */
+    requestedBy?: AgentDbId;
+    /** Per-table deleted row counts; keys are core tables and `<domain schema>.<table>`. */
     rowCounts?: Record<string, number>;
     jobCount?: number;
     objectCount?: number;
-    /** Signed ML-DSA-65 deletion receipt, present once the purge is done. */
-    receipt?: Record<string, unknown>;
+    /** When the purge reached `done`; null before. */
+    finishedAt?: string | null;
+    /** Signed ML-DSA-65 deletion receipt once the purge is done; null before. */
+    receipt?: Record<string, unknown> | null;
   };
 }
 

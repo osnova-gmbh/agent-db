@@ -18,7 +18,12 @@ signed deletion receipt in the platform audit stream.
      API. Job ids come from AgentDB's own tables (`core.queue_dispatches`,
      `core.work_attempts`, `core.action_attempts`, `core.action_queue_jobs`,
      `core.timers`, `core.mailbox_attachment_jobs`, `core.message_outbound`).
-   - `rows`: deletes the tenant's rows in foreign-key order, in bounded
+   - `rows`: first drops the tenant's own domain schema
+     `tenant_t_<tenant id without dashes>` (module tables such as the invoice
+     module's, which reference the tenant's core rows), after counting the
+     rows of each of its tables (`row_counts` keys `<schema>.<table>`). The
+     drop is refused (`conflict`) if any object outside that schema depends on
+     an object inside it. Then it deletes the tenant's rows in foreign-key order, in bounded
      batches, under the transaction-local setting `agentdb.tenant_purge`.
      Immutability and append-only triggers accept a delete only from the
      database owner, only for the tenant named by that setting, and only while
@@ -44,12 +49,30 @@ written in the same transaction as the deletes, so they stay exact across
 crashes. An object deletion interrupted by a crash counts only the objects that
 the completed run removed.
 
+A coordinator that is killed (process death, `SIGKILL`, lost node) cannot
+release its maintenance claim on the tenant (`core.maintenance_claims`, job kind
+`tenant.purge`). Until that claim's lease runs out, 15 minutes after it was
+taken, every other or restarted coordinator skips the tenant, so two
+coordinators never purge one tenant at once. After the lease ends the next run
+takes the tenant over and finishes it. Do not shorten the lease by hand while
+the old coordinator might still be running. The end-to-end test
+`tests/workspace/tenant-purge.postgres.test.ts` kills a real coordinator process
+midway through the `rows` phase and checks both: the restart skips the tenant
+while the lease is live and finishes the purge after it ends.
+
 ## Receipt signing key
 
 Without a configured signing key the coordinator completes the `queue`, `rows`
 and `objects` phases and then stops in `finishing`; the tenant stays `deleting`
 until a key is configured. See the coordinator settings in the README for the
 key id and key file variables.
+
+The key file must not be readable by group or others (`chmod 600`); on POSIX
+systems the coordinator refuses to start otherwise. The coordinator verifies
+every receipt against the key's public half before it stores it. The database
+checks only the receipt's shape and that its fields match the recorded counts;
+it does not verify the ML-DSA-65 signature, so verify receipts with the public
+key when you hand them out.
 
 ## Backups are the deletion deadline
 

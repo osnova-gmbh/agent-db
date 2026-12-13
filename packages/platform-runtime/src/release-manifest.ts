@@ -232,6 +232,7 @@ export const RELEASE_MANIFEST = {
       '000322__fair_priority_aging',
       '000340__message_admission_cost',
       '000341__message_backlog_row_triggers',
+      '000350__tenant_purge_domain_schemas',
     ],
   },
   components: {
@@ -239,7 +240,7 @@ export const RELEASE_MANIFEST = {
     schema: '000217__operator_bootstrap',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'e99c6fbf397ca05c321dc6eb14c733916c734a42472db1903a5c4e3eda9328a0',
+    openapi: 'c3e2a000876225237669cd2a45d4937ee8a83d55d3ff1079f08f300c2ad1707e',
     sdk: '1/0.1.12',
   },
   api: {
@@ -298,7 +299,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '03cbec3688a5d60b7e056ba40451c9fec6fbf10d3230f225d53eccee3893ea2d',
+    typescript: 'c5bf70b520c7ecbc62c7b73e52e6360c25e46d7be707c57b3f40b8beba0bc8d9',
     python: '49e826fbc8887a117cb8295a3e24fc6152008f7f6873bd0591e836c38a8d692d',
   },
 } as const;

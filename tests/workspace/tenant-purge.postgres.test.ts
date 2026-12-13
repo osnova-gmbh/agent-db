@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -23,7 +24,9 @@ import {
 /**
  * End-to-end tenant purge (migration 310, coordinator runner, admin routes) on a real
  * PostgreSQL + pg-boss + local artifact store stack: two tenants are seeded through the
- * API, tenant A is purged with a simulated crash midway, and tenant B is proven intact.
+ * API (plus a domain schema tenant_t_<tenant> with module tables per tenant), tenant A is
+ * purged by a coordinator process that is killed midway and restarted, and tenant B is
+ * proven intact.
  */
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -308,6 +311,61 @@ describe('tenant purge end to end', () => {
     await seedMessages(tenantId, principalId, ids[`run${tenant}`]!);
   }
 
+  const domainSchema = (tenantId: string) => `tenant_t_${tenantId.replaceAll('-', '')}`;
+
+  /**
+   * A tenant domain schema as packages/deployment creates it (registered, owned by
+   * agentdb_owner), with the invoice module tables (core.install_invoice_v1_domain)
+   * and a module-managed table whose row references the tenant's core object, the
+   * foreign key shape that would stop a purge limited to schema core.
+   */
+  async function seedDomainSchema(tenantId: string, objectId: string) {
+    const schema = domainSchema(tenantId);
+    await sq(
+      `INSERT INTO core.tenant_domain_schemas (tenant_id, schema_name) VALUES ($1::uuid, $2)`,
+      [tenantId, schema],
+    );
+    await sq(`CREATE SCHEMA "${schema}" AUTHORIZATION agentdb_owner`);
+    await sq(`SELECT core.install_invoice_v1_domain($1::uuid, $2::name)`, [tenantId, schema]);
+    await sq(
+      `CREATE TABLE "${schema}".g6_module_rows (
+         row_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+         tenant_id uuid NOT NULL,
+         object_id uuid NOT NULL,
+         note text NOT NULL,
+         FOREIGN KEY (tenant_id, object_id) REFERENCES core.objects (tenant_id, object_id))`,
+    );
+    await sq(`ALTER TABLE "${schema}".g6_module_rows OWNER TO agentdb_owner`);
+    await sq(`ALTER TABLE "${schema}".g6_module_rows ENABLE ROW LEVEL SECURITY`);
+    await sq(`ALTER TABLE "${schema}".g6_module_rows FORCE ROW LEVEL SECURITY`);
+    await sq(
+      `CREATE POLICY domain_isolation ON "${schema}".g6_module_rows
+         USING (current_user = 'agentdb_owner') WITH CHECK (current_user = 'agentdb_owner')`,
+    );
+    await sq(
+      `INSERT INTO "${schema}".g6_module_rows (tenant_id, object_id, note)
+       VALUES ($1::uuid, $2::uuid, 'module data')`,
+      [tenantId, objectId],
+    );
+  }
+
+  async function domainSchemaState(tenantId: string) {
+    const schema = domainSchema(tenantId);
+    const tables = await sq(
+      `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1 AND c.relkind = 'r' ORDER BY 1`,
+      [schema],
+    );
+    const exists = (await sq(`SELECT 1 FROM pg_namespace WHERE nspname = $1`, [schema])).rows
+      .length;
+    const rows = exists
+      ? Number(
+          (await sq(`SELECT count(*)::int AS n FROM "${schema}".g6_module_rows`)).rows[0]!['n'],
+        )
+      : 0;
+    return { exists: exists === 1, tables: tables.rows.map((r) => String(r['name'])), rows };
+  }
+
   beforeAll(async () => {
     stack = await startActionArtifactStack({
       project: 'g6-tenant-purge-e2e',
@@ -400,6 +458,15 @@ describe('tenant purge end to end', () => {
     expect(claim.status).toBe(201);
     await seedTenant('B', B(), stack.ids.bev!, stack.bev, ids.installationB!);
     await stack.dispatchPending();
+    await seedDomainSchema(A(), ids.objectA!);
+    await seedDomainSchema(B(), ids.objectB!);
+    for (const tenantId of [A(), B()]) {
+      expect(await domainSchemaState(tenantId)).toEqual({
+        exists: true,
+        tables: ['g6_module_rows', 'invoice_documents', 'invoice_matches', 'invoice_observations'],
+        rows: 1,
+      });
+    }
 
     tables = await tenantTables();
     expect(tables.length).toBeGreaterThan(50);
@@ -505,6 +572,40 @@ describe('tenant purge end to end', () => {
 
   it('5. agentdb.tenant_purge grants nothing to runtime roles or to the wrong tenant', async () => {
     const aBefore = await snapshot(A());
+    // Definer path: a SECURITY DEFINER function owned by agentdb_owner runs with
+    // current_user agentdb_owner whoever calls it. Purge authority is bound to the
+    // coordinator's login (migration 350), so a runtime role that sets the purge
+    // setting and reaches owner code still gets no purge target.
+    await sq(
+      `CREATE FUNCTION core.g6_probe_purge_target() RETURNS uuid LANGUAGE sql
+         SECURITY DEFINER SET search_path = pg_catalog AS 'SELECT core.tenant_purge_target()'`,
+    );
+    await sq('ALTER FUNCTION core.g6_probe_purge_target() OWNER TO agentdb_owner');
+    await sq('REVOKE ALL ON FUNCTION core.g6_probe_purge_target() FROM PUBLIC');
+    await sq(
+      'GRANT EXECUTE ON FUNCTION core.g6_probe_purge_target() TO agentdb_api, agentdb_coordinator',
+    );
+    try {
+      for (const [role, expected] of [
+        ['agentdb_api', null],
+        ['agentdb_coordinator', A()],
+      ] as const) {
+        const client = new pg.Client({ ...stack.apiConnection, user: role });
+        await client.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`SELECT set_config('agentdb.tenant_purge', $1, true)`, [A()]);
+          const probe = await client.query('SELECT core.g6_probe_purge_target() AS target');
+          expect(probe.rows[0]!['target'], role).toBe(expected);
+          await client.query('ROLLBACK');
+        } finally {
+          await client.end();
+        }
+      }
+    } finally {
+      await sq('DROP FUNCTION core.g6_probe_purge_target()');
+    }
+
     const immutableDeletable = async (role: string): Promise<string[]> => {
       const result = await sq(
         `SELECT DISTINCT n.nspname || '.' || c.relname AS name
@@ -616,25 +717,70 @@ describe('tenant purge end to end', () => {
     expect(durable(await snapshot(B()))).toEqual(durable(snapshotB));
   });
 
-  it('6. resumes after a crash midway through the rows phase and finishes with a receipt', async () => {
+  /** Runs one purge pass in a separate coordinator process (built runner, see fixture). */
+  async function runCoordinatorProcess(
+    instanceId: string,
+    killAfterRows = 0,
+  ): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string }> {
+    const child = spawn(
+      process.execPath,
+      [join(repoRoot, 'tests/workspace/fixtures/tenant-purge-coordinator.child.mjs')],
+      {
+        cwd: repoRoot,
+        shell: false,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        env: {
+          ...process.env,
+          TENANT_PURGE_DB_PORT: String(stack.apiConnection.port),
+          TENANT_PURGE_DB_NAME: String(stack.apiConnection.database),
+          TENANT_PURGE_DB_PASSWORD: String(stack.apiConnection.password),
+          TENANT_PURGE_STORE_ROOT: stack.store.root,
+          TENANT_PURGE_INSTANCE_ID: instanceId,
+          TENANT_PURGE_KILL_TENANT: A(),
+          TENANT_PURGE_KILL_AFTER_ROWS: String(killAfterRows),
+        },
+      },
+    );
+    let stdout = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => (stdout += chunk));
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        child.kill('SIGKILL');
+        reject(new Error('tenant purge coordinator process timed out'));
+      }, 120_000);
+      child.once('error', (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      child.once('close', (code, signal) => {
+        clearTimeout(timeout);
+        resolve({ code, signal, stdout });
+      });
+    });
+  }
+
+  async function purgePhaseA(key: string): Promise<Record<string, unknown>> {
+    const status = await stack.get(`/v1/admin/tenants/${A()}/purge`, platformHeaders(key));
+    expect(status.status).toBe(200);
+    return status.body['purge'] as Record<string, unknown>;
+  }
+
+  it('6. resumes after the coordinator process is killed midway through the rows phase', async () => {
     jobIdsA = await referencedJobIds(A());
     expect((await liveJobs(jobIdsA)).length).toBeGreaterThan(0);
     snapshotABeforePurge = await snapshot(A());
     filesABeforePurge = await tenantFiles(A());
 
-    let rowsSteps = 0;
-    const steps: string[] = [];
-    await expect(
-      purgeDeletingTenants(deps, {
-        onStep: (step) => {
-          steps.push(`${step.phase}:${step.step}`);
-          if (step.tenantId === A() && step.step === 'rows' && ++rowsSteps === 2)
-            throw new Error('simulated coordinator crash');
-        },
-      }),
-    ).rejects.toThrow('simulated coordinator crash');
-    expect(steps).toContain('queue:jobs');
-    expect(steps).toContain('queue:advance');
+    // A real coordinator process is SIGKILLed right after its second committed rows
+    // batch: no error handling, no finally block and no claim release run.
+    const killed = await runCoordinatorProcess('g6-purge-killed', 2);
+    // POSIX reports the signal; on Windows process.kill terminates the process and
+    // Node reports a non-zero exit code instead.
+    if (process.platform === 'win32') expect(killed.code).not.toBe(0);
+    else expect(killed.signal).toBe('SIGKILL');
+    expect(killed.stdout).toBe('');
 
     const partial = await stack.get(
       `/v1/admin/tenants/${A()}/purge`,
@@ -649,7 +795,32 @@ describe('tenant purge end to end', () => {
     const remaining = Object.values(await snapshot(A())).reduce((n, t) => n + t.count, 0);
     expect(remaining).toBeGreaterThan(1); // more than the tombstone
 
-    expect(await purgeDeletingTenants(deps)).toBe(1);
+    // The killed process still holds the tenant's maintenance claim until its lease
+    // (15 minutes) runs out, so a coordinator restarted at once skips the tenant: two
+    // coordinators never purge one tenant at the same time.
+    const claim = await sq(
+      `SELECT claimed_by, claim_expires_at > clock_timestamp() AS live
+         FROM core.maintenance_claims
+        WHERE job_kind = 'tenant.purge' AND resource_id = $1::uuid AND status = 'claimed'`,
+      [A()],
+    );
+    expect(claim.rows).toEqual([{ claimed_by: 'g6-purge-killed', live: true }]);
+    const early = await runCoordinatorProcess('g6-purge-restarted');
+    expect(early).toMatchObject({ code: 0, signal: null });
+    expect(JSON.parse(early.stdout)).toEqual({ finished: 0 });
+    expect((await purgePhaseA('g6-status-early'))['phase']).toBe('rows');
+
+    // Let the dead process's lease run out (instead of waiting 15 minutes), then a
+    // restarted coordinator process takes the tenant over and finishes the purge.
+    await sq(
+      `UPDATE core.maintenance_claims
+          SET claim_expires_at = clock_timestamp() - interval '1 second'
+        WHERE job_kind = 'tenant.purge' AND resource_id = $1::uuid AND status = 'claimed'`,
+      [A()],
+    );
+    const restarted = await runCoordinatorProcess('g6-purge-restarted');
+    expect(restarted).toMatchObject({ code: 0, signal: null });
+    expect(JSON.parse(restarted.stdout)).toEqual({ finished: 1 });
 
     const done = await stack.get(`/v1/admin/tenants/${A()}/purge`, platformHeaders('g6-status-2'));
     expect(done.status).toBe(200);
@@ -675,6 +846,8 @@ describe('tenant purge end to end', () => {
       if (table === 'core.tenants' || before.count === 0) continue;
       expect(Number(rowCounts[table]), table).toBe(before.count);
     }
+    // A's domain schema went first, in the rows phase, and is counted in the receipt.
+    expect(rowCounts[`${domainSchema(A())}.g6_module_rows`]).toBe(1);
     expect(Number(receipt['jobCount'])).toBeGreaterThan(0);
     expect(Number(receipt['objectCount'])).toBe(Object.keys(filesABeforePurge).length);
     const tombstone = await sq('SELECT lifecycle FROM core.tenants WHERE tenant_id = $1::uuid', [
@@ -691,6 +864,19 @@ describe('tenant purge end to end', () => {
       expect(state.count, table).toBe(table === 'core.tenants' ? 1 : 0);
     }
     expect(await tenantFiles(A())).toEqual({});
+    expect(await domainSchemaState(A())).toEqual({ exists: false, tables: [], rows: 0 });
+    // The tombstone keeps only the id: slug and display name are scrubbed.
+    const tombstone = await sq(
+      'SELECT slug, display_name, lifecycle FROM core.tenants WHERE tenant_id = $1::uuid',
+      [A()],
+    );
+    expect(tombstone.rows).toEqual([
+      {
+        slug: `deleted-${A().replaceAll('-', '')}`,
+        display_name: 'deleted tenant',
+        lifecycle: 'deleted',
+      },
+    ]);
     expect(jobIdsA.length).toBeGreaterThan(0);
     expect(await liveJobs(jobIdsA)).toEqual([]);
     const audit = await sq(
@@ -711,6 +897,11 @@ describe('tenant purge end to end', () => {
   it('8. leaves tenant B unchanged: rows, files, jobs and event hash chains', async () => {
     expect(durable(await snapshot(B()))).toEqual(durable(snapshotB));
     expect(await tenantFiles(B())).toEqual(filesB);
+    expect(await domainSchemaState(B())).toEqual({
+      exists: true,
+      tables: ['g6_module_rows', 'invoice_documents', 'invoice_matches', 'invoice_observations'],
+      rows: 1,
+    });
     expect(await liveJobs(await referencedJobIds(B()))).toEqual(jobsB);
     const lifecycle = await sq('SELECT lifecycle FROM core.tenants WHERE tenant_id = $1::uuid', [
       B(),

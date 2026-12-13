@@ -83,6 +83,17 @@ describe('client release coordination', () => {
       join(repoRoot, `migrations/core/${purgeRelease}.sql`),
       'utf8',
     );
-    expect(purgeMigration).toContain(`version='${manifest.components.openapi}'`);
+    // Migration 310 published the digest with the purge routes; migration 350 publishes
+    // the current one after the purge status schema was aligned with its response.
+    expect(purgeMigration).toContain(
+      "version='e99c6fbf397ca05c321dc6eb14c733916c734a42472db1903a5c4e3eda9328a0'",
+    );
+    const purgeSchemaRelease = '000350__tenant_purge_domain_schemas';
+    expect(order.indexOf(purgeSchemaRelease)).toBeGreaterThan(order.indexOf(purgeRelease));
+    const purgeSchemaMigration = readFileSync(
+      join(repoRoot, `migrations/core/${purgeSchemaRelease}.sql`),
+      'utf8',
+    );
+    expect(purgeSchemaMigration).toContain(`version='${manifest.components.openapi}'`);
   });
 });

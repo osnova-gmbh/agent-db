@@ -126,7 +126,7 @@ describe('settled action evidence projection', () => {
       '000198__settled_action_evidence_projection',
     );
     expect(RELEASE_MANIFEST.core.migrations).toContain('000199__settled_dispatch_queue_guard');
-    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000341__message_backlog_row_triggers');
+    expect(RELEASE_MANIFEST.core.migrations.at(-1)).toBe('000350__tenant_purge_domain_schemas');
     const rows = await stack.ownerQuery(
       `SELECT version FROM core.component_versions WHERE component='schema'`,
     );

@@ -348,6 +348,7 @@ describe('core migration runner', () => {
         '000322__fair_priority_aging',
         '000340__message_admission_cost',
         '000341__message_backlog_row_triggers',
+        '000350__tenant_purge_domain_schemas',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
@@ -374,7 +375,7 @@ describe('core migration runner', () => {
       );
       for (const expected of [
         'api=0.1.0',
-        'openapi=e99c6fbf397ca05c321dc6eb14c733916c734a42472db1903a5c4e3eda9328a0',
+        'openapi=c3e2a000876225237669cd2a45d4937ee8a83d55d3ff1079f08f300c2ad1707e',
         'product=0.1.0',
         'queue=12.27.0/37',
         'schema=000217__operator_bootstrap',

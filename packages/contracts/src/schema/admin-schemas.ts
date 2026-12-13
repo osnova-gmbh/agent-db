@@ -65,11 +65,17 @@ export const ADMIN_SCHEMAS: ContractSchemaRegistry = {
         {
           phase: { type: 'string', enum: ['queue', 'rows', 'objects', 'finishing', 'done'] },
           requestedAt: ISO_TIMESTAMP,
-          completedAt: ISO_TIMESTAMP,
+          requestedBy: AGENTDB_ID,
           rowCounts: { type: 'object', additionalProperties: NON_NEGATIVE_INT, maxProperties: 256 },
           jobCount: NON_NEGATIVE_INT,
           objectCount: NON_NEGATIVE_INT,
-          receipt: { type: 'object', additionalProperties: true, maxProperties: 64 },
+          finishedAt: { oneOf: [ISO_TIMESTAMP, { enum: [null] }] },
+          receipt: {
+            oneOf: [
+              { type: 'object', additionalProperties: true, maxProperties: 64 },
+              { enum: [null] },
+            ],
+          },
         },
         ['phase', 'requestedAt'],
       ),
