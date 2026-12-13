@@ -96,13 +96,50 @@ describe('fair priority SQL result', () => {
   );
 });
 
+/** Migration 000322's priority: -(seconds since 2026-01-01 + 60 * earlier unsettled jobs). */
+const agedPriority = (seconds: number, count: number) => -(seconds + 60 * Math.min(count, 10000));
+/** Migration 000321's priority, which never aged. */
+const unagedPriority = (_seconds: number, count: number) => -Math.min(count, 10000);
+
+type Job = { tenant: number; priority: number; count: number; seq: number; started: boolean };
+
+/** Bound jobs plus pg-boss fetch order (priority DESC, created_on, id). */
+function shared(priorityOf: (seconds: number, count: number) => number) {
+  const unsettled: Job[] = [];
+  let seq = 0;
+  return {
+    unsettled,
+    bind(tenant: number, seconds: number) {
+      const count = unsettled.filter((job) => job.tenant === tenant).length;
+      const job = {
+        tenant,
+        priority: priorityOf(seconds, count),
+        count,
+        seq: seq++,
+        started: false,
+      };
+      unsettled.push(job);
+      return job;
+    },
+    fetch() {
+      const ready = unsettled
+        .filter((job) => !job.started)
+        .sort((a, b) => b.priority - a.priority || a.seq - b.seq);
+      if (ready[0]) ready[0].started = true;
+      return ready[0];
+    },
+    settle(job: Job) {
+      unsettled.splice(unsettled.indexOf(job), 1);
+    },
+  };
+}
+
 /**
- * Model of migration 000321 plus pg-boss fetch order (priority DESC, created_on, id): each
- * new job gets -(its tenant's unsettled jobs), capped at the floor; fetch takes the best
- * ready job; started jobs stay unsettled until they settle.
+ * Model of migrations 000321/000322 plus pg-boss fetch order: each new job gets the aged
+ * priority, fetch takes the best ready job, started jobs stay unsettled until they settle.
+ * The run lasts under a minute, so aging does not reorder anything inside it.
  */
 describe('fair-share start order model', () => {
-  type Job = { tenant: number; priority: number; seq: number; started: boolean };
   function run(seed: number) {
     let state = seed;
     const random = () => {
@@ -110,29 +147,15 @@ describe('fair-share start order model', () => {
       return state / 2 ** 31;
     };
     const tenants = 2 + Math.floor(random() * 4);
-    const unsettled: Job[] = [];
-    let seq = 0;
-    const bind = (tenant: number) => {
-      const count = unsettled.filter((job) => job.tenant === tenant).length;
-      const job = {
-        tenant,
-        priority: count === 0 ? 0 : -Math.min(count, 10000),
-        seq: seq++,
-        started: false,
-      };
-      unsettled.push(job);
-      return job;
-    };
-    const fetch = () => {
-      const ready = unsettled
-        .filter((job) => !job.started)
-        .sort((a, b) => b.priority - a.priority || a.seq - b.seq);
-      if (ready[0]) ready[0].started = true;
-      return ready[0];
-    };
+    const queue = shared(agedPriority);
+    const { unsettled } = queue;
+    let tick = 0;
+    const now = () => 1000 + Math.floor(tick / 10);
+    const bind = (tenant: number) => queue.bind(tenant, now());
+    const fetch = () => queue.fetch();
     // Tenant 0 is busy: a large backlog arrives first.
     for (let index = 0; index < 200; index += 1) bind(0);
-    for (let step = 0; step < 400; step += 1) {
+    for (let step = 0; step < 400; step += 1, tick += 1) {
       const action = random();
       if (action < 0.3) bind(Math.floor(random() * tenants));
       else if (action < 0.4) bind(0);
@@ -141,7 +164,7 @@ describe('fair-share start order model', () => {
         const light = 1 + Math.floor(random() * (tenants - 1));
         if (unsettled.some((job) => job.tenant === light)) continue;
         const job = bind(light);
-        expect(job.priority).toBe(0);
+        expect(job.count).toBe(0);
         let before = 0;
         while (!job.started) {
           expect(fetch()).toBeDefined();
@@ -152,15 +175,15 @@ describe('fair-share start order model', () => {
         fetch();
         const started = unsettled.filter((job) => job.started);
         const done = started[Math.floor(random() * started.length)];
-        if (done) unsettled.splice(unsettled.indexOf(done), 1);
+        if (done) queue.settle(done);
       }
-      // Invariant: at most m+1 unsettled jobs of a tenant have priority >= -m.
+      // Invariant: at most m+1 unsettled jobs of a tenant were bound with count <= m.
       for (let tenant = 0; tenant < tenants; tenant += 1) {
-        const priorities = unsettled
+        const counts = unsettled
           .filter((job) => job.tenant === tenant)
-          .map((job) => job.priority)
-          .sort((a, b) => b - a);
-        priorities.forEach((priority, index) => expect(priority).toBeLessThanOrEqual(-index));
+          .map((job) => job.count)
+          .sort((a, b) => a - b);
+        counts.forEach((count, index) => expect(count).toBeGreaterThanOrEqual(index));
       }
     }
     // Nothing is lost: every bound job still starts.
@@ -169,4 +192,40 @@ describe('fair-share start order model', () => {
   }
 
   it.each([1, 2, 3, 42, 1234, 99991])('keeps the bound for seed %i', (seed) => run(seed));
+});
+
+/**
+ * Review finding: under 000321 a busy tenant's old job kept the low priority it was bound
+ * with, while later jobs, its own included once its backlog shrank, were bound higher. One
+ * worker starts one job a second; each second the light tenant binds one job, and the busy
+ * tenant binds one more once its backlog is down to two jobs. The worker never idles.
+ */
+describe("aging: a busy tenant's old job cannot starve", () => {
+  const BACKLOG = 50;
+  function simulate(priorityOf: (seconds: number, count: number) => number, seconds: number) {
+    const queue = shared(priorityOf);
+    const backlog = Array.from({ length: BACKLOG }, () => queue.bind(0, 0));
+    const last = backlog[BACKLOG - 1]!;
+    for (let second = 1; second <= seconds; second += 1) {
+      queue.bind(1, second);
+      if (queue.unsettled.filter((job) => job.tenant === 0).length <= 2) queue.bind(0, second);
+      const started = queue.fetch();
+      // A started job settles before the next second.
+      if (started) queue.settle(started);
+      if (last.started) return second;
+    }
+    return undefined;
+  }
+
+  it('starves the oldest backlog job without aging (000321)', () => {
+    expect(simulate(unagedPriority, 20_000)).toBeUndefined();
+  });
+
+  it('starts it once newer binds sort behind it (000322)', () => {
+    const started = simulate(agedPriority, 20_000);
+    expect(started).toBeDefined();
+    // Bound at second 0 with 49 earlier jobs: every job bound after second 60 * 49 sorts
+    // behind it, so it starts within that window plus the jobs bound before it ended.
+    expect(started!).toBeLessThanOrEqual(60 * (BACKLOG - 1) + 2 * BACKLOG);
+  });
 });

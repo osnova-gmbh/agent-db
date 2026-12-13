@@ -43,9 +43,10 @@ const BUSY_JOBS = 50;
 const LIGHT_JOBS = 3;
 
 /**
- * Migration 000321: tenants share one pool queue and its workers. A busy tenant's backlog
- * must not delay a light tenant: the light tenant's i-th job (0-based) starts within the
- * first 2(i+1) claims of a two-tenant pool, i.e. after at most i+1 busy jobs.
+ * Migrations 000321/000322: tenants share one pool queue and its workers. A busy tenant's
+ * backlog must not delay a light tenant: the light tenant's i-th job (0-based) starts within
+ * the first 2(i+1) claims of a two-tenant pool, i.e. after at most i+1 busy jobs. Priorities
+ * are aged (000322): -(seconds since 2026-01-01 + 60 * earlier unsettled jobs).
  */
 describe('tenant-fair start order on a shared pool queue', () => {
   let ctx: Awaited<ReturnType<typeof createProofContext>>;
@@ -152,7 +153,8 @@ describe('tenant-fair start order on a shared pool queue', () => {
        FROM (VALUES ('core.queue_transaction_fair_priority(uuid)'),
          ('core.queue_admission_fair_priority(uuid)'),
          ('core.queue_action_fair_priority(uuid,uuid,text,bigint)'),
-         ('core.queue_fair_work_priority(uuid,text)')) f(signature)
+         ('core.queue_fair_work_priority(uuid,text)'),
+         ('core.queue_fair_aged_priority(integer)')) f(signature)
        CROSS JOIN pg_roles r
        WHERE r.rolname IN ('agentdb_api','agentdb_coordinator','agentdb_queue_api',
          'agentdb_queue_coordinator','agentdb_health')
@@ -172,7 +174,41 @@ describe('tenant-fair start order on a shared pool queue', () => {
     ]);
   });
 
+  it('computes the aged priority from the bind second and the earlier unsettled jobs', async () => {
+    const aged = await admin.query<{
+      s: string;
+      p0: number;
+      p1: number;
+      p49: number;
+      cap: number;
+    }>(
+      `SELECT floor(extract(epoch FROM clock_timestamp()))::bigint - 1767225600 AS s,
+         core.queue_fair_aged_priority(0) AS p0, core.queue_fair_aged_priority(1) AS p1,
+         core.queue_fair_aged_priority(49) AS p49, core.queue_fair_aged_priority(20000) AS cap`,
+    );
+    const row = aged.rows[0]!;
+    const seconds = Number(row.s);
+    const near = (value: number, expected: number) => {
+      expect(value).toBeLessThanOrEqual(-expected + 1);
+      expect(value).toBeGreaterThanOrEqual(-expected - 1);
+    };
+    near(row.p0, seconds);
+    near(row.p1, seconds + 60);
+    near(row.p49, seconds + 60 * 49);
+    // The count is capped at 10000 jobs, as in 000321.
+    near(row.cap, seconds + 60 * 10000);
+  });
+
   it('starts a light tenant within the bound despite a busy tenant backlog', async () => {
+    const clock = async () =>
+      Number(
+        (
+          await admin.query<{ s: string }>(
+            `SELECT floor(extract(epoch FROM clock_timestamp()))::bigint - 1767225600 AS s`,
+          )
+        ).rows[0]!.s,
+      );
+    const before = await clock();
     const tenantOf = new Map<string, 'A' | 'B'>();
     const admit = async (tenant: 'A' | 'B', index: number) => {
       const key = `fair-${tenant}-${index}-${randomUUID()}`;
@@ -189,8 +225,10 @@ describe('tenant-fair start order on a shared pool queue', () => {
     };
     for (let index = 0; index < BUSY_JOBS; index += 1) await admit('A', index);
     for (let index = 0; index < LIGHT_JOBS; index += 1) await admit('B', index);
+    const after = await clock();
 
-    // Every job shares the pool queue; priority is minus the tenant's earlier unsettled jobs.
+    // Every job shares the pool queue; priority is -(bind second + 60 * the tenant's earlier
+    // unsettled jobs).
     const jobs = await admin.query<{ tenant: string; priorities: number[]; queues: string[] }>(
       `SELECT CASE d.tenant_id WHEN $1::uuid THEN 'A' ELSE 'B' END AS tenant,
          array_agg(j.priority ORDER BY j.created_on, j.id) AS priorities,
@@ -199,10 +237,20 @@ describe('tenant-fair start order on a shared pool queue', () => {
        WHERE d.tenant_id IN ($1::uuid,$2::uuid) GROUP BY 1 ORDER BY 1`,
       [ids.tenantA, ids.tenantB],
     );
-    const range = (count: number) => Array.from({ length: count }, (_, index) => -index || 0);
+    const bindSeconds = (priorities: number[] | undefined) =>
+      (priorities ?? []).map((priority, index) => -priority - 60 * index);
     expect(jobs.rows.map((row) => row.tenant)).toEqual(['A', 'B']);
-    expect(jobs.rows[0]?.priorities).toEqual(range(BUSY_JOBS));
-    expect(jobs.rows[1]?.priorities).toEqual(range(LIGHT_JOBS));
+    expect(jobs.rows[0]?.priorities).toHaveLength(BUSY_JOBS);
+    expect(jobs.rows[1]?.priorities).toHaveLength(LIGHT_JOBS);
+    for (const second of [
+      ...bindSeconds(jobs.rows[0]?.priorities),
+      ...bindSeconds(jobs.rows[1]?.priorities),
+    ]) {
+      expect(second).toBeGreaterThanOrEqual(before);
+      expect(second).toBeLessThanOrEqual(after);
+    }
+    // The bound below assumes every job was bound within one minute.
+    expect(after - before).toBeLessThan(60);
     expect(jobs.rows[0]?.queues).toEqual(jobs.rows[1]?.queues);
     expect(jobs.rows[0]?.queues).toHaveLength(1);
 
