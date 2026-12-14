@@ -461,17 +461,18 @@ export function createFilesystemArtifactStore(
       return collectChunks(await store.get(handle));
     },
     async put(body, metadata) {
-      const claimed = metadata.sha256 ? resolveArtifactPath(base, metadata.sha256) : undefined;
-      const staging = { directories: [], directory: base };
+      // A claimed digest must be a valid handle; staging then proves it equals the
+      // computed one, so the file is always committed under the computed digest.
+      if (metadata.sha256) resolveArtifactPath(base, metadata.sha256);
       try {
-        const { temp, digest } = await stage(staging, body, {
+        const { temp, digest } = await stage({ directories: [], directory: base }, body, {
           sha256: metadata.sha256,
           size: metadata.size,
         });
-        const path = claimed ?? resolveArtifactPath(base, digest.sha256);
-        await commit(temp, path);
+        // A sha256 hex digest is one path segment, so it sits beside the staged file.
+        await commit(temp, resolveArtifactPath(base, digest.sha256));
         return {
-          handle: metadata.sha256 || digest.sha256,
+          handle: digest.sha256,
           sha256: digest.sha256,
           size: digest.size,
           mediaType: metadata.mediaType,

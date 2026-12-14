@@ -9,6 +9,11 @@ import {
   loadDeploymentConfig,
   redactDeploymentConfig,
 } from '@agentdb/deployment';
+import {
+  ArtifactStoreError,
+  artifactStoreSettingsFromEnv,
+  selectArtifactStoreBackend,
+} from '../../packages/artifact-store/src/index.ts';
 
 function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
   return {
@@ -217,6 +222,51 @@ describe('artifact store configuration', () => {
     expect(unset.diagnostics).toEqual([
       expect.objectContaining({ path: 'artifactStore.backend', code: 'missing-required' }),
     ]);
+  });
+
+  it('selects the backend exactly as the artifact store does', () => {
+    const cases: Array<Record<string, string | undefined>> = [
+      {},
+      withoutObjectStore,
+      { ...withoutObjectStore, AGENTDB_OBJECT_STORE_ENDPOINT: '   ' },
+      { AGENTDB_ARTIFACT_STORE: ' S3 ' },
+      { AGENTDB_ARTIFACT_STORE: 'minio' },
+      { ...withoutObjectStore, AGENTDB_ARTIFACT_STORE: 'filesystem' },
+      {
+        ...withoutObjectStore,
+        AGENTDB_ARTIFACT_STORE: ' Filesystem ',
+        AGENTDB_ARTIFACT_ROOT: root,
+      },
+      { ...withoutObjectStore, AGENTDB_ARTIFACT_STORE: 'filesystem', AGENTDB_ARTIFACT_ROOT: '  ' },
+      { ...withoutObjectStore, AGENTDB_ARTIFACT_STORE: 'filesystem', AGENTDB_ARTIFACT_ROOT: 'rel' },
+    ];
+    for (const overrides of cases) {
+      const env = validEnv(overrides);
+      const label = JSON.stringify(overrides);
+      const selection = selectArtifactStoreBackend(env);
+      const loaded = loadDeploymentConfig({ env });
+      const artifactIssues = loaded.diagnostics.filter((issue) =>
+        issue.path.startsWith('artifactStore.'),
+      );
+      expect(loaded.config.artifactStore.backend, label).toBe(selection.backend);
+      expect(artifactIssues, label).toEqual(
+        selection.issue
+          ? [
+              expect.objectContaining({
+                path: `artifactStore.${selection.issue.field}`,
+                code: selection.issue.code,
+              }),
+            ]
+          : [],
+      );
+      let settingsBackend: string | undefined;
+      try {
+        settingsBackend = artifactStoreSettingsFromEnv(env).backend;
+      } catch (error) {
+        expect(error, label).toBeInstanceOf(ArtifactStoreError);
+      }
+      expect(settingsBackend, label).toBe(selection.issue ? undefined : selection.backend);
+    }
   });
 
   it('keeps every object-store setting required for the s3 backend', () => {

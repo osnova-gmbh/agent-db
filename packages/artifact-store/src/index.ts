@@ -97,7 +97,10 @@ export {
   artifactStoreSettingsFromEnv,
   createArtifactStoreBackend,
   createArtifactStoreReadinessProbe,
+  selectArtifactStoreBackend,
   type ArtifactStoreBackendKind,
+  type ArtifactStoreSelection,
+  type ArtifactStoreSelectionIssue,
   type ArtifactStoreSettings,
 } from './settings.js';
 export { assertArtifactHandle, MAX_HANDLE_LENGTH } from './paths.js';

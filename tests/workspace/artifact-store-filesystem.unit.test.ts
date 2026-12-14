@@ -88,7 +88,14 @@ async function drain(entries: AsyncIterable<unknown>): Promise<void> {
   for await (const entry of entries) void entry;
 }
 
-/** Creates a symbolic link; the suite runs on Linux CI only. */
+/**
+ * Symbolic links, POSIX modes and an unwritable root behave differently on Windows
+ * (links need privileges, chmod only toggles read-only), so those checks run on
+ * POSIX only, the same way the migration and backup suites guard them.
+ */
+const POSIX = process.platform !== 'win32';
+
+/** Creates a symbolic link; only called on POSIX. */
 async function link(target: string, path: string, kind: 'dir' | 'file'): Promise<void> {
   await symlink(target, path, kind);
 }
@@ -142,78 +149,116 @@ describe('filesystem artifact handles', () => {
   });
 
   it('refuses a symbolic link to an outside directory at any depth', async () => {
-    const store = createFilesystemArtifactStore(root);
-    await link(outside, join(root, 't'), 'dir');
-    await mkdir(join(root, 'a'));
-    await link(outside, join(root, 'a', 'b'), 'dir');
-    const refused = { code: 'unavailable' };
-    for (const directory of ['t', 'a/b']) {
-      await expect(store.write(`${directory}/x`, Buffer.from('in'))).rejects.toMatchObject(refused);
-      await expect(store.write(`${directory}/u/x`, Buffer.from('in'))).rejects.toMatchObject(
-        refused,
-      );
-      await expect(store.read(`${directory}/secret`)).rejects.toMatchObject(refused);
-      await expect(store.get(`${directory}/secret`)).rejects.toMatchObject(refused);
-      await expect(store.head(`${directory}/secret`)).rejects.toMatchObject(refused);
-      await expect(
-        store.verify(`${directory}/secret`, { sha256: sha256Hex('outside secret'), size: 14 }),
-      ).rejects.toMatchObject(refused);
-      await expect(store.deleteClaimed(claim(`${directory}/secret`))).rejects.toMatchObject(
-        refused,
-      );
-      await expect(drain(store.list(`${directory}/`))).rejects.toMatchObject(refused);
+    if (POSIX) {
+      const store = createFilesystemArtifactStore(root);
+      await link(outside, join(root, 't'), 'dir');
+      await mkdir(join(root, 'a'));
+      await link(outside, join(root, 'a', 'b'), 'dir');
+      const refused = { code: 'unavailable' };
+      for (const directory of ['t', 'a/b']) {
+        await expect(store.write(`${directory}/x`, Buffer.from('in'))).rejects.toMatchObject(
+          refused,
+        );
+        await expect(store.write(`${directory}/u/x`, Buffer.from('in'))).rejects.toMatchObject(
+          refused,
+        );
+        await expect(store.read(`${directory}/secret`)).rejects.toMatchObject(refused);
+        await expect(store.get(`${directory}/secret`)).rejects.toMatchObject(refused);
+        await expect(store.head(`${directory}/secret`)).rejects.toMatchObject(refused);
+        await expect(
+          store.verify(`${directory}/secret`, { sha256: sha256Hex('outside secret'), size: 14 }),
+        ).rejects.toMatchObject(refused);
+        await expect(store.deleteClaimed(claim(`${directory}/secret`))).rejects.toMatchObject(
+          refused,
+        );
+        await expect(drain(store.list(`${directory}/`))).rejects.toMatchObject(refused);
+      }
+      const listed: string[] = [];
+      for await (const entry of store.list()) listed.push(entry.handle);
+      expect(listed).toEqual([]);
+      expect(await filesBelow(outside)).toEqual(['secret']);
+      expect(await readFile(join(outside, 'secret'), 'utf8')).toBe('outside secret');
     }
-    const listed: string[] = [];
-    for await (const entry of store.list()) listed.push(entry.handle);
-    expect(listed).toEqual([]);
-    expect(await filesBelow(outside)).toEqual(['secret']);
-    expect(await readFile(join(outside, 'secret'), 'utf8')).toBe('outside secret');
   });
 
   it('refuses a symbolic link to an outside file', async () => {
+    if (POSIX) {
+      const store = createFilesystemArtifactStore(root);
+      const target = join(outside, 'secret');
+      const sha = sha256Hex('outside secret');
+      await link(target, join(root, 'f'), 'file');
+      await link(target, join(root, sha), 'file');
+      const refused = { code: 'unavailable' };
+      await expect(store.read('f')).rejects.toMatchObject(refused);
+      await expect(store.get('f')).rejects.toMatchObject(refused);
+      await expect(store.head('f')).rejects.toMatchObject(refused);
+      await expect(store.verify('f', { sha256: sha, size: 14 })).rejects.toMatchObject(refused);
+      await expect(store.write('f', Buffer.from('overwrite'))).rejects.toMatchObject(refused);
+      await expect(store.deleteClaimed(claim('f'))).rejects.toMatchObject(refused);
+      await expect(
+        store.put(single(Buffer.from('outside secret')), {
+          sha256: sha,
+          size: 14,
+          mediaType: 'text/plain',
+          classification: 'internal',
+        }),
+      ).rejects.toMatchObject(refused);
+      const listed: string[] = [];
+      for await (const entry of store.list()) listed.push(entry.handle);
+      expect(listed).toEqual([]);
+      expect(await readFile(target, 'utf8')).toBe('outside secret');
+      expect((await readdir(root)).sort()).toEqual([sha, 'f'].sort());
+    }
+  });
+});
+
+describe('filesystem artifact content-addressed put', () => {
+  const metadata = { mediaType: 'text/plain', classification: 'internal' } as const;
+
+  it('commits under the computed digest whether or not one is claimed', async () => {
     const store = createFilesystemArtifactStore(root);
-    const target = join(outside, 'secret');
-    const sha = sha256Hex('outside secret');
-    await link(target, join(root, 'f'), 'file');
-    await link(target, join(root, sha), 'file');
-    const refused = { code: 'unavailable' };
-    await expect(store.read('f')).rejects.toMatchObject(refused);
-    await expect(store.get('f')).rejects.toMatchObject(refused);
-    await expect(store.head('f')).rejects.toMatchObject(refused);
-    await expect(store.verify('f', { sha256: sha, size: 14 })).rejects.toMatchObject(refused);
-    await expect(store.write('f', Buffer.from('overwrite'))).rejects.toMatchObject(refused);
-    await expect(store.deleteClaimed(claim('f'))).rejects.toMatchObject(refused);
+    const sha = sha256Hex('content addressed');
+    for (const claimed of ['', sha]) {
+      const stored = await store.put(single(Buffer.from('content addressed')), {
+        ...metadata,
+        sha256: claimed,
+        size: 0,
+      });
+      expect(stored).toMatchObject({ handle: sha, sha256: sha, size: 17 });
+    }
+    expect(await filesBelow(root)).toEqual([sha]);
+  });
+
+  it('refuses a multi-segment claimed digest and writes nothing', async () => {
+    const store = createFilesystemArtifactStore(root);
     await expect(
-      store.put(single(Buffer.from('outside secret')), {
-        sha256: sha,
-        size: 14,
-        mediaType: 'text/plain',
-        classification: 'internal',
+      store.put(single(Buffer.from('content addressed')), {
+        ...metadata,
+        sha256: 'ab/cd',
+        size: 0,
       }),
-    ).rejects.toMatchObject(refused);
-    const listed: string[] = [];
-    for await (const entry of store.list()) listed.push(entry.handle);
-    expect(listed).toEqual([]);
-    expect(await readFile(target, 'utf8')).toBe('outside secret');
-    expect((await readdir(root)).sort()).toEqual([sha, 'f'].sort());
+    ).rejects.toMatchObject({ code: 'hash_mismatch' });
+    expect(await filesBelow(root)).toEqual([]);
   });
 });
 
 describe('filesystem artifact permissions', () => {
   it('creates files with mode 0600 and directories with mode 0700', async () => {
-    const store = createFilesystemArtifactStore(root);
-    await store.write('t/a/u/b/g/1', Buffer.from('private'));
-    const stored = await store.put(single(Buffer.from('content addressed')), {
-      sha256: '',
-      size: 0,
-      mediaType: 'text/plain',
-      classification: 'internal',
-    });
-    for (const directory of ['t', 't/a', 't/a/u', 't/a/u/b', 't/a/u/b/g']) {
-      expect((await stat(join(root, directory))).mode & 0o777, directory).toBe(0o700);
-    }
-    for (const file of ['t/a/u/b/g/1', stored.handle]) {
-      expect((await stat(join(root, file))).mode & 0o777, file).toBe(0o600);
+    if (POSIX) {
+      const store = createFilesystemArtifactStore(root);
+      await store.write('t/a/u/b/g/1', Buffer.from('private'));
+      const stored = await store.put(single(Buffer.from('content addressed')), {
+        sha256: '',
+        size: 0,
+        mediaType: 'text/plain',
+        classification: 'internal',
+      });
+      for (const directory of ['t', 't/a', 't/a/u', 't/a/u/b', 't/a/u/b/g']) {
+        expect((await stat(join(root, directory))).mode & 0o777, directory).toBe(0o700);
+      }
+      for (const file of ['t/a/u/b/g/1', stored.handle]) {
+        expect((await stat(join(root, file))).mode & 0o777, file).toBe(0o600);
+      }
     }
   });
 });
@@ -388,16 +433,18 @@ describe('filesystem artifact root checks and readiness', () => {
   });
 
   it('rejects a root that is not writable', async () => {
-    await chmod(root, 0o500);
-    await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
-      code: 'unavailable',
-      message: expect.stringMatching(/not writable \(EACCES\)/),
-    });
-    const readiness = await createFilesystemReadinessProbe(root).check();
-    expect(readiness).toEqual({ ready: false, detail: expect.stringMatching(/not writable/) });
-    await expect(
-      createFilesystemArtifactStore(root).write('t/a/g/1', Buffer.from('x')),
-    ).rejects.toMatchObject({ code: 'unavailable' });
+    if (POSIX) {
+      await chmod(root, 0o500);
+      await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
+        code: 'unavailable',
+        message: expect.stringMatching(/not writable \(EACCES\)/),
+      });
+      const readiness = await createFilesystemReadinessProbe(root).check();
+      expect(readiness).toEqual({ ready: false, detail: expect.stringMatching(/not writable/) });
+      await expect(
+        createFilesystemArtifactStore(root).write('t/a/g/1', Buffer.from('x')),
+      ).rejects.toMatchObject({ code: 'unavailable' });
+    }
   });
 });
 

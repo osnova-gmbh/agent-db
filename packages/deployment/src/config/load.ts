@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { selectArtifactStoreBackend } from '@agentdb/artifact-store';
 import {
   parseCsv,
   parseDeploymentMode,
@@ -49,58 +49,28 @@ function appliesToScope(issue: ConfigValidationIssue, scope: DeploymentConfigSco
 }
 
 /**
- * Reads AGENTDB_ARTIFACT_STORE. When it is unset, installs that configure
- * AGENTDB_OBJECT_STORE_ENDPOINT keep the s3 backend. The filesystem backend is never
- * inferred and has no default root.
+ * Backend selection comes from the artifact store's own parser, so the deployment
+ * config and the running store cannot disagree about it; this only adds the s3
+ * connection requirements and turns its issue into a config diagnostic.
  */
 function parseArtifactStore(
   env: NodeJS.ProcessEnv,
   issues: ConfigValidationIssue[],
 ): ArtifactStoreConfig {
-  const raw = readEnv(env, 'AGENTDB_ARTIFACT_STORE')?.trim().toLowerCase();
-  let backend: ArtifactStoreConfig['backend'];
-  if (!raw) {
-    if (!readEnv(env, 'AGENTDB_OBJECT_STORE_ENDPOINT')) {
-      issues.push({
-        path: 'artifactStore.backend',
-        code: 'missing-required',
-        message: 'AGENTDB_ARTIFACT_STORE is required (filesystem or s3)',
-      });
-      return { backend: 's3' };
-    }
-    backend = 's3';
-  } else if (raw === 'filesystem' || raw === 's3') {
-    backend = raw;
-  } else {
+  const selection = selectArtifactStoreBackend(env);
+  if (selection.issue) {
     issues.push({
-      path: 'artifactStore.backend',
-      code: 'invalid-artifact-store',
-      message: 'AGENTDB_ARTIFACT_STORE must be filesystem or s3',
+      path: `artifactStore.${selection.issue.field}`,
+      code: selection.issue.code,
+      message: selection.issue.message,
     });
-    return { backend: 's3' };
   }
-  if (backend === 's3') {
+  if (selection.backend === 'filesystem') return { backend: 'filesystem', root: selection.root };
+  if (!selection.issue) {
     requireEnv(env, 'AGENTDB_OBJECT_STORE_ENDPOINT', 'objectStore.endpoint', issues);
     requireEnv(env, 'AGENTDB_OBJECT_STORE_BUCKET', 'objectStore.bucket', issues);
-    return { backend };
   }
-  const root = readEnv(env, 'AGENTDB_ARTIFACT_ROOT')?.trim();
-  if (!root) {
-    issues.push({
-      path: 'artifactStore.root',
-      code: 'missing-required',
-      message: 'AGENTDB_ARTIFACT_ROOT is required for the filesystem artifact store',
-    });
-    return { backend, root: '' };
-  }
-  if (!isAbsolute(root)) {
-    issues.push({
-      path: 'artifactStore.root',
-      code: 'invalid-artifact-root',
-      message: 'AGENTDB_ARTIFACT_ROOT must be an absolute path',
-    });
-  }
-  return { backend, root };
+  return { backend: 's3' };
 }
 
 function buildConfig(
