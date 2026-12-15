@@ -1016,7 +1016,7 @@ describe('immutable schema199 invoice package installation and retained upgrade'
         (await stack.ownerQuery('SELECT max(sequence) AS head FROM core.schema_migrations'))
           .rows[0]?.['head'],
       ),
-    ).toBe(350);
+    ).toBe(351);
     const after = await stack.get('/v1/data/invoice-documents', stack.mailboxAdmin(randomUUID()));
     expect(after).toEqual(before);
     expect(
