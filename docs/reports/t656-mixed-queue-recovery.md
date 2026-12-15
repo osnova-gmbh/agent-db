@@ -73,7 +73,8 @@ sufficient. Neither approach may use held-item cancellation as business consent.
 Before either is usable: approve the hold authority/lifecycle contract, implement
 and review it across admission, requeue, publication and reconciliation, prove
 concurrent claim/release and stale-version behavior in isolated PostgreSQL tests,
-then release compatible server/client/runtime artifacts. Resident recovery must
+then release compatible server/operator-client artifacts (Runtime only if its
+contract changes). Resident recovery must
 verify actual tenant/installation and dispatch versions, no live claimant,
 committed checkpoints/actions and uncertain provider outcomes, and independent
 accounting approval. Queue permission never grants financial approval. Existing
