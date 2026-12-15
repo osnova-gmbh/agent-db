@@ -80,6 +80,7 @@ export interface ArtifactStoreBackend {
    * Idempotent: returns the number of objects removed by this call (0 when none are
    * left), so it is safe to rerun after a crash or partial failure.
    */
+  countTenantPrefix?(tenantId: string): Promise<number>;
   deleteTenantPrefix(tenantId: string): Promise<{ deleted: number }>;
   close?(): Promise<void>;
 }

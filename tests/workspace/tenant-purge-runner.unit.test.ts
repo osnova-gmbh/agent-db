@@ -33,6 +33,8 @@ interface TenantState {
   phase: TenantPurgePhase;
   rows: number;
   objects: number;
+  jobInventory?: number;
+  objectInventory?: number;
   jobsDeleted: number;
   rowsDeleted: number;
   objectsRecorded: number;
@@ -76,7 +78,7 @@ function fakeWorld(options: FakeOptions = {}) {
   const claimOf = new Map<string, string>();
   let claimSeq = 0;
 
-  const tenant = (input: Record<string, unknown>) => {
+  const tenant = (input: Record<string, unknown>): TenantState => {
     const state = tenants.get(String(input['tenantId']));
     if (!state) throw new Error('unknown tenant');
     return state;
@@ -116,16 +118,29 @@ function fakeWorld(options: FakeOptions = {}) {
           .slice(0, Number(input['limit']))
           .map(({ queueName, jobId }) => ({ queueName, jobId }));
       }
-      case 'coordinator.tenants.purge_record_jobs':
-        tenant(input).jobsDeleted += Number(input['deleted']);
+      case 'coordinator.tenants.purge_inventory': {
+        const state = tenant(input);
+        if (input['objects'] === undefined)
+          state.jobInventory ??= jobs.filter((job) => job.tenantId === input['tenantId']).length;
+        else state.objectInventory ??= Number(input['objects']);
         return null;
+      }
       case 'coordinator.tenants.purge_advance': {
         const state = tenant(input);
         const to = input['phase'] as TenantPurgePhase;
         if (ORDER.indexOf(to) !== ORDER.indexOf(state.phase) + 1)
           throw new Error(`illegal advance ${state.phase} -> ${to}`);
         state.phase = to;
-        return null;
+        if (to === 'rows') state.jobsDeleted = state.jobInventory!;
+        if (to === 'finishing') state.objectsRecorded = state.objectInventory!;
+        return {
+          count:
+            to === 'rows'
+              ? state.jobsDeleted
+              : to === 'objects'
+                ? state.rowsDeleted
+                : state.objectsRecorded,
+        };
       }
       case 'coordinator.tenants.purge_rows': {
         const state = tenant(input);
@@ -136,9 +151,6 @@ function fakeWorld(options: FakeOptions = {}) {
         const memories = Math.ceil(n / 2);
         return { deleted: { memories, events: n - memories }, remaining: state.rows > 0 };
       }
-      case 'coordinator.tenants.purge_record_objects':
-        tenant(input).objectsRecorded += Number(input['deleted']);
-        return null;
       case 'coordinator.tenants.purge_receipt_fields': {
         const state = tenant(input);
         return {
@@ -167,6 +179,7 @@ function fakeWorld(options: FakeOptions = {}) {
     instanceId: 'coord-1',
     commands: { capability: 'coordinator-command', execute },
     artifacts: {
+      countTenantPrefix: async (tenantId) => tenants.get(tenantId)!.objects,
       async deleteTenantPrefix(tenantId) {
         const state = tenants.get(tenantId)!;
         const deleted = state.objects;
@@ -258,11 +271,9 @@ describe('tenant purge runner phases', () => {
     expect(world.commands.filter((c) => c.name === 'coordinator.tenants.purge_rows')).toHaveLength(
       3,
     );
-    expect(
-      world.commands
-        .filter((c) => c.name === 'coordinator.tenants.purge_record_jobs')
-        .map((c) => c.input['deleted']),
-    ).toEqual([100, 50]);
+    expect(world.names().filter((n) => n === 'coordinator.tenants.purge_inventory')).toHaveLength(
+      2,
+    );
 
     // Phase order of committed steps is monotone.
     const order = steps.map((s) => ORDER.indexOf(s.phase));
@@ -338,6 +349,16 @@ describe('tenant purge runner phases', () => {
       finishes: 1,
     });
     expect(world.jobs).toHaveLength(0);
+    expect(
+      world.telemetry
+        .filter((t) => t.name === TENANT_PURGE_TELEMETRY.phaseCompleted)
+        .map((t) => t.attributes),
+    ).toEqual([
+      { phase: 'queue', count: 3 },
+      { phase: 'rows', count: 1200 },
+      { phase: 'objects', count: 4 },
+      { phase: 'finishing', count: 1 },
+    ]);
     // An objects rerun deletes nothing more.
     expect(world.objectDeletes.reduce((n, d) => n + d.deleted, 0)).toBe(4);
     if (phase === 'objects' && step === 'objects')
@@ -434,6 +455,38 @@ describe('tenant purge runner phases', () => {
 });
 
 describe('tenant purge receipts (ML-DSA-65)', () => {
+  it('signs the original inventory after crashes inside job and object deletion', async () => {
+    const world = fakeWorld({ tenants: { 't-1': { jobs: 3, rows: 1200, objects: 4 } } });
+    const { privateKey, publicKey } = mlDsaPair();
+    const deps = world.deps({ signer: createReceiptSigner({ kid: 'resume', privateKey }) });
+    await expect(
+      purgeDeletingTenants({
+        ...deps,
+        jobs: {
+          async deleteJobs(queue, ids) {
+            await deps.jobs!.deleteJobs(queue, ids);
+            throw new Error('lost queue response');
+          },
+        },
+      }),
+    ).rejects.toThrow('lost queue response');
+    await expect(
+      purgeDeletingTenants({
+        ...deps,
+        artifacts: {
+          ...deps.artifacts,
+          async deleteTenantPrefix(id) {
+            await deps.artifacts.deleteTenantPrefix(id);
+            throw new Error('lost storage response');
+          },
+        },
+      }),
+    ).rejects.toThrow('lost storage response');
+    await expect(purgeDeletingTenants(deps)).resolves.toBe(1);
+    expect(
+      verifyReceipt(world.tenants.get('t-1')!.receipt!, new Map([['resume', publicKey]])),
+    ).toMatchObject({ jobs_deleted: 3, rows_deleted: 1200, objects_deleted: 4 });
+  });
   const dirs: string[] = [];
   afterEach(async () => {
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));

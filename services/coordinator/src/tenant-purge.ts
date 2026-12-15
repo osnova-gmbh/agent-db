@@ -40,7 +40,10 @@ export interface TenantPurgeJobDeleter {
 
 export interface TenantPurgeDependencies {
   readonly commands: CoordinatorCommandPort;
-  readonly artifacts: Pick<CoordinatorArtifactRetentionPort, 'deleteTenantPrefix'>;
+  readonly artifacts: Pick<
+    CoordinatorArtifactRetentionPort,
+    'deleteTenantPrefix' | 'countTenantPrefix'
+  >;
   readonly telemetry: TelemetryPort;
   readonly jobs?: TenantPurgeJobDeleter | undefined;
   readonly signer?: TenantPurgeReceiptSigner | undefined;
@@ -91,16 +94,6 @@ function isConflict(error: unknown): boolean {
   return message.includes('conflict') || code.includes('conflict');
 }
 
-function sumCounts(deleted: unknown): number {
-  if (deleted === null || typeof deleted !== 'object') return 0;
-  let total = 0;
-  for (const value of Object.values(deleted as Record<string, unknown>)) {
-    const count = Number(value);
-    if (Number.isSafeInteger(count) && count > 0) total += count;
-  }
-  return total;
-}
-
 class RunBudgetExhausted extends Error {}
 
 /**
@@ -117,7 +110,7 @@ export async function purgeDeletingTenants(
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
     throw new Error('tenant purge limit must be 1-100');
   const { commands } = deps;
-  const run = (name: string, input: Record<string, unknown>) =>
+  const run = (name: string, input: Record<string, unknown>): Promise<unknown> =>
     commands.execute({ name, input, fence: FENCE });
   if ((await run('coordinator.recovery.mode', {})) === 'freeze') return 0;
   const deadline = Date.now() + (deps.maxRunMs ?? DEFAULT_MAX_RUN_MS);
@@ -174,23 +167,31 @@ async function purgeTenant(
   onStep: TenantPurgeRunOptions['onStep'],
   track: (phase: TenantPurgePhase) => void,
 ): Promise<TenantPurgePhase> {
-  const run = (name: string, input: Record<string, unknown>) =>
+  const run = (name: string, input: Record<string, unknown>): Promise<unknown> =>
     deps.commands.execute({ name, input, fence: FENCE });
-  const committed = async (phase: TenantPurgePhase, step: TenantPurgeStep['step']) => {
+  const committed = async (
+    phase: TenantPurgePhase,
+    step: TenantPurgeStep['step'],
+  ): Promise<void> => {
     await onStep?.({ tenantId, phase, step });
   };
-  const advance = async (from: TenantPurgePhase, to: TenantPurgePhase, count: number) => {
-    await run('coordinator.tenants.purge_advance', { tenantId, phase: to });
+  const advance = async (
+    from: TenantPurgePhase,
+    to: TenantPurgePhase,
+  ): Promise<TenantPurgePhase> => {
+    const { count } = (await run('coordinator.tenants.purge_advance', { tenantId, phase: to })) as {
+      count: number;
+    };
     deps.telemetry.record(TENANT_PURGE_TELEMETRY.phaseCompleted, { phase: from, count });
     track(to);
     await committed(from, 'advance');
     return to;
   };
-  const budget = () => {
+  const budget = (): void => {
     if (Date.now() >= deadline) throw new RunBudgetExhausted('tenant_purge_budget');
   };
   let phase = start;
-  let counted = 0;
+  if (phase === 'queue') await run('coordinator.tenants.purge_inventory', { tenantId });
   let stalled = 0;
   while (phase !== 'done') {
     budget();
@@ -201,8 +202,7 @@ async function purgeTenant(
           limit: JOB_BATCH,
         })) as Array<{ queueName: string; jobId: string }>;
         if (batch.length === 0) {
-          phase = await advance('queue', 'rows', counted);
-          counted = 0;
+          phase = await advance('queue', 'rows');
           break;
         }
         if (!deps.jobs) throw new Error('tenant_purge_queue_port_missing');
@@ -214,8 +214,6 @@ async function purgeTenant(
         }
         let deleted = 0;
         for (const [queue, ids] of byQueue) deleted += await deps.jobs.deleteJobs(queue, ids);
-        await run('coordinator.tenants.purge_record_jobs', { tenantId, deleted });
-        counted += deleted;
         // Jobs the queue cannot remove would be offered forever; stop instead of spinning.
         stalled = deleted === 0 ? stalled + 1 : 0;
         if (stalled >= 2) throw new Error('tenant_purge_queue_stalled');
@@ -227,19 +225,21 @@ async function purgeTenant(
           tenantId,
           limit: ROW_BATCH,
         })) as { deleted?: unknown; remaining?: unknown };
-        counted += sumCounts(result.deleted);
         await committed('rows', 'rows');
         if (result.remaining !== true) {
-          phase = await advance('rows', 'objects', counted);
-          counted = 0;
+          phase = await advance('rows', 'objects');
         }
         break;
       }
       case 'objects': {
-        const { deleted } = await deps.artifacts.deleteTenantPrefix(tenantId);
-        await run('coordinator.tenants.purge_record_objects', { tenantId, deleted });
+        if (!deps.artifacts.countTenantPrefix) throw new Error('tenant_purge_inventory_missing');
+        const objects = await deps.artifacts.countTenantPrefix(tenantId);
+        await run('coordinator.tenants.purge_inventory', { tenantId, objects });
+        await deps.artifacts.deleteTenantPrefix(tenantId);
+        if (await deps.artifacts.countTenantPrefix(tenantId))
+          throw new Error('tenant_purge_objects_remaining');
         await committed('objects', 'objects');
-        phase = await advance('objects', 'finishing', deleted);
+        phase = await advance('objects', 'finishing');
         break;
       }
       case 'finishing': {

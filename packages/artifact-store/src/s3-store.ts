@@ -317,6 +317,25 @@ export function createS3ArtifactStore(
         throw wrapObjectStoreError(error, 'object store reconcile failed');
       }
     },
+    async countTenantPrefix(tenantId): Promise<number> {
+      const prefix = tenantKeyPrefix(tenantId);
+      let total = 0;
+      let token: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({
+            Bucket: config.bucket,
+            Prefix: prefix,
+            MaxKeys: listPageSize,
+            ...(token ? { ContinuationToken: token } : {}),
+          }),
+        );
+        total += (page.Contents ?? []).filter((object) => object.Key?.startsWith(prefix)).length;
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+        if (page.IsTruncated && !token) throw new Error('incomplete tenant listing');
+      } while (token);
+      return total;
+    },
     async deleteTenantPrefix(tenantId) {
       const prefix = tenantKeyPrefix(tenantId);
       let deleted = 0;

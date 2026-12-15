@@ -252,6 +252,7 @@ export interface CoordinatorArtifactRetentionPort {
   }): Promise<void>;
   reconcile(): Promise<void>;
   /** Idempotently deletes every artifact body under `t/<tenantId>/`; returns objects removed. */
+  countTenantPrefix?(tenantId: AgentDbId): Promise<number>;
   deleteTenantPrefix(tenantId: AgentDbId): Promise<{ deleted: number }>;
 }
 export interface SignedModuleMigratorPort {

@@ -41,8 +41,8 @@ async function unlinkIfPresent(path: string): Promise<boolean> {
   }
 }
 
-/** Removes a real directory tree without following links; returns regular files removed. */
-async function removeTree(dir: string): Promise<number> {
+/** Count regular files without following links, optionally removing the tree. */
+async function visitTree(dir: string, remove: boolean): Promise<number> {
   let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -55,11 +55,12 @@ async function removeTree(dir: string): Promise<number> {
     const path = join(dir, entry.name);
     // Dirent types come from lstat semantics: a symlink is never reported as a directory.
     if (entry.isDirectory()) {
-      removed += await removeTree(path);
-    } else if ((await unlinkIfPresent(path)) && entry.isFile()) {
+      removed += await visitTree(path, remove);
+    } else if ((!remove || (await unlinkIfPresent(path))) && entry.isFile()) {
       removed += 1;
     }
   }
+  if (!remove) return removed;
   try {
     await rmdir(dir);
   } catch (error) {
@@ -77,6 +78,7 @@ async function removeTree(dir: string): Promise<number> {
 export async function deleteLocalTenantPrefix(
   root: string,
   tenantId: string,
+  remove = true,
 ): Promise<{ deleted: number }> {
   assertTenantId(tenantId);
   const resolvedRoot = resolve(root);
@@ -106,9 +108,9 @@ export async function deleteLocalTenantPrefix(
       if (errnoCode(error) === 'ENOENT') return { deleted: 0 };
       throw error;
     }
-    if (stats.isDirectory()) return { deleted: await removeTree(tenantDir) };
+    if (stats.isDirectory()) return { deleted: await visitTree(tenantDir, remove) };
     // Symlink (to anything) or stray non-directory entry: remove the entry itself only.
-    const removed = await unlinkIfPresent(tenantDir);
+    const removed = !remove || (await unlinkIfPresent(tenantDir));
     return { deleted: removed && stats.isFile() ? 1 : 0 };
   } catch (error) {
     throw unavailable(error, 'tenant artifact delete failed');

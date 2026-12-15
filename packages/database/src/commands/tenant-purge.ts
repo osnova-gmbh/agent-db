@@ -14,7 +14,12 @@ function tenantId(input: Record<string, unknown>): string {
   return value;
 }
 
-function bounded(input: Record<string, unknown>, key: string, fallback: number, max: number) {
+function bounded(
+  input: Record<string, unknown>,
+  key: string,
+  fallback: number,
+  max: number,
+): number {
   const value = input[key] ?? fallback;
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > max)
     throw new CommandError('validation_failed');
@@ -39,10 +44,9 @@ export const TENANT_PURGE_COMMANDS = new Set([
   'coordinator.tenants.purge_pending',
   'coordinator.tenants.purge_status',
   'coordinator.tenants.purge_job_batch',
-  'coordinator.tenants.purge_record_jobs',
+  'coordinator.tenants.purge_inventory',
   'coordinator.tenants.purge_advance',
   'coordinator.tenants.purge_rows',
-  'coordinator.tenants.purge_record_objects',
   'coordinator.tenants.purge_receipt_fields',
   'coordinator.tenants.purge_finish',
 ]);
@@ -77,21 +81,22 @@ export async function dispatchTenantPurgeCommand(
       );
       return result.rows;
     }
-    case 'coordinator.tenants.purge_record_jobs':
-      await client.query('SELECT core.tenant_purge_record_jobs($1::uuid, $2::integer)', [
+    case 'coordinator.tenants.purge_inventory':
+      await client.query('SELECT core.tenant_purge_inventory($1::uuid, $2::bigint)', [
         tenantId(input),
-        count(input, 'deleted'),
+        input['objects'] === undefined ? null : count(input, 'objects'),
       ]);
       return { recorded: true };
     case 'coordinator.tenants.purge_advance': {
       const phase = input['phase'];
       if (typeof phase !== 'string' || !PHASES.has(phase))
         throw new CommandError('validation_failed');
-      await client.query('SELECT core.tenant_purge_advance($1::uuid, $2)', [
-        tenantId(input),
-        phase,
-      ]);
-      return { phase };
+      const row = await queryOne<{ total: string }>(
+        client,
+        'SELECT core.tenant_purge_complete_phase($1::uuid, $2) AS total',
+        [tenantId(input), phase],
+      );
+      return { phase, count: count({ total: Number(row?.total) }, 'total') };
     }
     case 'coordinator.tenants.purge_rows': {
       const row = await queryOne<{ result: Record<string, unknown> | null }>(
@@ -101,12 +106,6 @@ export async function dispatchTenantPurgeCommand(
       );
       return row?.result ?? { deleted: {}, remaining: false };
     }
-    case 'coordinator.tenants.purge_record_objects':
-      await client.query('SELECT core.tenant_purge_record_objects($1::uuid, $2::bigint)', [
-        tenantId(input),
-        count(input, 'deleted'),
-      ]);
-      return { recorded: true };
     case 'coordinator.tenants.purge_receipt_fields': {
       const row = await queryOne<{ fields: Record<string, unknown> | null }>(
         client,

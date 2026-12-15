@@ -1,11 +1,8 @@
 # Clean CI checkout is the pnpm verify:pristine precondition. Do not run
 # verify during ordinary suite jobs; it must not dirty the worktree.
 #
-# Cost model: pull requests run only the fast suites (dependency-audit, unit,
-# contract, architecture). The heavy suites that need PostgreSQL, the S3 test
-# server or the full stack run after merge on main (and on manual dispatch).
-# Agents push to open pull requests many times; the heavy suites run once per
-# change to main instead of once per push.
+# Pull requests exercise tenant isolation against PostgreSQL and object storage.
+# Full stack and backup recovery run on main and manual dispatch.
 name: ci
 
 on:
@@ -156,7 +153,6 @@ jobs:
   # Protected context covers the cold and reused PostgreSQL projects.
   database-integration:
     name: database-integration
-    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -181,7 +177,6 @@ jobs:
 
   object-store:
     name: object-store
-    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -294,13 +289,13 @@ jobs:
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
-          # Pull requests skip the heavy suites by design; everywhere else they must pass.
+          # Only backup and stack checks are deferred on pull requests.
           if [ "$EVENT_NAME" = pull_request ]; then
             heavy=skipped
           else
             heavy=success
           fi
-          test "$POSTGRES_RESULT" = "$heavy"
-          test "$OBJECT_STORE_RESULT" = "$heavy"
+          test "$POSTGRES_RESULT" = success
+          test "$OBJECT_STORE_RESULT" = success
           test "$BACKUP_RESTORE_RESULT" = "$heavy"
           test "$STACK_RESULT" = "$heavy"
