@@ -54,7 +54,8 @@ Proposed table `core.work_operator_holds` (tenant RLS, owner-only writes):
   `reason_code`, `placed_by`, `placed_at`, nullable `released_by`, `released_at`,
   `release_reason_code`, `successor_dispatch_id`;
 - tenant-composite foreign keys to installation, processing, work, held dispatch
-  and successor dispatch; FK to actor principals; unique active
+  and successor dispatch (the successor FK is DEFERRABLE INITIALLY DEFERRED);
+  FK to actor principals; unique active
   `(tenant_id,work_item_id)` via partial index;
 - check release fields/successor are all absent while active and all present
   when released; placement identity and held-dispatch fields never rewritten.
@@ -84,8 +85,9 @@ transaction; queue cancellation/send/bind failure rolls everything back.
    an exclusive gate; ordinary claims and dispatch producers/mutators use a
    shared gate. Acquire it **before** pg-boss fetch or canonical mutable-row
    locks; derive the route read-only first and revalidate it after acquisition.
-   Take authority grant lock, pool gate, then processing, work, dispatch and
-   hold locks, in that order. Acquire later conflicting locks with NOWAIT and
+   For the new commands take authority grant lock, pool gate, then processing,
+   work, dispatch and hold locks, in that order. Existing claim internals may
+   retain their downstream row order after taking the shared pool gate. Acquire later conflicting locks with NOWAIT and
    map failure to retryable version_conflict; do not introduce a blocking
    inversion against existing attempt/run locks. Every affected public SQL/API
    entry point needs this protocol, not just the new HTTP route.
@@ -119,7 +121,12 @@ transaction; queue cancellation/send/bind failure rolls everything back.
    this narrow release contract supplies no override, even for known effects.
    Exhausted budgets or terminal/cancelled parents also reject release. Approval
    and action reconciliation must use existing paths, not a new invoice policy.
-6. Release creates exactly one normal successor dispatch, with server-generated
+6. Under those locks, allocate the successor UUID and update the hold to released
+   with its complete release fields and successor UUID **before** inserting the
+   successor. The deferred successor FK must be satisfied before commit. No
+   concurrent transaction can observe an unheld window: the exclusive pool gate
+   and row locks survive commit, and a rollback restores the active hold.
+   Release creates exactly one normal successor dispatch, with server-generated
    ID/job identity, same work/business identity and immutable route/queue,
    generation = held generation + 1 and `supersedes_dispatch_id` = old ID.
    Increment work generation once and work/processing versions; rebind processing
@@ -130,10 +137,18 @@ transaction; queue cancellation/send/bind failure rolls everything back.
    Use the existing transaction nonce, `queue_transaction_targets`, supported
    queue send and `queue_bind_transaction_job` before commit; retain the deferred
    bound-job constraint. No second booking execution path is added.
-7. Set hold state released, version + 1, release actor/time/reason and successor;
-   append event and receipt atomically with binding. Concurrent release either
+7. The release update increments hold version once and records actor/time/reason
+   and successor. Append event and receipt atomically with binding. Concurrent release either
    replays the same key or conflicts. A late old delivery fails the existing
    obsolete-dispatch/generation/token checks; release never revives its token.
+
+Add a canonical BEFORE INSERT dispatch trigger that rejects any work with an
+active operator hold; no user-settable GUC or generic bypass flag. Release uses
+the atomic state transition above so its successor satisfies that guard. Also
+reject publication/binding of held work under the shared gate and locked hold
+check, and reject acquisition even if a stale transport job remains. These
+SQL guards supplement the queue gate rather than trusting every caller to
+remember a TypeScript check. Keep old unguarded SQL aliases private.
 
 Required enforcement sites: claim/replay and `queue_claim_delivery` before
 semantic acquisition; admission and `queue_admission_target`; transaction targets
