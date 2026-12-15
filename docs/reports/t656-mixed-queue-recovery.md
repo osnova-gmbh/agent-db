@@ -106,6 +106,12 @@ Validation on this branch:
 - ESLint on the new test, Prettier on both new files, and `git diff --check`:
   passed.
 
+Initial PR CI passed architecture, contract and dependency audit. Its unit job
+found the workspace test inventory still expected 258 files after this branch
+added the 259th; that also broke the nested gate mutation baseline. Updated the
+explicit inventory to 259 and required the new regression file by name. This
+keeps the existing anti-suppression scan intact.
+
 These are regression/evidence results, not acceptance of an executable fix.
 No database tests, migrations, provider calls, or financial writes were run.
 
