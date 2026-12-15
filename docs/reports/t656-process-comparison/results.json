@@ -1,0 +1,82 @@
+{
+  "node": "v24.22.3",
+  "pnpm": "10.28.0",
+  "vitest": "4.1.12",
+  "method": "Sequential fresh detached worktrees on one cloud machine, same task user and inherited environment snapshot; NODE_USE_ENV_PROXY=1 in both; independent offline frozen installs and builds; only cwd/revision differ. No database or migrations.",
+  "records": [
+    {
+      "cwd": "/workspace/t656-process-head",
+      "revision": "d0f3d70cdbcea6c009955b36c3f8f86fd34c099e",
+      "commands": [
+        {
+          "argv": ["corepack", "pnpm", "install", "--frozen-lockfile", "--offline"],
+          "exitCode": 0,
+          "log": "head-install.txt"
+        },
+        {
+          "argv": ["corepack", "pnpm", "build"],
+          "exitCode": 0,
+          "log": "head-build.txt"
+        },
+        {
+          "argv": [
+            "corepack",
+            "pnpm",
+            "exec",
+            "vitest",
+            "run",
+            "--project",
+            "unit",
+            "tests/workspace/shell-lifecycle.unit.test.ts"
+          ],
+          "exitCode": 1,
+          "log": "head-test.txt"
+        }
+      ],
+      "sha256": {
+        "pnpm-lock.yaml": "a74e1dd2663589ca33df827c7fd8cd780b33715bc27119b5353a19ba916493e3",
+        "tests/workspace/shell-lifecycle.unit.test.ts": "de732d5b093cf984401de0dfd64e06f39747eed9c1ba39504654d3212b3ae0af",
+        "scripts/process-guard.mjs": "2cb5637b238e4117f4bb751c7d90388bccbf97c118d6fdd64aa579350e38bef3",
+        "package.json": "bc853c436b7741c789fba52ec584804a34fab6d467b587ef16cc4c46300fe276",
+        "vitest.config.ts": "f4184bbf9376ab2368942ba0c8d3c997c73935e3e3f9babefd21931991f853fb"
+      }
+    },
+    {
+      "cwd": "/workspace/t656-process-base",
+      "revision": "8c2429d41fcf07189934a129abace65cb9e10721",
+      "commands": [
+        {
+          "argv": ["corepack", "pnpm", "install", "--frozen-lockfile", "--offline"],
+          "exitCode": 0,
+          "log": "base-install.txt"
+        },
+        {
+          "argv": ["corepack", "pnpm", "build"],
+          "exitCode": 0,
+          "log": "base-build.txt"
+        },
+        {
+          "argv": [
+            "corepack",
+            "pnpm",
+            "exec",
+            "vitest",
+            "run",
+            "--project",
+            "unit",
+            "tests/workspace/shell-lifecycle.unit.test.ts"
+          ],
+          "exitCode": 1,
+          "log": "base-test.txt"
+        }
+      ],
+      "sha256": {
+        "pnpm-lock.yaml": "a74e1dd2663589ca33df827c7fd8cd780b33715bc27119b5353a19ba916493e3",
+        "tests/workspace/shell-lifecycle.unit.test.ts": "de732d5b093cf984401de0dfd64e06f39747eed9c1ba39504654d3212b3ae0af",
+        "scripts/process-guard.mjs": "2cb5637b238e4117f4bb751c7d90388bccbf97c118d6fdd64aa579350e38bef3",
+        "package.json": "bc853c436b7741c789fba52ec584804a34fab6d467b587ef16cc4c46300fe276",
+        "vitest.config.ts": "f4184bbf9376ab2368942ba0c8d3c997c73935e3e3f9babefd21931991f853fb"
+      }
+    }
+  ]
+}

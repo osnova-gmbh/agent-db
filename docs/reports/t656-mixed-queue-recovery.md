@@ -259,3 +259,109 @@ versions/route/ownership and committed actions, resolving uncertainty, obtaining
 independent accounting approval, and verifying provider readback through the
 ordinary processor. None is authorized here as a live action. PR #389 remains
 draft and must not be interpreted as a runnable recovery release or merge request.
+
+## Decision 3w3jul4h: controlled process-tree comparison
+
+Compared the requested PR head `d0f3d70cdbcea6c009955b36c3f8f86fd34c099e`
+with its original default-branch base
+`8c2429d41fcf07189934a129abace65cb9e10721` (verified merge base). This is the
+unchanged main baseline for this task, not a claim about a newer moving main.
+Created fresh detached worktrees, preserving the task branch:
+
+```sh
+git worktree add --detach /workspace/t656-process-head d0f3d70cdbcea6c009955b36c3f8f86fd34c099e
+git worktree add --detach /workspace/t656-process-base 8c2429d41fcf07189934a129abace65cb9e10721
+```
+
+Ran these exact commands in each worktree, head first, then base:
+
+```sh
+corepack pnpm install --frozen-lockfile --offline
+corepack pnpm build
+corepack pnpm exec vitest run --project unit tests/workspace/shell-lifecycle.unit.test.ts
+```
+
+A single Python controller passed the same copied `os.environ` to every
+subprocess, with `NODE_USE_ENV_PROXY=1` in both. Both used the same cloud machine,
+task user, Node v24.22.3, pnpm 10.28.0 and Vitest 4.1.12. Dependencies were
+independently installed from the same offline store and frozen lockfile, then
+built with the same command. No concurrent test runs or source edits occurred.
+Checkout path, revision and execution time necessarily differed; kernel
+scheduling was not controlled. Both worktrees remained clean afterward.
+
+[Recorded commands, exits and hashes](t656-process-comparison/results.json)
+and complete command output are committed alongside this report.
+
+| Check                           | PR head                     | Original main base          |
+| ------------------------------- | --------------------------- | --------------------------- |
+| Offline frozen install          | exit 0                      | exit 0                      |
+| Build                           | exit 0                      | exit 0                      |
+| Same 14-test process-shell file | exit 1; 13 passed, 1 failed | exit 1; 13 passed, 1 failed |
+| Failing assertion               | line 300, grandchild alive  | line 300, grandchild alive  |
+| Test duration                   | 801 ms                      | 765 ms                      |
+
+Both [head output](t656-process-comparison/head-test.txt) and
+[base output](t656-process-comparison/base-test.txt) report:
+
+```text
+killTree terminates a descendant process tree, not just the parent
+AssertionError: expected true to be false
+expect(pidAlive(grandchild)).toBe(false);
+```
+
+SHA-256 hashes match between checkouts for the test, process guard, package.json,
+lockfile and Vitest configuration. Thus this observed failure is reproducible
+without the PR changes under the controlled conditions. This narrows attribution;
+it does not diagnose the root cause or prove the failure always occurs. No
+lifecycle fix or suppression is introduced. Previous full local unit results
+remain 1,116 passed / 1 failed; this comparison is two isolated 14-test runs, not
+a rerun of the full suite. The previous 31 scoped passes are unchanged evidence.
+
+### Rechecked fallback and classification of limitations
+
+Re-read the quoted sources in the preceding appendix at the same revisions.
+The invariant remains: no supported operator-authorized selective acquisition
+can preserve the two external holds while acquiring only the later invoice.
+The parser accepts `['poolId']`; claim orchestration fetches that queue and
+returns that delivery; requeue writes `v_old.queue_name`; Runtime executes
+`self._run_claimed(claimed)`. Cancellation and post-acquisition park do not
+supply a pre-acquisition hold. The inspected public catalog provides neither a
+versioned operator hold nor an exclusive single-dispatch recovery reservation.
+
+The fixture's `operatorHold` annotations are external requirements, not invented
+persisted fields. Its assertions of first-dispatch selection, a single fetch,
+`COMMIT`, selector rejection and fenced rollback reproduce the orchestration
+failure condition. The Runtime and invoice deployment quotations still require
+matching route identity, the ordinary processor, preserved approval policy and
+reconciliation of uncertainty. This source argument is bounded to the pinned
+upstream code; it is not verification of the private resident installation.
+
+| Disclosed limitation                                     | Effect on blocking-invariant evidence                                                                                                                                                                                                   | Effect on recovery proposal/live use                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL and transport doubles                                | Empirical proof is limited to orchestration under assumed transport order. They do not prove real pg-boss ordering, SQL authorization or races. The strict selector and retained routing are established separately from actual source. | Real transactional fencing, concurrency, audit and pg-boss acceptance remain unproven.                                                                      |
+| Heavy database/stack jobs skipped; no migrations applied | No end-to-end database reproduction is claimed. This does not alter the source-level absence of a selector/hold contract or the queue copied by requeue.                                                                                | PostgreSQL integration and concurrency evidence is required before accepting an implementation.                                                             |
+| Synthetic eligibility and external holds                 | The argument is conditional on the specified mixed-queue failure class. No actual invoice's eligibility or durable hold is established.                                                                                                 | Resident state and independent accounting approval must be checked before processing.                                                                       |
+| Process-tree test failure                                | Both pinned revisions reproduce it. No demonstrated dependency connects it to the queue contract/parser assertions; local full-suite success is not claimed. Root cause remains unknown.                                                | It is a separate disclosed validation defect, not evidence that a recovery implementation is safe or unsafe.                                                |
+| No live deployment/account/provider access               | Source claims are about the inspected upstream revisions, not the resident's installed artifacts or actual ownership.                                                                                                                   | Verify deployed cohort/route, no second live claimant, versions, committed actions, uncertain outcomes and provider readback through authorized procedures. |
+| Hold proposal unimplemented and PR draft                 | Does not weaken proof that the current APIs lack the requested operation. The original task explicitly allows this fallback.                                                                                                            | No hold authority, release operation, financial permission or usable recovery capability is delivered. Future implementation/review/release is necessary.   |
+
+The minimum proposed authority is explicit permission to place/release an exact
+version-checked tenant/installation/work hold. It must not be inferred from
+`run.cancel` or worker membership. Future enforcement must reject conflicting
+ownership, serialize claim/publication/requeue, use existing transactional queue
+ownership and supported pg-boss operations, retain immutable attributed events,
+and preserve worker/lease fences, committed-action reconciliation and independent
+accounting approval. This grants no arbitrary worker skip or second booking path.
+A Runtime change is not inherently required for the hold design.
+
+This decision adds only documentation and captured test-output evidence. Across
+the entire PR, executable changes remain test code and its exact inventory;
+there are no production implementation, API/permission/migration, invoice prompt,
+Runtime prompt or other prompt changes. Usable invoice recovery remains
+unimplemented. No migration, financial write, live grant change, production or
+local deployment access, merge, other thread or other agent was used.
+
+The requested controlled comparison is now supplied. No requirement remains
+unfinished for the expressly permitted fallback deliverable. The unimplemented
+proposal and its resident-use prerequisites are future work, not an assertion
+that live recovery is safe or a missing implementation required by this fallback.

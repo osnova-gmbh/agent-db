@@ -1,0 +1,32 @@
+Scope: all 19 workspace projects
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +299
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 299, reused 298, downloaded 0, added 299, done
+
+dependencies:
++ pg 8.23.0
+
+devDependencies:
++ @aws-sdk/client-s3 3.1125.0
++ @noble/post-quantum 0.8.0
++ @types/node 22.18.0
++ eslint 9.39.1
++ playwright 1.62.1
++ prettier 3.6.2
++ pyright 1.1.411
++ swagger-typescript-api 13.12.6
++ typescript 5.8.3
++ typescript-eslint 8.70.0
++ vite 7.3.7
++ vitest 4.1.12
+
+╭ Warning ─────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│   Ignored build scripts: esbuild@0.28.2.                                     │
+│   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+│   to run scripts.                                                            │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+Done in 1.4s using pnpm v10.28.0
