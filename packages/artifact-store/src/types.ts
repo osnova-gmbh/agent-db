@@ -74,13 +74,14 @@ export interface ArtifactStoreBackend {
   list(prefix?: string): AsyncIterable<ArtifactListEntry>;
   deleteClaimed(input: ArtifactDeleteClaim): Promise<void>;
   reconcile(): Promise<void>;
+  /** Count the same objects as deleteTenantPrefix without modifying the store. */
+  countTenantPrefix?(tenantId: string): Promise<number>;
   /**
    * Deletes every object under `t/<tenantId>/` (tenantId: lowercase canonical UUID,
    * otherwise ArtifactStoreError 'invalid_config' before storage is touched).
    * Idempotent: returns the number of objects removed by this call (0 when none are
    * left), so it is safe to rerun after a crash or partial failure.
    */
-  countTenantPrefix?(tenantId: string): Promise<number>;
   deleteTenantPrefix(tenantId: string): Promise<{ deleted: number }>;
   close?(): Promise<void>;
 }
