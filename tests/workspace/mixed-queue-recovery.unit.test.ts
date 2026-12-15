@@ -94,7 +94,7 @@ describe('mixed stopped replay pool recovery boundary', () => {
     const f = fixture();
     await expect(
       claimQueueWork(f.pool, f.queue, { ...worker, scope: 'tenant' }, poolId, 'tenant'),
-    ).rejects.toThrow('worker claim');
+    ).rejects.toThrow('permission_denied');
     expect(f.pool.connect).not.toHaveBeenCalled();
   });
 

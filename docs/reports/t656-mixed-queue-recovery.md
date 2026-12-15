@@ -92,7 +92,22 @@ deadline loss rolls back without skipping to another item. It does not claim to
 prove PostgreSQL locks, pg-boss ordering, financial policy or live eligibility.
 No migrations were applied, including to a test database.
 
-Validation results will be recorded after execution.
+Validation on this branch:
+
+- `corepack pnpm install --frozen-lockfile`: passed with pinned pnpm 10.28.0
+  and Node 24.22.3. Corepack initially failed DNS; using the configured proxy
+  (`NODE_USE_ENV_PROXY=1`) resolved the download without changing dependencies.
+- `corepack pnpm build`: passed.
+- `corepack pnpm exec vitest run --project unit tests/workspace/mixed-queue-recovery.unit.test.ts`:
+  **12 passed**. Initial run: 11 passed, one assertion expected an error detail
+  rather than the public code; corrected the assertion to `permission_denied`.
+- Existing `claim-resource.contract.test.ts` and `processing.contract.test.ts`:
+  **19 passed** across two files.
+- ESLint on the new test, Prettier on both new files, and `git diff --check`:
+  passed.
+
+These are regression/evidence results, not acceptance of an executable fix.
+No database tests, migrations, provider calls, or financial writes were run.
 
 Sources: `packages/contracts/src/query-run.ts`,
 `services/api/src/queue-delivery-routes.ts`,
