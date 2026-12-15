@@ -389,6 +389,39 @@ describe('tenant purge runner phases', () => {
     expect(state.finishes).toBe(1);
   });
 
+  it('refuses deletion when the backend cannot count tenant objects', async () => {
+    const world = fakeWorld();
+    const { deleteTenantPrefix } = world.deps().artifacts;
+    await expect(
+      purgeDeletingTenants(world.deps({ artifacts: { deleteTenantPrefix } })),
+    ).rejects.toThrow('tenant_purge_inventory_missing');
+    expect(world.objectDeletes).toHaveLength(0);
+    expect(world.tenants.get('t-1')).toMatchObject({ phase: 'objects', objects: 4 });
+    expect(world.names()).not.toContain('coordinator.tenants.purge_receipt_fields');
+  });
+
+  it('withholds the receipt until a partially deleted prefix is empty', async () => {
+    const world = fakeWorld();
+    const state = world.tenants.get('t-1')!;
+    const deps = world.deps();
+    await expect(
+      purgeDeletingTenants({
+        ...deps,
+        artifacts: {
+          ...deps.artifacts,
+          async deleteTenantPrefix() {
+            state.objects -= 1;
+            return { deleted: 1 };
+          },
+        },
+      }),
+    ).rejects.toThrow('tenant_purge_objects_remaining');
+    expect(state).toMatchObject({ phase: 'objects', objects: 3, finishes: 0 });
+    expect(world.names()).not.toContain('coordinator.tenants.purge_receipt_fields');
+    await expect(purgeDeletingTenants(deps)).resolves.toBe(1);
+    expect(state.receipt).toMatchObject({ objects_deleted: 4 });
+  });
+
   it('does nothing under recovery freeze', async () => {
     const world = fakeWorld({ mode: 'freeze' });
     await expect(purgeDeletingTenants(world.deps())).resolves.toBe(0);

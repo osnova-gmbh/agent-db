@@ -50,6 +50,14 @@ file counts before deleting either kind of data. It reuses each inventory on
 retry, including after a lost response. Keep writes to the suspended tenant
 disabled. Phase telemetry and the signed receipt use the same persistent totals.
 
+Migration 351 adds any counts already committed by an older coordinator to
+the remaining inventory once. It cannot reconstruct deletions an older
+coordinator never recorded. The current runner no longer calls
+`core.tenant_purge_record_jobs` or `core.tenant_purge_record_objects`.
+Keep both functions for upgrades until older coordinators are retired.
+Remove them in a later forward migration. Do not mix coordinator versions
+while a purge is running.
+
 PostgreSQL drops the tenant tables together with `RESTRICT`. Dependencies
 through row types and arrays, or leftover schema objects such as views, block
 the drop. Resolve the dependency before retrying.

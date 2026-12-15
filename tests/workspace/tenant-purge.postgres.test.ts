@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -793,13 +793,18 @@ describe('tenant purge end to end', () => {
     return status.body['purge'] as Record<string, unknown>;
   }
 
-  it('blocks an indirect dependency through the table row type without changing either schema', async () => {
+  it('resumes a pre-351 queue batch and counts the old deletion exactly once', async () => {
     otherRows = await otherTenantRows();
     jobIdsA = await referencedJobIds(A());
-    liveJobCount = (await liveJobs(jobIdsA)).length;
-    expect(liveJobCount).toBeGreaterThan(0);
+    const jobs = await liveJobs(jobIdsA);
+    liveJobCount = jobs.length;
+    expect(liveJobCount).toBeGreaterThan(1);
     snapshotABeforePurge = await snapshot(A());
     filesABeforePurge = await tenantFiles(A());
+    const first = jobs[0]!;
+    expect(await deps.jobs!.deleteJobs(String(first['name']), [String(first['id'])])).toBe(1);
+    await coordinatorPool.query('SELECT core.tenant_purge_record_jobs($1::uuid, 1)', [A()]);
+    expect((await purgePhaseA('g6-old-jobs'))['jobCount']).toBe(1);
     await expect(
       purgeDeletingTenants({
         ...deps,
@@ -811,6 +816,14 @@ describe('tenant purge end to end', () => {
         },
       }),
     ).rejects.toThrow('lost queue response');
+    const inventory = await sq(
+      'SELECT job_inventory::int AS total FROM core.tenant_purges WHERE purged_tenant_id = $1',
+      [A()],
+    );
+    expect(inventory.rows).toEqual([{ total: liveJobCount }]);
+  });
+
+  it('blocks an indirect dependency through the table row type without changing either schema', async () => {
     const dependency = `"${domainSchema(B())}".foreign_row`;
     await sq(`CREATE TABLE ${dependency} (payload "${domainSchema(A())}".g6_module_rows[])`);
     await sq(`INSERT INTO ${dependency} VALUES(NULL)`);
@@ -870,6 +883,23 @@ describe('tenant purge end to end', () => {
         WHERE job_kind = 'tenant.purge' AND resource_id = $1::uuid AND status = 'claimed'`,
       [A()],
     );
+    // Stop before inventory so a legacy object batch can commit first.
+    await expect(
+      purgeDeletingTenants(deps, {
+        onStep({ phase, step }) {
+          if (phase === 'rows' && step === 'advance') throw new Error('handoff to objects');
+        },
+      }),
+    ).rejects.toThrow('handoff to objects');
+    expect((await purgePhaseA('g6-before-old-objects'))['phase']).toBe('objects');
+  });
+
+  it('includes pre-351 object deletions in the receipt after a second interruption', async () => {
+    const files = Object.keys(filesABeforePurge);
+    expect(files.length).toBeGreaterThan(1);
+    await unlink(join(stack.store.root, files[0]!));
+    await coordinatorPool.query('SELECT core.tenant_purge_record_objects($1::uuid, 1)', [A()]);
+    expect((await purgePhaseA('g6-old-objects'))['objectCount']).toBe(1);
     await expect(
       purgeDeletingTenants({
         ...deps,
