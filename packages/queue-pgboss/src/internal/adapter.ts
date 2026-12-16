@@ -119,18 +119,19 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         ) {
           throw new Error('invalid queue');
         }
-        if (knownQueues.has(queue)) return;
+        // Invoice claims must reconcile retention even after another process changes the queue.
+        const invoiceReview = queue.startsWith('agentdb.invoice.review.');
+        if (!invoiceReview && knownQueues.has(queue)) return;
         const existing = await apiBoss.getQueue(queue);
         const exclusive = queue.startsWith('agentdb.discovery.scan.');
         const oneActionReview = queue.startsWith('agentdb.action.review.');
-        const invoiceReview = queue.startsWith('agentdb.invoice.review.');
         if (existing) {
           if (invoiceReview && existing.deleteAfterSeconds !== 0)
             await apiBoss.updateQueue(queue, { deleteAfterSeconds: 0 });
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
-          knownQueues.add(queue);
+          if (!invoiceReview) knownQueues.add(queue);
           return;
         }
         try {
@@ -143,7 +144,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         } catch (error) {
           if (!(await apiBoss.getQueue(queue))) throw error;
         }
-        knownQueues.add(queue);
+        if (!invoiceReview) knownQueues.add(queue);
       },
       async send(queue, data, policy, db) {
         assertQueuePayload(queue, data);
