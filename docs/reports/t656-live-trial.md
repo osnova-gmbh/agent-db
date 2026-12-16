@@ -86,3 +86,13 @@ heavy database/stack jobs were skipped. Earlier run 49709956502 at 817aed5f had
 unit/contract/architecture passes but the same audit stage failure. Its log
 download returned Forbidden, so the audit cause is not established. Dependencies
 were not changed. Later checked-head status is recorded in PR #389.
+
+## Later actual runtime attempt
+
+Decision cjzuvbqh executed a fresh empty PostgreSQL server and the real production
+pg-boss adapter with read-only sessions and migrations disabled. Startup refused
+with `pg-boss is not installed`; the task-owned fixture was removed. Commands,
+outputs and limits are in [the runtime probe](t656-runtime-probe.md). This is
+actual runtime evidence of the prerequisite blocker, not execution of the full
+prepared test. The dependency-audit cause mentioned historically above was later
+established and repaired; see [the audit report](t656-dependency-audit.md).

@@ -1,0 +1,47 @@
+import json, os, secrets, subprocess, time, uuid
+from pathlib import Path
+root=Path('/workspace/osnova-gmbh/agent-db')
+docker=['docker','--host=unix:///var/run/docker.sock']
+env=os.environ.copy()
+for key in ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH']:
+    env.pop(key,None)
+env['POSTGRES_PASSWORD']=secrets.token_urlsafe(32)
+name='t656-readonly-probe-'+uuid.uuid4().hex[:12]
+def run(args, **kw):
+    return subprocess.run(args,env=env,text=True,capture_output=True,timeout=kw.pop('timeout',30),**kw)
+probe=root/'node_modules/.cache/t656-runtime-probe.mjs'
+probe.parent.mkdir(parents=True,exist_ok=True)
+probe.write_text('''import pg from 'pg';
+import { createPgBossAdapters } from '../../packages/queue-pgboss/dist/internal/adapter.js';
+const connection={host:'127.0.0.1',port:Number(process.env.T656_PORT),database:'t656_synthetic',user:'postgres',password:process.env.POSTGRES_PASSWORD};
+const client=new pg.Client(connection);
+await client.connect();
+const inspect=async()=> (await client.query("select current_setting('server_version') as version, current_setting('default_transaction_read_only') as read_only, to_regnamespace('core')::text as core_schema, to_regnamespace('pgboss')::text as queue_schema")).rows[0];
+console.log('BEFORE',JSON.stringify(await inspect()));
+const adapters=createPgBossAdapters(connection);
+try { await adapters.createTransactionalApiQueue().start(); console.log('ADAPTER_START unexpectedly succeeded'); }
+catch(error) { console.log('ADAPTER_START',JSON.stringify({name:error.name,code:error.code,message:error.message})); }
+finally { await adapters.stop(); console.log('AFTER',JSON.stringify(await inspect())); await client.end(); }
+process.exit(0);
+'''.replace("../../packages/", "../../packages/"))
+try:
+    result=run(docker+['run','--detach','--name',name,'--network','bridge','--publish','127.0.0.1::5432','--tmpfs','/var/lib/postgresql/data:rw,nosuid,nodev','--env','POSTGRES_PASSWORD','--env','POSTGRES_DB=t656_synthetic','--security-opt','no-new-privileges','agentdb-postgres:17'])
+    print('docker run exit',result.returncode,flush=True)
+    if result.returncode: print(result.stderr); raise SystemExit(result.returncode)
+    ready=False
+    for _ in range(40):
+        check=run(docker+['exec',name,'pg_isready','-h','127.0.0.1','-U','postgres','-d','t656_synthetic'])
+        if check.returncode==0: ready=True; break
+        time.sleep(0.5)
+    print('pg_isready exit',check.returncode,check.stdout.strip(),flush=True)
+    if not ready: raise SystemExit(1)
+    port=run(docker+['inspect','--format','{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}',name])
+    env['T656_PORT']=port.stdout.strip()
+    env['PGOPTIONS']='-c default_transaction_read_only=on -c statement_timeout=5000'
+    result=run(['node',str(probe)],cwd=root,timeout=25)
+    print('node probe exit',result.returncode,flush=True)
+    print(result.stdout,end=''); print(result.stderr,end='')
+finally:
+    cleanup=run(docker+['rm','--force','--volumes',name])
+    print('docker cleanup exit',cleanup.returncode,flush=True)
+    probe.unlink(missing_ok=True)

@@ -1,0 +1,7 @@
+docker run exit 0
+pg_isready exit 0 127.0.0.1:5432 - accepting connections
+node probe exit 0
+BEFORE {"version":"17.11 (Debian 17.11-1.pgdg13+2)","read_only":"on","core_schema":null,"queue_schema":null}
+ADAPTER_START {"name":"Error","message":"pg-boss is not installed"}
+AFTER {"version":"17.11 (Debian 17.11-1.pgdg13+2)","read_only":"on","core_schema":null,"queue_schema":null}
+docker cleanup exit 0
