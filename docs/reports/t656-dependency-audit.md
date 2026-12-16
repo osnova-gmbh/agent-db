@@ -27,3 +27,19 @@ No advisory suppression, registry-error tolerance, threshold or credential
 isolation change is proposed. The intended fix is the patched transitive
 resolution, followed by frozen-install, audit and lint/build validation.
 Exact credential-isolated workflow reproduction and final results follow.
+
+## Narrow fix
+
+Added the existing-style targeted override
+`@typescript-eslint/typescript-estree>semver: 7.8.6` and regenerated the lockfile
+using pinned pnpm. Only that transitive package's version, integrity and snapshot
+changed; no other package was upgraded. There is no new direct application
+dependency. The audit workflow and every threshold/configuration guard are
+unchanged. This selects the patched package rather than hiding its advisory.
+
+```sh
+NODE_USE_ENV_PROXY=1 corepack pnpm install --lockfile-only --ignore-scripts
+```
+
+Exit 0. Frozen-install, patched audit, consumer checks and isolated reproduction
+results will be recorded after execution. None requires a database or migration.
