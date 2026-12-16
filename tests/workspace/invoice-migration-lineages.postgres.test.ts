@@ -42,7 +42,19 @@ function sequences(first: number, last: number): number[] {
 }
 
 function pendingSequences(lineage: Lineage): number[] {
-  return [...(lineage === 'canonical' ? sequences(230, 258) : sequences(259, 274)), 275, 276];
+  return [
+    ...(lineage === 'canonical'
+      ? [
+          ...[
+            217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 240, 250, 260,
+            270, 280, 290, 291, 292, 293, 300, 310, 320, 321, 322, 340, 341, 350,
+          ],
+          ...sequences(360, 388),
+        ]
+      : sequences(259, 305)),
+    390,
+    391,
+  ];
 }
 
 async function historicalMigrations(lineage: Lineage): Promise<DiscoveredMigration[]> {

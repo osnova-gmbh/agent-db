@@ -1196,4 +1196,64 @@ export class AgentDbClient {
   async cancelMessage(input: CancelMessageRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
     return this.request('POST', `/v1/messages/${encodeURIComponent(path.taskId)}/cancel`, input, 'client', options);
   }
+
+  async getLocalInvoiceReview(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<LocalInvoiceReview> {
+    return this.request('GET', `/v1/processing-items/${encodeURIComponent(path.processingId)}/invoice-review`, undefined, 'client', options);
+  }
+
+  async decideLocalInvoiceReview(input: LocalInvoiceReviewDecision, path: { processingId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewOutcome> {
+    return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/invoice-review`, input, 'client', options);
+  }
+
+  async observeOperationalAttention(input: ObserveOperationalAttentionRequest, options?: AgentDbRequestOptions): Promise<OperationalAttentionObservation> {
+    return this.request('POST', '/v1/operational-attention/observe', input, 'client', options);
+  }
+
+  async queryOperationalAttention(input: QueryOperationalAttentionRequest, options?: AgentDbRequestOptions): Promise<OperationalAttentionPage> {
+    return this.request('POST', '/v1/operational-attention/query', input, 'client', options);
+  }
+
+  async lookupNotificationArtifact(input: LookupNotificationArtifactRequest, options?: AgentDbRequestOptions): Promise<NotificationArtifactLookup> {
+    return this.request('POST', '/v1/notification-artifacts/lookup', input, 'client', options);
+  }
+
+  async prepareInvoiceReview(input: PrepareInvoiceReviewRequest, options?: AgentDbRequestOptions): Promise<InvoiceReviewRequest> {
+    return this.request('POST', '/v1/invoice-reviews/prepare', input, 'client', options);
+  }
+
+  async queryInvoiceReviews(input: QueryInvoiceReviewsRequest, options?: AgentDbRequestOptions): Promise<InvoiceReviewPage> {
+    return this.request('POST', '/v1/invoice-reviews/query', input, 'client', options);
+  }
+
+  async decideInvoiceReview(input: InvoiceReviewAttestation, options?: AgentDbRequestOptions): Promise<InvoiceReviewOutcome> {
+    return this.request('POST', '/v1/invoice-reviews/decide', input, 'client', options);
+  }
+
+  async submitInvoiceReviewInvocation(input: InvoiceReviewAttestation, options?: AgentDbRequestOptions): Promise<InvoiceReviewInvocation> {
+    return this.request('POST', '/v1/invoice-reviews/invocations', input, 'client', options);
+  }
+
+  async claimInvoiceReviewInvocation(input: InvoiceReviewQueueRoute, options?: AgentDbRequestOptions): Promise<InvoiceReviewInvocationClaim | undefined> {
+    return this.request('POST', '/v1/invoice-reviews/claims', input, 'client', options);
+  }
+
+  async getInvoiceReviewQueueHealth(input: InvoiceReviewQueueRoute, options?: AgentDbRequestOptions): Promise<InvoiceReviewQueueHealth> {
+    return this.request('POST', '/v1/invoice-reviews/queue-health', input, 'client', options);
+  }
+
+  async completeInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/complete`, input, 'client', options);
+  }
+
+  async retryInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/retry`, input, 'client', options);
+  }
+
+  async heartbeatInvoiceReviewInvocation(input: InvoiceReviewDeliveryRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewDeliveryResult> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/heartbeat`, input, 'client', options);
+  }
+
+  async redriveInvoiceReviewInvocation(input: InvoiceReviewRedriveRequest, path: { invocationId: string }, options?: AgentDbRequestOptions): Promise<InvoiceReviewRedrive> {
+    return this.request('POST', `/v1/invoice-reviews/invocations/${encodeURIComponent(path.invocationId)}/redrive`, input, 'client', options);
+  }
 }

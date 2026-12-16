@@ -3298,3 +3298,49 @@ class AgentDbClient:
 
     def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')
+
+    def getLocalInvoiceReview(self, processingId: str, options: AgentDbRequestOptions | None = None) -> LocalInvoiceReview:
+        return _decode(self._request('GET', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), None, 'client', options), 'LocalInvoiceReview')
+
+    def decideLocalInvoiceReview(self, body: LocalInvoiceReviewDecision, processingId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewOutcome:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), body, 'client', options), 'InvoiceReviewOutcome')
+
+    def observeOperationalAttention(self, body: ObserveOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionObservation:
+        return _decode(self._request('POST', "/v1/operational-attention/observe", body, 'client', options), 'OperationalAttentionObservation')
+
+    def queryOperationalAttention(self, body: QueryOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionPage:
+        return _decode(self._request('POST', "/v1/operational-attention/query", body, 'client', options), 'OperationalAttentionPage')
+
+    def lookupNotificationArtifact(self, body: LookupNotificationArtifactRequest, options: AgentDbRequestOptions | None = None) -> NotificationArtifactLookup:
+        return _decode(self._request('POST', "/v1/notification-artifacts/lookup", body, 'client', options), 'NotificationArtifactLookup')
+
+    def prepareInvoiceReview(self, body: PrepareInvoiceReviewRequest, options: AgentDbRequestOptions | None = None) -> InvoiceReviewRequest:
+        return _decode(self._request('POST', "/v1/invoice-reviews/prepare", body, 'client', options), 'InvoiceReviewRequest')
+
+    def queryInvoiceReviews(self, body: QueryInvoiceReviewsRequest, options: AgentDbRequestOptions | None = None) -> InvoiceReviewPage:
+        return _decode(self._request('POST', "/v1/invoice-reviews/query", body, 'client', options), 'InvoiceReviewPage')
+
+    def decideInvoiceReview(self, body: InvoiceReviewAttestation, options: AgentDbRequestOptions | None = None) -> InvoiceReviewOutcome:
+        return _decode(self._request('POST', "/v1/invoice-reviews/decide", body, 'client', options), 'InvoiceReviewOutcome')
+
+    def submitInvoiceReviewInvocation(self, body: InvoiceReviewAttestation, options: AgentDbRequestOptions | None = None) -> InvoiceReviewInvocation:
+        return _decode(self._request('POST', "/v1/invoice-reviews/invocations", body, 'client', options), 'InvoiceReviewInvocation')
+
+    def claimInvoiceReviewInvocation(self, body: InvoiceReviewQueueRoute, options: AgentDbRequestOptions | None = None) -> InvoiceReviewInvocationClaim | None:
+        result = self._request('POST', "/v1/invoice-reviews/claims", body, 'client', options, empty_status=204)
+        return None if result is None else _decode(result, 'InvoiceReviewInvocationClaim')
+
+    def getInvoiceReviewQueueHealth(self, body: InvoiceReviewQueueRoute, options: AgentDbRequestOptions | None = None) -> InvoiceReviewQueueHealth:
+        return _decode(self._request('POST', "/v1/invoice-reviews/queue-health", body, 'client', options), 'InvoiceReviewQueueHealth')
+
+    def completeInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/complete", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def retryInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/retry", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def heartbeatInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/heartbeat", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def redriveInvoiceReviewInvocation(self, body: InvoiceReviewRedriveRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewRedrive:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/redrive", invocationId=invocationId), body, 'client', options), 'InvoiceReviewRedrive')
