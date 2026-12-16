@@ -56,13 +56,12 @@ Executed source inspection only (all relevant excerpts, line numbers and a
 completion result are in [t656-pgboss-inspection.txt](t656-pgboss-inspection.txt)):
 
 ```sh
-rg -n 'runCoreMigrations|installQueueSchema|withOnlyFixtureDispatch' tests/workspace/query-wait-stack.helpers.ts
-nl -ba tests/workspace/postgres-baseline.bootstrap.ts
-nl -ba packages/queue-boundary/src/install.ts
-nl -ba tests/workspace/query-wait-stack.helpers.ts
-nl -ba tests/workspace/existing-postgres.setup.ts
-nl -ba scripts/pgboss-proof/context.mjs
-nl -ba scripts/pgboss-spike.mjs
+nl -ba tests/workspace/postgres-baseline.bootstrap.ts | sed -n '70,86p;99,108p'
+nl -ba tests/workspace/query-wait-stack.helpers.ts | sed -n '348,455p;630,689p'
+cat packages/queue-boundary/src/install.ts | sed -n '44,72p'
+nl -ba tests/workspace/existing-postgres.setup.ts | head -29
+cat scripts/pgboss-proof/context.mjs | head -90
+sed -n '114,131p' scripts/pgboss-spike.mjs
 ```
 
 The committed capture was generated with Python standard-library `Path.read_text`
@@ -93,6 +92,18 @@ migration prohibition nor direct-job-write prohibition was relaxed.
 | Requeue queue ownership               | [Migration 216:24](../../migrations/core/000216__review_checkpoint_requeue.sql#L24) checks tenant run.cancel authority, expected version, paused/review state and managed-decision blockers. [Migration 188:461](../../migrations/core/000188__resume_parent_cancellation.sql#L457) writes `v_old.queue_name`; line 467 publishes `'queueName',v_old.queue_name`. | Source-traced retained queue, **not an executed PostgreSQL requeue test**. No claim about runtime locking or actual stored jobs.                                                                                                                      |
 | Existing safe selective API           | [Strict parser:151](../../packages/contracts/src/query-run.ts#L148): `assertExactKeys(record, ['poolId']);`. The inspected public operation catalog has no operator hold/reservation; requeue keeps ownership, cancel changes business lifecycle, park requires an attempt and global freeze blocks all queue mutations.                                          | No supported existing public operation was found that satisfies the stated holds-preserving selection contract at the inspected revisions. This is a contract/source conclusion, not an exhaustive live API experiment or proof about future designs. |
 | Transactional safety of proposed hold | No implementation was added; the concrete proposal states required fences and acceptance tests.                                                                                                                                                                                                                                                                   | **No transactional-safety, audit, race, financial-approval or live-recovery proof.** Real acceptance remains future work.                                                                                                                             |
+
+Transaction binding also resolves ownership from canonical state, rather than a
+caller-supplied queue: [migration 120:66](../../migrations/core/000120__queue_transaction_capture.sql#L66)
+selects `COALESCE(r.pool_id,w.pool_id)`, computes `core.queue_name_for_pool(v_pool)`
+and writes `queue_name=v_name`. Migration 140 wraps that base for attempt budgets;
+[migration 143:61](../../migrations/core/000143__worker_queue_freeze_guards.sql#L61)
+adds the freeze guard. [bind-new.ts:65](../../packages/database/src/queue-delivery/bind-new.ts#L65)
+uses those targets and the supported queue send/bind path. Thus requeue's initial
+copy is followed by canonical pool binding, not a selectable alternate owner.
+The [strict requeue schema](../../packages/contracts/src/schema/processing-schemas.ts#L130)
+accepts only expectedVersion and reasonCode. This trace strengthens the ownership
+argument but still does not constitute a real SQL test.
 
 The original fallback remains supported as a bounded source-contract argument
 plus the existing synthetic orchestration regression. The missing real experiment

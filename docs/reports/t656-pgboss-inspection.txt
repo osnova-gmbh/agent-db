@@ -112,7 +112,7 @@ SOURCE scripts/pgboss-proof/context.mjs
 72:   for (const sql of queueOwnershipAndGrantStatements()) await ctx.adminClient.query(sql);
 73:   return { schemaVersion };
 74: }
-75: 
+75:
 76: async function installCoreFixture(ctx) {
 77:   // Queue role can execute one protected command but has no direct core DML.
 78:   await ctx.adminClient.query(
@@ -192,3 +192,72 @@ SOURCE migrations/core/000216__review_checkpoint_requeue.sql
 35:     PERFORM core.fail_closed('invalid_transition','managed decision requeue');
 
 RESULT: source reads completed; no database harness imported or invoked; no SQL executed.
+
+SOURCE migrations/core/000120__queue_transaction_capture.sql
+65:     SELECT COALESCE(r.pool_id,w.pool_id) INTO v_pool FROM core.work_items w
+66:       LEFT JOIN core.runs r ON r.tenant_id=w.tenant_id AND r.run_id=w.run_id
+67:       WHERE w.tenant_id=v_dispatch.tenant_id AND w.work_item_id=v_dispatch.work_item_id;
+68:     IF v_pool IS NULL THEN PERFORM core.fail_closed('route_not_found','queue pool'); END IF;
+69:     v_name:=core.queue_name_for_pool(v_pool);
+70:     SELECT p.max_attempts,p.retry_delay_seconds,p.attempts INTO v_max,v_delay,v_base
+71:       FROM core.processing_items p WHERE p.tenant_id=v_dispatch.tenant_id
+72:         AND p.dispatch_id=v_dispatch.dispatch_id;
+73:     v_max:=COALESCE(v_max,3); v_delay:=COALESCE(v_delay,60);
+74:     v_base:=COALESCE(v_base,0);
+75:     IF v_base>=v_max THEN PERFORM core.fail_closed('invalid_transition','attempt budget'); END IF;
+76:     IF v_dispatch.eligible_at='infinity'::timestamptz THEN
+77:       PERFORM core.fail_closed('invalid_transition','dispatch due time'); END IF;
+78:     UPDATE core.queue_dispatches SET queue_name=v_name,pgboss_attempt_base=v_base
+79:       WHERE tenant_id=v_dispatch.tenant_id AND dispatch_id=v_dispatch.dispatch_id;
+80:     v_targets:=v_targets || jsonb_build_array(jsonb_build_object(
+81:       'dispatchId',v_dispatch.dispatch_id,'queueName',v_name,
+
+SOURCE migrations/core/000140__cutover_attempt_budget.sql
+12: ALTER FUNCTION core.queue_transaction_targets() RENAME TO queue_transaction_targets_base;
+13: REVOKE ALL ON FUNCTION core.queue_transaction_targets_base()
+14:   FROM agentdb_queue_api,agentdb_queue_coordinator;
+15:
+16: CREATE FUNCTION core.queue_transaction_targets() RETURNS jsonb
+17: LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+18: DECLARE v_targets jsonb; v_target jsonb; v_dispatch core.queue_dispatches%ROWTYPE;
+19:   v_result jsonb:='[]'::jsonb;
+20: BEGIN
+21:   v_targets:=core.queue_transaction_targets_base();
+22:   FOR v_target IN SELECT value FROM jsonb_array_elements(v_targets) LOOP
+
+SOURCE migrations/core/000143__worker_queue_freeze_guards.sql
+58: ALTER FUNCTION core.queue_transaction_targets() RENAME TO queue_transaction_targets_before_freeze_guard;
+59: REVOKE ALL ON FUNCTION core.queue_transaction_targets_before_freeze_guard()
+60:   FROM PUBLIC,agentdb_api,agentdb_coordinator,agentdb_queue_api,agentdb_queue_coordinator;
+61: CREATE FUNCTION core.queue_transaction_targets() RETURNS jsonb
+62: LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+63: BEGIN
+64:   PERFORM core.queue_require_recovery_active();
+65:   RETURN core.queue_transaction_targets_before_freeze_guard();
+66: END; $$;
+67: ALTER FUNCTION core.queue_transaction_targets() OWNER TO agentdb_owner;
+68: REVOKE ALL ON FUNCTION core.queue_transaction_targets() FROM PUBLIC;
+69: GRANT EXECUTE ON FUNCTION core.queue_transaction_targets() TO agentdb_queue_api,agentdb_queue_coordinator;
+
+SOURCE packages/database/src/queue-delivery/bind-new.ts
+62:   };
+63:   const row = await queryOne<{ targets: NewDispatch[] }>(
+64:     client,
+65:     'SELECT core.queue_transaction_targets() AS targets',
+66:   );
+67:   let bound = 0;
+68:   for (const target of row?.targets ?? []) {
+69:     await requireActive();
+70:     const queueName = field(target, 'queueName');
+71:     const dispatchId = field(target, 'dispatchId');
+72:     await queue.ensureQueue(queueName);
+73:     const startAfter = target.startAfter;
+74:     if (startAfter !== null && typeof startAfter !== 'string') {
+75:       throw new CommandError('validation_failed', 'queue startAfter');
+76:     }
+
+SOURCE packages/contracts/src/schema/processing-schemas.ts
+130:   RequeueProcessingItemRequest: strictRequest({ expectedVersion: VERSION_INT, reasonCode }, [
+131:     'expectedVersion',
+132:     'reasonCode',
+133:   ]),
