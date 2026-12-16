@@ -80,6 +80,6 @@ describe('core migration slot registry', () => {
   it('reserves the next aligned free block', () => {
     expect(nextFreeBlock(registry())).toEqual({ first: 250, last: 259 });
     expect(nextFreeBlock({ ...registry(), blocks: [] })).toEqual({ first: 230, last: 239 });
-    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 360, last: 369 });
+    expect(nextFreeBlock(readSlotRegistry())).toEqual({ first: 400, last: 409 });
   });
 });
