@@ -215,3 +215,20 @@ resident ownership/cohort checks, committed-action reconciliation and accounting
 approval are future resident-use prerequisites, not hidden completion claims or
 new permission questions. No implementation/full-trial requirement is claimed
 satisfied; within the preserved limits no safe supported solution was identified.
+
+## Decision 6dpkamok: candidate validation correction
+
+[Source-by-source hold validation](t656-hold-contract-validation.md) identifies
+an actual missing contract change: the proposed installationId/workItemId grant
+scope is rejected by current supported grant issuance. The proposal now calls
+out the exact validator extension and preserves all existing validation/admin
+paths. It also explicitly requires authorization/resource locks, a fresh queue
+transaction nonce, and the no-active-delivery check before public cancellation
+(which itself accepts active jobs). Nothing here implements those requirements.
+
+Earlier “smallest necessary authority” wording denotes a minimum missing semantic
+permission, not a proved smallest correct protocol. Existing synthetic results
+test claim/parser behavior, not holds. The unchanged process-tree failure limits
+local full-suite/cleanup claims; its same-base reproduction does not invalidate
+the source invariant or scoped results and does not diagnose the root cause.
+No new runtime safety or independent review is claimed.

@@ -17,6 +17,14 @@ the exact capability and scope
 `{"installationId":"<uuid>","workItemId":"<uuid>"}`. Require exactly those
 scope keys, no wildcard, tenant-wide or pool-wide substitution. The actor is
 derived from request context; active tenant and membership are rechecked.
+The current supported grant validator rejects this scope: migration 215 permits
+installationId only for settings capabilities and as the sole scope key; the
+219 wrapper delegates non-message scopes to it. A future contract change must
+add a branch for exactly these two hold capabilities and this exact two-key
+scope, validating same-tenant installation/work linkage and active resources.
+Preserve all other scope validation and existing admin issuance/revocation;
+never insert grants directly. See [source validation](t656-hold-contract-validation.md).
+
 Neither permission grants execution, financial approval or permission to edit
 another grant. No automatic/default grants or new worker database privileges.
 
@@ -40,7 +48,9 @@ version_conflict, invalid_transition, stale_attempt and policy_denied as applica
 
 Authorize before idempotent replay. Lock the exact authority grant `FOR SHARE`,
 check nonrevocation and version, holding that lock until commit so revocation
-serializes. Use existing per-tenant/principal/command idempotency with canonical
+serializes. Also lock/revalidate active principal, membership and canonical
+installation/work status in a globally reviewed order; status reads alone do
+not fence concurrent revocation or deactivation. Use existing per-tenant/principal/command idempotency with canonical
 request hash over every field and target; same key/different hash conflicts,
 same authorized committed request replays its exact receipt. Stale versions on
 a fresh request conflict. A lost commit response requires exact-key replay or
@@ -74,7 +84,9 @@ an accounting decision or reuse `paused` to bypass decision continuation.
 ## Lock/fence protocol and exact transitions
 
 Use the existing API transactional queue owner and `withQueueTransaction`,
-including request context and `queue_require_recovery_active()`. No second
+including request context and `queue_require_recovery_active()`. The wrapper
+must explicitly set a fresh transaction-local queue_transaction_nonce before
+creating a successor; withQueueTransaction alone does not set it. No second
 claimant or new executor. Proposed SQL entry points are owner-defined
 `core.cmd_place_processing_operator_hold(jsonb,text,bytea)` and
 `core.cmd_release_processing_operator_hold(jsonb,text,bytea)`, with execution
@@ -106,7 +118,9 @@ transaction; queue cancellation/send/bind failure rolls everything back.
    `ApiTransactionalQueuePort.cancel(queueName, pgbossJobId, db)` and require
    exactly one affected job. For a genuinely unbound pending dispatch there is
    no job to cancel. Revalidate under locks; terminal/inconsistent jobs conflict.
-   Never directly UPDATE/DELETE/INSERT vendor job rows. Do not call runs.cancel
+   The public cancel API also accepts active nonterminal jobs; its affected count
+   alone is not the no-active-delivery fence. The preceding locked state checks
+   and acquisition gate are mandatory. Never directly UPDATE/DELETE/INSERT vendor job rows. Do not call runs.cancel
    or its finalizer; they change business lifecycle.
 4. In that transaction insert the active hold, mark only the old canonical
    dispatch obsolete, increment work/processing versions and append the event
