@@ -1,0 +1,40 @@
+
+ RUN  v4.1.12 /workspace/osnova-gmbh/agent-db
+
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > registers claim resource schemas including expanded ClaimResource 5ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > uses single strict objects for artifact-backed commitment shapes 2ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > pins dedicated worker fetch target in schema and parser 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects wrong fetch operationId, authorization, and pathTemplate 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > parses all four parent shapes 2ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > requires core server-derived fields, pinned release, and tenantDerived true 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > accepts only bounded exact core and module invocation grants 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > publishes exact D07 wire and requirement fixtures for SDK/Runtime R04 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects parentless, case-only, and parent/top-level runId drift 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects mixed or missing delivery shapes 1ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects fetch and inline commitment mismatches 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > accepts zero-byte inline commitment when digest and byteLength match 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > documents runtime UTF-8 byte guard stronger than schema character bound 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects uppercase, short, and padded attempt tokens without normalizing 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > rejects queue payload fields, unknown nested fields, and non-UTC lease 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > tolerates additive top-level response fields 0ms
+ ✓ |contract| tests/workspace/claim-resource.contract.test.ts > ClaimResource contract (WS3-T01) > expresses schema parity for oneOf parents, delivery, and pinned release 0ms
+ ✓ |contract| tests/workspace/processing.contract.test.ts > processing request boundaries > binds source commitment and rejects caller-supplied authority 5ms
+ ✓ |contract| tests/workspace/processing.contract.test.ts > processing request boundaries > bounds checkpoints by UTF8 bytes and requires evidence for outcomes 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > one ordinary poll claims the first held item, not the later eligible invoice 6ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > replaying the same claim key cannot advance past the holds 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled processingId before it can select or skip work 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled dispatchId before it can select or skip work 0ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled installationId before it can select or skip work 0ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled skip before it can select or skip work 0ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled exclude before it can select or skip work 0ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rejects worker-controlled eligibleOnly before it can select or skip work 0ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > refuses tenant callers before connecting to the queue 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > checks pool membership before any fetch 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rolls back a fenced delivery without trying the next job: {"live":false} 1ms
+ ✓ |unit| tests/workspace/mixed-queue-recovery.unit.test.ts > mixed stopped replay pool recovery boundary > rolls back a fenced delivery without trying the next job: {"refuseBinding":true} 0ms
+
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+   Start at  20:13:19
+   Duration  1.86s (transform 1.00s, setup 0ms, import 1.36s, tests 44ms, environment 0ms)
+

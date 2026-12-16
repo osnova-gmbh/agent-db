@@ -1,0 +1,22 @@
+[
+  {
+    "source": "/workspace/t656-audit-main",
+    "sourceRevision": "8c2429d41fcf07189934a129abace65cb9e10721",
+    "exitCode": 1,
+    "validationImage": "node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "workflowSha256": "115011823e3db72bc04e8ae359c007fd59712a58eeccbcb02c15eb4886d24e1c",
+    "lockfileSha256": "a74e1dd2663589ca33df827c7fd8cd780b33715bc27119b5353a19ba916493e3",
+    "log": "t656-isolated-audit-main-before.txt",
+    "transportOnlyAdaptation": "Forward configured proxy variables and mount public system CA bundle read-only into audit container; no npm/Git credentials forwarded. All workflow safety flags and audit thresholds unchanged."
+  },
+  {
+    "source": "/workspace/osnova-gmbh/agent-db",
+    "sourceRevision": "ab1fad9e72f82277953d30e1b733ab9a8ca4310f",
+    "exitCode": 0,
+    "validationImage": "node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "workflowSha256": "115011823e3db72bc04e8ae359c007fd59712a58eeccbcb02c15eb4886d24e1c",
+    "lockfileSha256": "822bf41c4d5e7d093f1e1bb4c051a0c321619c1ae33fedd2db0563c79ae60acd",
+    "log": "t656-isolated-audit-patched-after.txt",
+    "transportOnlyAdaptation": "Forward configured proxy variables and mount public system CA bundle read-only into audit container; no npm/Git credentials forwarded. All workflow safety flags and audit thresholds unchanged."
+  }
+]

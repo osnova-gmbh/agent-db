@@ -1,0 +1,7 @@
+PASS: unsupported jobId does not change generated fetch plan
+PASS: unsupported dispatchId does not change generated fetch plan
+PASS: unsupported eligibleOnly does not change generated fetch plan
+PASS: PostgreSQL fetch plan locks selected rows with SKIP LOCKED
+PASS: fetch candidate predicate excludes active jobs
+PASS: priority filters constrain a bucket, not an exact delivery
+6 synthetic plan checks passed; no database, transaction or API recovery executed

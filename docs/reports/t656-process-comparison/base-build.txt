@@ -1,0 +1,4 @@
+
+> agent-db@0.0.0 build /workspace/t656-process-base
+> tsc -b
+

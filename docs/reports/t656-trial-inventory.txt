@@ -1,0 +1,29 @@
+
+ RUN  v4.1.12 /workspace/osnova-gmbh/agent-db
+
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > lists every blocking step including roles and the real test suite 2ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > wires canonical execution tiers and architecture gating into CI 4ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > keeps dependency audit fail-closed and isolated from host credentials 1ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > retires factory entry points while retaining product verification 2ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > runs the public role scanner command against the committed matrix 149ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > fails closed when the Docker executable exists but the daemon command fails 29ms
+ ✓ |unit| tests/workspace/ci-suite-wiring.meta.test.ts > verification and CI wiring contract > does not suppress tests with skip, todo, or only 139ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > binds cold governance isolation to a generated project and non-shared port 2ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects a forged fixture endpoint or ownership boundary: { project: 'user-production' } 1ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects a forged fixture endpoint or ownership boundary: { port: 5432.1 } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects a forged fixture endpoint or ownership boundary: { runId: '../live' } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects a forged fixture endpoint or ownership boundary: { adminPassword: 'unvalidated' } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects a forged fixture endpoint or ownership boundary: { rolePassword: 'unvalidated' } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > limits bootstrap statements to a validated generated database 1ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > rejects routing to a database not registered by this test worker 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > reuses the S3 test server image only for the current recipe and source: { recipe: 'current', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: true } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > reuses the S3 test server image only for the current recipe and source: { recipe: 'previous', revision: '830eaa9e09dc69ac2c9305d27bc1682d264f83c9', expected: false } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > reuses the S3 test server image only for the current recipe and source: { recipe: 'current', revision: 'another-source', expected: false } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > reuses the S3 test server image only for the current recipe and source: { recipe: 'current', revision: undefined, expected: false } 0ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > keeps every PostgreSQL file runnable and migration/lifecycle proofs cold 3ms
+ ✓ |unit| tests/workspace/postgres-baseline.unit.test.ts > bounds reusable test workers to one or two 1ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  03:37:02
+   Duration  2.44s (transform 1.30s, setup 0ms, import 1.78s, tests 338ms, environment 0ms)

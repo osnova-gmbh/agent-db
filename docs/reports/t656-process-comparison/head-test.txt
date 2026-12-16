@@ -1,0 +1,33 @@
+
+ RUN  v4.1.12 /workspace/t656-process-head
+
+ ❯ |unit| tests/workspace/shell-lifecycle.unit.test.ts (14 tests | 1 failed) 531ms
+     × killTree terminates a descendant process tree, not just the parent 68ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| tests/workspace/shell-lifecycle.unit.test.ts > service process shells > killTree terminates a descendant process tree, not just the parent
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/workspace/shell-lifecycle.unit.test.ts:300:34
+    298|     tracked.delete(grandchild);
+    299|     expect(pidAlive(pid!)).toBe(false);
+    300|     expect(pidAlive(grandchild)).toBe(false);
+       |                                  ^
+    301|   });
+    302| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Start at  19:36:00
+   Duration  801ms (transform 85ms, setup 0ms, import 103ms, tests 531ms, environment 0ms)
+

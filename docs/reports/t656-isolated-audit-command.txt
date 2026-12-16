@@ -1,0 +1,26 @@
+import os, pathlib, re, shutil, subprocess, sys, tempfile, textwrap, json, hashlib
+source=pathlib.Path(sys.argv[1]).resolve()
+label=sys.argv[2]
+run=pathlib.Path(tempfile.mkdtemp(prefix='t656-audit-'+label+'-'))
+workflow=(source/'.github/workflows/ci.yml').read_text()
+block=workflow.split('      - name: Audit the locked dependencies without host credentials',1)[1]
+block=block.split('        run: |\n',1)[1].split('\n  unit:',1)[0]
+script=run/'audit.sh'
+script.write_text(textwrap.dedent(block))
+wrapper=run/'bin'
+wrapper.mkdir()
+docker=shutil.which('docker')
+(wrapper/'docker').write_text('#!/usr/bin/env python3\nimport os,sys\na=sys.argv[1:]\nif a and a[0]=="run":\n a[1:1]=["--env","HTTP_PROXY","--env","HTTPS_PROXY","--env","ALL_PROXY","--env","NO_PROXY","--env","NODE_USE_ENV_PROXY=1","--env","NODE_EXTRA_CA_CERTS=/run/task-public-ca.pem","--volume","/etc/ssl/certs/ca-certificates.crt:/run/task-public-ca.pem:ro"]\nos.execv('+repr(docker)+',["docker",*a])\n')
+(wrapper/'docker').chmod(0o755)
+env=os.environ.copy()
+for key in ['DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH']:
+ env.pop(key,None)
+env.update({'DOCKER_HOST':'unix:///var/run/docker.sock','NODE_USE_ENV_PROXY':'1','RUNNER_TEMP':str(run),'GITHUB_WORKSPACE':str(source),'VALIDATION_IMAGE':re.search(r'VALIDATION_IMAGE:\s*(\S+)',workflow).group(1),'PATH':str(wrapper)+os.pathsep+env['PATH']})
+log=pathlib.Path('/tmp/t656-isolated-audit-'+label+'.txt')
+with log.open('w') as stream:
+ result=subprocess.run(['bash',str(script)],cwd=source,env=env,stdout=stream,stderr=subprocess.STDOUT)
+metadata={'source':str(source),'sourceRevision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip(),'exitCode':result.returncode,'validationImage':env['VALIDATION_IMAGE'],'workflowSha256':hashlib.sha256(workflow.encode()).hexdigest(),'lockfileSha256':hashlib.sha256((source/'pnpm-lock.yaml').read_bytes()).hexdigest(),'log':str(log),'transportOnlyAdaptation':'Forward configured proxy variables and mount public system CA bundle read-only into audit container; no npm/Git credentials forwarded. All workflow safety flags and audit thresholds unchanged.'}
+pathlib.Path('/tmp/t656-isolated-audit-'+label+'.json').write_text(json.dumps(metadata,indent=2)+'\n')
+print(json.dumps(metadata))
+print(log.read_text()[-6500:])
+sys.exit(result.returncode)
