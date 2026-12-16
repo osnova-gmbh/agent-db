@@ -14,6 +14,13 @@ const { target } = createUniversalPolicyFixture(() => stack);
 describe('unambiguous direct agent installation identity', () => {
   beforeAll(async () => {
     stack = await startGovernanceStack('universal_identity', 18880);
+    // The action insert requires execution authority. Leave membership and policy identity independent.
+    await stack.ownerQuery(
+      `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)
+       SELECT tenant_id,gen_random_uuid(),agent_principal_id,'action.execute','{}'
+       FROM core.agent_installations WHERE tenant_id=$1 AND installation_id=$2`,
+      [stack.ids['tenantA'], stack.ids['installationA']],
+    );
     await stack.ownerQuery(
       "INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope) VALUES($1,gen_random_uuid(),$2,'universal.policy.target','{}')",
       [stack.ids['tenantA'], stack.ids['approver']],
