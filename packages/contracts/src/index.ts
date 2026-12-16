@@ -411,3 +411,20 @@ export {
   parseRegistrationReadbackRequest,
   type RegistrationReadbackRequest,
 } from './registration-readback.js';
+export {
+  parseLookupNotificationArtifactRequest,
+  parseObserveOperationalAttentionRequest,
+  parseQueryOperationalAttentionRequest,
+  type OperationalAttentionRoute,
+} from './operational-attention.js';
+
+export {
+  parsePrepareInvoiceReviewRequest,
+  parseQueryInvoiceReviewsRequest,
+  parseLocalInvoiceReviewDecision,
+  parseInvoiceReviewInvoke,
+  parseReviewedInvoice,
+  parseInvoiceReviewQueueRoute,
+  parseInvoiceReviewRedriveRequest,
+  parseInvoiceReviewDeliveryRequest,
+} from './invoice-reviews.js';

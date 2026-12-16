@@ -221,6 +221,19 @@ describe('security snapshot invariants', () => {
       assertSecurityInvariants({
         ...sample(),
         privileges: [
+          {
+            grantee: 'agentdb_queue_api',
+            schema: 'core',
+            name: 'prepare_invoice_review_invocation_before_freeze_guard(jsonb, text)',
+            privilege: 'EXECUTE',
+          },
+        ],
+      }),
+    ).toThrow(/queue role .* on core/);
+    expect(() =>
+      assertSecurityInvariants({
+        ...sample(),
+        privileges: [
           { grantee: 'agentdb_api', schema: 'pgboss', name: 'job', privilege: 'SELECT' },
         ],
       }),
@@ -510,6 +523,37 @@ describe('bootstrap and queue install contracts', () => {
       '000341__message_backlog_row_triggers',
       '000350__tenant_purge_domain_schemas',
       '000351__tenant_purge_resume',
+      '000360__action_dispatch_contention_budget',
+      '000361__retained_module_settings_snapshot',
+      '000362__disabled_module_settings_snapshot_null',
+      '000363__events_source_identity_lookup',
+      '000364__mailbox_predecessor_attachment_completion',
+      '000365__processing_committed_model_retry',
+      '000366__processing_retry_response',
+      '000367__processing_superseded_closure',
+      '000368__superseded_inactive_attempt_closure',
+      '000369__notification_action_authority',
+      '000370__operational_attention_facts',
+      '000371__operational_attention_events',
+      '000372__notification_artifact_scope',
+      '000373__operational_attention_contract',
+      '000374__notification_provider_evidence_digest',
+      '000375__attention_business_context',
+      '000376__attention_business_events',
+      '000377__attention_business_contract',
+      '000378__attention_processing_source_fence',
+      '000379__invoice_review_authority',
+      '000380__invoice_review_commands',
+      '000381__invoice_review_contract',
+      '000382__invoice_review_offers',
+      '000383__invoice_review_queue',
+      '000384__invoice_review_queue_contract',
+      '000385__never_dispatched_notification_recovery',
+      '000386__orphaned_processing_review_hold',
+      '000387__nonblocking_request_context_cleanup',
+      '000388__local_invoice_review',
+      '000390__reconcile_invoice_review_authority',
+      '000391__invoice_review_release',
     ]);
   });
 

@@ -39,9 +39,16 @@ export function parseMigrationFilename(filename: string): { sequence: number; sl
 }
 
 export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
-  const originalDir = join(root, 'migrations', 'core');
+  return discoverMigrations(root, 'core');
+}
+
+export function discoverMigrations(
+  root: string,
+  directory: 'core' | 'core-legacy-invoice',
+): DiscoveredMigration[] {
+  const originalDir = join(root, 'migrations', directory);
   const normalizedRoot = root.replaceAll(sep === '/' ? '\\' : '/', sep);
-  const dir = existsSync(originalDir) ? originalDir : join(normalizedRoot, 'migrations', 'core');
+  const dir = existsSync(originalDir) ? originalDir : join(normalizedRoot, 'migrations', directory);
   let names: string[];
   try {
     names = readdirSync(dir).filter((name) => name !== 'README.md' && !name.startsWith('.'));
@@ -49,8 +56,8 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
     if (err instanceof MigrationInputError) {
       throw err;
     }
-    throw new MigrationInputError('CONFIG', `missing migrations/core under ${root}`, {
-      identity: CORE_MIGRATIONS_REL,
+    throw new MigrationInputError('CONFIG', `missing migrations/${directory} under ${root}`, {
+      identity: `migrations/${directory}`,
     });
   }
   const files = names.filter((name) => {

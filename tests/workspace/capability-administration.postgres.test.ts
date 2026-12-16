@@ -42,7 +42,7 @@ describe('canonical capability administration', () => {
     const physical = await f.observer.query(
       'SELECT identity FROM core.schema_migrations ORDER BY sequence DESC LIMIT 1',
     );
-    expect(physical.rows[0].identity).toBe('000351__tenant_purge_resume');
+    expect(physical.rows[0].identity).toBe('000391__invoice_review_release');
     const openapi = await f.observer.query(
       "SELECT version FROM core.component_versions WHERE component='openapi'",
     );

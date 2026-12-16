@@ -112,33 +112,39 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           queue !== 'agentdb.timer' &&
           !/^agentdb\.message\.outbound\.[0-9a-f]{64}$/.test(queue) &&
           !/^agentdb\.work\.[0-9a-f-]{36}$/.test(queue) &&
+          !/^agentdb\.invoice\.review\.[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(queue) &&
           !/^agentdb\.action\.(dispatch|reconcile)$/.test(queue) &&
           !/^agentdb\.action\.review\.[0-9a-f-]{36}$/.test(queue) &&
           !/^agentdb\.discovery\.(scan|attachment)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/.test(queue)
         ) {
           throw new Error('invalid queue');
         }
-        if (knownQueues.has(queue)) return;
+        // Invoice claims must reconcile retention even after another process changes the queue.
+        const invoiceReview = queue.startsWith('agentdb.invoice.review.');
+        if (!invoiceReview && knownQueues.has(queue)) return;
         const existing = await apiBoss.getQueue(queue);
         const exclusive = queue.startsWith('agentdb.discovery.scan.');
         const oneActionReview = queue.startsWith('agentdb.action.review.');
         if (existing) {
+          if (invoiceReview && existing.deleteAfterSeconds !== 0)
+            await apiBoss.updateQueue(queue, { deleteAfterSeconds: 0 });
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
-          knownQueues.add(queue);
+          if (!invoiceReview) knownQueues.add(queue);
           return;
         }
         try {
           await apiBoss.createQueue(queue, {
             ...(exclusive ? { policy: 'exclusive' as const } : {}),
+            ...(invoiceReview ? { deleteAfterSeconds: 0 } : {}),
             ...(!oneActionReview ? { heartbeatSeconds: 60 } : {}),
             expireInSeconds: 900,
           });
         } catch (error) {
           if (!(await apiBoss.getQueue(queue))) throw error;
         }
-        knownQueues.add(queue);
+        if (!invoiceReview) knownQueues.add(queue);
       },
       async send(queue, data, policy, db) {
         assertQueuePayload(queue, data);

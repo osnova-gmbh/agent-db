@@ -90,6 +90,12 @@ describe('queue payload contract table', () => {
         optional: {},
       },
       {
+        family: 'invoice.review',
+        queuePattern: `^agentdb\\.invoice\\.review\\.${U}\\.[0-9a-f]{64}$`,
+        required: { tenantId: 'uuid', invocationId: 'uuid' },
+        optional: {},
+      },
+      {
         family: 'timer',
         queuePattern: '^agentdb\\.timer$',
         required: { tenantId: 'uuid', timerId: 'uuid', waitId: 'uuid' },
@@ -203,6 +209,7 @@ describe('assertQueuePayload', () => {
         businessKey: `action:${ID2}`,
       },
     ],
+    [`agentdb.invoice.review.${ID}.${SHA}`, { tenantId: ID, invocationId: ID2 }],
     ['agentdb.timer', { tenantId: ID, timerId: ID2, waitId: ID }],
     [`agentdb.message.outbound.${SHA}`, { deliveryId: ID }],
     [`agentdb.discovery.scan.${ID}.${ID2}`, { tenantId: ID, sourceId: ID2, kind: 'scan' }],
@@ -495,6 +502,11 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
   ...Array.from({ length: 10 }, () => ({
     site: 'packages/artifact-store/src/s3-store.ts#client.send',
     payload: 'not-pgboss' as const,
+  })),
+  ...Array.from({ length: 2 }, () => ({
+    site: 'packages/database/src/invoice-review-queue.ts#queue.send',
+    payload: ['invocationId', 'tenantId'],
+    families: ['invoice.review'],
   })),
   {
     site: 'packages/database/src/mailbox-queue.ts#queue.schedule',

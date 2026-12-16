@@ -135,3 +135,4 @@ export {
   type ReceiptSigner,
   type SignedReceipt,
 } from './messaging/receipts.js';
+export { createApiInvoiceReviewQueue } from './invoice-review-queue.js';

@@ -16,6 +16,11 @@ NNNNNN__slug.sql
 - Only migration files and this README live here; discovery rejects any other
   file, so the slot registry is kept one level up.
 
+An existing database with the deployed invoice release at migration 200 keeps
+its recorded history and upgrades through [the invoice bridge](../core-legacy-invoice/README.md).
+Fresh databases and databases on `main` use this directory. Both paths apply
+the same migrations starting at 390.
+
 M0 foundation objects:
 
 - `schema_migrations` — runner ledger

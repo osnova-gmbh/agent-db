@@ -94,6 +94,15 @@ describe('client release coordination', () => {
       join(repoRoot, `migrations/core/${purgeSchemaRelease}.sql`),
       'utf8',
     );
-    expect(purgeSchemaMigration).toContain(`version='${manifest.components.openapi}'`);
+    expect(purgeSchemaMigration).toContain(
+      "version='c3e2a000876225237669cd2a45d4937ee8a83d55d3ff1079f08f300c2ad1707e'",
+    );
+    const invoiceRelease = '000391__invoice_review_release';
+    expect(order.indexOf(invoiceRelease)).toBeGreaterThan(order.indexOf(purgeSchemaRelease));
+    const invoiceMigration = readFileSync(
+      join(repoRoot, `migrations/core/${invoiceRelease}.sql`),
+      'utf8',
+    );
+    expect(invoiceMigration).toContain(`version = '${manifest.components.openapi}'`);
   });
 });

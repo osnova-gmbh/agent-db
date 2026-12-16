@@ -45,9 +45,6 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
     if (state.pending.length > 0) {
       throw new Error(`pending migrations: ${state.pending.join(', ')}`);
     }
-    if (state.verified.length !== migrations.length) {
-      throw new Error('migration ledger mismatch');
-    }
     const entries = await Promise.all(
       Object.entries(SECURITY_SNAPSHOT_QUERIES).map(async ([name, sql]) => [
         name,
@@ -71,7 +68,10 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
       readFileSync(join(repoRoot(), 'docs/release-manifest.json'), 'utf8'),
     );
     if (
-      JSON.stringify(manifest.core.migrations) !== JSON.stringify(RELEASE_MANIFEST.core.migrations)
+      JSON.stringify(manifest.core.migrations) !==
+        JSON.stringify(RELEASE_MANIFEST.core.migrations) ||
+      JSON.stringify(migrations.map(({ identity }) => identity)) !==
+        JSON.stringify(RELEASE_MANIFEST.core.migrations)
     ) {
       throw new Error('release manifest migration list mismatch');
     }

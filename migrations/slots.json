@@ -94,6 +94,34 @@
       "work": "tenant-purge-domain-schemas",
       "owner": "tenant-separation",
       "reservedAt": "2026-12-13"
+    },
+    {
+      "first": 360,
+      "last": 369,
+      "work": "invoice-retry",
+      "owner": "invoice-review",
+      "reservedAt": "2026-12-16"
+    },
+    {
+      "first": 370,
+      "last": 379,
+      "work": "invoice-attention",
+      "owner": "invoice-review",
+      "reservedAt": "2026-12-16"
+    },
+    {
+      "first": 380,
+      "last": 389,
+      "work": "invoice-review",
+      "owner": "invoice-review",
+      "reservedAt": "2026-12-16"
+    },
+    {
+      "first": 390,
+      "last": 399,
+      "work": "invoice-release",
+      "owner": "invoice-review",
+      "reservedAt": "2026-12-16"
     }
   ]
 }
