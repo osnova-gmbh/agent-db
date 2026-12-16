@@ -63,3 +63,26 @@ failure are retained as prior evidence, not relabeled as this real trial's
 result. No real API/job-ordering/requeue runtime result is claimed yet. Live
 resident systems, real accounts, financial writes, hold-authority changes,
 merging and deployment remain prohibited regardless of test-schema permission.
+
+## Preparation checks and first CI result
+
+The first prepared-test CI run 49711086447 at 3a5dd106 passed contract and
+architecture but found another exact inventory: the PostgreSQL file count was
+still 127/cold 61 after adding the 128th file. It was corrected to 128/cold 62,
+with the new filename explicitly required as a cold fixture. No test suppression
+or migration opt-in was introduced.
+
+```sh
+corepack pnpm exec vitest run --project unit tests/workspace/postgres-baseline.unit.test.ts tests/workspace/ci-suite-wiring.meta.test.ts --reporter verbose
+```
+
+Exit 0: **21 passed** in two files. [Full output](t656-trial-inventory.txt) is
+committed. These are non-database inventory/wiring tests, not execution of the
+new real pg-boss scenario. Build, scoped lint and formatting had already passed.
+The real trial remains pending the migration-scope answer.
+
+The first CI run also failed dependency-audit (aggregate validate failed);
+heavy database/stack jobs were skipped. Earlier run 49709956502 at 817aed5f had
+unit/contract/architecture passes but the same audit stage failure. Its log
+download returned Forbidden, so the audit cause is not established. Dependencies
+were not changed. Later checked-head status is recorded in PR #389.
