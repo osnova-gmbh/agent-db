@@ -92,33 +92,27 @@ checks; database-integration, backup-restore, object-store and end-to-end were
 skipped by the existing PR workflow. Later CI results are recorded in PR #389.
 Green CI does not erase the local failure or establish safe live recovery.
 
-## Smallest correct change and completion boundary
+## Current completion boundary
 
-The [concrete proposed hold contract](t656-operator-hold-proposal.md) specifies
-permission names and exact grant scope, commands/fields, canonical rows, lock
-order, transport cancellation, successor dispatch binding, idempotency, audit and
-regression obligations. It is a concrete design proposal, not approved
-business authority or implemented behavior. Its minimality and transactional
-correctness are unproven; it creates no grants in this task.
+[The source-quoted scope reconciliation](t656-scope-reconciliation.md) is the
+current assessment, including T665/T812 findings, actual change classes and
+exact required future contract changes. The selected direction is one exact
+existing-owner delivery, held jobs unchanged. The older hold candidate remains
+design history, not approved authority or a usable fix. Neither candidate is
+certified as globally smallest correct or transaction-safe.
 
-Approval of the proposed authority is a business decision for the user before
-any implementation proceeds under it. It is not required to complete the
-expressly permitted blocked-contract fallback. Subsequent implementation/review,
-PostgreSQL concurrency acceptance, compatible releases and authorized deployment,
-resident reconciliation and accounting approval remain prerequisites to use.
-No new executor, arbitrary worker skip or booking path is proposed.
+The blocked-contract fallback is established within its stated source/synthetic
+limits. Recovery implementation, independent review and full installed-stack
+acceptance are unperformed resident-use prerequisites, not claimed completion.
+No migration exception or financial operation is needed for this fallback.
 
-The source-contract/fixture fallback is supplied. Usable invoice recovery remains
-unimplemented, and the real trial remains unrun. No independent review or prompt
-change is claimed. The [complete original-requirement map](t656-original-requirements-evidence-map.md)
-separates evidence from unsupported readings and future resident-use requirements.
-The unavailable review-work skill is not a prerequisite for this goal.
+## Real pg-boss verification constraint
 
-## Real pg-boss verification constraint (decision 63phbqhc)
-
-[Harness inspection and commands](t656-pgboss-verification-constraint.md) show
-that cold/reuse/spike setup applies core/vendor migrations; the existing
-targeted-claim helper also directly defers other job rows. Both cross explicit
-task restrictions. No database experiment was run. Ordinary ordering remains
-fixture-only, and retained requeue ownership remains source-traced. These limits
-do not establish transactional safety for the unimplemented hold proposal.
+[Harness inspection](t656-pgboss-verification-constraint.md) shows that the full
+three-job scenario applies prohibited core/vendor migrations; it remains unrun.
+The later [real empty-server preflight](t656-runtime-probe.md) did execute and
+returned exactly `pg-boss is not installed`, with core/pgboss schemas absent
+before/after and disposable-container removal exit 0. This corrects the older
+blanket “no database experiment” wording. It proves no ordering, invoice behavior,
+atomicity or cleanup safety beyond that container removal. Four heavy CI jobs
+remain skipped. No production recovery code or prompt changed.

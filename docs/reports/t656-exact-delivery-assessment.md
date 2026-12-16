@@ -29,7 +29,7 @@ Proposed tenant-only command:
 `POST /v1/processing-items/{processingId}/recovery-authorizations`, strict body
 `installationId,workItemId,dispatchId,expectedProcessingVersion,expectedWorkVersion,
 expectedDispatchGeneration,authorityGrantId,expectedAuthorityGrantVersion,
-workerPrincipalId,expectedWorkerSessionVersion,expiresAt,reasonCode` and an
+workerPrincipalId,workerSessionId,expectedWorkerSessionVersion,expiresAt,reasonCode` and an
 Idempotency-Key. Resolve tenant, pool, actual job and immutable route from
 canonical rows. Worker/session must belong to that installed cohort. No queue,
 priority, skip list, alternative executor or caller tenant is accepted. Require
@@ -168,3 +168,13 @@ and durable no-second-claimant/session fencing are missing contracts. This
 assessment and synthetic evidence complete the permitted blocked-contract
 fallback for this direction. Implementation, review and real installed-stack
 acceptance remain future prerequisites; no operational recovery is claimed.
+
+## Worker-session contract clarification (order hfjb3mpg)
+
+workerSessionId and its expected version above are proposed contract fields,
+not an existing authenticated process/session surface. A principal can identify
+multiple processes; its membership alone cannot prove exclusive ownership. A
+server-owned session ID/epoch issuance, authentication, revocation and durable
+reservation protocol must be specified and fenced on every claim/replay path
+before this candidate is implementable. No such session protocol is implemented
+or claimed tested. See [the reconciliation](t656-scope-reconciliation.md).
