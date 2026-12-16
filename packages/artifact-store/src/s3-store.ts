@@ -163,6 +163,38 @@ export function createS3ArtifactStore(
     }
   }
 
+  async function visitTenantPrefix(tenantId: string, remove: boolean): Promise<number> {
+    const prefix = tenantKeyPrefix(tenantId);
+    let total = 0;
+    let continuationToken: string | undefined;
+    do {
+      let page;
+      try {
+        page = await client.send(
+          new ListObjectsV2Command({
+            Bucket: config.bucket,
+            Prefix: prefix,
+            MaxKeys: listPageSize,
+            ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+          }),
+        );
+      } catch (error) {
+        throw wrapObjectStoreError(error, 'tenant artifact listing failed');
+      }
+      const keys = (page.Contents ?? [])
+        .map((object) => object.Key)
+        .filter((key): key is string => typeof key === 'string' && key.startsWith(prefix));
+      for (let start = 0; start < keys.length; start += MAX_DELETE_BATCH) {
+        const batch = keys.slice(start, start + MAX_DELETE_BATCH);
+        if (remove) await deleteKeyBatch(batch);
+        total += batch.length;
+      }
+      continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+      if (page.IsTruncated && !continuationToken) throw new Error('incomplete tenant listing');
+    } while (continuationToken);
+    return total;
+  }
+
   const store: ArtifactStoreBackend = {
     async write(handle, bytes) {
       await store.writeStream(handle, bytesToAsyncIterable(bytes));
@@ -317,35 +349,9 @@ export function createS3ArtifactStore(
         throw wrapObjectStoreError(error, 'object store reconcile failed');
       }
     },
+    countTenantPrefix: (tenantId) => visitTenantPrefix(tenantId, false),
     async deleteTenantPrefix(tenantId) {
-      const prefix = tenantKeyPrefix(tenantId);
-      let deleted = 0;
-      let continuationToken: string | undefined;
-      do {
-        let page;
-        try {
-          page = await client.send(
-            new ListObjectsV2Command({
-              Bucket: config.bucket,
-              Prefix: prefix,
-              MaxKeys: listPageSize,
-              ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
-            }),
-          );
-        } catch (error) {
-          throw wrapObjectStoreError(error, 'tenant artifact listing failed');
-        }
-        const keys = (page.Contents ?? [])
-          .map((object) => object.Key)
-          .filter((key): key is string => typeof key === 'string' && key.startsWith(prefix));
-        for (let start = 0; start < keys.length; start += MAX_DELETE_BATCH) {
-          const batch = keys.slice(start, start + MAX_DELETE_BATCH);
-          await deleteKeyBatch(batch);
-          deleted += batch.length;
-        }
-        continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-      } while (continuationToken);
-      return { deleted };
+      return { deleted: await visitTenantPrefix(tenantId, true) };
     },
     async close() {
       client.destroy();

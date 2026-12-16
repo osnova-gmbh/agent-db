@@ -102,6 +102,7 @@ describe('filesystem deleteTenantPrefix', () => {
     const bodiesA = await seed(root, TENANT_A);
     const bodiesB = await seed(root, TENANT_B);
 
+    await expect(store.countTenantPrefix!(TENANT_A)).resolves.toBe(bodiesA.size);
     await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({
       deleted: bodiesA.size,
     });
@@ -239,6 +240,9 @@ describe('S3 deleteTenantPrefix request shape', () => {
     const calls = fakeBucket([...keysA, ...keysB]);
     const store = createS3ArtifactStore(config, { listPageSize: 4 });
 
+    await expect(store.countTenantPrefix!(TENANT_A)).resolves.toBe(keysA.length);
+    expect(calls.delete).toHaveLength(0);
+    calls.list.length = 0;
     await expect(store.deleteTenantPrefix(TENANT_A)).resolves.toEqual({ deleted: keysA.length });
 
     expect(calls.list).toHaveLength(2);

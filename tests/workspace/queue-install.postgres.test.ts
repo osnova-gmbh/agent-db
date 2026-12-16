@@ -304,6 +304,7 @@ describe('production queue install and catalog audit', () => {
         '000340__message_admission_cost',
         '000341__message_backlog_row_triggers',
         '000350__tenant_purge_domain_schemas',
+        '000351__tenant_purge_resume',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

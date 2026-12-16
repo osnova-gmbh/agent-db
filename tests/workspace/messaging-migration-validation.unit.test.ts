@@ -33,7 +33,7 @@ describe('isolated messaging migration preparation', () => {
     expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
       RELEASE_MANIFEST.core.migrations,
     );
-    expect(proof.migrations.at(-1).identity).toBe('000350__tenant_purge_domain_schemas');
+    expect(proof.migrations.at(-1).identity).toBe('000351__tenant_purge_resume');
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 

@@ -38,16 +38,29 @@ signed deletion receipt in the platform audit stream.
    the signed receipt.
 
 Rows with `tenant_id IS NULL` (platform rows) are never deleted. The tenant row
-itself stays as the `deleted` tombstone.
+itself stays as the `deleted` tombstone. Its slug and display name are replaced.
+The tenant ID, external revision (`external_revision`), version and timestamps remain.
 
 ## Crashes and resume
 
 Every step commits on its own and is idempotent. If the coordinator stops in the
 middle, the next run continues with the phase recorded in `core.tenant_purges`.
-A rerun of the `objects` phase deletes nothing more. The per-table counts are
-written in the same transaction as the deletes, so they stay exact across
-crashes. An object deletion interrupted by a crash counts only the objects that
-the completed run removed.
+Row counts commit with each delete. The coordinator saves the initial job and
+file counts before deleting either kind of data. It reuses each inventory on
+retry, including after a lost response. Keep writes to the suspended tenant
+disabled. Phase telemetry and the signed receipt use the same persistent totals.
+
+Migration 351 adds any counts already committed by an older coordinator to
+the remaining inventory once. It cannot reconstruct deletions an older
+coordinator never recorded. The current runner no longer calls
+`core.tenant_purge_record_jobs` or `core.tenant_purge_record_objects`.
+Keep both functions for upgrades until older coordinators are retired.
+Remove them in a later forward migration. Do not mix coordinator versions
+while a purge is running.
+
+PostgreSQL drops the tenant tables together with `RESTRICT`. Dependencies
+through row types and arrays, or leftover schema objects such as views, block
+the drop. Resolve the dependency before retrying.
 
 A coordinator that is killed (process death, `SIGKILL`, lost node) cannot
 release its maintenance claim on the tenant (`core.maintenance_claims`, job kind

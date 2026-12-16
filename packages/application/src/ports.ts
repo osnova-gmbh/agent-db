@@ -251,6 +251,8 @@ export interface CoordinatorArtifactRetentionPort {
     expected?: { sha256?: string; size?: number };
   }): Promise<void>;
   reconcile(): Promise<void>;
+  /** Count without deleting. Required when running tenant purges. */
+  countTenantPrefix?(tenantId: AgentDbId): Promise<number>;
   /** Idempotently deletes every artifact body under `t/<tenantId>/`; returns objects removed. */
   deleteTenantPrefix(tenantId: AgentDbId): Promise<{ deleted: number }>;
 }

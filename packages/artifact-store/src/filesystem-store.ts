@@ -606,6 +606,8 @@ export function createFilesystemArtifactStore(
       await sweepStaleFiles();
     },
     sweepStaleFiles,
+    countTenantPrefix: async (tenantId) =>
+      (await deleteLocalTenantPrefix(base, tenantId, false)).deleted,
     deleteTenantPrefix: (tenantId) => deleteLocalTenantPrefix(base, tenantId),
     async close() {
       return;
