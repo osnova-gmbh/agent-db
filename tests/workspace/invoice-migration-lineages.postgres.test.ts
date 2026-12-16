@@ -235,6 +235,17 @@ async function reviewBoundary(client: pg.Client): Promise<unknown> {
      WHERE c.relname LIKE 'invoice_review_%' OR c.relname = 'local_invoice_review_receipts'`,
   );
   expect(inventory.rows).toEqual([{ tables: 7 }]);
+  await client.query('BEGIN');
+  try {
+    await client.query(
+      'CREATE POLICY purge_inventory_probe ON core.artifact_uploads AS RESTRICTIVE FOR SELECT TO agentdb_owner USING (false)',
+    );
+    await expect(client.query('SELECT * FROM core.tenant_purge_tables()')).rejects.toMatchObject({
+      detail: 'restrictive policy on core.artifact_uploads',
+    });
+  } finally {
+    await client.query('ROLLBACK');
+  }
   const compatibility = await client.query<{ component: string; version: string }>(
     'SELECT component, version FROM core.component_versions ORDER BY component',
   );

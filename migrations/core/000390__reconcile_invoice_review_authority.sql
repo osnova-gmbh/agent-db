@@ -501,3 +501,54 @@ BEGIN
   );
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION core.tenant_purge_tables()
+RETURNS SETOF regclass
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid::regclass AS rel, c.relname::text AS name, c.relrowsecurity AS rls
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'core'
+       AND c.relkind IN ('r', 'p')
+       AND NOT c.relispartition
+       AND c.relname <> 'tenants'
+       AND EXISTS (
+         SELECT 1 FROM pg_attribute a
+          WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND a.attnum > 0 AND NOT a.attisdropped
+       )
+     ORDER BY c.relname
+  LOOP
+    IF r.rls THEN
+      IF (SELECT count(*) FROM pg_policy p
+           WHERE p.polrelid = r.rel
+             AND p.polname IN (core.tenant_purge_policy_name(r.name, 'read'),
+                               core.tenant_purge_policy_name(r.name, 'delete'))) <> 2 THEN
+        PERFORM core.fail_closed('invalid_transition', 'tenant purge policies missing on ' || r.rel::text);
+      END IF;
+      -- The API-only upload check cannot hide rows from the purge owner.
+      -- If its role, command, or role inheritance changes, fail closed again.
+      IF EXISTS (
+        SELECT 1 FROM pg_policy p
+         WHERE p.polrelid = r.rel AND NOT p.polpermissive
+           AND NOT (
+             r.rel = 'core.artifact_uploads'::regclass
+             AND p.polname = 'artifact_uploads_notification_owner'
+             AND p.polcmd = 'r'
+             AND p.polroles = ARRAY['agentdb_api'::regrole::oid]
+             AND NOT pg_has_role('agentdb_owner', 'agentdb_api', 'USAGE')
+           )
+      ) THEN
+        PERFORM core.fail_closed('invalid_transition', 'restrictive policy on ' || r.rel::text);
+      END IF;
+    END IF;
+    RETURN NEXT r.rel;
+  END LOOP;
+END;
+$$;
