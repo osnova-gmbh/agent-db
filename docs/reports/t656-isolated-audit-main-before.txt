@@ -1,0 +1,53 @@
+Preparing pnpm@10.28.0 for immediate activation...
+docker.io/library/node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f: Pulling from library/node
+b1dd3d113aab: Pulling fs layer
+6eea7ad2630a: Pulling fs layer
+6cf912a7a325: Pulling fs layer
+c7862c65d490: Pulling fs layer
+f9db264c01c1: Pulling fs layer
+c7862c65d490: Waiting
+f9db264c01c1: Waiting
+6eea7ad2630a: Verifying Checksum
+6eea7ad2630a: Download complete
+c7862c65d490: Verifying Checksum
+c7862c65d490: Download complete
+b1dd3d113aab: Verifying Checksum
+b1dd3d113aab: Download complete
+f9db264c01c1: Verifying Checksum
+f9db264c01c1: Download complete
+6cf912a7a325: Verifying Checksum
+6cf912a7a325: Download complete
+b1dd3d113aab: Pull complete
+6eea7ad2630a: Pull complete
+6cf912a7a325: Pull complete
+c7862c65d490: Pull complete
+f9db264c01c1: Pull complete
+Digest: sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+Status: Downloaded newer image for node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+docker.io/library/node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+Importing packages to virtual store
+Already up to date
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 299, reused 0, downloaded 55, added 55
+Progress: resolved 299, reused 0, downloaded 138, added 137
+Progress: resolved 299, reused 0, downloaded 210, added 210
+Progress: resolved 299, reused 0, downloaded 297, added 298
+Progress: resolved 299, reused 0, downloaded 298, added 299, done
+
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ moderate            │ node-semver has Regular Expression Denial of Service   │
+│                     │ (ReDoS) in range parsing                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ semver                                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=7.0.0 <7.8.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=7.8.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>typescript-eslint>@typescript-eslint/typescript-     │
+│                     │ estree>semver                                          │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-rfgr-cjwv-66j6      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+1 vulnerabilities found
+Severity: 1 moderate

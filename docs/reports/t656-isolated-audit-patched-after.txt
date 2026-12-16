@@ -1,0 +1,15 @@
+Preparing pnpm@10.28.0 for immediate activation...
+docker.io/library/node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f: Pulling from library/node
+Digest: sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+Status: Image is up to date for node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+docker.io/library/node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+Importing packages to virtual store
+Already up to date
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 299, reused 0, downloaded 36, added 24
+Progress: resolved 299, reused 0, downloaded 115, added 115
+Progress: resolved 299, reused 0, downloaded 172, added 167
+Progress: resolved 299, reused 0, downloaded 236, added 237
+Progress: resolved 299, reused 0, downloaded 298, added 299, done
+
+No known vulnerabilities found
